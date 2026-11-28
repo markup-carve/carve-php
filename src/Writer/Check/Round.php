@@ -665,7 +665,7 @@ final class Round
      */
     private static function groupTree(WriterState $w, array $group, bool $first, array $escapes): Node
     {
-        self::useEscapes($w, $escapes);
+        self::useEscapes($w, $escapes, $group);
         $w->lines = [];
         $w->starts = [];
         $w->writeGroup($group);
@@ -1132,10 +1132,26 @@ final class Round
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param array<int, list<int>> $escapes
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function useEscapes(WriterState $w, array $escapes): void
+    private static function useEscapes(WriterState $w, array $escapes, array $group): void
     {
         $w->escapes = $escapes;
+        $missing = array_diff_key($escapes, $w->escaped);
+        if ($missing === []) {
+            return;
+        }
+        $pending = $group;
+        while ($missing !== [] && ($node = array_pop($pending)) !== null) {
+            $id = spl_object_id($node);
+            if ($node->type === 'text' && isset($missing[$id])) {
+                $w->escaped[$id] = $node;
+                unset($missing[$id]);
+            }
+            foreach ($node->slots as $children) {
+                array_push($pending, ...$children);
+            }
+        }
     }
 
     /**
