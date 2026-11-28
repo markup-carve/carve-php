@@ -2463,11 +2463,17 @@ final class Inline
             && self::transparentCommentFlanksAllowBare($children, $mark)
             && self::bareFits($visibleInner, $mark, $prev, $next);
         if ($bare) {
+            if ($this->w->plan !== null) {
+                $this->w->planForms[$path] = false;
+            }
             unset($this->bracedPaired[$path]);
 
             return $mark . $inner . $mark;
         }
         $this->bracedPaired[$path] = true;
+        if ($this->w->plan !== null) {
+            $this->w->planForms[$path] = true;
+        }
 
         return '{' . $mark . $inner . $mark . '}';
     }
