@@ -537,7 +537,7 @@ final class Inline
                 return '';
             }
             $fields = $node;
-            unset($fields['type'], $fields['children'], $fields['pos']);
+            unset($fields['type'], $fields['children'], $fields['pos'], $fields[self::BRACED_FORM]);
             if (!$numbered) {
                 unset($fields['number']);
             }
@@ -3483,11 +3483,7 @@ final class Inline
     {
         $trace = $this->w->repairTrace;
         $plain = $trace?->decode($inner)['source'] ?? $inner;
-        $like = match (true) {
-            Chars::fold($plain) === $key => null,
-            $trace === null => self::escapedLike($plain, $key),
-            default => $this->labelLike($plain, $key, $children),
-        };
+        $like = Chars::fold($plain) === $key ? null : $this->labelLike($plain, $key, $children);
         if ($like === null) {
             return $inner;
         }
