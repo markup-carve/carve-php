@@ -455,7 +455,7 @@ final class Passes
             if ($w->exhausted()) {
                 break;
             }
-            $before = $source[$at - 1] ?? '';
+            $before = $at > 0 ? ($source[$at - 1] ?? '') : '';
             // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
             $quoted = $before === '"' || $before === "'";
             if ($quoted || self::reportedBraceEscape($w, $source, $at) || !self::prunableOpener($w, $source, $at)) {
@@ -496,7 +496,7 @@ final class Passes
         // C2-W-125, case five: behind a text `^[` whose caret pairs are ordinary brackets, link text can start with a
         // bare caret.
         if ($next === '^') {
-            return ($source[$at - 1] ?? '') === '[' && !self::isNoteBracket($source, $at - 1)
+            return ($at > 0 ? ($source[$at - 1] ?? '') : '') === '[' && !self::isNoteBracket($source, $at - 1)
                 && self::behindNoteOpener($source, $at);
         }
         if ($next === '[') {
@@ -523,7 +523,7 @@ final class Passes
         if (substr($source, $at + 2, 4) !== '----') {
             return false;
         }
-        if (($source[$at - 1] ?? '') !== '^') {
+        if (($at > 0 ? ($source[$at - 1] ?? '') : '') !== '^') {
             return true;
         }
         $close = strpos($source, ']', $at + 2);
@@ -537,7 +537,9 @@ final class Passes
      */
     private static function isNoteBracket(string $source, int $at): bool
     {
-        return ($source[$at - 1] ?? '') === '^' || (($source[$at - 1] ?? '') === '\\' && ($source[$at - 2] ?? '') === '^');
+        $before = substr($source, max(0, $at - 2), min(2, $at));
+
+        return str_ends_with($before, '^') || $before === '^\\';
     }
 
     /**
@@ -571,7 +573,7 @@ final class Passes
                 $note = self::isNoteBracket($source, $at);
                 $open[] = $note;
                 $notes += $note ? 1 : 0;
-            } elseif ($source[$at] === ']' && ($source[$at - 1] ?? '') !== '\\' && array_pop($open) === true) {
+            } elseif ($source[$at] === ']' && ($at > 0 ? ($source[$at - 1] ?? '') : '') !== '\\' && array_pop($open) === true) {
                 $notes--;
             }
         }

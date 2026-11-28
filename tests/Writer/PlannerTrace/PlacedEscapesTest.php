@@ -58,6 +58,26 @@ final class PlacedEscapesTest extends TestCase
     }
 
     /**
+     * C2-W-125 case six: a backtick glued behind a code span lengthens its closing run, so every backtick that starts a
+     * run in the text of the block takes a backslash, the one in the strong too.
+     *
+     * @return void
+     */
+    public function testBacktickKindOfAGluedBacktick(): void
+    {
+        $paragraph = [
+            'type' => 'paragraph',
+            'children' => [
+                ['type' => 'code', 'value' => '{'],
+                ['type' => 'text', 'value' => '`'],
+                ['type' => 'strong', 'children' => [['type' => 'text', 'value' => '`']]],
+            ],
+        ];
+
+        $this->assertSame('`{`\\`*\\`*', self::repaired($paragraph));
+    }
+
+    /**
      * @param array<string, mixed> $paragraph
      */
     private static function repaired(array $paragraph): string

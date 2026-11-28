@@ -102,7 +102,7 @@ final class PairForm
         $end = strlen($value) - 1;
 
         // C2-I-055: behind a `{` the mark is a braced opener, one token that makes no run with the closer.
-        return $end >= 0 && $value[$end] === $mark && ($value[$end - 1] ?? '') !== '{';
+        return $end >= 0 && $value[$end] === $mark && ($end > 0 ? ($value[$end - 1] ?? '') : '') !== '{';
     }
 
     /**

@@ -27,6 +27,11 @@ final class TreeGroupWriter implements GroupWriter
     private const TEXT_LEAVES = ['paragraph' => true, 'heading' => true, 'definition_term' => true];
 
     /**
+     * @var array<string, true> The blocks whose content carve-js writes as one run of inlines.
+     */
+    private const INLINE_LEAVES = self::TEXT_LEAVES + ['snippet_definition' => true, 'cell_paragraph' => true, 'line' => true];
+
+    /**
      * @var array<string, array<string, true>> The glued pairs of each write, by a hash of its inputs.
      */
     private static array $glueMemo = [];
@@ -45,6 +50,7 @@ final class TreeGroupWriter implements GroupWriter
     public function write(WriterState $w, array $group): void
     {
         self::loseWritten($w, $group);
+        self::escapeBacktickKinds($w, $group);
         self::placeEscapes($w, $group);
         [$tree, $escapes] = self::document($w, $group);
         if (self::escapeLoneLinkBrackets($w, $group, $tree)) {
@@ -321,6 +327,26 @@ final class TreeGroupWriter implements GroupWriter
                 $w->lose($node, null);
             } elseif ($children !== []) {
                 self::loseWritten($w, $children);
+            }
+        }
+    }
+
+    /**
+     * carve-js `escapeBacktickKind`, which each block writer runs on its inline content before it writes it.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private static function escapeBacktickKinds(WriterState $w, array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            foreach ($node->slots['title'] ?? [] as $title) {
+                BacktickKind::escape($w, [$title]);
+            }
+            if (isset(self::INLINE_LEAVES[$node->type])) {
+                BacktickKind::escape($w, $node->children());
+            } else {
+                self::escapeBacktickKinds($w, $node->children());
             }
         }
     }

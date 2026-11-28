@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use MarkupCarve\Carve\Writer\Inline;
+
+/**
+ * carve-js `write-backtick-kind.ts` (C2-W-088, C2-W-125 case six): a backtick of text glued behind a code span lengthens
+ * its closing run. Where the bare text then pairs the backtick runs of the block otherwise than the tree, its parse
+ * holds a code span the tree does not, which reports the backtick kind, so every backtick that starts a run in the text
+ * of the block takes a backslash, not only the glued one. Offsets are bytes where carve-js counts UTF-16 units; only
+ * ASCII backticks and backslashes are read, so the pairing is the same.
+ *
+ * @internal
+ */
+final class BacktickKind
+{
+    /**
+     * @var array<string, true>
+     */
+    private const CODE_LIKE = ['code' => true, 'literal_inline' => true, 'math' => true, 'raw_inline' => true];
+
+    /**
+     * @var array<string, true> The spans whose closing run the text behind them touches; a raw span ends in its
+     * `{=format}` suffix.
+     */
+    private const GLUED = ['code' => true, 'literal_inline' => true, 'math' => true];
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    public static function escape(WriterState $w, array $nodes): void
+    {
+        if (!$w->kindRounds) {
+            return;
+        }
+        $bare = new BareText();
+        self::flatten($nodes, $bare);
+        if (!$bare->glued) {
+            return;
+        }
+        $held = array_flip($bare->spans);
+        $differs = false;
+        foreach (self::bareSpans($bare) as $span) {
+            if (!isset($held[$span])) {
+                $differs = true;
+
+                break;
+            }
+        }
+        if (!$differs) {
+            return;
+        }
+        $added = [];
+        foreach ($bare->leaves as $node) {
+            $value = $node->value ?? '';
+            $escapes = array_flip($w->escapesOf($node));
+            for ($at = strpos($value, '`'); $at !== false; $at = strpos($value, '`', $at + 1)) {
+                if (($at === 0 || $value[$at - 1] !== '`') && !isset($escapes[$at])) {
+                    $escapes[$at] = true;
+                    $added[] = new Escape($node, $at);
+                }
+            }
+        }
+        Round::addEscapes($w, $added);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\BareText $bare
+     */
+    private static function flatten(array $nodes, BareText $bare): void
+    {
+        $before = null;
+        foreach ($nodes as $node) {
+            if ($node->type === 'text') {
+                $value = $node->value ?? '';
+                $glued = $before !== null && isset(self::GLUED[$before->type]) && $before->field('attrs') === null;
+                if ($glued && str_starts_with($value, '`')) {
+                    $bare->glued = true;
+                }
+                $bare->leaves[] = $node;
+                $bare->add($value, true);
+            } elseif (isset(self::CODE_LIKE[$node->type]) && is_string($node->value)) {
+                $spelled = Inline::codeSpan($node->value);
+                $start = strlen($bare->text);
+                $bare->spans[] = $start . ':' . ($start + strlen($spelled));
+                $bare->add($node->type === 'raw_inline' ? "{$spelled}\x01" : $spelled, false);
+            } elseif ($node->isBreak()) {
+                $bare->add("\n", false);
+            } else {
+                $bare->add("\x01", false);
+                self::flatten($node->children(), $bare);
+                $bare->add("\x01", false);
+            }
+            $before = $node;
+        }
+    }
+
+    /**
+     * The code spans that bare text forms by its backtick runs (C2-I-015), as `start:end`.
+     *
+     * @return list<string>
+     */
+    private static function bareSpans(BareText $bare): array
+    {
+        $runs = [];
+        $text = $bare->text;
+        $length = strlen($text);
+        for ($at = 0; $at < $length; $at++) {
+            if ($text[$at] !== '`') {
+                continue;
+            }
+            $start = $at;
+            while (($text[$at + 1] ?? '') === '`') {
+                $at++;
+            }
+            $escaped = ($bare->fromText[$start] ?? false) && $start > 0 && ($bare->fromText[$start - 1] ?? false)
+                && $text[$start - 1] === '\\';
+            $runs[] = [$escaped ? $start + 1 : $start, $at + 1];
+        }
+        // The next run of the same length behind each run, so the pairing reads the runs once.
+        $next = array_fill(0, count($runs), -1);
+        $nearest = [];
+        for ($at = count($runs) - 1; $at >= 0; $at--) {
+            $runLength = $runs[$at][1] - $runs[$at][0];
+            $next[$at] = $nearest[$runLength] ?? -1;
+            $nearest[$runLength] = $at;
+        }
+        $spans = [];
+        $count = count($runs);
+        for ($open = 0; $open < $count; $open++) {
+            [$start, $end] = $runs[$open];
+            $close = $next[$open];
+            if ($start === $end || $close < 0) {
+                continue;
+            }
+            $spans[] = $start . ':' . $runs[$close][1];
+            $open = $close;
+        }
+
+        return $spans;
+    }
+}
