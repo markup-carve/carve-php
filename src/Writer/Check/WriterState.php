@@ -60,6 +60,11 @@ final class WriterState
     public bool $linkFallback = false;
 
     /**
+     * @var array<int, true> Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
+     */
+    public array $caseEightLinks = [];
+
+    /**
      * @var array<int, array<int, true>> The backslashes `linkFallback` placed, by text node id.
      */
     public array $linkPlaced = [];

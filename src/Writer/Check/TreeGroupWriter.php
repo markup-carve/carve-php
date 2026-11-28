@@ -282,7 +282,8 @@ final class TreeGroupWriter implements GroupWriter
             $key = $node->field('key');
             $keyIsContent = ($form === 'collapsed' || $form === 'shortcut') && is_string($key) && str_starts_with($key, '^');
 
-            return !$keyIsContent && $w->recordedRaw($node) === null;
+            return !$keyIsContent && !isset($w->caseEightLinks[spl_object_id($node)])
+                && $w->recordedRaw($node) === null;
         }
         if ($node->type !== 'span') {
             return false;

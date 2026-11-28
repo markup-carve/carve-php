@@ -8,8 +8,8 @@ namespace MarkupCarve\Carve\Writer\Check;
  * The passes of the repair of a group (C2-W-089, C2-W-005, C2-W-088, C2-W-125), a port of carve-js write.ts
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
  * only, with the whole-tree trials, and last by openers again, each through the pass memo (`PassMemo`). The pair
- * rounds of C2-W-146 run around them. Not ported yet: the chain of write-chain.ts, `earlyLoneNoteBrackets` before the
- * first round, and the star and note cases of `prunableOpener`.
+ * rounds of C2-W-146 run around them. Not ported yet: the chain of write-chain.ts and the star and note cases of
+ * `prunableOpener`.
  */
 final class Passes
 {
@@ -47,6 +47,13 @@ final class Passes
      */
     public static function writeGroup(WriterState $w, Node $document, array $group, bool $first): void
     {
+        $early = [];
+        foreach (Notes::earlyTextNoteClosers($w, $group) as $escape) {
+            if (!in_array($escape->at, $w->escapesOf($escape->node), true)) {
+                $early[] = $escape;
+            }
+        }
+        Round::addEscapes($w, $early);
         // carve-js `pairReach`: plain paragraphs take their pair escapes before the write (EARLY_PAIRS), any other
         // group once its other escapes are settled (LATE_PAIRS).
         if (self::onlyPlain($group)) {
@@ -121,6 +128,13 @@ final class Passes
             }
         }
         Round::addEscapes($w, $caret);
+        $notes = [];
+        foreach (Notes::earlyLoneNoteBrackets($w, $group) as $escape) {
+            if (!in_array($escape->at, $w->escapesOf($escape->node), true)) {
+                $notes[] = $escape;
+            }
+        }
+        Round::addEscapes($w, $notes);
         $w->kindRounds = true;
         $saved = self::save($w);
         self::repairOnce($w, $document, $group, $first, $memo);
