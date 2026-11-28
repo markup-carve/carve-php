@@ -1969,7 +1969,7 @@ final class Writer
         $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror(['type' => 'document', 'children' => $children]);
+        $document = Node::mirror(['type' => 'document', 'children' => $children], '', true);
         $nodes = $document->children();
         // carve-js `prepareDocumentWriter`: a group is parsed with the definitions of the whole document in scope.
         $linkKeys = [];

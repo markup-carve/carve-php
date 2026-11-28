@@ -13,6 +13,13 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 final class Node
 {
     /**
+     * The source tree node of a write, kept for repeated group writes.
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $writtenTree = null;
+
+    /**
      * @var array<string, list<\MarkupCarve\Carve\Writer\Check\Node>> The node lists of the node by field (`children`, `caption`, `title`).
      */
     public array $slots = [];
@@ -58,8 +65,9 @@ final class Node
      *
      * @param array<mixed> $node
      * @param string $path
+     * @param bool $reuseWrittenTree
      */
-    public static function mirror(array $node, string $path = ''): self
+    public static function mirror(array $node, string $path = '', bool $reuseWrittenTree = false): self
     {
         $fields = [];
         $slots = [];
@@ -67,7 +75,7 @@ final class Node
             $name = (string)$name;
             if (is_array($field) && !array_is_list($field) && is_string($field['type'] ?? null) && $name !== 'attrs') {
                 // A single node, as a caption: a slot of one, at the path of the field.
-                $slots[$name] = [self::mirror($field, "{$path}/{$name}")];
+                $slots[$name] = [self::mirror($field, "{$path}/{$name}", $reuseWrittenTree)];
 
                 continue;
             }
@@ -75,7 +83,7 @@ final class Node
                 $list = [];
                 foreach ($field as $at => $child) {
                     if (is_array($child)) {
-                        $list[] = self::mirror($child, "{$path}/{$name}/{$at}");
+                        $list[] = self::mirror($child, "{$path}/{$name}/{$at}", $reuseWrittenTree);
                     }
                 }
                 $slots[$name] = $list;
@@ -86,6 +94,9 @@ final class Node
         }
         $mirror = new self(is_string($node['type'] ?? null) ? $node['type'] : '', $path, $fields);
         $mirror->slots = $slots;
+        if ($reuseWrittenTree) {
+            $mirror->writtenTree = $node;
+        }
 
         return $mirror;
     }
@@ -171,6 +182,9 @@ final class Node
      */
     public function toArray(): array
     {
+        if ($this->writtenTree !== null) {
+            return $this->writtenTree;
+        }
         $node = $this->fields;
         foreach ($this->slots as $name => $list) {
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
