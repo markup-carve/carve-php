@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Lint\DataModel;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\Passes;
+use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
+use MarkupCarve\Carve\Writer\Check\TreeSpell;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
  * The canonical writer (`writer.md`): a tree, and optionally the layout sidecar returned with it (C2-W-001), to Carve
@@ -1839,7 +1844,16 @@ final class Writer
                 if ($result->source === $bareSource || (!$unchecked && self::readsBack($result->source, $treePrint, $options))) {
                     // `$localEscapes` is gone where the branch above already tried the procedure form.
                     $procedure = $parsed === null && $removed === [] && $result->source !== $bareSource
-                        ? self::suppliedProcedure($tree, $layout, $options, $result, $localEscapes ?? [], $localOwn, $pairEscapes, $treePrint)
+                        ? self::suppliedProcedure(
+                            $tree,
+                            $layout,
+                            $options,
+                            $result,
+                            $localEscapes ?? [],
+                            $localOwn,
+                            $pairEscapes,
+                            $treePrint,
+                        )
                         : null;
 
                     return $procedure ?? self::withPrunedNoteCarets($result, $treePrint, $options, $parsed);
@@ -1955,12 +1969,15 @@ final class Writer
         $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Check\Node::mirror(['type' => 'document', 'children' => $children]);
+        $document = Node::mirror(['type' => 'document', 'children' => $children]);
         $nodes = $document->children();
         // carve-js `prepareDocumentWriter`: a group is parsed with the definitions of the whole document in scope.
         $linkKeys = [];
         $abbreviations = [];
         foreach ($children as $child) {
+            if (!is_array($child)) {
+                continue;
+            }
             if (($child['type'] ?? null) === 'link_reference_definition' && is_string($child['key'] ?? null)) {
                 $linkKeys[$child['key']] = true;
             } elseif (($child['type'] ?? null) === 'abbreviation_def' && is_string($child['key'] ?? null)) {
@@ -1972,13 +1989,15 @@ final class Writer
         $at = 0;
         $written = false;
         $lost = false;
+        $layoutIndex = self::layoutIndex($layout);
         foreach ($ranges as [$first, $last, $start, $end]) {
-            $w = new Check\WriterState(new Check\TreeSpell());
-            $w->groupWriter = new Check\TreeGroupWriter($options, $layout);
+            $w = new WriterState(new TreeSpell());
+            $groupLayout = self::remapRange($layout, $layoutIndex, $first, $last);
+            $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true);
             $w->linkKeys = $linkKeys;
             $w->abbreviations = $abbreviations;
             $w->options = $parseOptions;
-            Check\Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
+            Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
             $lost = $lost || $w->lost !== [];
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;
@@ -3763,12 +3782,12 @@ final class Writer
     /**
      * The layout of a group of top-level blocks written as a document of its own (`Check\TreeGroupWriter`).
      *
+     * @internal
+     *
      * @param array<mixed> $layout
      * @param array<int, int> $map
      *
      * @return array<mixed>|null
-     *
-     * @internal
      */
     public static function groupLayout(array $layout, array $map): ?array
     {

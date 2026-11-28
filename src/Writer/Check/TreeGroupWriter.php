@@ -39,8 +39,9 @@ final class TreeGroupWriter implements GroupWriter
     /**
      * @param array<string, mixed> $options
      * @param array<mixed>|null $layout The layout of the whole document; each group takes the entries of its blocks.
+     * @param bool $layoutIsGroup Whether the layout paths were already rebased to this group.
      */
-    public function __construct(private array $options = [], private ?array $layout = null)
+    public function __construct(private array $options = [], private ?array $layout = null, private bool $layoutIsGroup = false)
     {
     }
 
@@ -65,7 +66,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
-        $layout = $this->layout === null ? null : Writer::groupLayout($this->layout, $map);
+        $layout = $this->layoutFor($map);
         $key = md5(serialize([$tree, $escapes, $this->options, $layout === null ? null : $map]));
         GroupWrite::start();
         try {
@@ -93,6 +94,20 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             self::notePlaces($w, $node, "/children/{$at}", $candidate['ranges'], $lineStarts);
         }
+    }
+
+    /**
+     * @param array<int, int> $map
+     *
+     * @return array<mixed>|null
+     */
+    private function layoutFor(array $map): ?array
+    {
+        if ($this->layout === null || $this->layoutIsGroup) {
+            return $this->layout;
+        }
+
+        return Writer::groupLayout($this->layout, $map);
     }
 
     /**
