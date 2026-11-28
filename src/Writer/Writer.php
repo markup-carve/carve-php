@@ -4019,6 +4019,11 @@ final class Writer
      */
     private static function unrepaired(array $tree, WriteResult $result, array $options): WriteResult
     {
+        // The legacy `doc` input has no 2.0 read-back tree to compare. Its nearest source keeps the reports that
+        // the local write already made, without an extra refusal from a comparison across AST versions.
+        if (($tree['type'] ?? null) !== 'document' || ($tree['astVersion'] ?? null) !== '2.0') {
+            return $result;
+        }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $read = TreeEncoder::decodedForWriter(Carve::parse($result->source, $parseOptions));
         if (TreeEquality::equal($tree, $read)) {
