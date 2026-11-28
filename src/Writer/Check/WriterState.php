@@ -57,6 +57,13 @@ final class WriterState
     // The same group written with the sidecar's authored reference text (C2-W-075).
     public ?GroupWriter $verbatimGroupWriter = null;
 
+    public int $groupFirst = 0;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public array $group = [];
+
     // C2-W-125 case five: the group holds link text, and its bare brackets took their backslash.
     public bool $sawLink = false;
 

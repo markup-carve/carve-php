@@ -139,7 +139,7 @@ final class Round
         if (self::asksNothing($check) && self::readsBack($w, $group, $first)) {
             return $check;
         }
-        if (self::reportsConstruct($check, $group) && !self::linkRepairRequested($group, $check)) {
+        if (self::reportsConstruct($check, $group)) {
             // C2-W-125: the case backslash is placed in this round, beside the kind escapes (carve#6656, carve#6681).
             $w->linkFallback = true;
 
@@ -201,41 +201,6 @@ final class Round
         }
 
         return $copy;
-    }
-
-    /**
-     * Whether the round asks for an escape, a form or a loss in a link or below one.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
-     */
-    private static function linkRepairRequested(array $group, Check $check): bool
-    {
-        $asked = [];
-        foreach ($check->escapes as $escape) {
-            $asked[spl_object_id($escape->node)] = true;
-        }
-        foreach ($check->losses as [$node]) {
-            $asked[spl_object_id($node)] = true;
-        }
-        foreach ($check->forms as $node) {
-            $asked[spl_object_id($node)] = true;
-        }
-        if ($asked === []) {
-            return false;
-        }
-        $pending = array_map(static fn (Node $node): array => [$node, false], $group);
-        while (($item = array_pop($pending)) !== null) {
-            $inside = $item[1] || $item[0]->type === 'link';
-            if ($inside && isset($asked[spl_object_id($item[0])])) {
-                return true;
-            }
-            foreach ($item[0]->children() as $child) {
-                $pending[] = [$child, $inside];
-            }
-        }
-
-        return false;
     }
 
     /**

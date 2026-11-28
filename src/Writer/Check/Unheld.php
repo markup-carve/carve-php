@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use Closure;
+
+/**
+ * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
+ * marked spelling of the group's expected tree.
+ */
+final class Unheld
+{
+    public static function report(Check $check, Node $parsed): void
+    {
+        $source = $check->source;
+        $stop = $check->stopNode;
+        $writer = $check->w->groupWriter;
+        if (
+            $source === null || $stop === null || $parsed->start === null || !$writer instanceof TreeGroupWriter
+            || !self::opensFrom($parsed->children(), $check->stopByte)
+        ) {
+            return;
+        }
+        $candidate = $writer->marked($check->w, $check->w->group);
+        $spelling = $candidate['source'];
+        $shift = $source === $spelling ? 0 : (substr($source, 1) === $spelling ? 1 : -1);
+        if ($shift < 0) {
+            return;
+        }
+        self::reportMarked($check, $parsed, $stop, $source, $candidate, $shift);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     */
+    private static function opensFrom(array $nodes, int $from): bool
+    {
+        $pending = $nodes;
+        while (($node = array_pop($pending)) !== null) {
+            if ($node->end === null || $node->end <= $from) {
+                continue;
+            }
+            if ($node->type !== 'text' && $node->type !== 'soft_break' && $node->start !== null && $node->start >= $from) {
+                return true;
+            }
+            array_push($pending, ...$node->children());
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $check
+     * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
+     * @param \MarkupCarve\Carve\Writer\Check\Node $stop
+     * @param string $source
+     * @param array<string, mixed> $candidate
+     * @param int $shift
+     */
+    private static function reportMarked(Check $check, Node $parsed, Node $stop, string $source, array $candidate, int $shift): void
+    {
+        $ranges = $candidate['ranges'] ?? null;
+        if (!is_array($ranges)) {
+            return;
+        }
+        $first = $check->w->groupFirst;
+        $rebase = static fn (string $path): string => preg_replace_callback(
+            '~^/children/(\d+)~',
+            static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
+            $path,
+        ) ?? $path;
+        $span = $ranges[$rebase($stop->path)] ?? null;
+        if (!is_array($span) || !is_int($span[1] ?? null)) {
+            return;
+        }
+        $behind = $span[1] + $shift;
+        $texts = self::writtenTexts($check->w->group, $ranges, $rebase, $shift);
+        $held = [];
+        foreach (is_array($candidate['nodes'] ?? null) ? $candidate['nodes'] : [] as $node) {
+            if (is_array($node) && is_string($node[1] ?? null) && is_int($node[2] ?? null)) {
+                $held[$node[1] . "\0" . ($node[2] + $shift)] = true;
+            }
+        }
+        $pending = array_reverse($parsed->children());
+        while (($node = array_pop($pending)) !== null) {
+            if (!self::reportNode($check, $node, $texts, $held, $source, $behind)) {
+                array_push($pending, ...array_reverse($node->children()));
+            }
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $check
+     * @param \MarkupCarve\Carve\Writer\Check\Node $node
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
+     * @param array<string, true> $held
+     * @param int $behind
+     * @param string $source
+     */
+    private static function reportNode(Check $check, Node $node, array $texts, array $held, string $source, int $behind): bool
+    {
+        $at = $node->start;
+        if (
+            $at === null || $at < $behind || $node->type === 'text' || $node->type === 'soft_break'
+            || isset($held[$node->type . "\0" . $at])
+        ) {
+            return false;
+        }
+        $shift = match ($node->type) {
+            'image', 'literal_inline', 'inline_footnote' => 1,
+            'math' => $node->field('display') === true ? 2 : 1,
+            default => 0,
+        };
+        $opener = self::ownerOf($texts, $source, $at + $shift)
+            ?? ($shift > 0 ? self::ownerOf($texts, $source, $at) : null);
+        if ($opener === null) {
+            return false;
+        }
+        [$text, $owner, $offset] = $opener;
+        if ((($text->value ?? '')[$offset] ?? '') === '[' && isset(Compare::BRACKETED[$owner->type])) {
+            return true;
+        }
+        if (!self::readsIntoCloser($owner, $text, $offset) && Compare::escapeAt($check, $text, $offset)) {
+            Check::add($check->constructs, $check->last());
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array<string, mixed> $ranges
+     * @param \Closure(string): string $rebase
+     * @param int $shift
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}>
+     */
+    private static function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift): array
+    {
+        $texts = [];
+        $pending = [];
+        foreach ($group as $node) {
+            $pending[] = [$node, $node];
+        }
+        while (($item = array_pop($pending)) !== null) {
+            [$node, $owner] = $item;
+            $range = $ranges[$rebase($node->path)] ?? null;
+            if ($node->type === 'text' && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+                $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
+            }
+            foreach ($node->slots as $children) {
+                foreach ($children as $child) {
+                    $pending[] = [$child, $node];
+                }
+            }
+        }
+        usort($texts, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
+
+        return $texts;
+    }
+
+    /**
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
+     * @param int $at
+     * @param string $source
+     *
+     * @return array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int}|null
+     */
+    private static function ownerOf(array $texts, string $source, int $at): ?array
+    {
+        $low = 0;
+        $high = count($texts);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($texts[$middle][2] <= $at) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+        [$text, $owner, $start, $end] = $texts[$low - 1] ?? [null, null, 0, 0];
+        if (!$text instanceof Node || !$owner instanceof Node || $at >= $end) {
+            return null;
+        }
+        $value = $text->value ?? '';
+        $length = strlen($value);
+        for ($sourceAt = $start, $valueAt = 0; $sourceAt < $end && $valueAt < $length; $sourceAt++) {
+            if (($source[$sourceAt] ?? '') !== $value[$valueAt]) {
+                continue;
+            }
+            if ($sourceAt === $at) {
+                return [$text, $owner, $valueAt];
+            }
+            $valueAt++;
+        }
+
+        return null;
+    }
+
+    private static function readsIntoCloser(Node $owner, Node $text, int $at): bool
+    {
+        $value = $text->value ?? '';
+
+        return ($value[$at] ?? '') === '{' && $at === strlen($value) - 1
+            && Compare::lastText($owner) === $text && !isset(Compare::BRACKETED[$owner->type])
+            && isset(Compare::CLOSING_MARKS[$owner->type]);
+    }
+}

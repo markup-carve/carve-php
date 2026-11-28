@@ -47,6 +47,7 @@ final class Passes
      */
     public static function writeGroup(WriterState $w, Node $document, array $group, bool $first): void
     {
+        $w->group = $group;
         $early = [];
         foreach (Notes::earlyTextNoteClosers($w, $group) as $escape) {
             if (!in_array($escape->at, $w->escapesOf($escape->node), true)) {
@@ -633,7 +634,10 @@ final class Passes
     /**
      * C2-W-075 (carve#6813): a pass settles the group where it reports no loss.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param int $reported
+     * @param bool $first
      */
     private static function passSettled(WriterState $w, array $group, bool $first, int $reported): bool
     {

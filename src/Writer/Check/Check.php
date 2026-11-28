@@ -71,6 +71,11 @@ final class Check
      */
     public ?string $source = null;
 
+    // The first expected inline at which comparison could not resume, and the parsed byte behind it (C2-W-088).
+    public ?Node $stopNode = null;
+
+    public int $stopByte = 0;
+
     /**
      * @var array<int, array<int, true>> C2-W-088: the escapes among `escapes` that make a line opener text, by text node id.
      */

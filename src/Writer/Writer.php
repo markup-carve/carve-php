@@ -1993,6 +1993,7 @@ final class Writer
         $verbatimIndex = self::layoutIndex(self::$verbatimLayout);
         foreach ($ranges as [$first, $last, $start, $end]) {
             $w = new WriterState(new TreeSpell());
+            $w->groupFirst = $first;
             $groupLayout = self::remapRange($layout, $layoutIndex, $first, $last);
             $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true);
             if (self::$verbatimLayout !== null) {

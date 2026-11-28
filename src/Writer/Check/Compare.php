@@ -2787,6 +2787,12 @@ final class Compare
                 !$more && !self::resync($c, $es, $as, $at) && !self::stepOverLostText($c, $es, $as, $at)
                 && !self::resyncNextConstructLine($c, $es, $as, $at)
             ) {
+                if ($c->stopNode === null) {
+                    $c->stopNode = $e;
+                    $next = $as[$at->j] ?? $as[count($as) - 1] ?? null;
+                    $c->stopByte = $next === null ? 0 : ($next->start ?? 0);
+                }
+
                 return;
             }
         }
@@ -3020,7 +3026,13 @@ final class Compare
         // A content that ended early in another block keeps nothing of this one from being compared.
         $c->cut = false;
         if (self::isInlineParent($e)) {
+            $outerStop = $c->stopNode;
+            $c->stopNode = null;
             self::compareInlines($c, $e->children(), $a->children(), $e);
+            if ($c->stopNode !== null && $c->w->kindRounds && $e->type === 'paragraph') {
+                Unheld::report($c, $a);
+            }
+            $c->stopNode = $outerStop ?? $c->stopNode;
         } elseif ($e->type !== 'include') {
             // C2-N-081: the children of an include are a result of its expansion, which the source does not hold.
             self::compareBlocks($c, $e->children(), $a->children(), $e, $absorbed);

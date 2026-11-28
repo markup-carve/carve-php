@@ -97,6 +97,25 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * The marked spelling of a group, requested only when an inline comparison stopped before all parsed constructs.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<string, mixed>
+     */
+    public function marked(WriterState $w, array $group): array
+    {
+        [$tree, $escapes] = self::document($w, $group);
+        $map = [];
+        foreach ($group as $at => $node) {
+            $map[(int)substr($node->path, strlen('/children/'))] = $at;
+        }
+
+        return Writer::bareCandidate($tree, $this->layoutFor($map), $this->options, $escapes);
+    }
+
+    /**
      * @param array<int, int> $map
      *
      * @return array<mixed>|null
