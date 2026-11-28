@@ -38,8 +38,9 @@ final class TreeGroupWriter implements GroupWriter
 
     /**
      * @param array<string, mixed> $options
+     * @param array<mixed>|null $layout The layout of the whole document; each group takes the entries of its blocks.
      */
-    public function __construct(private array $options = [])
+    public function __construct(private array $options = [], private ?array $layout = null)
     {
     }
 
@@ -60,11 +61,16 @@ final class TreeGroupWriter implements GroupWriter
         $roots = is_array($tree['children']) ? $tree['children'] : [];
         $plain = count($group) === 1 && $group[0]->type === 'paragraph' && is_array($roots[0] ?? null)
             && array_diff(array_keys($roots[0]), ['type', 'pos', 'children']) === [];
-        $key = md5(serialize([$tree, $escapes, $this->options]));
+        $map = [];
+        foreach ($group as $at => $node) {
+            $map[(int)substr($node->path, strlen('/children/'))] = $at;
+        }
+        $layout = $this->layout === null ? null : Writer::groupLayout($this->layout, $map);
+        $key = md5(serialize([$tree, $escapes, $this->options, $layout === null ? null : $map]));
         GroupWrite::start();
         try {
-            $candidate = $plain ? null : Writer::bareCandidate($tree, null, $this->options, $escapes);
-            $source = $candidate['source'] ?? Writer::bareSource($tree, null, $this->options, $escapes);
+            $candidate = $plain ? null : Writer::bareCandidate($tree, $layout, $this->options, $escapes);
+            $source = $candidate['source'] ?? Writer::bareSource($tree, $layout, $this->options, $escapes);
         } finally {
             $glued = GroupWrite::take();
         }

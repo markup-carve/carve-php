@@ -1812,100 +1812,110 @@ final class Writer
             // escapes every undecided bracket, stands only where they stop.
             $conservativeLater = !$cellTicks;
         }
-        $glued = RepairPlanner::gluedTicks($tree);
-        if ($read === null && $glued === [] && $removed === [] && $firstBare !== null) {
-            // The rounds start from the bare form the kind check above wrote and read.
-            [$bareSource, $read, $readPrint, $readParts, , $bareRanges] = $firstBare;
-        } elseif ($read === null || $glued !== []) {
-            $bareSource = self::recordedBare($tree, $layout, $options, $glued, $bareRanges);
-            $read = ReadbackRound::read($bareSource, $options);
-            [$readPrint, $readParts] = RepairPlanner::readPrints($read);
-        }
-        unset($firstBare);
-        $seed = $glued;
-        $planner = null;
-        $scoped = null;
-        if ($readPrint === $treePrint) {
-            unset($read);
-            if ($result->source === $bareSource || (!$unchecked && self::readsBack($result->source, $treePrint, $options))) {
-                // `$localEscapes` is gone where the branch above already tried the procedure form.
-                $procedure = $parsed === null && $removed === [] && $result->source !== $bareSource
-                    ? self::suppliedProcedure($tree, $layout, $options, $result, $localEscapes ?? [], $localOwn, $pairEscapes, $treePrint)
-                    : null;
-
-                return $procedure ?? self::withPrunedNoteCarets($result, $treePrint, $options, $parsed);
-            }
-            // C2-W-091: the escapes of the local write can change how the text reads, as an escaped bracket that no
-            // longer counts toward the depth limit of C2-I-118. The rounds go on from the local form.
-            $local = $removed === [] ? ($localEscapes ?? self::localWrite($original, $originalLayout, $options, false)[1]) : [];
-            foreach ($local as $path => $offsets) {
-                $seed[$path] = ($seed[$path] ?? []) + $offsets;
-            }
-        } else {
-            $prints = [$treePrint, $treeParts];
-            $scoped = self::scopedRepair($tree, $layout, $options, $glued, $prints, $bareSource, $bareRanges, $read, $readParts);
-            if ($scoped === null) {
-                // The first round would write and read this same candidate again. Without glued ticks it is the
-                // candidate the kind check above marked.
-                $bare = $glued === [] && $removed === [] && $markedBare !== null && $markedBare[0] === $bareSource
-                    ? $markedBare[1]
-                    : self::markedCandidate($tree, $layout, $options, $glued, $bareSource);
-                $planner = new RepairPlanner($tree, $layout, $options, $glued, $treePrint);
-                $planner->startFrom($bare, ReadbackRound::compare($bare, $read, $tree, $treePrint, false), $readParts, $glued);
-                unset($bare);
-            }
-            unset($read);
-        }
-        unset($markedBare);
         $spans = null;
-        if ($scoped !== null) {
-            [$repaired, $spans] = $scoped;
+        if (getenv('CARVE_PASSES') !== false) {
+            [$repaired, $passesLost] = self::passesRepair($tree, $layout, $options);
+            if ($passesLost) {
+                // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
+                return self::unrepaired($tree, new WriteResult($repaired, []), $options);
+            }
+            $unsettled = null;
         } else {
-            $planner ??= new RepairPlanner($tree, $layout, $options, $seed, $treePrint);
-            $repaired = $planner->repair() ?? self::passSettled($planner, $tree, $options, $treePrint);
-        }
-        $passes = $planner === null ? [] : [$planner];
-        if ($repaired === null) {
-            // C2-W-088: where the kind rounds end with a node that did not read back, rounds that escape only the
-            // reported openers write the group again.
-            $openers = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))->reportedOpenersAfter($planner);
-            $passes[] = $openers;
-            $repaired = $openers->repair() ?? self::passSettled($openers, $tree, $options, $treePrint);
+            $glued = RepairPlanner::gluedTicks($tree);
+            if ($read === null && $glued === [] && $removed === [] && $firstBare !== null) {
+                // The rounds start from the bare form the kind check above wrote and read.
+                [$bareSource, $read, $readPrint, $readParts, , $bareRanges] = $firstBare;
+            } elseif ($read === null || $glued !== []) {
+                $bareSource = self::recordedBare($tree, $layout, $options, $glued, $bareRanges);
+                $read = ReadbackRound::read($bareSource, $options);
+                [$readPrint, $readParts] = RepairPlanner::readPrints($read);
+            }
+            unset($firstBare);
+            $seed = $glued;
+            $planner = null;
+            $scoped = null;
+            if ($readPrint === $treePrint) {
+                unset($read);
+                if ($result->source === $bareSource || (!$unchecked && self::readsBack($result->source, $treePrint, $options))) {
+                    // `$localEscapes` is gone where the branch above already tried the procedure form.
+                    $procedure = $parsed === null && $removed === [] && $result->source !== $bareSource
+                        ? self::suppliedProcedure($tree, $layout, $options, $result, $localEscapes ?? [], $localOwn, $pairEscapes, $treePrint)
+                        : null;
+
+                    return $procedure ?? self::withPrunedNoteCarets($result, $treePrint, $options, $parsed);
+                }
+                // C2-W-091: the escapes of the local write can change how the text reads, as an escaped bracket that no
+                // longer counts toward the depth limit of C2-I-118. The rounds go on from the local form.
+                $local = $removed === [] ? ($localEscapes ?? self::localWrite($original, $originalLayout, $options, false)[1]) : [];
+                foreach ($local as $path => $offsets) {
+                    $seed[$path] = ($seed[$path] ?? []) + $offsets;
+                }
+            } else {
+                $prints = [$treePrint, $treeParts];
+                $scoped = self::scopedRepair($tree, $layout, $options, $glued, $prints, $bareSource, $bareRanges, $read, $readParts);
+                if ($scoped === null) {
+                    // The first round would write and read this same candidate again. Without glued ticks it is the
+                    // candidate the kind check above marked.
+                    $bare = $glued === [] && $removed === [] && $markedBare !== null && $markedBare[0] === $bareSource
+                        ? $markedBare[1]
+                        : self::markedCandidate($tree, $layout, $options, $glued, $bareSource);
+                    $planner = new RepairPlanner($tree, $layout, $options, $glued, $treePrint);
+                    $planner->startFrom($bare, ReadbackRound::compare($bare, $read, $tree, $treePrint, false), $readParts, $glued);
+                    unset($bare);
+                }
+                unset($read);
+            }
+            unset($markedBare);
             $spans = null;
+            if ($scoped !== null) {
+                [$repaired, $spans] = $scoped;
+            } else {
+                $planner ??= new RepairPlanner($tree, $layout, $options, $seed, $treePrint);
+                $repaired = $planner->repair() ?? self::passSettled($planner, $tree, $options, $treePrint);
+            }
+            $passes = $planner === null ? [] : [$planner];
             if ($repaired === null) {
-                // C2-W-125: where every form loses a node, the passes by kind and by reported opener run again and
-                // retest the escapes they placed together.
-                $byKind = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))
-                    ->chargedAfter($openers)->retestingAfter(null)->twinOf($planner);
-                $passes[] = $byKind;
-                $repaired = $byKind->repair() ?? self::passSettled($byKind, $tree, $options, $treePrint);
+                // C2-W-088: where the kind rounds end with a node that did not read back, rounds that escape only the
+                // reported openers write the group again.
+                $openers = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))->reportedOpenersAfter($planner);
+                $passes[] = $openers;
+                $repaired = $openers->repair() ?? self::passSettled($openers, $tree, $options, $treePrint);
+                $spans = null;
                 if ($repaired === null) {
-                    $last = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))
-                        ->reportedOpenersAfter($byKind)->retestingAfter($byKind)->twinOf($openers);
-                    $passes[] = $last;
-                    $repaired = $last->repair() ?? self::passSettled($last, $tree, $options, $treePrint);
+                    // C2-W-125: where every form loses a node, the passes by kind and by reported opener run again and
+                    // retest the escapes they placed together.
+                    $byKind = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))
+                        ->chargedAfter($openers)->retestingAfter(null)->twinOf($planner);
+                    $passes[] = $byKind;
+                    $repaired = $byKind->repair() ?? self::passSettled($byKind, $tree, $options, $treePrint);
+                    if ($repaired === null) {
+                        $last = (new RepairPlanner($tree, $layout, $options, $seed, $treePrint))
+                            ->reportedOpenersAfter($byKind)->retestingAfter($byKind)->twinOf($openers);
+                        $passes[] = $last;
+                        $repaired = $last->repair() ?? self::passSettled($last, $tree, $options, $treePrint);
+                    }
                 }
             }
-        }
-        // The form of the groups where no pass settles every group; the authored-block fallback starts from it.
-        $unsettled = null;
-        if (count($passes) > 1 && ($repaired === null || end($passes)->resultEscapes() !== null)) {
-            $local = null;
-            if ($removed === [] && $result->diagnostics === []) {
-                $groups ??= self::recording(
-                    static fn (): string => self::localWrite($tree, $layout, $options, false)[0]->source,
-                    false,
-                )[1][0][1] ?? null;
-                $local = $groups === null ? null : [$result->source, $groups];
+            // The form of the groups where no pass settles every group; the authored-block fallback starts from it.
+            $unsettled = null;
+            if (count($passes) > 1 && ($repaired === null || end($passes)->resultEscapes() !== null)) {
+                $local = null;
+                if ($removed === [] && $result->diagnostics === []) {
+                    $groups ??= self::recording(
+                        static fn (): string => self::localWrite($tree, $layout, $options, false)[0]->source,
+                        false,
+                    )[1][0][1] ?? null;
+                    $local = $groups === null ? null : [$result->source, $groups];
+                }
+                [$joined, $holds] = self::groupPasses($passes, $local, $tree, $layout, $options, $treePrint) ?? [null, false];
+                if ($holds) {
+                    $repaired = $joined;
+                } elseif ($repaired === null) {
+                    $unsettled = $joined;
+                }
             }
-            [$joined, $holds] = self::groupPasses($passes, $local, $tree, $layout, $options, $treePrint) ?? [null, false];
-            if ($holds) {
-                $repaired = $joined;
-            } elseif ($repaired === null) {
-                $unsettled = $joined;
-            }
+            unset($passes);
         }
-        unset($passes);
 
         if ($repaired === null) {
             // C2-W-125, case eight: the conservative form escapes the bracket of every `^[`, which lets a caret pair the
@@ -1926,6 +1936,56 @@ final class Writer
         $repaired = self::prunedEmptyLabelBrackets($pruned, $treePrint, $options, $pruned === $repaired ? $spans : null);
 
         return new WriteResult($repaired, []);
+    }
+
+    /**
+     * C2-W-089 (carve-js `writeDocument` on the repair path): each top-level group the bare write gives is written
+     * through `Check\Passes`, and the forms take the ranges of their groups in the bare source, so the blank lines
+     * between groups stay those of the block writer. With the form comes whether a group lost a node.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     *
+     * @return array{string, bool}
+     */
+    private static function passesRepair(array $tree, ?array $layout, array $options): array
+    {
+        $ranges = null;
+        $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
+        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
+        $document = Check\Node::mirror(['type' => 'document', 'children' => $children]);
+        $nodes = $document->children();
+        // carve-js `prepareDocumentWriter`: a group is parsed with the definitions of the whole document in scope.
+        $linkKeys = [];
+        $abbreviations = [];
+        foreach ($children as $child) {
+            if (($child['type'] ?? null) === 'link_reference_definition' && is_string($child['key'] ?? null)) {
+                $linkKeys[$child['key']] = true;
+            } elseif (($child['type'] ?? null) === 'abbreviation_def' && is_string($child['key'] ?? null)) {
+                $abbreviations[$child['key']] ??= is_string($child['expansion'] ?? null) ? $child['expansion'] : '';
+            }
+        }
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $joined = '';
+        $at = 0;
+        $written = false;
+        $lost = false;
+        foreach ($ranges as [$first, $last, $start, $end]) {
+            $w = new Check\WriterState(new Check\TreeSpell());
+            $w->groupWriter = new Check\TreeGroupWriter($options, $layout);
+            $w->linkKeys = $linkKeys;
+            $w->abbreviations = $abbreviations;
+            $w->options = $parseOptions;
+            Check\Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
+            $lost = $lost || $w->lost !== [];
+            $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
+            $at = $end;
+            $written = $written || $w->lines !== [];
+        }
+
+        return [$joined . substr($bare, $at), $lost];
     }
 
     /**
@@ -3698,6 +3758,21 @@ final class Writer
         }
 
         return true;
+    }
+
+    /**
+     * The layout of a group of top-level blocks written as a document of its own (`Check\TreeGroupWriter`).
+     *
+     * @param array<mixed> $layout
+     * @param array<int, int> $map
+     *
+     * @return array<mixed>|null
+     *
+     * @internal
+     */
+    public static function groupLayout(array $layout, array $map): ?array
+    {
+        return self::remapRoot($layout, $map);
     }
 
     /**
