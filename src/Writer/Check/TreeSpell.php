@@ -52,6 +52,7 @@ final class TreeSpell implements Spell
         if ($nodes === []) {
             return '';
         }
+        TreeGroupWriter::loseWritten($w, $nodes);
         $escapes = [];
         $list = [];
         $open = [];

@@ -44,7 +44,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     public function write(WriterState $w, array $group): void
     {
-        self::loseEmptyLeaves($w, $group);
+        self::loseWritten($w, $group);
         self::placeEscapes($w, $group);
         [$tree, $escapes] = self::document($w, $group);
         if (self::escapeLoneLinkBrackets($w, $group, $tree)) {
@@ -303,20 +303,24 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
-     * carve-js `textLeaf`: a paragraph, heading or term with no content has no spelling.
+     * The losses the carve-js writer reports while it writes `nodes`: a paragraph, heading or term with no content
+     * (`textLeaf`), and each code span glued behind another one, whose run is written as one span (`codeRunEnd`,
+     * C2-W-112).
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function loseEmptyLeaves(WriterState $w, array $nodes): void
+    public static function loseWritten(WriterState $w, array $nodes): void
     {
-        foreach ($nodes as $node) {
-            if (isset(self::TEXT_LEAVES[$node->type])) {
-                if ($node->children() === []) {
-                    $w->lose($node, null);
-                }
-            } else {
-                self::loseEmptyLeaves($w, $node->children());
+        foreach ($nodes as $at => $node) {
+            if ($at > 0 && Compare::joinsNextCode($nodes, $at - 1)) {
+                $w->lose($node, null);
+            }
+            $children = $node->children();
+            if (isset(self::TEXT_LEAVES[$node->type]) && $children === []) {
+                $w->lose($node, null);
+            } elseif ($children !== []) {
+                self::loseWritten($w, $children);
             }
         }
     }

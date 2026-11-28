@@ -2431,7 +2431,7 @@ final class Compare
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $at
      */
-    private static function joinsNextCode(array $nodes, int $at): bool
+    public static function joinsNextCode(array $nodes, int $at): bool
     {
         $node = $nodes[$at] ?? null;
 
