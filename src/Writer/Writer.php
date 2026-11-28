@@ -1990,10 +1990,15 @@ final class Writer
         $written = false;
         $lost = false;
         $layoutIndex = self::layoutIndex($layout);
+        $verbatimIndex = self::layoutIndex(self::$verbatimLayout);
         foreach ($ranges as [$first, $last, $start, $end]) {
             $w = new WriterState(new TreeSpell());
             $groupLayout = self::remapRange($layout, $layoutIndex, $first, $last);
             $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true);
+            if (self::$verbatimLayout !== null) {
+                $rawLayout = self::remapRange(self::$verbatimLayout, $verbatimIndex, $first, $last);
+                $w->verbatimGroupWriter = new TreeGroupWriter($options, $rawLayout, true);
+            }
             $w->linkKeys = $linkKeys;
             $w->abbreviations = $abbreviations;
             $w->options = $parseOptions;

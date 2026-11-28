@@ -54,6 +54,9 @@ final class WriterState
     // The writer of the group's lines (carve-js `writeBlocks`).
     public ?GroupWriter $groupWriter = null;
 
+    // The same group written with the sidecar's authored reference text (C2-W-075).
+    public ?GroupWriter $verbatimGroupWriter = null;
+
     // C2-W-125 case five: the group holds link text, and its bare brackets took their backslash.
     public bool $sawLink = false;
 

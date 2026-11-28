@@ -138,7 +138,7 @@ final class Passes
         $w->kindRounds = true;
         $saved = self::save($w);
         self::repairOnce($w, $document, $group, $first, $memo);
-        if (self::passSettled($w, $reported)) {
+        if (self::passSettled($w, $group, $first, $reported)) {
             return;
         }
         self::restore($w, $saved);
@@ -147,7 +147,7 @@ final class Passes
         $w->closerKinds = true;
         self::repairOnce($w, $document, $group, $first, $memo);
         $w->closerKinds = false;
-        if (self::passSettled($w, $reported)) {
+        if (self::passSettled($w, $group, $first, $reported)) {
             return;
         }
         // C2-W-088: where the rounds by kind lose a node, the rounds of the reported openers only give the form.
@@ -156,7 +156,7 @@ final class Passes
         $w->kindRounds = false;
         self::repairOnce($w, $document, $group, $first, $memo);
         $w->kindRounds = true;
-        if (self::passSettled($w, $reported)) {
+        if (self::passSettled($w, $group, $first, $reported)) {
             return;
         }
         // C2-W-125: where every form loses a node, a trial that gives the tree only with a backslash behind it is kept.
@@ -171,7 +171,7 @@ final class Passes
             self::repairOnce($w, $document, $group, $first, $memo);
             $w->wholeTrials = false;
             $w->kindRounds = true;
-            if (self::passSettled($w, $reported)) {
+            if (self::passSettled($w, $group, $first, $reported)) {
                 $w->trialLog = null;
 
                 return;
@@ -632,10 +632,29 @@ final class Passes
 
     /**
      * C2-W-075 (carve#6813): a pass settles the group where it reports no loss.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function passSettled(WriterState $w, int $reported): bool
+    private static function passSettled(WriterState $w, array $group, bool $first, int $reported): bool
     {
-        return count($w->lossLog) === $reported;
+        if (count($w->lossLog) === $reported) {
+            return true;
+        }
+        if ($w->verbatimGroupWriter === null) {
+            return false;
+        }
+        $trial = clone $w;
+        $trial->groupWriter = $w->verbatimGroupWriter;
+        $trial->lines = [];
+        $trial->starts = [];
+        $trial->writeGroup($group);
+        $parsed = Compare::parseChunk($trial, Round::source($trial, $first && !$w->blankFirst));
+        if (!self::matchesGroup($parsed->children(), $group)) {
+            return false;
+        }
+        $w->rollBackLosses($reported);
+
+        return true;
     }
 
     /**
