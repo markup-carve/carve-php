@@ -39,6 +39,11 @@ final class DataRunState
     private array $blockDemand = [];
 
     /**
+     * @var array<string, int> The first source offset of each footnote definition key.
+     */
+    private array $firstFootnoteStart = [];
+
+    /**
      * @phpstan-param TypedRules $typedRules
      * @phpstan-param UntypedRules $untypedRules
      * @phpstan-param array<string, bool> $lookupRules
@@ -164,6 +169,9 @@ final class DataRunState
     public function onBlock(stdClass $record): bool
     {
         $type = $record->type ?? '';
+        if ($type === 'footnote' && is_string($record->nodeSource['key'] ?? null)) {
+            $this->firstFootnoteStart[$record->nodeSource['key']] ??= $record->start;
+        }
         $kept = false;
         if (isset($this->needBlocks[$type]) || isset($this->needBlocks['*'])) {
             $this->lookupBlocks[] = $record;
@@ -182,6 +190,12 @@ final class DataRunState
     {
         foreach ($this->typedRules[$kind][$record->type ?? ''] ?? [] as $rule) {
             if ($this->lookupRules[$rule['id']] === $lookups && !($this->absentRule[$rule['id']] ?? false)) {
+                if (
+                    $rule['id'] === 'unused-footnote-definition'
+                    && ($this->firstFootnoteStart[$record->nodeSource['key'] ?? ''] ?? null) !== $record->start
+                ) {
+                    continue;
+                }
                 if ($rule['id'] === 'uneven-list-indent' && $this->rules->rejectsUnevenListIndent($record)) {
                     continue;
                 }
