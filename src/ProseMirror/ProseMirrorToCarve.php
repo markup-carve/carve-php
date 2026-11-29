@@ -667,7 +667,7 @@ final class ProseMirrorToCarve
                 $kept[] = $child;
             }
         }
-        $only = count($kept) === 1 && is_array($kept[0]) ? $kept[0] : [];
+        $only = self::roleTarget($kept);
         $type = $only['type'] ?? null;
         if ($type === 'image' || ($type === 'math' && ($only['display'] ?? false) === true)) {
             // The role paragraph's source cannot hold the blank text beside its one image or math.
@@ -676,6 +676,31 @@ final class ProseMirrorToCarve
         }
 
         return $node;
+    }
+
+    /**
+     * A role target may be followed only by transparent comment lines.
+     *
+     * @param array<mixed> $children
+     *
+     * @return array<mixed>
+     */
+    private static function roleTarget(array $children): array
+    {
+        $first = is_array($children[0] ?? null) ? $children[0] : [];
+        $break = false;
+        foreach (array_slice($children, 1) as $follower) {
+            $type = is_array($follower) ? ($follower['type'] ?? null) : null;
+            if ($type === 'soft_break' && !$break) {
+                $break = true;
+            } elseif ($type === 'comment' && $break) {
+                $break = false;
+            } else {
+                return [];
+            }
+        }
+
+        return $break ? [] : $first;
     }
 
     /**
