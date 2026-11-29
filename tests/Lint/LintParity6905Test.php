@@ -97,6 +97,12 @@ final class LintParity6905Test extends TestCase
             'shortcut text' => ["x [a %% b]\n\n[a]: /u\n", []],
             'bracket apart from the pair' => ["[x] [a %% b]\n\n[x]: /u\n", []],
             'inline link text' => ["[a %% b](/u)\n", []],
+            'escaped footnote opener' => ["\\[^a %% b]\n", []],
+            'inline footnote opener' => ["x ^[^a %% b] y\n", []],
+            'escaped full reference closer' => ["[x\\][a %% b]\n", []],
+            'escaped full reference label opener' => ["[x]\\[a %% b]\n", []],
+            'paired backslashes before footnote opener' => ["\\\\[^a %% b]\n", [['comment-in-reference-label', '', 5, 11]]],
+            'paired backslashes before full reference closer' => ["[x\\\\][a %% b]\n", [['comment-in-reference-label', '', 7, 13]]],
         ];
     }
 
