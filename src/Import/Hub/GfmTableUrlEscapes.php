@@ -64,11 +64,26 @@ final class GfmTableUrlEscapes
         $quoted = preg_quote($marker, '/');
         $html = preg_replace_callback(
             '/href="[^"]*' . $quoted . '[^"]*"/',
-            static fn (array $match): string => str_replace($marker, '%7C', $match[0]),
+            static fn (array $match): string => self::restoreMarkers($match[0], $marker, true),
             $html,
         ) ?? $html;
 
-        return str_replace($marker, '|', $html);
+        return self::restoreMarkers($html, $marker, false);
+    }
+
+    private static function restoreMarkers(string $text, string $marker, bool $href): string
+    {
+        return preg_replace_callback(
+            '/' . preg_quote($marker, '/') . '(?:s([0-9]+))?/',
+            static function (array $match) use ($href): string {
+                if (isset($match[1])) {
+                    return str_repeat($href ? '%5C' : '\\', (int)$match[1]);
+                }
+
+                return $href ? '%7C' : '|';
+            },
+            $text,
+        ) ?? $text;
     }
 
     /**
@@ -288,15 +303,19 @@ final class GfmTableUrlEscapes
         $out = '';
         $length = strlen($token);
         for ($i = 0; $i < $length; $i++) {
-            if (
-                $token[$i] === '\\' && ($token[$i + 1] ?? '') === '|'
-                && ($i === 0 || $token[$i - 1] !== '\\')
-            ) {
-                $out .= $marker;
-                $i++;
-            } else {
-                $out .= $token[$i];
+            if ($token[$i] === '\\') {
+                $run = strspn($token, '\\', $i);
+                if (($token[$i + $run] ?? '') === '|' && $run % 2 === 1) {
+                    if ($run > 1) {
+                        $out .= $marker . 's' . ($run - 1);
+                    }
+                    $out .= $marker;
+                    $i += $run;
+
+                    continue;
+                }
             }
+            $out .= $token[$i];
         }
 
         return $out;

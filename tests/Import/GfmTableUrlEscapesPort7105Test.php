@@ -143,12 +143,14 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
         );
     }
 
-    public function testTwoBackslashesDoNotEscapeTheTablePipe(): void
+    public function testOddBackslashRunsKeepThePipeInsideTheBareUrl(): void
     {
-        $this->assertSame(
-            "|= [https://e.com/a](https://e.com/a)\\|b |= z |\n",
-            Carve::importDocument("| https://e.com/a\\\\|b | z |\n|---|---|\n", ['from' => 'gfm'])->source,
-        );
+        foreach ([3, 5] as $slashes) {
+            $expected = '|= [https://e.com/a' . str_repeat('\\', 2 * ($slashes - 1) + 1)
+                . '|b](https://e.com/a' . str_repeat('%5C', $slashes - 1) . "%7Cb) |= z |\n";
+            $input = '| https://e.com/a' . str_repeat('\\', $slashes) . "|b | z |\n|---|---|\n";
+            $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        }
     }
 
     public function testOneDashDelimitersAndColumnCounts(): void
