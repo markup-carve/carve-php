@@ -21,6 +21,7 @@ final class MappingEntry
      * @param \Closure|null $toTree
      * @param \Closure|null $fromTree
      * @param bool $carve Whether the host node type has a `carve` attribute, so a top-level node keeps its place.
+     * @param bool $marks Whether a mapped inline atom inherits surrounding marks.
      */
     public function __construct(
         public readonly ?string $as,
@@ -30,6 +31,7 @@ final class MappingEntry
         public readonly ?Closure $toTree = null,
         public readonly ?Closure $fromTree = null,
         public readonly bool $carve = false,
+        public readonly bool $marks = false,
     ) {
     }
 }

@@ -143,6 +143,10 @@ final class Kit
         if (!is_bool($carve)) {
             throw new InvalidArgumentException(sprintf('mapping: "carve" of "%s" must be a boolean', $name));
         }
+        $marks = $entry['marks'] ?? false;
+        if (!is_bool($marks)) {
+            throw new InvalidArgumentException(sprintf('mapping: "marks" of "%s" must be a boolean', $name));
+        }
         $toTree = $entry['toTree'] ?? null;
         $fromTree = $entry['fromTree'] ?? null;
         if ($toTree instanceof Closure || $fromTree instanceof Closure) {
@@ -151,10 +155,11 @@ final class Kit
                 toTree: $toTree instanceof Closure ? $toTree : null,
                 fromTree: $fromTree instanceof Closure ? $fromTree : null,
                 carve: $carve,
+                marks: $marks,
             );
         }
 
-        return self::declaredEntry($kind, $name, $entry, $carve);
+        return self::declaredEntry($kind, $name, $entry, $carve, $marks);
     }
 
     /**
@@ -162,10 +167,11 @@ final class Kit
      * @param string $name
      * @param array<mixed> $entry
      * @param bool $carve
+     * @param bool $marks
      *
      * @throws \InvalidArgumentException
      */
-    private static function declaredEntry(string $kind, string $name, array $entry, bool $carve): MappingEntry
+    private static function declaredEntry(string $kind, string $name, array $entry, bool $carve, bool $marks): MappingEntry
     {
         $allowed = $kind === 'marks' ? ['span'] : ['span', 'div'];
         $as = $entry['as'] ?? null;
@@ -199,7 +205,7 @@ final class Kit
         }
 
         // A declared node is an atom unless it has `content: true`.
-        return new MappingEntry($as, $class, $names, $content, carve: $carve);
+        return new MappingEntry($as, $class, $names, $content, carve: $carve, marks: $marks);
     }
 
     /**
