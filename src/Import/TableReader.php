@@ -282,10 +282,12 @@ final class TableReader
                 continue;
             }
             $cells = [];
-            $rowHead = $inHead || count($rows) < $headRows;
+            $rowIndex = count($rows);
+            $rowHead = $inHead || $rowIndex < $headRows;
+            $rowsLeft = $rowIndex < $headRows ? $headRows - $rowIndex : $rowCount - $rowIndex;
             foreach ($child->elements() as $entry) {
                 if ($entry->name === 'th' || $entry->name === 'td') {
-                    $cells[] = $this->cell($entry, $rowHead, $rowCount - count($rows));
+                    $cells[] = $this->cell($entry, $rowHead, $rowsLeft);
                 } else {
                     $this->context->report($entry, 'import-structure-repaired', 'Non-cell child in HTML row');
                 }

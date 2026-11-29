@@ -89,6 +89,20 @@ final class HtmlTableBudget7102Test extends TestCase
         }
     }
 
+    public function testHeaderRowspanStopsAtTheSplitFromBodyRows(): void
+    {
+        $html = '<table><tr><th rowspan="2" colspan="3">x</th></tr><tr><td>y</td></tr></table>';
+        try {
+            Carve::importHtml($html, ['maxNodes' => 9]);
+            self::fail('The three header columns must be charged');
+        } catch (ImportLimitError) {
+        }
+        $result = Carve::importHtml($html, ['maxNodes' => 10]);
+        $head = $result->document['children'][0]['children'][0]['children'][0]['children'][0];
+        self::assertSame(3, $head['colspan']);
+        self::assertArrayNotHasKey('rowspan', $head);
+    }
+
     public function testInlineOnlyAndFigurePaths(): void
     {
         $ignored = [
