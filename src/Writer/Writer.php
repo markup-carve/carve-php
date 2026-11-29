@@ -305,7 +305,9 @@ final class Writer
             try {
                 $written = ReadbackRound::memoized(static fn (): WriteResult => Blocks::withLeadMemo(
                     static fn (): WriteResult => WriteMemo::scoped(
-                        static fn (): WriteResult => self::writeChecked($tree, $writeLayout, $options),
+                        static fn (): WriteResult => TreeGroupWriter::scoped(
+                            static fn (): WriteResult => self::writeChecked($tree, $writeLayout, $options),
+                        ),
                     ),
                 ));
             } finally {

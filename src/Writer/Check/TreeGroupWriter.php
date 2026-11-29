@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
@@ -33,10 +34,28 @@ final class TreeGroupWriter implements GroupWriter
     private const INLINE_LEAVES = self::TEXT_LEAVES + ['snippet_definition' => true, 'cell_paragraph' => true, 'line' => true];
 
     /**
-     * @var array<string, array{array<string, true>, array<string, mixed>}> The glued pairs and the options that keep
-     *     extension callback identities alive while their memo entry is present.
+     * @var array<string, array{array<string, true>, array<string, mixed>}>|null The glued pairs and the options that keep
+     *     extension callback identities alive until the outer write ends; null outside that write.
      */
-    private static array $glueMemo = [];
+    private static ?array $glueMemo = null;
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $write
+     *
+     * @return T
+     */
+    public static function scoped(Closure $write): mixed
+    {
+        $outer = self::$glueMemo;
+        self::$glueMemo ??= [];
+        try {
+            return $write();
+        } finally {
+            self::$glueMemo = $outer;
+        }
+    }
 
     /**
      * @param array<string, mixed> $options
@@ -347,6 +366,9 @@ final class TreeGroupWriter implements GroupWriter
      */
     private static function rememberGlue(string $key, array $glued, array $options): array
     {
+        if (self::$glueMemo === null) {
+            return $glued;
+        }
         if (isset(self::$glueMemo[$key])) {
             return $glued === [] ? self::$glueMemo[$key][0] : $glued;
         }
