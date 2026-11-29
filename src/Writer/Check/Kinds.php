@@ -36,6 +36,26 @@ final class Kinds
     private static ?WeakMap $blockCache = null;
 
     /**
+     * A long group can build a large kind index in one round and not ask for it again. Release it before the next
+     * write; a later kind check rebuilds the same index from the unchanged group.
+     */
+    public static function releaseLargeGroup(WriterState $w): void
+    {
+        if (self::$blockCache === null) {
+            return;
+        }
+        $bytes = 0;
+        foreach ($w->lines as $line) {
+            $bytes += strlen($line) + 1;
+            if ($bytes > 65536) {
+                unset(self::$blockCache[$w]);
+
+                return;
+            }
+        }
+    }
+
+    /**
      * C2-W-088: the text nodes of each block of `group`, in order, with the block that holds them, by node id.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w

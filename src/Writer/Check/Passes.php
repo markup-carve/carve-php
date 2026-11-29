@@ -300,6 +300,9 @@ final class Passes
         $recent = [];
         $nodes = self::groupNodes($group);
         for ($round = 0;; $round++) {
+            if ($round > 0) {
+                Kinds::releaseLargeGroup($w);
+            }
             self::resetLines($w);
             $w->writeGroup($group);
             if ($w->lines === []) {
