@@ -42,6 +42,22 @@ final class DjotInlineParser extends InlineParser
 
     private ?InlineParser $library = null;
 
+    /**
+     * An unclosed code run with no content cannot be written as a Carve code span. Preserve its source as text.
+     *
+     * @return array{node: \Djot\Node\Inline\Code|\Djot\Node\Inline\RawInline|\Djot\Node\Inline\Text, pos: int}|null
+     */
+    protected function parseCodeSpan(string $text, int $pos): ?array
+    {
+        $width = strspn($text, '`', $pos);
+        $tail = substr($text, $pos + $width);
+        if ($width > 0 && trim($tail, ' ') === '') {
+            return ['node' => new Text(substr($text, $pos)), 'pos' => strlen($text)];
+        }
+
+        return parent::parseCodeSpan($text, $pos);
+    }
+
     private ?string $bracketScanText = null;
 
     /**
