@@ -356,7 +356,7 @@ final class State
         foreach (array_keys($paragraphs) as $where) {
             unset($this->lost[$where]);
         }
-        $this->lose($path, (string)($block['type'] ?? ''), null);
+        $this->lose($path, is_string($block['type'] ?? null) ? $block['type'] : '', null);
     }
 
     /**
