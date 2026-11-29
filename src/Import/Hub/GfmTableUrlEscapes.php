@@ -133,11 +133,11 @@ final class GfmTableUrlEscapes
             return $line;
         }
         foreach (array_reverse($found[0]) as [$candidate, $at]) {
-            if (self::insideMarkup(substr($line, 0, $at))) {
-                continue;
-            }
             $token = self::urlToken($candidate);
-            if (!str_contains($token, '\\|')) {
+            if (
+                !str_contains($token, '\\|')
+                || self::insideMarkup(substr($line, 0, $at), substr($line, $at + strlen($token)))
+            ) {
                 continue;
             }
             $line = substr_replace($line, str_replace('\\|', $marker, $token), $at, strlen($token));
@@ -146,7 +146,7 @@ final class GfmTableUrlEscapes
         return $line;
     }
 
-    private static function insideMarkup(string $before): bool
+    private static function insideMarkup(string $before, string $after): bool
     {
         if (str_ends_with($before, '<')) {
             return true;
@@ -156,7 +156,10 @@ final class GfmTableUrlEscapes
         }
         $lastOpen = strrpos($before, '[');
         $lastClose = strrpos($before, ']');
-        if ($lastOpen !== false && ($lastClose === false || $lastOpen > $lastClose)) {
+        if (
+            $lastOpen !== false && ($lastClose === false || $lastOpen > $lastClose)
+            && preg_match('/^\](?:\(|\[)/', $after) === 1
+        ) {
             return true;
         }
 
@@ -166,6 +169,7 @@ final class GfmTableUrlEscapes
     private static function urlToken(string $candidate): string
     {
         $depth = 0;
+        $brackets = 0;
         $length = strlen($candidate);
         for ($i = 0; $i < $length; $i++) {
             $char = $candidate[$i];
@@ -184,6 +188,13 @@ final class GfmTableUrlEscapes
                     break;
                 }
                 $depth--;
+            } elseif ($char === '[') {
+                $brackets++;
+            } elseif ($char === ']') {
+                if ($brackets === 0) {
+                    break;
+                }
+                $brackets--;
             }
         }
 
