@@ -432,12 +432,16 @@ final class BlockReader
         if (Notes::isSection($node)) {
             return $this->footnoteSection($node);
         }
+        $marked = Notes::hasMarker($node);
         $elements = $node->elements();
         $first = $elements[0] ?? null;
         $level = $first === null ? null : self::headingLevel($first);
         $at = $first === null ? 0 : (int)array_search($first, $node->children, true);
         $before = array_slice($node->children, 0, $at);
         if ($first === null || $level === null || array_filter($before, static fn (HtmlNode $n): bool => !$n->isBlank()) !== []) {
+            if ($marked) {
+                return $this->ordinaryMarkedSection($node, $top);
+            }
             foreach (['data-carve-explicit-id', 'data-carve-generated-id'] as $name) {
                 if ($node->has($name)) {
                     $this->context->ignoredCarrier($node, $name, 'the section opens with no heading');
@@ -451,6 +455,22 @@ final class BlockReader
         $heading = $this->heading($first, $level, $this->sectionId($node, $first));
 
         return array_merge([$heading], $this->flow(array_slice($node->children, $at + 1), $node, $top));
+    }
+
+    /**
+     * A marked section without a first ordered list reads as ordinary content (carve#7060).
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function ordinaryMarkedSection(HtmlNode $node, bool $top): array
+    {
+        $omit = $node->attr('role') === 'doc-endnotes' ? ['role'] : [];
+        $mapped = Attrs::withoutClasses(Attrs::of($node, $omit, false, $this->context), ['footnotes']);
+        if ($mapped !== []) {
+            return [['type' => 'div', 'children' => $this->blocks($node)] + $mapped];
+        }
+
+        return $this->flow($node->children, $node, $top);
     }
 
     /**
@@ -497,8 +517,6 @@ final class BlockReader
     {
         $ordered = $node->firstElement('ol');
         if ($ordered === null) {
-            $this->context->report($node, 'import-structure-repaired', 'Footnote section has no ordered list');
-
             return [];
         }
         foreach ($ordered->elements() as $item) {

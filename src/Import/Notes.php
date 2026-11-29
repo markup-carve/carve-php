@@ -12,9 +12,20 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class Notes
 {
-    public static function isSection(HtmlNode $node): bool
+    public static function hasMarker(HtmlNode $node): bool
     {
         return $node->isElement('section') && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
+    }
+
+    public static function isSection(HtmlNode $node): bool
+    {
+        if ($node->noteSection !== null) {
+            return $node->noteSection;
+        }
+
+        return $node->noteSection = $node->isElement('section')
+            && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true))
+            && $node->firstElement('ol') !== null;
     }
 
     /**
