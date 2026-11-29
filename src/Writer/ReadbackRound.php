@@ -25,6 +25,21 @@ final class ReadbackRound
     ];
 
     /**
+     * An unexpected block container can hide more unexpected openers in its descendants.
+     *
+     * @var array<string>
+     */
+    private const BLOCK_CONTAINERS = [
+        'div',
+        'admonition',
+        'block_quote',
+        'list',
+        'list_item',
+        'definition_list',
+        'definition_description',
+    ];
+
+    /**
      * The source bytes the read-back memo keeps. A longer source is kept only where the caller reads it again, and
      * only the last one, so a long document holds at most one tree beside the writer's (carve#6413).
      *
@@ -385,7 +400,7 @@ final class ReadbackRound
             }
             $unexpected = self::noteNode($node, $text, $actual, $openers, $expected);
             self::noteAttached($node, $attached);
-            if ($unexpected && !in_array($node['type'] ?? '', ['div', 'admonition', 'block_quote', 'list', 'list_item'], true)) {
+            if ($unexpected && !in_array($node['type'] ?? '', self::BLOCK_CONTAINERS, true)) {
                 // An inline construct consumes its source. A block container still exposes its nested
                 // openers to the same kind round.
                 continue;

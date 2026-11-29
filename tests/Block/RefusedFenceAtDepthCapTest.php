@@ -95,7 +95,7 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         $source = implode("\n", $lines) . "\n";
 
         $written = Carve::formatWithDiagnostics($source);
-        self::assertSame([], $written->diagnostics);
+        self::assertSame(array_fill(0, 200, 'unclosed-container-fence'), $written->codes());
         self::assertStringContainsString("> \\::::\n> \\:::\n", $written->source);
 
         $original = TreeEncoder::decodedForWriter(Carve::parse($source));
