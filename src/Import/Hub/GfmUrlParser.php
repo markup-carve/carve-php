@@ -27,7 +27,8 @@ final class GfmUrlParser implements InlineParserInterface
         }
         $line = $cursor->getLine();
         $start = $cursor->getBytePosition();
-        if (preg_match('/\G(?:https?:\/\/|ftp:\/\/|www\.)(?:[^\s\/<\[\]?#]+|\[[0-9a-f:.]+\])+/iu', $line, $host, 0, $start) !== 1) {
+        $domain = '(?:(?:[\pL\pN_-]+\.)+[\pL\pN-]+|[\pL\pN_-]+|\[[0-9a-f:.]+\])';
+        if (preg_match('/\G(?:https?:\/\/|ftp:\/\/|www\.)' . $domain . '(?::[0-9]+)?/iu', $line, $host, 0, $start) !== 1) {
             return false;
         }
         $end = $start + strlen($host[0]);
@@ -50,7 +51,12 @@ final class GfmUrlParser implements InlineParserInterface
         }
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
         $href = str_starts_with($url, 'www.') ? 'http://' . $url : $url;
-        $href = str_replace(['[', ']', '>', '\\'], ['%5B', '%5D', '%3E', '%5C'], $href);
+        $href = str_replace(
+            ['[', ']', '>', '\\', '"', '^', '`', '{', '|', '}'],
+            ['%5B', '%5D', '%3E', '%5C', '%22', '%5E', '%60', '%7B', '%7C', '%7D'],
+            $href,
+        );
+        $href = preg_replace('/%(?![A-Za-z0-9]{2})/', '%25', $href) ?? $href;
         $context->getContainer()->appendChild(new Link($href, $url));
 
         return true;

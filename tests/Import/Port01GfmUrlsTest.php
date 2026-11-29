@@ -62,4 +62,21 @@ final class Port01GfmUrlsTest extends TestCase
             $this->assertStringContainsString('href="' . $href . '"', Carve::render($result->source));
         }
     }
+
+    public function testGfmBareUrlRequiresAHostAndEncodesPathPunctuation(): void
+    {
+        foreach (['https://@', 'https://:bad', 'www.@'] as $input) {
+            $result = Carve::importDocument($input, ['from' => 'gfm']);
+            $this->assertStringNotContainsString('<a ', Carve::render($result->source));
+        }
+        $urls = [
+            'https://e.com/a`b' => 'https://e.com/a%60b',
+            'https://e.com/a%b' => 'https://e.com/a%25b',
+            'https://e.com/a{b' => 'https://e.com/a%7Bb',
+        ];
+        foreach ($urls as $input => $href) {
+            $result = Carve::importDocument($input, ['from' => 'gfm']);
+            $this->assertStringContainsString('href="' . $href . '"', Carve::render($result->source));
+        }
+    }
 }
