@@ -28,7 +28,7 @@ final class RangedCommentDroppedEmptyTest extends TestCase
             'empty q' => ['<q></q>', "{#n#}y\n", ['import-element-mapped']],
             'empty strong with an id' => ['<strong id="u"></strong>', "{#n#}y\n", ['import-structure-repaired']],
             'empty mark with a class' => ['<mark class="c"></mark>', "{#n#}y\n", ['import-structure-repaired']],
-            'empty sup with lang' => ['<sup lang="de"></sup>', "{#n#}y\n", []],
+            'empty sup with lang' => ['<sup lang="de"></sup>', "{#n#}y\n", ['import-structure-repaired']],
             'empty link' => ['<a href="u"></a>', "{#n#}y\n", []],
             'empty em in a kept strong' => [
                 '<strong>a<em title="x"></em></strong>',
