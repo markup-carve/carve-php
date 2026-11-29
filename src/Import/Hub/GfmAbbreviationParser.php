@@ -26,7 +26,7 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
         $host = $parserState->getActiveBlockParser()->getBlock();
-        if (!$host instanceof Document && !$host->parent() instanceof Document) {
+        if (!$host instanceof Document && !$host instanceof GfmAbbreviation) {
             return BlockStart::none();
         }
         if ($cursor->getBytePosition() !== 0 || $cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '*') {

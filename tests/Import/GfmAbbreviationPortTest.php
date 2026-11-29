@@ -55,4 +55,13 @@ final class GfmAbbreviationPortTest extends TestCase
             Carve::importDocument("- *[A]: a\n- x\n", ['from' => 'gfm'])->source,
         );
     }
+
+    public function testDefinitionLikeLineDoesNotInterruptAParagraph(): void
+    {
+        $input = "hello\n*[A]: a\nworld\n";
+        $result = Carve::importDocument($input, ['from' => 'gfm']);
+
+        self::assertSame($input, $result->source);
+        self::assertSame('paragraph', $result->document['children'][0]['type']);
+    }
 }
