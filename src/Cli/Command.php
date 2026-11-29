@@ -1180,7 +1180,7 @@ HELP;
             throw new OptionError('bad value for --to');
         }
         $exporter = new $exporterClass();
-        $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions'];
+        $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
         $exportOptions = array_intersect_key($options, array_flip($exportKeys));
         $export = $exporter->export($tree, $exportOptions);
 

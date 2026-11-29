@@ -84,6 +84,8 @@ final class Exporter
 
     public bool $smartTypography;
 
+    public string $profile;
+
     /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Node|null}>
      */
@@ -117,6 +119,7 @@ final class Exporter
         ?Facts $facts,
     ) {
         $this->smartTypography = $options->smartTypography;
+        $this->profile = $options->profile;
         $this->state = new RenderState($document, $options, null, $facts);
         foreach ($options->extensions as $definition) {
             $this->extensions[$definition->name] = $definition;
@@ -141,7 +144,7 @@ final class Exporter
             if ($name === 'headingShift' && $target !== 'markdown') {
                 throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
             }
-            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'headingShift'], true)) {
+            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'headingShift', 'profile'], true)) {
                 throw new OptionError('unknown option ' . $name);
             }
         }

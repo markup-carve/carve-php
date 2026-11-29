@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Writer\Width;
@@ -270,6 +272,7 @@ final class Text
      * @param array<string, true> $footnotes Footnote definitions by key.
      * @param array<string, true> $referenced Labels of the link reference definitions some reference used.
      * @param array<string, true> $expandedBefore The pairs the first run wrote.
+     * @param \MarkupCarve\Carve\Html\Profile|null $profile
      */
     private function __construct(
         private Exporter $x,
@@ -277,11 +280,14 @@ final class Text
         private array $footnotes,
         private array $referenced,
         private array $expandedBefore,
+        private ?Profile $profile,
     ) {
     }
 
     public static function export(Exporter $x, bool $ansi): string
     {
+        $profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $profile?->measure($x->document);
         $footnotes = [];
         $referenced = [];
         $abbreviations = false;
@@ -300,19 +306,19 @@ final class Text
             }
         });
         if (!$abbreviations) {
-            return (new self($x, $ansi, $footnotes, $referenced, []))->run()[0];
+            return (new self($x, $ansi, $footnotes, $referenced, [], $profile))->run()[0];
         }
         // A definition's line depends on whether the occurrences after it wrote its expansion, so a document with one
         // runs twice, the first time only to learn that, with its losses and budget thrown away.
         $losses = $x->losses;
         $budget = $x->derivedLeft;
         $reported = $x->derivedReported;
-        [, $expanded] = (new self($x, $ansi, $footnotes, $referenced, []))->run();
+        [, $expanded] = (new self($x, $ansi, $footnotes, $referenced, [], $profile))->run();
         $x->losses = $losses;
         $x->derivedLeft = $budget;
         $x->derivedReported = $reported;
 
-        return (new self($x, $ansi, $footnotes, $referenced, $expanded))->run()[0];
+        return (new self($x, $ansi, $footnotes, $referenced, $expanded, $profile))->run()[0];
     }
 
     /**
@@ -514,6 +520,19 @@ final class Text
 
     private function block(Node $node): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlock($node, $this->x->depth)) {
+            $this->x->loss(
+                $node,
+                'profile-construct-degraded',
+                'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
+            );
+            $paragraphs = array_map(
+                fn (string $text): string => $this->clean(self::decodeHtml($text)),
+                $this->profile->degradedParagraphs($node),
+            );
+
+            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
@@ -986,9 +1005,23 @@ final class Text
 
     private function inline(Node $node): string
     {
+        if ($this->profile !== null && !$this->profile->allowsInline($node)) {
+            $this->x->loss(
+                $node,
+                'profile-construct-degraded',
+                'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
+            );
+
+            return $this->clean(self::decodeHtml($this->profile->plainInline($node)));
+        }
         $method = self::INLINE_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
+    }
+
+    private static function decodeHtml(string $text): string
+    {
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function inlineText(Node $node): string
