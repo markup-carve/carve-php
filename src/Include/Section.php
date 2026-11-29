@@ -10,6 +10,16 @@ use MarkupCarve\Carve\Node;
 final class Section
 {
     /**
+     * Block parents whose own children are selectable body blocks (C2-N-029).
+     *
+     * @var array<string>
+     */
+    private const BODY_PARENTS = [
+        'block_quote', 'div', 'admonition', 'directive', 'figure_group', 'section', 'block_extension',
+        'list_item', 'definition_description',
+    ];
+
+    /**
      * @return array<\MarkupCarve\Carve\Node>|null
      */
     public static function select(Node $document, string $name): ?array
@@ -74,12 +84,8 @@ final class Section
             if (!$heading && self::eligible($node) && $authored === $name) {
                 return [$list, $index];
             }
-            if (
-                $node->children !== null && in_array($node->type, [
-                    'list', 'list_item', 'block_quote', 'div', 'description_list', 'description_item',
-                ], true)
-            ) {
-                $nested = self::findIn($node->children, $name, $heading);
+            foreach (self::bodyLists($node) as $body) {
+                $nested = self::findIn($body, $name, $heading);
                 if ($nested !== null) {
                     return $nested;
                 }
@@ -87,6 +93,35 @@ final class Section
         }
 
         return null;
+    }
+
+    /**
+     * The body's selectable block lists, omitting structural list and definition wrappers.
+     *
+     * @return array<array<\MarkupCarve\Carve\Node>>
+     */
+    private static function bodyLists(Node $node): array
+    {
+        if ($node->type === 'list') {
+            $lists = [];
+            foreach ($node->children ?? [] as $item) {
+                $lists[] = $item->children ?? [];
+            }
+
+            return $lists;
+        }
+        if ($node->type === 'definition_list') {
+            $lists = [];
+            foreach ($node->children ?? [] as $description) {
+                if ($description->type === 'definition_description') {
+                    $lists[] = $description->children ?? [];
+                }
+            }
+
+            return $lists;
+        }
+
+        return in_array($node->type, self::BODY_PARENTS, true) ? [$node->children ?? []] : [];
     }
 
     private static function eligible(Node $node): bool
