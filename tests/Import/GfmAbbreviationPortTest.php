@@ -43,4 +43,16 @@ final class GfmAbbreviationPortTest extends TestCase
         self::assertSame($input, $result->source);
         self::assertSame('paragraph', $result->document['children'][1]['type']);
     }
+
+    public function testNestedDefinitionLikeTextStaysInItsContainer(): void
+    {
+        self::assertSame(
+            "> *[A]: a\n> x\n",
+            Carve::importDocument("> *[A]: a\n> x\n", ['from' => 'gfm'])->source,
+        );
+        self::assertSame(
+            "- *[A]: a\n- x\n",
+            Carve::importDocument("- *[A]: a\n- x\n", ['from' => 'gfm'])->source,
+        );
+    }
 }

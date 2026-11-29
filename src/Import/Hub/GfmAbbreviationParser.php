@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use League\CommonMark\Parser\Block\BlockContinue;
 use League\CommonMark\Parser\Block\BlockContinueParserInterface;
@@ -24,7 +25,11 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
 
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
-        if ($cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '*') {
+        $host = $parserState->getActiveBlockParser()->getBlock();
+        if (!$host instanceof Document && !$host->parent() instanceof Document) {
+            return BlockStart::none();
+        }
+        if ($cursor->getBytePosition() !== 0 || $cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '*') {
             return BlockStart::none();
         }
         $source = trim($cursor->getRemainder(), " \t");
