@@ -75,9 +75,12 @@ final class DjotHtmlRenderer extends HtmlRenderer
     protected function renderFootnoteRef(FootnoteRef $node): string
     {
         $html = parent::renderFootnoteRef($node);
+        $end = strpos($html, '>');
+        if ($end === false) {
+            return $html;
+        }
 
-        return preg_replace('/^(<a [^>]*)(>)/', '$1 data-carve-footnote-label="'
-            . $this->escapeAttribute($node->getLabel()) . '"$2', $html, 1) ?? $html;
+        return substr_replace($html, ' data-carve-footnote-label="' . $this->escapeAttribute($node->getLabel()) . '"', $end, 0);
     }
 
     protected function renderFootnotesSection(): string
