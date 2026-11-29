@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,5 +21,25 @@ final class StrictStylePortTest extends TestCase
         self::assertSame($expected, Carve::render($source, ['stripAuthoredStyle' => true]));
         self::assertSame($expected, Carve::writeTo('html', Carve::parse($source), ['stripAuthoredStyle' => true]));
         self::assertStringContainsString('style="color:red"', Carve::render($source));
+    }
+
+    public function testGeneratedAlignmentStaysWhenAuthoredStyleGoes(): void
+    {
+        $source = "{align=center style=\"color:red\" data-id=\"a\"}\n= Heading";
+        $html = Carve::render($source, ['stripAuthoredStyle' => true]);
+        self::assertStringContainsString('style="text-align: center;" data-id="a"', $html);
+        self::assertStringNotContainsString('color:red', $html);
+    }
+
+    public function testCliStrictStyleFlag(): void
+    {
+        $in = fopen('php://temp', 'w+');
+        $out = fopen('php://temp', 'w+');
+        $err = fopen('php://temp', 'w+');
+        fwrite($in, "{style=\"color:red\" data-ok=\"1\"}\n:::\nContent.\n:::\n");
+        rewind($in);
+        self::assertSame(0, Command::main(['render', '--strip-authored-style', '-'], $in, $out, $err));
+        rewind($out);
+        self::assertSame("<div data-ok=\"1\">\n  <p>Content.</p>\n</div>\n", stream_get_contents($out));
     }
 }

@@ -60,7 +60,7 @@ converter.
 |---|---|
 | `CarveConverter::markdown()`, `MarkdownRenderer` | `(new Export\MarkdownExporter())->export($tree)`, or `Carve::writeTo('markdown', $tree)` |
 | `CarveConverter::plainText()`, `PlainTextRenderer` | `(new Export\PlainTextExporter())->export($tree)`, or `Carve::writeTo('plain', $tree)` |
-| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `['colors' => false]` |
+| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `['useColors' => false]` |
 | `RendererInterface`, `RenderTarget`, `RenderTargetInterface` | `Output\OutputWriter`, registered on `Carve::writers()` |
 | `TableLayout::expand()` | `Carve::tableGrid($table)` |
 | `StringUtil::findSafeCodeFence()` | `Carve::safeCodeFence($content)` |
