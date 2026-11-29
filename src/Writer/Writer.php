@@ -1817,7 +1817,7 @@ final class Writer
             $conservativeLater = !$cellTicks;
         }
         $spans = null;
-        if (getenv('CARVE_PASSES') !== false) {
+        if (getenv('CARVE_LEGACY_REPAIR') === false) {
             [$repaired, $passesLost] = self::passesRepair($tree, $layout, $options);
             if ($passesLost) {
                 // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Writer\RoundTrace;
+
 /**
  * One round of the repair of a group (C2-W-088, C2-W-089, C2-W-125), a port of the round part of carve-js write.ts:
  * `settle` with the filters it runs on the check of the round (`dropIdleTrial`, `deferRepairs`, `extendForms`, ...),
@@ -59,6 +61,9 @@ final class Round
     public static function settle(WriterState $w, Node $document, array $group, bool $first, bool $initial): bool
     {
         $check = self::compareWithLinkFallback($w, $document, $group, $first, $initial);
+        // The link fallback can rewrite the group during comparison. Trace the candidate `settle` actually decides.
+        $traceSource = RoundTrace::$hook === null ? null : self::source($w, $first);
+        $beforeEscapes = $traceSource === null ? [] : $w->escapes;
         // C2-W-125 tries to form a missing node separately from the constructs C2-W-088 found in the read-back parse.
         self::dropEarlyTrials($check);
         PassMemo::logTrials($w, $check->trials);
@@ -67,6 +72,8 @@ final class Round
         self::deferRepairs($check);
         $dropped = self::dropIdleTrials($w, $check, $group, $first) || $dropped;
         if ($dropped && $check->changes() === 0) {
+            self::trace($w, $document, $check, $traceSource, $beforeEscapes);
+
             return true;
         }
         self::keepCodeTrial($check);
@@ -85,12 +92,66 @@ final class Round
             // C2-W-005: what only line 1 reads differently is written below one blank line, and the rounds go on there.
             $w->blankFirst = Compare::compareGroup($w, $document, $group, self::source($w, false), false)->losses === [];
             if ($w->blankFirst) {
+                self::trace($w, $document, $check, $traceSource, $beforeEscapes);
+
                 return true;
             }
         }
         $w->lastCheck = $check;
 
-        return self::applyChanges($w, $check);
+        $changed = self::applyChanges($w, $check);
+        self::trace($w, $document, $check, $traceSource, $beforeEscapes);
+
+        return $changed;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param \MarkupCarve\Carve\Writer\Check\Check $check
+     * @param string|null $source
+     * @param array<int, list<int>> $before
+     */
+    private static function trace(WriterState $w, Node $document, Check $check, ?string $source, array $before): void
+    {
+        $hook = RoundTrace::$hook;
+        if ($hook === null || $source === null) {
+            return;
+        }
+        $placed = [];
+        foreach ($w->escapes as $id => $offsets) {
+            $node = $w->escaped[$id] ?? null;
+            if ($node === null) {
+                continue;
+            }
+            foreach ($offsets as $at) {
+                if (!in_array($at, $before[$id] ?? [], true)) {
+                    $placed[$node->path][$at] = true;
+                }
+            }
+        }
+        $hook(
+            $document->toArray(),
+            md5($source),
+            self::traceEscapes($check->constructs),
+            self::traceEscapes($check->trials),
+            $placed,
+        );
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     *
+     * @return array<string, array<int, true>>
+     */
+    private static function traceEscapes(array $escapes): array
+    {
+        $mapped = [];
+        foreach ($escapes as $escape) {
+            $mapped[$escape->node->path][$escape->at] = true;
+        }
+
+        return $mapped;
     }
 
     /**
