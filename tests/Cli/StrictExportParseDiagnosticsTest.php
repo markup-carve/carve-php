@@ -43,7 +43,7 @@ final class StrictExportParseDiagnosticsTest extends TestCase
 
         self::assertSame(1, $status);
         self::assertSame($expected, stream_get_contents($out));
-        self::assertStringContainsString('<stdin>:1:1: error unclosed-code-fence', (string)stream_get_contents($err));
+        self::assertSame('', stream_get_contents($err));
     }
 
     public function testParseErrorsDoNotConsumeTheRenderLossBudgetOrEnterItsReport(): void
@@ -69,8 +69,8 @@ final class StrictExportParseDiagnosticsTest extends TestCase
 
         self::assertSame(1, $status);
         self::assertSame("```\nx\n```\n", stream_get_contents($out));
-        self::assertStringContainsString('error unclosed-code-fence', $diagnostics);
-        self::assertStringContainsString('error unclosed-container-fence', $diagnostics);
+        self::assertStringNotContainsString('unclosed-code-fence', $diagnostics);
+        self::assertStringNotContainsString('unclosed-container-fence', $diagnostics);
         self::assertStringContainsString('warning markdown-container-flattened', $diagnostics);
         self::assertStringContainsString('"diagnostics":[{"code":"markdown-container-flattened"', $diagnostics);
         self::assertStringNotContainsString('"code":"unclosed-code-fence"', $diagnostics);

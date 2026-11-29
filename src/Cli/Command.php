@@ -1172,7 +1172,7 @@ HELP;
     ): array {
         Options::from($options);
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true]);
-        [$tree, $parseEntries] = self::exportInput($input, $parseOptions);
+        [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
         $exporterClass = self::EXPORTERS[$exportTarget] ?? null;
@@ -1191,7 +1191,7 @@ HELP;
             $source,
             $options,
             $dependencies,
-            $parseEntries,
+            $hasParseEntries,
             $export,
             $out,
             $err,
@@ -1202,16 +1202,16 @@ HELP;
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<string, mixed> $parseOptions
      *
-     * @return array{\MarkupCarve\Carve\Node|array<string, mixed>, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
+     * @return array{\MarkupCarve\Carve\Node|array<string, mixed>, bool}
      */
     private static function exportInput(mixed $input, array $parseOptions): array
     {
         if (!is_string($input)) {
-            return [$input, []];
+            return [$input, false];
         }
         $result = Carve::parseWithDiagnostics($input, $parseOptions);
 
-        return [$result->tree, $result->diagnostics];
+        return [$result->tree, $result->diagnostics !== []];
     }
 
     /**
@@ -1226,7 +1226,7 @@ HELP;
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseEntries
+     * @param bool $hasParseEntries
      * @param \MarkupCarve\Carve\Export\ExportResult $export
      * @param resource $out
      * @param resource $err
@@ -1240,7 +1240,7 @@ HELP;
         string $source,
         array $options,
         array $dependencies,
-        array $parseEntries,
+        bool $hasParseEntries,
         ExportResult $export,
         $out,
         $err,
@@ -1255,13 +1255,13 @@ HELP;
         $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
         self::exportProduct($export->output, $strictLoss, $out, $err);
-        self::report([$display, $source, self::root($parsed, $file)], [...$parseEntries, ...$retained], false, $err);
+        self::report([$display, $source, self::root($parsed, $file)], $retained, false, $err);
         $record = self::report([$display, $source, self::root($parsed, $file)], $retained, true, $err)
             ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
         $record['suppressed'] = $suppressed;
 
         return [
-            $strictLoss || (($parsed['values']['strict'] ?? false) && ($parseEntries !== [] || $losses !== [])) ? 1 : 0, $record,
+            $strictLoss || (($parsed['values']['strict'] ?? false) && ($hasParseEntries || $losses !== [])) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
