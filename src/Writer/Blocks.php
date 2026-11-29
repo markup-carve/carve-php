@@ -1599,10 +1599,20 @@ final class Blocks
             $outer = $this->w->takeSmartRun();
             $outerTexts = Text::$captionTexts;
             Text::$captionTexts = self::captionTexts($inlines, $path . '/children/' . $at . '/children');
+            $firstLoss = count($this->w->losses);
             try {
                 $part = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
             } finally {
                 Text::$captionTexts = $outerTexts;
+            }
+            if (is_array($block) && ($block['type'] ?? null) !== 'paragraph') {
+                $this->w->coverFlattenedBlock(
+                    $path . '/children/' . $at,
+                    $block,
+                    count($blocks) === 1 && trim($part) !== '',
+                    $part,
+                    $firstLoss,
+                );
             }
             if ($this->w->takeSmartRun()) {
                 SmartReadBack::leafReadBack($this->w, $inlines, $part, $path . '/children/' . $at, 'caption');
