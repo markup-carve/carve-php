@@ -936,8 +936,6 @@ final class RepairPlanner
      *
      * @return array<string, array<int, true>>
      */
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     public static function expandedKindEscapes(array $tree, array $reported, array $localEscapes): array
     {
         if ($reported === []) {
@@ -960,44 +958,79 @@ final class RepairPlanner
             }
             $leaf = $leafPaths[$path] ?? self::leafOfTree($tree, $path);
             foreach ($positions as $at => $_) {
-                $kind = self::kindAt($value, $at);
-                if ($kind === null) {
-                    continue;
-                }
-                if ($kind === '--') {
-                    self::addSingleDash($expanded, $path, $at, $value);
-
-                    continue;
-                }
-                $expanded[$path][$at] = true;
-                // A line kind has its own column rule. The inline `#` kind is the one whose further runs can stand
-                // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
-                if ($kind !== '#' && $kind !== '{#') {
-                    if ($kind === '[' && BracketKind::expands($tree, $path, $value, $at)) {
-                        self::expandKindInLeaf($tree, $leaves[$leaf] ?? [], $leaf, $kind, $expanded, $done);
-                    }
-
-                    continue;
-                }
-                // C2-W-088: a reported `#` before a space or the line end opens no tag, so it is the line kind of a
-                // heading, whose potential openers are the starts of the leaf's lines.
-                if ($kind === '#' && preg_match('/\G#+(?:[ \t]|$)/m', $value, $m, 0, $at) === 1) {
-                    self::expandHeadingLines($tree, $leaves[$leaf] ?? [], $expanded);
-
-                    continue;
-                }
-                $hashRound = $kind === '{#'
-                    && ($escapedHash[$leaf] ??= self::hasEscapedHash($tree, $leaves[$leaf] ?? [], $localEscapes));
-                foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
-                    self::expandKindInLeaf($tree, $leaves[$leaf] ?? [], $leaf, $roundKind, $expanded, $done);
-                }
+                self::expandReportedKind(
+                    $tree,
+                    $path,
+                    $value,
+                    $at,
+                    $leaf,
+                    $leaves[$leaf] ?? [],
+                    $localEscapes,
+                    $expanded,
+                    $done,
+                    $escapedHash,
+                );
             }
         }
 
         return $expanded;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param array<mixed> $tree
+     * @param string $leaf
+     * @param int $at
+     * @param string $value
+     * @param string $path
+     * @param array<string> $texts
+     * @param array<string, array<int, true>> $localEscapes
+     * @param array<string, array<int, true>> $expanded
+     * @param array<string, array<string, true>> $done
+     * @param array<string, bool> $escapedHash
+     */
+    private static function expandReportedKind(
+        array $tree,
+        string $path,
+        string $value,
+        int $at,
+        string $leaf,
+        array $texts,
+        array $localEscapes,
+        array &$expanded,
+        array &$done,
+        array &$escapedHash,
+    ): void {
+        $kind = self::kindAt($value, $at);
+        if ($kind === null) {
+            return;
+        }
+        if ($kind === '--') {
+            self::addSingleDash($expanded, $path, $at, $value);
+
+            return;
+        }
+        $expanded[$path][$at] = true;
+        // A line kind has its own column rule. The inline `#` kind is the one whose further runs can stand
+        // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
+        if ($kind !== '#' && $kind !== '{#') {
+            if ($kind === '[' && BracketKind::expands($tree, $path, $value, $at)) {
+                self::expandKindInLeaf($tree, $texts, $leaf, $kind, $expanded, $done);
+            }
+
+            return;
+        }
+        // C2-W-088: a reported `#` before a space or the line end opens no tag, so it is the line kind of a
+        // heading, whose potential openers are the starts of the leaf's lines.
+        if ($kind === '#' && preg_match('/\G#+(?:[ \t]|$)/m', $value, $m, 0, $at) === 1) {
+            self::expandHeadingLines($tree, $texts, $expanded);
+
+            return;
+        }
+        $hashRound = $kind === '{#' && ($escapedHash[$leaf] ??= self::hasEscapedHash($tree, $texts, $localEscapes));
+        foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
+            self::expandKindInLeaf($tree, $texts, $leaf, $roundKind, $expanded, $done);
+        }
+    }
 
     /**
      * @param array<mixed> $tree
@@ -1153,8 +1186,6 @@ final class RepairPlanner
     /**
      * C2-W-133: null means the repair could not settle inside the existing character budget.
      */
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     public function repair(): ?string
     {
         $seen = [];
@@ -1181,61 +1212,40 @@ final class RepairPlanner
             }
             $seen[$key] = true;
             // A pass that takes over its twin's stop does not need the comparison of its first round.
-            $resumed = $round === 0 ? $this->resumedStop($source, $first === null ? $escapes : $this->firstEscapes) : null;
-            if ($resumed !== null) {
-                unset($first);
-                [$seen, $settled, $pairRounds, $run, $logged, $round] = $resumed;
-                if ($this->retestsAtStop($logged)) {
-                    continue;
-                }
+            if ($round === 0) {
+                $resumed = $this->resumeRound($round, $source, $first, $escapes, $seen, $settled, $pairRounds, $run, $logged);
+                if ($resumed !== null) {
+                    unset($first);
+                    if ($resumed) {
+                        continue;
+                    }
 
-                return $settled;
+                    return $settled;
+                }
             }
             $compared = $first ?? $this->compared($source, $escapes, $this->layout);
             unset($first);
             if ($round === 0 && $compared !== null && !$compared[1]['equal'] && $this->probed === null) {
-                $fallback = $this->linkFallback($escapes, $compared);
-                if ($fallback === true) {
+                $fallback = $this->firstLinkFallback($source, $escapes, $compared, $seen);
+                if ($fallback === 1) {
                     continue;
                 }
-                if ($fallback !== null) {
-                    [$source, $escapes] = $fallback;
-                    if (!$this->charge($source)) {
-                        return $settled;
-                    }
-                    $seen[hash('xxh3', $source . "\0" . serialize($this->attempts))] = true;
-                    $compared = $this->compared($source, $escapes, $this->layout);
+                if ($fallback === -1) {
+                    return $settled;
                 }
             }
             if ($compared === null || $compared[1]['equal']) {
-                // C2-W-146: the settled spelling is tested with the pair rules too, and their escapes go through the
-                // rounds again; where those do not settle, the spelling before them stands.
-                $asked = $pairRounds < 64 ? Text::treePairOpeners($this->tree, $this->escapes) : [];
-                if (!$this->addAsked($asked)) {
-                    $this->settledEscapes = $escapes;
-
+                if ($this->settlePairRound($source, $escapes, $pairRounds, $settled)) {
                     return $source;
                 }
-                $settled = $source;
-                $this->settledEscapes = $escapes;
-                $pairRounds++;
 
                 continue;
             }
             [$candidate, $comparison] = $compared;
             unset($compared);
-            if (!$this->appliedRound($escapes, $candidate, $comparison)) {
-                $this->keepStop([$seen, $settled, $pairRounds, $run, $logged, $round], true);
-                $this->logTrials($logged);
-                if ($this->retestedTrials()) {
-                    unset($candidate, $comparison);
-
-                    continue;
-                }
-
+            if (!$this->finishComparedRound($escapes, $candidate, $comparison, $seen, $settled, $pairRounds, $run, $logged, $round)) {
                 return $settled;
             }
-            $run = $this->followedRun($escapes, $run);
             // The next round's write and parse do not need this round's candidate and read-back.
             unset($candidate, $comparison);
         }
@@ -1243,7 +1253,141 @@ final class RepairPlanner
         return $settled;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param int $round
+     * @param string $source
+     * @param array<mixed>|null $first
+     * @param array<string, array<int, true>> $escapes
+     * @param array<string, true> $seen
+     * @param int $pairRounds
+     * @param string|null $settled
+     * @param array{string, int, int}|null $run
+     * @param array<string, array<int, true>> $logged
+     */
+    private function resumeRound(
+        int &$round,
+        string $source,
+        ?array $first,
+        array $escapes,
+        array &$seen,
+        ?string &$settled,
+        int &$pairRounds,
+        ?array &$run,
+        array &$logged,
+    ): ?bool {
+        $resumed = $this->resumedStop($source, $first === null ? $escapes : $this->firstEscapes);
+        if ($resumed === null) {
+            return null;
+        }
+        [$seen, $settled, $pairRounds, $run, $logged, $round] = $resumed;
+
+        return $this->retestsAtStop($logged);
+    }
+
+    /**
+     * Apply the round and keep its stop state.
+     *
+     * @param-out array{source: string, text: array<int, int>, paths: array<int, string>,
+     *     nodes: array<int, array{string, string, int, int}>} $candidate
+     * @param-out array{equal: bool, openers: array<string, array<int, true>>,
+     *     moved: array<int, array{string, string, int, int, int}>} $comparison
+     *
+     * @param array<string, array<int, true>> $escapes
+     * @param array{source: string, text: array<int, int>, paths: array<int, string>,
+     *     nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>} $candidate
+     * @param array{equal: bool, openers: array<string, array<int, true>>,
+     *     moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>} $comparison
+     * @param array<string, true> $seen
+     * @param int $pairRounds
+     * @param string|null $settled
+     * @param array{string, int, int}|null $run
+     * @param array<string, array<int, true>> $logged
+     * @param int $round
+     */
+    private function finishComparedRound(
+        array $escapes,
+        array &$candidate,
+        array &$comparison,
+        array $seen,
+        ?string $settled,
+        int $pairRounds,
+        ?array &$run,
+        array $logged,
+        int $round,
+    ): bool {
+        if (!$this->appliedRound($escapes, $candidate, $comparison)) {
+            $this->keepStop([$seen, $settled, $pairRounds, $run, $logged, $round], true);
+            $this->logTrials($logged);
+
+            return $this->retestedTrials();
+        }
+        $run = $this->followedRun($escapes, $run);
+
+        return true;
+    }
+
+    /**
+     * @param-out array{
+     *     array{source: string, text: array<int, int>, paths: array<int, string>,
+     *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
+     *     array{equal: bool, openers: array<string, array<int, true>>,
+     *         moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>}
+     * }|null $compared
+     *
+     * @param string $source
+     * @param array<string, array<int, true>> $escapes
+     * @param array{
+     *     array{source: string, text: array<int, int>, paths: array<int, string>,
+     *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
+     *     array{equal: bool, openers: array<string, array<int, true>>,
+     *         moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>}
+     * } $compared
+     * @param array<string, true> $seen
+     */
+    private function firstLinkFallback(string &$source, array &$escapes, ?array &$compared, array &$seen): int
+    {
+        if ($compared === null) {
+            return 0;
+        }
+        $fallback = $this->linkFallback($escapes, $compared);
+        if ($fallback === true) {
+            return 1;
+        }
+        if ($fallback === null) {
+            return 0;
+        }
+        [$source, $escapes] = $fallback;
+        if (!$this->charge($source)) {
+            return -1;
+        }
+        $compared = $this->compared($source, $escapes, $this->layout);
+        $seen[hash('xxh3', $source . "\0" . serialize($this->attempts))] = true;
+
+        return 2;
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, array<int, true>> $escapes
+     * @param string|null $settled
+     * @param int $pairRounds
+     */
+    private function settlePairRound(string $source, array $escapes, int &$pairRounds, ?string &$settled): bool
+    {
+        // C2-W-146: the settled spelling is tested with the pair rules too, and their escapes go through the
+        // rounds again; where those do not settle, the spelling before them stands.
+        $asked = $pairRounds < 64 ? Text::treePairOpeners($this->tree, $this->escapes) : [];
+        if (!$this->addAsked($asked)) {
+            $this->settledEscapes = $escapes;
+
+            return true;
+        }
+        $settled = $source;
+        $this->settledEscapes = $escapes;
+        $pairRounds++;
+
+        return false;
+    }
 
     /**
      * C2-I-118: past the depth cap each round frees one entry, so two rounds that each escape the same character at
@@ -2294,8 +2438,6 @@ final class RepairPlanner
      *
      * @param array<string, array<int, true>> $reported
      */
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     private function escapeKinds(array $reported): void
     {
         $escapedHash = [];
@@ -2313,28 +2455,36 @@ final class RepairPlanner
                 $hashRound = $kind === '{#'
                     && ($escapedHash[$leaf] ??= self::hasEscapedHash($this->tree, $this->leafTexts()[$leaf] ?? [], $this->escapes));
                 foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
-                    if (isset($this->kindsDone[$leaf][$roundKind])) {
-                        continue;
-                    }
-                    $this->kindsDone[$leaf][$roundKind] = true;
-                    $edges = $roundKind === '/' || $roundKind === '*' ? self::textEdges($this->tree, $leaf) : [];
-                    foreach ($this->leafTexts()[$leaf] ?? [] as $text) {
-                        $other = self::nodeAt($this->tree, $text)['value'] ?? null;
-                        if (is_string($other)) {
-                            foreach (self::kindOffsets($roundKind, $other, $edges[$text] ?? null) as $at) {
-                                $this->addEscape($text, $at);
-                                if ($other[$at] === '#') {
-                                    $escapedHash[$leaf] = true;
-                                }
-                            }
-                        }
-                    }
+                    $this->escapeKindInLeaf($leaf, $roundKind, $escapedHash);
                 }
             }
         }
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param string $leaf
+     * @param string $roundKind
+     * @param array<string, bool> $escapedHash
+     */
+    private function escapeKindInLeaf(string $leaf, string $roundKind, array &$escapedHash): void
+    {
+        if (isset($this->kindsDone[$leaf][$roundKind])) {
+            return;
+        }
+        $this->kindsDone[$leaf][$roundKind] = true;
+        $edges = $roundKind === '/' || $roundKind === '*' ? self::textEdges($this->tree, $leaf) : [];
+        foreach ($this->leafTexts()[$leaf] ?? [] as $text) {
+            $other = self::nodeAt($this->tree, $text)['value'] ?? null;
+            if (is_string($other)) {
+                foreach (self::kindOffsets($roundKind, $other, $edges[$text] ?? null) as $at) {
+                    $this->addEscape($text, $at);
+                    if ($other[$at] === '#') {
+                        $escapedHash[$leaf] = true;
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * C2-W-125 case six: only an ask for the first closer mark of text behind its node stays in a kind round.

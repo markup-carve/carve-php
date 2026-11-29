@@ -101,7 +101,7 @@ foreach ($files as $file) {
         if (preg_match('/(?:phpcs:(?:disable|ignore)|@codingStandardsIgnore)[^\r\n]*CyclomaticComplexity/i', $comment) === 1
             || preg_match('/phpcs:(?:disable|ignore)(?:\s*(?:--[^\r\n]*)?)?(?:\r?\n|$)/i', $comment) === 1
         ) {
-            $problems[] = "$relative:$token[2]: complexity suppression outside the writer baseline";
+            $problems[] = "$relative:$token[2]: complexity suppression outside the baseline";
         }
     }
 }

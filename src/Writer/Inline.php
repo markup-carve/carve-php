@@ -659,7 +659,6 @@ final class Inline
     }
 
     // Runs for every inline list of every write; the trace checks stay inline rather than one call per node.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @param array<mixed> $nodes
@@ -690,6 +689,67 @@ final class Inline
         $dots = 0;
         // The hyphen and dot runs feed only the escape decisions, and a traced write spells its texts bare.
         $traced = $c->writerState?->repairTrace !== null;
+        [$dotted, $dotsAhead] = self::contentDotsAhead($nodes, $traced);
+        for ($at = 0; $at < $count; $at++) {
+            $node = $nodes[$at];
+            if (!is_array($node)) {
+                continue;
+            }
+            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $following = $nodes[$at + 1] ?? null;
+            $text = $type === 'text';
+            $firstFollowing = $this->prepareContentNode(
+                $nodes,
+                $node,
+                $at,
+                $path,
+                $c,
+                $next,
+                $type,
+                $text,
+                $following,
+                $traced,
+                $hyphens,
+                $dots,
+                $dotsAhead,
+                $visible,
+                $visibleNode,
+                $out,
+            );
+            $first = $at;
+            if ($type === 'code' && BraceBlock::of($node) === '' && is_array($following) && ($following['type'] ?? '') === 'code') {
+                [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
+            } else {
+                // A continuation row can move the line start, which the first of a hard break reads.
+                $part = $this->listed($nodes, $at, $path, $c, $next, $out, $redo, $firstFollowing);
+            }
+            // C2-W-125 case six: a reported braced opener in a paired node can take a trial beside it in the same
+            // round. Force that trial at the closer mark which starts the following text, without giving it a kind.
+            if (isset(self::PAIRED[$type])) {
+                $this->markFollowingPairedEscape($type, $following, $part, $path, $at, $c, $traced);
+            }
+            $parts[0][] = strlen($out);
+            $parts[1][] = $first;
+            $parts[2][] = $at;
+            if ($this->w->plan !== null) {
+                $this->planInlinePart($this->w->plan, $node, $first, $at, $path, $part, $c, $text);
+            }
+            $out .= $part;
+            $hyphens = self::contentAfterNode($node, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
+        }
+        $this->finishContentOnce($nodes, $parts, $out, $path, $c);
+
+        return $out;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param bool $traced
+     *
+     * @return array{bool, array<int, int>}
+     */
+    private static function contentDotsAhead(array $nodes, bool $traced): array
+    {
         // C2-I-114: a list whose nodes hold no dot of their own has no dot runs.
         $dotted = false;
         foreach ($traced ? [] : $nodes as $node) {
@@ -699,125 +759,235 @@ final class Inline
                 break;
             }
         }
-        $dotsAhead = $dotted ? self::dotsAhead($nodes) : [];
-        for ($at = 0; $at < $count; $at++) {
-            $node = $nodes[$at];
-            if (!is_array($node)) {
-                continue;
-            }
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-            $following = $nodes[$at + 1] ?? null;
-            $text = $type === 'text';
-            // The neighbor fields are set here rather than by a call per node: this loop runs for every inline node.
-            // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
-            if (!$traced) {
-                $c->hyphensBefore = $text ? $hyphens : 0;
-                $c->hyphenAfter = $text && is_array($following) && ($following['type'] ?? '') === 'text'
-                    && str_starts_with(self::str($following, 'value'), '-');
-                $c->lastInContent = $text && $following === null;
-                $c->dotsBefore = $text ? $dots : 0;
-                $c->dotsAfter = $text ? $dotsAhead[$at + 1] ?? 0 : 0;
-                if ($text && ($node['value'] ?? null) === '') {
-                    $this->loseLoneEmptyText($nodes, $at, $path);
-                }
-            }
-            if (!$text && !isset(self::VERBATIM[$type])) {
-                $c->escapeFollowingPipeAt = -1;
-            }
-            $c->lineCommentBefore = $text && $at > 1 && self::followsLineComment($nodes, $at);
-            $c->afterText = ($visibleNode['type'] ?? null) === 'text';
-            $this->before = $visibleNode;
-            $this->visibleLast = $visible;
-            // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
-            $firstFollowing = is_array($following) ? self::first($following, $c) : null;
-            $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
-                ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
-            $c->lineTail = $text && is_array($following) && is_string($following['type'] ?? null)
-                && isset(self::VERBATIM[$following['type']]) ? self::spanLineTail($following) : null;
-            $c->lineAfterSpan = '';
-            $c->lineAfterSpanEnds = false;
-            $c->lineAfterSpanPipeSource = -1;
-            $c->lineAfterSpanPipeText = -1;
-            if (isset(self::VERBATIM[$type])) {
-                self::setFollowingTextLine($c, $nodes, $at, $type);
-            }
-            if ($c->inCell) {
-                $this->loseGluedRun($nodes, $at, $path, $type);
-            }
-            if ($c->inCell && isset($this->w->wrapStarts[$path . '/' . $at])) {
-                // C2-L-021: a fragment of a continuation row starts at this node; the joining space is the line break.
-                $out = (str_ends_with($out, ' ') ? substr($out, 0, -1) : $out) . "\n";
-                $c->last = 10;
-                $c->lineStart = true;
-            }
-            $first = $at;
-            if ($type === 'code' && BraceBlock::of($node) === '' && is_array($following) && ($following['type'] ?? '') === 'code') {
-                [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
-            } else {
-                $this->spanAfterBang = $type === 'span' && $this->followsBareBang($node, $out);
-                // A continuation row can move the line start, which the first of a hard break reads.
-                $part = $this->listed($nodes, $at, $path, $c, $next, $out, $redo, $c->inCell ? null : $firstFollowing);
-            }
-            // C2-W-125 case six: a reported braced opener in a paired node can take a trial beside it in the same
-            // round. Force that trial at the closer mark which starts the following text, without giving it a kind.
-            $closer = self::PAIRED[$type] ?? null;
-            if (
-                !$traced && $closer !== null && is_array($following) && ($following['type'] ?? '') === 'text'
-                && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
-            ) {
-                $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
-            }
-            $parts[0][] = strlen($out);
-            $parts[1][] = $first;
-            $parts[2][] = $at;
-            if ($this->w->plan !== null) {
-                if ($first !== $at && $this->w->plan->undecided === null) {
-                    $this->w->plan->undecided = 'code run';
-                }
-                if (!PlanModel::directContainer($node)) {
-                    $partPath = $path . '/' . $first;
-                    if (!$text) {
-                        $this->w->planParts[$partPath] = $part;
-                    } elseif ($c->escapedAt !== []) {
-                        $this->w->planWrittenEscapes[$partPath] = $c->escapedAt;
-                    }
-                } else {
-                    unset($this->w->planContents[$path . '/' . $first . '/children']);
-                }
-            }
-            $out .= $part;
-            if (!$traced) {
-                // The hyphens the node ends a run with: a text's, with those before it when it is all hyphens, and one
-                // for a dash node (C2-W-125 case four).
-                if ($text) {
-                    $spelled = self::str($node, 'value');
-                    $run = strlen($spelled) - strlen(rtrim($spelled, '-'));
-                    $hyphens = $run === strlen($spelled) ? $hyphens + $run : $run;
-                } else {
-                    $hyphens = $c->last === 0x2D ? 1 : 0;
-                }
-                $dots = $dotted ? self::dotsAfter($node, $dots) : 0;
-            }
-            if ($text) {
-                self::advanceFollowingPipe($c, $node, $type);
-            }
-            if ($type !== 'comment' || ($node['form'] ?? '') !== 'braced') {
-                $visible = $c->lineStart ? -1 : $c->last;
-                $visibleNode = $node;
-            }
-        }
+
+        return [$dotted, $dotted ? self::dotsAhead($nodes) : []];
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array{array<int, int>, array<int, int>, array<int, int>} $parts
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $path
+     * @param string $out
+     */
+    private function finishContentOnce(array $nodes, array $parts, string $out, string $path, Context $c): void
+    {
         if (!$c->inCell && $this->w->repairTrace === null) {
             $this->readBack($nodes, $parts, $out, $path);
         }
-
         if ($this->w->plan !== null) {
             $this->w->planContents[$path] = $out;
         }
-
-        return $out;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param string $type
+     * @param mixed $following
+     * @param string $part
+     * @param string $path
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param bool $traced
+     */
+    private function markFollowingPairedEscape(
+        string $type,
+        mixed $following,
+        string $part,
+        string $path,
+        int $at,
+        Context $c,
+        bool $traced,
+    ): void {
+        $closer = self::PAIRED[$type];
+        if (
+            !$traced && is_array($following) && ($following['type'] ?? '') === 'text'
+            && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
+        ) {
+            $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
+        }
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param bool $text
+     * @param int $hyphens
+     * @param int $dots
+     * @param bool $dotted
+     * @param bool $traced
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $visible
+     * @param array<mixed>|null $visibleNode
+     *
+     * @return int
+     */
+    private static function contentAfterNode(
+        array $node,
+        bool $text,
+        int $hyphens,
+        int &$dots,
+        bool $dotted,
+        bool $traced,
+        Context $c,
+        int &$visible,
+        ?array &$visibleNode,
+    ): int {
+        if ($text) {
+            $spelled = self::str($node, 'value');
+            $length = strlen($spelled);
+        }
+        if (!$traced) {
+            // The hyphens the node ends a run with: a text's, with those before it when it is all hyphens, and one
+            // for a dash node (C2-W-125 case four).
+            if ($text) {
+                $run = $length - strlen(rtrim($spelled, '-'));
+                $hyphens = $run === $length ? $hyphens + $run : $run;
+            } else {
+                $hyphens = $c->last === 0x2D ? 1 : 0;
+            }
+            $dots = $dotted ? self::dotsAfter($node, $dots) : 0;
+        }
+        if ($text) {
+            $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
+                ? $c->escapeFollowingPipeAt - $length : -1;
+        }
+        if (($node['type'] ?? '') !== 'comment' || ($node['form'] ?? '') !== 'braced') {
+            $visible = $c->lineStart ? -1 : $c->last;
+            $visibleNode = $node;
+        }
+
+        return $hyphens;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array<mixed> $node
+     * @param int $dots
+     * @param int $hyphens
+     * @param bool $traced
+     * @param string $type
+     * @param bool $text
+     * @param mixed $following
+     * @param int $next
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $path
+     * @param int $at
+     * @param array<int, int> $dotsAhead
+     * @param int $visible
+     * @param array<mixed>|null $visibleNode
+     * @param string $out
+     */
+    private function prepareContentNode(
+        array $nodes,
+        array $node,
+        int $at,
+        string $path,
+        Context $c,
+        int $next,
+        string $type,
+        bool $text,
+        mixed $following,
+        bool $traced,
+        int $hyphens,
+        int $dots,
+        array $dotsAhead,
+        int $visible,
+        ?array $visibleNode,
+        string &$out,
+    ): ?int {
+        if (!$traced) {
+            // Neighbor fields stay on Context because every inline node reads them.
+            // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
+            $c->hyphensBefore = $text ? $hyphens : 0;
+            $c->hyphenAfter = $text && is_array($following) && isset($following['type']) && $following['type'] === 'text'
+                && str_starts_with(self::str($following, 'value'), '-');
+            $c->lastInContent = $text && $following === null;
+            $c->dotsBefore = $text ? $dots : 0;
+            $c->dotsAfter = $text ? $dotsAhead[$at + 1] ?? 0 : 0;
+            if ($text && ($node['value'] ?? null) === '') {
+                $this->loseLoneEmptyText($nodes, $at, $path);
+            }
+        }
+        if (!$text && !isset(self::VERBATIM[$type])) {
+            $c->escapeFollowingPipeAt = -1;
+        }
+        $c->lineCommentBefore = $text && $at > 1 && self::followsLineComment($nodes, $at);
+        $c->afterText = ($visibleNode['type'] ?? null) === 'text';
+        $this->before = $visibleNode;
+        $this->visibleLast = $visible;
+        // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
+        $firstFollowing = is_array($following) ? self::first($following, $c) : null;
+        $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
+            ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
+        $c->lineTail = null;
+        $c->lineAfterSpan = '';
+        $c->lineAfterSpanEnds = false;
+        $c->lineAfterSpanPipeSource = -1;
+        $c->lineAfterSpanPipeText = -1;
+        if (isset(self::VERBATIM[$type])) {
+            self::setFollowingTextLine($c, $nodes, $at, $type);
+        }
+        if ($c->inCell) {
+            $this->prepareCellNode($nodes, $at, $path, $type, $c, $out);
+        }
+
+        $this->spanAfterBang = $type === 'span' && $this->followsBareBang($node, $out);
+
+        return $c->inCell ? null : $firstFollowing;
+    }
+
+    /**
+     * @param mixed $following
+     */
+    private static function followingLineTail(mixed $following): ?string
+    {
+        return is_array($following) ? self::spanLineTail($following) : null;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param string $path
+     * @param string $type
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $out
+     */
+    private function prepareCellNode(array $nodes, int $at, string $path, string $type, Context $c, string &$out): void
+    {
+        $this->loseGluedRun($nodes, $at, $path, $type);
+        if (isset($this->w->wrapStarts[$path . '/' . $at])) {
+            // C2-L-021: a fragment of a continuation row starts at this node; the joining space is the line break.
+            $out = (str_ends_with($out, ' ') ? substr($out, 0, -1) : $out) . "\n";
+            $c->last = 10;
+            $c->lineStart = true;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Plan $plan
+     * @param array<mixed> $node
+     * @param bool $text
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $part
+     * @param string $path
+     * @param int $at
+     * @param int $first
+     */
+    private function planInlinePart(Plan $plan, array $node, int $first, int $at, string $path, string $part, Context $c, bool $text): void
+    {
+        if ($first !== $at && $plan->undecided === null) {
+            $plan->undecided = 'code run';
+        }
+        if (!PlanModel::directContainer($node)) {
+            $partPath = $path . '/' . $first;
+            if (!$text) {
+                $this->w->planParts[$partPath] = $part;
+            } elseif ($c->escapedAt !== []) {
+                $this->w->planWrittenEscapes[$partPath] = $c->escapedAt;
+            }
+        } else {
+            unset($this->w->planContents[$path . '/' . $first . '/children']);
+        }
+    }
 
     /**
      * @var array<string, true>
@@ -1014,23 +1184,6 @@ final class Inline
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param array<mixed> $node
-     * @param string $type
-     *
-     * @return void
-     */
-    private static function advanceFollowingPipe(Context $c, array $node, string $type): void
-    {
-        if ($type !== 'text') {
-            return;
-        }
-        $length = strlen(self::str($node, 'value'));
-        $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
-            ? $c->escapeFollowingPipeAt - $length : -1;
-    }
-
-    /**
      * The line up to the first break of a following verbatim span, for the opener test of text before it.
      *
      * @param array<mixed> $node
@@ -1199,6 +1352,9 @@ final class Inline
         // C2-W-069, left to right: of two glued spans of one kind, the later one takes the braced form. An empty span
         // writes nothing, so nothing glues to it.
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        if ($type === 'text') {
+            $c->lineTail = self::followingLineTail($following);
+        }
         if (isset(self::PAIRED[$type]) && $followingType === $type && ($following['children'] ?? []) !== []) {
             $after = 0x7B;
         }
@@ -1830,7 +1986,6 @@ final class Inline
     }
 
     // Runs for every inline node of every write; see contentOnce().
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @param array<mixed> $node
@@ -1843,7 +1998,7 @@ final class Inline
      */
     private function node(array $node, string $path, Context $c, int $next, mixed $before): string
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = self::str($node, 'type');
         if ($type === 'text') {
             if (array_key_exists('dir', $node) || array_key_exists('metadata', $node)) {
                 $this->loseTextFields($node, $path);
@@ -1857,20 +2012,18 @@ final class Inline
                 $c->runLog[] = new RunEntry($path, $out, $this->textPrefix, $c->escapedAt, $this->textValue, $c->escapeKinds);
             }
             // C2-W-016: a CR at the end of a line is part of the line ending.
-            if (str_ends_with($out, "\r") && ($next === 10 || $next === -1)) {
-                $this->w->lose($path, 'text', 'value');
+            if (str_ends_with($out, "\r")) {
+                $this->reportTrailingCr($path, $next);
             }
             $this->moved($c, $out);
 
             return $out;
         }
+
         $out = $this->own($node, $type, $path, $c, $next);
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
             $this->loseEmptyContent($node, $path, $type);
-        }
-        if ($type === 'soft_break') {
-            $c->runLog[] = new RunEntry($path, "\n", 1, [], '');
         }
         if ($out === null) {
             $this->w->lose($path, $type, null);
@@ -1885,7 +2038,12 @@ final class Inline
         return $this->w->repairTrace === null ? $out : $this->tracedNode($out, $path, $type);
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    private function reportTrailingCr(string $path, int $next): void
+    {
+        if ($next === 10 || $next === -1) {
+            $this->w->lose($path, 'text', 'value');
+        }
+    }
 
     /**
      * C2-W-117: no parse gives an empty text, so content of only empty texts, or ending in a lone one, loses it.
@@ -2170,7 +2328,6 @@ final class Inline
     }
 
     // Runs for every text node; the cheap tests of its loss reports stay inline.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @param array<mixed> $node
@@ -2196,6 +2353,27 @@ final class Inline
         } elseif ($next === -1 && !$c->openEnd) {
             $value = rtrim($value, " \t");
         }
+        $prefix = $before !== null || $c->last === 0x5D ? $this->textPrefixAfter($value, $c, $before) : '';
+
+        if ($c->writerState?->repairTrace !== null) {
+            self::traceGluedTick($prefix, $value, $before, $c);
+        }
+        $this->textPrefix = strlen($prefix);
+        $this->textValue = $value;
+
+        if ($this->w->planMode) {
+            $c->pairEscapes = $this->w->planEscapes[$c->textPath] ?? [];
+            $written = Text::escape($value, $c, $next);
+            $c->pairEscapes = [];
+
+            return $prefix . $written;
+        }
+
+        return $prefix . Text::escapePairs($value, $c, $next);
+    }
+
+    private function textPrefixAfter(string &$value, Context $c, mixed $before): string
+    {
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name.
         if (
@@ -2226,24 +2404,8 @@ final class Inline
             $c->last = 0x28;
         }
 
-        if ($c->writerState?->repairTrace !== null) {
-            self::traceGluedTick($prefix, $value, $before, $c);
-        }
-        $this->textPrefix = strlen($prefix);
-        $this->textValue = $value;
-
-        if ($this->w->planMode) {
-            $c->pairEscapes = $this->w->planEscapes[$c->textPath] ?? [];
-            $written = Text::escape($value, $c, $next);
-            $c->pairEscapes = [];
-
-            return $prefix . $written;
-        }
-
-        return $prefix . Text::escapePairs($value, $c, $next);
+        return $prefix;
     }
-
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * Whether a link tail can follow the closing bracket that ends the written form of `$before`.
@@ -2326,6 +2488,9 @@ final class Inline
      */
     private function own(array $node, string $type, string $path, Context $c, int $next): ?string
     {
+        if ($type === 'soft_break') {
+            $c->runLog[] = new RunEntry($path, "\n", 1, [], '');
+        }
         if (isset(self::PAIRED[$type])) {
             return $this->paired($node, $type, $path, $c, $next);
         }

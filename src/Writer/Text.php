@@ -451,7 +451,6 @@ final class Text
      * @return array{string, array<int, true>}|null
      */
     // Both loops retain the ordered escape choices of the writer.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     public static function expandedHashKind(string $value, string $written, Context $c): ?array
     {
@@ -544,12 +543,7 @@ final class Text
         $n = strlen($value);
         $c->escapeKinds = [];
         $c->ownAt = [];
-        if ($n === 0) {
-            $c->escapedAt = [];
-
-            return '';
-        }
-        if ((!$c->lineStart || ctype_alpha($value[0])) && strpbrk($value, self::PUNCT) === false) {
+        if ($n === 0 || ((!$c->lineStart || ctype_alpha($value[0])) && strpbrk($value, self::PUNCT) === false)) {
             // The escapes of the text before must not stand for this one in the record (C2-W-091).
             $c->escapedAt = [];
 
@@ -593,25 +587,9 @@ final class Text
 
                 continue;
             }
-            if ($i + 1 < $n) {
-                $after = ord($value[$i + 1]);
-                if ($after >= 0x80) {
-                    $after = Chars::at($value, $i + 1);
-                }
-            } else {
-                $after = $next;
-            }
-            if ($byte === 0x3A) {
-                $last = self::innerColons($value, $i, $prev, [$marks, $lineOpener], $c->pairEscapes);
-                if ($last >= $i) {
-                    for ($at = $i; $at <= $last; $at++) {
-                        $c->escapedAt[$at] = false;
-                    }
-                    $out .= str_repeat(':', $last - $i + 1);
-                    $i = $last;
-
-                    continue;
-                }
+            $after = self::afterByte($value, $i, $n, $next);
+            if ($byte === 0x3A && self::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
+                continue;
             }
             $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
                 || isset($liveTicks[$i]) || ($i === 0 && ($caretLine || $braceLines))
@@ -639,30 +617,11 @@ final class Text
                 $escape = self::potential($value, $i, $prev, $after, $c, $lineOpener);
             }
             // A brace that starts a line is left to the line rules, where a block attribute line may form.
-            if (!$escape && $byte === 0x7B) {
-                $end = self::literalBlockEnd($value, $i, false, $lineEnd);
-                if ($end > $i && !self::pairEscapeIn($c->pairEscapes, $i, $end)) {
-                    for ($at = $i; $at < $end; $at++) {
-                        $c->escapedAt[$at] = false;
-                    }
-                    $out .= substr($value, $i, $end - $i);
-                    $prev = 0x7D;
-                    $i = $end - 1;
-
-                    continue;
-                }
+            if (!$escape && $byte === 0x7B && self::copyLiteralBlock($value, $i, $lineEnd, $c, $out, $prev)) {
+                continue;
             }
-            if ($escape && $byte === 0x7B) {
-                $liveTicks += self::liveTicks($value, $i, $c);
-            }
-            if ($escape && self::gluedBrace($c)) {
-                $c->gluedBraces[$i] = true;
-                if (!$c->gluedNode && self::$recorded !== null) {
-                    self::$gluedElsewhere = true;
-                }
-            }
-            if ($escape && $i === 0 && $marks === 0 && $byte === 0x3A && self::$recorded !== null && self::closerLine($c)) {
-                self::$closesFence = true;
+            if ($escape) {
+                self::recordSpecialEscape($value, $i, $marks, $byte, $c, $liveTicks);
             }
             $c->escapedAt[$i] = $escape;
             $out .= $escape ? '\\' . $ch : $ch;
@@ -672,7 +631,74 @@ final class Text
         return $out;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    private static function afterByte(string $value, int $i, int $n, int $next): int
+    {
+        if ($i + 1 < $n) {
+            $after = ord($value[$i + 1]);
+            if ($after >= 0x80) {
+                return Chars::at($value, $i + 1);
+            }
+
+            return $after;
+        }
+
+        return $next;
+    }
+
+    private static function copyInnerColons(string $value, int &$i, int $prev, int $marks, int $lineOpener, Context $c, string &$out): bool
+    {
+        $last = self::innerColons($value, $i, $prev, [$marks, $lineOpener], $c->pairEscapes);
+        if ($last < $i) {
+            return false;
+        }
+        for ($at = $i; $at <= $last; $at++) {
+            $c->escapedAt[$at] = false;
+        }
+        $out .= str_repeat(':', $last - $i + 1);
+        $i = $last;
+
+        return true;
+    }
+
+    private static function copyLiteralBlock(string $value, int &$i, int $lineEnd, Context $c, string &$out, int &$prev): bool
+    {
+        $end = self::literalBlockEnd($value, $i, false, $lineEnd);
+        if ($end <= $i || self::pairEscapeIn($c->pairEscapes, $i, $end)) {
+            return false;
+        }
+        for ($at = $i; $at < $end; $at++) {
+            $c->escapedAt[$at] = false;
+        }
+        $out .= substr($value, $i, $end - $i);
+        $prev = 0x7D;
+        $i = $end - 1;
+
+        return true;
+    }
+
+    /**
+     * @param string $value
+     * @param int $i
+     * @param int $marks
+     * @param int $byte
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param array<int, true> $liveTicks
+     */
+    private static function recordSpecialEscape(string $value, int $i, int $marks, int $byte, Context $c, array &$liveTicks): void
+    {
+        if ($byte === 0x7B) {
+            $liveTicks += self::liveTicks($value, $i, $c);
+        }
+        if (self::gluedBrace($c)) {
+            $c->gluedBraces[$i] = true;
+            if (!$c->gluedNode && self::$recorded !== null) {
+                self::$gluedElsewhere = true;
+            }
+        }
+        if ($i === 0 && $marks === 0 && $byte === 0x3A && self::$recorded !== null && self::closerLine($c)) {
+            self::$closesFence = true;
+        }
+    }
 
     /**
      * C2-W-146: whether a mark between `$from` and `$to` takes a backslash for a pair rule of lint, which an attribute
