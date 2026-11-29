@@ -198,4 +198,13 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testCarriageReturnLineEndings(): void
+    {
+        $expected = "|= [https://e.com/a\\|b](https://e.com/a%7Cb) |= z |\n";
+        foreach (["\r", "\r\n", "\n"] as $ending) {
+            $input = '| https://e.com/a\\|b | z |' . $ending . '|---|---|' . $ending;
+            $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        }
+    }
 }

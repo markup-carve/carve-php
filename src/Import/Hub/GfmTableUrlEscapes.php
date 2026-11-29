@@ -26,7 +26,7 @@ final class GfmTableUrlEscapes
             $marker = 'carveescapedpipe' . $n;
         }
         $scanEnd = self::scanEnd($source);
-        $lines = preg_split('/(?<=\n)/', substr($source, 0, $scanEnd)) ?: [$source];
+        $lines = preg_split('/(?<=\n)|(?<=\r)(?!\n)/', substr($source, 0, $scanEnd)) ?: [$source];
         $rows = self::tableRows($lines);
         foreach ($rows as $i) {
             $lines[$i] = self::protectRow($lines[$i], $marker);
@@ -42,13 +42,18 @@ final class GfmTableUrlEscapes
         if ($lastEscape === false) {
             return 0;
         }
-        $endOfLine = strpos($source, "\n", $lastEscape);
-        if ($endOfLine === false) {
-            return strlen($source);
-        }
-        $endOfFollower = strpos($source, "\n", $endOfLine + 1);
 
-        return $endOfFollower === false ? strlen($source) : $endOfFollower + 1;
+        return self::nextLineStart($source, self::nextLineStart($source, $lastEscape));
+    }
+
+    private static function nextLineStart(string $source, int $at): int
+    {
+        $break = $at + strcspn($source, "\r\n", $at);
+        if ($break === strlen($source)) {
+            return $break;
+        }
+
+        return $break + ($source[$break] === "\r" && ($source[$break + 1] ?? '') === "\n" ? 2 : 1);
     }
 
     public static function restore(string $html, string $marker): string
