@@ -39,6 +39,13 @@ final class HubImporterTest extends TestCase
         }
     }
 
+    public function testDjotPairedEmptyCodeDoesNotBecomeAnUnmatchedDelimiter(): void
+    {
+        $this->assertSame("\n", self::source('``', 'djot'));
+        $source = self::source("- : a\n\n    B``\n\n    desc", 'djot');
+        $this->assertMatchesRegularExpression('/<dd>\s*<p>B<\/p>\s*<p>desc<\/p>/u', Carve::render($source));
+    }
+
     public function testNonOneOrderedMarkerAfterReferenceDefinitionRemainsParagraph(): void
     {
         $this->assertSame("10\\) y\n", self::source("[a]: /x\n10) y\n", 'markdown'));
