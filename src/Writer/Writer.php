@@ -998,10 +998,56 @@ final class Writer
             if (!is_string($path) || !isset($verbatim[$path]) || !is_string($spelled) || !is_int($start) || !is_int($end)) {
                 continue;
             }
-            $found[$path] = [$start + ($verbatim[$path][1] ? 1 : 0), $end, $spelled];
+            $textStart = $start + ($verbatim[$path][1] ? 1 : 0);
+            // A node span also includes attributes after the reference. Only its `rawRef` belongs to the verbatim
+            // trial; leaving the attributes outside the splice keeps their canonical spelling (C2-W-075).
+            $textEnd = self::writtenReferenceEnd($source, $textStart, $end, $spelled);
+            if ($textEnd !== null) {
+                $found[$path] = [$textStart, $textEnd, $spelled];
+            }
         }
 
         return $found;
+    }
+
+    /**
+     * The end of `rawRef` inside a parsed node span, skipping prefixes on its later lines.
+     */
+    private static function writtenReferenceEnd(string $source, int $start, int $end, string $raw): ?int
+    {
+        if (!str_contains($raw, "\n")) {
+            $length = strlen($raw);
+
+            return $start + $length <= $end && substr_compare($source, $raw, $start, $length) === 0
+                ? $start + $length : null;
+        }
+        $at = $start;
+        $lines = explode("\n", $raw);
+        foreach ($lines as $index => $line) {
+            if ($index > 0) {
+                if (($source[$at] ?? null) !== "\n") {
+                    return null;
+                }
+                $at++;
+                $lineEnd = strpos($source, "\n", $at);
+                $lineEnd = $lineEnd === false ? $end : min($lineEnd, $end);
+                $found = strpos($source, $line, $at);
+                if (
+                    $found === false || $found + strlen($line) > $lineEnd
+                    || preg_match('/^[ \t>]*$/D', substr($source, $at, $found - $at)) !== 1
+                ) {
+                    return null;
+                }
+                $at = $found;
+            }
+            $length = strlen($line);
+            if ($at + $length > $end || substr($source, $at, $length) !== $line) {
+                return null;
+            }
+            $at += $length;
+        }
+
+        return $at;
     }
 
     /**
