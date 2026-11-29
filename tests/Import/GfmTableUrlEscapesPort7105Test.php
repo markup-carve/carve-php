@@ -180,4 +180,22 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testRawHtmlBlockAndQuoteBoundary(): void
+    {
+        $this->assertSame(
+            "```=html\n<details>\n| https://e.com/a\\|b | z |\n|---|---|\n</details>\n```\n",
+            Carve::importDocument(
+                "<details>\n| https://e.com/a\\|b | z |\n|---|---|\n</details>\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "> ```=html\n> <pre>\n> ```\n\n|= [https://e.com/a\\|b](https://e.com/a%7Cb) |= z |\n",
+            Carve::importDocument(
+                "> <pre>\n| https://e.com/a\\|b | z |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

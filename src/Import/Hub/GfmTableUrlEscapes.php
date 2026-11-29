@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\Table\TableParser;
+use League\CommonMark\Util\RegexHelper;
 
 /**
  * Keep a GFM table's escaped pipe inside a bare URL until league/commonmark has parsed the cell's inlines.
@@ -76,7 +78,8 @@ final class GfmTableUrlEscapes
         $tableQuoteDepth = 0;
         $fence = '';
         $fenceQuoteDepth = 0;
-        $rawEnd = '';
+        $rawType = 0;
+        $rawQuoteDepth = 0;
         $listIndent = 0;
         $previousEligible = false;
         $previousListIndent = 0;
@@ -99,14 +102,21 @@ final class GfmTableUrlEscapes
             if ($fence !== '' && $quoteDepth < $fenceQuoteDepth) {
                 $fence = '';
             }
+            if ($rawType !== 0 && $quoteDepth < $rawQuoteDepth) {
+                $rawType = 0;
+            }
             $wasFenced = $fence !== '';
-            $hidden = $rawEnd !== '' && self::inRaw($visible, $rawEnd);
+            $wasRaw = $rawType !== 0;
+            $hidden = $wasRaw && self::inRaw($visible, $rawType, $previousEligible);
             if (!$hidden) {
-                $hidden = self::inFence($visible, $fence) || self::inRaw($visible, $rawEnd);
+                $hidden = self::inFence($visible, $fence) || self::inRaw($visible, $rawType, $previousEligible);
             }
             if ($hidden) {
                 if (!$wasFenced && $fence !== '') {
                     $fenceQuoteDepth = $quoteDepth;
+                }
+                if (!$wasRaw && $rawType !== 0) {
+                    $rawQuoteDepth = $quoteDepth;
                 }
                 $inTable = false;
                 $previousEligible = false;
@@ -181,25 +191,43 @@ final class GfmTableUrlEscapes
         return true;
     }
 
-    private static function inRaw(string $line, string &$end): bool
+    private static function inRaw(string $line, int &$type, bool $inParagraph): bool
     {
-        if ($end !== '') {
-            if (($end === 'blank' && trim($line) === '') || ($end !== 'blank' && stripos($line, $end) !== false)) {
-                $end = '';
+        if ($type !== 0) {
+            if ($type >= HtmlBlock::TYPE_6_BLOCK_ELEMENT && trim($line) === '') {
+                $type = 0;
+            } elseif (
+                $type >= HtmlBlock::TYPE_1_CODE_CONTAINER
+                && $type <= HtmlBlock::TYPE_5_CDATA
+                && preg_match(RegexHelper::getHtmlBlockCloseRegex($type), $line) === 1
+            ) {
+                $type = 0;
             }
 
             return true;
         }
-        if (preg_match('/^<(pre|script|style|textarea)\b/i', $line, $match) === 1) {
-            $end = '</' . strtolower($match[1]) . '>';
-        } elseif (preg_match('/^<(div|table|section|article|aside|ul|ol|p|blockquote)\b/i', $line) === 1) {
-            $end = 'blank';
+        if (!str_starts_with($line, '<')) {
+            return false;
         }
-        if ($end !== '' && $end !== 'blank' && stripos($line, $end) !== false) {
-            $end = '';
+        for ($candidate = 1; $candidate <= 7; $candidate++) {
+            if ($candidate === HtmlBlock::TYPE_7_MISC_ELEMENT && $inParagraph) {
+                continue;
+            }
+            if (preg_match(RegexHelper::getHtmlBlockOpenRegex($candidate), $line) !== 1) {
+                continue;
+            }
+            $type = $candidate;
+            if (
+                $type <= HtmlBlock::TYPE_5_CDATA
+                && preg_match(RegexHelper::getHtmlBlockCloseRegex($type), $line) === 1
+            ) {
+                $type = 0;
+            }
+
+            return true;
         }
 
-        return $end !== '' || str_starts_with($line, '<');
+        return false;
     }
 
     private static function isTableStart(string $header, string $delimiter): bool
