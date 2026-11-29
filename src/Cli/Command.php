@@ -78,6 +78,28 @@ final class Command
     /**
      * The output formats of `render --to`.
      *
+     * @var array<string, string>
+     */
+    private const ONE_HANDLERS = [
+        'migrate-ast' => 'oneMigrateAst',
+        'ast' => 'oneAst',
+        'diagnostics' => 'oneDiagnostics',
+        'fmt' => 'oneFormat',
+        'flatten' => 'oneFlatten',
+        'fix' => 'oneLint',
+        'lint' => 'oneLint',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const EXPORTERS = [
+        'markdown' => MarkdownExporter::class,
+        'plain' => PlainTextExporter::class,
+        'ansi' => AnsiExporter::class,
+    ];
+
+    /**
      * @var array<string>
      */
     private const RENDER_TARGETS = ['html', 'markdown', 'plain', 'ansi'];
@@ -142,8 +164,6 @@ final class Command
         'from-ast' => true,
     ];
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded -- command dispatch follows the CLI table.
-
     /**
      * @param array<string> $args
      * @param resource $in
@@ -199,22 +219,7 @@ HELP;
             return ImportCommand::main(array_slice($args, 1), $in, $out, $err);
         }
         try {
-            $parsed = self::parse($args);
-            $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
-            self::validateCombination($parsed);
-            if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
-                throw new OptionError('cannot write standard input in place');
-            }
-            [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
-            if ($parsed['values']['json'] ?? false) {
-                $json = (string)json_encode(['files' => $records], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                // The carve-js command line indents by two spaces.
-                $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
-                fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
-            }
-            self::writeReports($parsed, $records, $includeRecords, $err);
-
-            return $status;
+            return self::execute($args, $in, $out, $err);
         } catch (OptionError $e) {
             fwrite($err, 'carve[usage]: ' . $e->getMessage() . "\n");
 
@@ -235,7 +240,38 @@ HELP;
         }
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param array<string> $args
+     * @param resource $in
+     * @param resource $out
+     * @param resource $err
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\InputError ! From file and output handling.
+     * @throws \MarkupCarve\Carve\InputError ! From tree decoding.
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError ! From checked writing.
+     *
+     * @return int
+     */
+    private static function execute(array $args, $in, $out, $err): int
+    {
+        $parsed = self::parse($args);
+        $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
+        self::validateCombination($parsed);
+        if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
+            throw new OptionError('cannot write standard input in place');
+        }
+        [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
+        if ($parsed['values']['json'] ?? false) {
+            $json = (string)json_encode(['files' => $records], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            // The carve-js command line indents by two spaces.
+            $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
+            fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
+        }
+        self::writeReports($parsed, $records, $includeRecords, $err);
+
+        return $status;
+    }
 
     /**
      * @param string|null $command
@@ -775,8 +811,6 @@ HELP;
         return $decoded;
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param string $file
@@ -785,7 +819,6 @@ HELP;
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
-     * @throws \MarkupCarve\Carve\OptionError
      *
      * @return array{0: int, 1: array<string, mixed>|null, 2: array<string, mixed>|null}
      */
@@ -825,135 +858,427 @@ HELP;
             $options['includes'] = $includeOptions;
         }
         $json = (bool)($parsed['values']['json'] ?? false);
-        switch ($parsed['command']) {
-            case 'migrate-ast':
-                try {
-                    $migrated = Carve::migrateTree($source);
-                } catch (JsonException|TreeError $error) {
-                    throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
-                }
-                // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
-                $written = isset($migrated['envelope'])
-                    ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
-                    : TreeEncoder::canonical($migrated['document']);
-                fwrite($out, $written . "\n");
-                foreach (is_array($migrated['diagnostics'] ?? null) ? $migrated['diagnostics'] : [] as $diagnostic) {
-                    if (is_array($diagnostic) && is_string($diagnostic['code'] ?? null) && is_string($diagnostic['message'] ?? null)) {
-                        fwrite($err, 'carve[' . $diagnostic['code'] . ']: ' . $diagnostic['message'] . "\n");
-                    }
-                }
+        $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
-                return [0, null, null];
-            case 'ast':
-                $tree = json_decode(Carve::toJson($source, $options), true, 4096, JSON_THROW_ON_ERROR);
-                if (!is_array($tree)) {
-                    throw new InputError('the AST is not a document', 'ast-json-invalid');
-                }
-                if (($parsed['values']['positions'] ?? true) === false) {
-                    self::removePositions($tree);
-                }
-                if ($parsed['values']['envelope'] ?? false) {
-                    $envelope = ['astVersion' => $tree['astVersion'] ?? '2.0', 'document' => $tree];
-                    if (isset($tree['extensions'])) {
-                        $envelope['extensions'] = $tree['extensions'];
-                    }
-                    $tree = $envelope;
-                }
-                fwrite($out, json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
-
-                return [
-                    0, null, isset($parsed['values']['report-includes'])
-                    ? ['file' => $display, 'dependencies' => $dependencies] : null,
-                ];
-            case 'diagnostics':
-                $entries = array_values(array_filter(
-                    Carve::parseWithDiagnostics($source, $options)->diagnostics,
-                    static fn (Diagnostic $d): bool => $d->channel === 'parse',
-                ));
-
-                return [
-                    0, self::report([$display, $source, self::root($parsed, $file)], $entries, $json, $out),
-                    isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
-                ];
-            case 'fmt':
-                return [self::format($parsed, $file, $display, $source, $out), null, null];
-            case 'flatten':
-                return [self::flatten($source, $options, $display, $parsed, $out, $err), null, null];
-            case 'fix':
-            case 'lint':
-                return [...self::lintFile($parsed, $file, $display, $source, $options, $out, $err), null];
-            default:
-                $to = $parsed['values']['to'] ?? 'html';
-                $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
-                if ($to !== 'html') {
-                    Options::from($options);
-                    $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true]);
-                    $tree = is_string($input) ? Carve::parse($input, $parseOptions) : $input;
-                    $exporter = match ($to) {
-                        'markdown' => new MarkdownExporter(),
-                        'plain' => new PlainTextExporter(),
-                        'ansi' => new AnsiExporter(),
-                        default => throw new OptionError('bad value for --to'),
-                    };
-                    $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions'];
-                    $exportOptions = array_intersect_key($options, array_flip($exportKeys));
-                    $export = $exporter->export($tree, $exportOptions);
-                    $allowed = $options['allowLosses'] ?? [];
-                    $losses = array_values(array_filter(
-                        $export->diagnostics,
-                        static fn (Diagnostic $d): bool => !in_array($d->code, is_array($allowed) ? $allowed : [], true),
-                    ));
-                    $strictLoss = ($options['strictLosses'] ?? false) && $losses !== [];
-                    $limit = $options['maxLosses'] ?? 100;
-                    $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
-                    $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
-                    if ($strictLoss) {
-                        fwrite($err, "carve[render-loss]: rendering lost content\n");
-                    } else {
-                        self::product($export->output, $out);
-                    }
-                    self::report([$display, $source, self::root($parsed, $file)], $retained, false, $err);
-                    $record = self::report([$display, $source, self::root($parsed, $file)], $retained, true, $err)
-                        ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
-                    $record['suppressed'] = $suppressed;
-
-                    return [
-                        $strictLoss || (($parsed['values']['strict'] ?? false) && $losses !== []) ? 1 : 0, $record,
-                        isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
-                    ];
-                }
-                $transforms = [];
-                $extensions = $options['extensions'] ?? [];
-                foreach (is_array($extensions) ? $extensions : [] as $extension) {
-                    if ($extension instanceof Bundle) {
-                        array_push($transforms, ...$extension->transforms());
-                    }
-                }
-                $result = Carve::renderWithDocumentTransforms($input, $transforms, $options);
-                $losses = array_values(array_filter(
-                    $result->diagnostics,
-                    static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
-                ));
-                $strictLoss = ($options['strictLosses'] ?? false)
-                    && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
-                if ($strictLoss) {
-                    fwrite($err, "carve[render-loss]: rendering lost content\n");
-                } else {
-                    self::product($result->html . "\n", $out);
-                }
-                self::report([$display, $source, self::root($parsed, $file)], $losses, false, $err);
-                $record = self::report([$display, $source, self::root($parsed, $file)], $losses, true, $err)
-                    ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
-                $record['suppressed'] = $result->suppressedDiagnostics;
-
-                return [
-                    $strictLoss || (($parsed['values']['strict'] ?? false) && $result->diagnostics !== []) ? 1 : 0, $record,
-                    isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
-                ];
-        }
+        return self::{$handler}($parsed, $file, $display, $source, $options, $dependencies, $json, $out, $err);
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneMigrateAst(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        try {
+            $migrated = Carve::migrateTree($source);
+        } catch (JsonException|TreeError $error) {
+            throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
+        }
+        // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
+        $written = isset($migrated['envelope'])
+            ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            : TreeEncoder::canonical($migrated['document']);
+        fwrite($out, $written . "\n");
+        foreach (is_array($migrated['diagnostics'] ?? null) ? $migrated['diagnostics'] : [] as $diagnostic) {
+            if (is_array($diagnostic) && is_string($diagnostic['code'] ?? null) && is_string($diagnostic['message'] ?? null)) {
+                fwrite($err, 'carve[' . $diagnostic['code'] . ']: ' . $diagnostic['message'] . "\n");
+            }
+        }
+
+        return [0, null, null];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @throws \MarkupCarve\Carve\InputError
+     *
+     * @return array<mixed>
+     */
+    private static function oneAst(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        $tree = json_decode(Carve::toJson($source, $options), true, 4096, JSON_THROW_ON_ERROR);
+        if (!is_array($tree)) {
+            throw new InputError('the AST is not a document', 'ast-json-invalid');
+        }
+        if (($parsed['values']['positions'] ?? true) === false) {
+            self::removePositions($tree);
+        }
+        if ($parsed['values']['envelope'] ?? false) {
+            $envelope = ['astVersion' => $tree['astVersion'] ?? '2.0', 'document' => $tree];
+            if (isset($tree['extensions'])) {
+                $envelope['extensions'] = $tree['extensions'];
+            }
+            $tree = $envelope;
+        }
+        fwrite($out, json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
+
+        return [
+            0, null, isset($parsed['values']['report-includes'])
+            ? ['file' => $display, 'dependencies' => $dependencies] : null,
+        ];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneDiagnostics(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        $entries = array_values(array_filter(
+            Carve::parseWithDiagnostics($source, $options)->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === 'parse',
+        ));
+
+        return [
+            0, self::report([$display, $source, self::root($parsed, $file)], $entries, $json, $out),
+            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
+        ];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneFormat(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        return [self::format($parsed, $file, $display, $source, $out), null, null];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneFlatten(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        return [self::flatten($source, $options, $display, $parsed, $out, $err), null, null];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneLint(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        return [...self::lintFile($parsed, $file, $display, $source, $options, $out, $err), null];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param bool $json
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneRender(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        bool $json,
+        $out,
+        $err,
+    ): array {
+        $to = $parsed['values']['to'] ?? 'html';
+        $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
+
+        return $to !== 'html'
+            ? self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err)
+            : self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
+    }
+
+    /**
+     * @phpstan-param \MarkupCarve\Carve\Node|string $input
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param mixed $input
+     * @param resource $out
+     * @param resource $err
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array<mixed>
+     */
+    private static function oneExport(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        mixed $input,
+        $out,
+        $err,
+    ): array {
+        Options::from($options);
+        $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true]);
+        $tree = is_string($input) ? Carve::parse($input, $parseOptions) : $input;
+        /** @var string $exportTarget */
+        $exportTarget = $parsed['values']['to'] ?? 'html';
+        $exporterClass = self::EXPORTERS[$exportTarget] ?? null;
+        if ($exporterClass === null) {
+            throw new OptionError('bad value for --to');
+        }
+        $exporter = new $exporterClass();
+        $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions'];
+        $exportOptions = array_intersect_key($options, array_flip($exportKeys));
+        $export = $exporter->export($tree, $exportOptions);
+        $allowed = $options['allowLosses'] ?? [];
+        $losses = array_values(array_filter(
+            $export->diagnostics,
+            static fn (Diagnostic $d): bool => !in_array($d->code, is_array($allowed) ? $allowed : [], true),
+        ));
+        $strictLoss = ($options['strictLosses'] ?? false) && $losses !== [];
+        $limit = $options['maxLosses'] ?? 100;
+        $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
+        $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
+        self::exportProduct($export->output, $strictLoss, $out, $err);
+        self::report([$display, $source, self::root($parsed, $file)], $retained, false, $err);
+        $record = self::report([$display, $source, self::root($parsed, $file)], $retained, true, $err)
+            ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
+        $record['suppressed'] = $suppressed;
+
+        return [
+            $strictLoss || (($parsed['values']['strict'] ?? false) && $losses !== []) ? 1 : 0, $record,
+            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
+        ];
+    }
+
+    /**
+     * @phpstan-param \MarkupCarve\Carve\Node|string $input
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     *
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param mixed $input
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function oneHtml(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array &$dependencies,
+        mixed $input,
+        $out,
+        $err,
+    ): array {
+        $transforms = [];
+        $extensions = $options['extensions'] ?? [];
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
+            if ($extension instanceof Bundle) {
+                array_push($transforms, ...$extension->transforms());
+            }
+        }
+        $result = Carve::renderWithDocumentTransforms($input, $transforms, $options);
+        $losses = array_values(array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+        ));
+        $strictLoss = ($options['strictLosses'] ?? false)
+            && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
+        if ($strictLoss) {
+            fwrite($err, "carve[render-loss]: rendering lost content\n");
+        } else {
+            self::product($result->html . "\n", $out);
+        }
+        self::report([$display, $source, self::root($parsed, $file)], $losses, false, $err);
+        $record = self::report([$display, $source, self::root($parsed, $file)], $losses, true, $err)
+            ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
+        $record['suppressed'] = $result->suppressedDiagnostics;
+
+        return [
+            $strictLoss || (($parsed['values']['strict'] ?? false) && $result->diagnostics !== []) ? 1 : 0, $record,
+            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
+        ];
+    }
+
+    /**
+     * @param string $output
+     * @param bool $strictLoss
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return void
+     */
+    private static function exportProduct(string $output, bool $strictLoss, $out, $err): void
+    {
+        if ($strictLoss) {
+            fwrite($err, "carve[render-loss]: rendering lost content\n");
+        } else {
+            self::product($output, $out);
+        }
+    }
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed

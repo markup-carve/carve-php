@@ -98,3 +98,6 @@ jobs:
 
       - name: Check coding standards
         run: composer cs-check
+
+      - name: Complexity cap without suppressions
+        run: composer complexity
