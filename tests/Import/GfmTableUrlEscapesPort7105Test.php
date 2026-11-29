@@ -232,6 +232,17 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
         );
     }
 
+    public function testListItemDelimiterDoesNotTurnPrecedingParagraphIntoATable(): void
+    {
+        $this->assertSame(
+            "\\| [https://e.com/a](https://e.com/a)|b | z |\n\n- \\|-\\--|-\\--|\n",
+            Carve::importDocument(
+                "| https://e.com/a\\|b | z |\n- |---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
+
     public function testUppercaseAutolinkPrefix(): void
     {
         $this->assertSame(

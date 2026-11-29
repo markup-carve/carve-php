@@ -108,7 +108,8 @@ final class GfmTableUrlEscapes
             $quoteDepth = self::quoteDepth($line);
             $body = self::afterQuote($line);
             $indent = self::indentColumns($body);
-            if (preg_match('/^ *(?:[-+*] |[0-9]+[.)] )/', $body, $item) === 1) {
+            $startsList = preg_match('/^ *(?:[-+*] |[0-9]+[.)] )/', $body, $item) === 1;
+            if ($startsList) {
                 $listIndent = strlen($item[0]);
                 $inTable = false;
             } elseif ($indent < $listIndent && trim($visible) !== '') {
@@ -149,7 +150,7 @@ final class GfmTableUrlEscapes
                 $inTable = false;
             }
             if (
-                !$inTable && $previousEligible && $i > 0
+                !$inTable && !$startsList && $previousEligible && $i > 0
                 && $quoteDepth === self::quoteDepth($lines[$i - 1])
                 && $indent >= $previousListIndent
                 && self::isTableStart(self::visible($lines[$i - 1]), $visible)
