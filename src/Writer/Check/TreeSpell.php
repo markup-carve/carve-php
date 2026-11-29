@@ -122,7 +122,21 @@ final class TreeSpell implements Spell
             return strlen($value) + ($size <= 1 ? $size : count(array_flip($recorded)));
         }
 
-        return strlen($value) + count($this->escapeOffsets($w, $node, $flags));
+        // The traced text writer doubles a literal backslash before punctuation even inside a quoted brace value.
+        // Merge those positions with requested escapes and cell pipes, which can name the same byte.
+        $offsets = array_fill_keys($w->escapesOf($node), true);
+        $length = strlen($value);
+        for ($at = strcspn($value, '\\|'); $at < $length; $at += 1 + strcspn($value, '\\|', $at + 1)) {
+            if ($value[$at] === '|') {
+                if (($flags & self::IN_CELL) !== 0) {
+                    $offsets[$at] = true;
+                }
+            } elseif ($at + 1 < $length && ($value[$at + 1] === ' ' || Text::isPunct($value[$at + 1]))) {
+                $offsets[$at] = true;
+            }
+        }
+
+        return $length + count($offsets);
     }
 
     private static function inlineKey(WriterState $w, Node $root, int $flags): string

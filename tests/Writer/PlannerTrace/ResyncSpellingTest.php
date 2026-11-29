@@ -57,6 +57,18 @@ final class ResyncSpellingTest extends TestCase
         self::assertNull($writer->spell->plainTextLength($writer, Node::text("a\rb"), 0));
     }
 
+    public function testQuotedBraceBackslashUsesTracedLength(): void
+    {
+        $node = Node::text('{x="a\\!"}|');
+        foreach ([0, Spell::IN_CELL] as $flags) {
+            $writer = new WriterState(new TreeSpell());
+            self::assertSame(
+                strlen($writer->spell->inline($writer, $node, $flags)),
+                $writer->spell->plainTextLength($writer, $node, $flags),
+            );
+        }
+    }
+
     public function testCodeSpanMemoKeepsNumericValuesAfterEviction(): void
     {
         for ($i = 0; $i <= 512; $i++) {
