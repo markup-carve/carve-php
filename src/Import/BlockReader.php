@@ -409,7 +409,7 @@ final class BlockReader
         return [$generated ? null : $id];
     }
 
-    private static function headingLevel(HtmlNode $node): ?int
+    public static function headingLevel(HtmlNode $node): ?int
     {
         if (!$node->foreign && preg_match('/\Ah[1-6]\z/', $node->name) === 1) {
             return (int)$node->name[1];

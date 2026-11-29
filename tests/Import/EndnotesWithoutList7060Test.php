@@ -47,6 +47,15 @@ final class EndnotesWithoutList7060Test extends TestCase
         self::assertSame(['import-carrier-ignored'], $result->codes());
     }
 
+    public function testTemplateInUnlistedSectionIsNotAHeadingSectionCarrier(): void
+    {
+        $html = '<section role="doc-endnotes" id="x">'
+            . '<template data-carve-abbreviations>*[A]: Able</template><p>A</p></section>';
+        $result = Carve::importHtml($html);
+        self::assertSame("{#x}\n:::\nA\n:::\n", $result->source);
+        self::assertSame(['import-carrier-ignored', 'import-element-dropped'], $result->codes());
+    }
+
     public function testHeadingAndFirstOrderedListKeepTheirReadings(): void
     {
         $heading = Carve::importHtml('<section role="doc-endnotes" id="keep"><h2>Title</h2><p>x</p></section>');
