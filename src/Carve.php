@@ -547,7 +547,7 @@ final class Carve
      * @param string $source
      * @param array<string, string> $inheritedAbbreviations
      * @param bool $fileStart
-     * @param array{array<string, true>, array<string, string>}|null $scope The scope of an outer document (`ReadScope`).
+     * @param array{array<string, true>, array<string, string>, 2?: bool}|null $scope The scope of an outer document (`ReadScope`).
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
@@ -563,7 +563,11 @@ final class Carve
         assert($doc !== null);
         $ctx = $sink->hasDefinition ? InlineContext::collect($doc, $source) : new InlineContext();
         if ($scope !== null) {
-            $ctx->scope($scope[0], $scope[1]);
+            if ($scope[2] ?? false) {
+                $ctx->scopeFolded($scope[0], $scope[1]);
+            } else {
+                $ctx->scope($scope[0], $scope[1]);
+            }
         }
         foreach ($inheritedAbbreviations as $key => $expansion) {
             $ctx->abbreviations[$key] ??= $expansion;

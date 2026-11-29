@@ -166,7 +166,15 @@ final class ReadbackRound
             return Carve::parse($source, $options);
         }
 
-        ReadScope::$scope = [self::keys($scope['linkKeys'] ?? null), self::terms($scope['abbreviations'] ?? null)];
+        if (($scope['folded'] ?? false) === true) {
+            /** @var array<string, true> $keys */
+            $keys = $scope['linkKeys'];
+            /** @var array<string, string> $terms */
+            $terms = $scope['abbreviations'];
+            ReadScope::$scope = [$keys, $terms, true];
+        } else {
+            ReadScope::$scope = [self::keys($scope['linkKeys'] ?? null), self::terms($scope['abbreviations'] ?? null)];
+        }
         try {
             return Carve::parse($source, $options);
         } finally {

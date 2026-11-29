@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -1983,6 +1984,15 @@ final class Writer
                 $abbreviations[$child['key']] ??= is_string($child['expansion'] ?? null) ? $child['expansion'] : '';
             }
         }
+        $foldedKeys = [];
+        foreach ($linkKeys as $key => $_) {
+            $foldedKeys[Chars::fold((string)$key)] = true;
+        }
+        $foldedTerms = [];
+        foreach ($abbreviations as $key => $expansion) {
+            $foldedTerms[Chars::fold((string)$key)] ??= $expansion;
+        }
+        $foldedScope = ['linkKeys' => $foldedKeys, 'abbreviations' => $foldedTerms, 'folded' => true];
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
         $at = 0;
@@ -2011,6 +2021,7 @@ final class Writer
             }
             $w->linkKeys = $linkKeys;
             $w->abbreviations = $abbreviations;
+            $w->foldedScope = $foldedScope;
             $w->options = $parseOptions;
             Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
             $charged = $w->shared->chars;

@@ -156,6 +156,11 @@ final class WriterState
     public array $linkKeys = [];
 
     /**
+     * @var array{linkKeys: array<string, true>, abbreviations: array<string, string>, folded: true}|null
+     */
+    public ?array $foldedScope = null;
+
+    /**
      * @var array<string, string> The abbreviation terms of the document, each with its expansion; the first wins.
      */
     public array $abbreviations = [];

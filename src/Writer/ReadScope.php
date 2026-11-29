@@ -14,7 +14,7 @@ namespace MarkupCarve\Carve\Writer;
 final class ReadScope
 {
     /**
-     * @var array{array<string, true>, array<string, string>}|null
+     * @var array{array<string, true>, array<string, string>, 2?: bool}|null
      */
     public static ?array $scope = null;
 }

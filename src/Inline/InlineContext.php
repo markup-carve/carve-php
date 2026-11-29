@@ -87,6 +87,18 @@ final class InlineContext
     }
 
     /**
+     * Install a scope whose keys were folded when the document writer was prepared.
+     *
+     * @param array<string, true> $linkKeys
+     * @param array<string, string> $abbreviations
+     */
+    public function scopeFolded(array $linkKeys, array $abbreviations): void
+    {
+        $this->linkKeys = $linkKeys;
+        $this->abbreviations = $abbreviations;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $node
      * @param string $key
      *
