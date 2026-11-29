@@ -4059,8 +4059,9 @@ final class Inline
         for ($i = 0; $i < $n; $i++) {
             $ch = $value[$i];
             $next = $value[$i + 1] ?? ')';
-            $barePipe = $pipes && $ch === '|' && ($i === 0 || $value[$i - 1] !== '\\');
-            if (isset($unmatched[$i]) || ($ch === '\\' && str_contains('()\\', $next)) || $barePipe) {
+            $cellPipe = $pipes && $ch === '|';
+            $escapedBackslash = $ch === '\\' && (str_contains('()\\', $next) || ($pipes && $next === '|'));
+            if (isset($unmatched[$i]) || $escapedBackslash || $cellPipe) {
                 $out .= '\\';
             }
             $out .= $ch;
