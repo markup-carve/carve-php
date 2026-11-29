@@ -1209,7 +1209,7 @@ final class HtmlRenderer
      */
     private function bareReadsBack(Node $node, ?Node $next): bool
     {
-        if ($next !== null && $this->bareImage($next)) {
+        if ($next !== null && !self::hasFigureCaption($next) && $this->bareImage($next)) {
             return false;
         }
         $kids = $node->children ?? [];
