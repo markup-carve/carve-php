@@ -204,7 +204,7 @@ final class TreeSpell implements Spell
     {
         $attrs = $div->field('attrs');
         $classes = is_array($attrs) && is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [];
-        if ($classes === [] || end($classes) !== 'hardbreaks' || $div->field('title') !== null || isset($div->slots['title'])) {
+        if ($classes === [] || end($classes) !== 'hardbreaks' || $div->field('title') !== null || $div->hasSlot('title')) {
             return false;
         }
 
@@ -235,7 +235,7 @@ final class TreeSpell implements Spell
                 $escapes[$path][$at] = true;
             }
         }
-        foreach ($node->slots as $name => $list) {
+        foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 // A single node field, as a caption, has no index in its path (`Node::mirror`).
                 $single = $child->path !== '' && $child->path === "{$node->path}/{$name}";

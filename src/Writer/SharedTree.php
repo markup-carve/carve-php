@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+/**
+ * Shares equal decoded AST subtrees while the formatter owns the tree. The writer may still vary one copy through
+ * PHP's copy-on-write arrays without changing the others.
+ */
+final class SharedTree
+{
+    /**
+     * @param array<mixed> $tree
+     */
+    public static function deduplicate(array &$tree): void
+    {
+        $seen = [];
+        self::visit($tree, $seen);
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param array<string, array<mixed>> $seen
+     */
+    private static function visit(array &$node, array &$seen): string
+    {
+        $parts = [];
+        foreach (array_keys($node) as $name) {
+            $field = &$node[$name];
+            if (is_array($field) && is_string($field['type'] ?? null)) {
+                $parts[] = [$name, 'node', self::visit($field, $seen)];
+            } elseif (
+                is_array($field) && array_is_list($field) && is_array($field[0] ?? null)
+                && is_string($field[0]['type'] ?? null)
+            ) {
+                $children = [];
+                foreach (array_keys($field) as $at) {
+                    $child = &$field[$at];
+                    $children[] = is_array($child) && is_string($child['type'] ?? null)
+                        ? self::visit($child, $seen)
+                        : serialize($child);
+                    unset($child);
+                }
+                $parts[] = [$name, 'list', $children];
+            } else {
+                $parts[] = [$name, 'value', serialize($field)];
+            }
+            unset($field);
+        }
+        $key = hash('xxh128', serialize($parts), true);
+        if (isset($seen[$key]) && $seen[$key] === $node) {
+            $node = $seen[$key];
+        } else {
+            $seen[$key] = $node;
+        }
+
+        return $key;
+    }
+}

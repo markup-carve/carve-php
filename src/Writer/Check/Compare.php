@@ -219,7 +219,7 @@ final class Compare
             return false;
         }
         if ($name === 'title') {
-            return !isset($node->slots['title']);
+            return !$node->hasSlot('title');
         }
 
         return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $c->spanMarks);
@@ -2981,15 +2981,15 @@ final class Compare
 
     private static function compareSlots(Check $c, Node $e, Node $a): void
     {
-        $title = $e->slots['title'] ?? null;
-        $parsedTitle = $a->slots['title'] ?? null;
+        $title = $e->slot('title');
+        $parsedTitle = $a->slot('title');
         if ($title !== null) {
             self::compareInlines($c, $title, $parsedTitle ?? [], $e);
         } elseif ($parsedTitle !== null) {
             $c->losses[] = [$e, 'title'];
         }
-        $caption = $e->slots['caption'][0] ?? null;
-        $parsedCaption = $a->slots['caption'][0] ?? null;
+        $caption = ($e->slot('caption') ?? [])[0] ?? null;
+        $parsedCaption = ($a->slot('caption') ?? [])[0] ?? null;
         if ($caption !== null && $parsedCaption !== null) {
             self::compareBlock($c, $caption, $parsedCaption);
         } elseif ($caption !== null || $parsedCaption !== null) {
@@ -3091,7 +3091,7 @@ final class Compare
             if (!self::isInlineParent($block)) {
                 self::readStarts($block, $offset, $starts);
             }
-            $caption = $block->slots['caption'][0] ?? null;
+            $caption = ($block->slot('caption') ?? [])[0] ?? null;
             if ($caption !== null) {
                 self::readStarts($caption, $offset, $starts);
             }

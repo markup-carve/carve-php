@@ -5025,6 +5025,7 @@ final class Writer
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
+        SharedTree::deduplicate($tree);
         self::$parsedSource = $source;
         try {
             return self::writeWithDiagnostics($tree, $writeLayout, $options);

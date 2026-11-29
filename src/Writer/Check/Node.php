@@ -22,9 +22,11 @@ final class Node
     private bool $readback = false;
 
     /**
-     * @var array<string, list<\MarkupCarve\Carve\Writer\Check\Node>> The node lists of the node by field (`children`, `caption`, `title`).
+     * A sole child is held directly; other node lists keep their named slots.
+     *
+     * @var \MarkupCarve\Carve\Writer\Check\Node|array<string, list<\MarkupCarve\Carve\Writer\Check\Node>>
      */
-    public array $slots = [];
+    private array|self $slots = [];
 
     /**
      * The text of a text-like node, or null.
@@ -97,7 +99,7 @@ final class Node
             $fields[$name] = $field;
         }
         $mirror = new self(is_string($node['type'] ?? null) ? $node['type'] : '', $path, $fields);
-        $mirror->slots = $slots;
+        $mirror->slots = self::packedSlots($slots);
         if ($reuseWrittenTree) {
             $mirror->writtenTree = $node;
             $mirror->fields = [];
@@ -141,7 +143,7 @@ final class Node
             unset($node[$name]);
         }
         $mirror = new self($type, $path, $fields);
-        $mirror->slots = $slots;
+        $mirror->slots = self::packedSlots($slots);
         $mirror->readback = true;
         unset($mirror->fields['type'], $mirror->fields['value'], $mirror->fields['pos']);
 
@@ -165,7 +167,7 @@ final class Node
     public static function of(string $type, array $children): self
     {
         $node = new self($type, '', ['type' => $type]);
-        $node->slots['children'] = $children;
+        $node->slots = self::packedSlots(['children' => $children]);
 
         return $node;
     }
@@ -188,13 +190,46 @@ final class Node
     }
 
     /**
+     * @param array<string, list<\MarkupCarve\Carve\Writer\Check\Node>> $slots
+     *
+     * @return \MarkupCarve\Carve\Writer\Check\Node|array<string, list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    private static function packedSlots(array $slots): self|array
+    {
+        return count($slots) === 1 && isset($slots['children'][0]) && count($slots['children']) === 1
+            ? $slots['children'][0]
+            : $slots;
+    }
+
+    /**
+     * @return array<string, list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    public function slotLists(): array
+    {
+        return $this->slots instanceof self ? ['children' => [$this->slots]] : $this->slots;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null
+     */
+    public function slot(string $name): ?array
+    {
+        return $this->slots instanceof self ? ($name === 'children' ? [$this->slots] : null) : ($this->slots[$name] ?? null);
+    }
+
+    public function hasSlot(string $name): bool
+    {
+        return $this->slots instanceof self ? $name === 'children' : isset($this->slots[$name]);
+    }
+
+    /**
      * carve-js `childNodes`.
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
     public function children(): array
     {
-        return $this->slots['children'] ?? [];
+        return $this->slot('children') ?? [];
     }
 
     /**
@@ -202,7 +237,7 @@ final class Node
      */
     public function hasChildren(): bool
     {
-        return isset($this->slots['children']) || array_key_exists('children', $this->writtenTree ?? $this->fields);
+        return $this->hasSlot('children') || array_key_exists('children', $this->writtenTree ?? $this->fields);
     }
 
     public function field(string $name): mixed
@@ -244,7 +279,7 @@ final class Node
             return $this->fields;
         }
         $fields = $this->writtenTree;
-        foreach ($this->slots as $name => $_) {
+        foreach ($this->slotLists() as $name => $_) {
             unset($fields[$name]);
         }
 
@@ -267,7 +302,7 @@ final class Node
             return $this->writtenTree;
         }
         $node = $this->fieldMap();
-        foreach ($this->slots as $name => $list) {
+        foreach ($this->slotLists() as $name => $list) {
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
@@ -301,7 +336,7 @@ final class Node
                 $node->line = $low + 1;
                 $node->column = 1 + (int)mb_strlen(substr($source, $starts[$low], $node->start - $starts[$low]), 'UTF-8');
             }
-            foreach ($node->slots as $list) {
+            foreach ($node->slotLists() as $list) {
                 array_push($pending, ...$list);
             }
         }
@@ -315,7 +350,7 @@ final class Node
         if ($path === $this->path) {
             return $this;
         }
-        foreach ($this->slots as $list) {
+        foreach ($this->slotLists() as $list) {
             foreach ($list as $child) {
                 if ($path === $child->path || str_starts_with($path, $child->path . '/')) {
                     return $child->find($path);

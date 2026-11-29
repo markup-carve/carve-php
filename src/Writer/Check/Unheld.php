@@ -193,7 +193,7 @@ final class Unheld
             if ($node->type === 'text' && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 foreach ($children as $child) {
                     $pending[] = [$child, $node];
                 }

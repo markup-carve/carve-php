@@ -489,7 +489,7 @@ final class Round
                 $check->forms[] = $node;
                 $asked[spl_object_id($node)] = true;
             }
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 array_push($pending, ...$children);
             }
         }
@@ -520,7 +520,7 @@ final class Round
         }
         $pending = $group;
         while (($node = array_pop($pending)) !== null) {
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 array_push($pending, ...$children);
             }
             $braced = self::writtenBraced($w, $node) && isset($shapes[self::shapeOf($node)]);
@@ -711,7 +711,7 @@ final class Round
             if ($node->type === 'text') {
                 $order[spl_object_id($node)] = count($order);
             }
-            foreach ($node->slots as $slot) {
+            foreach ($node->slotLists() as $slot) {
                 $order = self::textOrder($slot, $order);
             }
         }
@@ -1113,7 +1113,7 @@ final class Round
                 $w->escaped[$id] = $node;
                 unset($missing[$id]);
             }
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 array_push($pending, ...$children);
             }
         }

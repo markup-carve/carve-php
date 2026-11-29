@@ -226,7 +226,7 @@ final class Passes
             } elseif ($node->type === 'line') {
                 self::testCaretLine($node->children(), 0, $found);
             }
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 array_push($stack, ...$children);
             }
         }
@@ -259,7 +259,7 @@ final class Passes
                 continue;
             }
             // Any other node writes a mark or a body first; a break inside it starts a line of the same paragraph.
-            if (isset($node->slots['children'])) {
+            if ($node->hasSlot('children')) {
                 self::scanCaretLines($node->children(), false, $found);
             }
             $start = false;
@@ -729,7 +729,7 @@ final class Passes
         $pending = $group;
         while (($node = array_pop($pending)) !== null) {
             $nodes[] = $node;
-            foreach ($node->slots as $children) {
+            foreach ($node->slotLists() as $children) {
                 array_push($pending, ...$children);
             }
         }

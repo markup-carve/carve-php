@@ -386,7 +386,7 @@ final class TreeGroupWriter implements GroupWriter
     private static function escapeBacktickKinds(WriterState $w, array $nodes): void
     {
         foreach ($nodes as $node) {
-            foreach ($node->slots['title'] ?? [] as $title) {
+            foreach ($node->slot('title') ?? [] as $title) {
                 BacktickKind::escape($w, [$title]);
             }
             if (isset(self::INLINE_LEAVES[$node->type])) {
@@ -421,7 +421,7 @@ final class TreeGroupWriter implements GroupWriter
                 }
                 $w->forms[$id] = 1;
             }
-            foreach ($node->slots as $name => $list) {
+            foreach ($node->slotLists() as $name => $list) {
                 foreach ($list as $at => $child) {
                     $single = $child->path === "{$node->path}/{$name}";
                     $pending[] = [$child, $single ? "{$path}/{$name}" : "{$path}/{$name}/{$at}"];
@@ -561,7 +561,7 @@ final class TreeGroupWriter implements GroupWriter
             $array[Inline::BRACED_FORM] = $anyway || ($w->forms[$id] ?? 0) > 0;
             $open[$node->type] = true;
         }
-        foreach ($node->slots as $name => $list) {
+        foreach ($node->slotLists() as $name => $list) {
             if (!is_array($array[$name] ?? null)) {
                 continue;
             }
@@ -589,7 +589,7 @@ final class TreeGroupWriter implements GroupWriter
         if ($node->type === 'text') {
             $texts[$path] = $node;
         }
-        foreach ($node->slots as $name => $list) {
+        foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
                 self::noteTexts($child, $own, $texts);
@@ -646,7 +646,7 @@ final class TreeGroupWriter implements GroupWriter
 
             return;
         }
-        foreach ($node->slots as $name => $list) {
+        foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
                 self::notePlaces($w, $child, $own, $ranges, $lineStarts);

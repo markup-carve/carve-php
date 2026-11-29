@@ -112,7 +112,7 @@ final class Forest
         if ($node->start !== null || ($node->type !== 'span' && $node->field('attrs') !== null)) {
             return false;
         }
-        if ($node->type === 'paragraph' && ($node->field('role') !== null || isset($node->slots['caption']))) {
+        if ($node->type === 'paragraph' && ($node->field('role') !== null || $node->hasSlot('caption'))) {
             return false;
         }
 
