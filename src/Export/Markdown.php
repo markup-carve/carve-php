@@ -1300,7 +1300,7 @@ final class Markdown
 
         return $node->children === null
             ? $this->captioned($node, self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n", $caption, "\n")
-            : $this->captioned($node, $this->blocks($node->children), $caption, "\n\n");
+            : $this->blocks($node->children);
     }
 
     private function blockBlockExtension(Node $node): string
