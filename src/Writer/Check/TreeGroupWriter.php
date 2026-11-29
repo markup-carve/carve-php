@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\Text;
+use MarkupCarve\Carve\Writer\WriteMemo;
 use MarkupCarve\Carve\Writer\Writer;
 
 /**
@@ -32,7 +33,8 @@ final class TreeGroupWriter implements GroupWriter
     private const INLINE_LEAVES = self::TEXT_LEAVES + ['snippet_definition' => true, 'cell_paragraph' => true, 'line' => true];
 
     /**
-     * @var array<string, array<string, true>> The glued pairs of each write, by a hash of its inputs.
+     * @var array<string, array{array<string, true>, array<string, mixed>}> The glued pairs and the options that keep
+     *     extension callback identities alive while their memo entry is present.
      */
     private static array $glueMemo = [];
 
@@ -68,7 +70,7 @@ final class TreeGroupWriter implements GroupWriter
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
         $layout = $this->layoutFor($map);
-        $key = md5(serialize([$tree, $escapes, $this->options, $layout === null ? null : $map]));
+        $key = WriteMemo::key([$tree, $escapes, $this->options, $layout === null ? null : $map]);
         GroupWrite::start();
         try {
             $candidate = $plain ? null : Writer::rangeCandidate($tree, $layout, $this->options, $escapes);
@@ -77,7 +79,7 @@ final class TreeGroupWriter implements GroupWriter
             $glued = GroupWrite::take();
         }
         $w->groupCandidate = $candidate;
-        $glued = self::rememberGlue($key, $glued);
+        $glued = self::rememberGlue($key, $glued, $this->options);
         if ($glued !== []) {
             self::glue($w, $group, $glued);
         }
@@ -339,19 +341,21 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @param string $key
      * @param array<string, true> $glued
+     * @param array<string, mixed> $options
      *
      * @return array<string, true>
      */
-    private static function rememberGlue(string $key, array $glued): array
+    private static function rememberGlue(string $key, array $glued, array $options): array
     {
         if (isset(self::$glueMemo[$key])) {
-            return $glued === [] ? self::$glueMemo[$key] : $glued;
+            return $glued === [] ? self::$glueMemo[$key][0] : $glued;
         }
         if (count(self::$glueMemo) >= self::GLUE_MEMO_SIZE) {
             self::$glueMemo = [];
         }
+        self::$glueMemo[$key] = [$glued, $options];
 
-        return self::$glueMemo[$key] = $glued;
+        return $glued;
     }
 
     /**

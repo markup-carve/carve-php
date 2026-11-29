@@ -223,7 +223,7 @@ final class WriteMemo
      *
      * @param array<mixed> $inputs
      */
-    private static function key(array $inputs): string
+    public static function key(array $inputs): string
     {
         try {
             return hash('xxh128', serialize($inputs));
