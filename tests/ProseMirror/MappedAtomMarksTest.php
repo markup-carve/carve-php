@@ -63,6 +63,16 @@ final class MappedAtomMarksTest extends TestCase
         self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
     }
 
+    public function testEmptyContentBearingNodeKeepsSurroundingMarks(): void
+    {
+        $mapping = ['nodes' => ['wrap' => ['as' => 'span', 'class' => 'wrap', 'content' => true]]];
+        $loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource("{*[]{.wrap}*}\n");
+        self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
+        $source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($loaded);
+        $roundTrip = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+        self::assertSame($loaded['content'][0]['content'], $roundTrip['content'][0]['content']);
+    }
+
     public function testCallbackKeepsItsExplicitMarks(): void
     {
         $mapping = [

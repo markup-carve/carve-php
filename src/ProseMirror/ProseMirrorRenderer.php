@@ -252,7 +252,7 @@ final class ProseMirrorRenderer
      */
     private static function mappedMarks(array $pm, MappingEntry $entry, string $position, array $marks): array
     {
-        if ($position === 'inline' && !array_key_exists('marks', $pm) && ($entry->marks || isset($pm['content']))) {
+        if ($position === 'inline' && !array_key_exists('marks', $pm) && ($entry->marks || $entry->content || isset($pm['content']))) {
             return self::withMarks($pm, $marks);
         }
 
