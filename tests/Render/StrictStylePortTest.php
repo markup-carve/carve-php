@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Tabs;
 use PHPUnit\Framework\TestCase;
 
@@ -40,6 +41,19 @@ final class StrictStylePortTest extends TestCase
         $html = Carve::render($source, $options);
         self::assertStringContainsString('<div class="tabs" data-ok="1"', $html);
         self::assertStringNotContainsString('color:red', $html);
+    }
+
+    public function testListTableFiltersAuthoredStyleAndKeepsGeneratedAlignment(): void
+    {
+        $source = "{style=\"color:red\" data-root=\"a\"}\n::: list-table\n"
+            . "- -{style=\"color:blue\" align=right data-cell=\"b\"} a\n:::\n";
+        $html = Carve::render($source, [
+            'extensions' => [ListTable::bundle()],
+            'stripAuthoredStyle' => true,
+        ]);
+        self::assertStringContainsString('<table data-root="a">', $html);
+        self::assertStringContainsString('<td style="text-align: right;" data-cell="b">a</td>', $html);
+        self::assertStringNotContainsString('color:', $html);
     }
 
     public function testCliStrictStyleFlag(): void

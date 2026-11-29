@@ -93,7 +93,7 @@ final class AuthorAttrs
         $lower = strtolower($name);
         if (
             preg_match('/^[a-z_:][\w:.-]*$/i', $name) !== 1 || str_starts_with($lower, 'on') || isset(self::BLOCKED[$lower])
-            || in_array($lower, $consumed, true)
+            || in_array($lower, $consumed, true) || ($lower === 'style' && $host->stripAuthoredStyle)
         ) {
             return '';
         }
