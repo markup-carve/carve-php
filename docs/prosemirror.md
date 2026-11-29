@@ -60,20 +60,14 @@ $doc = ['type' => 'doc', 'content' => [
     ]],
 ]];
 assert((new ProseMirrorToCarve())->convert($doc) === "== Title\n\n*bold*\n");
+$written = (new ProseMirrorToCarve())->convertWithDiagnostics($doc);
+assert($written->source === "== Title\n\n*bold*\n" && $written->diagnostics === []);
 ```
 
 `convert()` writes with `Carve::write()` and takes its options. It throws `CarveWriteError` with
 `structure-unspellable` when the tree cannot be spelled without loss, for example a table cell with two paragraphs.
 `convertWithDiagnostics()` takes the same input and options and returns a `WriteResult` with the nearest source and
-writer diagnostics instead of throwing on a writer loss:
-
-```php
-$result = (new ProseMirrorToCarve())->convertWithDiagnostics($doc);
-echo $result->source;
-foreach ($result->diagnostics as $diagnostic) {
-    echo $diagnostic->code;
-}
-```
+writer diagnostics instead of throwing on a writer loss. Its `source` and `diagnostics` fields are shown above.
 
 `toTree()` returns the tree as decoded AST JSON, and
 `toTreeWithOrigins()` also says, for each top-level block, which loaded block it came from (`null` for a block the
