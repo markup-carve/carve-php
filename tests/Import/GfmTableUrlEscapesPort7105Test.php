@@ -207,4 +207,15 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
         }
     }
+
+    public function testInlineHtmlCanBeginAContinuingTableRow(): void
+    {
+        $this->assertSame(
+            "|= a |= b |\n| `<span>`{=html}x`</span>`{=html} [https://e.com/a\\|b](https://e.com/a%7Cb) | z |\n",
+            Carve::importDocument(
+                "a | b\n---|---\n<span>x</span> https://e.com/a\\|b | z\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

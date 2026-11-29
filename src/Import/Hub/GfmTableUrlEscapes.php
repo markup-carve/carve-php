@@ -112,9 +112,10 @@ final class GfmTableUrlEscapes
             }
             $wasFenced = $fence !== '';
             $wasRaw = $rawType !== 0;
-            $hidden = $wasRaw && self::inRaw($visible, $rawType, $previousEligible);
+            $hidden = $wasRaw && self::inRaw($visible, $rawType, $previousEligible || $inTable);
             if (!$hidden) {
-                $hidden = self::inFence($visible, $fence) || self::inRaw($visible, $rawType, $previousEligible);
+                $hidden = self::inFence($visible, $fence)
+                    || self::inRaw($visible, $rawType, $previousEligible || $inTable);
             }
             if ($hidden) {
                 if (!$wasFenced && $fence !== '') {
@@ -175,7 +176,7 @@ final class GfmTableUrlEscapes
 
     private static function startsBlock(string $line): bool
     {
-        $pattern = '/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}|<[^>]+>'
+        $pattern = '/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}'
             . '|(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})/';
 
         return preg_match($pattern, $line) === 1;
