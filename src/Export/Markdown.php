@@ -1525,7 +1525,9 @@ final class Markdown
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
 
-        return $delimiter . $info . "\n" . $body . $delimiter . "\n\n";
+        $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
+
+        return $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
     }
 
     private static function quote(string $inner): string
