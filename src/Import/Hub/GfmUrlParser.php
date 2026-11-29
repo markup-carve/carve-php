@@ -50,7 +50,7 @@ final class GfmUrlParser implements InlineParserInterface
         }
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
         $href = str_starts_with($url, 'www.') ? 'http://' . $url : $url;
-        $href = str_replace(['[', ']', '>'], ['%5B', '%5D', '%3E'], $href);
+        $href = str_replace(['[', ']', '>', '\\'], ['%5B', '%5D', '%3E', '%5C'], $href);
         $context->getContainer()->appendChild(new Link($href, $url));
 
         return true;

@@ -49,4 +49,17 @@ final class Port01GfmUrlsTest extends TestCase
             Carve::render($result->source),
         );
     }
+
+    public function testGfmBareUrlKeepsNonSpacePathCharacters(): void
+    {
+        // GFM 6.9 includes both `>` and a backslash before the next whitespace or `<`.
+        $urls = [
+            'https://example.com/path>tail' => 'https://example.com/path%3Etail',
+            'https://example.com/path\\.tail' => 'https://example.com/path%5C.tail',
+        ];
+        foreach ($urls as $input => $href) {
+            $result = Carve::importDocument($input, ['from' => 'gfm']);
+            $this->assertStringContainsString('href="' . $href . '"', Carve::render($result->source));
+        }
+    }
 }
