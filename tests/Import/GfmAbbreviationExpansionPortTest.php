@@ -23,6 +23,8 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'HTML deletion' => ['<del>strike</del>', '~strike~'],
             'HTML strike' => ['<s>strike</s>', '~strike~'],
             'escaped literal' => ['a\\*b', 'a\\*b'],
+            'HTML break' => ['one<br>two', 'one`<br>`{=html}two'],
+            'strike with HTML break' => ['~~x~~<br>y', '~x~`<br>`{=html}y'],
         ];
     }
 

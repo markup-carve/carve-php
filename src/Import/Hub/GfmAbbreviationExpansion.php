@@ -40,7 +40,28 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        return $parts[1] . str_replace($marker, '~', rtrim($result->source, "\r\n"));
+        $normalized = self::inlineBreaks(rtrim($result->source, "\r\n"), $html);
+
+        return $normalized === null ? $source : $parts[1] . str_replace($marker, '~', $normalized);
+    }
+
+    private static function inlineBreaks(string $source, string $html): ?string
+    {
+        $pattern = '/<br\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        preg_match_all($pattern, $html, $matches);
+        $tags = $matches[0];
+        if (count($tags) !== substr_count($source, "\\\n")) {
+            return str_contains($source, "\n") ? null : $source;
+        }
+        foreach ($tags as $tag) {
+            $at = strpos($source, "\\\n");
+            if ($at === false) {
+                return null;
+            }
+            $source = substr_replace($source, '`' . $tag . '`{=html}', $at, 2);
+        }
+
+        return $source;
     }
 
     private static function strikeHtml(string $html, string $marker): string
