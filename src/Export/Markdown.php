@@ -979,11 +979,41 @@ final class Markdown
         return ($display ? '$$' . $value . '$$' : '$' . $value . '$') . $number;
     }
 
+    /**
+     * A link label needs odd backslash parity before a bracket; preserve a key that already supplies it.
+     */
+    private static function escapeLabelBrackets(string $key): string
+    {
+        $out = '';
+        $slashes = 0;
+        for ($i = 0, $length = strlen($key); $i < $length; $i++) {
+            $ch = $key[$i];
+            if ($ch === '\\') {
+                $slashes++;
+                $out .= $ch;
+
+                continue;
+            }
+            if (($ch === '[' || $ch === ']') && $slashes % 2 === 0) {
+                $out .= '\\';
+            }
+            $out .= $ch;
+            $slashes = 0;
+        }
+
+        return $out;
+    }
+
     private function xref(Node $node): string
     {
         [$text, $resolved] = $this->x->xrefText($node);
         if (!$resolved) {
-            return '</#' . self::escapeHtml(Exporter::str($node->f['key'] ?? '')) . '>';
+            $key = self::escapeHtml(Exporter::str($node->f['key'] ?? ''));
+            if ($this->x->linkDepth > 0) {
+                $key = self::escapeLabelBrackets($key);
+            }
+
+            return '</#' . $key . '>';
         }
         $slug = $this->slugs[self::safeDecode(substr(Exporter::str($node->f['href'] ?? ''), 1))] ?? null;
         if ($this->x->linkDepth > 0 || $slug === null) {
