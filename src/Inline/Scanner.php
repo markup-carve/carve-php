@@ -332,6 +332,11 @@ final class Scanner
     private int $notesOpen = 0;
 
     /**
+     * C2-I-118: unclosed notes demoted to text still occupied a stack entry when read.
+     */
+    private int $depthTextNotes = 0;
+
+    /**
      * C2-I-089: per `^[` outside every note, by the offset of its bracket: the close with its caret pairs
      * ordinary, and the close with every caret pair open. Null on the first scan.
      *
@@ -1156,7 +1161,7 @@ final class Scanner
         if ($j >= $this->n || $t[$j] !== $m || ($j + 1 < $this->n && ($t[$j + 1] === $m || $t[$j + 1] === '}'))) {
             return -1;
         }
-        if ($this->depth + count($this->frames) + count($this->capDelims) >= Tables::INLINE_DEPTH) {
+        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
             return -1;
         }
         $c = $j + 1 < $this->n ? $t[$j + 1] : '';
@@ -1371,7 +1376,7 @@ final class Scanner
         }
         if ($this->capTracking) {
             // The pairing pass sees other open entries; the decision uses those open when the scan read it.
-            $capDepth = $this->depth + count($this->frames) + count($this->capDelims);
+            $capDepth = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
             if (!$this->trackCapDelimiter($token[1], $token[2], $token[3], $token[4], $token[5])) {
                 $token[self::CAP_DEPTH] = $capDepth;
             }
@@ -1436,7 +1441,7 @@ final class Scanner
 
     private function openCapDelimiter(string $kind, int $end): void
     {
-        if ($this->depth + count($this->frames) + count($this->capDelims) < Tables::INLINE_DEPTH) {
+        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH) {
             $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
         }
     }
@@ -1557,7 +1562,10 @@ final class Scanner
     private function pushFrame(int $kind, int $ts, int $cs, string $name): int
     {
         // C2-I-118: an opener at the cap is text.
-        if (!$this->uncapped && $this->depth + count($this->frames) + count($this->capDelims) >= Tables::INLINE_DEPTH) {
+        if (
+            !$this->uncapped
+            && $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH
+        ) {
             $this->capHit = true;
 
             return -1;
@@ -1645,6 +1653,9 @@ final class Scanner
         }
         if ($close >= 0 && !$this->hasInnerPlannedCaret($i + 1, $close)) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
+        }
+        if ($close < 0) {
+            $this->depthTextNotes++;
         }
         $this->ordinaryUntil = $close;
 
