@@ -58,15 +58,15 @@ final class GfmAbbreviationExpansion
         $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
         preg_match_all($pattern, $html, $matches, PREG_SET_ORDER);
         $tags = [];
-        $codeDepth = 0;
+        $protected = [];
         foreach ($matches as $match) {
             $name = strtolower($match[1] ?? '');
             if (in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true)) {
-                $codeDepth = self::codeDepth($codeDepth, $match[0]);
+                self::updateProtectedTags($protected, $name, $match[0]);
 
                 continue;
             }
-            if ($name === 'br' && $codeDepth === 0 && !str_starts_with($match[0], '</')) {
+            if ($name === 'br' && $protected === [] && !str_starts_with($match[0], '</')) {
                 $tags[] = $match[0];
             }
         }
@@ -102,7 +102,9 @@ final class GfmAbbreviationExpansion
     private static function rawCodeTags(string $html, string $expansion): array
     {
         $authored = preg_replace('/(`+)[\s\S]*?\1/', '', $expansion) ?? $expansion;
-        if (preg_match('/<(?:code|pre|script|style|textarea)\b/i', $authored) !== 1) {
+        $hasRawTag = preg_match('/<(?:code|pre|script|style|textarea)\b/i', $authored) === 1;
+        $hasCodeSpan = preg_match('/(`+)[\s\S]*?\1/', $expansion) === 1;
+        if (!$hasRawTag || $hasCodeSpan) {
             return [$html, []];
         }
         $base = "\u{E100}";
@@ -114,19 +116,19 @@ final class GfmAbbreviationExpansion
         $rawTags = [];
         $output = '';
         $at = 0;
-        $depth = 0;
+        $protected = [];
         foreach ($matches as $match) {
             $name = strtolower($match[1][0] ?? '');
             [$tag, $start] = $match[0];
             $outer = in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true);
-            if ($outer || $depth > 0) {
+            if ($outer || $protected !== []) {
                 $token = $base . count($rawTags) . $base;
                 $output .= substr($html, $at, $start - $at) . $token;
                 $rawTags[$token] = self::rawTag($tag);
                 $at = $start + strlen($tag);
             }
             if ($outer) {
-                $depth = self::codeDepth($depth, $tag);
+                self::updateProtectedTags($protected, $name, $tag);
             }
         }
 
@@ -159,16 +161,16 @@ final class GfmAbbreviationExpansion
         preg_match_all($pattern, $html, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $open = [];
         $spans = [];
-        $codeDepth = 0;
+        $protected = [];
         foreach ($tags as $tag) {
             $name = strtolower($tag[1][0] ?? '');
             [$text, $start] = $tag[0];
             if (in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true)) {
-                $codeDepth = self::codeDepth($codeDepth, $text);
+                self::updateProtectedTags($protected, $name, $text);
 
                 continue;
             }
-            if ($codeDepth > 0) {
+            if ($protected !== []) {
                 continue;
             }
             if (!in_array($name, ['del', 's', 'strike'], true)) {
@@ -193,13 +195,23 @@ final class GfmAbbreviationExpansion
         return $spans;
     }
 
-    private static function codeDepth(int $depth, string $tag): int
+    /**
+     * @param array<string> $stack
+     * @param string $name
+     * @param string $tag
+     */
+    private static function updateProtectedTags(array &$stack, string $name, string $tag): void
     {
         if (str_starts_with($tag, '</')) {
-            return max(0, $depth - 1);
-        }
+            if (end($stack) === $name) {
+                array_pop($stack);
+            }
 
-        return str_ends_with($tag, '/>') ? $depth : $depth + 1;
+            return;
+        }
+        if (!str_ends_with($tag, '/>')) {
+            $stack[] = $name;
+        }
     }
 
     private static function converter(): MarkdownConverter

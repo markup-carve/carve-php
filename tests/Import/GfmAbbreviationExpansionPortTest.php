@@ -31,6 +31,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
                 '~x~`<code>`{=html}`<br>`{=html}`</code>`{=html}`<br>`{=html}y',
             ],
             'code span containing an HTML tag' => ['`<code>`', '`<code>`'],
+            'raw code beside a Markdown code span' => ['<code>x</code> and `y`', '`x` and `y`'],
         ];
     }
 
@@ -104,5 +105,14 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
             self::assertSame([], $result->codes());
         }
+    }
+
+    public function testScriptTextDoesNotTurnIntoStrikeAfterAnUnmatchedClosingTag(): void
+    {
+        $result = Carve::importDocument('*[A]: <script>const s="</code><del>x</del>";</script>' . "\n\nA\n", ['from' => 'gfm']);
+
+        self::assertStringContainsString('`<del>`{=html}x`</del>`{=html}', $result->source);
+        self::assertStringNotContainsString('~x~', $result->source);
+        self::assertSame([], $result->codes());
     }
 }
