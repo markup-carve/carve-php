@@ -47,9 +47,14 @@ final class GfmAbbreviationExpansion
 
     private static function inlineBreaks(string $source, string $html): ?string
     {
-        $pattern = '/<br\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
-        preg_match_all($pattern, $html, $matches);
-        $tags = $matches[0];
+        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        preg_match_all($pattern, $html, $matches, PREG_SET_ORDER);
+        $tags = [];
+        foreach ($matches as $match) {
+            if (strtolower($match[1] ?? '') === 'br' && !str_starts_with($match[0], '</')) {
+                $tags[] = $match[0];
+            }
+        }
         if (count($tags) !== substr_count($source, "\\\n")) {
             return str_contains($source, "\n") ? null : $source;
         }
@@ -114,7 +119,7 @@ final class GfmAbbreviationExpansion
                 array_pop($open);
                 $spans[] = [$prior['start'], $prior['end']];
                 $spans[] = [$start, $end];
-            } elseif (!str_ends_with($text, '/>')) {
+            } elseif (strtolower($text) === '<' . $name . '>') {
                 $open[] = ['name' => $name, 'start' => $start, 'end' => $end];
             }
         }

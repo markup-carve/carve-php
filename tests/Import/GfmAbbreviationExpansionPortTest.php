@@ -83,4 +83,18 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             self::assertSame([], $result->codes());
         }
     }
+
+    public function testAttributedStrikeAndQuotedBreakTextArePreserved(): void
+    {
+        $cases = [
+            '<del class="x">word</del>' => '{-word-}{.x}',
+            '~~x~~<span title="<br>">y</span><br>z' => '~x~[y]{title=<br>}`<br>`{=html}z',
+        ];
+        foreach ($cases as $input => $expected) {
+            $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
+
+            self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
+            self::assertSame([], $result->codes());
+        }
+    }
 }
