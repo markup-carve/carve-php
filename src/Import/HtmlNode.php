@@ -42,6 +42,11 @@ final class HtmlNode
 
     public ?self $parent = null;
 
+    /**
+     * Whether this node has a footnote marker and a direct ordered list.
+     */
+    public ?bool $noteSection = null;
+
     public int $sourceStart = -1;
 
     public int $sourceEnd = -1;

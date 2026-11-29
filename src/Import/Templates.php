@@ -33,10 +33,26 @@ final class Templates
                         $context->abbreviations[J::str($definition, 'key')] ??= $definition;
                     }
                 }
-            } elseif (in_array($node->name, ['section', 'html', 'body'], true) && !Notes::isSection($node)) {
+            } elseif (
+                in_array($node->name, ['html', 'body'], true)
+                || ($node->name === 'section' && !Notes::isSection($node) && self::opensAtHeading($node))
+            ) {
                 self::collect($node->children, $context);
             }
         }
+    }
+
+    private static function opensAtHeading(HtmlNode $section): bool
+    {
+        foreach ($section->children as $child) {
+            if ($child->isBlank()) {
+                continue;
+            }
+
+            return BlockReader::headingLevel($child) !== null;
+        }
+
+        return false;
     }
 
     /**
