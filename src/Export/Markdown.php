@@ -1076,7 +1076,7 @@ final class Markdown
             }
             $this->x->profileLoss($node);
             $paragraphs = array_map(
-                static fn (string $text): string => self::paragraphText(self::escapeText(self::profileText($text))),
+                self::degradedParagraph(...),
                 $profile->degradedParagraphs($node),
             );
 
@@ -1722,6 +1722,19 @@ final class Markdown
     private static function profileText(string $text): string
     {
         return html_entity_decode(str_replace(["<br>\n", "<br />\n"], "\n", $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    private static function degradedParagraph(string $html): string
+    {
+        $rows = preg_split('~<br(?: /)?>\n~', $html) ?: [$html];
+        $written = array_map(self::degradedRow(...), $rows);
+
+        return implode("\\\n", $written);
+    }
+
+    private static function degradedRow(string $row): string
+    {
+        return self::paragraphText(self::escapeText(html_entity_decode($row, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
     /**

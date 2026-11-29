@@ -36,6 +36,9 @@ final class ProfilePlainPortTest extends TestCase
     {
         $source = "|= A |= B |\n| 1 | 2 |";
         self::assertSame("A | B\n1 | 2\n", Carve::writeTo('plain', Carve::parse($source), ['profile' => 'minimal']));
+        $markdown = Carve::writeTo('markdown', Carve::parse($source), ['profile' => 'minimal']);
+        self::assertSame("A | B\\\n1 | 2\n", $markdown);
+        self::assertSame("<p>A | B<br>\n1 | 2</p>", Carve::render($markdown));
     }
 
     public function testDegradedCrossReferenceKeepsResolvedLabel(): void
