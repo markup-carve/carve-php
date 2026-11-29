@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 use Closure;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
+use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use WeakMap;
 
@@ -52,5 +53,22 @@ final class DjotBlockParser extends BlockParser
     public function hasUndefinedReference(Image $image): bool
     {
         return isset($this->labels[$image]) && $this->getReference($this->labels[$image]) === null;
+    }
+
+    /**
+     * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
+     * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
+    {
+        if (preg_match('/^\^\t/', $lines[$start]) === 1) {
+            $lines[$start] = '^ ' . substr($lines[$start], 2);
+        }
+
+        return parent::tryParseCaption($parent, $lines, $start);
     }
 }
