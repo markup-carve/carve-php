@@ -1973,7 +1973,7 @@ final class Compare
      */
     public static function treesEqual(Node $a, Node $b): bool
     {
-        return TreeEquality::equal($a->toArray(), $b->toArray());
+        return TreeEquality::same($a->toArray(), $b->toArray());
     }
 
     /**
@@ -1987,7 +1987,7 @@ final class Compare
         }
         $plain = self::withoutStandardData($expected->toArray());
 
-        return $plain !== null && TreeEquality::equal($plain, $actual->toArray());
+        return $plain !== null && TreeEquality::same($plain, $actual->toArray());
     }
 
     /**
