@@ -85,15 +85,16 @@ final class GfmTableUrlEscapes
         if ($href === null || ($href !== $prefix && $href !== 'http://' . $prefix)) {
             return;
         }
-        foreach ($urls[$prefix] ?? [] as $suffix => $encoded) {
-            if (!str_starts_with($next->name, $suffix)) {
-                continue;
+        $chosen = '';
+        foreach ($urls[$prefix] ?? [] as $suffix => $_encoded) {
+            if (strlen($suffix) > strlen($chosen) && str_starts_with($next->name, $suffix)) {
+                $chosen = $suffix;
             }
-            $anchor->attrs['href'] = $href . $encoded;
-            $anchor->append(new HtmlNode(HtmlNode::TEXT, $suffix));
-            $next->name = substr($next->name, strlen($suffix));
-
-            return;
+        }
+        if ($chosen !== '') {
+            $anchor->attrs['href'] = $href . $urls[$prefix][$chosen];
+            $anchor->append(new HtmlNode(HtmlNode::TEXT, $chosen));
+            $next->name = substr($next->name, strlen($chosen));
         }
     }
 }

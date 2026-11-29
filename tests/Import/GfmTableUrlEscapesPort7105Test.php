@@ -32,5 +32,12 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             "|= [https://e.com/a](https://e.com/a)\\|b |= z |\n",
             Carve::importDocument("| [https://e.com/a](https://e.com/a)\\|b | z |\n|---|---|\n", ['from' => 'gfm'])->source,
         );
+        $this->assertSame(
+            "|= [https://e.com/a\\|b](https://e.com/a%7Cb) |= [https://e.com/a\\|bc](https://e.com/a%7Cbc) |\n",
+            Carve::importDocument(
+                "| https://e.com/a\\|b | https://e.com/a\\|bc |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
     }
 }
