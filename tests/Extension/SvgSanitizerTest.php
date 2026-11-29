@@ -263,6 +263,14 @@ final class SvgSanitizerTest extends TestCase
             SvgSanitizer::sanitize('<svg><g xmlns="http://www.w3.org/2000/svg"/></svg>')['svg'],
         );
         self::assertSame(
+            $open . '/>',
+            SvgSanitizer::sanitize('<svg><g xmlns="http:&sol;&sol;www.w3.org/2000/svg"><rect/></g></svg>')['svg'],
+        );
+        self::assertSame(
+            $open . '><g xmlns="http:&#x2F;&#x2F;www.w3.org/2000/svg"/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns="http:&#x2F;&#x2F;www.w3.org/2000/svg"/></svg>')['svg'],
+        );
+        self::assertSame(
             $open . '><g xmlns:xlink="urn:é"/></svg>',
             SvgSanitizer::sanitize('<svg><g xmlns:xlink="urn:é"/></svg>')['svg'],
         );

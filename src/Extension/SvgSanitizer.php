@@ -627,7 +627,8 @@ final class SvgSanitizer
             }
             $written = $this->sanitizeAttribute($name, $lower, $value, $externalHref);
             if (!$isRoot && $name === 'xmlns' && $written !== '' && $value !== null) {
-                $foreignNamespace = self::decodeEntities($value) !== self::SVG_NS;
+                // The output is XML: HTML-only named references are escaped, so compare the namespace XML reads.
+                $foreignNamespace = html_entity_decode(self::escapeAttr($value), ENT_QUOTES | ENT_XML1, 'UTF-8') !== self::SVG_NS;
             }
             $out .= $written;
         }
