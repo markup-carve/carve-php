@@ -3022,6 +3022,9 @@ final class Compare
         if ($e->type === 'table_cell') {
             $c->flags |= Spell::IN_CELL;
         }
+        if ($e->type === 'paragraph' && $e->field('attrs') === null && $a->field('attrs') !== null) {
+            self::escapeLineStart($c, $e->children(), 0, $e);
+        }
         self::compareFields($c, $e, $a);
         // A content that ended early in another block keeps nothing of this one from being compared.
         $c->cut = false;
