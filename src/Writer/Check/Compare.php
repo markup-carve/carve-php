@@ -2631,7 +2631,17 @@ final class Compare
                 return self::resumeAt($at, $k, $j);
             }
             // The node alone, not as a list of one: a list places escapes for its end, which would land in the real writer.
-            $own = $c->w->spell->inline($c->w, $es[$k], $c->flags);
+            $node = $es[$k];
+            $plainLength = $c->w->spell instanceof TreeSpell
+                ? $c->w->spell->plainTextLength($c->w, $node, $c->flags) : null;
+            if ($plainLength !== null) {
+                $offset += $plainLength;
+
+                continue;
+            }
+            $own = $c->w->spell instanceof TreeSpell
+                ? $c->w->spell->inlineForResync($c->w, $node, $c->flags)
+                : $c->w->spell->inline($c->w, $node, $c->flags);
             // Container prefixes on later lines would stand between the offsets.
             if (str_contains($own, "\n") && !self::spelledAt($c, $offset, $own)) {
                 return false;

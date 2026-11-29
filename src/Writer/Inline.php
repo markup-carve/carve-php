@@ -21,6 +21,13 @@ use MarkupCarve\Carve\Snippet\Syntax;
 final class Inline
 {
     /**
+     * @var array<string, string>
+     */
+    private static array $codeSpanMemo = [];
+
+    private static int $codeSpanMemoBytes = 0;
+
+    /**
      * C2-W-071, C2-W-116: the nodes that have only a braced form.
      *
      * @var array<string, string>
@@ -3936,6 +3943,9 @@ final class Inline
      */
     public static function codeSpan(string $value): string
     {
+        if (isset(self::$codeSpanMemo[$value])) {
+            return self::$codeSpanMemo[$value];
+        }
         $taken = [];
         if (preg_match_all('/`+/', $value, $m)) {
             foreach ($m[0] as $run) {
@@ -3950,7 +3960,27 @@ final class Inline
         $open = str_starts_with($value, '`') ? $run . ' ' : $run;
         $close = str_ends_with($value, '`') ? ' ' . $run : $run;
 
-        return $open . $value . $close;
+        $spelled = $open . $value . $close;
+        if (strlen($spelled) <= 1_048_576) {
+            $spelledLength = strlen($spelled);
+            while (true) {
+                $entries = count(self::$codeSpanMemo);
+                if ($entries < 512 && self::$codeSpanMemoBytes + $spelledLength <= 1_048_576) {
+                    break;
+                }
+                $oldest = array_key_first(self::$codeSpanMemo);
+                if ($oldest === null) {
+                    break;
+                }
+                $removed = self::$codeSpanMemo[$oldest];
+                unset(self::$codeSpanMemo[$oldest]);
+                self::$codeSpanMemoBytes -= strlen($removed);
+            }
+            self::$codeSpanMemo[$value] = $spelled;
+            self::$codeSpanMemoBytes += $spelledLength;
+        }
+
+        return $spelled;
     }
 
     /**

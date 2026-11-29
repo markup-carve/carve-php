@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use WeakMap;
+
 /**
  * What the writer of a group shares with the writers of its probes: carve-js copies its `Writer` with a spread, so
  * these maps and the work count stay one object across every probe level, while a `WriterState` clone does not.
@@ -44,6 +46,30 @@ final class Shared
     public array $contentKeys = [];
 
     /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, list<int>> Object ids below an inline node, including that node.
+     */
+    public WeakMap $inlineMembers;
+
+    /**
+     * Side-effect-free inline spellings by node and local writer state.
+     *
+     * @var array<string, array{\MarkupCarve\Carve\Writer\Check\Node, string}>
+     */
+    public array $inlineSpells = [];
+
+    public int $inlineBytes = 0;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, string>
+     */
+    public WeakMap $codeSpells;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, bool>
+     */
+    public WeakMap $plainTexts;
+
+    /**
      * @var array<string, true> C2-W-088: the braced kinds a round reported, `{` and its mark.
      */
     public array $reportedBraceKinds = [];
@@ -74,5 +100,8 @@ final class Shared
     public function __construct()
     {
         $this->parseCache = new ParseCache();
+        $this->inlineMembers = new WeakMap();
+        $this->codeSpells = new WeakMap();
+        $this->plainTexts = new WeakMap();
     }
 }

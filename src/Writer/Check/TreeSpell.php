@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\State;
+use MarkupCarve\Carve\Writer\Text;
 
 /**
  * `Spell` over the PHP inline writer: the nodes are written as one inline list of a paragraph, with the escapes of the
@@ -17,6 +18,16 @@ use MarkupCarve\Carve\Writer\State;
  */
 final class TreeSpell implements Spell
 {
+    /**
+     * @var int
+     */
+    private const INLINE_MEMO_SIZE = 8192;
+
+    /**
+     * @var int
+     */
+    private const INLINE_MEMO_BYTES = 4_194_304;
+
     /**
      * @var string
      */
@@ -39,6 +50,112 @@ final class TreeSpell implements Spell
     public function inline(WriterState $w, Node $node, int $flags): string
     {
         return self::write($w, [$node], $flags, 0);
+    }
+
+    public function inlineForResync(WriterState $w, Node $node, int $flags): string
+    {
+        if (
+            $node->type === 'code' && $node->children() === []
+            && (($flags & self::IN_CELL) === 0 || !str_contains($node->value ?? '', "\n"))
+            && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === []
+        ) {
+            return $w->shared->codeSpells[$node] ??= Inline::codeSpan($node->value ?? '');
+        }
+        $key = self::inlineKey($w, $node, $flags);
+        if (isset($w->shared->inlineSpells[$key])) {
+            return $w->shared->inlineSpells[$key][1];
+        }
+        $before = [
+            $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
+            $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
+            Text::writeState(),
+        ];
+        $source = self::write($w, [$node], $flags, 0);
+        if (
+            strlen($source) <= self::INLINE_MEMO_BYTES && $before === [
+                $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
+                $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
+                Text::writeState(),
+            ]
+        ) {
+            $sourceLength = strlen($source);
+            while (true) {
+                $entries = count($w->shared->inlineSpells);
+                if (
+                    $entries < self::INLINE_MEMO_SIZE
+                    && $w->shared->inlineBytes + $sourceLength <= self::INLINE_MEMO_BYTES
+                ) {
+                    break;
+                }
+                $oldest = array_key_first($w->shared->inlineSpells);
+                if ($oldest === null) {
+                    break;
+                }
+                $removed = $w->shared->inlineSpells[$oldest];
+                unset($w->shared->inlineSpells[$oldest]);
+                $w->shared->inlineBytes -= strlen($removed[1]);
+            }
+            $w->shared->inlineSpells[$key] = [$node, $source];
+            $w->shared->inlineBytes += $sourceLength;
+        }
+
+        return $source;
+    }
+
+    public function plainTextLength(WriterState $w, Node $node, int $flags): ?int
+    {
+        if (Text::$recorded !== null || Text::$captionTexts !== null) {
+            return null;
+        }
+        $id = spl_object_id($node);
+        $plain = $w->shared->plainTexts[$node] ??= $node->type === 'text'
+            && $node->children() === []
+            && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === [];
+        $value = $node->value ?? '';
+        if (!$plain || $value === '' || str_contains($value, "\n") || str_contains($value, "\r")) {
+            return null;
+        }
+        if (!str_contains($value, '\\') && (($flags & self::IN_CELL) === 0 || !str_contains($value, '|'))) {
+            $recorded = $w->escapes[$id] ?? [];
+            $size = count($recorded);
+
+            return strlen($value) + ($size <= 1 ? $size : count(array_flip($recorded)));
+        }
+
+        return strlen($value) + count($this->escapeOffsets($w, $node, $flags));
+    }
+
+    private static function inlineKey(WriterState $w, Node $root, int $flags): string
+    {
+        $id = spl_object_id($root);
+        if (!isset($w->shared->inlineMembers[$root])) {
+            $ids = [];
+            $pending = [$root];
+            while (($node = array_pop($pending)) !== null) {
+                $ids[] = spl_object_id($node);
+                foreach ($node->children() as $child) {
+                    $pending[] = $child;
+                }
+            }
+            $w->shared->inlineMembers[$root] = $ids;
+        }
+        $local = [];
+        foreach ($w->shared->inlineMembers[$root] as $member) {
+            $state = [
+                $w->escapes[$member] ?? null, $w->forms[$member] ?? null,
+                isset($w->glued[$member]), isset($w->bracedAnyway[$member]),
+                isset($w->lost[$member]), $w->lostKeys[$member] ?? null,
+                $w->raws[$member] ?? null, $w->linkPlaced[$member] ?? null,
+                isset($w->caseEightLinks[$member]),
+            ];
+            if ($state !== [null, null, false, false, false, null, null, null, false]) {
+                $local[$member] = $state;
+            }
+        }
+
+        return hash('xxh3', serialize([
+            $id, $flags, $w->linkFallback, $w->sawLink, $w->pass !== null, $local, Text::writeState(),
+        ]));
     }
 
     /**
