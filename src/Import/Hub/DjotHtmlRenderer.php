@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\RawBlock;
+use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\RawInline;
 use Djot\Node\Node;
@@ -69,5 +70,34 @@ final class DjotHtmlRenderer extends HtmlRenderer
     protected function sanitizeUrlBaseline(string $url): string
     {
         return $url;
+    }
+
+    protected function renderFootnoteRef(FootnoteRef $node): string
+    {
+        $html = parent::renderFootnoteRef($node);
+
+        return preg_replace('/^(<a [^>]*)(>)/', '$1 data-carve-footnote-label="'
+            . $this->escapeAttribute($node->getLabel()) . '"$2', $html, 1) ?? $html;
+    }
+
+    protected function renderFootnotesSection(): string
+    {
+        $context = $this->getRenderContext();
+        $labels = [];
+        foreach ($context->footnoteNumbers as $label => $number) {
+            if (!isset($context->inlineFootnoteRenderers[$number])) {
+                $labels[$number] ??= $label;
+            }
+        }
+        $html = parent::renderFootnotesSection();
+
+        return preg_replace_callback('/<li id="fn([0-9]+)"/', static function (array $match) use ($labels): string {
+            $label = $labels[(int)$match[1]] ?? null;
+            if ($label === null) {
+                return $match[0];
+            }
+
+            return $match[0] . ' data-carve-footnote-label="' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+        }, $html) ?? $html;
     }
 }
