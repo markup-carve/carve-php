@@ -329,7 +329,7 @@ final class GfmTableUrlEscapes
         if ($lastTagOpen !== false && ($lastTagClose === false || $lastTagOpen > $lastTagClose)) {
             return true;
         }
-        if (substr_count($before, '`') % 2 !== 0) {
+        if (self::insideCodeSpan($before, $after)) {
             return true;
         }
         $lastOpen = strrpos($before, '[');
@@ -342,6 +342,51 @@ final class GfmTableUrlEscapes
         }
 
         return preg_match('/\]\([^)]*$/', $before) === 1;
+    }
+
+    private static function insideCodeSpan(string $before, string $after): bool
+    {
+        $boundary = strlen($before);
+        $runs = self::backtickRuns($before . $after);
+        $next = [];
+        $nextByLength = [];
+        for ($i = count($runs) - 1; $i >= 0; $i--) {
+            $length = $runs[$i][1];
+            $next[$i] = $nextByLength[$length] ?? null;
+            $nextByLength[$length] = $i;
+        }
+        for ($i = 0, $count = count($runs); $i < $count && $runs[$i][0] < $boundary; $i++) {
+            $j = $next[$i];
+            if ($j === null) {
+                continue;
+            }
+            if ($runs[$j][0] >= $boundary) {
+                return true;
+            }
+            $i = $j;
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<array{int, int}>
+     */
+    private static function backtickRuns(string $line): array
+    {
+        preg_match_all('/`+/', $line, $found, PREG_OFFSET_CAPTURE);
+        $runs = [];
+        foreach ($found[0] as [$run, $at]) {
+            $slashes = 0;
+            for ($i = $at - 1; $i >= 0 && $line[$i] === '\\'; $i--) {
+                $slashes++;
+            }
+            if ($slashes % 2 === 0) {
+                $runs[] = [$at, strlen($run)];
+            }
+        }
+
+        return $runs;
     }
 
     private static function urlToken(string $candidate): string

@@ -162,6 +162,22 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
         }
     }
 
+    public function testOnlyMatchedUnescapedBackticksFormCodeSpans(): void
+    {
+        $this->assertSame(
+            "|= ` [https://e.com/a\\|b](https://e.com/a%7Cb) |= z |\n",
+            Carve::importDocument("| \\` https://e.com/a\\|b | z |\n|---|---|\n", ['from' => 'gfm'])->source,
+        );
+        $this->assertSame(
+            "|= `https://e.com/a|b` |= z |\n",
+            Carve::importDocument("| `https://e.com/a\\|b` | z |\n|---|---|\n", ['from' => 'gfm'])->source,
+        );
+        $this->assertSame(
+            "|= ` [https://e.com/a\\|b](https://e.com/a%7Cb) |= z |\n",
+            Carve::importDocument("| ` https://e.com/a\\|b | z |\n|---|---|\n", ['from' => 'gfm'])->source,
+        );
+    }
+
     public function testOneDashDelimitersAndColumnCounts(): void
     {
         $this->assertSame(
