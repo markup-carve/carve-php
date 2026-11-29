@@ -111,7 +111,7 @@ final class Command
      * @var array<string, list<string>>
      */
     private const ENGINE_HELP_FLAGS = [
-        'render' => ['to', 'xhtml'],
+        'render' => ['to', 'xhtml', 'color', 'strip-authored-style'],
         'import' => ['directory'],
     ];
 
@@ -150,6 +150,8 @@ final class Command
         'smart-typography' => true,
         'source-lines' => true,
         'xhtml' => true,
+        'color' => true,
+        'strip-authored-style' => true,
         'upgrade' => true,
     ];
 
@@ -197,6 +199,7 @@ Every command: --help, --version; every switch --NAME also has --no-NAME
 Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N,
   --labels JSON, --mode interactive|static, --profile PROFILE,
   --raw-html, --roundtrip, --sections, --smart-typography, --xhtml (-x),
+  --no-color (ANSI), --strip-authored-style (HTML),
   --social JSON, --soft-break newline|space|br, --source-lines,
   --symbols JSON, --url-policy JSON, --strict-losses,
   --allow-loss CODE, --max-render-losses N, --report-losses FILE
@@ -463,6 +466,7 @@ HELP;
         if (
             in_array($name, [
                 'mode', 'labels', 'social', 'symbols', 'raw-html', 'roundtrip', 'sections', 'smart-typography', 'source-lines', 'xhtml',
+                'color', 'strip-authored-style',
             ], true) && $parsed['command'] !== 'render'
         ) {
             throw new OptionError('unknown option ' . $arg);
@@ -534,8 +538,25 @@ HELP;
         if (!str_starts_with($arg, '--') || !array_key_exists($name, $flags) || $equals !== false) {
             throw new OptionError('unknown option ' . $arg);
         }
+        self::applySwitch($parsed, $name, $on, $flags);
+
+        return $i;
+    }
+
+    /**
+     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param bool $on
+     * @param string $name
+     * @param array<string, bool> $flags
+     */
+    private static function applySwitch(array &$parsed, string $name, bool $on, array $flags): void
+    {
         if ($name === 'strict-losses') {
             $parsed['options']['strictLosses'] = $on;
+        } elseif ($name === 'strip-authored-style') {
+            $parsed['options']['stripAuthoredStyle'] = $on;
+        } elseif ($name === 'color') {
+            $parsed['values']['color'] = $on;
         } elseif (in_array($name, ['raw-html', 'roundtrip', 'sections', 'smart-typography', 'source-lines', 'xhtml'], true)) {
             $key = str_replace('-', '', ucwords($name, '-'));
             $parsed['options'][lcfirst($key)] = $on;
@@ -545,8 +566,6 @@ HELP;
             };
             $parsed['values'][$key] = $on && $flags[$name];
         }
-
-        return $i;
     }
 
     /**
@@ -1117,6 +1136,8 @@ HELP;
      * @param resource $out
      * @param resource $err
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array<mixed>
      */
     private static function oneRender(
@@ -1131,6 +1152,12 @@ HELP;
         $err,
     ): array {
         $to = $parsed['values']['to'] ?? 'html';
+        if (isset($parsed['values']['color']) && $to !== 'ansi') {
+            throw new OptionError('option --color is only read by ANSI export');
+        }
+        if (isset($options['stripAuthoredStyle']) && $to !== 'html') {
+            throw new OptionError('option --strip-authored-style is only read by HTML rendering');
+        }
         $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
 
         return $to !== 'html'
@@ -1180,8 +1207,11 @@ HELP;
             throw new OptionError('bad value for --to');
         }
         $exporter = new $exporterClass();
-        $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions'];
+        $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
         $exportOptions = array_intersect_key($options, array_flip($exportKeys));
+        if ($exportTarget === 'ansi' && isset($parsed['values']['color'])) {
+            $exportOptions['useColors'] = $parsed['values']['color'];
+        }
         $export = $exporter->export($tree, $exportOptions);
 
         return self::exportResult(

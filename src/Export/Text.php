@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Writer\Width;
@@ -270,6 +273,7 @@ final class Text
      * @param array<string, true> $footnotes Footnote definitions by key.
      * @param array<string, true> $referenced Labels of the link reference definitions some reference used.
      * @param array<string, true> $expandedBefore The pairs the first run wrote.
+     * @param \MarkupCarve\Carve\Html\Profile|null $profile
      */
     private function __construct(
         private Exporter $x,
@@ -277,11 +281,17 @@ final class Text
         private array $footnotes,
         private array $referenced,
         private array $expandedBefore,
+        private ?Profile $profile,
     ) {
     }
 
     public static function export(Exporter $x, bool $ansi): string
     {
+        $profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $profile?->measure($x->document);
+        if ($profile !== null) {
+            $profile->renderState = $x->renderState();
+        }
         $footnotes = [];
         $referenced = [];
         $abbreviations = false;
@@ -300,19 +310,19 @@ final class Text
             }
         });
         if (!$abbreviations) {
-            return (new self($x, $ansi, $footnotes, $referenced, []))->run()[0];
+            return (new self($x, $ansi, $footnotes, $referenced, [], $profile))->run()[0];
         }
         // A definition's line depends on whether the occurrences after it wrote its expansion, so a document with one
         // runs twice, the first time only to learn that, with its losses and budget thrown away.
         $losses = $x->losses;
         $budget = $x->derivedLeft;
         $reported = $x->derivedReported;
-        [, $expanded] = (new self($x, $ansi, $footnotes, $referenced, []))->run();
+        [, $expanded] = (new self($x, $ansi, $footnotes, $referenced, [], $profile))->run();
         $x->losses = $losses;
         $x->derivedLeft = $budget;
         $x->derivedReported = $reported;
 
-        return (new self($x, $ansi, $footnotes, $referenced, $expanded))->run()[0];
+        return (new self($x, $ansi, $footnotes, $referenced, $expanded, $profile))->run()[0];
     }
 
     /**
@@ -514,6 +524,25 @@ final class Text
 
     private function block(Node $node): string
     {
+        if ($this->profile !== null && !$this->x->allowsExportBlock($node, $this->profile)) {
+            if (!HtmlRenderer::visible($node)) {
+                $this->x->reportSilentProfile($node, $this->profile);
+
+                return '';
+            }
+            $this->x->profileLoss($node);
+            $paragraphs = array_map(
+                fn (string $text): string => $this->clean(self::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
+                $this->profile->degradedParagraphs($node),
+            );
+
+            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
+        if ($this->profile !== null && $node->type === 'paragraph' && !HtmlRenderer::visible($node)) {
+            $this->x->reportSilentProfile($node, $this->profile);
+
+            return '';
+        }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
@@ -986,9 +1015,19 @@ final class Text
 
     private function inline(Node $node): string
     {
+        if ($this->profile !== null && !$this->profile->allowsInline($node)) {
+            $this->x->profileLoss($node);
+
+            return $this->clean(self::decodeHtml($this->profile->plainInline($node)));
+        }
         $method = self::INLINE_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
+    }
+
+    private static function decodeHtml(string $text): string
+    {
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function inlineText(Node $node): string
@@ -1263,6 +1302,9 @@ final class Text
 
     private function footnoteSection(): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType('footnote')) {
+            return '';
+        }
         $out = '';
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
             $body = self::trim($this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? [])));

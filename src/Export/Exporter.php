@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
@@ -84,6 +85,8 @@ final class Exporter
 
     public bool $smartTypography;
 
+    public string $profile;
+
     /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Node|null}>
      */
@@ -117,6 +120,7 @@ final class Exporter
         ?Facts $facts,
     ) {
         $this->smartTypography = $options->smartTypography;
+        $this->profile = $options->profile;
         $this->state = new RenderState($document, $options, null, $facts);
         foreach ($options->extensions as $definition) {
             $this->extensions[$definition->name] = $definition;
@@ -141,7 +145,7 @@ final class Exporter
             if ($name === 'headingShift' && $target !== 'markdown') {
                 throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
             }
-            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'headingShift'], true)) {
+            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'headingShift', 'profile'], true)) {
                 throw new OptionError('unknown option ' . $name);
             }
         }
@@ -198,6 +202,39 @@ final class Exporter
         }
 
         return new ExportResult($output, $diagnostics);
+    }
+
+    public function renderState(): RenderState
+    {
+        return $this->state;
+    }
+
+    public function profileLoss(Node $node): void
+    {
+        $this->loss(
+            $node,
+            'profile-construct-degraded',
+            'Degraded a construct the profile "' . $this->profile . '" does not allow: ' . $node->type . '.',
+        );
+    }
+
+    public function reportSilentProfile(Node $node, Profile $profile): void
+    {
+        if ($node->type === 'paragraph') {
+            foreach ($node->children ?? [] as $child) {
+                if ($child->type === 'comment' && !$profile->allowsInline($child)) {
+                    $this->profileLoss($child);
+                }
+            }
+        }
+        if (Profile::reportsSilentType($node->type) && !$this->allowsExportBlock($node, $profile)) {
+            $this->profileLoss($node);
+        }
+    }
+
+    public function allowsExportBlock(Node $node, Profile $profile): bool
+    {
+        return $profile->allowsBlock($node, $this->depth) && $profile->allowsBlockType($node->type);
     }
 
     public function loss(?Node $node, string $code, string $message, string $severity = 'warning'): void

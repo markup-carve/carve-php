@@ -27,7 +27,7 @@ converter.
 | `$converter->convertFile($path)`, `parseFile($path)` | gone: read the file, pass `includes` with `FileResolver::forRoot(dirname($path))` |
 | `$converter->setProfile($profile)`, `getProfile()` | option `profile`: `full`, `article`, `comment`, `minimal` |
 | `new CarveConverter(xhtml: true)` | `Carve::render($source, ['xhtml' => true])`; the CLI keeps `-x` and `--xhtml` |
-| `$converter->setSafeMode(...)`, `SafeMode` | option `profile` plus `urlPolicy`; raw HTML is off unless `rawHtml` |
+| `$converter->setSafeMode(...)`, `SafeMode` | option `profile` plus `urlPolicy`; strict style filtering is `stripAuthoredStyle => true`; raw HTML is off unless `rawHtml` |
 | `$converter->setRenderMode($mode)`, `getRenderMode()` | option `mode`: `interactive` or `static` |
 | `SmartTypographyMode` | option `smartTypography` (on by default); locale quotes through `Extension\SmartQuotes` |
 | `$converter->getWarnings()`, `hasWarnings()`, `clearWarnings()` | `parseWithDiagnostics()->diagnostics`, `renderWithDiagnostics()->diagnostics` |
@@ -60,7 +60,7 @@ converter.
 |---|---|
 | `CarveConverter::markdown()`, `MarkdownRenderer` | `(new Export\MarkdownExporter())->export($tree)`, or `Carve::writeTo('markdown', $tree)` |
 | `CarveConverter::plainText()`, `PlainTextRenderer` | `(new Export\PlainTextExporter())->export($tree)`, or `Carve::writeTo('plain', $tree)` |
-| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)` |
+| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `['useColors' => false]` |
 | `RendererInterface`, `RenderTarget`, `RenderTargetInterface` | `Output\OutputWriter`, registered on `Carve::writers()` |
 | `TableLayout::expand()` | `Carve::tableGrid($table)` |
 | `StringUtil::findSafeCodeFence()` | `Carve::safeCodeFence($content)` |

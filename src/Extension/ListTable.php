@@ -349,16 +349,27 @@ final class ListTable
         $spans = ($cell->rowspan > 1 ? ' rowspan="' . $cell->rowspan . '"' : '')
             . ($cell->colspan > 1 ? ' colspan="' . $cell->colspan . '"' : '');
         $style = self::style($cell, $col, $table);
-        if ($style !== '') {
-            $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
-            $authored = AuthorAttrs::value($attrs, 'style');
-            $authored = $authored === null ? '' : trim($authored);
-            $attrs->setKey('style', ($authored === '' ? '' : rtrim($authored, ';') . '; ') . $style);
-        }
-        $written = AuthorAttrs::write($attrs, $host, ['rowspan', 'colspan', 'scope', 'header', 'header-row', 'align', 'valign']);
+        $written = self::cellAttributes($attrs, $style, $host);
 
         return '<' . $tag . $scope . $spans . $written . '>'
             . self::content($cell->item, $host) . '</' . $tag . '>';
+    }
+
+    private static function cellAttributes(?Attrs $attrs, string $style, RenderHost $host): string
+    {
+        $generated = '';
+        if ($style !== '') {
+            if ($host->stripAuthoredStyle) {
+                $generated = ' style="' . RenderHost::escapeAttribute($style) . '"';
+            } else {
+                $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
+                $authored = AuthorAttrs::value($attrs, 'style');
+                $authored = $authored === null ? '' : trim($authored);
+                $attrs->setKey('style', ($authored === '' ? '' : rtrim($authored, ';') . '; ') . $style);
+            }
+        }
+
+        return $generated . AuthorAttrs::write($attrs, $host, ['rowspan', 'colspan', 'scope', 'header', 'header-row', 'align', 'valign']);
     }
 
     private static function content(Node $item, RenderHost $host): string

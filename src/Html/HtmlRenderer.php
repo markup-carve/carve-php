@@ -2231,6 +2231,7 @@ final class HtmlRenderer
             $this->o->sourceLines,
             $depth,
             fn (string $url): bool => UrlPolicy::passes($url, $this->o),
+            $this->o->stripAuthoredStyle,
         );
     }
 

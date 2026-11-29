@@ -247,10 +247,13 @@ final class AttrWriter
     {
         $decl = $style['decl'] ?? null;
         $alignDecl = ($style['align'] ?? false) === true ? self::alignDecl($attrs->get('align')) : null;
-        $hasStyle = $attrs->get('style') !== null;
+        $hasStyle = $attrs->get('style') !== null && !$this->o->stripAuthoredStyle;
         foreach ($attrs->pairs as [$name, $value]) {
             $lower = strtolower($name);
-            if (!self::validName($name) || $this->dropped($lower) || isset($seen[$lower])) {
+            if (
+                !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
+                || ($lower === 'style' && $this->o->stripAuthoredStyle)
+            ) {
                 continue;
             }
             if ($lower === 'align' && $alignDecl !== null) {

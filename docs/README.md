@@ -161,6 +161,32 @@ target and `$host->fallback()` writes the node's core fallback through that targ
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
 throws `OptionError`.
 
+`profile` (`full`, `article`, `comment`, or `minimal`) applies the same degradation policy to Markdown, plain text, and ANSI export.
+For ANSI, `useColors => false` retains terminal layout without SGR codes:
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\AnsiExporter;
+
+$tree = Carve::parse("= Notes\n\nSee *this* and </#Notes>.\n");
+$plainLayout = (new AnsiExporter())->export($tree, ['useColors' => false])->output;
+$sameLayout = Carve::writeTo('ansi', $tree, ['useColors' => false]);
+```
+
+The CLI spelling is `carve render --to ansi --no-color`.
+
+HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` attributes while retaining safe
+`data-*` attributes. It applies to `Carve::render()` and `Carve::writeTo('html', ...)`:
+
+```php
+use MarkupCarve\Carve\Carve;
+
+assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . 'Content.' . "\n" . ':::',
+    ['stripAuthoredStyle' => true]) === "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>");
+```
+
+The CLI spelling is `carve render --strip-authored-style`.
+
 The losses are `render-loss` entries with the pointer of their node: `markdown-container-flattened`,
 `markdown-caption-flattened`, `markdown-attributes-dropped`, `fence-title-dropped`, `raw-html-escaped`,
 `table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown); `ruby-flattened` and
