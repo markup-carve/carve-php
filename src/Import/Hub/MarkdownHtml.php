@@ -14,6 +14,7 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
+use League\CommonMark\Extension\Highlight\HighlightExtension;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListExtension;
 use League\CommonMark\MarkdownConverter;
@@ -35,7 +36,7 @@ final class MarkdownHtml
      */
     private const UNCOUNTED_LEVELS = 8;
 
-    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false): string
+    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
         $input = self::frontmatter($input, $sink);
         $input = self::protectDefinitionFollowers($input);
@@ -50,6 +51,9 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
+        if ($highlight) {
+            $environment->addExtension(new HighlightExtension());
+        }
         $budget = new InlineBudgetParser($environment, $maxNesting);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.

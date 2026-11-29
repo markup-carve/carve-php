@@ -34,7 +34,12 @@ final class ImportCommand
      *
      * @var array<string, string>
      */
-    private const NEGATED_SWITCHES = ['no-raw-html' => 'rawHtml', 'no-strict-losses' => 'strictLosses', 'no-math' => 'math'];
+    private const NEGATED_SWITCHES = [
+        'no-raw-html' => 'rawHtml',
+        'no-strict-losses' => 'strictLosses',
+        'no-math' => 'math',
+        'no-highlight' => 'highlight',
+    ];
 
     /**
      * @var array<string, string>
@@ -51,11 +56,13 @@ final class ImportCommand
         'max-render-losses' => 'valueArgument',
         'raw-html' => 'switchFlag',
         'math' => 'switchFlag',
+        'highlight' => 'switchFlag',
         'strict-losses' => 'switchFlag',
         'list-table' => 'switchFlag',
         'no-list-table' => 'switchFlag',
         'no-raw-html' => 'switchFlag',
         'no-math' => 'switchFlag',
+        'no-highlight' => 'switchFlag',
         'no-strict-losses' => 'switchFlag',
         'report-losses' => 'pathFlag',
         'output' => 'pathFlag',
@@ -70,6 +77,7 @@ final class ImportCommand
         '--strict-losses' => 'strictLosses',
         '--list-table' => 'listTable',
         '--math' => 'math',
+        '--highlight' => 'highlight',
     ];
 
     /**
@@ -157,10 +165,18 @@ final class ImportCommand
             throw new OptionError('option math: Markdown or GFM only');
         }
         unset($options['math']);
+        $highlight = array_key_exists('highlight', $options) ? $options['highlight'] : false;
+        if (!is_bool($highlight)) {
+            throw new OptionError('option highlight: not a boolean');
+        }
+        if (array_key_exists('highlight', $options) && $from !== 'gfm') {
+            throw new OptionError('option highlight: GFM only');
+        }
+        unset($options['highlight']);
 
         return $from === 'html'
             ? HtmlImporter::import($input, $options, checksTree: false)
-            : HubImporter::import($input, $from, $options, checksTree: false, math: $math);
+            : HubImporter::import($input, $from, $options, checksTree: false, math: $math, highlight: $highlight);
     }
 
     private static function validatePaths(?string $output, ?string $report): void
