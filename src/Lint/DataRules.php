@@ -20,6 +20,16 @@ use Normalizer;
 use stdClass;
 
 /**
+ * @phpstan-type ByKind array{line: list<Rule>, block: list<Rule>, inline: list<Rule>}
+ * @phpstan-type LineFilters array<string, array{
+ *     leafs: array<string, true>|null, shapes: array<string, true>|null,
+ *     texts: list<array{string, string, string}>
+ * }>
+ * @phpstan-type LookupDemand list<array{string, list<mixed>|null, array<string, true>, array<string, true>}>
+ * @phpstan-type TypedRules array{inline: array<string, list<Rule>>, block: array<string, list<Rule>>}
+ * @phpstan-type UntypedRules array{inline: list<Rule>, block: list<Rule>}
+ * @phpstan-type GenericBlocks list<array{id: string, parents: array<string, true>|null, itemOwners: array<string, true>|null}>
+ * @phpstan-type EarlyTerms list<array{string, string, mixed}>
  * @phpstan-type Rule array{
  *     id: string, over: string, verbatim: array<mixed>, types: array<mixed>|null, when: mixed,
  *     pre: array<mixed>, early: list<array{0: string, 1: string, 2: mixed}>, key: string,
@@ -34,25 +44,84 @@ final class DataRules
     private const NONE = "\0none";
 
     /**
-     * @var array<string, true>
+     * The line rules whose cheap source check runs before the rule, by the method that holds it.
+     *
+     * @var array<string, 'text'|'lead'>
      */
-    private const BINARY_OPS = [
-        'eq' => true,
-        'ne' => true,
-        'lt' => true,
-        'le' => true,
-        'gt' => true,
-        'ge' => true,
-        'add' => true,
-        'sub' => true,
-        'in' => true,
-        'contains' => true,
-        'starts' => true,
-        'matches' => true,
-        'concat' => true,
-        'slice' => true,
-        'extend_left' => true,
-        'skip_right' => true,
+    private const LINE_GATED = [
+        'block-marker-as-text' => 'text',
+        'html-comment-renders-as-text' => 'text',
+        'region-marker-renders-as-text' => 'text',
+        'definition-in-container' => 'text',
+        'block-opener-without-blank-line' => 'lead',
+        'markdown-definition-paragraph' => 'lead',
+        'github-alert-marker' => 'lead',
+        'quote-fence-ends-the-quote-above' => 'lead',
+        'setext-heading-underline' => 'lead',
+        'empty-reference-definition' => 'lead',
+        'blockquote-marker-without-space' => 'lead',
+        'deprecated-spaced-thematic-break' => 'lead',
+        'thematic-break-spelling' => 'lead',
+        'description-separator-below-content-column' => 'text',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const COMPILE_MORE_METHODS = [
+        'v' => 'compileVariable',
+        'match' => 'compileMatch',
+        'slice' => 'compileSlice',
+        'lookup' => 'compileLookup',
+        'if' => 'compileIf',
+        'some' => 'compileListPredicate',
+        'count' => 'compileListPredicate',
+        'lt' => 'compileArithmetic',
+        'le' => 'compileArithmetic',
+        'gt' => 'compileArithmetic',
+        'ge' => 'compileArithmetic',
+        'sub' => 'compileArithmetic',
+        'add' => 'compileArithmetic',
+        'len' => 'compileLength',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const COMPILE_METHODS = [
+        'f' => 'compileField',
+        'has' => 'compileHas',
+        'all' => 'compileLogical',
+        'any' => 'compileLogical',
+        'not' => 'compileNot',
+        'eq' => 'compileComparison',
+        'ne' => 'compileComparison',
+        'in' => 'compileComparison',
+        'matches' => 'compileComparison',
+        'starts' => 'compileComparison',
+        'contains' => 'compileComparison',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const BINARY_METHODS = [
+        'eq' => 'binaryEq',
+        'ne' => 'binaryNe',
+        'lt' => 'binaryLt',
+        'le' => 'binaryLe',
+        'gt' => 'binaryGt',
+        'ge' => 'binaryGe',
+        'add' => 'binaryAdd',
+        'sub' => 'binarySub',
+        'in' => 'binaryIn',
+        'contains' => 'binaryContains',
+        'starts' => 'binaryStarts',
+        'matches' => 'binaryMatches',
+        'concat' => 'binaryConcat',
+        'slice' => 'binarySlice',
+        'extend_left' => 'binaryExtendLeft',
+        'skip_right' => 'binarySkipRight',
     ];
 
     /**
@@ -460,8 +529,6 @@ final class DataRules
         return is_array($literal) ? [] : [[$op, $field, $literal]];
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * Unconditional terms that can reject a block before its full data record is built.
      * Terms under `any` and `not` cannot reject it on their own.
@@ -485,24 +552,39 @@ final class DataRules
             return [['has', substr($when['has'], 5), null]];
         }
         foreach (['eq', 'in', 'starts', 'contains', 'matches'] as $op) {
-            $args = $when[$op] ?? null;
-            if (!is_array($args) || !is_array($args[0] ?? null) || !is_string($args[0]['f'] ?? null)) {
-                continue;
+            $terms = self::earlyOperatorTerm($when, $over, $op);
+            if ($terms !== []) {
+                return $terms;
             }
-            $field = $args[0]['f'];
-            $literal = $args[1] ?? null;
-            if (
-                ($field === 'text' || ($over === 'line' && $field === 'body'))
-                && is_string($literal) && in_array($op, ['eq', 'starts', 'contains', 'matches'], true)
-            ) {
-                return [[$op, $field, $op === 'matches' ? self::pattern($literal, is_string($args[2] ?? null) ? $args[2] : '') : $literal]];
-            }
-            if (
-                str_starts_with($field, 'node.') && in_array($op, ['eq', 'in'], true)
-                && ($op === 'in' ? (is_string($literal) || (is_array($literal) && array_is_list($literal))) : !is_array($literal))
-            ) {
-                return [[$op, substr($field, 5), $op === 'in' ? self::set($literal) : $literal]];
-            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @phpstan-param array<mixed> $when
+     *
+     * @phpstan-return EarlyTerms
+     */
+    private static function earlyOperatorTerm(array $when, string $over, string $op): array
+    {
+        $args = $when[$op] ?? null;
+        if (!is_array($args) || !is_array($args[0] ?? null) || !is_string($args[0]['f'] ?? null)) {
+            return [];
+        }
+        $field = $args[0]['f'];
+        $literal = $args[1] ?? null;
+        if (
+            ($field === 'text' || ($over === 'line' && $field === 'body'))
+            && is_string($literal) && in_array($op, ['eq', 'starts', 'contains', 'matches'], true)
+        ) {
+            return [[$op, $field, $op === 'matches' ? self::pattern($literal, is_string($args[2] ?? null) ? $args[2] : '') : $literal]];
+        }
+        if (
+            str_starts_with($field, 'node.') && in_array($op, ['eq', 'in'], true)
+            && ($op === 'in' ? (is_string($literal) || (is_array($literal) && array_is_list($literal))) : !is_array($literal))
+        ) {
+            return [[$op, substr($field, 5), $op === 'in' ? self::set($literal) : $literal]];
         }
 
         return [];
@@ -517,7 +599,7 @@ final class DataRules
      * @param int $start
      * @param string $source
      */
-    private static function earlyPasses(
+    public static function earlyPasses(
         array $terms,
         ?array $node,
         string $source,
@@ -528,29 +610,10 @@ final class DataRules
     ): bool {
         $text = null;
         foreach ($terms as [$op, $path, $literal]) {
-            if ($path === 'text') {
-                $value = $lineText ?? ($text ??= substr($source, $start, $end - $start));
-            } elseif ($path === 'body') {
-                $value = $lineBody;
-            } else {
-                if ($node === null) {
-                    continue;
-                }
-                $value = $node;
-                foreach (explode('.', $path) as $part) {
-                    if (!is_array($value)) {
-                        $value = null;
-
-                        break;
-                    }
-                    $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
-                        ? (int)$part : $part;
-                    if (is_int($index) && $index < 0 && array_is_list($value)) {
-                        $index += count($value);
-                    }
-                    $value = $value[$index] ?? null;
-                }
+            if ($path !== 'text' && $path !== 'body' && $node === null) {
+                continue;
             }
+            $value = self::earlyValue($path, $node, $source, $start, $end, $lineText, $lineBody, $text);
             $pass = match ($op) {
                 'has' => $value !== null,
                 'eq' => $value === $literal,
@@ -568,7 +631,40 @@ final class DataRules
         return true;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @phpstan-param array<mixed>|null $node
+     */
+    private static function earlyValue(
+        string $path,
+        ?array $node,
+        string $source,
+        int $start,
+        int $end,
+        ?string $lineText,
+        ?string $lineBody,
+        ?string &$text,
+    ): mixed {
+        if ($path === 'text') {
+            return $lineText ?? ($text ??= substr($source, $start, $end - $start));
+        }
+        if ($path === 'body') {
+            return $lineBody;
+        }
+        $value = $node;
+        foreach (explode('.', $path) as $part) {
+            if (!is_array($value)) {
+                return null;
+            }
+            $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
+                ? (int)$part : $part;
+            if (is_int($index) && $index < 0 && array_is_list($value)) {
+                $index += count($value);
+            }
+            $value = $value[$index] ?? null;
+        }
+
+        return $value;
+    }
 
     /**
      * @param array<mixed> $terms The terms of `prefilter()`.
@@ -894,7 +990,6 @@ final class DataRules
     }
 
     // Read only unconditional literal predicates for safe prefiltering.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @return array<string, true>|null
@@ -906,37 +1001,62 @@ final class DataRules
         }
         $terms = is_array($when['all'] ?? null) ? $when['all'] : [$when];
         foreach ($terms as $term) {
-            if (!is_array($term)) {
-                continue;
-            }
-            if (is_array($term['all'] ?? null)) {
-                $nested = self::requiredValues($term, $field);
-                if ($nested !== null) {
-                    return $nested;
-                }
-            }
-            foreach (['eq', 'in'] as $operator) {
-                $args = $term[$operator] ?? null;
-                if (!is_array($args) || !is_array($args[0] ?? null) || ($args[0]['f'] ?? null) !== $field) {
-                    continue;
-                }
-                $values = $operator === 'eq' ? [$args[1] ?? null] : ($args[1] ?? null);
-                if (!is_array($values)) {
-                    continue;
-                }
-                $out = [];
-                foreach ($values as $value) {
-                    if (is_string($value)) {
-                        $out[$value] = true;
-                    }
-                }
-                if ($out !== []) {
-                    return $out;
-                }
+            $values = self::requiredValuesTerm($term, $field);
+            if ($values !== null) {
+                return $values;
             }
         }
 
         return null;
+    }
+
+    /**
+     * @phpstan-return array<string, true>|null
+     */
+    private static function requiredValuesTerm(mixed $term, string $field): ?array
+    {
+        if (!is_array($term)) {
+            return null;
+        }
+        if (is_array($term['all'] ?? null)) {
+            $nested = self::requiredValues($term, $field);
+            if ($nested !== null) {
+                return $nested;
+            }
+        }
+        foreach (['eq', 'in'] as $operator) {
+            $out = self::requiredOperatorValues($term, $field, $operator);
+            if ($out !== null) {
+                return $out;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $term
+     *
+     * @phpstan-return array<string, true>|null
+     */
+    private static function requiredOperatorValues(array $term, string $field, string $operator): ?array
+    {
+        $args = $term[$operator] ?? null;
+        if (!is_array($args) || !is_array($args[0] ?? null) || ($args[0]['f'] ?? null) !== $field) {
+            return null;
+        }
+        $values = $operator === 'eq' ? [$args[1] ?? null] : ($args[1] ?? null);
+        if (!is_array($values)) {
+            return null;
+        }
+        $out = [];
+        foreach ($values as $value) {
+            if (is_string($value)) {
+                $out[$value] = true;
+            }
+        }
+
+        return $out !== [] ? $out : null;
     }
 
     /**
@@ -947,6 +1067,7 @@ final class DataRules
     private static function plan(Context $context): array
     {
         $data = self::data();
+        /** @var ByKind $byKind */
         $byKind = ['line' => [], 'block' => [], 'inline' => []];
         $lineFilters = [];
         foreach (self::rules() as $rule) {
@@ -972,6 +1093,28 @@ final class DataRules
             }
             $lookupRules[$rule['id']] = self::readsLookup($rule);
         }
+        [$typedRules, $untypedRules] = self::typedPlan($byKind);
+        [$typedBlocks, $typedBlockParents, $genericBlocks] = self::blockPlan($byKind['block']);
+        $verbatimLeaves = [];
+        foreach (is_array($data['verbatim_leaves'] ?? null) ? $data['verbatim_leaves'] : [] as $leaf) {
+            if (is_string($leaf) || is_int($leaf)) {
+                $verbatimLeaves[$leaf] = true;
+            }
+        }
+
+        return [
+            $byKind, $lineFilters, $lookupDemand, $lookupRules,
+            $typedRules, $untypedRules, $typedBlocks, $genericBlocks, $verbatimLeaves, $typedBlockParents,
+        ];
+    }
+
+    /**
+     * @phpstan-param array<string, list<Rule>> $byKind
+     *
+     * @phpstan-return array{TypedRules, UntypedRules}
+     */
+    private static function typedPlan(array $byKind): array
+    {
         $typedRules = ['inline' => [], 'block' => []];
         $untypedRules = ['inline' => [], 'block' => []];
         foreach (['inline', 'block'] as $kind) {
@@ -988,10 +1131,21 @@ final class DataRules
                 }
             }
         }
+
+        return [$typedRules, $untypedRules];
+    }
+
+    /**
+     * @phpstan-param list<Rule> $rules
+     *
+     * @phpstan-return array{array<string, true>, array<string, array<string, true>|null>, GenericBlocks}
+     */
+    private static function blockPlan(array $rules): array
+    {
         $typedBlocks = [];
         $typedBlockParents = [];
         $genericBlocks = [];
-        foreach ($byKind['block'] as $rule) {
+        foreach ($rules as $rule) {
             if ($rule['types'] !== null) {
                 $typedBlockParents[$rule['id']] = self::requiredValues($rule['when'], 'parent.type');
                 foreach ($rule['types'] as $type) {
@@ -1008,17 +1162,8 @@ final class DataRules
                 'itemOwners' => self::requiredValues($rule['when'], 'item_owner.type'),
             ];
         }
-        $verbatimLeaves = [];
-        foreach (is_array($data['verbatim_leaves'] ?? null) ? $data['verbatim_leaves'] : [] as $leaf) {
-            if (is_string($leaf) || is_int($leaf)) {
-                $verbatimLeaves[$leaf] = true;
-            }
-        }
 
-        return [
-            $byKind, $lineFilters, $lookupDemand, $lookupRules,
-            $typedRules, $untypedRules, $typedBlocks, $genericBlocks, $verbatimLeaves, $typedBlockParents,
-        ];
+        return [$typedBlocks, $typedBlockParents, $genericBlocks];
     }
 
     /**
@@ -1038,16 +1183,29 @@ final class DataRules
             if (is_array($term['all'] ?? null)) {
                 array_push($out, ...self::requiredTexts($term));
             }
-            foreach (['eq', 'starts', 'contains'] as $operator) {
-                $args = $term[$operator] ?? null;
-                if (!is_array($args)) {
-                    continue;
-                }
-                $field = is_array($args[0] ?? null) ? ($args[0]['f'] ?? null) : null;
-                $literal = $args[1] ?? null;
-                if (in_array($field, ['body', 'text'], true) && is_string($literal) && $literal !== '') {
-                    $out[] = [$field, $operator, $literal];
-                }
+            array_push($out, ...self::requiredTextTerms($term));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $term
+     *
+     * @phpstan-return list<array{string, string, string}>
+     */
+    private static function requiredTextTerms(array $term): array
+    {
+        $out = [];
+        foreach (['eq', 'starts', 'contains'] as $operator) {
+            $args = $term[$operator] ?? null;
+            if (!is_array($args)) {
+                continue;
+            }
+            $field = is_array($args[0] ?? null) ? ($args[0]['f'] ?? null) : null;
+            $literal = $args[1] ?? null;
+            if (in_array($field, ['body', 'text'], true) && is_string($literal) && $literal !== '') {
+                $out[] = [$field, $operator, $literal];
             }
         }
 
@@ -1065,7 +1223,7 @@ final class DataRules
         return ($text[$at] ?? '') === ':';
     }
 
-    private function rejectsUnevenListIndent(stdClass $record): bool
+    public function rejectsUnevenListIndent(stdClass $record): bool
     {
         $index = $record->index ?? null;
         if ($index === 0) {
@@ -1088,7 +1246,7 @@ final class DataRules
         return is_int($current) && is_int($previous) && $current >= $previous;
     }
 
-    private function rejectsListMarkerBelowColumn(stdClass $record): bool
+    public function rejectsListMarkerBelowColumn(stdClass $record): bool
     {
         $path = $record->path ?? null;
         if (!is_string($path)) {
@@ -1163,6 +1321,298 @@ final class DataRules
             $byKind, $lineFilters, $lookupDemand, $lookupRules,
             $typedRules, $untypedRules, $typedBlocks, $genericBlocks, $verbatimLeaves, $typedBlockParents,
         ] = self::$plans[self::activeKey($context)] ??= self::plan($context);
+        $absentRule = self::absentRules($context);
+        [$needBlocks, $needInline] = self::lookupNeeds($context, $lookupDemand, $absentRule);
+        $plainTableCellGate = self::plainTableCellGate($needBlocks, $genericBlocks, $typedRules);
+        self::trimWildcardInline($context, $byKind, $needInline);
+        $textRunNeedles = self::textRunNeedles($needInline, $untypedRules, $typedRules);
+        $self = self::$interpreter ??= new self($context);
+        $self->context = $context;
+        $state = new DataRunState(
+            $self,
+            $context,
+            $typedRules,
+            $untypedRules,
+            $lookupRules,
+            $typedBlockParents,
+            $genericBlocks,
+            $needBlocks,
+            $needInline,
+            $plainTableCellGate,
+            $absentRule,
+            self::deferredRules($typedRules, $untypedRules, $lookupRules),
+        );
+        $model = new DataModel(
+            $context,
+            $state->onInline(...),
+            $state->onBlock(...),
+            $state->acceptBlock(...),
+            $state->mightUseBlock(...),
+            $state->mightUseInline(...),
+            isset($typedRules['inline']['text_run']),
+            $textRunNeedles,
+            $plainTableCellGate,
+        );
+        $self->finishRun($context, $model, $state, $byKind, $lineFilters, $verbatimLeaves);
+    }
+
+    /**
+     * @phpstan-param ByKind $byKind
+     * @phpstan-param LineFilters $lineFilters
+     * @phpstan-param array<int|string, true> $verbatimLeaves
+     */
+    private function finishRun(
+        Context $context,
+        DataModel $model,
+        DataRunState $state,
+        array $byKind,
+        array $lineFilters,
+        array $verbatimLeaves,
+    ): void {
+        $this->lookupRecords['block'] = $state->lookupBlocks;
+        $this->lookupRecords['inline'] = $state->lookupInline;
+        // The rules that look records up run once the walk has made every record they can find.
+        $this->lookupRecords['line'] = $model->lines;
+        $this->lookupRecords['id'] = $model->ids;
+        $inlineFootnoteKeys = [];
+        foreach ($this->lookupRecords['inline'] as $inlineRecord) {
+            if (($inlineRecord->type ?? null) === 'footnote_ref' && is_string($inlineRecord->nodeSource['key'] ?? null)) {
+                $inlineFootnoteKeys[$inlineRecord->nodeSource['key']] = true;
+            }
+        }
+        $state->absentRule['unused-footnote-definition'] = true;
+        foreach ($context->footnoteDefinitions as [$definition]) {
+            if (!is_string($definition['key'] ?? null) || !isset($inlineFootnoteKeys[$definition['key']])) {
+                $state->absentRule['unused-footnote-definition'] = false;
+
+                break;
+            }
+        }
+        foreach ($state->deferredInline as $record) {
+            $state->apply($record, 'inline', true);
+        }
+        foreach ($state->deferredBlocks as $record) {
+            $state->apply($record, 'block', true);
+        }
+        $state->deferredBlocks = $state->deferredInline = [];
+        $this->runLineRules($model, $byKind, $lineFilters, $state->absentRule, $verbatimLeaves);
+        // The line records link to their neighbors: drop the links, so the run leaves no cycles behind for the collector. The
+        // shared interpreter keeps its compiled closures but not the document.
+        unset($this->context);
+        $this->lookupRecords = ['block' => [], 'inline' => [], 'id' => [], 'line' => []];
+        $this->lookupIndexes = [];
+        $this->lookupStarts = [];
+        foreach ($model->lines as $line) {
+            $line->prev = $line->prev2 = $line->next = $line->next2 = null;
+            $line->leaf_head = $line->leaf_next = $line->table_above = $line->table_below = null;
+        }
+    }
+
+    /**
+     * @phpstan-param array<string, bool> $absentRule
+     * @phpstan-param ByKind $byKind
+     * @phpstan-param LineFilters $lineFilters
+     * @phpstan-param array<int|string, true> $verbatimLeaves
+     */
+    private function runLineRules(DataModel $model, array $byKind, array $lineFilters, array $absentRule, array $verbatimLeaves): void
+    {
+        $lineCandidates = [];
+        foreach ($model->lines as $record) {
+            $key = $record->leaf . "\0" . $record->shape;
+            if (!isset($lineCandidates[$key])) {
+                $lineCandidates[$key] = [];
+                foreach ($byKind['line'] as $rule) {
+                    if ($absentRule[$rule['id']] ?? false) {
+                        continue;
+                    }
+                    $filter = $lineFilters[$rule['id']];
+                    if (
+                        ($filter['leafs'] !== null && !isset($filter['leafs'][$record->leaf]))
+                        || ($filter['shapes'] !== null && !isset($filter['shapes'][$record->shape]))
+                    ) {
+                        continue;
+                    }
+                    $lineCandidates[$key][] = [$rule, $filter['texts'], self::LINE_GATED[$rule['id']] ?? null];
+                }
+            }
+            $leadText = ltrim($record->text, " \t")[0] ?? '';
+            foreach ($lineCandidates[$key] as [$rule, $texts, $gate]) {
+                if (
+                    ($gate === 'text' && !self::lineTextGate($rule['id'], $record))
+                    || ($gate === 'lead' && !self::lineLeadGate($rule['id'], $record, $leadText))
+                    || !self::lineRequiredTextsPass($rule, $record, $texts, $verbatimLeaves)
+                ) {
+                    continue;
+                }
+                $this->apply($rule, $record);
+            }
+        }
+    }
+
+    private static function lineTextGate(string $rule, stdClass $record): bool
+    {
+        return match ($rule) {
+            'block-marker-as-text' => str_contains($record->text, '~~~') || str_contains($record->text, '{')
+                || preg_match('/:{3,}\S/', $record->text) === 1,
+            'html-comment-renders-as-text' => str_contains($record->text, '<!--'),
+            'region-marker-renders-as-text' => stripos($record->text, 'region') !== false,
+            'definition-in-container' => str_contains($record->text, '[') || str_contains($record->text, '{$'),
+            'description-separator-below-content-column' => self::mightBeDescription($record->text),
+            default => true,
+        };
+    }
+
+    private static function lineLeadGate(string $rule, stdClass $record, string $leadText): bool
+    {
+        return match ($rule) {
+            'block-opener-without-blank-line', 'markdown-definition-paragraph' => !$record->leaf_first,
+            'github-alert-marker' => $leadText === '>',
+            'quote-fence-ends-the-quote-above' => $leadText === ':',
+            'setext-heading-underline' => $leadText !== '' && str_contains('>=-', $leadText),
+            'empty-reference-definition' => ($record->body[0] ?? '') === '[',
+            'blockquote-marker-without-space' => ($record->text[0] ?? '') === '>',
+            'deprecated-spaced-thematic-break' => str_contains('-*_', $record->body[0] ?? ''),
+            'thematic-break-spelling' => str_contains('-_', $record->body[0] ?? ''),
+            default => true,
+        };
+    }
+
+    /**
+     * @phpstan-param Rule $rule
+     * @phpstan-param list<array{string, string, string}> $texts
+     * @phpstan-param array<int|string, true> $verbatimLeaves
+     */
+    private static function lineRequiredTextsPass(array $rule, stdClass $record, array $texts, array $verbatimLeaves): bool
+    {
+        foreach ($texts as [$field, $operator, $literal]) {
+            $value = $record->$field;
+            $matches = match ($operator) {
+                'eq' => $value === $literal,
+                'starts' => str_starts_with($value, $literal),
+                default => str_contains($value, $literal),
+            };
+            if (!$matches) {
+                return false;
+            }
+        }
+        if (isset($verbatimLeaves[$record->leaf]) && !in_array($record->leaf, $rule['verbatim'], true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @phpstan-param array<string, mixed> $node
+     * @phpstan-param array<string, array<string, true>|null> $typedBlockParents
+     * @phpstan-param TypedRules $typedRules
+     */
+    public static function typedBlockAccepts(
+        string $type,
+        string $parentType,
+        array $node,
+        int $start,
+        int $end,
+        array $typedRules,
+        array $typedBlockParents,
+        Context $context,
+    ): bool {
+        foreach ($typedRules['block'][$type] ?? [] as $rule) {
+            $parents = $typedBlockParents[$rule['id']] ?? null;
+            if ($parents !== null && !isset($parents[$parentType])) {
+                continue;
+            }
+            if ($rule['id'] === 'block-opener-overindented' && !isset($node['attrs'])) {
+                $feed = $start > 0 ? strrpos($context->source, "\n", $start - 1 - strlen($context->source)) : false;
+                $lineStart = $feed === false ? 0 : $feed + 1;
+                if (str_ends_with(substr($context->source, $lineStart, $start - $lineStart), '> ')) {
+                    continue;
+                }
+            }
+            if (
+                $rule['id'] === 'html-comment-renders-as-text'
+                && is_array($rule['each'] ?? null)
+                && is_array($rule['each']['matches'] ?? null)
+                && ($rule['each']['matches'][1] ?? null) === '(?<o><!--)'
+                && !str_contains(substr($context->source, $start, $end - $start), '<!--')
+            ) {
+                continue;
+            }
+            if (self::earlyPasses($rule['early'], $node, $context->source, $start, $end)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @phpstan-param GenericBlocks $genericBlocks
+     * @phpstan-param array<string, mixed> $node
+     */
+    public static function genericBlockAccepts(
+        string $type,
+        string $parentType,
+        string $itemOwnerType,
+        array $node,
+        int $index,
+        array $genericBlocks,
+    ): bool {
+        foreach ($genericBlocks as $filter) {
+            if (
+                ($filter['parents'] === null || isset($filter['parents'][$parentType]))
+                && ($filter['itemOwners'] === null || isset($filter['itemOwners'][$itemOwnerType]))
+            ) {
+                if ($filter['id'] === 'list-item-body-below-content-column' && $index < 1) {
+                    continue;
+                }
+                if (
+                    $filter['id'] === 'list-item-block-overindented' && $type === 'paragraph'
+                    && !isset($node['attrs']) && !DataModel::imageLine($node)
+                ) {
+                    continue;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @phpstan-param array<string, bool> $lookupRules
+     * @phpstan-param TypedRules $typedRules
+     * @phpstan-param UntypedRules $untypedRules
+     *
+     * @phpstan-return array{inline: array<string, true>, block: array<string, true>}
+     */
+    private static function deferredRules(array $typedRules, array $untypedRules, array $lookupRules): array
+    {
+        $deferred = ['inline' => [], 'block' => []];
+        foreach (['inline', 'block'] as $kind) {
+            foreach ($untypedRules[$kind] as $rule) {
+                if ($lookupRules[$rule['id']]) {
+                    $deferred[$kind]['*'] = true;
+                }
+            }
+            foreach ($typedRules[$kind] as $type => $rules) {
+                foreach ($rules as $rule) {
+                    if ($lookupRules[$rule['id']]) {
+                        $deferred[$kind][$type] = true;
+                    }
+                }
+            }
+        }
+
+        return $deferred;
+    }
+
+    /**
+     * @phpstan-return array<string, bool>
+     */
+    private static function absentRules(Context $context): array
+    {
         $footnoteKeys = [];
         $duplicateFootnoteKey = false;
         foreach ($context->footnoteDefinitions as [$definition]) {
@@ -1196,6 +1646,18 @@ final class DataRules
             'block-marker-as-text' => !str_contains($context->source, '~~~')
                 && !str_contains($context->source, ':::') && !str_contains($context->source, '{'),
         ];
+
+        return $absentRule;
+    }
+
+    /**
+     * @phpstan-param array<string, bool> $absentRule
+     * @phpstan-param LookupDemand $lookupDemand
+     *
+     * @phpstan-return array{array<string, true>, array<string, true>}
+     */
+    private static function lookupNeeds(Context $context, array $lookupDemand, array $absentRule): array
+    {
         // A rule looks records up only when it runs: not when a fact it needs is absent, and for a typed rule only on a record of
         // its own types. A document where it cannot run needs no candidates for it.
         $present = array_flip($context->nodeTypes) + ['comment_block' => true, 'text_run' => true];
@@ -1211,6 +1673,17 @@ final class DataRules
             $needBlocks += $blocks;
             $needInline += $inline;
         }
+
+        return [$needBlocks, $needInline];
+    }
+
+    /**
+     * @phpstan-param GenericBlocks $genericBlocks
+     * @phpstan-param array<string, true> $needBlocks
+     * @phpstan-param TypedRules $typedRules
+     */
+    private static function plainTableCellGate(array $needBlocks, array $genericBlocks, array $typedRules): bool
+    {
         $plainTableCellGate = !isset($needBlocks['*']) && !isset($needBlocks['table_cell']);
         foreach ($genericBlocks as $filter) {
             if ($filter['parents'] === null || isset($filter['parents']['table_row'])) {
@@ -1228,6 +1701,16 @@ final class DataRules
                 $plainTableCellGate = false;
             }
         }
+
+        return $plainTableCellGate;
+    }
+
+    /**
+     * @phpstan-param ByKind $byKind
+     * @phpstan-param array<string, true> $needInline
+     */
+    private static function trimWildcardInline(Context $context, array $byKind, array &$needInline): void
+    {
         if (isset($needInline['*'])) {
             $wildcardNeeded = false;
             foreach (array_merge($byKind['line'], $byKind['block'], $byKind['inline']) as $rule) {
@@ -1256,6 +1739,15 @@ final class DataRules
                 unset($needInline['*']);
             }
         }
+    }
+
+    /**
+     * @phpstan-param array<string, true> $needInline
+     * @phpstan-param TypedRules $typedRules
+     * @phpstan-param UntypedRules $untypedRules
+     */
+    private static function textRunNeedles(array $needInline, array $untypedRules, array $typedRules): string
+    {
         $textRunNeedles = '';
         // Wildcard inline lookups index nodes only; the block-marker rule cannot consume a text run.
         $wildcardTextRunLookup = isset($needInline['*']) && !self::markerOnlyWildcardInlineLookup();
@@ -1277,348 +1769,8 @@ final class DataRules
                 $textRunNeedles .= $literal[0];
             }
         }
-        $self = self::$interpreter ??= new self($context);
-        $self->context = $context;
-        $deferredBlocks = [];
-        $deferredInline = [];
-        // The node types whose records a rule that looks records up reads, by kind; `*` for an untyped rule.
-        $deferred = ['inline' => [], 'block' => []];
-        foreach (['inline', 'block'] as $kind) {
-            foreach ($untypedRules[$kind] as $rule) {
-                if ($lookupRules[$rule['id']]) {
-                    $deferred[$kind]['*'] = true;
-                }
-            }
-            foreach ($typedRules[$kind] as $type => $rules) {
-                foreach ($rules as $rule) {
-                    if ($lookupRules[$rule['id']]) {
-                        $deferred[$kind][$type] = true;
-                    }
-                }
-            }
-        }
-        $apply = static function (
-            stdClass $record,
-            string $kind,
-            bool $lookups = false,
-        ) use (
-            $self,
-            $typedRules,
-            $untypedRules,
-            $lookupRules,
-            &$absentRule,
-        ): void {
-            foreach ($typedRules[$kind][$record->type ?? ''] ?? [] as $rule) {
-                if ($lookupRules[$rule['id']] === $lookups && !($absentRule[$rule['id']] ?? false)) {
-                    if ($rule['id'] === 'uneven-list-indent' && $self->rejectsUnevenListIndent($record)) {
-                        continue;
-                    }
-                    if (
-                        $rule['id'] === 'list-marker-below-content-column'
-                        && $self->rejectsListMarkerBelowColumn($record)
-                    ) {
-                        continue;
-                    }
-                    $self->apply($rule, $record);
-                }
-            }
-            foreach ($untypedRules[$kind] as $rule) {
-                if ($lookupRules[$rule['id']] === $lookups && !($absentRule[$rule['id']] ?? false)) {
-                    $self->apply($rule, $record);
-                }
-            }
-        };
-        $acceptBlock = static function (
-            string $type,
-            string $parentType,
-            string $itemOwnerType,
-            array $node,
-            int $start,
-            int $end,
-            int $index,
-        ) use (
-            $typedRules,
-            $typedBlockParents,
-            $genericBlocks,
-            $needBlocks,
-            $context,
-            $plainTableCellGate,
-        ): bool {
-            if (isset($needBlocks[$type]) || isset($needBlocks['*'])) {
-                return true;
-            }
-            if (
-                $plainTableCellGate && $type === 'table_cell' && !isset($node['span']) && $end >= $start
-                && strcspn($context->source, '<>~?{^', $start, $end - $start) === $end - $start
-            ) {
-                return false;
-            }
-            foreach ($typedRules['block'][$type] ?? [] as $rule) {
-                $parents = $typedBlockParents[$rule['id']] ?? null;
-                if ($parents !== null && !isset($parents[$parentType])) {
-                    continue;
-                }
-                if ($rule['id'] === 'block-opener-overindented' && !isset($node['attrs'])) {
-                    $feed = $start > 0 ? strrpos($context->source, "\n", $start - 1 - strlen($context->source)) : false;
-                    $lineStart = $feed === false ? 0 : $feed + 1;
-                    if (str_ends_with(substr($context->source, $lineStart, $start - $lineStart), '> ')) {
-                        continue;
-                    }
-                }
-                if (
-                    $rule['id'] === 'html-comment-renders-as-text'
-                    && is_array($rule['each'] ?? null)
-                    && is_array($rule['each']['matches'] ?? null)
-                    && ($rule['each']['matches'][1] ?? null) === '(?<o><!--)'
-                    && !str_contains(substr($context->source, $start, $end - $start), '<!--')
-                ) {
-                    continue;
-                }
-                if (self::earlyPasses($rule['early'], $node, $context->source, $start, $end)) {
-                    return true;
-                }
-            }
-            foreach ($genericBlocks as $filter) {
-                if (
-                    ($filter['parents'] === null || isset($filter['parents'][$parentType]))
-                    && ($filter['itemOwners'] === null || isset($filter['itemOwners'][$itemOwnerType]))
-                ) {
-                    if ($filter['id'] === 'list-item-body-below-content-column' && $index < 1) {
-                        continue;
-                    }
-                    if (
-                        $filter['id'] === 'list-item-block-overindented' && $type === 'paragraph'
-                        && !isset($node['attrs']) && !DataModel::imageLine($node)
-                    ) {
-                        continue;
-                    }
 
-                    return true;
-                }
-            }
-
-            return false;
-        };
-        $mightUseBlock = static function (
-            string $type,
-            string $parentType,
-        ) use (
-            $typedRules,
-            $genericBlocks,
-            $needBlocks,
-        ): bool {
-            if (
-                isset($typedRules['block'][$type]) || isset($needBlocks[$type]) || isset($needBlocks['*'])
-            ) {
-                return true;
-            }
-            foreach ($genericBlocks as $filter) {
-                if ($filter['parents'] === null || isset($filter['parents'][$parentType])) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
-        $mightUseInline = static function (
-            string $type,
-            ?array $node,
-            int $start,
-            int $end,
-        ) use (
-            $typedRules,
-            $untypedRules,
-            $needInline,
-            $context,
-        ): bool {
-            if (isset($needInline['*']) || isset($needInline[$type])) {
-                return true;
-            }
-            foreach ($typedRules['inline'][$type] ?? [] as $rule) {
-                if (self::earlyPasses($rule['early'], $node, $context->source, $start, $end)) {
-                    return true;
-                }
-            }
-            foreach ($untypedRules['inline'] as $rule) {
-                if (self::earlyPasses($rule['early'], $node, $context->source, $start, $end)) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
-        $model = new DataModel(
-            $context,
-            static function (stdClass $record) use ($apply, $self, $needInline, $deferred, &$deferredInline): void {
-                if (isset($needInline[$record->type ?? '']) || isset($needInline['*'])) {
-                    $self->lookupRecords['inline'][] = $record;
-                }
-                $apply($record, 'inline');
-                if (isset($deferred['inline']['*']) || isset($deferred['inline'][$record->type ?? ''])) {
-                    $deferredInline[] = $record;
-                }
-            },
-            static function (stdClass $record) use ($self, $apply, $needBlocks, $deferred, &$deferredBlocks): bool {
-                $kept = false;
-                if (isset($needBlocks[$record->type ?? '']) || isset($needBlocks['*'])) {
-                    $self->lookupRecords['block'][] = $record;
-                    $kept = true;
-                }
-                $apply($record, 'block');
-                if (isset($deferred['block']['*']) || isset($deferred['block'][$record->type ?? ''])) {
-                    $deferredBlocks[] = $record;
-                    $kept = true;
-                }
-
-                return $kept;
-            },
-            $acceptBlock,
-            $mightUseBlock,
-            $mightUseInline,
-            isset($typedRules['inline']['text_run']),
-            $textRunNeedles,
-            $plainTableCellGate,
-        );
-        // The rules that look records up run once the walk has made every record they can find.
-        $self->lookupRecords['line'] = $model->lines;
-        $self->lookupRecords['id'] = $model->ids;
-        $inlineFootnoteKeys = [];
-        foreach ($self->lookupRecords['inline'] as $inlineRecord) {
-            if (($inlineRecord->type ?? null) === 'footnote_ref' && is_string($inlineRecord->nodeSource['key'] ?? null)) {
-                $inlineFootnoteKeys[$inlineRecord->nodeSource['key']] = true;
-            }
-        }
-        $absentRule['unused-footnote-definition'] = true;
-        foreach ($context->footnoteDefinitions as [$definition]) {
-            if (!is_string($definition['key'] ?? null) || !isset($inlineFootnoteKeys[$definition['key']])) {
-                $absentRule['unused-footnote-definition'] = false;
-
-                break;
-            }
-        }
-        foreach ($deferredInline as $record) {
-            $apply($record, 'inline', true);
-        }
-        foreach ($deferredBlocks as $record) {
-            $apply($record, 'block', true);
-        }
-        $deferredBlocks = $deferredInline = [];
-        $lineCandidates = [];
-        foreach ($model->lines as $record) {
-            $key = $record->leaf . "\0" . $record->shape;
-            if (!isset($lineCandidates[$key])) {
-                $lineCandidates[$key] = [];
-                foreach ($byKind['line'] as $rule) {
-                    if ($absentRule[$rule['id']] ?? false) {
-                        continue;
-                    }
-                    $filter = $lineFilters[$rule['id']];
-                    if (
-                        ($filter['leafs'] !== null && !isset($filter['leafs'][$record->leaf]))
-                        || ($filter['shapes'] !== null && !isset($filter['shapes'][$record->shape]))
-                    ) {
-                        continue;
-                    }
-                    $lineCandidates[$key][] = [$rule, $filter['texts']];
-                }
-            }
-            $leadText = ltrim($record->text, " \t")[0] ?? '';
-            foreach ($lineCandidates[$key] as [$rule, $texts]) {
-                if (
-                    in_array($rule['id'], [
-                        'block-marker-as-text', 'html-comment-renders-as-text',
-                        'region-marker-renders-as-text', 'definition-in-container',
-                    ], true)
-                ) {
-                    if (
-                        $rule['id'] === 'block-marker-as-text'
-                        && !str_contains($record->text, '~~~') && !str_contains($record->text, '{')
-                        && preg_match('/:{3,}\S/', $record->text) !== 1
-                    ) {
-                        continue;
-                    }
-                    if ($rule['id'] === 'html-comment-renders-as-text' && !str_contains($record->text, '<!--')) {
-                        continue;
-                    }
-                    if ($rule['id'] === 'region-marker-renders-as-text' && stripos($record->text, 'region') === false) {
-                        continue;
-                    }
-                    if (
-                        $rule['id'] === 'definition-in-container' && !str_contains($record->text, '[')
-                        && !str_contains($record->text, '{$')
-                    ) {
-                        continue;
-                    }
-                }
-                if (
-                    $record->leaf_first
-                    && in_array($rule['id'], ['block-opener-without-blank-line', 'markdown-definition-paragraph'], true)
-                ) {
-                    continue;
-                }
-                if ($rule['id'] === 'github-alert-marker' && $leadText !== '>') {
-                    continue;
-                }
-                if ($rule['id'] === 'quote-fence-ends-the-quote-above' && $leadText !== ':') {
-                    continue;
-                }
-                if (
-                    $rule['id'] === 'setext-heading-underline'
-                    && ($leadText === '' || !str_contains('>=-', $leadText))
-                ) {
-                    continue;
-                }
-                if ($rule['id'] === 'empty-reference-definition' && ($record->body[0] ?? '') !== '[') {
-                    continue;
-                }
-                if ($rule['id'] === 'blockquote-marker-without-space' && ($record->text[0] ?? '') !== '>') {
-                    continue;
-                }
-                if (
-                    $rule['id'] === 'deprecated-spaced-thematic-break'
-                    && !str_contains('-*_', $record->body[0] ?? '')
-                ) {
-                    continue;
-                }
-                if (
-                    $rule['id'] === 'thematic-break-spelling'
-                    && !str_contains('-_', $record->body[0] ?? '')
-                ) {
-                    continue;
-                }
-                if (
-                    $rule['id'] === 'description-separator-below-content-column'
-                    && !self::mightBeDescription($record->text)
-                ) {
-                    continue;
-                }
-                foreach ($texts as [$field, $operator, $literal]) {
-                    $value = $record->$field;
-                    $matches = match ($operator) {
-                        'eq' => $value === $literal,
-                        'starts' => str_starts_with($value, $literal),
-                        default => str_contains($value, $literal),
-                    };
-                    if (!$matches) {
-                        continue 2;
-                    }
-                }
-                if (isset($verbatimLeaves[$record->leaf]) && !in_array($record->leaf, $rule['verbatim'], true)) {
-                    continue;
-                }
-                $self->apply($rule, $record);
-            }
-        }
-        // The line records link to their neighbors: drop the links, so the run leaves no cycles behind for the collector. The
-        // shared interpreter keeps its compiled closures but not the document.
-        unset($self->context);
-        $self->lookupRecords = ['block' => [], 'inline' => [], 'id' => [], 'line' => []];
-        $self->lookupIndexes = [];
-        $self->lookupStarts = [];
-        foreach ($model->lines as $line) {
-            $line->prev = $line->prev2 = $line->next = $line->next2 = null;
-            $line->leaf_head = $line->leaf_next = $line->table_above = $line->table_below = null;
-        }
+        return $textRunNeedles;
     }
 
     /**
@@ -1627,20 +1779,9 @@ final class DataRules
      * @param array<string, mixed> $rule
      * @param \stdClass $record
      */
-    private function apply(array $rule, stdClass $record): void
+    public function apply(array $rule, stdClass $record): void
     {
-        if (
-            $rule['early'] !== []
-            && !self::earlyPasses(
-                $rule['early'],
-                is_array($record->nodeSource ?? null) ? $record->nodeSource : null,
-                $this->context->source,
-                $record->start,
-                $record->end,
-                isset($record->number) ? $record->text : null,
-                isset($record->number) ? $record->body : null,
-            )
-        ) {
+        if (!self::ruleEarlyPasses($rule, $record, $this->context)) {
             return;
         }
         $this->vars = is_array($rule['let'] ?? null) ? $rule['let'] : [];
@@ -1650,11 +1791,7 @@ final class DataRules
         if ($rule['pre'] !== [] && !self::passes($rule['pre'], $record)) {
             return;
         }
-        if (
-            isset($rule['when'])
-            && !self::truthy(($this->compiledWhen[$rule['key']]
-                ??= $this->compile($rule['when'], $this->vars))($record))
-        ) {
+        if (!$this->ruleWhenPasses($rule, $record)) {
             return;
         }
         if (!isset($rule['each'])) {
@@ -1665,21 +1802,7 @@ final class DataRules
         $each = $rule['each'];
         $pairs = is_array($each) ? ($each['pairs'] ?? null) : null;
         if (is_array($pairs) && is_string($pairs[1] ?? null)) {
-            $value = $this->value($pairs[0], $record);
-            if (!is_string($value)) {
-                return;
-            }
-            $base = $this->textBase($pairs[0], $record);
-            $predicateGroups = $this->groups;
-            foreach (self::pairGroups($value, $pairs[1], ($pairs[2] ?? null) === 'strict') as $groups) {
-                $absolute = [];
-                foreach ($groups as $name => [$start, $end]) {
-                    $absolute[$name] = [$base + $start, $base + $end];
-                }
-                $this->groups = array_replace($predicateGroups, $absolute);
-                $this->base = $base;
-                $this->report($rule, $record);
-            }
+            $this->applyPairs($pairs, $pairs[1], $rule, $record);
 
             return;
         }
@@ -1687,7 +1810,64 @@ final class DataRules
         if (!is_array($matches) || !is_string($matches[1] ?? null)) {
             return;
         }
-        [$text, $pattern] = $matches;
+        $this->applyMatches($matches, $matches[1], $rule, $record);
+    }
+
+    /**
+     * @phpstan-param Rule $rule
+     */
+    private static function ruleEarlyPasses(array $rule, stdClass $record, Context $context): bool
+    {
+        return $rule['early'] === [] || self::earlyPasses(
+            $rule['early'],
+            is_array($record->nodeSource ?? null) ? $record->nodeSource : null,
+            $context->source,
+            $record->start,
+            $record->end,
+            isset($record->number) ? $record->text : null,
+            isset($record->number) ? $record->body : null,
+        );
+    }
+
+    /**
+     * @phpstan-param Rule $rule
+     */
+    private function ruleWhenPasses(array $rule, stdClass $record): bool
+    {
+        return !isset($rule['when']) || self::truthy(($this->compiledWhen[$rule['key']]
+            ??= $this->compile($rule['when'], $this->vars))($record));
+    }
+
+    /**
+     * @phpstan-param array<mixed> $pairs
+     * @phpstan-param Rule $rule
+     */
+    private function applyPairs(array $pairs, string $mark, array $rule, stdClass $record): void
+    {
+        $value = $this->value($pairs[0], $record);
+        if (!is_string($value)) {
+            return;
+        }
+        $base = $this->textBase($pairs[0], $record);
+        $predicateGroups = $this->groups;
+        foreach (self::pairGroups($value, $mark, ($pairs[2] ?? null) === 'strict') as $groups) {
+            $absolute = [];
+            foreach ($groups as $name => [$start, $end]) {
+                $absolute[$name] = [$base + $start, $base + $end];
+            }
+            $this->groups = array_replace($predicateGroups, $absolute);
+            $this->base = $base;
+            $this->report($rule, $record);
+        }
+    }
+
+    /**
+     * @phpstan-param array<mixed> $matches
+     * @phpstan-param Rule $rule
+     */
+    private function applyMatches(array &$matches, string $pattern, array $rule, stdClass $record): void
+    {
+        $text = $matches[0];
         $value = $this->value($text, $record);
         if (!is_string($value)) {
             return;
@@ -1705,7 +1885,6 @@ final class DataRules
     }
 
     // Report entries select a range and one of several message variants.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @param array<string, mixed> $rule
@@ -1724,31 +1903,65 @@ final class DataRules
             if (!is_array($entry)) {
                 continue;
             }
-            $when = isset($entry['when']) ? ($this->compiledReport[$key][$i] ??= $this->compile($entry['when'], $this->vars)) : null;
-            if ($when !== null && !self::truthy($when($record))) {
-                continue;
-            }
-            $start = $this->value($entry['start'] ?? $range['start'] ?? ['f' => 'start'], $record);
-            $end = $this->value($entry['end'] ?? $range['end'] ?? ['f' => 'end'], $record);
-            if (!is_int($start) || !is_int($end)) {
+            if ($this->reportEntry($entry, $i, $rule, $rule['id'], $record, $range, $ruleValues, $key)) {
                 return;
             }
-            $values = [];
-            $entryValues = is_array($entry['values'] ?? null) ? $entry['values'] : [];
-            foreach (array_merge($ruleValues, $entryValues) as $name => $expr) {
-                $value = $this->value($expr, $record);
-                $values[$name] = is_string($value) ? Utf8::repair($value) : (is_int($value) ? $value : '');
-            }
-            $message = is_int($entry['message'] ?? null) ? $entry['message'] : 0;
-            $path = $record->path ?? '';
-            // C2-W-157: a pipe table line names its row; any other line its leaf block or innermost holding block.
-            if (($rule['over'] ?? null) === 'line' && isset($record->number)) {
-                $path = $record->row_path ?? $path;
-            }
-            $this->context->report($rule['id'], $start, $end, $path, $values, $message);
-
-            return;
         }
+    }
+
+    /**
+     * @phpstan-param array<mixed> $entry
+     * @phpstan-param array<mixed> $range
+     * @phpstan-param array<string, mixed> $rule
+     * @phpstan-param array<string, mixed> $ruleValues
+     */
+    private function reportEntry(
+        array $entry,
+        int $i,
+        array $rule,
+        string $ruleId,
+        stdClass $record,
+        array $range,
+        array $ruleValues,
+        string $key,
+    ): bool {
+        $when = isset($entry['when']) ? ($this->compiledReport[$key][$i] ??= $this->compile($entry['when'], $this->vars)) : null;
+        if ($when !== null && !self::truthy($when($record))) {
+            return false;
+        }
+        $start = $this->value($entry['start'] ?? $range['start'] ?? ['f' => 'start'], $record);
+        $end = $this->value($entry['end'] ?? $range['end'] ?? ['f' => 'end'], $record);
+        if (!is_int($start) || !is_int($end)) {
+            return true;
+        }
+        $values = $this->reportValues($ruleValues, $entry, $record);
+        $message = is_int($entry['message'] ?? null) ? $entry['message'] : 0;
+        $path = $record->path ?? '';
+        // C2-W-157: a pipe table line names its row; any other line its leaf block or innermost holding block.
+        if (($rule['over'] ?? null) === 'line' && isset($record->number)) {
+            $path = $record->row_path ?? $path;
+        }
+        $this->context->report($ruleId, $start, $end, $path, $values, $message);
+
+        return true;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $entry
+     * @phpstan-param array<string, mixed> $ruleValues
+     *
+     * @phpstan-return array<string, int|string>
+     */
+    private function reportValues(array $ruleValues, array $entry, stdClass $record): array
+    {
+        $values = [];
+        $entryValues = is_array($entry['values'] ?? null) ? $entry['values'] : [];
+        foreach (array_merge($ruleValues, $entryValues) as $name => $expr) {
+            $value = $this->value($expr, $record);
+            $values[$name] = is_string($value) ? Utf8::repair($value) : (is_int($value) ? $value : '');
+        }
+
+        return $values;
     }
 
     /**
@@ -2091,28 +2304,7 @@ final class DataRules
     private function field(string $path, stdClass $record): mixed
     {
         if (!str_contains($path, '.')) {
-            $this->blockScalar($record, $path);
-            if ($path === 'quote_marks' && property_exists($record, 'quote_marks') && $record->quote_marks === null) {
-                $record->quote_marks = DataModel::quoteMarks($record->text);
-            }
-            if ($path === 'lazy' && property_exists($record, 'lazy') && $record->lazy === null) {
-                $record->lazy = DataModel::lazy($this->context, $record);
-            }
-            if ($path === 'node' && isset($record->nodeSource) && $record->node === null) {
-                $record->node = $this->compactNode($record->nodeSource);
-            }
-            if (($path === 'ancestors' || $path === 'ancestor_ids') && !isset($record->$path)) {
-                if (property_exists($record, 'ancestor_path') && !isset($record->ancestors)) {
-                    $record->ancestors = DataModel::ancestors($this->context, $record->ancestor_path);
-                }
-                $this->populateAncestors($record);
-            }
-            if ($path === 'text' && property_exists($record, 'text') && $record->text === null) {
-                $record->text = substr($this->context->source, $record->start, $record->end - $record->start);
-            }
-            if ($path === 'layout' || $path === 'raw_ref' || $path === 'key_text') {
-                $this->lateField($record, $path);
-            }
+            $this->loadField($record, $path, false);
 
             return $record->$path ?? null;
         }
@@ -2123,54 +2315,112 @@ final class DataRules
         $direct = $segments[0] === 'node' && isset($record->nodeSource);
         $value = $direct ? $record->nodeSource : $record;
         foreach ($direct ? array_slice($segments, 1) : $segments as $part) {
-            if (is_object($value)) {
-                if ($value instanceof stdClass) {
-                    $this->blockScalar($value, $part);
-                    if ($part === 'quote_marks' && property_exists($value, 'quote_marks') && $value->quote_marks === null) {
-                        $value->quote_marks = DataModel::quoteMarks($value->text);
-                    }
-                    if ($part === 'lazy' && property_exists($value, 'lazy') && $value->lazy === null) {
-                        $value->lazy = DataModel::lazy($this->context, $value);
-                    }
-                }
-                if (
-                    $value instanceof stdClass && ($part === 'ancestors' || $part === 'ancestor_ids')
-                    && !isset($value->$part)
-                ) {
-                    if (property_exists($value, 'ancestor_path') && !isset($value->ancestors)) {
-                        $value->ancestors = DataModel::ancestors($this->context, $value->ancestor_path);
-                    }
-                    $this->populateAncestors($value);
-                }
-                if ($part === 'node' && $value instanceof stdClass && isset($value->nodeSource) && $value->node === null) {
-                    $value->node = $this->compactNode($value->nodeSource);
-                }
-                if (($part === 'layout' || $part === 'raw_ref' || $part === 'key_text') && $value instanceof stdClass) {
-                    $this->lateField($value, $part);
-                }
-                if (
-                    $value instanceof stdClass && $part === 'text' && property_exists($value, 'text')
-                    && $value->text === null && isset($value->start, $value->end)
-                ) {
-                    $value->text = substr($this->context->source, $value->start, $value->end - $value->start);
-                }
+            if ($value instanceof stdClass) {
+                $this->loadField($value, $part, true);
+                $value = $value->$part ?? null;
+            } elseif (is_object($value)) {
                 $value = $value->$part ?? null;
             } elseif (is_array($value)) {
-                $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
-                    ? (int)$part : $part;
-                if (is_int($index) && $index < 0 && array_is_list($value)) {
-                    $index += count($value);
-                }
-                $value = $value[$index] ?? null;
-                if ($index === 'pos' && is_int($value)) {
-                    $value = $this->context->position($value);
-                }
+                $value = $this->fieldArrayPart($value, $part);
             } else {
                 return null;
             }
         }
 
         return $value;
+    }
+
+    private function loadField(stdClass $record, string $part, bool $nested): void
+    {
+        $this->blockScalar($record, $part);
+        switch ($part) {
+            case 'quote_marks':
+                $this->loadQuoteMarks($record, $part, $nested);
+
+                return;
+            case 'lazy':
+                $this->loadLazy($record, $part, $nested);
+
+                return;
+            case 'node':
+                $this->loadNode($record, $part, $nested);
+
+                return;
+            case 'ancestors':
+            case 'ancestor_ids':
+                $this->loadAncestors($record, $part, $nested);
+
+                return;
+            case 'text':
+                $this->loadText($record, $part, $nested);
+
+                return;
+            case 'layout':
+            case 'raw_ref':
+            case 'key_text':
+                $this->loadLate($record, $part, $nested);
+
+                return;
+        }
+    }
+
+    private function loadQuoteMarks(stdClass $record, string $part, bool $nested): void
+    {
+        if (property_exists($record, 'quote_marks') && $record->quote_marks === null) {
+            $record->quote_marks = DataModel::quoteMarks($record->text);
+        }
+    }
+
+    private function loadLazy(stdClass $record, string $part, bool $nested): void
+    {
+        if (property_exists($record, 'lazy') && $record->lazy === null) {
+            $record->lazy = DataModel::lazy($this->context, $record);
+        }
+    }
+
+    private function loadNode(stdClass $record, string $part, bool $nested): void
+    {
+        if (isset($record->nodeSource) && $record->node === null) {
+            $record->node = $this->compactNode($record->nodeSource);
+        }
+    }
+
+    private function loadAncestors(stdClass $record, string $part, bool $nested): void
+    {
+        if (isset($record->$part)) {
+            return;
+        }
+        if (property_exists($record, 'ancestor_path') && !isset($record->ancestors)) {
+            $record->ancestors = DataModel::ancestors($this->context, $record->ancestor_path);
+        }
+        $this->populateAncestors($record);
+    }
+
+    private function loadText(stdClass $record, string $part, bool $nested): void
+    {
+        if (property_exists($record, 'text') && $record->text === null && (!$nested || isset($record->start, $record->end))) {
+            $record->text = substr($this->context->source, $record->start, $record->end - $record->start);
+        }
+    }
+
+    private function loadLate(stdClass $record, string $part, bool $nested): void
+    {
+        $this->lateField($record, $part);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $value
+     */
+    private function fieldArrayPart(array $value, string $part): mixed
+    {
+        $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
+            ? (int)$part : $part;
+        if (is_int($index) && $index < 0 && array_is_list($value)) {
+            $index += count($value);
+        }
+        $found = $value[$index] ?? null;
+
+        return $index === 'pos' && is_int($found) ? $this->context->position($found) : $found;
     }
 
     private function blockScalar(stdClass $record, string $field): void
@@ -2211,12 +2461,17 @@ final class DataRules
 
                 return;
             case 'prev_type':
-                $index = $record->index ?? 0;
-                $path = $record->path;
-                $previous = $index > 0 && preg_match('~/[0-9]+$~', $path)
-                    ? preg_replace('~/[0-9]+$~', '/' . ($index - 1), $path) : null;
-                $record->prev_type = $previous === null ? null : ($this->context->nodeTypes[$previous] ?? null);
+                $this->loadPreviousType($record);
         }
+    }
+
+    private function loadPreviousType(stdClass $record): void
+    {
+        $index = $record->index ?? 0;
+        $path = $record->path;
+        $previous = $index > 0 && preg_match('~/[0-9]+$~', $path)
+            ? preg_replace('~/[0-9]+$~', '/' . ($index - 1), $path) : null;
+        $record->prev_type = $previous === null ? null : ($this->context->nodeTypes[$previous] ?? null);
     }
 
     private function populateAncestors(stdClass $record): void
@@ -2346,7 +2601,33 @@ final class DataRules
         }
         $op = array_key_first($expr);
         $arg = $expr[$op];
+        $method = is_string($op) ? (self::COMPILE_METHODS[$op] ?? null) : null;
+        if ($method !== null) {
+            $compiled = $this->{$method}($op, $arg, $expr, $let);
+            if ($compiled !== null) {
+                return $compiled;
+            }
+        }
+
+        return $this->compileMore($op, $arg, $expr, $let);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileField(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'f' && is_string($arg)) {
+            if ($arg === 'text') {
+                return function (stdClass $record): mixed {
+                    if (property_exists($record, 'text') && $record->text === null) {
+                        $record->text = substr($this->context->source, $record->start, $record->end - $record->start);
+                    }
+
+                    return $record->text ?? null;
+                };
+            }
             $lazyFields = [
                 'ancestors', 'ancestor_ids', 'text', 'node', 'layout', 'raw_ref', 'key_text',
                 'column', 'mark_column', 'opener_column', 'opener_text', 'after_quote_mark', 'prev_type',
@@ -2380,9 +2661,29 @@ final class DataRules
 
             return fn (stdClass $record): mixed => $this->field($arg, $record);
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileHas(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'has' && is_string($arg)) {
             return fn (stdClass $record): bool => $this->field($arg, $record) !== null;
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileLogical(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if (($op === 'all' || $op === 'any') && is_array($arg)) {
             $items = array_map(fn (mixed $item): Closure => $this->compile($item, $let), array_values($arg));
             $all = $op === 'all';
@@ -2397,11 +2698,31 @@ final class DataRules
                 return $all;
             };
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileNot(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'not' && $arg !== null) {
             $inner = $this->compile($arg, $let);
 
             return static fn (stdClass $record): bool => !self::truthy($inner($record));
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileComparison(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if (
             in_array($op, ['eq', 'ne', 'in', 'matches', 'starts', 'contains'], true)
             && is_array($arg) && array_key_exists(1, $arg)
@@ -2456,7 +2777,7 @@ final class DataRules
             return fn (stdClass $record): bool => $this->matches($left($record), $right($record), $flags, $textExpr, $record);
         }
 
-        return $this->compileMore($op, $arg, $expr, $let);
+        return null;
     }
 
     /**
@@ -2470,6 +2791,23 @@ final class DataRules
      * @return \Closure(\stdClass): mixed
      */
     private function compileMore(string|int $op, mixed $arg, array $expr, array $let): Closure
+    {
+        $method = is_string($op) ? (self::COMPILE_MORE_METHODS[$op] ?? null) : null;
+        if ($method !== null) {
+            $compiled = $this->{$method}($op, $arg, $expr, $let);
+            if ($compiled !== null) {
+                return $compiled;
+            }
+        }
+
+        return fn (stdClass $record): mixed => $this->value($expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileVariable(string $op, mixed $arg, array $expr, array $let): ?Closure
     {
         if ($op === 'v' && is_string($arg)) {
             $inner = null;
@@ -2488,11 +2826,31 @@ final class DataRules
                 return $this->letValues[$arg] = $value;
             };
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileMatch(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'match' && is_string($arg)) {
             $side = ($expr['at'] ?? null) === 'end' ? 1 : 0;
 
             return fn (stdClass $record): mixed => $this->groups[$arg][$side] ?? null;
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileSlice(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'slice' && is_array($arg) && array_key_exists(1, $arg)) {
             $text = $this->compile($arg[0], $let);
             $from = $this->compile($arg[1], $let);
@@ -2507,12 +2865,32 @@ final class DataRules
                 return is_string($value) ? self::slice($value, self::integer($start), $end) : '';
             };
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileLookup(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'lookup' && is_array($arg)) {
             $site = self::lookupSite($arg, $let);
             $value = isset($arg['value']) ? $this->compile($arg['value'], $let) : null;
 
             return fn (stdClass $record): mixed => $this->lookup($arg, $record, $site, $value);
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileIf(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'if' && is_array($arg) && array_key_exists(2, $arg)) {
             $test = $this->compile($arg[0], $let);
             $then = $this->compile($arg[1], $let);
@@ -2520,6 +2898,16 @@ final class DataRules
 
             return static fn (stdClass $record): mixed => self::truthy($test($record)) ? $then($record) : $else($record);
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileListPredicate(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if (($op === 'some' || $op === 'count') && is_array($arg) && is_string($arg['in'] ?? null)) {
             $in = $arg['in'];
             $from = is_int($arg['from'] ?? null) ? $arg['from'] : 0;
@@ -2546,6 +2934,16 @@ final class DataRules
                 return $some ? false : $found;
             };
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileArithmetic(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if (
             in_array($op, ['lt', 'le', 'gt', 'ge', 'sub', 'add'], true)
             && is_array($arg) && array_key_exists(1, $arg)
@@ -2583,6 +2981,16 @@ final class DataRules
                 };
             };
         }
+
+        return null;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array<mixed> $let
+     */
+    private function compileLength(string $op, mixed $arg, array $expr, array $let): ?Closure
+    {
         if ($op === 'len' && $arg !== null) {
             $inner = $this->compile($arg, $let);
 
@@ -2593,11 +3001,8 @@ final class DataRules
             };
         }
 
-        return fn (stdClass $record): mixed => $this->value($expr, $record);
+        return null;
     }
-
-    // The JSON expression grammar intentionally has one branch per supported operator.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     private function value(mixed $expr, stdClass $record): mixed
     {
@@ -2605,10 +3010,55 @@ final class DataRules
             return $expr;
         }
         $op = array_key_first($expr);
-        if ($op === 'f' && is_string($expr['f'] ?? null)) {
+
+        return match ($op) {
+            'f' => $this->valueField($expr, $record),
+            'v' => $this->valueVariable($expr, $record),
+            'match' => $this->valueMatch($expr, $record),
+            'has' => $this->valueHas($expr, $record),
+            'all' => $this->valueAll($expr, $record),
+            'any' => $this->valueAny($expr, $record),
+            'not' => $this->valueNot($expr, $record),
+            'if' => $this->valueIf($expr, $record),
+            'some' => $this->valueSome($expr, $record),
+            'count' => $this->valueCount($expr, $record),
+            default => $this->valueOther($op, $expr, $record),
+        };
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueOther(string|int|null $op, array $expr, stdClass $record): mixed
+    {
+        return match ($op) {
+            'lookup' => $this->valueLookup($expr, $record),
+            'index_of' => $this->valueIndexOf($expr, $record),
+            'json_escape' => $this->valueJsonEscape($expr, $record),
+            default => $this->valueFallback($op, $expr, $record),
+        };
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueField(array $expr, stdClass $record): mixed
+    {
+        $op = 'f';
+        if (is_string($expr['f'] ?? null)) {
             return $this->field($expr['f'], $record);
         }
-        if ($op === 'v' && is_string($expr['v'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueVariable(array $expr, stdClass $record): mixed
+    {
+        $op = 'v';
+        if (is_string($expr['v'] ?? null)) {
             $name = $expr['v'];
             if (array_key_exists($name, $this->letValues)) {
                 return $this->letValues[$name];
@@ -2619,16 +3069,56 @@ final class DataRules
 
             return $this->letValues[$name] = $value;
         }
-        if ($op === 'match' && is_string($expr['match'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueMatch(array $expr, stdClass $record): mixed
+    {
+        $op = 'match';
+        if (is_string($expr['match'] ?? null)) {
             return $this->groups[$expr['match']][($expr['at'] ?? null) === 'end' ? 1 : 0] ?? null;
         }
-        if ($op === 'has' && is_string($expr['has'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueHas(array $expr, stdClass $record): mixed
+    {
+        $op = 'has';
+        if (is_string($expr['has'] ?? null)) {
             return $this->field($expr['has'], $record) !== null;
         }
-        if ($op === 'lookup' && is_array($expr['lookup'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueLookup(array $expr, stdClass $record): mixed
+    {
+        $op = 'lookup';
+        if (is_array($expr['lookup'] ?? null)) {
             return $this->lookup($expr['lookup'], $record);
         }
-        if ($op === 'index_of' && is_array($expr['index_of'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueIndexOf(array $expr, stdClass $record): mixed
+    {
+        $op = 'index_of';
+        if (is_array($expr['index_of'] ?? null)) {
             $parts = $expr['index_of'];
             $haystack = $this->value($parts[0] ?? null, $record);
             $needle = $this->value($parts[1] ?? null, $record);
@@ -2645,7 +3135,17 @@ final class DataRules
 
             return $at === false ? -1 : $at;
         }
-        if ($op === 'json_escape' && isset($expr['json_escape'])) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueJsonEscape(array $expr, stdClass $record): mixed
+    {
+        $op = 'json_escape';
+        if (isset($expr['json_escape'])) {
             // C2-B-218: source text reads with U+FFFD for malformed UTF-8.
             $encoded = json_encode(
                 Utf8::repair(self::string($this->value($expr['json_escape'], $record))),
@@ -2654,7 +3154,17 @@ final class DataRules
 
             return substr($encoded, 1, -1);
         }
-        if ($op === 'all' && is_array($expr['all'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueAll(array $expr, stdClass $record): mixed
+    {
+        $op = 'all';
+        if (is_array($expr['all'] ?? null)) {
             foreach ($expr['all'] as $item) {
                 if (!self::truthy($this->value($item, $record))) {
                     return false;
@@ -2663,7 +3173,17 @@ final class DataRules
 
             return true;
         }
-        if ($op === 'any' && is_array($expr['any'] ?? null)) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueAny(array $expr, stdClass $record): mixed
+    {
+        $op = 'any';
+        if (is_array($expr['any'] ?? null)) {
             foreach ($expr['any'] as $item) {
                 if (self::truthy($this->value($item, $record))) {
                     return true;
@@ -2672,13 +3192,43 @@ final class DataRules
 
             return false;
         }
-        if ($op === 'not' && isset($expr['not'])) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueNot(array $expr, stdClass $record): mixed
+    {
+        $op = 'not';
+        if (isset($expr['not'])) {
             return !self::truthy($this->value($expr['not'], $record));
         }
-        if ($op === 'if' && is_array($expr['if'] ?? null) && array_key_exists(2, $expr['if'])) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueIf(array $expr, stdClass $record): mixed
+    {
+        $op = 'if';
+        if (is_array($expr['if'] ?? null) && array_key_exists(2, $expr['if'])) {
             return $this->value($expr['if'][self::truthy($this->value($expr['if'][0], $record)) ? 1 : 2], $record);
         }
-        if ($op === 'some' && is_array($expr['some'] ?? null) && isset($expr['some']['in'])) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueSome(array $expr, stdClass $record): mixed
+    {
+        $op = 'some';
+        if (is_array($expr['some'] ?? null) && isset($expr['some']['in'])) {
             $list = $this->listOf($expr['some']['in'], $record);
             if (!is_array($list)) {
                 return false;
@@ -2694,7 +3244,17 @@ final class DataRules
 
             return false;
         }
-        if ($op === 'count' && is_array($expr['count'] ?? null) && isset($expr['count']['in'])) {
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueCount(array $expr, stdClass $record): mixed
+    {
+        $op = 'count';
+        if (is_array($expr['count'] ?? null) && isset($expr['count']['in'])) {
             $list = $this->listOf($expr['count']['in'], $record);
             if (!is_array($list)) {
                 return 0;
@@ -2711,39 +3271,24 @@ final class DataRules
 
             return $found;
         }
+
+        return $this->valueFallback($op, $expr, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function valueFallback(string|int|null $op, array $expr, stdClass $record): mixed
+    {
         if (
-            is_string($op) && isset(self::BINARY_OPS[$op])
+            is_string($op) && isset(self::BINARY_METHODS[$op])
             && is_array($expr[$op]) && array_key_exists(1, $expr[$op])
         ) {
             $parts = $expr[$op];
             $a = $this->value($parts[0], $record);
             $b = $this->value($parts[1], $record);
 
-            return match ($op) {
-                'eq' => $a === $b, 'ne' => $a !== $b, 'lt' => $a !== null && $b !== null && $a < $b,
-                'le' => $a !== null && $b !== null && $a <= $b,
-                'gt' => $a !== null && $b !== null && $a > $b,
-                'ge' => $a !== null && $b !== null && $a >= $b,
-                'add' => ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) ? NAN : array_reduce(
-                    $parts,
-                    fn (int|float $sum, mixed $part): int|float => $sum + self::integer($this->value($part, $record)),
-                    0,
-                ),
-                'sub' => self::integer($a) - self::integer($b),
-                'in' => in_array($a, self::set($b), true),
-                'contains' => is_array($a) ? in_array($b, $a, true)
-                    : (is_string($a) && is_string($b) && str_contains($a, $b)),
-                'starts' => is_string($a) && is_string($b) && str_starts_with($a, $b),
-                'matches' => $this->matches($a, $b, is_string($parts[2] ?? null) ? $parts[2] : '', $parts[0], $record),
-                'concat' => implode('', array_map(
-                    static fn (mixed $v): string => self::string($v),
-                    array_map(fn (mixed $x): mixed => $this->value($x, $record), $parts),
-                )),
-                'slice' => is_string($a) ? self::slice($a, self::integer($b), isset($parts[2])
-                    ? self::integer($this->value($parts[2], $record)) : null) : '',
-                'extend_left' => $this->scan(self::integer($a), self::string($b), -1, $record),
-                'skip_right' => $this->scan(self::integer($a), self::string($b), 1, $record),
-            };
+            return $this->binaryValue($op, $a, $b, $parts, $record);
         }
         if (isset($expr['len'])) {
             $value = $this->value($expr['len'], $record);
@@ -2769,6 +3314,178 @@ final class DataRules
     }
 
     /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryValue(string $op, mixed $a, mixed $b, array $parts, stdClass $record): mixed
+    {
+        return match ($op) {
+            'eq' => $this->binaryEq($a, $b, $parts, $record),
+            'ne' => $this->binaryNe($a, $b, $parts, $record),
+            'lt' => $this->binaryLt($a, $b, $parts, $record),
+            'le' => $this->binaryLe($a, $b, $parts, $record),
+            'gt' => $this->binaryGt($a, $b, $parts, $record),
+            'ge' => $this->binaryGe($a, $b, $parts, $record),
+            'add' => $this->binaryAdd($a, $b, $parts, $record),
+            'sub' => $this->binarySub($a, $b, $parts, $record),
+            'in' => $this->binaryIn($a, $b, $parts, $record),
+            'contains' => $this->binaryContains($a, $b, $parts, $record),
+            'starts' => $this->binaryStarts($a, $b, $parts, $record),
+            'matches' => $this->binaryMatches($a, $b, $parts, $record),
+            default => $this->binaryValueMore($op, $a, $b, $parts, $record),
+        };
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryValueMore(string $op, mixed $a, mixed $b, array $parts, stdClass $record): mixed
+    {
+        return match ($op) {
+            'concat' => $this->binaryConcat($a, $b, $parts, $record),
+            'slice' => $this->binarySlice($a, $b, $parts, $record),
+            'extend_left' => $this->binaryExtendLeft($a, $b, $parts, $record),
+            'skip_right' => $this->binarySkipRight($a, $b, $parts, $record),
+            default => null,
+        };
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryEq(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a === $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryNe(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a !== $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryLt(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a !== null && $b !== null && $a < $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryLe(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a !== null && $b !== null && $a <= $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryGt(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a !== null && $b !== null && $a > $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryGe(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $a !== null && $b !== null && $a >= $b;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryAdd(mixed $a, mixed $b, array $parts, stdClass $record): float|int
+    {
+        return ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) ? NAN : array_reduce(
+            $parts,
+            fn (int|float $sum, mixed $part): int|float => $sum + self::integer($this->value($part, $record)),
+            0,
+        );
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binarySub(mixed $a, mixed $b, array $parts, stdClass $record): int
+    {
+        return self::integer($a) - self::integer($b);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryIn(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return in_array($a, self::set($b), true);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryContains(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return is_array($a) ? in_array($b, $a, true) : (is_string($a) && is_string($b) && str_contains($a, $b));
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryStarts(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return is_string($a) && is_string($b) && str_starts_with($a, $b);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryMatches(mixed $a, mixed $b, array $parts, stdClass $record): bool
+    {
+        return $this->matches($a, $b, is_string($parts[2] ?? null) ? $parts[2] : '', $parts[0], $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryConcat(mixed $a, mixed $b, array $parts, stdClass $record): string
+    {
+        return implode('', array_map(
+            static fn (mixed $v): string => self::string($v),
+            array_map(fn (mixed $x): mixed => $this->value($x, $record), $parts),
+        ));
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binarySlice(mixed $a, mixed $b, array $parts, stdClass $record): string
+    {
+        return is_string($a) ? self::slice($a, self::integer($b), isset($parts[2])
+            ? self::integer($this->value($parts[2], $record)) : null) : '';
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binaryExtendLeft(mixed $a, mixed $b, array $parts, stdClass $record): int
+    {
+        return $this->scan(self::integer($a), self::string($b), -1, $record);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $parts
+     */
+    private function binarySkipRight(mixed $a, mixed $b, array $parts, stdClass $record): int
+    {
+        return $this->scan(self::integer($a), self::string($b), 1, $record);
+    }
+
+    /**
      * The list of `some`, `count` and `find`: a field path, or a value (C2-W-150).
      */
     private function listOf(mixed $in, stdClass $record): mixed
@@ -2785,77 +3502,134 @@ final class DataRules
      */
     private function valueMore(string|int|null $op, array $expr, stdClass $record): mixed
     {
+        if (!is_string($op)) {
+            return self::NONE;
+        }
         $arg = $expr[$op] ?? null;
-        switch ($op) {
-            case 'lower':
-                return mb_strtolower(self::string($this->value($arg, $record)), 'UTF-8');
-            case 'nfc':
-                return self::nfc(self::string($this->value($arg, $record)));
-            case 'fold':
-                // C2-W-150: NFC, Unicode full case folding, NFC again.
-                return self::nfc(mb_convert_case(self::nfc(self::string($this->value($arg, $record))), MB_CASE_FOLD, 'UTF-8'));
-            case 'fold_space':
-                return Resolver::fold(self::string($this->value($arg, $record)));
-            case 'plain_list':
-            case 'quoted_list':
-                $items = $this->value($arg, $record);
 
-                return is_array($items) ? self::listPhrase(array_map(self::display(...), $items), $op === 'quoted_list') : '';
-            case 'percent_decode':
-                return self::percentDecode(self::string($this->value($arg, $record)));
-            case 'join':
-                $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
-                $glue = is_array($arg) ? self::string($this->value($arg[1] ?? null, $record)) : '';
+        return match ($op) {
+            'lower' => $this->moreLower($arg, $record, $op),
+            'nfc' => $this->moreNfc($arg, $record, $op),
+            'fold' => $this->moreFold($arg, $record, $op),
+            'fold_space' => $this->moreFoldSpace($arg, $record, $op),
+            'plain_list', 'quoted_list' => $this->moreList($arg, $record, $op),
+            'percent_decode' => $this->morePercentDecode($arg, $record, $op),
+            'join' => $this->moreJoin($arg, $record, $op),
+            'nth' => $this->moreNth($arg, $record, $op),
+            default => $this->valueMoreOther($op, $arg, $record),
+        };
+    }
 
-                return is_array($list) ? implode($glue, array_map(self::display(...), $list)) : '';
-            case 'nth':
-                $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
-                $index = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
-                if (!is_array($list)) {
-                    return null;
-                }
-                if ($index < 0 && array_is_list($list)) {
-                    $index += count($list);
-                }
+    private function valueMoreOther(string $op, mixed $arg, stdClass $record): mixed
+    {
+        return match ($op) {
+            'column' => $this->moreColumn($arg, $record, $op),
+            'find' => $this->moreFind($arg, $record, $op),
+            'run' => $this->moreRun($arg, $record, $op),
+            'attribute_line' => $this->moreAttributeLine($arg, $record, $op),
+            default => self::NONE,
+        };
+    }
 
-                return $list[$index] ?? null;
-            case 'column':
-                $offset = is_array($arg) ? self::integer($this->value($arg[0] ?? null, $record)) : 0;
-                $quotes = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
+    private function moreLower(mixed $arg, stdClass $record, string $op): mixed
+    {
+        return mb_strtolower(self::string($this->value($arg, $record)), 'UTF-8');
+    }
 
-                return $this->context->layout->columnOf($offset, $quotes);
-            case 'find':
-                if (!is_array($arg) || !isset($arg['in'])) {
-                    return null;
-                }
-                $list = $this->listOf($arg['in'], $record);
-                if (!is_array($list)) {
-                    return null;
-                }
-                foreach ($list as $item) {
-                    $copy = clone $record;
-                    $copy->item = $item;
-                    if ($this->value($arg['where'] ?? null, $copy)) {
-                        $field = $arg['field'] ?? null;
+    private function moreNfc(mixed $arg, stdClass $record, string $op): mixed
+    {
+        return self::nfc(self::string($this->value($arg, $record)));
+    }
 
-                        return is_string($field) ? $this->field($field, (object)$item) : $item;
-                    }
-                }
+    private function moreFold(mixed $arg, stdClass $record, string $op): mixed
+    {
+        // C2-W-150: NFC, Unicode full case folding, NFC again.
+        return self::nfc(mb_convert_case(self::nfc(self::string($this->value($arg, $record))), MB_CASE_FOLD, 'UTF-8'));
+    }
 
-                return null;
-            case 'run':
-                return match ($arg) {
-                    'extensions' => $this->context->options['extensions'] ?? [],
-                    'id_extensions' => $this->idExtensions($this->context->options['extensions'] ?? []),
-                    default => null,
-                };
-            case 'attribute_line':
-                $text = self::string($this->value($arg, $record));
+    private function moreFoldSpace(mixed $arg, stdClass $record, string $op): mixed
+    {
+        return Resolver::fold(self::string($this->value($arg, $record)));
+    }
 
-                return LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
+    private function moreList(mixed $arg, stdClass $record, string $op): mixed
+    {
+        $items = $this->value($arg, $record);
+
+        return is_array($items) ? self::listPhrase(array_map(self::display(...), $items), $op === 'quoted_list') : '';
+    }
+
+    private function morePercentDecode(mixed $arg, stdClass $record, string $op): mixed
+    {
+        return self::percentDecode(self::string($this->value($arg, $record)));
+    }
+
+    private function moreJoin(mixed $arg, stdClass $record, string $op): mixed
+    {
+        $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
+        $glue = is_array($arg) ? self::string($this->value($arg[1] ?? null, $record)) : '';
+
+        return is_array($list) ? implode($glue, array_map(self::display(...), $list)) : '';
+    }
+
+    private function moreNth(mixed $arg, stdClass $record, string $op): mixed
+    {
+        $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
+        $index = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
+        if (!is_array($list)) {
+            return null;
+        }
+        if ($index < 0 && array_is_list($list)) {
+            $index += count($list);
         }
 
-        return self::NONE;
+        return $list[$index] ?? null;
+    }
+
+    private function moreColumn(mixed $arg, stdClass $record, string $op): mixed
+    {
+        $offset = is_array($arg) ? self::integer($this->value($arg[0] ?? null, $record)) : 0;
+        $quotes = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
+
+        return $this->context->layout->columnOf($offset, $quotes);
+    }
+
+    private function moreFind(mixed $arg, stdClass $record, string $op): mixed
+    {
+        if (!is_array($arg) || !isset($arg['in'])) {
+            return null;
+        }
+        $list = $this->listOf($arg['in'], $record);
+        if (!is_array($list)) {
+            return null;
+        }
+        foreach ($list as $item) {
+            $copy = clone $record;
+            $copy->item = $item;
+            if ($this->value($arg['where'] ?? null, $copy)) {
+                $field = $arg['field'] ?? null;
+
+                return is_string($field) ? $this->field($field, (object)$item) : $item;
+            }
+        }
+
+        return null;
+    }
+
+    private function moreRun(mixed $arg, stdClass $record, string $op): mixed
+    {
+        return match ($arg) {
+            'extensions' => $this->context->options['extensions'] ?? [],
+            'id_extensions' => $this->idExtensions($this->context->options['extensions'] ?? []),
+            default => null,
+        };
+    }
+
+    private function moreAttributeLine(mixed $arg, stdClass $record, string $op): mixed
+    {
+        $text = self::string($this->value($arg, $record));
+
+        return LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
     }
 
     /**
@@ -2954,25 +3728,58 @@ final class DataRules
         $key = serialize($value);
         $guard = $shape['guard'];
         if ($guard !== null && $key !== $guard['miss']) {
-            // A key `if: [test, k, miss]` whose `k` reads only the candidate: the index on `k` is shared, the test
-            // reads the record being tested too, so it filters the candidates of this record.
-            $guardSite = $site . '#guard';
-            $this->lookupIndexes[$guardSite] ??= $this->lookupIndex($over, $expr, $record, $guard['key']);
-            $list = [];
-            foreach ($this->lookupIndexes[$guardSite][$key] ?? [] as $candidate) {
-                if (self::truthy($this->withItem($guard['test'], $record, $candidate))) {
-                    $list[] = $candidate;
-                }
-            }
-
-            return $this->pick($expr, $record, $field, $list, null);
+            return $this->guardedLookup($expr, $record, $field, $over, $site, $key, $guard);
         }
         if ($shape['dependent']) {
-            // The key reads the record being tested (C2-W-141), so its index holds for this record only.
-            $keyOf = $this->compiledKeys[$site] ??= $this->compile($expr['key'], $this->vars);
-
-            return $this->pick($expr, $record, $field, $this->lookupIndex($over, $expr, $record, $keyOf)[$key] ?? [], null);
+            return $this->dependentLookup($expr, $record, $field, $over, $site, $key);
         }
+
+        return $this->indexedLookup($expr, $record, $field, $over, $site, $key);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     * @phpstan-param array{test: \Closure, key: \Closure, miss: string} $guard
+     */
+    private function guardedLookup(
+        array $expr,
+        stdClass $record,
+        string $field,
+        string $over,
+        string $site,
+        string $key,
+        array $guard,
+    ): mixed {
+        // A key `if: [test, k, miss]` whose `k` reads only the candidate: the index on `k` is shared, the test
+        // reads the record being tested too, so it filters the candidates of this record.
+        $guardSite = $site . '#guard';
+        $this->lookupIndexes[$guardSite] ??= $this->lookupIndex($over, $expr, $record, $guard['key']);
+        $list = [];
+        foreach ($this->lookupIndexes[$guardSite][$key] ?? [] as $candidate) {
+            if (self::truthy($this->withItem($guard['test'], $record, $candidate))) {
+                $list[] = $candidate;
+            }
+        }
+
+        return $this->pick($expr, $record, $field, $list, null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function dependentLookup(array $expr, stdClass $record, string $field, string $over, string $site, string $key): mixed
+    {
+        // The key reads the record being tested (C2-W-141), so its index holds for this record only.
+        $keyOf = $this->compiledKeys[$site] ??= $this->compile($expr['key'], $this->vars);
+
+        return $this->pick($expr, $record, $field, $this->lookupIndex($over, $expr, $record, $keyOf)[$key] ?? [], null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $expr
+     */
+    private function indexedLookup(array $expr, stdClass $record, string $field, string $over, string $site, string $key): mixed
+    {
         if (!isset($this->lookupIndexes[$site])) {
             $simpleKey = is_array($expr['key'] ?? null) && count($expr['key']) === 1
                 && is_string($expr['key']['f'] ?? null) && str_starts_with($expr['key']['f'], 'item.')
@@ -3052,49 +3859,57 @@ final class DataRules
         }
         $from = isset($expr['from']) ? self::integer($this->value($expr['from'], $record)) : ($record->start ?? 0);
         $before = ($expr['before'] ?? false) === true;
-        if ($before || ($expr['after'] ?? false) === true) {
-            $starts = $startsAt === null
-                ? self::startsInOrder($list)
-                : ($this->lookupStarts[$startsAt[0]][$startsAt[1]] ??= self::startsInOrder($list));
-            if ($starts !== false) {
-                // The first record at or past `from` (before) or past it (after).
-                $low = 0;
-                $high = count($starts);
-                while ($low < $high) {
-                    $mid = ($low + $high) >> 1;
-                    if ($before ? $starts[$mid] < $from : $starts[$mid] <= $from) {
-                        $low = $mid + 1;
-                    } else {
-                        $high = $mid;
-                    }
-                }
-                $chosen = $list[$before ? $low - 1 : $low] ?? null;
-            } elseif ($before) {
-                $chosen = null;
-                foreach ($list as $candidate) {
-                    if ($candidate->start >= $from) {
-                        break;
-                    }
-                    $chosen = $candidate;
-                }
-            } else {
-                $chosen = null;
-                foreach ($list as $candidate) {
-                    if ($candidate->start > $from) {
-                        $chosen = $candidate;
-
-                        break;
-                    }
-                }
-            }
-        } else {
-            $chosen = $list[0];
-        }
+        $chosen = $before || ($expr['after'] ?? false) === true
+            ? $this->pickCandidate($list, $startsAt, $from, $before) : $list[0];
         if ($chosen === null) {
             return NAN;
         }
 
         return $this->lookupField($field, $chosen);
+    }
+
+    /**
+     * @phpstan-param list<\stdClass> $list
+     * @phpstan-param array{string, string}|null $startsAt
+     */
+    private function pickCandidate(array $list, ?array $startsAt, int $from, bool $before): ?stdClass
+    {
+            $starts = $startsAt === null
+                ? self::startsInOrder($list)
+                : ($this->lookupStarts[$startsAt[0]][$startsAt[1]] ??= self::startsInOrder($list));
+        if ($starts !== false) {
+            // The first record at or past `from` (before) or past it (after).
+            $low = 0;
+            $high = count($starts);
+            while ($low < $high) {
+                $mid = ($low + $high) >> 1;
+                if ($before ? $starts[$mid] < $from : $starts[$mid] <= $from) {
+                    $low = $mid + 1;
+                } else {
+                    $high = $mid;
+                }
+            }
+            $chosen = $list[$before ? $low - 1 : $low] ?? null;
+        } elseif ($before) {
+            $chosen = null;
+            foreach ($list as $candidate) {
+                if ($candidate->start >= $from) {
+                    break;
+                }
+                $chosen = $candidate;
+            }
+        } else {
+            $chosen = null;
+            foreach ($list as $candidate) {
+                if ($candidate->start > $from) {
+                    $chosen = $candidate;
+
+                    break;
+                }
+            }
+        }
+
+        return $chosen;
     }
 
     /**

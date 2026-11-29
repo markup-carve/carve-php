@@ -12,6 +12,12 @@ use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
 use Throwable;
 
+/**
+ * @phpstan-type Holder array{string, string, \MarkupCarve\Carve\Lint\WalkedNode}
+ * @phpstan-type RowSpan array{int, int, string}
+ * @phpstan-type HolderKind array{type: string, inline: bool}
+ * @phpstan-type Pathless array{array<int, mixed>, array<int, mixed>}
+ */
 final class DataModel
 {
     /**
@@ -96,6 +102,50 @@ final class DataModel
     ];
 
     /**
+     * @var array<string, string>
+     */
+    private const SHAPE_METHODS = [
+        ':' => 'colonShape',
+        '{' => 'braceShape',
+        '#' => 'headingShape',
+        '=' => 'headingShape',
+        '>' => 'quoteShape',
+        '%' => 'commentShape',
+        '^' => 'captionShape',
+        '|' => 'rowShape',
+        '`' => 'codeShape',
+        '[' => 'bracketShape',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const PLAIN_METHODS = [
+        'text' => 'plainValue',
+        'code' => 'plainValue',
+        'literal_inline' => 'plainValue',
+        'math' => 'plainValue',
+        'soft_break' => 'plainBreak',
+        'hard_break' => 'plainBreak',
+        'non_breaking_space' => 'plainNbsp',
+        'image' => 'plainAlt',
+        'mention' => 'plainMention',
+        'tag' => 'plainTag',
+        'smart_punctuation' => 'plainPunctuation',
+        'autolink' => 'plainAutolink',
+        'caption_number' => 'plainNumber',
+        'abbreviation' => 'plainKey',
+        'symbol' => 'plainEmpty',
+        'ruby' => 'ruby',
+        'footnote_ref' => 'plainEmpty',
+        'inline_footnote' => 'plainEmpty',
+        'xref' => 'plainEmpty',
+        'raw_inline' => 'plainEmpty',
+        'comment' => 'plainEmpty',
+        'citation_group' => 'plainEmpty',
+    ];
+
+    /**
      * @var array<string, true>
      */
     public const INLINE_PARENTS = [
@@ -137,7 +187,7 @@ final class DataModel
     public array $ids = [];
 
     /**
-     * @var array<string, int> The child index of each block the walk passes on, by path, in walk order.
+     * @var array<string, \MarkupCarve\Carve\Lint\WalkedNode> Blocks the walk passes on, by path, in walk order.
      */
     private array $blockWalked = [];
 
@@ -301,207 +351,56 @@ final class DataModel
     }
 
     // This assembles the line, block, and inline projections in a single source walk.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     private function build(): void
     {
+        [$rows, $pipeTables, $fragments, $seenIds] = $this->buildWalk();
         $c = $this->context;
-        $runs = [];
-        $openRuns = [];
-        $pendingRuns = [];
-        $seenIds = [];
-        $numberedPanels = [];
-        $fragments = false;
-        $pipeTables = [];
-        $rows = [];
-        $holderOf = [];
-        // C2-B-120: the title of a block is inline content of one line; the walk visits it before the other slots.
-        $title = null;
-        // The lint visit registered every node in walk order; the index counts the earlier children of the same parent.
-        $childCounts = [];
-        foreach ($c->layout->nodes() as $path => $node) {
-            $path = (string)$path;
-            $parent = $c->layout->parent($path);
-            $item = $this->walked($path, $node, $parent, $path === '' ? 0 : ($childCounts[$parent] = ($childCounts[$parent] ?? -1) + 1));
-            $parentHolder = $this->holderByPath[$item->parent] ?? null;
-            $type = $item->type;
-            $titled = false;
-            if ($title !== null && str_starts_with($item->path, $title['path'] . '/')) {
-                $titled = strlen($item->parent) + 6 === strlen($title['path']);
-                if ($titled) {
-                    $parentHolder = $title['holder'];
-                }
-            } else {
-                $title = is_array($item->node['title'] ?? null)
-                    ? ['path' => $item->path . '/title', 'holder' => ['type' => $type, 'inline' => true]] : null;
-            }
-            if ($type === 'table_row') {
-                if ($item->startLine > 0) {
-                    $rows[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
-                } else {
-                    // A row a continuation joined has no `pos` (C2-A-158); its layout entry gives the span.
-                    $entry = $c->layoutEntries[$item->path] ?? null;
-                    if (is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)) {
-                        $rows[] = [
-                            $c->lineOf($entry['startByte']) - 1,
-                            $c->lineOf(max($entry['startByte'], $entry['endByte'] - 1)) - 1,
-                            $item->path,
-                        ];
-                    }
-                }
-            } elseif ($type === 'table' && $c->layout->sourceFormat($item->path) === 'pipe' && $item->startLine > 0) {
-                $pipeTables[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
-            }
-            // An authored id, then the id generated for a heading.
-            $attrs = $item->node['attrs'] ?? null;
-            $authored = is_array($attrs) ? ($attrs['id'] ?? null) : null;
-            $generated = $type === 'heading' ? ($item->node['generatedId'] ?? null) : null;
-            if (is_string($authored) || is_string($generated)) {
-                $xref = $type === 'heading' || self::numberedCaption($item->node) || isset($numberedPanels[$item->path]);
-                foreach ([$authored, $generated] as $id) {
-                    if (!is_string($id)) {
-                        continue;
-                    }
-                    if (isset($seenIds[$id])) {
-                        // One record per id; a later occurrence in the HTML still makes it rendered.
-                        $record = $this->ids[$seenIds[$id]];
-                        $record->rendered = $record->rendered || $type !== 'frontmatter';
-                        $record->xref = $record->xref || $xref;
-
-                        continue;
-                    }
-                    $seenIds[$id] = count($this->ids);
-                    $record = (object)[
-                        'type' => 'id',
-                        'id' => $id,
-                        'owner' => $type,
-                        'index' => count($this->ids),
-                        'start' => $item->start,
-                        // C2-A-218: a metadata key renders no element.
-                        'rendered' => $type !== 'frontmatter',
-                        'xref' => $xref,
-                    ];
-                    if ($type === 'heading') {
-                        $record->heading_text = self::plain($item->node['children'] ?? []);
-                    }
-                    $this->ids[] = $record;
-                }
-            }
-            if ($type === 'link' && str_starts_with(self::str($item->node['href'] ?? null), '#')) {
-                $fragments = true;
-            } elseif ($type === 'figure_group' && self::numberedCaption($item->node)) {
-                foreach (self::panelPaths($item->node, $item->path) as $panel) {
-                    $numberedPanels[$panel] = true;
-                }
-            }
-            if ($this->textRuns) {
-                $parentType = $c->nodeTypes[$item->parent] ?? 'document';
-                if ($titled || isset(self::INLINE_PARENTS[$parentType])) {
-                    $key = $item->parent;
-                    if ($type === 'text' || $type === 'soft_break') {
-                        $open = $openRuns[$key] ?? null;
-                        $pending = $pendingRuns[$key] ?? null;
-                        if ($item->startLine > 0) {
-                            if ($open !== null && $runs[$open]->next === $item->index) {
-                                $runs[$open]->end = $item->end;
-                                $runs[$open]->next = $item->index + 1;
-                            } else {
-                                $candidate = new TextRunRecord(
-                                    'text_run',
-                                    $key,
-                                    $parentType,
-                                    $parentHolder['type'] ?? $parentType,
-                                    $pending !== null && $pending->next === $item->index ? $pending->start : $item->start,
-                                    $item->end,
-                                    $item->index + 1,
-                                );
-                                if (
-                                    $this->textRunNeedles !== ''
-                                    && strcspn(
-                                        $c->source,
-                                        $this->textRunNeedles,
-                                        $candidate->start,
-                                        $candidate->end - $candidate->start,
-                                    )
-                                    === $candidate->end - $candidate->start
-                                ) {
-                                    $pendingRuns[$key] = $candidate;
-                                } else {
-                                    $runs[] = $candidate;
-                                    $openRuns[$key] = array_key_last($runs);
-                                    unset($pendingRuns[$key]);
-                                }
-                            }
-                        } elseif ($open !== null && $runs[$open]->next === $item->index) {
-                            $runs[$open]->next = $item->index + 1;
-                        } elseif ($pending !== null && $pending->next === $item->index) {
-                            $pending->next = $item->index + 1;
-                        }
-                    } else {
-                        unset($openRuns[$key], $pendingRuns[$key]);
-                    }
-                }
-            }
-            // The caption of an image paragraph is a block (C2-W-140).
-            if ($type === 'caption') {
-                $parentHolder = null;
-            }
-            if ($parentHolder !== null && $parentHolder['inline']) {
-                if (
-                    $item->startLine > 0 && $item->path !== ''
-                    && ($this->mightUseInline)($type, $item->node, $item->start, $item->end)
-                ) {
-                    $inline = new InlineRecord(
-                        $type,
-                        $item->path,
-                        $c->nodeTypes[$item->parent] ?? 'document',
-                        $parentHolder['type'],
-                        $item->start,
-                        $item->end,
-                        substr($c->source, $item->start, $item->end - $item->start),
-                    );
-                    if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
-                        // The rules that read `node` build it from `nodeSource` on first read (DataRules::field).
-                        $inline->nodeSource = $item->node;
-                    }
-                    ($this->onInline)($inline);
-                }
-            } elseif ($parentHolder === null) {
-                $this->blockWalked[$item->path] = $item->index;
-            }
-            if (!empty($item->node['children'])) {
-                if (isset(self::INLINE_HOLDERS[$type])) {
-                    // One shared array per holder type; there is one entry per path below a holder.
-                    $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];
-                    $this->holderByPath[$item->path] = $holderOf[$type];
-                } elseif ($parentHolder !== null) {
-                    $this->holderByPath[$item->path] = $parentHolder;
-                }
-            }
-        }
-        foreach ($runs as $run) {
-            if (($this->mightUseInline)('text_run', null, $run->start, $run->end)) {
-                $run->text = substr($c->source, $run->start, $run->end - $run->start);
-                ($this->onInline)($run);
-            }
-        }
-        unset($runs, $openRuns, $childCounts, $item, $node);
-        $this->holderByPath = [];
         // The line records reuse memory freed by the walk. Large allocator caches can otherwise force a new 2 MB page.
         HeapPages::release();
+        $holders = $this->lineHolders();
+        $this->buildLineRecords($holders);
+        $this->linkLineRecords($holders);
+        $this->markTableLines($rows, $pipeTables);
+        $needBounds = str_contains($c->source, ':::');
+        if (!$needBounds) {
+            foreach ($this->lines as $line) {
+                if ($line->path === '') {
+                    $needBounds = true;
+
+                    break;
+                }
+            }
+        }
+        $this->buildNodes($needBounds);
+        if ($needBounds) {
+            $this->markColonContainers();
+        }
+        if ($fragments) {
+            $this->renderedIds($seenIds);
+        }
+        // Only the line ownership above reads the spans; the rules keep the records they look up themselves.
+        $this->blocks = [];
+    }
+
+    /**
+     * @phpstan-return array<int, Holder|null>
+     */
+    private function lineHolders(): array
+    {
+        $c = $this->context;
         $count = count($c->lines);
         if ($count > 1 && $c->lines[$count - 1]->text === '' && str_ends_with($c->source, "\n")) {
             $count--;
         }
         $holders = array_fill(0, $count, null);
-        foreach ($this->blockWalked as $path => $index) {
+        foreach ($this->blockWalked as $path => $item) {
             $path = (string)$path;
             $nodeType = $c->nodeTypes[$path] ?? '';
             // A block comment is the leaf comment_block.
             if (!isset(self::LEAVES[$nodeType]) && $nodeType !== 'comment') {
                 continue;
             }
-            $item = $this->walkedAt($path, $index);
             $type = $item->type;
             if ($item->startLine === 0 || !isset(self::LEAVES[$type])) {
                 continue;
@@ -510,6 +409,17 @@ final class DataModel
                 $holders[$n - 1] = [$item->path, $type, $item];
             }
         }
+
+        return $holders;
+    }
+
+    /**
+     * @phpstan-param array<int, Holder|null> $holders
+     */
+    private function buildLineRecords(array $holders): void
+    {
+        $c = $this->context;
+        $count = count($holders);
         for ($i = 0; $i < $count; $i++) {
             $sourceLine = $c->lines[$i];
             $held = $holders[$i];
@@ -560,6 +470,13 @@ final class DataModel
             );
             $this->lines[] = $record;
         }
+    }
+
+    /**
+     * @phpstan-param array<int, Holder|null> $holders
+     */
+    private function linkLineRecords(array $holders): void
+    {
         foreach ($this->lines as $i => $record) {
             $record->prev = $this->lines[$i - 1] ?? null;
             $record->prev2 = $this->lines[$i - 2] ?? null;
@@ -573,6 +490,14 @@ final class DataModel
                 $record->leaf_next = $record->next;
             }
         }
+    }
+
+    /**
+     * @phpstan-param list<RowSpan> $pipeTables
+     * @phpstan-param list<RowSpan> $rows
+     */
+    private function markTableLines(array $rows, array $pipeTables): void
+    {
         // A table row's lines name the row, as carve-js marks them (C2-W-138).
         foreach ($rows as [$first, $last, $rowPath]) {
             for ($i = $first; $i <= $last && isset($this->lines[$i]); $i++) {
@@ -598,26 +523,283 @@ final class DataModel
                 }
             }
         }
-        unset($holders, $held, $holder, $record, $sourceLine, $item);
-        $needBounds = str_contains($c->source, ':::');
-        if (!$needBounds) {
-            foreach ($this->lines as $line) {
-                if ($line->path === '') {
-                    $needBounds = true;
+    }
 
-                    break;
+    /**
+     * @phpstan-return array{list<RowSpan>, list<RowSpan>, bool, array<string, int>}
+     */
+    private function buildWalk(): array
+    {
+        $c = $this->context;
+        $runs = [];
+        $openRuns = [];
+        $pendingRuns = [];
+        $seenIds = [];
+        /** @var array<string, true> $numberedPanels */
+        $numberedPanels = [];
+        $fragments = false;
+        $pipeTables = [];
+        $rows = [];
+        $holderOf = [];
+        $title = null;
+        // The lint visit registered every node in walk order; the index counts the earlier children of the same parent.
+        $childCounts = [];
+        foreach ($c->layout->nodes() as $path => $node) {
+            $path = (string)$path;
+            $parent = $c->layout->parent($path);
+            $item = $this->walked($path, $node, $parent, $path === '' ? 0 : ($childCounts[$parent] = ($childCounts[$parent] ?? -1) + 1));
+            $parentHolder = $this->holderByPath[$item->parent] ?? null;
+            $titled = false;
+            if ($title !== null || isset($item->node['title'])) {
+                $this->walkTitle($item, $title, $parentHolder, $titled);
+            }
+            $type = $item->type;
+            if ($type === 'table' || $type === 'table_row') {
+                $this->walkRows($item, $rows, $pipeTables);
+            }
+            if ($type === 'heading' || $type === 'link' || $type === 'figure_group' || isset($item->node['attrs'])) {
+                $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
+            }
+            if ($this->textRuns) {
+                if ($type === 'text' || $type === 'soft_break') {
+                    $this->walkTextRuns($item, $parentHolder, $titled, $runs, $openRuns, $pendingRuns);
+                } else {
+                    unset($openRuns[$item->parent], $pendingRuns[$item->parent]);
                 }
             }
+            if ($parentHolder === null || $parentHolder['inline'] || $type === 'caption' || !empty($item->node['children'])) {
+                $this->walkInline($item, $parentHolder, $holderOf);
+            }
         }
-        $this->buildNodes($needBounds);
-        if ($needBounds) {
-            $this->markColonContainers();
+        $this->emitTextRuns($runs);
+        unset($runs, $openRuns, $childCounts, $item, $node);
+        $this->holderByPath = [];
+
+        return [$rows, $pipeTables, $fragments, $seenIds];
+    }
+
+    /**
+     * @phpstan-param list<\MarkupCarve\Carve\Lint\TextRunRecord> $runs
+     */
+    private function emitTextRuns(array $runs): void
+    {
+        foreach ($runs as $run) {
+            if (($this->mightUseInline)('text_run', null, $run->start, $run->end)) {
+                $run->text = substr($this->context->source, $run->start, $run->end - $run->start);
+                ($this->onInline)($run);
+            }
         }
-        if ($fragments) {
-            $this->renderedIds($seenIds);
+    }
+
+    /**
+     * @phpstan-param HolderKind|null $parentHolder
+     * @phpstan-param array{path: string, holder: HolderKind}|null $title
+     */
+    private function walkTitle(WalkedNode $item, ?array &$title, ?array &$parentHolder, bool &$titled): void
+    {
+        $type = $item->type;
+        // C2-B-120: the title of a block is inline content of one line; the walk visits it before the other slots.
+        if ($title !== null && str_starts_with($item->path, $title['path'] . '/')) {
+            $titled = strlen($item->parent) + 6 === strlen($title['path']);
+            if ($titled) {
+                $parentHolder = $title['holder'];
+            }
+        } else {
+            $title = is_array($item->node['title'] ?? null)
+                ? ['path' => $item->path . '/title', 'holder' => ['type' => $type, 'inline' => true]] : null;
         }
-        // Only the line ownership above reads the spans; the rules keep the records they look up themselves.
-        $this->blocks = [];
+    }
+
+    /**
+     * @phpstan-param list<RowSpan> $pipeTables
+     * @phpstan-param list<RowSpan> $rows
+     */
+    private function walkRows(WalkedNode $item, array &$rows, array &$pipeTables): void
+    {
+        $c = $this->context;
+        $type = $item->type;
+        if ($type === 'table_row') {
+            if ($item->startLine > 0) {
+                $rows[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
+            } else {
+                // A row a continuation joined has no `pos` (C2-A-158); its layout entry gives the span.
+                $entry = $c->layoutEntries[$item->path] ?? null;
+                if (is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)) {
+                    $rows[] = [
+                        $c->lineOf($entry['startByte']) - 1,
+                        $c->lineOf(max($entry['startByte'], $entry['endByte'] - 1)) - 1,
+                        $item->path,
+                    ];
+                }
+            }
+        } elseif ($type === 'table' && $c->layout->sourceFormat($item->path) === 'pipe' && $item->startLine > 0) {
+            $pipeTables[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
+        }
+    }
+
+    /**
+     * @phpstan-param array<string, true> $numberedPanels
+     * @phpstan-param array<string, int> $seenIds
+     */
+    private function walkIds(WalkedNode $item, array &$seenIds, array &$numberedPanels, bool &$fragments): void
+    {
+        $type = $item->type;
+        // An authored id, then the id generated for a heading.
+        $attrs = $item->node['attrs'] ?? null;
+        $authored = is_array($attrs) ? ($attrs['id'] ?? null) : null;
+        $generated = $type === 'heading' ? ($item->node['generatedId'] ?? null) : null;
+        if (is_string($authored) || is_string($generated)) {
+            $xref = $type === 'heading' || self::numberedCaption($item->node) || isset($numberedPanels[$item->path]);
+            foreach ([$authored, $generated] as $id) {
+                if (!is_string($id)) {
+                    continue;
+                }
+                if (isset($seenIds[$id])) {
+                    // One record per id; a later occurrence in the HTML still makes it rendered.
+                    $record = $this->ids[$seenIds[$id]];
+                    $record->rendered = $record->rendered || $type !== 'frontmatter';
+                    $record->xref = $record->xref || $xref;
+
+                    continue;
+                }
+                $seenIds[$id] = count($this->ids);
+                $record = (object)[
+                    'type' => 'id',
+                    'id' => $id,
+                    'owner' => $type,
+                    'index' => count($this->ids),
+                    'start' => $item->start,
+                    // C2-A-218: a metadata key renders no element.
+                    'rendered' => $type !== 'frontmatter',
+                    'xref' => $xref,
+                ];
+                if ($type === 'heading') {
+                    $record->heading_text = self::plain($item->node['children'] ?? []);
+                }
+                $this->ids[] = $record;
+            }
+        }
+        $this->trackFragmentOrPanels($item, $numberedPanels, $fragments);
+    }
+
+    /**
+     * @phpstan-param array<string, true> $numberedPanels
+     */
+    private function trackFragmentOrPanels(WalkedNode $item, array &$numberedPanels, bool &$fragments): void
+    {
+        $type = $item->type;
+        if ($type === 'link' && str_starts_with(self::str($item->node['href'] ?? null), '#')) {
+            $fragments = true;
+        } elseif ($type === 'figure_group' && self::numberedCaption($item->node)) {
+            foreach (self::panelPaths($item->node, $item->path) as $panel) {
+                $numberedPanels[$panel] = true;
+            }
+        }
+    }
+
+    /**
+     * @phpstan-param array<string, int> $openRuns
+     * @phpstan-param HolderKind|null $parentHolder
+     * @phpstan-param array<string, \MarkupCarve\Carve\Lint\TextRunRecord> $pendingRuns
+     * @phpstan-param list<\MarkupCarve\Carve\Lint\TextRunRecord> $runs
+     */
+    private function walkTextRuns(
+        WalkedNode $item,
+        ?array $parentHolder,
+        bool $titled,
+        array &$runs,
+        array &$openRuns,
+        array &$pendingRuns,
+    ): void {
+        $c = $this->context;
+        $parentType = $c->nodeTypes[$item->parent] ?? 'document';
+        if ($titled || isset(self::INLINE_PARENTS[$parentType])) {
+            $key = $item->parent;
+            $open = $openRuns[$key] ?? null;
+            $pending = $pendingRuns[$key] ?? null;
+            if ($item->startLine > 0) {
+                if ($open !== null && $runs[$open]->next === $item->index) {
+                    $runs[$open]->end = $item->end;
+                    $runs[$open]->next = $item->index + 1;
+                } else {
+                    $candidate = new TextRunRecord(
+                        'text_run',
+                        $key,
+                        $parentType,
+                        $parentHolder['type'] ?? $parentType,
+                        $pending !== null && $pending->next === $item->index ? $pending->start : $item->start,
+                        $item->end,
+                        $item->index + 1,
+                    );
+                    if (
+                        $this->textRunNeedles !== ''
+                        && strcspn(
+                            $c->source,
+                            $this->textRunNeedles,
+                            $candidate->start,
+                            $candidate->end - $candidate->start,
+                        )
+                        === $candidate->end - $candidate->start
+                    ) {
+                        $pendingRuns[$key] = $candidate;
+                    } else {
+                        $runs[] = $candidate;
+                        $openRuns[$key] = array_key_last($runs);
+                        unset($pendingRuns[$key]);
+                    }
+                }
+            } elseif ($open !== null && $runs[$open]->next === $item->index) {
+                $runs[$open]->next = $item->index + 1;
+            } elseif ($pending !== null && $pending->next === $item->index) {
+                $pending->next = $item->index + 1;
+            }
+        }
+    }
+
+    /**
+     * @phpstan-param array<string, HolderKind> $holderOf
+     * @phpstan-param HolderKind|null $parentHolder
+     */
+    private function walkInline(WalkedNode $item, ?array $parentHolder, array &$holderOf): void
+    {
+        $c = $this->context;
+        $type = $item->type;
+        // The caption of an image paragraph is a block (C2-W-140).
+        if ($type === 'caption') {
+            $parentHolder = null;
+        }
+        if ($parentHolder !== null && $parentHolder['inline']) {
+            if (
+                $item->startLine > 0 && $item->path !== ''
+                && ($this->mightUseInline)($type, $item->node, $item->start, $item->end)
+            ) {
+                $inline = new InlineRecord(
+                    $type,
+                    $item->path,
+                    $c->nodeTypes[$item->parent] ?? 'document',
+                    $parentHolder['type'],
+                    $item->start,
+                    $item->end,
+                    substr($c->source, $item->start, $item->end - $item->start),
+                );
+                if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
+                    // The rules that read `node` build it from `nodeSource` on first read (DataRules::field).
+                    $inline->nodeSource = $item->node;
+                }
+                ($this->onInline)($inline);
+            }
+        } elseif ($parentHolder === null) {
+            $this->blockWalked[$item->path] = $item;
+        }
+        if (!empty($item->node['children'])) {
+            if (isset(self::INLINE_HOLDERS[$type])) {
+                // One shared array per holder type; there is one entry per path below a holder.
+                $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];
+                $this->holderByPath[$item->path] = $holderOf[$type];
+            } elseif ($parentHolder !== null) {
+                $this->holderByPath[$item->path] = $parentHolder;
+            }
+        }
     }
 
     /**
@@ -739,25 +921,99 @@ final class DataModel
                 continue;
             }
             $type = $node['type'] ?? null;
-            $out .= match ($type) {
-                'text', 'code', 'literal_inline', 'math' => self::str($node['value'] ?? null),
-                'soft_break', 'hard_break' => ' ',
-                'non_breaking_space' => "\u{00A0}",
-                'image' => self::str($node['alt'] ?? null),
-                'mention' => '@' . self::str($node['target'] ?? null),
-                'tag' => '#' . self::str($node['name'] ?? null),
-                'smart_punctuation' => self::str($node['glyph'] ?? $node['source'] ?? null),
-                'autolink' => self::str($node['text'] ?? $node['href'] ?? null),
-                'caption_number' => is_int($node['n'] ?? null) ? (string)$node['n'] : '',
-                'abbreviation' => self::str($node['key'] ?? null),
-                'symbol' => '',
-                'ruby' => self::ruby($node),
-                'footnote_ref', 'inline_footnote', 'xref', 'raw_inline', 'comment', 'citation_group' => '',
-                default => self::plain($node['children'] ?? []),
-            };
+            $method = is_string($type) ? (self::PLAIN_METHODS[$type] ?? null) : null;
+            $out .= $method === null ? self::plain($node['children'] ?? []) : self::{$method}($node);
         }
 
         return $out;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainValue(array $node): string
+    {
+        return self::str($node['value'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainBreak(array $node): string
+    {
+        return ' ';
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainNbsp(array $node): string
+    {
+        return "\u{00A0}";
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainAlt(array $node): string
+    {
+        return self::str($node['alt'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainMention(array $node): string
+    {
+        return '@' . self::str($node['target'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainTag(array $node): string
+    {
+        return '#' . self::str($node['name'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainPunctuation(array $node): string
+    {
+        return self::str($node['glyph'] ?? $node['source'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainAutolink(array $node): string
+    {
+        return self::str($node['text'] ?? $node['href'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainNumber(array $node): string
+    {
+        return is_int($node['n'] ?? null) ? (string)$node['n'] : '';
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainKey(array $node): string
+    {
+        return self::str($node['key'] ?? null);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainEmpty(array $node): string
+    {
+        return '';
     }
 
     /**
@@ -773,59 +1029,9 @@ final class DataModel
         if ($body === '') {
             return 'blank';
         }
-        switch ($body[0]) {
-            case ':':
-                if (preg_match('/^:{3,}[ \t]*$/', $body)) {
-                    return 'div_bare_run';
-                }
-                if (str_starts_with($body, ':::')) {
-                    return 'div_opener';
-                }
-                if (preg_match('/^::(?: |$)/', $body)) {
-                    return 'term';
-                }
-                if (preg_match('/^:[^:]/', $body)) {
-                    return 'description';
-                }
-
-                break;
-            case '{':
-                if (str_starts_with($body, '{{') && str_ends_with($body, '}}')) {
-                    return 'include';
-                }
-                // C2-B-090: glued valid blocks and trailing whitespace, read with the attribute grammar.
-                if (LineShapes::attributeLine($body, 0, strlen($body), new Attrs())) {
-                    return 'attribute_line';
-                }
-
-                break;
-            case '#':
-            case '=':
-                if (preg_match('/^[#=]{1,6} +\S/', $body)) {
-                    return 'heading';
-                }
-
-                break;
-            case '>':
-                if (preg_match('/^>(?: |$)/', $body)) {
-                    return 'quote';
-                }
-
-                break;
-            case '%':
-                return str_starts_with($body, '%%%') ? 'comment_block_opener' : (str_starts_with($body, '%%') ? 'comment_only' : 'text');
-            case '^':
-                return str_starts_with($body, '^ ') ? 'caption' : 'text';
-            case '|':
-                return str_ends_with($body, '|') ? 'table_row' : 'text';
-            case '`':
-                return str_starts_with($body, '```') ? 'code_fence_opener' : 'text';
-            case '[':
-                if (str_contains($body, ']:')) {
-                    return str_starts_with($body, '[^') ? 'footnote_definition' : 'link_definition';
-                }
-
-                break;
+        $method = self::SHAPE_METHODS[$body[0]] ?? null;
+        if ($method !== null) {
+            return self::{$method}($body);
         }
         if (str_starts_with($body, '---') || str_starts_with($body, '***') || str_starts_with($body, '___')) {
             return 'thematic_break';
@@ -835,6 +1041,70 @@ final class DataModel
         }
         if (preg_match('/^[0-9A-Za-z][^.)]*[.)] /', $body)) {
             return 'ordered';
+        }
+
+        return 'text';
+    }
+
+    private static function headingShape(string $body): string
+    {
+        return preg_match('/^[#=]{1,6} +\S/', $body) ? 'heading' : 'text';
+    }
+
+    private static function quoteShape(string $body): string
+    {
+        return preg_match('/^>(?: |$)/', $body) ? 'quote' : 'text';
+    }
+
+    private static function commentShape(string $body): string
+    {
+        return str_starts_with($body, '%%%') ? 'comment_block_opener' : (str_starts_with($body, '%%') ? 'comment_only' : 'text');
+    }
+
+    private static function captionShape(string $body): string
+    {
+        return str_starts_with($body, '^ ') ? 'caption' : 'text';
+    }
+
+    private static function rowShape(string $body): string
+    {
+        return str_ends_with($body, '|') ? 'table_row' : 'text';
+    }
+
+    private static function codeShape(string $body): string
+    {
+        return str_starts_with($body, '```') ? 'code_fence_opener' : 'text';
+    }
+
+    private static function colonShape(string $body): string
+    {
+        if (preg_match('/^:{3,}[ \t]*$/', $body)) {
+            return 'div_bare_run';
+        }
+        if (str_starts_with($body, ':::')) {
+            return 'div_opener';
+        }
+        if (preg_match('/^::(?: |$)/', $body)) {
+            return 'term';
+        }
+
+        return preg_match('/^:[^:]/', $body) ? 'description' : 'text';
+    }
+
+    private static function braceShape(string $body): string
+    {
+        if (str_starts_with($body, '{{') && str_ends_with($body, '}}')) {
+            return 'include';
+        }
+
+        // C2-B-090: glued valid blocks and trailing whitespace, read with the attribute grammar.
+        return LineShapes::attributeLine($body, 0, strlen($body), new Attrs()) ? 'attribute_line' : 'text';
+    }
+
+    private static function bracketShape(string $body): string
+    {
+        if (str_contains($body, ']:')) {
+            return str_starts_with($body, '[^') ? 'footnote_definition' : 'link_definition';
         }
 
         return 'text';
@@ -898,7 +1168,6 @@ final class DataModel
     }
 
     // Container metadata combines marker, content, and quote positions.
-    // phpcs:ignore Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     private function container(string $path, int $quotes): stdClass
     {
@@ -955,7 +1224,6 @@ final class DataModel
     }
 
     // Node records retain the shape-specific fields required by the shared data grammar.
-    // phpcs:ignore Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @param string $path
@@ -1005,52 +1273,23 @@ final class DataModel
             );
     }
 
-    private function walkedAt(string $path, int $index): WalkedNode
-    {
-        $layout = $this->context->layout;
-
-        return $this->walked($path, $layout->node($path) ?? [], $layout->parent($path), $index);
-    }
-
     private function buildNodes(bool $needBounds): void
     {
         $c = $this->context;
         // Without colon containers only fillPathsOnly() reads the spans, and a block there only names a line
         // without a path that starts at or before the block's end, with its text at or after the block's start.
         $pathless = $needBounds && !str_contains($c->source, ':::') ? $this->pathlessLines() : null;
-        foreach ($this->blockWalked as $path => $index) {
+        foreach ($this->blockWalked as $path => $item) {
             $path = (string)$path;
             if ($path === '') {
                 continue;
             }
-            $item = $this->walkedAt($path, $index);
-            $lastLine = null;
-            $openerText = null;
-            $node = $item->node;
-            $hasPos = $item->startLine > 0;
-            if (
-                $this->plainTableCellGate && !$needBounds && ($node['type'] ?? null) === 'table_cell' && !isset($node['span'])
-                && $hasPos && $item->end >= $item->start
-                && strcspn($c->source, '<>~?{^', $item->start, $item->end - $item->start) === $item->end - $item->start
-            ) {
+            $spanData = $this->blockStart($item, $needBounds);
+            if ($spanData === null) {
                 continue;
             }
-            // C2-W-140: every block has a record; a row a continuation joined has no `pos` (C2-A-158), so its layout gives the span.
-            $entry = $hasPos ? null : ($c->layoutEntries[$item->path] ?? null);
-            /** @var array{0: int, 1: int}|null $span */
-            $span = is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
-                ? [$entry['startByte'], $entry['endByte']] : null;
-            if (!$hasPos && $span === null) {
-                continue;
-            }
+            [$node, $span, $start, $end, $line] = $spanData;
             $type = $item->type;
-            [$start, $end] = $hasPos ? [$item->start, $item->end] : $span;
-            // The encoder counts lines from the same offsets, so a node's own start line is the line of its start.
-            $included = $span !== null || (is_array($node['pos'] ?? null) && isset($node['pos']['file']));
-            $line = $this->lines[($included ? $c->lineOf($start) : $item->startLine) - 1] ?? null;
-            if ($line === null) {
-                continue;
-            }
             $parentType = $c->nodeTypes[$item->parent] ?? 'document';
             if (
                 !(($this->mightUseBlock)($type, $parentType))
@@ -1063,34 +1302,8 @@ final class DataModel
 
                 continue;
             }
-            $quotes = $this->quoteDepth($item->path);
-            $ownerPath = $item->parent;
-            while (($c->nodeTypes[$ownerPath] ?? '') === 'definition_list' && $ownerPath !== '') {
-                $ownerPath = self::pathParent($ownerPath);
-            }
-            $itemPath = $ownerPath;
-            while (in_array($c->nodeTypes[$itemPath] ?? '', ['admonition', 'directive', 'div', 'figure_group'], true) && $itemPath !== '') {
-                $itemPath = self::pathParent($itemPath);
-            }
-            if (($c->nodeTypes[$itemPath] ?? '') !== 'list_item') {
-                $itemPath = '';
-            }
-            $opener = $node['attrs'] ?? null ? $this->openerStart($start, $quotes) : $start;
-            $bounds = [
-                'type' => $type,
-                'path' => $item->path,
-                'start' => $start,
-                'end' => $end,
-                'opener_start' => $opener,
-            ];
-            if (in_array($type, ['div', 'directive', 'admonition', 'figure_group', 'line_block'], true)) {
-                $endLine = strpos($c->source, "\n", $opener);
-                $openerText = self::trimEnd(substr($c->source, $opener, ($endLine === false ? strlen($c->source) : $endLine) - $opener));
-                $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
-                $bounds['opener_text'] = $openerText;
-                $bounds['line'] = $line;
-                $bounds['last_line'] = $lastLine;
-            }
+            [$quotes, $ownerPath, $itemPath] = $this->blockOwners($item);
+            [$bounds, $opener, $openerText, $lastLine] = $this->blockBounds($item, $node, $span, $start, $end, $line, $quotes);
             $itemOwnerType = $c->nodeTypes[$itemPath] ?? 'document';
             if (!(($this->acceptBlock)($type, $parentType, $itemOwnerType, $node, $start, $end, $item->index))) {
                 if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
@@ -1099,54 +1312,20 @@ final class DataModel
 
                 continue;
             }
-            if ($lastLine === null) {
-                $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
-            }
-            $owner = $this->container($ownerPath, $quotes);
-            $itemOwner = $itemPath === $ownerPath ? $owner : $this->container($itemPath, $quotes);
-            $parent = $item->parent === $ownerPath ? $owner
-                : ($item->parent === $itemPath ? $itemOwner : $this->container($item->parent, $quotes));
-            $record = new BlockRecord(
-                type: $type,
-                path: $item->path,
-                identity: $item->path,
-                start: $start,
-                end: $end,
-                text: null,
-                line: $line,
-                last_line: $lastLine,
-                column: null,
-                opener_column: null,
-                mark_column: null,
-                quote_depth_internal: $quotes,
-                opener_start: $opener,
-                opener_text: $openerText,
-                owner: $owner,
-                item_owner: $itemOwner,
-                parent: $parent,
-                index: $item->index,
-                attributed: isset($node['attrs']),
-                image_line: $type === 'paragraph' && self::imageLine($node),
-                after_quote_mark: null,
-                prev_type: null,
+            $record = $this->blockRecord(
+                $item,
+                $node,
+                $span,
+                $start,
+                $end,
+                $line,
+                $lastLine,
+                $opener,
+                $openerText,
+                $quotes,
+                $ownerPath,
+                $itemPath,
             );
-            if (in_array($type, ['table', 'table_row', 'table_cell'], true)) {
-                $tablePath = $item->path;
-                while ($tablePath !== '' && ($c->nodeTypes[$tablePath] ?? '') !== 'table') {
-                    $tablePath = self::pathParent($tablePath);
-                }
-                $record->source_format = $tablePath !== '' ? $c->layout->sourceFormat($tablePath) : null;
-            }
-            if ($type === 'table_row' || $type === 'table_cell') {
-                $rowPath = $type === 'table_row' ? $item->path : self::pathParent($item->path);
-                $groupType = $c->nodeTypes[self::pathParent($rowPath)] ?? null;
-                $record->group = in_array($groupType, ['table_head', 'table_body', 'table_foot'], true) ? $groupType : null;
-                $record->row_index = (int)substr($rowPath, strrpos($rowPath, '/') + 1);
-            }
-            if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
-                $record->node = null;
-                $record->nodeSource = $node;
-            }
             // A record the rules keep carries the same span fields, so it is its own bounds entry.
             $kept = ($this->onBlock)($record);
             if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
@@ -1154,6 +1333,176 @@ final class DataModel
             }
         }
         $this->blockWalked = [];
+    }
+
+    /**
+     * @phpstan-return array{array<string, mixed>, array{int, int}|null, int, int, \stdClass}|null
+     */
+    private function blockStart(WalkedNode $item, bool $needBounds): ?array
+    {
+        $c = $this->context;
+        $node = $item->node;
+        $hasPos = $item->startLine > 0;
+        if (
+            $this->plainTableCellGate && !$needBounds && ($node['type'] ?? null) === 'table_cell' && !isset($node['span'])
+            && $hasPos && $item->end >= $item->start
+            && strcspn($c->source, '<>~?{^', $item->start, $item->end - $item->start) === $item->end - $item->start
+        ) {
+            return null;
+        }
+        // C2-W-140: every block has a record; a row a continuation joined has no `pos` (C2-A-158), so its layout gives the span.
+        $entry = $hasPos ? null : ($c->layoutEntries[$item->path] ?? null);
+        /** @var array{0: int, 1: int}|null $span */
+        $span = is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+            ? [$entry['startByte'], $entry['endByte']] : null;
+        if (!$hasPos && $span === null) {
+            return null;
+        }
+        [$start, $end] = $hasPos ? [$item->start, $item->end] : $span;
+        // The encoder counts lines from the same offsets, so a node's own start line is the line of its start.
+        $included = $span !== null || (is_array($node['pos'] ?? null) && isset($node['pos']['file']));
+        $line = $this->lines[($included ? $c->lineOf($start) : $item->startLine) - 1] ?? null;
+        if ($line === null) {
+            return null;
+        }
+
+        return [$node, $span, $start, $end, $line];
+    }
+
+    /**
+     * @phpstan-return array{int, string, string}
+     */
+    private function blockOwners(WalkedNode $item): array
+    {
+        $c = $this->context;
+        $quotes = $this->quoteDepth($item->path);
+        $ownerPath = $item->parent;
+        while (($c->nodeTypes[$ownerPath] ?? '') === 'definition_list' && $ownerPath !== '') {
+            $ownerPath = self::pathParent($ownerPath);
+        }
+        $itemPath = $ownerPath;
+        while (in_array($c->nodeTypes[$itemPath] ?? '', ['admonition', 'directive', 'div', 'figure_group'], true) && $itemPath !== '') {
+            $itemPath = self::pathParent($itemPath);
+        }
+        if (($c->nodeTypes[$itemPath] ?? '') !== 'list_item') {
+            $itemPath = '';
+        }
+
+        return [$quotes, $ownerPath, $itemPath];
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     * @phpstan-param array<mixed>|null $span
+     *
+     * @phpstan-return array{array<string, mixed>, int, string|null, \stdClass|null}
+     */
+    private function blockBounds(WalkedNode $item, array $node, ?array $span, int $start, int $end, stdClass $line, int $quotes): array
+    {
+        $c = $this->context;
+        $type = $item->type;
+        $openerText = null;
+        $lastLine = null;
+        $opener = $node['attrs'] ?? null ? $this->openerStart($start, $quotes) : $start;
+        $bounds = [
+            'type' => $type,
+            'path' => $item->path,
+            'start' => $start,
+            'end' => $end,
+            'opener_start' => $opener,
+        ];
+        if (in_array($type, ['div', 'directive', 'admonition', 'figure_group', 'line_block'], true)) {
+            $endLine = strpos($c->source, "\n", $opener);
+            $openerText = self::trimEnd(substr($c->source, $opener, ($endLine === false ? strlen($c->source) : $endLine) - $opener));
+            $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
+            $bounds['opener_text'] = $openerText;
+            $bounds['line'] = $line;
+            $bounds['last_line'] = $lastLine;
+        }
+
+        return [$bounds, $opener, $openerText, $lastLine];
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     * @phpstan-param array<mixed>|null $span
+     */
+    private function blockRecord(
+        WalkedNode $item,
+        array $node,
+        ?array $span,
+        int $start,
+        int $end,
+        stdClass $line,
+        ?stdClass $lastLine,
+        int $opener,
+        ?string $openerText,
+        int $quotes,
+        string $ownerPath,
+        string $itemPath,
+    ): BlockRecord {
+        $c = $this->context;
+        $type = $item->type;
+        if ($lastLine === null) {
+            $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
+        }
+        $owner = $this->container($ownerPath, $quotes);
+        $itemOwner = $itemPath === $ownerPath ? $owner : $this->container($itemPath, $quotes);
+        $parent = $item->parent === $ownerPath ? $owner
+            : ($item->parent === $itemPath ? $itemOwner : $this->container($item->parent, $quotes));
+        $record = new BlockRecord(
+            type: $type,
+            path: $item->path,
+            identity: $item->path,
+            start: $start,
+            end: $end,
+            text: null,
+            line: $line,
+            last_line: $lastLine,
+            column: null,
+            opener_column: null,
+            mark_column: null,
+            quote_depth_internal: $quotes,
+            opener_start: $opener,
+            opener_text: $openerText,
+            owner: $owner,
+            item_owner: $itemOwner,
+            parent: $parent,
+            index: $item->index,
+            attributed: isset($node['attrs']),
+            image_line: $type === 'paragraph' && self::imageLine($node),
+            after_quote_mark: null,
+            prev_type: null,
+        );
+        $this->decorateBlockRecord($record, $item, $node);
+
+        return $record;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private function decorateBlockRecord(BlockRecord $record, WalkedNode $item, array $node): void
+    {
+        $c = $this->context;
+        $type = $item->type;
+        if (in_array($type, ['table', 'table_row', 'table_cell'], true)) {
+            $tablePath = $item->path;
+            while ($tablePath !== '' && ($c->nodeTypes[$tablePath] ?? '') !== 'table') {
+                $tablePath = self::pathParent($tablePath);
+            }
+            $record->source_format = $tablePath !== '' ? $c->layout->sourceFormat($tablePath) : null;
+        }
+        if ($type === 'table_row' || $type === 'table_cell') {
+            $rowPath = $type === 'table_row' ? $item->path : self::pathParent($item->path);
+            $groupType = $c->nodeTypes[self::pathParent($rowPath)] ?? null;
+            $record->group = in_array($groupType, ['table_head', 'table_body', 'table_foot'], true) ? $groupType : null;
+            $record->row_index = (int)substr($rowPath, strrpos($rowPath, '/') + 1);
+        }
+        if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
+            $record->node = null;
+            $record->nodeSource = $node;
+        }
     }
 
     /**
@@ -1339,7 +1688,7 @@ final class DataModel
     }
 
     // Track nested colon runs and container boundaries in source order.
-    // phpcs:ignore Generic.Metrics.CyclomaticComplexity.MaxExceeded
+
     private function markColonContainers(): void
     {
         if (!str_contains($this->context->source, ':::')) {
@@ -1354,6 +1703,24 @@ final class DataModel
             ['block_quote', 'list_item', 'footnote', 'definition_description'],
             true,
         )));
+        $colon = $this->colonEntries($pathBlocks, $bounds);
+        $closed = $this->closedColons($colon, $pathBlocks);
+        foreach ($colon as $entry) {
+            $entry->closed = isset($closed[$entry->path]);
+        }
+        usort($colon, static fn (stdClass $a, stdClass $b): int => $a->start <=> $b->start);
+        $this->markColonLines($pathBlocks, $bounds, $colon);
+        $this->markOwnClosers($colon);
+    }
+
+    /**
+     * @phpstan-param list<\stdClass> $bounds
+     * @phpstan-param list<\stdClass> $pathBlocks
+     *
+     * @phpstan-return list<\stdClass>
+     */
+    private function colonEntries(array $pathBlocks, array $bounds): array
+    {
         $nextBound = 0;
         $openBounds = [];
         $colon = [];
@@ -1388,11 +1755,17 @@ final class DataModel
                 'own_closed' => false,
             ];
         }
-        $closed = $this->closedColons($colon, $pathBlocks);
-        foreach ($colon as $entry) {
-            $entry->closed = isset($closed[$entry->path]);
-        }
-        usort($colon, static fn (stdClass $a, stdClass $b): int => $a->start <=> $b->start);
+
+        return $colon;
+    }
+
+    /**
+     * @phpstan-param list<\stdClass> $bounds
+     * @phpstan-param list<\stdClass> $colon
+     * @phpstan-param list<\stdClass> $pathBlocks
+     */
+    private function markColonLines(array $pathBlocks, array $bounds, array $colon): void
+    {
         $nextBound = 0;
         $openBounds = [];
         $nextColon = 0;
@@ -1413,41 +1786,66 @@ final class DataModel
             if ($line->shape !== 'div_bare_run') {
                 continue;
             }
-            $boundary = self::boundaryAt($line->body_start, $bounds, $nextBound, $openBounds);
-            while (isset($colon[$nextColon]) && $colon[$nextColon]->start < $line->body_start) {
-                $openColon[] = $colon[$nextColon++];
+            $this->markBareColonLine($line, $bounds, $nextBound, $openBounds, $colon, $nextColon, $openColon);
+        }
+    }
+
+    /**
+     * @phpstan-param list<\stdClass> $bounds
+     * @phpstan-param list<\stdClass> $colon
+     * @phpstan-param array<int, \stdClass> $openBounds
+     * @phpstan-param array<int, \stdClass> $openColon
+     */
+    private function markBareColonLine(
+        stdClass $line,
+        array $bounds,
+        int &$nextBound,
+        array &$openBounds,
+        array $colon,
+        int &$nextColon,
+        array &$openColon,
+    ): void {
+        $boundary = self::boundaryAt($line->body_start, $bounds, $nextBound, $openBounds);
+        while (isset($colon[$nextColon]) && $colon[$nextColon]->start < $line->body_start) {
+            $openColon[] = $colon[$nextColon++];
+        }
+        foreach ($openColon as $i => $entry) {
+            if ($entry->closed && $line->number > $entry->last_line) {
+                unset($openColon[$i]);
+
+                continue;
             }
-            foreach ($openColon as $i => $entry) {
-                if ($entry->closed && $line->number > $entry->last_line) {
-                    unset($openColon[$i]);
+            $gap = $entry->end < $line->start - 1
+                ? substr($this->context->source, $entry->end, $line->start - $entry->end) : '';
+            if ($entry->end < $line->start - 1 && trim($gap, " \t\r\n>") !== '') {
+                unset($openColon[$i]);
 
-                    continue;
-                }
-                $gap = $entry->end < $line->start - 1
-                    ? substr($this->context->source, $entry->end, $line->start - $entry->end) : '';
-                if ($entry->end < $line->start - 1 && trim($gap, " \t\r\n>") !== '') {
-                    unset($openColon[$i]);
-
-                    continue;
-                }
-                if (
-                    $entry->start < $line->body_start
-                    && ($entry->end >= $line->start - 1 || (!$entry->closed && trim($gap, " \t\r\n>") === ''))
-                    && $entry->owner === $boundary
-                ) {
-                    $line->open_colon[] = $entry;
-                }
+                continue;
             }
-            usort($line->open_colon, static fn (stdClass $a, stdClass $b): int => $b->start <=> $a->start);
-            foreach ($line->open_colon as $entry) {
-                if ($entry->width <= strlen($line->body)) {
-                    $line->closes_container = true;
-                    $entry->own_closed = true;
-
-                    break;
-                }
+            if (
+                $entry->start < $line->body_start
+                && ($entry->end >= $line->start - 1 || (!$entry->closed && trim($gap, " \t\r\n>") === ''))
+                && $entry->owner === $boundary
+            ) {
+                $line->open_colon[] = $entry;
             }
         }
+        usort($line->open_colon, static fn (stdClass $a, stdClass $b): int => $b->start <=> $a->start);
+        foreach ($line->open_colon as $entry) {
+            if ($entry->width <= strlen($line->body)) {
+                $line->closes_container = true;
+                $entry->own_closed = true;
+
+                break;
+            }
+        }
+    }
+
+    /**
+     * @phpstan-param list<\stdClass> $colon
+     */
+    private function markOwnClosers(array $colon): void
+    {
         // carve#6974: the anonymous div a bare run opens has a closer of its own when a later run closed it first.
         $divs = [];
         foreach ($colon as $entry) {

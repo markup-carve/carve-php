@@ -8,7 +8,6 @@ use JsonException;
 use stdClass;
 
 // The schema, pointer, slot and byte-boundary checks form one reader gate.
-// phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 final class AnnotationRanges
 {
     /**
@@ -31,6 +30,13 @@ final class AnnotationRanges
      * @param array<string, \stdClass> $declared
      */
     public static function check(stdClass $root, mixed $sidecar, array $declared): void
+    {
+        $value = self::validatedSidecar($sidecar);
+        $ranges = self::checkRanges($root, $value, $declared);
+        self::checkBindings($root, $ranges);
+    }
+
+    private static function validatedSidecar(mixed $sidecar): stdClass
     {
         try {
             $value = json_decode(json_encode($sidecar, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
@@ -58,6 +64,18 @@ final class AnnotationRanges
             throw new TreeError('annotation-range-schema', '');
         }
 
+        return $value;
+    }
+
+    /**
+     * @phpstan-param array<string, \stdClass> $declared
+     *
+     * @phpstan-return array<string, \stdClass>
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private static function checkRanges(stdClass $root, stdClass $value, array $declared): array
+    {
         $ranges = [];
         foreach ($value->ranges as $index => $range) {
             if (isset($ranges[$range->id])) {
@@ -65,27 +83,46 @@ final class AnnotationRanges
             }
             $ranges[$range->id] = $range;
             foreach (['start', 'end'] as $side) {
-                $endpoint = $range->{$side};
-                $at = '/ranges/' . $index . '/' . $side;
-                $node = self::nodeAt($root, $endpoint->path);
-                if ($node === null) {
-                    throw new TreeError('annotation-range-path', $at . '/path');
-                }
-                $text = self::annotationText($node, $declared);
-                $boundaries = [0 => true];
-                $bytes = 0;
-                foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
-                    $bytes += strlen($char);
-                    $boundaries[$bytes] = true;
-                }
-                if (!isset($boundaries[$endpoint->offset])) {
-                    throw new TreeError('annotation-range-offset', $at . '/offset');
-                }
+                self::checkEndpoint($root, $range->{$side}, '/ranges/' . $index . '/' . $side, $declared);
             }
             if (isset($range->data)) {
                 self::checkData($range->data, '/ranges/' . $index . '/data', $declared);
             }
         }
+
+        return $ranges;
+    }
+
+    /**
+     * @phpstan-param array<string, \stdClass> $declared
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private static function checkEndpoint(stdClass $root, stdClass $endpoint, string $at, array $declared): void
+    {
+        $node = self::nodeAt($root, $endpoint->path);
+        if ($node === null) {
+            throw new TreeError('annotation-range-path', $at . '/path');
+        }
+        $text = self::annotationText($node, $declared);
+        $boundaries = [0 => true];
+        $bytes = 0;
+        foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
+            $bytes += strlen($char);
+            $boundaries[$bytes] = true;
+        }
+        if (!isset($boundaries[$endpoint->offset])) {
+            throw new TreeError('annotation-range-offset', $at . '/offset');
+        }
+    }
+
+    /**
+     * @phpstan-param array<string, \stdClass> $ranges
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private static function checkBindings(stdClass $root, array $ranges): void
+    {
         $pending = [[$root, '']];
         while ($pending !== []) {
             [$item, $path] = array_pop($pending);
@@ -175,10 +212,25 @@ final class AnnotationRanges
     /**
      * @param \stdClass $node
      * @param array<string, \stdClass> $declared
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     private static function annotationText(stdClass $node, array $declared): string
+    {
+        self::loadSlots();
+        $type = $node->type;
+        $text = match ($type) {
+            'soft_break', 'hard_break' => "\n",
+            'non_breaking_space' => "\u{00A0}",
+            'smart_punctuation' => $node->source,
+            default => $node->value ?? $node->alt ?? '',
+        };
+        foreach (self::$slots[$type] ?? [] as $slot) {
+            $text .= self::childText(self::slotValue($node, $slot, $declared), $declared);
+        }
+
+        return $text;
+    }
+
+    private static function loadSlots(): void
     {
         $slotText = (string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json');
         if (self::$slots === null) {
@@ -200,27 +252,24 @@ final class AnnotationRanges
             }
             self::$slots = $slots;
         }
-        $type = $node->type;
-        $text = match ($type) {
-            'soft_break', 'hard_break' => "\n",
-            'non_breaking_space' => "\u{00A0}",
-            'smart_punctuation' => $node->source,
-            default => $node->value ?? $node->alt ?? '',
-        };
-        foreach (self::$slots[$type] ?? [] as $slot) {
-            $value = $node;
-            foreach (explode('.', $slot) as $key) {
-                if ($key === '*') {
-                    $names = $declared[$node->name ?? '']->slots ?? [];
-                    $value = array_map(static fn (string $name): mixed => $value->{$name} ?? null, $names);
-                } else {
-                    $value = $value instanceof stdClass ? ($value->{$key} ?? null) : null;
-                }
+    }
+
+    /**
+     * @phpstan-param array<string, \stdClass> $declared
+     */
+    private static function slotValue(stdClass $node, string $slot, array $declared): mixed
+    {
+        $value = $node;
+        foreach (explode('.', $slot) as $key) {
+            if ($key === '*') {
+                $names = $declared[$node->name ?? '']->slots ?? [];
+                $value = array_map(static fn (string $name): mixed => $value->{$name} ?? null, $names);
+            } else {
+                $value = $value instanceof stdClass ? ($value->{$key} ?? null) : null;
             }
-            $text .= self::childText($value, $declared);
         }
 
-        return $text;
+        return $value;
     }
 
     /**
@@ -242,4 +291,3 @@ final class AnnotationRanges
         return implode('', array_map(static fn (mixed $child): string => self::childText($child, $declared), get_object_vars($value)));
     }
 }
-// phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded

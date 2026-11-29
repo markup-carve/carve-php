@@ -21,11 +21,46 @@ use RuntimeException;
  * the imported tree back (carve-php#5965).
  * Markdown, GFM and Djot go through the HTML hub; `--raw-html` applies to HTML only.
  */
+/**
+ * @phpstan-type ImportState array{
+ *     from: string|null, options: array<string, mixed>, files: list<string>,
+ *     output: string|null, directory: string|null, report: string|null
+ * }
+ */
 final class ImportCommand
 {
     /**
      * The switches of `import` and the option each turns on.
      *
+     * @var array<string, string>
+     */
+    private const NEGATED_SWITCHES = ['no-raw-html' => 'rawHtml', 'no-strict-losses' => 'strictLosses'];
+
+    /**
+     * @var array<string, string>
+     */
+    private const PATH_FLAGS = ['report-losses' => 'report', 'output' => 'output', 'directory' => 'directory'];
+
+    /**
+     * @var array<string, string>
+     */
+    private const FLAG_HANDLERS = [
+        'from' => 'valueArgument',
+        'adapter' => 'valueArgument',
+        'allow-loss' => 'valueArgument',
+        'max-render-losses' => 'valueArgument',
+        'raw-html' => 'switchFlag',
+        'strict-losses' => 'switchFlag',
+        'list-table' => 'switchFlag',
+        'no-list-table' => 'switchFlag',
+        'no-raw-html' => 'switchFlag',
+        'no-strict-losses' => 'switchFlag',
+        'report-losses' => 'pathFlag',
+        'output' => 'pathFlag',
+        'directory' => 'pathFlag',
+    ];
+
+    /**
      * @var array<string, string>
      */
     private const SWITCHES = ['--raw-html' => 'rawHtml', '--strict-losses' => 'strictLosses', '--list-table' => 'listTable'];
@@ -227,62 +262,120 @@ final class ImportCommand
         return 0;
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded -- each import flag has one parsing branch.
-
     /**
      * @param array<string> $args
-     *
-     * @throws \MarkupCarve\Carve\OptionError
      *
      * @return array{0: string|null, 1: array<string, mixed>, 2: array<string>, 3: string|null, 4: string|null, 5: string|null}
      */
     private static function parse(array $args): array
     {
-        $from = null;
-        $options = ['rawHtml' => false];
-        $files = [];
-        $output = null;
-        $directory = null;
-        $report = null;
+        /** @var ImportState $state */
+        $state = [
+            'from' => null,
+            'options' => ['rawHtml' => false],
+            'files' => [],
+            'output' => null,
+            'directory' => null,
+            'report' => null,
+        ];
         $count = count($args);
         for ($i = 0; $i < $count; $i++) {
-            $arg = $args[$i];
-            $match = [];
-            if (preg_match('/^--(from|adapter|allow-loss|max-render-losses)(?:=(.*))?$/s', $arg, $m) === 1) {
-                $from = self::valueFlag($m[1], $m[2] ?? ($args[++$i] ?? null), $from, $options);
-            } elseif (isset(self::SWITCHES[$arg])) {
-                $options[self::SWITCHES[$arg]] = true;
-            } elseif ($arg === '--no-list-table') {
-                unset($options['listTable']);
-            } elseif ($arg === '--no-raw-html' || $arg === '--no-strict-losses') {
-                $options[$arg === '--no-raw-html' ? 'rawHtml' : 'strictLosses'] = false;
-            } elseif (preg_match('/^--report-losses(?:=(.*))?$/s', $arg, $match) === 1) {
-                $report = $match[1] ?? ($args[++$i] ?? null);
-                if ($report === null) {
-                    throw new OptionError('missing value for --report-losses');
-                }
-            } elseif ($arg === '-o' || preg_match('/^--(output|directory)(?:=(.*))?$/s', $arg, $match) === 1) {
-                $name = $arg === '-o' ? 'output' : ($match[1] ?? 'output');
-                $value = $match[2] ?? ($args[++$i] ?? null);
-                if ($value === null) {
-                    throw new OptionError('missing value for --' . $name);
-                }
-                if ($name === 'directory') {
-                    $directory = $value;
-                } else {
-                    $output = $value;
-                }
-            } elseif ($arg === '-' || !str_starts_with($arg, '-')) {
-                $files[] = $arg;
-            } else {
+            if (!self::parseArgument($args, $i, $state)) {
                 return [null, [], [], null, null, null];
             }
         }
 
-        return [$from, $options, $files, $output, $directory, $report];
+        return [$state['from'], $state['options'], $state['files'], $state['output'], $state['directory'], $state['report']];
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @phpstan-param array<mixed> $args
+     * @phpstan-param array<mixed> $state
+     */
+
+    /**
+     * @phpstan-param array<string> $args
+     * @phpstan-param ImportState $state
+     */
+    private static function parseArgument(array $args, int &$i, array &$state): bool
+    {
+        $arg = $args[$i];
+        if ($arg === '-o') {
+            self::pathFlag('output', null, $args, $i, $state);
+
+            return true;
+        }
+        if ($arg === '-' || !str_starts_with($arg, '-')) {
+            $state['files'][] = $arg;
+
+            return true;
+        }
+        if (preg_match('/^--([a-z-]+)(?:=(.*))?$/s', $arg, $match) !== 1) {
+            return false;
+        }
+        $name = $match[1];
+        $handler = self::FLAG_HANDLERS[$name] ?? null;
+        if ($handler === null || ($handler === 'switchFlag' && $arg !== '--' . $name)) {
+            return false;
+        }
+        self::{$handler}($name, $match[2] ?? null, $args, $i, $state);
+
+        return true;
+    }
+
+    /**
+     * @phpstan-param array<mixed> $args
+     * @phpstan-param array<mixed> $state
+     */
+
+    /**
+     * @phpstan-param array<string> $args
+     * @phpstan-param ImportState $state
+     */
+    private static function valueArgument(string $name, ?string $embedded, array $args, int &$i, array &$state): void
+    {
+        $state['from'] = self::valueFlag($name, $embedded ?? ($args[++$i] ?? null), $state['from'], $state['options']);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $args
+     * @phpstan-param array<mixed> $state
+     */
+
+    /**
+     * @phpstan-param array<string> $args
+     * @phpstan-param ImportState $state
+     */
+    private static function switchFlag(string $name, ?string $embedded, array $args, int &$i, array &$state): void
+    {
+        if ($name === 'no-list-table') {
+            unset($state['options']['listTable']);
+
+            return;
+        }
+        $option = self::SWITCHES['--' . $name] ?? self::NEGATED_SWITCHES[$name];
+        $state['options'][$option] = !isset(self::NEGATED_SWITCHES[$name]);
+    }
+
+    /**
+     * @phpstan-param array<mixed> $args
+     * @phpstan-param array<mixed> $state
+     */
+
+    /**
+     * @phpstan-param array<string> $args
+     * @phpstan-param ImportState $state
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function pathFlag(string $name, ?string $embedded, array $args, int &$i, array &$state): void
+    {
+        $value = $embedded ?? ($args[++$i] ?? null);
+        if ($value === null) {
+            throw new OptionError('missing value for --' . $name);
+        }
+        $state[self::PATH_FLAGS[$name]] = $value;
+    }
 
     /**
      * A flag with a value: `--from`, `--adapter` (C2-M-102), and `--allow-loss` and `--max-render-losses`, which the

@@ -322,7 +322,6 @@ final class Linter
      * @return void
      */
     // The parser walk handles facts for all node forms before visiting children.
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     private static function visit(array $node, string $path, Context $c, array &$controls, string $parent, int $index): void
     {

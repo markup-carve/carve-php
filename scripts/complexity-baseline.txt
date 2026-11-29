@@ -1,0 +1,11 @@
+# Writer functions that the writer follow-up removes; this list may only shrink.
+src/Writer/Inline.php::contentOnce
+src/Writer/Inline.php::node
+src/Writer/Inline.php::text
+src/Writer/RepairPlanner.php::expandedKindEscapes
+src/Writer/RepairPlanner.php::repair
+src/Writer/RepairPlanner.php::escapeKinds
+src/Writer/Text.php::escapedText
+src/Writer/Writer.php::writeChecked
+src/Writer/Writer.php::scopedRepair
+src/Writer/Writer.php::noteCaretStarts
