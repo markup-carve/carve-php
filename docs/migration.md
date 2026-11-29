@@ -78,6 +78,7 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 |---|---|
 | `(new ProseMirrorRenderer())->renderJson($document)` | `(new ProseMirrorRenderer())->renderJson(Carve::parse($source))`, or `renderSource($source)` for the array |
 | `(new ProseMirrorToCarve())->convert($array)`, `convertJson($json)` (a `Document`) | `convert($arrayOrJson)` for Carve source, `toTree($arrayOrJson)` for the tree |
+| lossy ProseMirror save with no diagnostic result | `convertWithDiagnostics($arrayOrJson)` for nearest source and writer diagnostics |
 | `droppedTypes()`, `degradedTypes()` | gone: nothing is dropped; a node the editor cannot hold travels as a `carveBlock` or `carveInline` atom |
 | `droppedAttributes()`, `degradedAttributes()` | every tree field travels in the `carve` attribute; `ignoredAttributes()` lists the editor attributes the save did not read, such as `textAlign` or a link `target` |
 | `destination-denied` in `droppedTypes()` | `blanked()`: the denied link and image destinations, `null` in the editor attribute and kept in `carve` |

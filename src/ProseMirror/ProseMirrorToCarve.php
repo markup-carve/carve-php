@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
@@ -171,6 +172,17 @@ final class ProseMirrorToCarve
     public function convert(array|string $doc, array $options = []): string
     {
         return Carve::write(self::withRoles($this->toTree($doc)), null, $options);
+    }
+
+    /**
+     * The nearest Carve source and writer losses of the same tree used by `convert()`.
+     *
+     * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
+     * @param array<string, mixed> $options Passed to `Carve::writeWithDiagnostics()`.
+     */
+    public function convertWithDiagnostics(array|string $doc, array $options = []): WriteResult
+    {
+        return Carve::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options);
     }
 
     /**
