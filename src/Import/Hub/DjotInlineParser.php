@@ -42,6 +42,22 @@ final class DjotInlineParser extends InlineParser
 
     private ?InlineParser $library = null;
 
+    /**
+     * The unmatched single-backtick code node has no Carve code spelling. Preserve its delimiter as text.
+     *
+     * @return array{node: \Djot\Node\Inline\Code|\Djot\Node\Inline\RawInline|\Djot\Node\Inline\Text, pos: int}|null
+     */
+    protected function parseCodeSpan(string $text, int $pos): ?array
+    {
+        $width = strspn($text, '`', $pos);
+        $after = $pos + $width;
+        if ($width === 1 && $after + strspn($text, ' ', $after) === strlen($text)) {
+            return ['node' => new Text(substr($text, $pos)), 'pos' => strlen($text)];
+        }
+
+        return parent::parseCodeSpan($text, $pos);
+    }
+
     private ?string $bracketScanText = null;
 
     /**

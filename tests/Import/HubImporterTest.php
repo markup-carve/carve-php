@@ -15,6 +15,37 @@ use PHPUnit\Framework\TestCase;
  */
 final class HubImporterTest extends TestCase
 {
+    public function testDjotUnclosedCodeKeepsDescriptionParagraphs(): void
+    {
+        // Port of carve-js 0.1.17 test/a-djot-unclosed-code-in-a-hosted-definition-imports.test.ts.
+        $source = self::source("- : `A\n\n    B`\n\n    desc\n", 'djot');
+        $this->assertSame("- :: `A`\n  : B`\n\n    desc\n", $source);
+        $this->assertSame(
+            "<ul>\n  <li>\n    <dl>\n      <dt><code>A</code></dt>\n      <dd>\n"
+                . "        <p>B`</p>\n        <p>desc</p>\n      </dd>\n    </dl>\n  </li>\n</ul>",
+            Carve::render($source),
+        );
+
+        $hosted = [
+            "- : `A\n\n    B`\n\n    `d\n    e`",
+            "> - : `A\n>\n>     B`\n>\n>     desc",
+            "1. : `A\n\n     B`\n\n     desc",
+            "::: box\n- : `A\n\n    B`\n\n    desc\n:::",
+        ];
+        foreach ($hosted as $input) {
+            $imported = Carve::importDocument($input, ['from' => 'djot']);
+            $this->assertMatchesRegularExpression('/<dd>\s*<p>B`<\/p>\s*<p>/u', Carve::render($imported->source));
+            $this->assertSame([], $imported->diagnostics);
+        }
+    }
+
+    public function testDjotPairedEmptyCodeDoesNotBecomeAnUnmatchedDelimiter(): void
+    {
+        $this->assertSame("\n", self::source('``', 'djot'));
+        $source = self::source("- : a\n\n    B``\n\n    desc", 'djot');
+        $this->assertMatchesRegularExpression('/<dd>\s*<p>B<\/p>\s*<p>desc<\/p>/u', Carve::render($source));
+    }
+
     public function testNonOneOrderedMarkerAfterReferenceDefinitionRemainsParagraph(): void
     {
         $this->assertSame("10\\) y\n", self::source("[a]: /x\n10) y\n", 'markdown'));
