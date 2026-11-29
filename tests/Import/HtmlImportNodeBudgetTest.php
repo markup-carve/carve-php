@@ -55,6 +55,21 @@ final class HtmlImportNodeBudgetTest extends TestCase
         Carve::importHtml($html, ['maxNodes' => 82]);
     }
 
+    public function testMixedSpanChargesEveryCoveredSlotInListTable(): void
+    {
+        // CC-2601, C2-M-114: the 0.1 span bound applies to list tables too.
+        $html = '<table><tr><td rowspan="3" colspan="3"><p>x</p><p>y</p></td></tr><tr></tr><tr></tr></table>';
+        try {
+            Carve::importHtml($html, ['listTable' => true, 'maxNodes' => 17]);
+            self::fail('A mixed span must charge all covered slots');
+        } catch (ImportLimitError) {
+        }
+        self::assertStringContainsString('::: list-table', Carve::importHtml(
+            $html,
+            ['listTable' => true, 'maxNodes' => 18],
+        )->source);
+    }
+
     public function testInvalidAndNonHtmlBudgetOptionsAreRejected(): void
     {
         foreach ([-1, 1.5, '2', null] as $value) {

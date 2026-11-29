@@ -71,6 +71,6 @@ final class HtmlNodeBudget
         $rows = $node->parent === null ? 1 : ($remainingRows[spl_object_id($node->parent)] ?? 1);
         $down = min(TableReader::htmlInteger($node->attr('rowspan')) ?? 1, 65_534, $rows);
 
-        return max(0, $columns - 1) + max(0, $down - 1);
+        return max(1, $columns) * max(1, $down) - 1;
     }
 }
