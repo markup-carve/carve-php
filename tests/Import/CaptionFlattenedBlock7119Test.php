@@ -133,4 +133,15 @@ final class CaptionFlattenedBlock7119Test extends TestCase
             array_map(static fn ($d): string => (string)$d->path, $result->diagnostics),
         );
     }
+
+    public function testManyCaptionsReportOneWrapperEach(): void
+    {
+        $html = str_repeat('<figure><img src=i alt=x><figcaption><div>y</div></figcaption></figure>', 64);
+        $result = Carve::importHtml($html);
+        self::assertCount(64, $result->diagnostics);
+        foreach ($result->diagnostics as $at => $diagnostic) {
+            self::assertSame('/children/' . $at . '/caption/children/0', $diagnostic->path);
+            self::assertSame('Carve source cannot spell a div node here', $diagnostic->message);
+        }
+    }
 }

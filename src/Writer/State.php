@@ -335,8 +335,9 @@ final class State
      * @param array<mixed> $block
      * @param bool $singleCaptionParagraph
      * @param string $part
+     * @param int $firstLoss The first diagnostic emitted while flattening this block.
      */
-    public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph, string $part): void
+    public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph, string $part, int $firstLoss): void
     {
         $paragraphs = [];
         $pending = [[$block, $path]];
@@ -361,15 +362,30 @@ final class State
             $paragraph = reset($paragraphs);
             if (self::captionParagraphReadsBack($paragraph, $part)) {
                 $paragraphPath = (string)array_key_first($paragraphs);
-                $this->losses = array_values(array_filter(
-                    $this->losses,
-                    static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
-                        || $loss->path !== $paragraphPath,
-                ));
-                unset($this->lost[$paragraphPath]);
+                $this->removeFlattenedParagraphLoss($paragraphPath, $firstLoss);
             }
         }
         $this->lose($path, is_string($block['type'] ?? null) ? $block['type'] : '', null);
+    }
+
+    /**
+     * A caption block's own losses are at the end of the list. Swap away its paragraph loss without rescanning losses
+     * from earlier captions or changing the list's append-only length checkpoint.
+     */
+    private function removeFlattenedParagraphLoss(string $path, int $firstLoss): void
+    {
+        $last = count($this->losses) - 1;
+        for ($at = $firstLoss; $at <= $last; $at++) {
+            $loss = $this->losses[$at];
+            if ($loss->code !== 'structure-unspellable' || $loss->path !== $path) {
+                continue;
+            }
+            $this->losses[$at] = $this->losses[$last];
+            array_pop($this->losses);
+            unset($this->lost[$path]);
+
+            return;
+        }
     }
 
     /**
