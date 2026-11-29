@@ -1417,6 +1417,8 @@ final class DataRules
     private function runLineRules(DataModel $model, array $byKind, array $lineFilters, array $absentRule, array $verbatimLeaves): void
     {
         $lineCandidates = [];
+        $quoteFence = !($absentRule['quote-fence-ends-the-quote-above'] ?? false)
+            && $this->context->activeRule('quote-fence-ends-the-quote-above');
         foreach ($model->lines as $record) {
             $key = $record->leaf . "\0" . $record->shape;
             if (!isset($lineCandidates[$key])) {
@@ -1446,7 +1448,51 @@ final class DataRules
                 }
                 $this->apply($rule, $record);
             }
+            if ($quoteFence && $leadText === ':' && $record->prev?->quote_depth > $record->quote_depth) {
+                $this->reportListQuoteFence($record, $verbatimLeaves);
+            }
         }
+    }
+
+    /**
+     * The raw-line rule cannot see a quote mark that follows a list marker on the same line.
+     *
+     * @phpstan-param array<int|string, true> $verbatimLeaves
+     */
+    private function reportListQuoteFence(stdClass $record, array $verbatimLeaves): void
+    {
+        if (!str_contains($record->text, '::: >') || isset($verbatimLeaves[$record->leaf])) {
+            return;
+        }
+        $prev = $record->prev;
+        if ($prev === null || $prev->quote_depth <= $record->quote_depth || preg_match('/^[ \t]*>/', $prev->text)) {
+            return;
+        }
+        if (preg_match('/^([ \t]*)(::: >[\s\S]*?)[ \t]*$/', $record->text, $match) !== 1) {
+            return;
+        }
+        $start = $record->start + strlen($match[1]);
+        $ownerColumn = $this->quoteOwnerColumn($prev->ancestor_path);
+        if (
+            $ownerColumn === null
+            || $this->context->layout->columnOf($start, $record->quote_depth) < $ownerColumn
+        ) {
+            return;
+        }
+        $this->context->report('quote-fence-ends-the-quote-above', $start, $start + strlen($match[2]), '');
+    }
+
+    private function quoteOwnerColumn(string $path): ?int
+    {
+        while ($path !== '') {
+            $column = $this->context->layoutEntries[$path]['contentColumn'] ?? null;
+            if (is_int($column)) {
+                return $column;
+            }
+            $path = $this->context->layout->parent($path);
+        }
+
+        return null;
     }
 
     private static function lineTextGate(string $rule, stdClass $record): bool
