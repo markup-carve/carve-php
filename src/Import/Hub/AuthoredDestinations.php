@@ -50,7 +50,7 @@ final class AuthoredDestinations
     {
         $this->hasCode = str_contains($source, '`') || str_contains($source, '<')
             || str_contains($source, "\t") || str_contains($source, '    ') || str_contains($source, '~~~');
-        $this->hasReferences = preg_match('/\[[^\]\n]+\]:/', $source) === 1;
+        $this->hasReferences = str_contains($source, ']:');
     }
 
     public function restore(DocumentParsedEvent $event): void
@@ -118,7 +118,12 @@ final class AuthoredDestinations
             return $this->definitions;
         }
         $this->definitions = [];
-        preg_match_all('/\[([^\]\n]+)\]:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)?/', $this->source, $matches, PREG_OFFSET_CAPTURE);
+        preg_match_all(
+            '/^ {0,3}(?:> ?)* {0,3}\[([^\r\n]+?)\]:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)?/m',
+            $this->source,
+            $matches,
+            PREG_OFFSET_CAPTURE,
+        );
         foreach ($matches[0] as $i => [$line, $at]) {
             $label = mb_strtolower(trim($matches[1][$i][0]));
             $this->definitions[$label][] = [$line, $at];
@@ -267,27 +272,22 @@ final class AuthoredDestinations
         if (!$this->hasCode) {
             return false;
         }
-        foreach ($this->ignored ?? [] as [$start, $end]) {
-            if ($start <= $at && $at < $end) {
+        $ranges = $this->ignored ?? [];
+        $low = 0;
+        $high = count($ranges) - 1;
+        while ($low <= $high) {
+            $middle = intdiv($low + $high, 2);
+            [$start, $end] = $ranges[$middle];
+            if ($at < $start) {
+                $high = $middle - 1;
+            } elseif ($at >= $end) {
+                $low = $middle + 1;
+            } else {
                 return true;
             }
         }
-        $lineStart = strrpos(substr($this->source, 0, $at), "\n");
-        $prefix = substr($this->source, $lineStart === false ? 0 : $lineStart + 1, $at - ($lineStart === false ? 0 : $lineStart + 1));
-        if (preg_match_all('/(?<!\\\\)(`+)/', $prefix, $runs) < 1) {
-            return false;
-        }
-        $open = 0;
-        foreach ($runs[1] as $run) {
-            $length = strlen($run);
-            if ($open === 0) {
-                $open = $length;
-            } elseif ($length === $open) {
-                $open = 0;
-            }
-        }
 
-        return $open !== 0;
+        return false;
     }
 
     /**
@@ -316,6 +316,48 @@ final class AuthoredDestinations
             $ranges[] = [$at, $at + strlen($comment)];
         }
 
-        return $ranges;
+        usort($ranges, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $blocks = $ranges;
+        $blockAt = 0;
+        $blockCount = count($blocks);
+        preg_match_all('/(?<!\\\\)(`+)/', $this->source, $ticks, PREG_OFFSET_CAPTURE);
+        $opening = null;
+        foreach ($ticks[1] as [$run, $at]) {
+            while ($blockAt < $blockCount && $blocks[$blockAt][1] <= $at) {
+                $blockAt++;
+            }
+            if ($blockAt < $blockCount && $blocks[$blockAt][0] <= $at) {
+                continue;
+            }
+            if ($opening === null) {
+                $opening = [$at, strlen($run)];
+            } elseif (strlen($run) === $opening[1]) {
+                $ranges[] = [$opening[0], $at + strlen($run)];
+                $opening = null;
+            }
+        }
+
+        return self::mergedRanges($ranges);
+    }
+
+    /**
+     * @param array<array{int, int}> $ranges
+     *
+     * @return array<array{int, int}>
+     */
+    private static function mergedRanges(array $ranges): array
+    {
+        usort($ranges, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $merged = [];
+        foreach ($ranges as [$start, $end]) {
+            $last = count($merged) - 1;
+            if ($last >= 0 && $merged[$last][1] >= $start) {
+                $merged[$last][1] = max($merged[$last][1], $end);
+            } else {
+                $merged[] = [$start, $end];
+            }
+        }
+
+        return $merged;
     }
 }
