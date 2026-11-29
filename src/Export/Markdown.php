@@ -1761,6 +1761,9 @@ final class Markdown
         $counts = [];
         $visit = function (array $children) use (&$visit, &$counts): void {
             foreach ($children as $child) {
+                if ($child->type === 'footnote') {
+                    continue;
+                }
                 if ($child->type === 'heading') {
                     $attrs = $child->f['attrs'] ?? null;
                     $id = $attrs instanceof Attrs && $attrs->id !== null ? $attrs->id : ($child->f['generatedId'] ?? null);
@@ -1776,6 +1779,9 @@ final class Markdown
             }
         };
         $visit($this->x->document->children ?? []);
+        foreach ($this->x->renderState()->notes as $note) {
+            $visit($note->children ?? []);
+        }
     }
 
     private function collectKeys(): void
