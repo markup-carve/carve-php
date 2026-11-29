@@ -187,7 +187,7 @@ final class ExportTest extends TestCase
             ["```js\nx\n```", "```js\nx\n```\n"],
             ["a\n\n***\n\nb", "a\n\n---\n\nb\n"],
             ["|= A |= B |\n| 1 | 2 |", "| A | B |\n| --- | --- |\n| 1 | 2 |\n"],
-            ['{=mark=} {+ins+} {-del-}', "<mark>mark</mark> <ins>ins</ins> <del class=\"critic-delete\">del</del>\n"],
+            ['{=mark=} {+ins+} {-del-}', "<mark>mark</mark> <ins>ins</ins> ~~del~~\n"],
             ['[t](https://e.x "T")', "[t](https://e.x \"T\")\n"],
             ['![a](i.png)', "![a](i.png)\n"],
             ['<https://a.b>', "<https://a.b>\n"],

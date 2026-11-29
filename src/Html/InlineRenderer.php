@@ -738,6 +738,7 @@ final class InlineRenderer
             return $this->inlines($node->children ?? [], $depth + 1, true);
         }
         $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
+        $lang = self::definitionLanguage($lang, $def, $attrs);
         if ($this->o->profile === 'comment' && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
 
@@ -831,6 +832,21 @@ final class InlineRenderer
         }
 
         return $merged;
+    }
+
+    private static function definitionLanguage(?string $lang, ?Node $def, ?Attrs $referenceAttrs): ?string
+    {
+        if ($lang !== null) {
+            return $lang;
+        }
+        foreach ($referenceAttrs->pairs ?? [] as [$key]) {
+            if (strcasecmp($key, 'lang') === 0) {
+                return null;
+            }
+        }
+        $defined = $def?->f['lang'] ?? null;
+
+        return is_string($defined) ? $defined : null;
     }
 
     /**
@@ -994,6 +1010,7 @@ final class InlineRenderer
             return $this->unresolved($node, $attrs, $lang, 0);
         }
         $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
+        $lang = self::definitionLanguage($lang, $def, $attrs);
         $merged = self::mergeDefinition($attrs, $def);
         $tooltip = $def === null ? $node->f['tooltip'] ?? null : $def->f['tooltip'] ?? null;
         $structural = [['src', $this->destination(PlainText::str($src), $node, 'src')]];

@@ -613,7 +613,7 @@ final class Text
 
         return $node->children === null
             ? $this->captioned($this->clean($this->x->unexpandedInclude($node)) . "\n\n", $caption)
-            : $this->captioned($this->blocks($node->children), $caption);
+            : $this->blocks($node->children);
     }
 
     private function blockBlockExtension(Node $node): string

@@ -59,6 +59,7 @@ final class Markdown
         'emphasis' => 'inlineEmphasis',
         'strong' => 'inlineStrong',
         'strike' => 'inlineStrike',
+        'delete' => 'inlineDelete',
         'span' => 'span',
         'code' => 'inlineCode',
         'literal_inline' => 'inlineLiteralInline',
@@ -154,7 +155,6 @@ final class Markdown
         'superscript' => ['sup', []],
         'highlight' => ['mark', []],
         'insert' => ['ins', []],
-        'delete' => ['del', ['critic-delete']],
         'small_caps' => ['span', ['smallcaps']],
     ];
 
@@ -465,6 +465,13 @@ final class Markdown
                         continue;
                     }
                     $written = $this->inline($node);
+                    if (str_ends_with($out, '~~') && str_starts_with($written, '~~')) {
+                        $written = match ($node->type) {
+                            'delete' => $this->element('del', $node, ['critic-delete']),
+                            'strike' => $this->element('del', $node),
+                            default => $written,
+                        };
+                    }
                     $out .= $this->flankingSafe($node, $written, self::charBefore($out, strlen($out)), $list, $at + 1);
                 }
             } finally {
@@ -621,13 +628,14 @@ final class Markdown
      * @param \MarkupCarve\Carve\Node $node
      * @param string $delimiter
      * @param string $tag
+     * @param array<string> $base
      *
      * @return string
      */
-    private function delimitedNode(Node $node, string $delimiter, string $tag): string
+    private function delimitedNode(Node $node, string $delimiter, string $tag, array $base = []): string
     {
         if (self::hasAttributes($node->f['attrs'] ?? null) || in_array($delimiter, $this->open, true)) {
-            return $this->element($tag, $node);
+            return $this->element($tag, $node, $base);
         }
         $this->open[] = $delimiter;
         try {
@@ -684,7 +692,7 @@ final class Markdown
         $delimiter = match ($node->type) {
             'emphasis' => '*',
             'strong' => '**',
-            'strike' => '~~',
+            'strike', 'delete' => '~~',
             default => null,
         };
         if ($delimiter === null) {
@@ -701,7 +709,8 @@ final class Markdown
         }
         $tag = $node->type === 'emphasis' ? 'em' : ($node->type === 'strong' ? 'strong' : 'del');
 
-        return '<' . $tag . '>' . $core . '</' . $tag . '>';
+        return $node->type === 'delete' ? '<del class="critic-delete">' . $core . '</del>'
+            : '<' . $tag . '>' . $core . '</' . $tag . '>';
     }
 
     /**
@@ -861,6 +870,13 @@ final class Markdown
     private function inlineStrike(Node $node): string
     {
         return $this->delimitedNode($node, '~~', 'del');
+    }
+
+    private function inlineDelete(Node $node): string
+    {
+        $written = $this->delimitedNode($node, '~~', 'del', ['critic-delete']);
+
+        return (string)preg_replace('/^(\p{White_Space}*)<del>/u', '$1<del class="critic-delete">', $written, 1);
     }
 
     private function inlineCode(Node $node): string
@@ -1284,7 +1300,7 @@ final class Markdown
 
         return $node->children === null
             ? $this->captioned($node, self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n", $caption, "\n")
-            : $this->captioned($node, $this->blocks($node->children), $caption, "\n\n");
+            : $this->blocks($node->children);
     }
 
     private function blockBlockExtension(Node $node): string
@@ -1660,7 +1676,10 @@ final class Markdown
             if ($tight && $child->type === 'thematic_break' && ($above === 'paragraph' || $above === 'block_quote')) {
                 $written = "***\n\n";
             }
-            if ($tight && str_ends_with($out, "\n\n") && self::separatorCanGo($written, $above, $aboveWritten)) {
+            if (
+                ($tight || $above === 'list') && str_ends_with($out, "\n\n")
+                && self::separatorCanGo($written, $above, $aboveWritten)
+            ) {
                 $out = substr($out, 0, -1);
             }
             $out .= $written;
