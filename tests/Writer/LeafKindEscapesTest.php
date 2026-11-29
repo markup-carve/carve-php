@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 final class LeafKindEscapesTest extends TestCase
 {
     /**
-     * @return array<string, array{string, string}>
+     * @return array<string, array{string, string}|array{string, string, string}>
      */
     public static function cases(): array
     {
@@ -30,20 +30,22 @@ final class LeafKindEscapesTest extends TestCase
             'hard-break block line behind a heading line' => [
                 "::: \\\n:::\\\n:::\\\n# h\\\n.}\n",
                 "::: \\\n\\:::\n\\:::\n\\# h\n\\.}\n:::\n",
+                'unclosed-container-fence',
             ],
             'hard-break block in a quote' => [
                 "> ::: \\\n> :::\\\n> :::\\\n> # h\\\n> .y\n",
                 "> ::: \\\n> \\:::\n> \\:::\n> \\# h\n> \\.y\n> :::\n",
+                'unclosed-container-fence',
             ],
         ];
     }
 
     #[DataProvider('cases')]
-    public function testFormat(string $source, string $expected): void
+    public function testFormat(string $source, string $expected, ?string $parseCode = null): void
     {
         $result = Carve::formatWithDiagnostics($source);
         self::assertSame($expected, $result->source);
-        self::assertSame([], $result->codes());
+        self::assertSame($parseCode === null ? [] : [$parseCode], $result->codes());
         self::assertSame($expected, Carve::format($expected));
     }
 

@@ -57,6 +57,6 @@ final class Fuzz5WriterRenderImportTest extends TestCase
         $expected = "::: \\\n\\:::\n.}\n:::\n";
         self::assertSame($expected, Carve::write(Carve::parse($source)));
         self::assertSame($expected, Carve::formatWithDiagnostics($source)->source);
-        self::assertSame([], Carve::formatWithDiagnostics($source)->codes());
+        self::assertSame(['unclosed-container-fence'], Carve::formatWithDiagnostics($source)->codes());
     }
 }

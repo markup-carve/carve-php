@@ -20,7 +20,7 @@ final class RegionMarkerFenceTest extends TestCase
         $result = Carve::formatWithDiagnostics($input);
 
         self::assertSame("x[^n]\n\n[^n]: a\n\n  ```\n  x\n  ```\n\n%% #endregion\n", $result->source);
-        self::assertSame([], $result->diagnostics);
+        self::assertSame(['unclosed-code-fence'], $result->codes());
     }
 
     /**
