@@ -15,7 +15,9 @@ final class RepairAlignment
      *     text: array<int, int>,
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes?: string,
+     *     nodeTypes?: list<string>
      * } $candidate
      * @param string $source
      *
@@ -24,7 +26,9 @@ final class RepairAlignment
      *     text: array<int, int>,
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes?: string,
+     *     nodeTypes?: list<string>
      * }
      */
     public static function onto(array $candidate, string $source): array
@@ -39,6 +43,7 @@ final class RepairAlignment
             $candidate['text'] = [];
             $candidate['nodes'] = [];
             $candidate['ranges'] = [];
+            $candidate['compactNodes'] = '';
 
             return $candidate;
         }
@@ -53,6 +58,7 @@ final class RepairAlignment
         foreach ($candidate['nodes'] as [$path, $type, $start, $end]) {
             $nodes[] = [$path, $type, $map[$start] ?? strlen($source), $map[$end] ?? strlen($source)];
         }
+        $candidate['compactNodes'] = self::remapCompact($candidate['compactNodes'] ?? '', $map, strlen($source));
         $ranges = [];
         foreach ($candidate['ranges'] as $path => [$start, $end]) {
             $ranges[$path] = [$map[$start] ?? strlen($source), $map[$end] ?? strlen($source)];
@@ -62,6 +68,29 @@ final class RepairAlignment
         $candidate['ranges'] = $ranges;
 
         return $candidate;
+    }
+
+    /**
+     * Remap packed node starts without expanding them into PHP arrays.
+     *
+     * @param string $compact
+     * @param array<int, int> $map
+     * @param int $end
+     */
+    private static function remapCompact(string $compact, array $map, int $end): string
+    {
+        $shifted = '';
+        for ($at = 0, $length = strlen($compact); $at + 12 <= $length; $at += 12) {
+            $entry = unpack('Nhigh/Nlow/Ntype', substr($compact, $at, 12));
+            if (!is_array($entry)) {
+                continue;
+            }
+            $place = ($entry['high'] << 32) | $entry['low'];
+            $next = $map[$place] ?? $end;
+            $shifted .= pack('N3', $next >> 32, $next & 0xFFFFFFFF, $entry['type']);
+        }
+
+        return $shifted;
     }
 
     /**

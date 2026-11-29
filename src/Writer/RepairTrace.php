@@ -31,6 +31,16 @@ final class RepairTrace
     private array $nodeTypes = [];
 
     /**
+     * @var array<string, int>
+     */
+    private array $compactTypeIds = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $compactTypeNames = [];
+
+    /**
      * @var array<string, string> `packPath()` of the paths an inline node still to be traced may extend, by path.
      */
     private array $packed = [];
@@ -139,15 +149,23 @@ final class RepairTrace
         if (!$this->mark || $type === 'soft_break' || $type === 'hard_break') {
             return $source;
         }
-        $id = count($this->nodePaths);
-        $this->nodePaths[] = $this->punctuation ? $this->packedPath($path) : '';
-        if ($this->punctuation) {
-            // Nodes are traced inside out, so no later node extends the paths below this one.
-            foreach ($this->packedFrom[$path] ?? [] as $below) {
-                unset($this->packed[$below], $this->packedFrom[$below]);
+        if (!$this->punctuation) {
+            $id = $this->compactTypeIds[$type] ?? null;
+            if ($id === null) {
+                $id = count($this->compactTypeNames);
+                $this->compactTypeIds[$type] = $id;
+                $this->compactTypeNames[] = $type;
             }
-            unset($this->packedFrom[$path]);
+
+            return $this->marker . 'n' . $id . "\x02" . $source;
         }
+        $id = count($this->nodePaths);
+        $this->nodePaths[] = $this->packedPath($path);
+        // Nodes are traced inside out, so no later node extends the paths below this one.
+        foreach ($this->packedFrom[$path] ?? [] as $below) {
+            unset($this->packed[$below], $this->packedFrom[$below]);
+        }
+        unset($this->packedFrom[$path]);
         $this->nodeTypes[] = $type;
 
         return $this->marker . 'n' . $id . "\x02" . $source . $this->marker . 'e' . $id . "\x02";
@@ -242,7 +260,9 @@ final class RepairTrace
      *     text: array<int, int>,
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes: string,
+     *     nodeTypes: list<string>
      * }
      */
     public function decode(string $marked): array
@@ -251,8 +271,17 @@ final class RepairTrace
         $text = [];
         $nodes = [];
         $ranges = [];
+        $compactNodes = '';
         if ($this->marker === '') {
-            return ['source' => $marked, 'text' => $text, 'paths' => [], 'nodes' => $nodes, 'ranges' => $ranges];
+            return [
+                'source' => $marked,
+                'text' => $text,
+                'paths' => [],
+                'nodes' => $nodes,
+                'ranges' => $ranges,
+                'compactNodes' => '',
+                'nodeTypes' => [],
+            ];
         }
         $length = strlen($marked);
         for ($at = 0; $at < $length;) {
@@ -286,6 +315,8 @@ final class RepairTrace
             $place = strlen($source);
             if ($kind === 't' && isset($this->text[$id])) {
                 $text[$place] = $this->text[$id];
+            } elseif ($kind === 'n' && !$this->punctuation && isset($this->compactTypeNames[$id])) {
+                $compactNodes .= pack('N3', $place >> 32, $place & 0xFFFFFFFF, $id);
             } elseif ($kind === 'n' && isset($this->nodePaths[$id])) {
                 $nodes[$id] = [$this->nodePaths[$id], $this->nodeTypes[$id], $place, -1];
             } elseif ($kind === 'e' && isset($nodes[$id])) {
@@ -304,7 +335,15 @@ final class RepairTrace
             $at = $close + 1;
         }
 
-        return ['source' => $source, 'text' => $text, 'paths' => $this->textNodes, 'nodes' => $nodes, 'ranges' => $ranges];
+        return [
+            'source' => $source,
+            'text' => $text,
+            'paths' => $this->textNodes,
+            'nodes' => $nodes,
+            'ranges' => $ranges,
+            'compactNodes' => $compactNodes,
+            'nodeTypes' => $this->compactTypeNames,
+        ];
     }
 
     /**

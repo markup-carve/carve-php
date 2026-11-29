@@ -19,6 +19,8 @@ final class Node
      */
     private ?array $writtenTree = null;
 
+    private bool $readback = false;
+
     /**
      * @var array<string, list<\MarkupCarve\Carve\Writer\Check\Node>> The node lists of the node by field (`children`, `caption`, `title`).
      */
@@ -99,7 +101,49 @@ final class Node
         if ($reuseWrittenTree) {
             $mirror->writtenTree = $node;
             $mirror->fields = [];
+        } elseif ($readback) {
+            $mirror->readback = true;
+            unset($mirror->fields['type'], $mirror->fields['value'], $mirror->fields['pos']);
         }
+
+        return $mirror;
+    }
+
+    /**
+     * Build a scoped read-back mirror while releasing its decoded array tree.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     */
+    public static function mirrorConsumed(array &$node, string $path = ''): self
+    {
+        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $fields = [];
+        $slots = [];
+        foreach (array_keys($node) as $name) {
+            $field = &$node[$name];
+            if (is_array($field) && !array_is_list($field) && is_string($field['type'] ?? null) && $name !== 'attrs') {
+                $childPath = $name === 'caption' ? "{$path}/caption" : '';
+                $slots[(string)$name] = [self::mirrorConsumed($field, $childPath)];
+            } elseif (is_array($field) && self::isNodeList($field)) {
+                $list = [];
+                foreach (array_keys($field) as $at) {
+                    if (is_array($field[$at])) {
+                        $list[] = self::mirrorConsumed($field[$at]);
+                    }
+                    unset($field[$at]);
+                }
+                $slots[(string)$name] = $list;
+            } else {
+                $fields[(string)$name] = $field;
+            }
+            unset($field);
+            unset($node[$name]);
+        }
+        $mirror = new self($type, $path, $fields);
+        $mirror->slots = $slots;
+        $mirror->readback = true;
+        unset($mirror->fields['type'], $mirror->fields['value'], $mirror->fields['pos']);
 
         return $mirror;
     }
@@ -163,12 +207,16 @@ final class Node
 
     public function field(string $name): mixed
     {
+        if ($this->readback) {
+            return $this->fieldMap()[$name] ?? null;
+        }
+
         return ($this->writtenTree ?? $this->fields)[$name] ?? null;
     }
 
     public function string(string $name): ?string
     {
-        $value = ($this->writtenTree ?? $this->fields)[$name] ?? null;
+        $value = $this->field($name);
 
         return is_string($value) ? $value : null;
     }
@@ -180,6 +228,18 @@ final class Node
      */
     public function fieldMap(): array
     {
+        if ($this->readback) {
+            $fields = $this->fields;
+            $fields['type'] = $this->type;
+            if ($this->value !== null) {
+                $fields['value'] = $this->value;
+            }
+            if ($this->start !== null && $this->end !== null) {
+                $fields['pos'] = $this->start << 32 | $this->end;
+            }
+
+            return $fields;
+        }
         if ($this->writtenTree === null) {
             return $this->fields;
         }
@@ -206,7 +266,7 @@ final class Node
         if ($this->writtenTree !== null) {
             return $this->writtenTree;
         }
-        $node = $this->fields;
+        $node = $this->fieldMap();
         foreach ($this->slots as $name => $list) {
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()

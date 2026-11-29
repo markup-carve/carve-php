@@ -11,7 +11,6 @@ use WeakMap;
  * C2-W-088: a round escapes every potential opener of each kind its parse reports in a leaf block, a port of carve-js
  * write-kinds.ts. Offsets are bytes; the byte map carve-js keeps for its UTF-16 source is the identity here.
  *
- * @phpstan-import-type Leaf from \MarkupCarve\Carve\Writer\Check\KindBlock
  * @phpstan-type Starts array<int, array{int, list<int>}>
  * @phpstan-type BlockCache array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}
  * @phpstan-type BraceContext array{ranges: list<array{int, int}>, starts: Starts, comments: array<int, true>}
@@ -73,9 +72,9 @@ final class Kinds
                 $block = new KindBlock();
                 self::flatten($node->children(), $block->leaves, $bareBreaks);
                 foreach ($block->leaves as $index => $leaf) {
-                    if ($leaf['text'] !== null) {
-                        $owners[spl_object_id($leaf['text'])] = $block;
-                        $block->places[spl_object_id($leaf['text'])] = $index;
+                    if ($leaf->text !== null) {
+                        $owners[spl_object_id($leaf->text)] = $block;
+                        $block->places[spl_object_id($leaf->text)] = $index;
                     }
                 }
 
@@ -120,7 +119,7 @@ final class Kinds
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param list<Leaf> $out
+     * @param list<\MarkupCarve\Carve\Writer\Check\KindLeaf> $out
      * @param bool $bareBreaks
      */
     private static function flatten(array $nodes, array &$out, bool $bareBreaks): void
@@ -128,7 +127,7 @@ final class Kinds
         foreach ($nodes as $node) {
             if ($node->type === 'text') {
                 $before = $out[count($out) - 1] ?? null;
-                $out[] = self::leaf($node, $before === null || ($before['text'] === null && $before['kind'] === 'break'));
+                $out[] = self::leaf($node, $before === null || ($before->text === null && $before->kind === 'break'));
             } elseif ($node->isBreak()) {
                 // C2-I-047: the backslash of a written hard break is no whitespace, so a delimiter before it can open.
                 $out[] = self::markup('break', false, null, $node->type === 'hard_break' && !$bareBreaks);
@@ -145,19 +144,19 @@ final class Kinds
     }
 
     /**
-     * @return Leaf
+     * @return \MarkupCarve\Carve\Writer\Check\KindLeaf
      */
-    private static function leaf(Node $text, bool $lineStart): array
+    private static function leaf(Node $text, bool $lineStart): KindLeaf
     {
-        return ['text' => $text, 'lineStart' => $lineStart, 'kind' => '', 'dash' => false, 'mark' => null, 'backslash' => false];
+        return new KindLeaf($text, $lineStart, '', false, null, false);
     }
 
     /**
-     * @return Leaf
+     * @return \MarkupCarve\Carve\Writer\Check\KindLeaf
      */
-    private static function markup(string $kind, bool $dash, ?string $mark, bool $backslash): array
+    private static function markup(string $kind, bool $dash, ?string $mark, bool $backslash): KindLeaf
     {
-        return ['text' => null, 'lineStart' => false, 'kind' => $kind, 'dash' => $dash, 'mark' => $mark, 'backslash' => $backslash];
+        return new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
     }
 
     /**
@@ -203,11 +202,11 @@ final class Kinds
     }
 
     /**
-     * @phpstan-param Leaf|null $leaf
+     * @param \MarkupCarve\Carve\Writer\Check\KindLeaf|null $leaf
      */
-    private static function isDash(?array $leaf): bool
+    private static function isDash(?KindLeaf $leaf): bool
     {
-        return $leaf !== null && $leaf['text'] === null && $leaf['dash'];
+        return $leaf !== null && $leaf->text === null && $leaf->dash;
     }
 
     /**
@@ -217,12 +216,12 @@ final class Kinds
     {
         $next = $block->leaves[$index + 1] ?? null;
 
-        return $next !== null && $next['text'] === null ? $next['mark'] : null;
+        return $next !== null && $next->text === null ? $next->mark : null;
     }
 
     private static function textOf(KindBlock $block, int $index): string
     {
-        return $block->leaves[$index]['text']->value ?? '';
+        return $block->leaves[$index]->text->value ?? '';
     }
 
     /**
@@ -232,7 +231,7 @@ final class Kinds
     {
         $leaf = $block->leaves[$index + $step] ?? null;
 
-        return $leaf !== null && $leaf['text'] !== null ? $index + $step : -1;
+        return $leaf !== null && $leaf->text !== null ? $index + $step : -1;
     }
 
     /**
@@ -307,17 +306,15 @@ final class Kinds
     /**
      * The offset that makes the line opener of kind `key` text, where `leaf` starts a line of that shape.
      *
-     * @phpstan-param Leaf $leaf
-     *
+     * @param \MarkupCarve\Carve\Writer\Check\KindLeaf $leaf
      * @param string $key
-     * @param array $leaf
      *
      * @return list<int>
      */
-    private static function lineOffsets(string $key, array $leaf): array
+    private static function lineOffsets(string $key, KindLeaf $leaf): array
     {
-        $value = $leaf['text']->value ?? '';
-        if (!$leaf['lineStart'] || $value === '' || 'L' . self::lineShape($value) !== $key) {
+        $value = $leaf->text->value ?? '';
+        if (!$leaf->lineStart || $value === '' || 'L' . self::lineShape($value) !== $key) {
             return [];
         }
         if (str_starts_with($key, 'L0')) {
@@ -389,7 +386,7 @@ final class Kinds
             return self::hyphenOffsets($block, $index);
         }
 
-        return self::charOffsets($key, $block, $index, $leaf['text']->value ?? '');
+        return self::charOffsets($key, $block, $index, $leaf->text->value ?? '');
     }
 
     /**
@@ -414,13 +411,13 @@ final class Kinds
     private static function edge(KindBlock $block, int $index, int $step): int
     {
         $next = $block->leaves[$index + $step] ?? null;
-        if ($next !== null && $next['text'] === null && $next['backslash'] && $step > 0) {
+        if ($next !== null && $next->text === null && $next->backslash && $step > 0) {
             return 0x5C;
         }
-        if ($next === null || $next['text'] === null) {
-            return $next !== null && $next['kind'] === 'markup' ? 0x21 : -1;
+        if ($next === null || $next->text === null) {
+            return $next !== null && $next->kind === 'markup' ? 0x21 : -1;
         }
-        $value = $next['text']->value ?? '';
+        $value = $next->text->value ?? '';
         if ($value === '') {
             return 0x21;
         }
@@ -546,11 +543,11 @@ final class Kinds
                 $check->w->shared->reportedBraceKinds[$key] = true;
             }
             foreach ($block->leaves as $index => $leaf) {
-                if ($leaf['text'] === null) {
+                if ($leaf->text === null) {
                     continue;
                 }
                 foreach (self::kindOffsets($key, $block, $index) as $offset) {
-                    Compare::escapeAt($check, $leaf['text'], $offset);
+                    Compare::escapeAt($check, $leaf->text, $offset);
                 }
             }
         }
@@ -570,7 +567,7 @@ final class Kinds
         $index = $block->places[spl_object_id($node)] ?? -1;
         $inline = self::commentKind($braces, $node, $at) ?? self::kindKey($block, $index, $at, false);
         $line = isset($check->lineEscapes[spl_object_id($node)][$at])
-            || ($at === 0 && ($block->leaves[$index]['lineStart'] ?? false) && $inline === '{');
+            || ($at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === '{');
 
         return $line ? self::kindKey($block, $index, $at, true) : $inline;
     }
@@ -836,17 +833,15 @@ final class Kinds
     }
 
     /**
-     * @phpstan-param Leaf $leaf
-     *
-     * @param array $leaf
+     * @param \MarkupCarve\Carve\Writer\Check\KindLeaf $leaf
      * @param int $at
      */
-    private static function isLineOpener(array $leaf, int $at): bool
+    private static function isLineOpener(KindLeaf $leaf, int $at): bool
     {
-        if (!$leaf['lineStart']) {
+        if (!$leaf->lineStart) {
             return false;
         }
-        $value = $leaf['text']->value ?? '';
+        $value = $leaf->text->value ?? '';
         $first = $value[0] ?? '';
         if (!($first !== '' && ctype_alnum($first)) && ($first === '' || !str_contains(self::LINE_FIRST, $first))) {
             return false;
@@ -869,10 +864,10 @@ final class Kinds
     {
         $keys = [];
         foreach ($block->leaves as $index => $leaf) {
-            if ($leaf['text'] === null) {
+            if ($leaf->text === null) {
                 continue;
             }
-            foreach ($escapes[spl_object_id($leaf['text'])] ?? [] as $at) {
+            foreach ($escapes[spl_object_id($leaf->text)] ?? [] as $at) {
                 $line = self::isLineOpener($leaf, $at);
                 $inline = self::kindKey($block, $index, $at, false);
                 if (!$line || $inline !== '{') {
@@ -895,10 +890,10 @@ final class Kinds
     private static function bareOpener(KindBlock $block, string $key, array $placed): bool
     {
         foreach ($block->leaves as $index => $leaf) {
-            if ($leaf['text'] === null) {
+            if ($leaf->text === null) {
                 continue;
             }
-            $there = array_flip($placed[spl_object_id($leaf['text'])] ?? []);
+            $there = array_flip($placed[spl_object_id($leaf->text)] ?? []);
             foreach (self::kindOffsets($key, $block, $index) as $offset) {
                 if (!isset($there[$offset])) {
                     return true;

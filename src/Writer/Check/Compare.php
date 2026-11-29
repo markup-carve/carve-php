@@ -837,7 +837,8 @@ final class Compare
         }
         // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
         $options = $w->options + ['scope' => ['linkKeys' => $w->linkKeys, 'abbreviations' => $w->abbreviations]];
-        $parsed = Node::mirror(ReadbackRound::read($source, $options), '', false, true);
+        $read = ReadbackRound::read($source, $options);
+        $parsed = strlen($source) > 65536 ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
         $parsed->place($source);
         if ($short) {
             $store->keep($source, $parsed);

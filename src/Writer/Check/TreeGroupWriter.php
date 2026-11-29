@@ -51,6 +51,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     public function write(WriterState $w, array $group): void
     {
+        $w->groupCandidate = null;
         self::loseWritten($w, $group);
         self::escapeBacktickKinds($w, $group);
         self::placeEscapes($w, $group);
@@ -75,6 +76,7 @@ final class TreeGroupWriter implements GroupWriter
         } finally {
             $glued = GroupWrite::take();
         }
+        $w->groupCandidate = $candidate;
         $glued = self::rememberGlue($key, $glued);
         if ($glued !== []) {
             self::glue($w, $group, $glued);
@@ -106,6 +108,9 @@ final class TreeGroupWriter implements GroupWriter
      */
     public function marked(WriterState $w, array $group): array
     {
+        if ($w->groupCandidate !== null) {
+            return $w->groupCandidate;
+        }
         [$tree, $escapes] = self::document($w, $group);
         $map = [];
         foreach ($group as $at => $node) {

@@ -78,15 +78,16 @@ final class Unheld
         }
         $behind = $span[1] + $shift;
         $texts = self::writtenTexts($check->w->group, $ranges, $rebase, $shift);
-        $held = [];
-        foreach (is_array($candidate['nodes'] ?? null) ? $candidate['nodes'] : [] as $node) {
-            if (is_array($node) && is_string($node[1] ?? null) && is_int($node[2] ?? null)) {
-                $held[$node[1] . "\0" . ($node[2] + $shift)] = true;
+        $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
+        $types = [];
+        foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
+            if (is_string($type) && is_int($id)) {
+                $types[$type] = $id;
             }
         }
         $pending = array_reverse($parsed->children());
         while (($node = array_pop($pending)) !== null) {
-            if (!self::reportNode($check, $node, $texts, $held, $source, $behind)) {
+            if (!self::reportNode($check, $node, $texts, $held, $types, $shift, $source, $behind)) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
@@ -96,16 +97,26 @@ final class Unheld
      * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
-     * @param array<string, true> $held
+     * @param string $held Packed source offsets and type ids, in source order.
+     * @param array<string, int> $types
+     * @param int $shift
      * @param int $behind
      * @param string $source
      */
-    private static function reportNode(Check $check, Node $node, array $texts, array $held, string $source, int $behind): bool
-    {
+    private static function reportNode(
+        Check $check,
+        Node $node,
+        array $texts,
+        string $held,
+        array $types,
+        int $shift,
+        string $source,
+        int $behind,
+    ): bool {
         $at = $node->start;
         if (
             $at === null || $at < $behind || $node->type === 'text' || $node->type === 'soft_break'
-            || isset($held[$node->type . "\0" . $at])
+            || self::heldAt($held, $types[$node->type] ?? null, $at - $shift)
         ) {
             return false;
         }
@@ -128,6 +139,37 @@ final class Unheld
         }
 
         return true;
+    }
+
+    /**
+     * Whether the range-only trace wrote a node of `type` at `at`.
+     */
+    private static function heldAt(string $held, ?int $type, int $at): bool
+    {
+        if ($type === null || $at < 0) {
+            return false;
+        }
+        $key = pack('N2', $at >> 32, $at & 0xFFFFFFFF);
+        $low = 0;
+        $high = intdiv(strlen($held), 12);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if (strcmp(substr($held, $middle * 12, 8), $key) < 0) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+        for ($at = $low * 12, $length = strlen($held); $at + 12 <= $length; $at += 12) {
+            if (substr($held, $at, 8) !== $key) {
+                break;
+            }
+            if (substr($held, $at + 8, 4) === pack('N', $type)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
