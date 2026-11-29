@@ -39,6 +39,13 @@ final class HtmlTableBudget7102Test extends TestCase
         self::assertSame([], Carve::importHtml($html, ['maxNodes' => 7])->document['children']);
     }
 
+    public function testOnlyTheFirstTableCaptionIsRead(): void
+    {
+        $html = '<table><caption>one</caption><caption><table><tr><td colspan="1000">x</td></tr></table></caption>'
+            . '<tr><td>y</td></tr></table>';
+        self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 30])->source);
+    }
+
     public function testDiscardedListDefinitionAndFootnoteChildrenDoNotChargeSlots(): void
     {
         $inputs = [

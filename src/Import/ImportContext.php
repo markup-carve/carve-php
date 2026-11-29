@@ -75,6 +75,11 @@ final class ImportContext
     public bool $listTable = false;
 
     /**
+     * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
+     */
+    public ?HtmlNodeBudget $nodeBudget = null;
+
+    /**
      * @param bool $rawHtml
      * @param array<string, string> $labels
      */
