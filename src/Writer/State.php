@@ -330,8 +330,9 @@ final class State
      *
      * @param string $path
      * @param array<mixed> $block
+     * @param bool $singleCaptionParagraph
      */
-    public function coverFlattenedBlock(string $path, array $block): void
+    public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph): void
     {
         $paragraphs = [];
         $pending = [[$block, $path]];
@@ -349,7 +350,7 @@ final class State
             }
         }
         // A single paragraph becomes the caption's paragraph. Two or more merge, losing each boundary.
-        if (count($paragraphs) === 1) {
+        if ($singleCaptionParagraph && count($paragraphs) === 1) {
             $paragraphPath = (string)array_key_first($paragraphs);
             $this->losses = array_values(array_filter(
                 $this->losses,

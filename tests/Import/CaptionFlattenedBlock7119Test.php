@@ -62,4 +62,19 @@ final class CaptionFlattenedBlock7119Test extends TestCase
             array_map(static fn ($d): string => (string)$d->path, $result->diagnostics),
         );
     }
+
+    public function testParagraphInSiblingCaptionBlockKeepsBoundaryLoss(): void
+    {
+        $html = '<figure><img src=i alt=x><figcaption><div><p>x</p></div><p>y</p></figcaption></figure>';
+        $result = Carve::importHtml($html);
+        self::assertSame("![x](i)\n^ x y\n", $result->source);
+        self::assertSame(
+            [
+                '/children/0/caption',
+                '/children/0/caption/children/0',
+                '/children/0/caption/children/0/children/0',
+            ],
+            array_map(static fn ($d): string => (string)$d->path, $result->diagnostics),
+        );
+    }
 }
