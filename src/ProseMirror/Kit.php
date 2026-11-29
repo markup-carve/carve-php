@@ -185,6 +185,19 @@ final class Kit
             ));
         }
 
+        foreach ($names as $attribute) {
+            if (preg_match('/^(?:id|class)$/iD', $attribute) === 1) {
+                throw new InvalidArgumentException(sprintf(
+                    'mapping: the %s "%s" cannot keep the attribute "%s": '
+                        . 'Carve folds a key named id or class into the node\'s id and classes (C2-A-034). '
+                        . 'Map it with toTree and fromTree, for example as data-id.',
+                    $kind === 'marks' ? 'mark' : 'node',
+                    $name,
+                    $attribute,
+                ));
+            }
+        }
+
         // A declared node is an atom unless it has `content: true`.
         return new MappingEntry($as, $class, $names, $content, carve: $carve);
     }
