@@ -860,7 +860,7 @@ final class Carve
      * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input.
      *
      * @param string $input
-     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`.
+     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM.
      *
      * @throws \MarkupCarve\Carve\OptionError
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
@@ -881,10 +881,18 @@ final class Carve
         if (array_key_exists('maxNodes', $options)) {
             throw new OptionError('option maxNodes: HTML only');
         }
+        $math = $options['math'] ?? false;
+        if (array_key_exists('math', $options) && $from === 'djot') {
+            throw new OptionError('option math: Markdown or GFM only');
+        }
+        if (!is_bool($math)) {
+            throw new OptionError('option math: not a boolean');
+        }
+        unset($options['math']);
         $options = self::normalize($options);
         Options::from($options);
 
-        return HubImporter::import($input, $from, $options);
+        return HubImporter::import($input, $from, $options, math: $math);
     }
 
     /**

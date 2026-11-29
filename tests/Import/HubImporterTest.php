@@ -72,9 +72,9 @@ final class HubImporterTest extends TestCase
         $this->assertSame("\n", Carve::format(''));
     }
 
-    private static function source(string $input, string $from): string
+    private static function source(string $input, string $from, bool $math = false): string
     {
-        return Carve::importDocument($input, ['from' => $from])->source;
+        return Carve::importDocument($input, ['from' => $from] + ($math ? ['math' => true] : []))->source;
     }
 
     public function testMarkdownHeadingAtMinimumDependencyVersion(): void
@@ -120,7 +120,7 @@ final class HubImporterTest extends TestCase
     {
         $this->assertSame(
             "---\ntitle: a\n---\n\n\$`x` and\n\n\$\$`\\sum`\n\n::: note \"Head\"\nbody\n:::\n",
-            self::source("---\ntitle: a\n---\n\n\$x\$ and\n\n\$\$\n\\sum\n\$\$\n\n:::note[Head]\nbody\n:::\n", 'markdown'),
+            self::source("---\ntitle: a\n---\n\n\$x\$ and\n\n\$\$\n\\sum\n\$\$\n\n:::note[Head]\nbody\n:::\n", 'markdown', true),
         );
     }
 
@@ -142,10 +142,10 @@ final class HubImporterTest extends TestCase
 
     public function testReadsMathAsMicromarkDoes(): void
     {
-        $this->assertSame("\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown'));
+        $this->assertSame("\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown', true));
         $this->assertSame("\$5\n", self::source("\\\$5\n", 'markdown'));
         $this->assertSame("a \$ b\n", self::source("a \$ b\n", 'markdown'));
-        $this->assertSame("\$\$`x\ny`\n\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown'));
+        $this->assertSame("\$\$`x\ny`\n\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown', true));
     }
 
     public function testReadsNestedContainerDirectivesAndTheirAttributes(): void

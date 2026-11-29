@@ -134,6 +134,9 @@ or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`
 | `BbcodeToCarve` | not in PHP 0.2; BBCode import is JavaScript only (`@markup-carve/carve/import`) |
 | `MigrationResult`, `MigrationDiagnostic` | `ImportResult` and its diagnostics |
 
+Markdown and GFM import keep dollar math literal by default, as the 0.1 converter did. To import `$x$` and `$$`
+blocks as math, pass `['from' => 'gfm', 'math' => true]` (or use `'markdown'`). Currency such as `$5-$10` stays text.
+
 ## Tree
 
 | 0.1 | 0.2 |

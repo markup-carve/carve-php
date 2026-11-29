@@ -65,6 +65,22 @@ final class ImportCommandTest extends TestCase
         $this->assertStringContainsString('<!--c-->', $out);
     }
 
+    public function testMathIsOptInForMarkdownAndGfmOnTheCommandLine(): void
+    {
+        foreach (['markdown', 'gfm'] as $format) {
+            [$status, $source, $err] = self::call(['import', '--from', $format], "costs \$5-\$10 today\n");
+            $this->assertSame(0, $status, $err);
+            $this->assertSame("costs \$5-\$10 today\n", $source);
+            [$status, $source, $err] = self::call(['import', '--from', $format, '--math'], "value \$x\$\n");
+            $this->assertSame(0, $status, $err);
+            $this->assertSame("value \$`x`\n", $source);
+            [$status, $source, $err] = self::call(['import', '--from', $format, '--no-math'], "value \$x\$\n");
+            $this->assertSame(0, $status, $err);
+            $this->assertSame("value \$x\$\n", $source);
+        }
+        $this->assertSame(2, self::call(['import', '--from', 'html', '--math'], 'text')[0]);
+    }
+
     public function testUsageAndInputErrors(): void
     {
         $this->assertSame(2, self::call(['import'])[0]);
