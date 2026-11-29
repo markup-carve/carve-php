@@ -72,4 +72,14 @@ final class GfmAbbreviationPortTest extends TestCase
         self::assertSame("[X]{abbr=\"A > B\"}\n", $result->source);
         self::assertSame([], $result->codes());
     }
+
+    public function testIndentedFollowerKeepsTheReleasedSeparateParagraphReading(): void
+    {
+        // MarkdownToCarve 0.1.18 writes "*[A]: a\nb\n" for this input. Its parser gives expansion "a" and a "b" paragraph.
+        $result = Carve::importDocument("*[A]: a\n  b\n", ['from' => 'gfm']);
+
+        self::assertSame("*[A]: a\n\nb\n", $result->source);
+        self::assertSame('a', $result->document['children'][0]['expansion']);
+        self::assertSame('paragraph', $result->document['children'][1]['type']);
+    }
 }
