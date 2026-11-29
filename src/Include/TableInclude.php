@@ -121,7 +121,8 @@ final class TableInclude
         foreach ($starts as $index => $start) {
             $end = $starts[$index + 1] ?? $length;
             $record = substr($source, $start, $end - $start);
-            if (substr_count($record, "\n") <= 1 && is_array(Selection::marker($record, true))) {
+            $marker = substr_count($record, "\n") <= 1 ? Selection::marker($record, true) : null;
+            if (is_array($marker) && ($marker[0] || $marker[1] !== '')) {
                 continue;
             }
             $text .= $record;
