@@ -749,6 +749,17 @@ final class Blocks
     }
 
     /**
+     * A final fence below this container can stay open before a following comment (C2-W-123).
+     *
+     * @param array<mixed> $node
+     */
+    private function holdsTerminalFence(array $node): bool
+    {
+        return $this->isOpenContainer($node)
+            || in_array($node['type'] ?? '', ['block_quote', 'div', 'admonition', 'directive', 'figure_group', 'line_block'], true);
+    }
+
+    /**
      * The fence that ends the open container `node`, or null.
      *
      * @param array<mixed> $node
@@ -758,7 +769,7 @@ final class Blocks
     private function lastFence(array $node): ?array
     {
         $at = $node;
-        while ($this->isOpenContainer($at)) {
+        while ($this->holdsTerminalFence($at)) {
             $children = is_array($at['children'] ?? null) ? $at['children'] : [];
             $last = end($children);
             if (!is_array($last)) {
@@ -789,7 +800,10 @@ final class Blocks
             return;
         }
         $at = $node;
-        while ($this->isOpenContainer($at)) {
+        while ($this->holdsTerminalFence($at)) {
+            if ($this->hasColonRun($at, $path)) {
+                $this->w->openFences[$path] = true;
+            }
             $children = is_array($at['children'] ?? null) ? $at['children'] : [];
             $path .= '/children/' . (count($children) - 1);
             $last = end($children);
@@ -2329,7 +2343,9 @@ final class Blocks
         if (count($this->w->lines) === $mark && $blankWhenEmpty) {
             $this->w->emit($prefix, '');
         }
-        $this->w->emit($prefix, $run);
+        if (!isset($this->w->openFences[$path])) {
+            $this->w->emit($prefix, $run);
+        }
     }
 
     /**
