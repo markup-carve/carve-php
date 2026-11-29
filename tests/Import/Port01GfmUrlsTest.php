@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class Port01GfmUrlsTest extends TestCase
+{
+    public function testAMarkdownDestinationKeepsWhatCarveReadsLiterallyE1(): void
+    {
+        // 0.1.18: AMarkdownDestinationKeepsWhatCarveReadsLiterallyTest, E1; carve-php#6222.
+        $result = Carve::importDocument('see https://example.com/[a]b here', ['from' => 'gfm']);
+        $this->assertSame("see [https://example.com/[a]b](https://example.com/%5Ba%5Db) here\n", $result->source);
+        $this->assertSame(
+            '<p>see <a href="https://example.com/%5Ba%5Db">https://example.com/[a]b</a> here</p>',
+            Carve::render($result->source),
+        );
+    }
+
+    public function testMarkdownImportDestinationDivergencesC5(): void
+    {
+        // 0.1.18: MarkdownImportDestinationDivergencesTest, C5; carve#7038.
+        $result = Carve::importDocument('see https://e.com/[x](y) z', ['from' => 'gfm']);
+        $this->assertSame(
+            '<p>see <a href="https://e.com/%5Bx%5D(y)">https://e.com/[x](y)</a> z</p>',
+            Carve::render($result->source),
+        );
+    }
+
+    public function testAMarkdownAutolinkIsNotAnHtmlBlockWithSpace(): void
+    {
+        // 0.1.18: Converter/AMarkdownAutolinkIsNotAnHtmlBlockTest, "a space inside the brackets stays text".
+        $result = Carve::importDocument('<https://foo.bar/baz bim>', ['from' => 'gfm']);
+        $this->assertSame(
+            '<p>&lt;<a href="https://foo.bar/baz">https://foo.bar/baz</a> bim&gt;</p>',
+            Carve::render($result->source),
+        );
+    }
+
+    public function testAMarkdownAutolinkKeepsItsMeaningAfterEscapedAngle(): void
+    {
+        // 0.1.18: Converter/AMarkdownAutolinkKeepsItsMeaningTest, "an escaped opening bracket".
+        $result = Carve::importDocument('\\<https://example.com>', ['from' => 'gfm']);
+        $this->assertSame(
+            '<p>&lt;<a href="https://example.com%3E">https://example.com&gt;</a></p>',
+            Carve::render($result->source),
+        );
+    }
+}
