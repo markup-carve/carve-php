@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Extension\Tabs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,6 +29,16 @@ final class StrictStylePortTest extends TestCase
         $source = "{align=center style=\"color:red\" data-id=\"a\"}\n= Heading";
         $html = Carve::render($source, ['stripAuthoredStyle' => true]);
         self::assertStringContainsString('style="text-align: center;" data-id="a"', $html);
+        self::assertStringNotContainsString('color:red', $html);
+    }
+
+    public function testTabsWrapperUsesStrictStylePolicy(): void
+    {
+        // 0.1 test: Extension/TabsExtensionTest::testWrapperAttributesUseSafeModeFiltering.
+        $source = "{style=\"color:red\" data-ok=\"1\"}\n:::: tabs\n::: tab \"Tab\"\nContent.\n:::\n::::\n";
+        $options = ['extensions' => Tabs::extensions(true), 'stripAuthoredStyle' => true];
+        $html = Carve::render($source, $options);
+        self::assertStringContainsString('<div class="tabs" data-ok="1"', $html);
         self::assertStringNotContainsString('color:red', $html);
     }
 
