@@ -102,7 +102,8 @@ final class GfmAbbreviationExpansion
     private static function rawCodeTags(string $html, string $expansion): array
     {
         $authored = preg_replace('/(`+)[\s\S]*?\1/', '', $expansion) ?? $expansion;
-        $hasRawTag = preg_match('/<(?:code|pre|script|style|textarea)\b/i', $authored) === 1;
+        $hasRawTag = preg_match('/<(?:script|style|textarea)\b/i', $authored) === 1
+            || preg_match('/<(code|pre)\b[^>]*>[\s\S]*?<[^>]+>[\s\S]*?<\/\1>/i', $authored) === 1;
         $hasCodeSpan = preg_match('/(`+)[\s\S]*?\1/', $expansion) === 1;
         if (!$hasRawTag || $hasCodeSpan) {
             return [$html, []];
