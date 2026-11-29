@@ -2344,6 +2344,25 @@ final class BlockParser
         ) {
             $n -= 2;
         }
+        if ($n !== count($f->spans) || $f->kind === Frame::LINE_BLOCK && $f->lineComment !== null) {
+            // The body and its position must stop at the same retained line (C2-A-151).
+            $openerStart = $f->own >= 0 ? $f->own : $f->start;
+            $openerEnd = strpos($s, "\n", $openerStart);
+            $openerEnd = $openerEnd === false ? strlen($s) : $openerEnd;
+            if ($openerEnd > $openerStart && $s[$openerEnd - 1] === "\r") {
+                $openerEnd--;
+            }
+            $f->end = $n > 0 ? $f->spans[$n - 1] : $openerEnd;
+            if ($f->kind === Frame::LINE_BLOCK) {
+                // An open nested comment is a child, even though its lines are absent from line-block spans.
+                foreach ($f->hiddenComments as $comment) {
+                    $f->end = max($f->end, $comment->end);
+                }
+                if ($f->lineComment !== null) {
+                    $f->end = max($f->end, $f->lineComment->end);
+                }
+            }
+        }
         $f->spans = array_slice($f->spans, 0, $n);
     }
 
