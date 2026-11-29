@@ -98,6 +98,7 @@ final class Node
         $mirror->slots = $slots;
         if ($reuseWrittenTree) {
             $mirror->writtenTree = $node;
+            $mirror->fields = [];
         }
 
         return $mirror;
@@ -157,19 +158,37 @@ final class Node
      */
     public function hasChildren(): bool
     {
-        return isset($this->slots['children']) || array_key_exists('children', $this->fields);
+        return isset($this->slots['children']) || array_key_exists('children', $this->writtenTree ?? $this->fields);
     }
 
     public function field(string $name): mixed
     {
-        return $this->fields[$name] ?? null;
+        return ($this->writtenTree ?? $this->fields)[$name] ?? null;
     }
 
     public function string(string $name): ?string
     {
-        $value = $this->fields[$name] ?? null;
+        $value = ($this->writtenTree ?? $this->fields)[$name] ?? null;
 
         return is_string($value) ? $value : null;
+    }
+
+    /**
+     * Scalar fields for a comparison that enumerates them.
+     *
+     * @return array<string, mixed>
+     */
+    public function fieldMap(): array
+    {
+        if ($this->writtenTree === null) {
+            return $this->fields;
+        }
+        $fields = $this->writtenTree;
+        foreach ($this->slots as $name => $_) {
+            unset($fields[$name]);
+        }
+
+        return $fields;
     }
 
     public function isBreak(): bool

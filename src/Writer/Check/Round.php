@@ -553,7 +553,7 @@ final class Round
         if ($known !== null) {
             return $known;
         }
-        $fields = $node->fields;
+        $fields = $node->fieldMap();
         unset($fields['pos'], $fields['children']);
         $children = implode(',', array_map(static fn (Node $child): string => self::contentKey($w, $child), $node->children()));
         $key = json_encode($fields) . "[{$children}]";

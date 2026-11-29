@@ -222,7 +222,7 @@ final class Compare
             return !isset($node->slots['title']);
         }
 
-        return !self::skipped($node->fields + ['type' => $node->type], $name, $c->spanMarks);
+        return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $c->spanMarks);
     }
 
     // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
@@ -280,16 +280,16 @@ final class Compare
      */
     public static function differingField(Check $c, Node $e, Node $a): ?string
     {
-        foreach ($e->fields as $name => $field) {
+        foreach ($e->fieldMap() as $name => $field) {
             $name = (string)$name;
             $value = $name === 'attrs' ? self::writtenAttrs($c, $e) : $field;
-            if ($value !== null && self::isCompared($c, $e, $name) && !self::sameValue($value, $a->fields[$name] ?? null)) {
+            if ($value !== null && self::isCompared($c, $e, $name) && !self::sameValue($value, $a->field($name))) {
                 return $name;
             }
         }
-        foreach ($a->fields as $name => $value) {
+        foreach ($a->fieldMap() as $name => $value) {
             $name = (string)$name;
-            if ($value !== null && !isset($e->fields[$name]) && self::isCompared($c, $a, $name)) {
+            if ($value !== null && !isset($e->fieldMap()[$name]) && self::isCompared($c, $a, $name)) {
                 return $name;
             }
         }
