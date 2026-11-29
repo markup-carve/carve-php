@@ -11,10 +11,10 @@ use PHPUnit\Framework\TestCase;
 
 final class FootnoteLinkRepairTest extends TestCase
 {
-    public function testWholeTrialKeepsTheLinkInsideAFootnote(): void
+    public function testWholeTrialKeepsPriorKindEscapesInsideAFootnote(): void
     {
         $source = "[^n]: {\n`a`{l}[[`]\n- * ]()```[```";
-        $expected = "[^n]: {\n  `a`{l}[[\\`]\n  \\- * ]()`[`\n";
+        $expected = "[^n]: {\n  `a`{l}[[\\`]\n  \\- \\* ]()`[`\n";
 
         $result = Carve::formatWithDiagnostics($source);
 

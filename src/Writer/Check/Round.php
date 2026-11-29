@@ -819,18 +819,7 @@ final class Round
         }
         $w->trialsRetested = true;
         $saved = self::save($w);
-        $base = [];
-        foreach ($w->escapes as $id => $offsets) {
-            $base[$id] = array_values(array_filter($offsets, static function (int $at) use ($log, $id): bool {
-                foreach ($log as $entry) {
-                    if (spl_object_id($entry->node) === $id && $entry->at === $at) {
-                        return false;
-                    }
-                }
-
-                return true;
-            }));
-        }
+        $base = $w->escapes;
         $found = -1;
         foreach (self::subsetOrder(count($log)) as $subset) {
             $escapes = $base;
@@ -853,8 +842,6 @@ final class Round
             $isPlaced = in_array($escape->at, $saved['escapes'][spl_object_id($escape->node)] ?? [], true);
             if (($found & (1 << $bit)) !== 0 && !$isPlaced) {
                 $check->escapes[] = $escape;
-            } elseif (($found & (1 << $bit)) === 0 && $isPlaced) {
-                $check->retracted[] = $escape;
             }
         }
     }
