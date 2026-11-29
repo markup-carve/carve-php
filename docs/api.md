@@ -233,6 +233,7 @@ Class. The plain-text export of a 0.2 tree. It is also the writer of the reserve
 Class. The export of a 0.2 tree as text styled with ANSI escape sequences for a terminal. It is also the writer of the reserved target `ansi`.
 
 - `export(Node|array $tree, array $options = []): ExportResult`: The ANSI-styled text of `$tree` and the losses of the run.
+- Pass `colors => false` in `$options` for the same layout without SGR codes. `profile` selects export degradation.
 - `target(): string`
 - `write(Node|array $tree, array $options = []): string`
 
