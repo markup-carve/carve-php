@@ -101,7 +101,8 @@ final class GfmAbbreviationExpansion
      */
     private static function rawCodeTags(string $html, string $expansion): array
     {
-        if (preg_match('/<(?:code|pre|script|style|textarea)\b/i', $expansion) !== 1) {
+        $authored = preg_replace('/(`+)[\s\S]*?\1/', '', $expansion) ?? $expansion;
+        if (preg_match('/<(?:code|pre|script|style|textarea)\b/i', $authored) !== 1) {
             return [$html, []];
         }
         $base = "\u{E100}";

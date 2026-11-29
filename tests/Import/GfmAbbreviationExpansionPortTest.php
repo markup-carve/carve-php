@@ -30,6 +30,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
                 '~~x~~<code><br></code><br>y',
                 '~x~`<code>`{=html}`<br>`{=html}`</code>`{=html}`<br>`{=html}y',
             ],
+            'code span containing an HTML tag' => ['`<code>`', '`<code>`'],
         ];
     }
 
