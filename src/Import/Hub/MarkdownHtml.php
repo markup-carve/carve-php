@@ -35,7 +35,7 @@ final class MarkdownHtml
      */
     private const UNCOUNTED_LEVELS = 8;
 
-    public static function html(string $input, bool $gfm, Sink $sink): string
+    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false): string
     {
         $input = self::frontmatter($input, $sink);
         $input = self::protectDefinitionFollowers($input);
@@ -68,12 +68,14 @@ final class MarkdownHtml
         $raw = new RawHtmlRenderer($sink);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
-        $environment->addInlineParser(new MathInlineParser(), self::PRIORITY);
-        $environment->addBlockStartParser(new MathBlockParser(), self::PRIORITY);
+        if ($math) {
+            $environment->addInlineParser(new MathInlineParser(), self::PRIORITY);
+            $environment->addBlockStartParser(new MathBlockParser(), self::PRIORITY);
+            $mathRenderer = new MathRenderer();
+            $environment->addRenderer(Math::class, $mathRenderer);
+            $environment->addRenderer(MathBlock::class, $mathRenderer);
+        }
         $environment->addBlockStartParser(new DirectiveParser(), self::PRIORITY);
-        $math = new MathRenderer();
-        $environment->addRenderer(Math::class, $math);
-        $environment->addRenderer(MathBlock::class, $math);
         $directives = new DirectiveRenderer();
         $environment->addRenderer(Directive::class, $directives);
         $environment->addRenderer(DirectiveLabel::class, $directives);

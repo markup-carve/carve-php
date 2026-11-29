@@ -34,7 +34,7 @@ final class ImportCommand
      *
      * @var array<string, string>
      */
-    private const NEGATED_SWITCHES = ['no-raw-html' => 'rawHtml', 'no-strict-losses' => 'strictLosses'];
+    private const NEGATED_SWITCHES = ['no-raw-html' => 'rawHtml', 'no-strict-losses' => 'strictLosses', 'no-math' => 'math'];
 
     /**
      * @var array<string, string>
@@ -50,10 +50,12 @@ final class ImportCommand
         'allow-loss' => 'valueArgument',
         'max-render-losses' => 'valueArgument',
         'raw-html' => 'switchFlag',
+        'math' => 'switchFlag',
         'strict-losses' => 'switchFlag',
         'list-table' => 'switchFlag',
         'no-list-table' => 'switchFlag',
         'no-raw-html' => 'switchFlag',
+        'no-math' => 'switchFlag',
         'no-strict-losses' => 'switchFlag',
         'report-losses' => 'pathFlag',
         'output' => 'pathFlag',
@@ -63,7 +65,12 @@ final class ImportCommand
     /**
      * @var array<string, string>
      */
-    private const SWITCHES = ['--raw-html' => 'rawHtml', '--strict-losses' => 'strictLosses', '--list-table' => 'listTable'];
+    private const SWITCHES = [
+        '--raw-html' => 'rawHtml',
+        '--strict-losses' => 'strictLosses',
+        '--list-table' => 'listTable',
+        '--math' => 'math',
+    ];
 
     /**
      * @param array<string> $args The arguments after `import`.
@@ -116,9 +123,7 @@ final class ImportCommand
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
-            $result = $from === 'html'
-                ? HtmlImporter::import($html, $options, checksTree: false)
-                : HubImporter::import($html, $from, $options, checksTree: false);
+            $result = self::importInput($html, $from, $options);
         } catch (OptionError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         } catch (ImportInputError $e) {
@@ -129,6 +134,33 @@ final class ImportCommand
         }
 
         return self::finish($result, $options, $display, [$from, $html], $output, $report, $out, $err);
+    }
+
+    /**
+     * @param string $input
+     * @param string $from
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Import\ImportInputError ! From the format or HTML importer.
+     * @throws \MarkupCarve\Carve\Json\TreeError ! From the imported tree check.
+     *
+     * @return \MarkupCarve\Carve\Import\ImportResult
+     */
+    private static function importInput(string $input, string $from, array &$options): ImportResult
+    {
+        $math = array_key_exists('math', $options) ? $options['math'] : false;
+        if (!is_bool($math)) {
+            throw new OptionError('option math: not a boolean');
+        }
+        if (array_key_exists('math', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
+            throw new OptionError('option math: Markdown or GFM only');
+        }
+        unset($options['math']);
+
+        return $from === 'html'
+            ? HtmlImporter::import($input, $options, checksTree: false)
+            : HubImporter::import($input, $from, $options, checksTree: false, math: $math);
     }
 
     private static function validatePaths(?string $output, ?string $report): void
