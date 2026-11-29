@@ -92,6 +92,11 @@ final class Profile
         'frontmatter' => true,
     ];
 
+    public static function reportsSilentType(string $type): bool
+    {
+        return isset(self::REPORTED_SILENT[$type]);
+    }
+
     /**
      * @var array<string, true>|null
      */

@@ -227,7 +227,7 @@ final class Exporter
                 }
             }
         }
-        if (!$this->allowsExportBlock($node, $profile)) {
+        if (Profile::reportsSilentType($node->type) && !$this->allowsExportBlock($node, $profile)) {
             $this->profileLoss($node);
         }
     }

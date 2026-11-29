@@ -89,4 +89,16 @@ final class ProfilePlainPortTest extends TestCase
             }
         }
     }
+
+    public function testUnusedAbbreviationDefinitionIsSilentWithoutLoss(): void
+    {
+        $tree = Carve::parse("*[B]: bee\n\nNo abbreviation.");
+        foreach (['comment', 'minimal'] as $profile) {
+            foreach ([new PlainTextExporter(), new MarkdownExporter()] as $exporter) {
+                $result = $exporter->export($tree, ['profile' => $profile, 'strictLosses' => true]);
+                self::assertSame("No abbreviation.\n", $result->output);
+                self::assertSame([], $result->codes());
+            }
+        }
+    }
 }
