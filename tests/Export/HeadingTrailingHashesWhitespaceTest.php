@@ -47,4 +47,22 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
             self::assertSame($markdown, $exporter->export(Carve::parse($source))->output);
         }
     }
+
+    public function testEmbeddedLineFeedInHeadingTreeDoesNotStartAnotherHeading(): void
+    {
+        foreach (["a\n# b", "a\r\n# b"] as $value) {
+            $tree = [
+                'type' => 'document',
+                'astVersion' => '2.0',
+                'children' => [
+                    [
+                        'type' => 'heading',
+                        'level' => 1,
+                        'children' => [['type' => 'text', 'value' => $value]],
+                    ],
+                ],
+            ];
+            self::assertSame("# a # b\n", (new MarkdownExporter())->export($tree)->output);
+        }
+    }
 }
