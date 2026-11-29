@@ -12,7 +12,7 @@ final class GfmAbbreviationRenderer implements NodeRendererInterface
 {
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
     {
-        $source = $node instanceof GfmAbbreviation ? $node->source : '';
+        $source = $node instanceof GfmAbbreviation ? GfmAbbreviationExpansion::normalize($node->source) : '';
 
         return '<template data-carve-abbreviations>' . Sink::escape($source) . '</template>';
     }

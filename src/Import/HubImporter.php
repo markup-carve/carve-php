@@ -8,6 +8,7 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
+use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
@@ -86,6 +87,7 @@ final class HubImporter
         if ($format === 'gfm') {
             $html = GfmAbbreviations::tags($html);
         }
+        $hasAbbreviations = $format === 'gfm' && str_contains($html, 'data-carve-abbreviations');
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
@@ -100,7 +102,7 @@ final class HubImporter
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, &$fixups): array {
+            finish: static function (array $children) use ($sink, $format, $hasAbbreviations, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
                 $children = self::commentEmptyBodies($children);
@@ -109,7 +111,7 @@ final class HubImporter
                     $children = HeadingFragmentFixup::apply($children, $fixups);
                 }
 
-                return $children;
+                return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
             },
             report: static function (array $diagnostics) use (&$fixups): array {
                 return array_merge($fixups, self::withoutHtmlRanges($diagnostics));
