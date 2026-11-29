@@ -271,6 +271,7 @@ Class. Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap ki
 - `static carveTypeFor(string $proseMirrorName): ?string`: The Carve tree type of a ProseMirror node or mark name of the kit, or null when the kit does not map it. `carveBlock` and `carveInline` carry a whole node of any type and give null.
 - `static proseMirrorNames(): array`: Every ProseMirror node and mark name the kit maps to one Carve tree type, as name => tree type.
 - `convert(array|string $doc, array $options = []): string`: The canonical Carve source of a ProseMirror document.
+- `convertWithDiagnostics(array|string $doc, array $options = []): WriteResult`: The nearest Carve source and writer losses of the same tree used by `convert()`.
 - `toTree(array|string $doc): array`: The Carve 0.2 `document` tree of a ProseMirror document, as decoded AST JSON.
 - `toTreeWithOrigins(array|string $doc): array`: The tree; for each top-level block the index of the loaded block it came from (null for a block the editor added); and by tree path, the JSON pointer of the ProseMirror node or mark each tree node came from.
 

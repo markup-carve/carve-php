@@ -60,9 +60,16 @@ $doc = ['type' => 'doc', 'content' => [
     ]],
 ]];
 assert((new ProseMirrorToCarve())->convert($doc) === "== Title\n\n*bold*\n");
+$written = (new ProseMirrorToCarve())->convertWithDiagnostics($doc);
+assert($written->source === "== Title\n\n*bold*\n" && $written->diagnostics === []);
 ```
 
-`convert()` writes with `Carve::write()` and takes its options. `toTree()` returns the tree as decoded AST JSON, and
+`convert()` writes with `Carve::write()` and takes its options. It throws `CarveWriteError` with
+`structure-unspellable` when the tree cannot be spelled without loss, for example a table cell with two paragraphs.
+`convertWithDiagnostics()` takes the same input and options and returns a `WriteResult` with the nearest source and
+writer diagnostics instead of throwing on a writer loss. Its `source` and `diagnostics` fields are shown above.
+
+`toTree()` returns the tree as decoded AST JSON, and
 `toTreeWithOrigins()` also says, for each top-level block, which loaded block it came from (`null` for a block the
 editor added), and gives the `pointers` of [Editor positions for findings](#editor-positions-for-findings).
 
@@ -101,7 +108,8 @@ A declared entry has:
 - `as`: `span` (inline) or `div` (block). A mark is always a `span` around the text it covers.
 - `class`: the one class that names the type in Carve.
 - `attributes`: the ProseMirror attributes to keep, each as a key/value pair: a string as it is, any other value as
-  JSON. On load the value is a string.
+  JSON. On load the value is a string. The list cannot contain `id` or `class` in any letter case because Carve folds
+  those names into its node id or classes (C2-A-034). Use the closure route below with `data-id` for a host id.
 - `content`: `true` for a node with content (inlines in a span, blocks in a div). Without it the node is an atom.
 - `carve`: `true` when the editor's node type has a `carve` attribute (`addAttributes: () => ({ carve: { default:
   null, rendered: false } })`). The renderer then records a top-level node's place in the loaded document, so
