@@ -278,7 +278,7 @@ final class InlineReader
 
                 continue;
             }
-            if ($kept || isset($item['lang']) || isset($item['dir'])) {
+            if ($kept || (isset($item['lang']) && $item['lang'] !== '') || isset($item['dir'])) {
                 $this->context->report($node, 'import-structure-repaired', 'Empty HTML ' . $node->name . ' with attributes dropped');
             }
         }
