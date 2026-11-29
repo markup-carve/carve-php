@@ -339,7 +339,6 @@ final class State
     public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph, string $part): void
     {
         $paragraphs = [];
-        $branched = false;
         $pending = [[$block, $path]];
         while ($pending !== []) {
             [$node, $at] = array_pop($pending);
@@ -349,7 +348,6 @@ final class State
                 continue;
             }
             $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-            $branched = $branched || count($children) > 1;
             foreach ($children as $index => $child) {
                 if (!is_array($child)) {
                     continue;
@@ -361,7 +359,7 @@ final class State
         // A paragraph survives only if it reads back as itself; sibling blocks may add or drop content.
         if ($singleCaptionParagraph && count($paragraphs) === 1) {
             $paragraph = reset($paragraphs);
-            if (!$branched || self::captionParagraphReadsBack($paragraph, $part)) {
+            if (self::captionParagraphReadsBack($paragraph, $part)) {
                 $paragraphPath = (string)array_key_first($paragraphs);
                 $this->losses = array_values(array_filter(
                     $this->losses,
@@ -404,6 +402,9 @@ final class State
      */
     private static function plainCaptionParagraphText(array $paragraph): ?string
     {
+        if (array_diff(array_keys($paragraph), ['type', 'children']) !== []) {
+            return null;
+        }
         $inlines = $paragraph['children'] ?? null;
         if (!is_array($inlines) || count($inlines) !== 1 || !is_array($inlines[0] ?? null)) {
             return null;
