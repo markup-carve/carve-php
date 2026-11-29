@@ -82,6 +82,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderFootnotesSection(): string
     {
+        $html = parent::renderFootnotesSection();
         $context = $this->getRenderContext();
         $labels = [];
         foreach ($context->footnoteNumbers as $label => $number) {
@@ -89,7 +90,6 @@ final class DjotHtmlRenderer extends HtmlRenderer
                 $labels[$number] ??= $label;
             }
         }
-        $html = parent::renderFootnotesSection();
 
         return preg_replace_callback('/<li id="fn([0-9]+)"/', static function (array $match) use ($labels): string {
             $label = $labels[(int)$match[1]] ?? null;
