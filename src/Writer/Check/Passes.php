@@ -322,6 +322,8 @@ final class Passes
         for ($round = 0;; $round++) {
             if ($round > 0) {
                 Kinds::releaseLargeGroup($w);
+                $w->parsed = null;
+                $w->lastCheck = null;
             }
             self::resetLines($w);
             $w->writeGroup($group);

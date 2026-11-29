@@ -44,9 +44,14 @@ final class RepairTrace
      * @param array<string, array<int, true>> $escapes Text paths and byte offsets escaped by prior rounds.
      * @param bool $mark
      * @param string $marker A byte sequence absent from the unmarked candidate.
+     * @param bool $punctuation Whether to trace punctuation owners.
      */
-    public function __construct(private array $escapes = [], private bool $mark = true, private string $marker = '')
-    {
+    public function __construct(
+        private array $escapes = [],
+        private bool $mark = true,
+        private string $marker = '',
+        private bool $punctuation = true,
+    ) {
     }
 
     /**
@@ -112,7 +117,7 @@ final class RepairTrace
                     $escaped[$at] = true;
                 }
             }
-            if ($this->mark && Text::isPunct($char)) {
+            if ($this->mark && $this->punctuation && Text::isPunct($char)) {
                 $id = count($this->text);
                 $this->text[] = $nodeId << 32 | ($from + $at);
                 $out .= $this->marker . 't' . $id . "\x02";
@@ -135,12 +140,14 @@ final class RepairTrace
             return $source;
         }
         $id = count($this->nodePaths);
-        $this->nodePaths[] = $this->packedPath($path);
-        // Nodes are traced inside out, so no later node extends the paths below this one.
-        foreach ($this->packedFrom[$path] ?? [] as $below) {
-            unset($this->packed[$below], $this->packedFrom[$below]);
+        $this->nodePaths[] = $this->punctuation ? $this->packedPath($path) : '';
+        if ($this->punctuation) {
+            // Nodes are traced inside out, so no later node extends the paths below this one.
+            foreach ($this->packedFrom[$path] ?? [] as $below) {
+                unset($this->packed[$below], $this->packedFrom[$below]);
+            }
+            unset($this->packedFrom[$path]);
         }
-        unset($this->packedFrom[$path]);
         $this->nodeTypes[] = $type;
 
         return $this->marker . 'n' . $id . "\x02" . $source . $this->marker . 'e' . $id . "\x02";

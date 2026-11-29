@@ -802,14 +802,14 @@ final class Compare
             $w->shared->chars += strlen($source);
         }
         // A longer source that one of the last rounds wrote again is counted as a parse, but its tree is reused.
-        $recent = $plain && !$cacheable ? $cache->recentTree($source) : null;
+        $recent = $plain && !$cacheable && strlen($source) <= 65536 ? $cache->recentTree($source) : null;
         if ($recent !== null) {
             return $recent;
         }
         $parsed = self::parsedTree($w, $source, $cacheable);
         if ($cacheable) {
             $cache->remember($source, $parsed, $known);
-        } elseif ($plain) {
+        } elseif ($plain && strlen($source) <= 65536) {
             $cache->rememberRecent($source, $parsed);
         }
         PassMemo::keepCharged($w, $charge, $cacheable, $parsed);

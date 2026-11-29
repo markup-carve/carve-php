@@ -70,7 +70,7 @@ final class TreeGroupWriter implements GroupWriter
         $key = md5(serialize([$tree, $escapes, $this->options, $layout === null ? null : $map]));
         GroupWrite::start();
         try {
-            $candidate = $plain ? null : Writer::bareCandidate($tree, $layout, $this->options, $escapes);
+            $candidate = $plain ? null : Writer::rangeCandidate($tree, $layout, $this->options, $escapes);
             $source = $candidate['source'] ?? Writer::bareSource($tree, $layout, $this->options, $escapes);
         } finally {
             $glued = GroupWrite::take();
@@ -112,7 +112,7 @@ final class TreeGroupWriter implements GroupWriter
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
 
-        return Writer::bareCandidate($tree, $this->layoutFor($map), $this->options, $escapes);
+        return Writer::rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes);
     }
 
     /**

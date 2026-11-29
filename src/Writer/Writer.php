@@ -4573,6 +4573,34 @@ final class Writer
     }
 
     /**
+     * A marked group candidate used only for its text and node ranges.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param array<string, array<int, true>> $escapes
+     *
+     * @return array{
+     *     source: string,
+     *     text: array<int, int>,
+     *     paths: array<int, string>,
+     *     nodes: array<int, array{string, string, int, int}>,
+     *     ranges: array<string, array{int, int}>
+     * }
+     */
+    public static function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes): array
+    {
+        $bare = self::bareSource($tree, $layout, $options, $escapes);
+        do {
+            $marker = "\x01" . bin2hex(random_bytes(6)) . "\x03";
+        } while (str_contains($bare, $marker));
+        $trace = new RepairTrace($escapes, true, $marker, false);
+        $result = self::writeInternal($tree, $layout, $options, $trace);
+
+        return RepairAlignment::onto($trace->decode($result->source), $bare);
+    }
+
+    /**
      * The source of `bareCandidate()`, without the marked write that maps its positions.
      *
      * @param array<string, mixed> $tree
