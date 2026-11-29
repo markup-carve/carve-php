@@ -240,4 +240,22 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testCodeBlockLinesKeepLiteralEscapedPipes(): void
+    {
+        $this->assertSame(
+            "```\n``` bogus\n| https://e.com/a\\|b | z |\n|---|---|\n```\n",
+            Carve::importDocument(
+                "```\n``` bogus\n| https://e.com/a\\|b | z |\n|---|---|\n```\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "```\n| https://e.com/a\\|b | z |\n|---|---|\n```\n",
+            Carve::importDocument(
+                "\t| https://e.com/a\\|b | z |\n\t|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

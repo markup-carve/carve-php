@@ -92,7 +92,7 @@ final class GfmTableUrlEscapes
             $visible = self::visible($line);
             $quoteDepth = self::quoteDepth($line);
             $body = self::afterQuote($line);
-            $indent = strspn($body, ' ');
+            $indent = self::indentColumns($body);
             if (preg_match('/^ *(?:[-+*] |[0-9]+[.)] )/', $body, $item) === 1) {
                 $listIndent = strlen($item[0]);
                 $inTable = false;
@@ -175,6 +175,22 @@ final class GfmTableUrlEscapes
         return preg_replace('/^(?: {0,3}> ?)+/', '', $line) ?? $line;
     }
 
+    private static function indentColumns(string $line): int
+    {
+        $columns = 0;
+        for ($i = 0, $length = strlen($line); $i < $length; $i++) {
+            if ($line[$i] === ' ') {
+                $columns++;
+            } elseif ($line[$i] === "\t") {
+                $columns += 4 - $columns % 4;
+            } else {
+                break;
+            }
+        }
+
+        return $columns;
+    }
+
     private static function startsBlock(string $line): bool
     {
         $pattern = '/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}'
@@ -191,7 +207,10 @@ final class GfmTableUrlEscapes
         $run = $match[1];
         if ($fence === '') {
             $fence = $run;
-        } elseif ($run[0] === $fence[0] && strlen($run) >= strlen($fence)) {
+        } elseif (
+            $run[0] === $fence[0] && strlen($run) >= strlen($fence)
+            && trim(substr($line, strlen($run))) === ''
+        ) {
             $fence = '';
         }
 
