@@ -50,8 +50,8 @@ final class DjotInlineParser extends InlineParser
     protected function parseCodeSpan(string $text, int $pos): ?array
     {
         $width = strspn($text, '`', $pos);
-        $tail = substr($text, $pos + $width);
-        if ($width > 0 && trim($tail, ' ') === '') {
+        $after = $pos + $width;
+        if ($width > 0 && $after + strspn($text, ' ', $after) === strlen($text)) {
             return ['node' => new Text(substr($text, $pos)), 'pos' => strlen($text)];
         }
 
