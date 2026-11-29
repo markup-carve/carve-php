@@ -39,7 +39,6 @@ final class MarkdownHtml
     {
         $input = self::frontmatter($input, $sink);
         $input = self::protectDefinitionFollowers($input);
-        [$input, $pipeMarker] = $gfm ? GfmTableUrlEscapes::protect($input) : [$input, ''];
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;
         $environment = new Environment([
             // league/commonmark opens a run of containers on one line in quadratic time (8,000 `> - ` took 5 s). A tree
@@ -82,9 +81,7 @@ final class MarkdownHtml
         $environment->addRenderer(Directive::class, $directives);
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
-        $html = (string)(new MarkdownConverter($environment))->convert($input);
-
-        return GfmTableUrlEscapes::restore($html, $pipeMarker);
+        return (string)(new MarkdownConverter($environment))->convert($input);
     }
 
     /**
