@@ -69,12 +69,21 @@ final class GfmAbbreviationExpansion
         preg_match_all($pattern, $html, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $open = [];
         $spans = [];
+        $codeDepth = 0;
         foreach ($tags as $tag) {
             $name = strtolower($tag[1][0] ?? '');
+            [$text, $start] = $tag[0];
+            if (in_array($name, ['code', 'pre'], true)) {
+                $codeDepth = self::codeDepth($codeDepth, $text);
+
+                continue;
+            }
+            if ($codeDepth > 0) {
+                continue;
+            }
             if (!in_array($name, ['del', 's', 'strike'], true)) {
                 continue;
             }
-            [$text, $start] = $tag[0];
             $end = $start + strlen($text);
             if (str_starts_with($text, '</')) {
                 $prior = end($open);
@@ -90,6 +99,15 @@ final class GfmAbbreviationExpansion
         }
 
         return $spans;
+    }
+
+    private static function codeDepth(int $depth, string $tag): int
+    {
+        if (str_starts_with($tag, '</')) {
+            return max(0, $depth - 1);
+        }
+
+        return str_ends_with($tag, '/>') ? $depth : $depth + 1;
     }
 
     private static function converter(): MarkdownConverter
