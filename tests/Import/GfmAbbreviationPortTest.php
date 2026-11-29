@@ -25,4 +25,22 @@ final class GfmAbbreviationPortTest extends TestCase
         self::assertSame("*[A]: a\n\n*[A]: b\n\n[A]{abbr=b} here.\n", $duplicate->source);
         self::assertSame([], $duplicate->codes());
     }
+
+    public function testAdjacentAndCrLfDefinitionsAreSeparateBlocks(): void
+    {
+        $adjacent = Carve::importDocument("*[A]: a\n*[B]: b\nprose\n", ['from' => 'gfm']);
+        self::assertSame("*[A]: a\n\n*[B]: b\n\nprose\n", $adjacent->source);
+
+        $crlf = Carve::importDocument("*[A]: a  \r\n", ['from' => 'gfm']);
+        self::assertSame("*[A]: a\n", $crlf->source);
+    }
+
+    public function testEscapedLiteralCannotBorrowDefinitionFromCodeFence(): void
+    {
+        $input = "```\n*[A]: a\n```\n\n\\*[A]: a\n";
+        $result = Carve::importDocument($input, ['from' => 'gfm']);
+
+        self::assertSame($input, $result->source);
+        self::assertSame('paragraph', $result->document['children'][1]['type']);
+    }
 }

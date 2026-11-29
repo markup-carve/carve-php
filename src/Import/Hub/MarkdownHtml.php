@@ -80,6 +80,8 @@ final class MarkdownHtml
             $environment->addExtension(new BudgetTableExtension($budget));
             $environment->addExtension(new TaskListExtension());
             $environment->addExtension(new FootnoteExtension());
+            $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
+            $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {

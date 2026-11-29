@@ -93,10 +93,9 @@ final class HubImporter
         return HtmlImporter::import(
             $html,
             $options,
-            prepare: static function (HtmlNode $root) use ($format, $input): void {
+            prepare: static function (HtmlNode $root) use ($format): void {
                 self::markTightLists($root);
                 if ($format === 'gfm') {
-                    GfmAbbreviations::definitions($root, $input);
                     self::looseTaskBoxes($root);
                     self::githubAlerts($root);
                 }
