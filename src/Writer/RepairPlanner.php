@@ -1401,8 +1401,8 @@ final class RepairPlanner
             if ($oneGroup && $this->gluedCloser($placed)) {
                 return null;
             }
-            // carve#6802: a round that reports a construct behind a link it did not form keeps its reports, and the
-            // link brackets take their case backslash beside them (C2-W-125: it does not cancel a reported kind).
+            // A reported construct keeps its kind round when it asks for no repair inside a link. A repair inside
+            // the link takes the link-text fallback and compares that spelling again (C2-W-125 case five).
             $behind = $oneGroup && $this->reportsBehindUnformedLink($candidate, $comparison);
             $breaks = $this->breaksLink($candidate, $comparison, $links);
             if ($breaks && !$oneGroup) {
@@ -1412,7 +1412,7 @@ final class RepairPlanner
                 $state = get_object_vars($this);
                 $this->appliedRound($escapes, $candidate, $comparison);
                 $repair = $this->linkRepairRequested();
-                if ($behind || (!$repair && !($oneGroup && $this->bareTextOpener($placed)))) {
+                if (!$repair && !($oneGroup && $this->bareTextOpener($placed))) {
                     $this->addAsked($placed);
                     $this->notePlaced($placed);
 

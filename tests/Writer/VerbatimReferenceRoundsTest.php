@@ -66,11 +66,11 @@ final class VerbatimReferenceRoundsTest extends TestCase
         $result = Writer::formatWithDiagnostics($source);
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame(2620, strlen($result->source));
-        $this->assertSame('66da9722cf00a317', substr(hash('sha256', $result->source), 0, 16));
+        $this->assertSame(2600, strlen($result->source));
+        $this->assertSame('89e4b0cf3fd1b350', substr(hash('sha256', $result->source), 0, 16));
         $lines = explode("\n", $result->source);
-        $this->assertSame('[a \\*\\[a][x]\\*\\[x\\]: /u', $lines[99]);
-        $this->assertSame('\\[a \\*\\[a][x]*\\[x\\]: /u', $lines[100]);
+        $this->assertSame('[a *\\[a][x]*\\[x\\]: /u', $lines[99]);
+        $this->assertSame('\\[a *\\[a][x]*\\[x\\]: /u', $lines[100]);
         $this->assertSame($result->source, Carve::format($result->source));
     }
 

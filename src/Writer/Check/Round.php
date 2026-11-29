@@ -184,9 +184,9 @@ final class Round
 
     /**
      * C2-W-088, C2-W-125 case five: the first round writes the brackets of link text bare. Where the round asks
-     * nothing and the bare text reads back, or reports a construct outside the links, the brackets stay bare.
-     * Otherwise the brackets of link text without a partner take their backslash (`linkFallback`) and the round is
-     * compared again.
+     * nothing and the bare text reads back, or reports a construct without asking for repair inside a link, the
+     * brackets stay bare. Otherwise the lone brackets in link text take their backslash (`linkFallback`) and the
+     * group is compared again.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
@@ -204,7 +204,7 @@ final class Round
         if (self::asksNothing($check) && self::readsBack($w, $group, $first)) {
             return $check;
         }
-        if (self::reportsConstruct($check, $group)) {
+        if (self::reportsConstruct($check, $group) && !self::linkRepairRequested($group, $check)) {
             // C2-W-125: the case backslash is placed in this round, beside the kind escapes (carve#6656, carve#6681).
             $w->linkFallback = true;
 
@@ -247,6 +247,42 @@ final class Round
             $value = $escape->node->value ?? '';
             if (($value[$escape->at] ?? '') === '[' && ($escape->at === 0 || $value[$escape->at - 1] !== '^')) {
                 return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the comparison asks for an escape, form or loss in a link or one of its descendants.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\Check $check
+     */
+    private static function linkRepairRequested(array $group, Check $check): bool
+    {
+        $asked = [];
+        foreach ($check->escapes as $escape) {
+            $asked[spl_object_id($escape->node)] = true;
+        }
+        foreach ($check->losses as [$node]) {
+            $asked[spl_object_id($node)] = true;
+        }
+        foreach ($check->forms as $node) {
+            $asked[spl_object_id($node)] = true;
+        }
+        if ($asked === []) {
+            return false;
+        }
+        $pending = array_map(static fn (Node $node): array => [$node, false], $group);
+        while (($item = array_pop($pending)) !== null) {
+            [$node, $inside] = $item;
+            $inside = $inside || $node->type === 'link';
+            if ($inside && isset($asked[spl_object_id($node)])) {
+                return true;
+            }
+            foreach ($node->children() as $child) {
+                $pending[] = [$child, $inside];
             }
         }
 
