@@ -149,7 +149,7 @@ final class ImportCommand
      */
     private static function importInput(string $input, string $from, array &$options): ImportResult
     {
-        $math = $options['math'] ?? false;
+        $math = array_key_exists('math', $options) ? $options['math'] : false;
         if (!is_bool($math)) {
             throw new OptionError('option math: not a boolean');
         }

@@ -881,7 +881,7 @@ final class Carve
         if (array_key_exists('maxNodes', $options)) {
             throw new OptionError('option maxNodes: HTML only');
         }
-        $math = $options['math'] ?? false;
+        $math = array_key_exists('math', $options) ? $options['math'] : false;
         if (array_key_exists('math', $options) && $from === 'djot') {
             throw new OptionError('option math: Markdown or GFM only');
         }

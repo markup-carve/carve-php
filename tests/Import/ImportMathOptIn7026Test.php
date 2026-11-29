@@ -34,7 +34,7 @@ final class ImportMathOptIn7026Test extends TestCase
 
     public function testMathOptionMustBeBooleanAndOnlyAppliesToMarkdownFormats(): void
     {
-        foreach ([['from' => 'gfm', 'math' => 'yes'], ['from' => 'djot', 'math' => true]] as $options) {
+        foreach ([['from' => 'gfm', 'math' => 'yes'], ['from' => 'gfm', 'math' => null], ['from' => 'djot', 'math' => true]] as $options) {
             try {
                 Carve::importDocument('text', $options);
                 self::fail('Expected an invalid math option to be refused');
