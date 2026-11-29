@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
@@ -1007,7 +1009,19 @@ final class Text
         $key = $this->clean($raw);
         // An unresolved reference stays as typed and unstyled: the construct did not form.
         if (Exporter::noteNumber($node) === null && !isset($this->footnotes[$raw])) {
-            return '[^' . $key . ']';
+            $attrs = $node->f['attrs'] ?? null;
+            $lang = $node->f['lang'] ?? null;
+            if (
+                $attrs instanceof Attrs && $attrs->id === null && count($attrs->classes) === 1
+                && $attrs->pairs === [] && !is_string($lang)
+            ) {
+                return '[^' . $key . ']{.' . $this->clean($attrs->classes[0]) . '}';
+            }
+
+            return '[^' . $key . ']' . $this->clean(InlineRenderer::attributeText(
+                $attrs instanceof Attrs ? $attrs : null,
+                is_string($lang) ? $lang : null,
+            ));
         }
 
         return $this->style('[' . $key . ']', self::FG_CYAN . self::BOLD);
