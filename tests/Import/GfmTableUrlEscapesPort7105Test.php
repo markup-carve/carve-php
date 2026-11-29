@@ -40,4 +40,40 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testBalancedParenthesesStayInTheBareUrl(): void
+    {
+        $this->assertSame(
+            "|= [https://e.com/a(b)\\|c](https://e.com/a(b)%7Cc) |= z |\n",
+            Carve::importDocument("| https://e.com/a(b)\\|c | z |\n|---|---|\n", ['from' => 'gfm'])->source,
+        );
+        $this->assertSame(
+            "|= [https://e.com/a\\|b](https://e.com/a%7Cb) |\n",
+            Carve::importDocument("| https://e.com/a\\|b |\n|---|\n", ['from' => 'gfm'])->source,
+        );
+    }
+
+    public function testUnrelatedCodeAndExplicitLinksAreUntouched(): void
+    {
+        $input = "```\nhttps://e.com/a\\|b\n```\n\n"
+            . "| [https://e.com/a](https://e.com/a)\\|b | z |\n|---|---|\n";
+        $this->assertSame(
+            "```\nhttps://e.com/a\\|b\n```\n\n|= [https://e.com/a](https://e.com/a)\\|b |= z |\n",
+            Carve::importDocument($input, ['from' => 'gfm'])->source,
+        );
+        $raw = "<pre>\n| https://e.com/a\\|b |\n|---|\n</pre>\n\n"
+            . "| [https://e.com/a](https://e.com/a)\\|b | z |\n|---|---|\n";
+        $this->assertSame(
+            "```=html\n<pre>\n| https://e.com/a\\|b |\n|---|\n</pre>\n```\n\n"
+                . "|= [https://e.com/a](https://e.com/a)\\|b |= z |\n",
+            Carve::importDocument($raw, ['from' => 'gfm'])->source,
+        );
+        $this->assertSame(
+            "|= [https://e.com/a\\|b](https://e.com/a%7Cb) |= [https://e.com/a](https://e.com/a)\\|b |\n",
+            Carve::importDocument(
+                "| https://e.com/a\\|b | [https://e.com/a](https://e.com/a)\\|b |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

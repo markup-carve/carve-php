@@ -4,97 +4,189 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Import\HtmlNode;
-
 /**
- * Restore the escaped pipes that league/commonmark's table splitter consumed before its bare URL parser ran.
+ * Keep a GFM table's escaped pipe inside a bare URL until league/commonmark has parsed the cell's inlines.
  */
 final class GfmTableUrlEscapes
 {
-    public static function restore(HtmlNode $root, string $source): void
+    /**
+     * @return array{string, string} The prepared source and its unique pipe marker, or an empty marker if unchanged.
+     */
+    public static function protect(string $source): array
     {
-        if (!str_contains($source, '\\|')) {
-            return;
+        if (!str_contains($source, '\\|') || !preg_match('~(?:https?://|www\.)~', $source)) {
+            return [$source, ''];
         }
-        if (preg_match_all('~(?:https?://|www\.)[^\s<>\[\]()]+~u', $source, $found) < 1) {
-            return;
+        $marker = 'carveescapedpipe0';
+        for ($n = 1; str_contains($source, $marker); $n++) {
+            $marker = 'carveescapedpipe' . $n;
         }
-        $urls = [];
-        foreach ($found[0] as $candidate) {
-            $token = self::token($candidate);
-            $at = strpos($token, '\\|');
-            if ($at === false) {
-                continue;
-            }
-            $prefix = substr($token, 0, $at);
-            $suffix = str_replace('\\|', '|', substr($token, $at));
-            $urls[$prefix][$suffix] = str_replace('|', '%7C', $suffix);
+        $lines = preg_split('/(?<=\n)/', $source) ?: [$source];
+        $rows = self::tableRows($lines);
+        foreach ($rows as $i) {
+            $lines[$i] = self::protectRow($lines[$i], $marker);
         }
-        if ($urls !== []) {
-            self::walk($root, $urls, false);
-        }
+        $prepared = implode('', $lines);
+
+        return [$prepared, $prepared === $source ? '' : $marker];
     }
 
-    private static function token(string $candidate): string
+    public static function restore(string $html, string $marker): string
     {
+        if ($marker === '') {
+            return $html;
+        }
+        $quoted = preg_quote($marker, '/');
+        $html = preg_replace_callback(
+            '/href="[^"]*' . $quoted . '[^"]*"/',
+            static fn (array $match): string => str_replace($marker, '%7C', $match[0]),
+            $html,
+        ) ?? $html;
+
+        return str_replace($marker, '|', $html);
+    }
+
+    /**
+     * @param array<string> $lines
+     *
+     * @return array<int>
+     */
+    private static function tableRows(array $lines): array
+    {
+        $rows = [];
+        $inTable = false;
+        $fence = '';
+        $rawEnd = '';
+        foreach ($lines as $i => $line) {
+            $visible = self::visible($line);
+            if (self::inRaw($visible, $rawEnd) || self::inFence($visible, $fence)) {
+                $inTable = false;
+
+                continue;
+            }
+            if (self::isDelimiter($visible) && $i > 0 && str_contains(self::visible($lines[$i - 1]), '|')) {
+                $rows[] = $i - 1;
+                $inTable = true;
+
+                continue;
+            }
+            if ($inTable && trim($visible) !== '' && str_contains($visible, '|')) {
+                $rows[] = $i;
+            } else {
+                $inTable = false;
+            }
+        }
+
+        return $rows;
+    }
+
+    private static function visible(string $line): string
+    {
+        return preg_replace('/^\s*(?:>\s*)*(?:[-+*] |[0-9]+[.)] )?/', '', $line) ?? $line;
+    }
+
+    private static function inFence(string $line, string &$fence): bool
+    {
+        if (preg_match('/^(`{3,}|~{3,})/', $line, $match) !== 1) {
+            return $fence !== '';
+        }
+        $run = $match[1];
+        if ($fence === '') {
+            $fence = $run;
+        } elseif ($run[0] === $fence[0] && strlen($run) >= strlen($fence)) {
+            $fence = '';
+        }
+
+        return true;
+    }
+
+    private static function inRaw(string $line, string &$end): bool
+    {
+        if ($end !== '') {
+            if (($end === 'blank' && trim($line) === '') || ($end !== 'blank' && stripos($line, $end) !== false)) {
+                $end = '';
+            }
+
+            return true;
+        }
+        if (preg_match('/^<(pre|script|style|textarea)\b/i', $line, $match) === 1) {
+            $end = '</' . strtolower($match[1]) . '>';
+        } elseif (preg_match('/^<(div|table|section|article|aside|ul|ol|p|blockquote)\b/i', $line) === 1) {
+            $end = 'blank';
+        }
+        if ($end !== '' && $end !== 'blank' && stripos($line, $end) !== false) {
+            $end = '';
+        }
+
+        return $end !== '' || str_starts_with($line, '<');
+    }
+
+    private static function isDelimiter(string $line): bool
+    {
+        return str_contains($line, '|')
+            && preg_match('/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/', $line) === 1;
+    }
+
+    private static function protectRow(string $line, string $marker): string
+    {
+        if (preg_match_all('~(?:https?://|www\.)[^\s<>]+~u', $line, $found, PREG_OFFSET_CAPTURE) < 1) {
+            return $line;
+        }
+        foreach (array_reverse($found[0]) as [$candidate, $at]) {
+            if (self::insideMarkup(substr($line, 0, $at))) {
+                continue;
+            }
+            $token = self::urlToken($candidate);
+            if (!str_contains($token, '\\|')) {
+                continue;
+            }
+            $line = substr_replace($line, str_replace('\\|', $marker, $token), $at, strlen($token));
+        }
+
+        return $line;
+    }
+
+    private static function insideMarkup(string $before): bool
+    {
+        if (str_ends_with($before, '<')) {
+            return true;
+        }
+        if (substr_count($before, '`') % 2 !== 0) {
+            return true;
+        }
+        $lastOpen = strrpos($before, '[');
+        $lastClose = strrpos($before, ']');
+        if ($lastOpen !== false && ($lastClose === false || $lastOpen > $lastClose)) {
+            return true;
+        }
+
+        return preg_match('/\]\([^)]*$/', $before) === 1;
+    }
+
+    private static function urlToken(string $candidate): string
+    {
+        $depth = 0;
         $length = strlen($candidate);
         for ($i = 0; $i < $length; $i++) {
-            if ($candidate[$i] === '\\' && ($candidate[$i + 1] ?? '') === '|') {
+            $char = $candidate[$i];
+            if ($char === '\\' && ($candidate[$i + 1] ?? '') === '|') {
                 $i++;
 
                 continue;
             }
-            if ($candidate[$i] === '|') {
-                return substr($candidate, 0, $i);
+            if ($char === '|') {
+                break;
+            }
+            if ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
             }
         }
 
-        return rtrim($candidate, '?!.,:*_~');
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $parent
-     * @param array<string, array<string, string>> $urls
-     * @param bool $inCell
-     */
-    private static function walk(HtmlNode $parent, array $urls, bool $inCell): void
-    {
-        $inCell = $inCell || $parent->isElement('td') || $parent->isElement('th');
-        foreach ($parent->children as $i => $child) {
-            if ($inCell && $child->isElement('a') && isset($parent->children[$i + 1])) {
-                self::join($child, $parent->children[$i + 1], $urls);
-            }
-            if ($child->isElement()) {
-                self::walk($child, $urls, $inCell);
-            }
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $anchor
-     * @param \MarkupCarve\Carve\Import\HtmlNode $next
-     * @param array<string, array<string, string>> $urls
-     */
-    private static function join(HtmlNode $anchor, HtmlNode $next, array $urls): void
-    {
-        if (!$next->isText()) {
-            return;
-        }
-        $prefix = $anchor->plain();
-        $href = $anchor->attr('href');
-        if ($href === null || ($href !== $prefix && $href !== 'http://' . $prefix)) {
-            return;
-        }
-        $chosen = '';
-        foreach ($urls[$prefix] ?? [] as $suffix => $_encoded) {
-            if (strlen($suffix) > strlen($chosen) && str_starts_with($next->name, $suffix)) {
-                $chosen = $suffix;
-            }
-        }
-        if ($chosen !== '') {
-            $anchor->attrs['href'] = $href . $urls[$prefix][$chosen];
-            $anchor->append(new HtmlNode(HtmlNode::TEXT, $chosen));
-            $next->name = substr($next->name, strlen($chosen));
-        }
+        return rtrim(substr($candidate, 0, $i), '?!.,:*_~');
     }
 }

@@ -8,7 +8,6 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
-use MarkupCarve\Carve\Import\Hub\GfmTableUrlEscapes;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -88,10 +87,9 @@ final class HubImporter
         return HtmlImporter::import(
             $html,
             $options,
-            prepare: static function (HtmlNode $root) use ($format, $input): void {
+            prepare: static function (HtmlNode $root) use ($format): void {
                 self::markTightLists($root);
                 if ($format === 'gfm') {
-                    GfmTableUrlEscapes::restore($root, $input);
                     self::githubAlerts($root);
                 }
             },
