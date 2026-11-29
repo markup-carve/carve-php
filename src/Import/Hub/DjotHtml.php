@@ -17,6 +17,6 @@ final class DjotHtml
         $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
-        return $converter->convert($input);
+        return $converter->convert(RejectedDjotComments::protect($input));
     }
 }
