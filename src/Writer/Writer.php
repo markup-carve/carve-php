@@ -1990,8 +1990,18 @@ final class Writer
         $lost = false;
         $layoutIndex = self::layoutIndex($layout);
         $verbatimIndex = self::layoutIndex(self::$verbatimLayout);
+        $authored = $layout['source'] ?? null;
+        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
+            $authored = base64_decode($authored, true);
+        }
+        $sourceBytes = is_string($authored) ? strlen($authored) : 0;
+        $charged = 0;
+        $rewritten = 0;
         foreach ($ranges as [$first, $last, $start, $end]) {
             $w = new WriterState(new TreeSpell());
+            $w->shared->chars = $charged;
+            $w->shared->rewritten = $rewritten;
+            $w->shared->limit = max(24_000_000, max($sourceBytes, strlen($joined) + $end - $start) * 1000);
             $w->groupFirst = $first;
             $groupLayout = self::remapRange($layout, $layoutIndex, $first, $last);
             $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true);
@@ -2003,6 +2013,8 @@ final class Writer
             $w->abbreviations = $abbreviations;
             $w->options = $parseOptions;
             Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
+            $charged = $w->shared->chars;
+            $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;

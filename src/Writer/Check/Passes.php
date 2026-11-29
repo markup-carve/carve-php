@@ -327,6 +327,9 @@ final class Passes
             }
             self::resetLines($w);
             $w->writeGroup($group);
+            foreach ($w->lines as $line) {
+                $w->shared->rewritten += strlen($line) + 1;
+            }
             if ($w->lines === []) {
                 return $w->exhausted();
             }

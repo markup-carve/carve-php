@@ -170,7 +170,7 @@ final class WriterState
      */
     public function exhausted(): bool
     {
-        return $this->shared->chars > $this->shared->limit;
+        return $this->shared->chars > $this->shared->limit || $this->shared->rewritten > $this->shared->limit;
     }
 
     /**

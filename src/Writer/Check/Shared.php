@@ -60,6 +60,11 @@ final class Shared
     public int $limit = PHP_INT_MAX;
 
     /**
+     * C2-W-133: bytes the repair has written in all rounds of this document.
+     */
+    public int $rewritten = 0;
+
+    /**
      * Keeps the stand-ins and mirrored nodes alive, so no `spl_object_id` key is reused within one write.
      *
      * @var list<\MarkupCarve\Carve\Writer\Check\Node>
