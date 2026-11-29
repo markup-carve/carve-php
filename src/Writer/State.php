@@ -335,22 +335,26 @@ final class State
     public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph): void
     {
         $paragraphs = [];
+        $otherContent = false;
         $pending = [[$block, $path]];
         while ($pending !== []) {
             [$node, $at] = array_pop($pending);
+            if (($node['type'] ?? null) === 'paragraph') {
+                $paragraphs[$at] = true;
+
+                continue;
+            }
+            $otherContent = $otherContent || self::captionInlineContent($node);
             foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
                 if (!is_array($child)) {
                     continue;
                 }
                 $childPath = $at . '/children/' . $index;
-                if (($child['type'] ?? null) === 'paragraph') {
-                    $paragraphs[$childPath] = true;
-                }
                 $pending[] = [$child, $childPath];
             }
         }
-        // A single paragraph becomes the caption's paragraph. Two or more merge, losing each boundary.
-        if ($singleCaptionParagraph && count($paragraphs) === 1) {
+        // One paragraph alone becomes the caption's paragraph. Another content node merges with it.
+        if ($singleCaptionParagraph && count($paragraphs) === 1 && !$otherContent) {
             $paragraphPath = (string)array_key_first($paragraphs);
             $this->losses = array_values(array_filter(
                 $this->losses,
@@ -360,6 +364,24 @@ final class State
             unset($this->lost[$paragraphPath]);
         }
         $this->lose($path, is_string($block['type'] ?? null) ? $block['type'] : '', null);
+    }
+
+    /**
+     * Whether an inline node outside the paragraph supplies caption content.
+     *
+     * @param array<mixed> $node
+     */
+    private static function captionInlineContent(array $node): bool
+    {
+        $type = $node['type'] ?? null;
+        if ($type === 'text') {
+            return is_string($node['value'] ?? null) && $node['value'] !== '';
+        }
+
+        return in_array($type, [
+            'code', 'math', 'raw_inline', 'literal_inline', 'image', 'inline_extension', 'symbol', 'mention', 'tag',
+            'footnote_ref', 'soft_break', 'hard_break',
+        ], true);
     }
 
     /**

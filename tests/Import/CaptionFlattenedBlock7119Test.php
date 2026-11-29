@@ -77,4 +77,27 @@ final class CaptionFlattenedBlock7119Test extends TestCase
             array_map(static fn ($d): string => (string)$d->path, $result->diagnostics),
         );
     }
+
+    public function testOtherBlockTextDeterminesWhetherParagraphSurvives(): void
+    {
+        $prefix = '<figure><img src=i alt=x><figcaption><div><p>x</p>';
+        $suffix = '</div></figcaption></figure>';
+        $cases = [
+            ['<h1>y</h1>', "![x](i)\n^ xy\n", [0, 1, 2]],
+            ['<pre>y</pre>', "![x](i)\n^ x\n", [0, 2]],
+        ];
+        foreach ($cases as [$block, $source, $losses]) {
+            $result = Carve::importHtml($prefix . $block . $suffix);
+            self::assertSame($source, $result->source);
+            $paths = [
+                '/children/0/caption/children/0',
+                '/children/0/caption/children/0/children/0',
+                '/children/0/caption/children/0/children/1',
+            ];
+            self::assertSame(
+                array_map(static fn (int $at): string => $paths[$at], $losses),
+                array_map(static fn ($d): string => (string)$d->path, $result->diagnostics),
+            );
+        }
+    }
 }
