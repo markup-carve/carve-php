@@ -48,8 +48,8 @@ final class AuthoredDestinations
 
     public function __construct(private string $source)
     {
-        $this->hasCode = str_contains($source, '`') || str_contains($source, '~~~')
-            || str_contains($source, '    ') || str_contains($source, '<!--');
+        $this->hasCode = str_contains($source, '`') || str_contains($source, '<')
+            || str_contains($source, "\t") || str_contains($source, '    ') || str_contains($source, '~~~');
         $this->hasReferences = preg_match('/\[[^\]\n]+\]:/', $source) === 1;
     }
 
@@ -148,7 +148,7 @@ final class AuthoredDestinations
             if ($at === false) {
                 break;
             }
-            if ($this->hasCode && $this->inCode($at)) {
+            if (($isBracket && !$this->isLinkClose($at)) || ($this->hasCode && $this->inCode($at))) {
                 $scan = $at + ($isBracket ? 2 : 1);
 
                 continue;
@@ -165,6 +165,44 @@ final class AuthoredDestinations
         }
 
         return null;
+    }
+
+    private function isLinkClose(int $at): bool
+    {
+        if ($this->escapedAt($at)) {
+            return false;
+        }
+        if ($at >= 2 && $this->source[$at - 2] === '[' && !$this->escapedAt($at - 2)) {
+            return true;
+        }
+        $depth = 1;
+        for ($i = $at - 1; $i >= max(0, $at - 1001); $i--) {
+            $char = $this->source[$i];
+            if ($char === "\n") {
+                break;
+            }
+            if ($char === ']' && !$this->escapedAt($i)) {
+                $depth++;
+            } elseif ($char === '[' && !$this->escapedAt($i)) {
+                $depth--;
+                if ($depth === 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function escapedAt(int $at): bool
+    {
+        $slashes = 0;
+        while ($at > 0 && $this->source[$at - 1] === '\\') {
+            $slashes++;
+            $at--;
+        }
+
+        return $slashes % 2 === 1;
     }
 
     private static function matches(string $authored, string $url, bool $autolink = false): bool
