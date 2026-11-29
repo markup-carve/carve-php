@@ -524,12 +524,12 @@ final class Text
 
     private function block(Node $node): string
     {
-        if ($this->profile !== null && !HtmlRenderer::visible($node)) {
-            $this->x->reportSilentProfile($node, $this->profile);
-
-            return '';
-        }
         if ($this->profile !== null && !$this->profile->allowsBlock($node, $this->x->depth)) {
+            if (!HtmlRenderer::visible($node)) {
+                $this->x->reportSilentProfile($node, $this->profile);
+
+                return '';
+            }
             $this->x->profileLoss($node);
             $paragraphs = array_map(
                 fn (string $text): string => $this->clean(self::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
@@ -537,6 +537,11 @@ final class Text
             );
 
             return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
+        if ($this->profile !== null && $node->type === 'paragraph' && !HtmlRenderer::visible($node)) {
+            $this->x->reportSilentProfile($node, $this->profile);
+
+            return '';
         }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 

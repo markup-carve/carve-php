@@ -62,4 +62,16 @@ final class ProfilePlainPortTest extends TestCase
             }
         }
     }
+
+    public function testArticleProfileRetainsAllowedDefinitionLines(): void
+    {
+        $source = "*[HTML]: Hyper Text\n\n[unused]: https://example.com\n\nHTML is text.\n";
+        $tree = Carve::parse($source);
+        foreach ([new PlainTextExporter(), new MarkdownExporter()] as $exporter) {
+            self::assertSame(
+                $exporter->export($tree, ['profile' => 'full'])->output,
+                $exporter->export($tree, ['profile' => 'article'])->output,
+            );
+        }
+    }
 }

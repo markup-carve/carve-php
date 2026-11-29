@@ -1068,12 +1068,12 @@ final class Markdown
     private function block(Node $node, ?string $mark = null): string
     {
         $profile = $this->profile;
-        if ($profile !== null && !HtmlRenderer::visible($node)) {
-            $this->x->reportSilentProfile($node, $profile);
-
-            return '';
-        }
         if ($profile !== null && !$profile->allowsBlock($node, $this->x->depth)) {
+            if (!HtmlRenderer::visible($node)) {
+                $this->x->reportSilentProfile($node, $profile);
+
+                return '';
+            }
             $this->x->profileLoss($node);
             $paragraphs = array_map(
                 static fn (string $text): string => self::paragraphText(self::escapeText(self::profileText($text))),
@@ -1081,6 +1081,11 @@ final class Markdown
             );
 
             return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
+        if ($profile !== null && $node->type === 'paragraph' && !HtmlRenderer::visible($node)) {
+            $this->x->reportSilentProfile($node, $profile);
+
+            return '';
         }
         if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
             $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
