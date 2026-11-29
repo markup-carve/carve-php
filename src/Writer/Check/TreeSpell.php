@@ -21,6 +21,11 @@ final class TreeSpell implements Spell
     /**
      * @var int
      */
+    private const PATH_MAP_BYTES = 4_194_304;
+
+    /**
+     * @var int
+     */
     private const INLINE_MEMO_SIZE = 8192;
 
     /**
@@ -184,7 +189,16 @@ final class TreeSpell implements Spell
             return '';
         }
         TreeGroupWriter::loseWritten($w, $nodes);
+        $paths = self::textPaths($w->shared, $nodes);
         $escapes = [];
+        foreach ($paths as $id => $locations) {
+            $offsets = $w->escapes[$id] ?? [];
+            foreach ($locations as $path) {
+                foreach ($offsets as $offset) {
+                    $escapes[$path][$offset] = true;
+                }
+            }
+        }
         $list = [];
         $open = [];
         foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
@@ -192,11 +206,10 @@ final class TreeSpell implements Spell
                 $open[$type] = true;
             }
         }
-        foreach ($nodes as $at => $node) {
+        foreach ($nodes as $node) {
             $array = $node->toArray();
             TreeGroupWriter::markForms($w, $node, $array, $open, true);
             $list[] = $array;
-            self::collect($w, $node, self::LIST . '/' . $at, $escapes);
         }
         $state = new State([], false, false);
         $state->repairTrace = new RepairTrace($escapes, false);
@@ -354,23 +367,72 @@ final class TreeSpell implements Spell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * A list's text-node paths stay fixed while a probe changes only escape offsets.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Shared $shared
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return array<int, list<string>>
+     */
+    private static function textPaths(Shared $shared, array $nodes): array
+    {
+        $tokens = [];
+        foreach ($nodes as $node) {
+            $token = $shared->pathNodeTokens[$node] ?? null;
+            if ($token === null) {
+                $token = ++$shared->nextPathNodeToken;
+                $shared->pathNodeTokens[$node] = $token;
+            }
+            $tokens[] = $token;
+        }
+        $key = implode(',', $tokens);
+        $cached = $shared->pathMaps[$key] ?? null;
+        if ($cached !== null) {
+            return $cached['paths'];
+        }
+        $paths = [];
+        foreach ($nodes as $at => $node) {
+            self::collectPaths($node, self::LIST . '/' . $at, $paths);
+        }
+        $bytes = strlen($key) + count($tokens) * 16;
+        foreach ($paths as $locations) {
+            foreach ($locations as $path) {
+                $bytes += strlen($path) + 64;
+            }
+        }
+        if ($bytes <= self::PATH_MAP_BYTES) {
+            $entries = count($shared->pathMaps);
+            while (
+                $entries > 0
+                && ($entries >= 8 || $shared->pathMapBytes + $bytes > self::PATH_MAP_BYTES)
+            ) {
+                $oldest = array_key_first($shared->pathMaps);
+                $shared->pathMapBytes -= $shared->pathMaps[$oldest]['bytes'];
+                unset($shared->pathMaps[$oldest]);
+                $entries--;
+            }
+            $shared->pathMaps[$key] = ['paths' => $paths, 'bytes' => $bytes];
+            $shared->pathMapBytes += $bytes;
+        }
+
+        return $paths;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param string $path
-     * @param array<string, array<int, true>> $escapes
+     * @param array<int, list<string>> $paths
      */
-    private static function collect(WriterState $w, Node $node, string $path, array &$escapes): void
+    private static function collectPaths(Node $node, string $path, array &$paths): void
     {
         if ($node->type === 'text') {
-            foreach ($w->escapesOf($node) as $at) {
-                $escapes[$path][$at] = true;
-            }
+            $paths[spl_object_id($node)][] = $path;
         }
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 // A single node field, as a caption, has no index in its path (`Node::mirror`).
                 $single = $child->path !== '' && $child->path === "{$node->path}/{$name}";
-                self::collect($w, $child, $single ? "{$path}/{$name}" : "{$path}/{$name}/{$at}", $escapes);
+                self::collectPaths($child, $single ? "{$path}/{$name}" : "{$path}/{$name}/{$at}", $paths);
             }
         }
     }

@@ -60,6 +60,20 @@ final class Shared
     public int $inlineBytes = 0;
 
     /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, int>
+     */
+    public WeakMap $pathNodeTokens;
+
+    public int $nextPathNodeToken = 0;
+
+    /**
+     * @var array<string, array{paths: array<int, list<string>>, bytes: int}>
+     */
+    public array $pathMaps = [];
+
+    public int $pathMapBytes = 0;
+
+    /**
      * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, string>
      */
     public WeakMap $codeSpells;
@@ -101,6 +115,7 @@ final class Shared
     {
         $this->parseCache = new ParseCache();
         $this->inlineMembers = new WeakMap();
+        $this->pathNodeTokens = new WeakMap();
         $this->codeSpells = new WeakMap();
         $this->plainTexts = new WeakMap();
     }
