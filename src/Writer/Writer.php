@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Lint\DataModel;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
@@ -2007,6 +2008,15 @@ final class Writer
             $authored = base64_decode($authored, true);
         }
         $sourceBytes = is_string($authored) ? strlen($authored) : 0;
+        $planWhy = null;
+        if (is_string($authored) && count($nodes) === 1 && Counter::modeledTree($nodes[0])) {
+            $plan = new Plan();
+            PlanPlaces::note($plan, $children, '/children', true);
+            if ($plan->undecided === null) {
+                $planned = self::writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
+                $planWhy = PlanReason::forGroup($plan, $children, '/children', $planned);
+            }
+        }
         $charged = 0;
         $rewritten = 0;
         foreach ($ranges as [$first, $last, $start, $end]) {
@@ -2025,6 +2035,8 @@ final class Writer
             $w->abbreviations = $abbreviations;
             $w->foldedScope = $foldedScope;
             $w->options = $parseOptions;
+            $w->authored = is_string($authored) ? $authored : null;
+            $w->planWhy = $planWhy;
             Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TreeEncoder;
+
 /**
  * The passes of the repair of a group (C2-W-089, C2-W-005, C2-W-088, C2-W-125), a port of carve-js write.ts
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
@@ -60,7 +63,9 @@ final class Passes
         if (self::onlyPlain($group)) {
             Round::addEscapes($w, $w->pairEscapes($group));
         }
-        self::repairGroup($w, $document, $group, $first);
+        if (!self::authoredCappedParagraph($w, $document, $group, $first)) {
+            self::repairGroup($w, $document, $group, $first);
+        }
         for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
             $asked = $w->pairEscapes($group);
             if ($asked === []) {
@@ -97,6 +102,56 @@ final class Passes
         }
 
         return true;
+    }
+
+    /**
+     * The authored spelling can settle a missing pair before the ordered rounds.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     */
+    private static function authoredCappedParagraph(WriterState $w, Node $document, array $group, bool $first): bool
+    {
+        if (
+            !in_array($w->planWhy, ['line start [', 'depth cap'], true) || !$first || $w->groupFirst !== 0
+            || count($group) !== 1 || count($document->children()) !== 1 || $group[0]->type !== 'paragraph'
+            || $w->linkKeys !== [] || $w->abbreviations !== [] || ($w->options['extensions'] ?? []) !== []
+        ) {
+            return false;
+        }
+        $source = $w->authored;
+        if (
+            $source === null || preg_match('/^[ \n\x{FEFF}]/u', $source) === 1 || !str_ends_with($source, "\n")
+            || str_ends_with($source, "\n\n") || strpbrk($source, "\\\r\t") !== false
+            || preg_match('/ +\n/', $source) === 1
+        ) {
+            return false;
+        }
+        if (!Counter::modeledTree($group[0])) {
+            return false;
+        }
+        $read = Node::mirror(TreeEncoder::decodedWithOffsets(Carve::parse($source), $source));
+        $paragraph = $read->children()[0] ?? null;
+        $wanted = $paragraph !== null && Compare::treesEqual($paragraph, $group[0])
+            ? Counter::treePairs($paragraph) : null;
+        if ($wanted === null) {
+            return false;
+        }
+        $saved = self::save($w);
+        $w->writeGroup($group);
+        $got = Counter::pairs($w->lines);
+        if ($got !== null && count($got) < count($wanted)) {
+            $w->lines = explode("\n", substr($source, 0, -1));
+            $parsed = Compare::parseChunk($w, Round::source($w, true));
+            if (!$w->exhausted() && self::matchesGroup($parsed->children(), $group)) {
+                return true;
+            }
+        }
+        self::restore($w, $saved);
+
+        return false;
     }
 
     /**

@@ -148,6 +148,8 @@ final class WriterState
 
     public ?string $planWhy = null;
 
+    public ?string $authored = null;
+
     public bool $kindRounds = false;
 
     /**
