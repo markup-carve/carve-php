@@ -94,6 +94,8 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $cases = [
             '<del class="x">word</del>' => '{-word-}{.x}',
             '~~x~~<span title="<br>">y</span><br>z' => '~x~[y]{title=<br>}`<br>`{=html}z',
+            '<del><del class="x">x</del>y</del>' => '~{-x-}{.x}y~',
+            '<script><del>x</del></script>' => '`<script>`{=html}`<del>`{=html}x`</del>`{=html}`</script>`{=html}',
         ];
         foreach ($cases as $input => $expected) {
             $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);

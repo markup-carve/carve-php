@@ -25,7 +25,7 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        $html = (string)self::converter()->convert($expansion);
+        $html = rtrim((string)self::converter()->convert($expansion), "\r\n");
         if (preg_match('/\A<p>[^<]*<\/p>\s*\z/s', $html) === 1) {
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
@@ -162,7 +162,7 @@ final class GfmAbbreviationExpansion
         foreach ($tags as $tag) {
             $name = strtolower($tag[1][0] ?? '');
             [$text, $start] = $tag[0];
-            if (in_array($name, ['code', 'pre'], true)) {
+            if (in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true)) {
                 $codeDepth = self::codeDepth($codeDepth, $text);
 
                 continue;
@@ -180,10 +180,12 @@ final class GfmAbbreviationExpansion
                     continue;
                 }
                 array_pop($open);
-                $spans[] = [$prior['start'], $prior['end']];
-                $spans[] = [$start, $end];
-            } elseif (strtolower($text) === '<' . $name . '>') {
-                $open[] = ['name' => $name, 'start' => $start, 'end' => $end];
+                if ($prior['plain']) {
+                    $spans[] = [$prior['start'], $prior['end']];
+                    $spans[] = [$start, $end];
+                }
+            } elseif (!str_ends_with($text, '/>')) {
+                $open[] = ['name' => $name, 'start' => $start, 'end' => $end, 'plain' => strtolower($text) === '<' . $name . '>'];
             }
         }
 
