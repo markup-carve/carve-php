@@ -857,7 +857,8 @@ final class Carve
 
     /**
      * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the
-     * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input.
+     * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM
+     * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      *
      * @param string $input
      * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM.
