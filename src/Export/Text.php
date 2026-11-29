@@ -524,7 +524,7 @@ final class Text
 
     private function block(Node $node): string
     {
-        if ($this->profile !== null && !$this->profile->allowsBlock($node, $this->x->depth)) {
+        if ($this->profile !== null && !$this->x->allowsExportBlock($node, $this->profile)) {
             if (!HtmlRenderer::visible($node)) {
                 $this->x->reportSilentProfile($node, $this->profile);
 

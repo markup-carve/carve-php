@@ -1068,7 +1068,7 @@ final class Markdown
     private function block(Node $node, ?string $mark = null): string
     {
         $profile = $this->profile;
-        if ($profile !== null && !$profile->allowsBlock($node, $this->x->depth)) {
+        if ($profile !== null && !$this->x->allowsExportBlock($node, $profile)) {
             if (!HtmlRenderer::visible($node)) {
                 $this->x->reportSilentProfile($node, $profile);
 

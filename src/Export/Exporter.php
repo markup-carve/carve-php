@@ -227,9 +227,14 @@ final class Exporter
                 }
             }
         }
-        if (!$profile->allowsBlock($node, $this->depth)) {
+        if (!$this->allowsExportBlock($node, $profile)) {
             $this->profileLoss($node);
         }
+    }
+
+    public function allowsExportBlock(Node $node, Profile $profile): bool
+    {
+        return $profile->allowsBlock($node, $this->depth) && $profile->allowsBlockType($node->type);
     }
 
     public function loss(?Node $node, string $code, string $message, string $severity = 'warning'): void

@@ -74,4 +74,16 @@ final class ProfilePlainPortTest extends TestCase
             );
         }
     }
+
+    public function testRestrictiveProfilesSuppressAbbreviationDefinitions(): void
+    {
+        $tree = Carve::parse("*[B]: bee\n\nA B.");
+        foreach (['comment', 'minimal'] as $profile) {
+            foreach ([new PlainTextExporter(), new MarkdownExporter()] as $exporter) {
+                $result = $exporter->export($tree, ['profile' => $profile]);
+                self::assertSame("A B.\n", $result->output);
+                self::assertContains('profile-construct-degraded', $result->codes());
+            }
+        }
+    }
 }
