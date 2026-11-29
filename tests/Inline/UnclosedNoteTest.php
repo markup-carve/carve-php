@@ -76,7 +76,8 @@ final class UnclosedNoteTest extends TestCase
         $start = hrtime(true);
         $json = Carve::toJson($input);
         $this->assertLessThan(5e9, hrtime(true) - $start);
-        $this->assertSame(2000, substr_count($json, '"footnote_ref"'));
+        // C2-I-118 and the carve#6900 ruling: pushed unclosed notes occupy depth slots.
+        $this->assertSame(199, substr_count($json, '"footnote_ref"'));
     }
 
     /**
