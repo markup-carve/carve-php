@@ -6024,7 +6024,13 @@ final class Writer
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $parsed = TableBuilder::compactEmptyParagraphs(static fn () => Carve::parseWithLayout($source, $parseOptions));
         HeapPages::release();
+        // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
+        $parseDiagnostics = array_values(array_filter(
+            $parsed->diagnostics,
+            static fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
+        ));
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
@@ -6032,7 +6038,9 @@ final class Writer
         SharedTree::deduplicate($tree);
         self::$parsedSource = $source;
         try {
-            return self::writeWithDiagnostics($tree, $writeLayout, $options);
+            $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
+
+            return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
             self::$parsedSource = null;
         }
