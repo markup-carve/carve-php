@@ -110,7 +110,7 @@ final class HtmlImporter
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
         $root = HtmlParser::parse($html, $legacyParser);
-        HtmlNodeBudget::check($root, $maxNodes);
+        $nodeBudget = HtmlNodeBudget::check($root, $maxNodes);
         if ($direct && self::exceedsForeignBlockDepth($root)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
@@ -124,6 +124,7 @@ final class HtmlImporter
         }
         $context = new ImportContext($opts->rawHtml, $opts->labels);
         $context->listTable = $opts->listTable;
+        $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
         self::rootLanguage($root, $context);

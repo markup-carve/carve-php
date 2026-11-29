@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 /**
- * Checks the caller's HTML node budget before table spans can expand into tree cells.
+ * Counts parsed HTML nodes before import and covered table slots as the table reader builds cells.
  */
 final class HtmlNodeBudget
 {
-    public static function check(HtmlNode $root, ?int $maximum): void
+    private function __construct(private int $count, private readonly int $maximum)
+    {
+    }
+
+    public static function check(HtmlNode $root, ?int $maximum): ?self
     {
         if ($maximum === null) {
-            return;
+            return null;
         }
         $pending = $root->children;
-        $remainingRows = [];
         $count = 0;
         while ($pending !== []) {
             $node = array_pop($pending);
@@ -25,11 +28,6 @@ final class HtmlNodeBudget
             if ($node->kind !== HtmlNode::ELEMENT) {
                 continue;
             }
-            self::indexRows($node, $remainingRows);
-            $count += self::extraCells($node, $remainingRows);
-            if ($count > $maximum) {
-                throw new ImportLimitError();
-            }
             foreach ($node->children as $child) {
                 $pending[] = $child;
             }
@@ -37,40 +35,17 @@ final class HtmlNodeBudget
                 $pending[] = $child;
             }
         }
+
+        return new self($count, $maximum);
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<int, int> $remainingRows
-     */
-    private static function indexRows(HtmlNode $node, array &$remainingRows): void
+    public function chargeCell(HtmlNode $node, int $rowsLeft): void
     {
-        if (!in_array($node->name, ['thead', 'tbody', 'tfoot'], true)) {
-            return;
-        }
-        $rows = array_values(array_filter(
-            $node->children,
-            static fn (HtmlNode $child): bool => $child->isElement('tr'),
-        ));
-        $count = count($rows);
-        foreach ($rows as $index => $row) {
-            $remainingRows[spl_object_id($row)] = $count - $index;
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<int, int> $remainingRows
-     */
-    private static function extraCells(HtmlNode $node, array $remainingRows): int
-    {
-        if ($node->name !== 'td' && $node->name !== 'th') {
-            return 0;
-        }
         $columns = min(TableReader::htmlInteger($node->attr('colspan')) ?? 1, 1_000);
-        $rows = $node->parent === null ? 1 : ($remainingRows[spl_object_id($node->parent)] ?? 1);
-        $down = min(TableReader::htmlInteger($node->attr('rowspan')) ?? 1, 65_534, $rows);
-
-        return max(1, $columns) * max(1, $down) - 1;
+        $rows = min(TableReader::htmlInteger($node->attr('rowspan')) ?? 1, 65_534, $rowsLeft);
+        $this->count += max(1, $columns) * max(1, $rows) - 1;
+        if ($this->count > $this->maximum) {
+            throw new ImportLimitError();
+        }
     }
 }

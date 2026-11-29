@@ -269,6 +269,10 @@ final class TableReader
     private function build(HtmlNode $node, bool $inHead, int $headRows): array
     {
         $rows = [];
+        $rowCount = $this->context->nodeBudget === null ? 0 : count(array_filter(
+            $node->elements(),
+            static fn (HtmlNode $child): bool => $child->name === 'tr',
+        ));
         foreach ($node->elements() as $child) {
             if ($child->name !== 'tr') {
                 if ($node->name !== 'table') {
@@ -278,10 +282,12 @@ final class TableReader
                 continue;
             }
             $cells = [];
-            $rowHead = $inHead || count($rows) < $headRows;
+            $rowIndex = count($rows);
+            $rowHead = $inHead || $rowIndex < $headRows;
+            $rowsLeft = $rowIndex < $headRows ? $headRows - $rowIndex : $rowCount - $rowIndex;
             foreach ($child->elements() as $entry) {
                 if ($entry->name === 'th' || $entry->name === 'td') {
-                    $cells[] = $this->cell($entry, $rowHead);
+                    $cells[] = $this->cell($entry, $rowHead, $rowsLeft);
                 } else {
                     $this->context->report($entry, 'import-structure-repaired', 'Non-cell child in HTML row');
                 }
@@ -327,8 +333,9 @@ final class TableReader
      *
      * @return array<string, mixed>
      */
-    private function cell(HtmlNode $node, bool $inHead): array
+    private function cell(HtmlNode $node, bool $inHead, int $rowsLeft): array
     {
+        $this->context->nodeBudget?->chargeCell($node, $rowsLeft);
         $blocks = false;
         foreach ($node->elements() as $child) {
             $blocks = $blocks || Elements::isBlock($child);
