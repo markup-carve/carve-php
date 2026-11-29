@@ -54,7 +54,7 @@ final class MarkdownHtml
         if ($highlight) {
             $environment->addExtension(new HighlightExtension());
         }
-        $budget = new InlineBudgetParser($environment, $maxNesting);
+        $budget = new InlineBudgetParser($environment, $maxNesting, $gfm);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
