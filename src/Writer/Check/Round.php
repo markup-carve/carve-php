@@ -820,15 +820,29 @@ final class Round
         $w->trialsRetested = true;
         $saved = self::save($w);
         $base = $w->escapes;
+        $log = array_values(array_filter(
+            $log,
+            static fn (Escape $entry): bool => !in_array($entry->at, $base[spl_object_id($entry->node)] ?? [], true),
+        ));
+        if ($log === []) {
+            return;
+        }
         $found = -1;
         foreach (self::subsetOrder(count($log)) as $subset) {
+            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
+                break;
+            }
             $escapes = $base;
             foreach ($log as $bit => $entry) {
                 if (($subset & (1 << $bit)) !== 0) {
                     self::insert($escapes, $entry);
                 }
             }
-            if (self::groupEqual($w, $group, self::groupTree($w, $group, $first, $escapes)->children())) {
+            $parsed = self::groupTree($w, $group, $first, $escapes);
+            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
+                break;
+            }
+            if (self::groupEqual($w, $group, $parsed->children())) {
                 $found = $subset;
 
                 break;
@@ -839,8 +853,7 @@ final class Round
             return;
         }
         foreach ($log as $bit => $escape) {
-            $isPlaced = in_array($escape->at, $saved['escapes'][spl_object_id($escape->node)] ?? [], true);
-            if (($found & (1 << $bit)) !== 0 && !$isPlaced) {
+            if (($found & (1 << $bit)) !== 0) {
                 $check->escapes[] = $escape;
             }
         }

@@ -669,6 +669,9 @@ final class Passes
      */
     private static function passSettled(WriterState $w, array $group, bool $first, int $reported): bool
     {
+        if ($w->exhausted()) {
+            return false;
+        }
         if (count($w->lossLog) === $reported) {
             return true;
         }
@@ -681,9 +684,12 @@ final class Passes
         $trial->starts = [];
         $trial->writeGroup($group);
         $parsed = Compare::parseChunk($trial, Round::source($trial, $first && !$w->blankFirst));
-        if (!self::matchesGroup($parsed->children(), $group)) {
+        if ($trial->exhausted() || !self::matchesGroup($parsed->children(), $group)) {
             return false;
         }
+        $w->lines = $trial->lines;
+        $w->starts = $trial->starts;
+        $w->groupCandidate = $trial->groupCandidate;
         $w->rollBackLosses($reported);
 
         return true;
