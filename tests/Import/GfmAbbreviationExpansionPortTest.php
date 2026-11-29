@@ -36,4 +36,28 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertSame('abbreviation', $result->document['children'][1]['children'][0]['type']);
         self::assertSame($expected, $result->document['children'][1]['children'][0]['expansion']);
     }
+
+    public function testTagLookingAttributeTextAndPrivateUseCharactersStayLiteral(): void
+    {
+        $attribute = Carve::importDocument("*[A]: <img alt=\"<del>\" src=\"/x\">\n\nA\n", ['from' => 'gfm']);
+        self::assertStringContainsString('<del>', $attribute->source);
+        self::assertStringNotContainsString('![~]', $attribute->source);
+
+        $chars = "\u{E000} \u{E001}";
+        $literal = Carve::importDocument("*[A]: ~~word~~ {$chars}\n\nA\n", ['from' => 'gfm']);
+        self::assertSame("*[A]: ~word~ {$chars}\n\nA\n", $literal->source);
+    }
+
+    public function testUnmatchedAbbrTagsRemainRawAndDecoratedAbbreviationKeepsItsClass(): void
+    {
+        $closer = Carve::importDocument("x </abbr> y\n", ['from' => 'gfm']);
+        self::assertStringContainsString('`</abbr>`{=html}', $closer->source);
+        $opener = Carve::importDocument("x <abbr title=\"foo\"> y\n", ['from' => 'gfm']);
+        self::assertStringContainsString('`<abbr title="foo">`{=html}', $opener->source);
+
+        $decorated = Carve::importDocument("*[A]: a\n\n<abbr title=\"a\" class=\"x\">A</abbr>\n", ['from' => 'gfm']);
+        self::assertSame("*[A]: a\n\nA{.x}\n", $decorated->source);
+        self::assertSame(['x'], $decorated->document['children'][1]['children'][0]['attrs']['classes']);
+        self::assertSame([], $decorated->codes());
+    }
 }

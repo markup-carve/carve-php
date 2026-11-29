@@ -30,14 +30,66 @@ final class GfmAbbreviationExpansion
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
-        $marker = str_contains($expansion, "\u{E000}") ? "\u{E001}" : "\u{E000}";
-        $html = preg_replace('/<\/?(?:del|s|strike)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i', $marker, $html) ?? $html;
+        $marker = "\u{E000}";
+        while (str_contains($html, $marker)) {
+            $marker .= "\u{E001}";
+        }
+        $html = self::strikeHtml($html, $marker);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
         }
 
         return $parts[1] . str_replace($marker, '~', rtrim($result->source, "\r\n"));
+    }
+
+    private static function strikeHtml(string $html, string $marker): string
+    {
+        $spans = self::strikeSpans($html);
+        if ($spans === []) {
+            return $html;
+        }
+        usort($spans, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $out = '';
+        $at = 0;
+        foreach ($spans as [$start, $end]) {
+            $out .= substr($html, $at, $start - $at) . $marker;
+            $at = $end;
+        }
+
+        return $out . substr($html, $at);
+    }
+
+    /**
+     * @return array<array{int, int}>
+     */
+    private static function strikeSpans(string $html): array
+    {
+        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        preg_match_all($pattern, $html, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $open = [];
+        $spans = [];
+        foreach ($tags as $tag) {
+            $name = strtolower($tag[1][0] ?? '');
+            if (!in_array($name, ['del', 's', 'strike'], true)) {
+                continue;
+            }
+            [$text, $start] = $tag[0];
+            $end = $start + strlen($text);
+            if (str_starts_with($text, '</')) {
+                $prior = end($open);
+                if ($prior === false || $prior['name'] !== $name) {
+                    continue;
+                }
+                array_pop($open);
+                $spans[] = [$prior['start'], $prior['end']];
+                $spans[] = [$start, $end];
+            } elseif (!str_ends_with($text, '/>')) {
+                $open[] = ['name' => $name, 'start' => $start, 'end' => $end];
+            }
+        }
+
+        return $spans;
     }
 
     private static function converter(): MarkdownConverter
