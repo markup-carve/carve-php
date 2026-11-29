@@ -117,4 +117,37 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testIndentedCodeAndCompletedContainersStayOutsideTables(): void
+    {
+        $this->assertSame(
+            "```\n| https://e.com/a\\|b | z |\n|---|---|\n```\n",
+            Carve::importDocument(
+                "    | https://e.com/a\\|b | z |\n    |---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "> |= a |= b |\n\n[https://e.com/a](https://e.com/a)|b\n",
+            Carve::importDocument(
+                "> | a | b |\n> |---|---|\nhttps://e.com/a\\|b\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "|= a |= b |\n\n***\n\n[https://e.com/a](https://e.com/a)|b\n",
+            Carve::importDocument(
+                "| a | b |\n|---|---|\n***\nhttps://e.com/a\\|b\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
+
+    public function testTwoBackslashesDoNotEscapeTheTablePipe(): void
+    {
+        $this->assertSame(
+            "|= [https://e.com/a](https://e.com/a)\\|b |= z |\n",
+            Carve::importDocument("| https://e.com/a\\\\|b | z |\n|---|---|\n", ['from' => 'gfm'])->source,
+        );
+    }
 }

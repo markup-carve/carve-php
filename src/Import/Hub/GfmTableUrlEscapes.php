@@ -55,12 +55,26 @@ final class GfmTableUrlEscapes
     {
         $rows = [];
         $inTable = false;
+        $tableQuoteDepth = 0;
         $fence = '';
         $fenceQuoteDepth = 0;
         $rawEnd = '';
+        $listIndent = 0;
         foreach ($lines as $i => $line) {
             $visible = self::visible($line);
             $quoteDepth = self::quoteDepth($line);
+            $body = self::afterQuote($line);
+            $indent = strspn($body, ' ');
+            if (preg_match('/^ *(?:[-+*] |[0-9]+[.)] )/', $body, $item) === 1) {
+                $listIndent = strlen($item[0]);
+            } elseif ($indent < $listIndent && trim($visible) !== '') {
+                $listIndent = 0;
+            }
+            if ($indent - $listIndent >= 4) {
+                $inTable = false;
+
+                continue;
+            }
             if ($fence !== '' && $quoteDepth < $fenceQuoteDepth) {
                 $fence = '';
             }
@@ -80,8 +94,12 @@ final class GfmTableUrlEscapes
             if (self::isDelimiter($visible) && $i > 0 && str_contains(self::visible($lines[$i - 1]), '|')) {
                 $rows[] = $i - 1;
                 $inTable = true;
+                $tableQuoteDepth = $quoteDepth;
 
                 continue;
+            }
+            if ($quoteDepth !== $tableQuoteDepth) {
+                $inTable = false;
             }
             if ($inTable && trim($visible) !== '' && !self::startsBlock($visible)) {
                 $rows[] = $i;
@@ -105,9 +123,17 @@ final class GfmTableUrlEscapes
         return substr_count($match[1] ?? '', '>');
     }
 
+    private static function afterQuote(string $line): string
+    {
+        return preg_replace('/^(?: {0,3}> ?)+/', '', $line) ?? $line;
+    }
+
     private static function startsBlock(string $line): bool
     {
-        return preg_match('/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}|<[^>]+>)/', $line) === 1;
+        $pattern = '/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}|<[^>]+>'
+            . '|(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})/';
+
+        return preg_match($pattern, $line) === 1;
     }
 
     private static function inFence(string $line, string &$fence): bool
@@ -159,16 +185,36 @@ final class GfmTableUrlEscapes
         }
         foreach (array_reverse($found[0]) as [$candidate, $at]) {
             $token = self::urlToken($candidate);
+            $protected = self::protectToken($token, $marker);
             if (
-                !str_contains($token, '\\|')
+                $protected === $token
                 || self::insideMarkup(substr($line, 0, $at), substr($line, $at + strlen($token)))
             ) {
                 continue;
             }
-            $line = substr_replace($line, str_replace('\\|', $marker, $token), $at, strlen($token));
+            $line = substr_replace($line, $protected, $at, strlen($token));
         }
 
         return $line;
+    }
+
+    private static function protectToken(string $token, string $marker): string
+    {
+        $out = '';
+        $length = strlen($token);
+        for ($i = 0; $i < $length; $i++) {
+            if (
+                $token[$i] === '\\' && ($token[$i + 1] ?? '') === '|'
+                && ($i === 0 || $token[$i - 1] !== '\\')
+            ) {
+                $out .= $marker;
+                $i++;
+            } else {
+                $out .= $token[$i];
+            }
+        }
+
+        return $out;
     }
 
     private static function insideMarkup(string $before, string $after): bool
