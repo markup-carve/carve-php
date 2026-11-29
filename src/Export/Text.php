@@ -525,22 +525,12 @@ final class Text
     private function block(Node $node): string
     {
         if ($this->profile !== null && !HtmlRenderer::visible($node)) {
-            if (!$this->profile->allowsBlock($node, $this->x->depth)) {
-                $this->x->loss(
-                    $node,
-                    'profile-construct-degraded',
-                    'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
-                );
-            }
+            $this->x->reportSilentProfile($node, $this->profile);
 
             return '';
         }
         if ($this->profile !== null && !$this->profile->allowsBlock($node, $this->x->depth)) {
-            $this->x->loss(
-                $node,
-                'profile-construct-degraded',
-                'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
-            );
+            $this->x->profileLoss($node);
             $paragraphs = array_map(
                 fn (string $text): string => $this->clean(self::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
                 $this->profile->degradedParagraphs($node),
@@ -1021,11 +1011,7 @@ final class Text
     private function inline(Node $node): string
     {
         if ($this->profile !== null && !$this->profile->allowsInline($node)) {
-            $this->x->loss(
-                $node,
-                'profile-construct-degraded',
-                'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
-            );
+            $this->x->profileLoss($node);
 
             return $this->clean(self::decodeHtml($this->profile->plainInline($node)));
         }

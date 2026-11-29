@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use PHPUnit\Framework\TestCase;
 
@@ -43,5 +45,21 @@ final class ProfilePlainPortTest extends TestCase
             "# Different title\n\nSee Different title.\n",
             Carve::writeTo('plain', Carve::parse($source), ['profile' => 'minimal']),
         );
+    }
+
+    public function testSilentCommentStillReportsProfileLoss(): void
+    {
+        $tree = Carve::parse("{% secret %}\n");
+        foreach ([new PlainTextExporter(), new MarkdownExporter()] as $exporter) {
+            $result = $exporter->export($tree, ['profile' => 'comment']);
+            self::assertSame(['profile-construct-degraded'], $result->codes());
+            self::assertSame('/children/0/children/0', $result->diagnostics[0]->path);
+            try {
+                $exporter->export($tree, ['profile' => 'comment', 'strictLosses' => true]);
+                self::fail('Expected strict export to report the degraded comment');
+            } catch (CarveExportError) {
+                // The silent paragraph still carries a loss.
+            }
+        }
     }
 }

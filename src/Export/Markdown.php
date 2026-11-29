@@ -733,7 +733,7 @@ final class Markdown
     {
         $profile = $this->profile;
         if ($profile !== null && !$profile->allowsInline($node)) {
-            $this->profileLoss($node);
+            $this->x->profileLoss($node);
 
             return self::escapeText(self::profileText($profile->plainInline($node)));
         }
@@ -1069,14 +1069,12 @@ final class Markdown
     {
         $profile = $this->profile;
         if ($profile !== null && !HtmlRenderer::visible($node)) {
-            if (!$profile->allowsBlock($node, $this->x->depth)) {
-                $this->profileLoss($node);
-            }
+            $this->x->reportSilentProfile($node, $profile);
 
             return '';
         }
         if ($profile !== null && !$profile->allowsBlock($node, $this->x->depth)) {
-            $this->profileLoss($node);
+            $this->x->profileLoss($node);
             $paragraphs = array_map(
                 static fn (string $text): string => self::paragraphText(self::escapeText(self::profileText($text))),
                 $profile->degradedParagraphs($node),
@@ -1714,15 +1712,6 @@ final class Markdown
         }
 
         return '';
-    }
-
-    private function profileLoss(Node $node): void
-    {
-        $this->x->loss(
-            $node,
-            'profile-construct-degraded',
-            'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
-        );
     }
 
     private static function profileText(string $text): string

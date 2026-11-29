@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
@@ -206,6 +207,29 @@ final class Exporter
     public function renderState(): RenderState
     {
         return $this->state;
+    }
+
+    public function profileLoss(Node $node): void
+    {
+        $this->loss(
+            $node,
+            'profile-construct-degraded',
+            'Degraded a construct the profile "' . $this->profile . '" does not allow: ' . $node->type . '.',
+        );
+    }
+
+    public function reportSilentProfile(Node $node, Profile $profile): void
+    {
+        if ($node->type === 'paragraph') {
+            foreach ($node->children ?? [] as $child) {
+                if ($child->type === 'comment' && !$profile->allowsInline($child)) {
+                    $this->profileLoss($child);
+                }
+            }
+        }
+        if (!$profile->allowsBlock($node, $this->depth)) {
+            $this->profileLoss($node);
+        }
     }
 
     public function loss(?Node $node, string $code, string $message, string $severity = 'warning'): void
