@@ -31,6 +31,8 @@ final class Options
 
     public bool $xhtml = false;
 
+    public bool $stripAuthoredStyle = false;
+
     /**
      * C2-M-102: the editor that wrote the imported HTML.
      */
@@ -188,7 +190,8 @@ final class Options
         $o->setUrlPolicy([]);
         foreach ($options as $name => $value) {
             try {
-                $reads = $name === 'xhtml' ? ['render'] : (Tables::OPTIONS[$name]['readBy'] ?? null);
+                $reads = in_array($name, ['xhtml', 'stripAuthoredStyle'], true)
+                    ? ['render'] : (Tables::OPTIONS[$name]['readBy'] ?? null);
                 if ($stages !== null && $reads !== null && array_intersect((array)$reads, $stages) === []) {
                     throw new OptionError('option ' . $name . ' is not read by this call');
                 }
@@ -228,11 +231,11 @@ final class Options
 
     private static function assign(self $o, string $name, mixed $value): void
     {
-        if ($name === 'xhtml') {
+        if ($name === 'xhtml' || $name === 'stripAuthoredStyle') {
             if (!is_bool($value)) {
-                throw new OptionError('option xhtml: not a boolean');
+                throw new OptionError('option ' . $name . ': not a boolean');
             }
-            $o->xhtml = $value;
+            $o->{$name} = $value;
 
             return;
         }

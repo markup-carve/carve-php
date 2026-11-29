@@ -161,6 +161,22 @@ target and `$host->fallback()` writes the node's core fallback through that targ
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
 throws `OptionError`.
 
+`profile` (`full`, `article`, `comment`, or `minimal`) applies the same degradation policy to plain and ANSI text.
+For ANSI, `colors => false` retains terminal layout without SGR codes:
+
+```php
+$plainLayout = (new AnsiExporter())->export($tree, ['colors' => false])->output;
+$sameLayout = Carve::writeTo('ansi', $tree, ['colors' => false]);
+```
+
+HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` attributes while retaining safe
+`data-*` attributes. It applies to `Carve::render()` and `Carve::writeTo('html', ...)`:
+
+```php
+assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . '::: x' . "\n" . 'Content.' . "\n" . ':::',
+    ['stripAuthoredStyle' => true]) === "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>");
+```
+
 The losses are `render-loss` entries with the pointer of their node: `markdown-container-flattened`,
 `markdown-caption-flattened`, `markdown-attributes-dropped`, `fence-title-dropped`, `raw-html-escaped`,
 `table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown); `ruby-flattened` and
