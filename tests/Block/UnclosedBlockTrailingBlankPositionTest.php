@@ -28,6 +28,9 @@ final class UnclosedBlockTrailingBlankPositionTest extends TestCase
             'nested comment body with several blanks' => ["::: |\n%%%\nx\n\n\n", ['line_block' => 11, 'comment' => 11]],
             'line before nested comment' => ["::: |\na\n%%%\n\n\n", ['line_block' => 11, 'comment' => 11]],
             'parent fence has a closer' => ["::: |\n%%%\n\n:::\n", ['line_block' => 14, 'comment' => 10]],
+            'attribute before code' => ["{#x}\n```\n\n", ['code_block' => 8]],
+            'attribute before comment' => ["{#x}\n%%%\n\n", ['comment' => 8]],
+            'attribute before line block' => ["{#x}\n::: |\n\n", ['line_block' => 10]],
         ];
     }
 

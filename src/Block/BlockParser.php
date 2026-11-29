@@ -2346,9 +2346,10 @@ final class BlockParser
         }
         if ($n !== count($f->spans) || $f->kind === Frame::LINE_BLOCK && $f->lineComment !== null) {
             // The body and its position must stop at the same retained line (C2-A-151).
-            $openerEnd = strpos($s, "\n", $f->start);
+            $openerStart = $f->own >= 0 ? $f->own : $f->start;
+            $openerEnd = strpos($s, "\n", $openerStart);
             $openerEnd = $openerEnd === false ? strlen($s) : $openerEnd;
-            if ($openerEnd > $f->start && $s[$openerEnd - 1] === "\r") {
+            if ($openerEnd > $openerStart && $s[$openerEnd - 1] === "\r") {
                 $openerEnd--;
             }
             $f->end = $n > 0 ? $f->spans[$n - 1] : $openerEnd;
