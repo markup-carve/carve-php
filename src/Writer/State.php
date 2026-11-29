@@ -325,6 +325,41 @@ final class State
     }
 
     /**
+     * A block flattened into an inline slot loses its wrapper. Its paragraph children survive as caption text, while
+     * nested block wrappers still lose their own structure.
+     *
+     * @param string $path
+     * @param array<mixed> $block
+     */
+    public function coverFlattenedBlock(string $path, array $block): void
+    {
+        $paragraphs = [];
+        $pending = [[$block, $path]];
+        while ($pending !== []) {
+            [$node, $at] = array_pop($pending);
+            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
+                if (!is_array($child)) {
+                    continue;
+                }
+                $childPath = $at . '/children/' . $index;
+                if (($child['type'] ?? null) === 'paragraph') {
+                    $paragraphs[$childPath] = true;
+                }
+                $pending[] = [$child, $childPath];
+            }
+        }
+        $this->losses = array_values(array_filter(
+            $this->losses,
+            static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
+                || !isset($paragraphs[(string)$loss->path]),
+        ));
+        foreach (array_keys($paragraphs) as $where) {
+            unset($this->lost[$where]);
+        }
+        $this->lose($path, (string)($block['type'] ?? ''), null);
+    }
+
+    /**
      * C2-W-011: an image whose alt text is unknown is written with empty brackets. No code of C2-W-134.
      *
      * @param string $path

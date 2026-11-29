@@ -1604,6 +1604,9 @@ final class Blocks
             } finally {
                 Text::$captionTexts = $outerTexts;
             }
+            if (is_array($block) && ($block['type'] ?? null) !== 'paragraph') {
+                $this->w->coverFlattenedBlock($path . '/children/' . $at, $block);
+            }
             if ($this->w->takeSmartRun()) {
                 SmartReadBack::leafReadBack($this->w, $inlines, $part, $path . '/children/' . $at, 'caption');
             }
