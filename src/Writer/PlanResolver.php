@@ -800,7 +800,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function resolve(PlanLeaf $leaf, int $at, array &$escaped): void
     {
@@ -819,7 +819,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      * @param int $code
      */
     private static function resolveSigils(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
@@ -866,7 +866,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      * @param int $code
      */
     private static function resolvePunctuation(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
@@ -900,7 +900,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      * @param int $code
      */
     private static function resolveMiddle(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
@@ -948,7 +948,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      * @param int $code
      */
     private static function resolveHigh(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
@@ -1664,7 +1664,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function nameEndEscapes(Plan $plan, PlanLeaf $leaf, array &$escaped): void
     {
@@ -1854,7 +1854,7 @@ final class PlanResolver
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function quotesBehindEscapes(PlanLeaf $leaf, array $escaped): void
     {
@@ -1881,7 +1881,7 @@ final class PlanResolver
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function percentsWithinTextOpeners(PlanLeaf $leaf, array $escaped): void
     {
@@ -1907,7 +1907,7 @@ final class PlanResolver
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function commentsBeforeClosers(PlanLeaf $leaf, array $escaped): void
     {
@@ -1993,7 +1993,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<string, mixed> $depth
+     * @param array<string, mixed> $depth
      */
     private static function closesAfterComment(PlanLeaf $leaf, int $at, array $depth): bool
     {
@@ -2008,7 +2008,7 @@ final class PlanResolver
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-@param array<string, mixed> $depth
+     * @param array<string, mixed> $depth
      */
     private static function endsAComment(PlanLeaf $leaf, int $at, array $depth): bool
     {

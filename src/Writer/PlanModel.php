@@ -64,7 +64,7 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
-@param array<mixed> $nodes
+     * @param array<mixed> $nodes
      * @param int $flags
      * @param int $start
      * @param int $end
@@ -188,7 +188,7 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<mixed> $nodes
+     * @param array<mixed> $nodes
      * @param int $end
      * @param string $path
      */
@@ -218,7 +218,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<int, int> $escaped
+     * @param array<int, int> $escaped
      */
     private static function recordLeaf(Plan $plan, PlanLeaf $leaf, array $escaped): void
     {
@@ -277,7 +277,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<mixed> $nodes
+     * @param array<mixed> $nodes
      * @param int $flags
      * @param string $path
      */
@@ -312,7 +312,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<mixed> $node
+     * @param array<mixed> $node
      * @param int $flags
      * @param string $part
      * @param string $path
@@ -347,7 +347,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param string $type
      * @param int $flags
      * @param string $part
@@ -387,7 +387,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param string $type
      * @param int $flags
      * @param string $part
@@ -434,7 +434,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param string $type
      * @param int $flags
      * @param string $part
@@ -486,7 +486,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param string $type
      * @param int $flags
      * @param string $part
@@ -538,7 +538,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param string $type
      * @param int $flags
      * @param string $part
@@ -577,7 +577,7 @@ final class PlanModel
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-@param array<string, mixed> $node
+     * @param array<string, mixed> $node
      * @param array<mixed> $children
      * @param string $tail
      * @param string $open

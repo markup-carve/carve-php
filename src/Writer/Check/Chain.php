@@ -294,7 +294,7 @@ final class Chain
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    private static function openersBefore(WriterState $w, array $group, Escape $escape): array
+    public static function openersBefore(WriterState $w, array $group, Escape $escape): array
     {
         /** @var list<\MarkupCarve\Carve\Writer\Check\Node> $texts */
         $texts = [];

@@ -147,7 +147,7 @@ final class Respell
     /**
      * @param string $step
      * @param \MarkupCarve\Carve\Writer\Check\Check $c
-@param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
@@ -173,7 +173,7 @@ final class Respell
     /**
      * @param string $step
      * @param \MarkupCarve\Carve\Writer\Check\Check $c
-@param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
@@ -758,12 +758,14 @@ final class Respell
     private static function probeRounds(Check $c, WriterState $w, Node $e, array $expected, int $flags, Closure $takes): ?bool
     {
         $found = false;
+        $chains = [];
         for ($round = 0; $round < self::MAX_PROBE_ROUNDS; $round++) {
             // C2-W-133: past the repair limit the group is refused after this round, so nothing more is probed.
             if ($c->w->exhausted()) {
                 return $found;
             }
-            $taken = self::probeRound($c, $w, $e, $expected, $flags, $takes);
+            $pure = false;
+            $taken = self::probeRound($c, $w, $e, $expected, $flags, $takes, $pure);
             // A first parse that is no paragraph, or that differs where no escape helps, tells nothing.
             if ($taken === null) {
                 return $round === 0 ? null : $found;
@@ -772,18 +774,351 @@ final class Respell
                 return $found;
             }
             $found = true;
-            foreach ($taken as $escape) {
-                $id = spl_object_id($escape->node);
-                $w->escapes[$id][] = $escape->at;
-                $w->escaped[$id] = $escape->node;
-            }
-            foreach ($taken as $escape) {
-                $id = spl_object_id($escape->node);
-                sort($w->escapes[$id]);
-            }
+            self::addProbeEscapes($w, $taken);
+            [$chains, $skipped] = self::advanceProbeChain(
+                $c,
+                $w,
+                $e,
+                $expected,
+                $flags,
+                $takes,
+                $pure === true ? $taken[0] : null,
+                $chains,
+                self::MAX_PROBE_ROUNDS - $round - 1,
+            );
+            $round += $skipped;
         }
 
         return $found;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $taken
+     */
+    private static function addProbeEscapes(WriterState $w, array $taken): void
+    {
+        $added = [];
+        foreach ($taken as $escape) {
+            $id = spl_object_id($escape->node);
+            $added[$id] ??= $w->escapes[$id] ?? [];
+            $added[$id][] = $escape->at;
+            $w->escaped[$id] = $escape->node;
+        }
+        foreach ($added as $id => $offsets) {
+            sort($offsets);
+            $w->escapes[$id] = $offsets;
+        }
+    }
+
+    private static function sameEscape(?Escape $a, Escape $b): bool
+    {
+        return $a !== null && $a->node === $b->node && $a->at === $b->at;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param \MarkupCarve\Carve\Writer\Check\Escape|null $only
+     * @param \Closure $takes
+     * @param int $flags
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $chains
+     * @param int $remaining
+     *
+     * @return array{list<list<\MarkupCarve\Carve\Writer\Check\Escape>>, int}
+     */
+    private static function advanceProbeChain(
+        Check $c,
+        WriterState $w,
+        Node $e,
+        array $expected,
+        int $flags,
+        Closure $takes,
+        ?Escape $only,
+        array $chains,
+        int $remaining,
+    ): array {
+        if ($only === null || ($only->node->value ?? '')[$only->at] !== '[') {
+            return [[], 0];
+        }
+        foreach ($chains as $index => $chain) {
+            if (!self::sameEscape($chain[0] ?? null, $only)) {
+                continue;
+            }
+            $candidates = $index === 0 ? Chain::openersBefore($w, $expected, $only)
+                : self::forwardProbeOpeners($w, $expected, $only);
+            $skipped = self::batchProbeBrackets($c, $w, $e, $expected, $flags, $takes, $candidates, $remaining);
+            if ($skipped > 0) {
+                return [[], $skipped];
+            }
+
+            break;
+        }
+
+        return [[Chain::openersBefore($w, $expected, $only), self::forwardProbeOpeners($w, $expected, $only)], 0];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param \MarkupCarve\Carve\Writer\Check\Escape $escape
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private static function forwardProbeOpeners(WriterState $w, array $expected, Escape $escape): array
+    {
+        $from = array_search($escape->node, $expected, true);
+        if ($from === false || $escape->node->value !== '[') {
+            return [];
+        }
+        $openers = [];
+        for ($at = $from + 1, $count = count($expected); $at < $count; $at++) {
+            $next = $expected[$at];
+            if ($next->type === 'code') {
+                continue;
+            }
+            if ($next->type !== 'text' || $next->value !== '[') {
+                break;
+            }
+            if (!in_array(0, $w->escapesOf($next), true)) {
+                $openers[] = new Escape($next, 0);
+            }
+        }
+
+        return $openers;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param \Closure $takes
+     * @param int $flags
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $remaining
+     */
+    private static function batchProbeBrackets(
+        Check $c,
+        WriterState $w,
+        Node $e,
+        array $expected,
+        int $flags,
+        Closure $takes,
+        array $candidates,
+        int $remaining,
+    ): int {
+        if ($remaining < 3 || $c->leadTrials !== [] || self::hasNonAtom($expected)) {
+            return 0;
+        }
+        for ($size = min($remaining - 1, count($candidates) - 1); $size >= 2; $size >>= 1) {
+            $attempt = self::trialProbeBatch($c, $w, $expected, $flags, $candidates, $size);
+            if ($attempt === null || $c->w->shared->chars + $attempt[2] > $c->w->shared->limit) {
+                continue;
+            }
+            [$trial, $probe, $charged] = $attempt;
+            $pure = false;
+            $next = self::probeRound($trial, $probe, $e, $expected, $flags, $takes, $pure);
+            if (!self::batchProbeMatches($c, $trial, $next, $candidates[$size], $pure === true)) {
+                continue;
+            }
+            foreach (array_slice($candidates, 0, $size + 1) as $escape) {
+                Compare::escapeAt($c, $escape->node, $escape->at);
+                self::addProbeEscapes($w, [$escape]);
+            }
+            $c->w->shared->parses += $size + 1;
+            $c->w->shared->chars += $charged;
+            if ($c->w->pass !== null) {
+                $c->w->pass->skipped[0] += $size + 1;
+                $c->w->pass->skipped[1] += $charged;
+            }
+
+            return $size + 1;
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     */
+    private static function hasNonAtom(array $expected): bool
+    {
+        foreach ($expected as $node) {
+            if ($node->type !== 'text' && $node->type !== 'code') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Check $trial
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape>|null $next
+     * @param bool $pure
+     * @param \MarkupCarve\Carve\Writer\Check\Escape $target
+     */
+    private static function batchProbeMatches(Check $c, Check $trial, ?array $next, Escape $target, bool $pure): bool
+    {
+        return $pure && $next !== null && count($next) === 1 && self::sameEscape($next[0], $target)
+            && count($trial->leadTrials) === count($c->leadTrials);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param int $flags
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $size
+     *
+     * @return array{\MarkupCarve\Carve\Writer\Check\Check, \MarkupCarve\Carve\Writer\Check\WriterState, int}|null
+     */
+    private static function trialProbeBatch(
+        Check $c,
+        WriterState $w,
+        array $expected,
+        int $flags,
+        array $candidates,
+        int $size,
+    ): ?array {
+        $parent = self::isolatedProbeWriter($c->w);
+        $parentCheck = clone $c;
+        $parentCheck->w = $parent;
+        $probe = self::probeWriter($parentCheck, $expected);
+        $probe->escapes = $w->escapes;
+        $probe->escaped = $w->escaped;
+        $trial = clone $parentCheck;
+        if (self::singleBracketCandidates($candidates, $size)) {
+            $charged = self::fastProbeCharge($c, $trial, $probe, $expected, $flags, $candidates, $size);
+            if ($charged !== false) {
+                return $charged === null ? null : [$trial, $probe, $charged];
+            }
+        }
+        $charged = self::countProbeSources($c, $trial, $probe, $expected, $flags, $candidates, $size);
+
+        return $charged === null ? null : [$trial, $probe, $charged];
+    }
+
+    private static function isolatedProbeWriter(WriterState $w): WriterState
+    {
+        $isolated = clone $w;
+        $isolated->shared = new Shared();
+        $isolated->shared->probes = $w->shared->probes;
+        $isolated->shared->nodeIds = $w->shared->nodeIds;
+        $isolated->shared->standIns = $w->shared->standIns;
+        $isolated->shared->contentKeys = $w->shared->contentKeys;
+        $isolated->pass = null;
+
+        return $isolated;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $size
+     */
+    private static function singleBracketCandidates(array $candidates, int $size): bool
+    {
+        foreach (array_slice($candidates, 0, $size) as $escape) {
+            if ($escape->node->value !== '[' || $escape->at !== 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Check $trial
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $probe
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param int $flags
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $size
+     *
+     * @return int|false|null False requests the ordinary count; null rejects the trial.
+     */
+    private static function fastProbeCharge(
+        Check $c,
+        Check $trial,
+        WriterState $probe,
+        array $expected,
+        int $flags,
+        array $candidates,
+        int $size,
+    ): int|false|null {
+        $first = $probe->spell->inlines($probe, $expected, $flags) . "\n";
+        foreach (array_keys($c->w->shared->parseCache->trees) as $source) {
+            if (strlen($source) >= strlen($first) && strlen($source) <= strlen($first) + $size) {
+                return false;
+            }
+        }
+        foreach (array_slice($candidates, 0, $size) as $escape) {
+            if (!Compare::escapeAt($trial, $escape->node, $escape->at)) {
+                return null;
+            }
+            self::addProbeEscapes($probe, [$escape]);
+        }
+        if (strlen($probe->spell->inlines($probe, $expected, $flags) . "\n") !== strlen($first) + $size) {
+            return null;
+        }
+
+        return ($size + 1) * strlen($first) + intdiv($size * ($size + 1), 2);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Check $trial
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $probe
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param int $flags
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $size
+     */
+    private static function countProbeSources(
+        Check $c,
+        Check $trial,
+        WriterState $probe,
+        array $expected,
+        int $flags,
+        array $candidates,
+        int $size,
+    ): ?int {
+        $charged = 0;
+        for ($at = 0; $at <= $size; $at++) {
+            $source = $probe->spell->inlines($probe, $expected, $flags) . "\n";
+            if (strlen($source) <= 8192 && array_key_exists($source, $c->w->shared->parseCache->trees)) {
+                return null;
+            }
+            $charged += strlen($source);
+            if ($at === $size) {
+                break;
+            }
+            $escape = $candidates[$at];
+            if (!Compare::escapeAt($trial, $escape->node, $escape->at)) {
+                return null;
+            }
+            self::addProbeEscapes($probe, [$escape]);
+        }
+
+        return $charged;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Check $probe
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $taken
+     */
+    private static function pureProbeStep(Check $c, Check $probe, array $taken): bool
+    {
+        return count($taken) === 1 && count($probe->escapes) === 1 && $probe->forms === []
+            && $probe->retracted === [] && $probe->trials === [] && $probe->losses === []
+            && !$probe->misaligned && count($probe->constructs) === 1 && $c->leadTrials === [];
     }
 
     /**
@@ -795,11 +1130,19 @@ final class Respell
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param int $flags
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
+     * @param bool|null $pure
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>|null
      */
-    private static function probeRound(Check $c, WriterState $w, Node $e, array $expected, int $flags, Closure $takes): ?array
-    {
+    private static function probeRound(
+        Check $c,
+        WriterState $w,
+        Node $e,
+        array $expected,
+        int $flags,
+        Closure $takes,
+        ?bool &$pure = null,
+    ): ?array {
         $source = $w->spell->inlines($w, $expected, $flags) . "\n";
         $parsed = Compare::parseChunk($c->w, $source)->children();
         $block = $parsed[0] ?? null;
@@ -842,6 +1185,10 @@ final class Respell
                     self::markLead($c, $escape->node, $escape->at);
                 }
             }
+        }
+
+        if ($pure !== null) {
+            $pure = self::pureProbeStep($c, $probe, $taken);
         }
 
         return $taken === [] && $probe->losses !== [] ? null : $taken;
