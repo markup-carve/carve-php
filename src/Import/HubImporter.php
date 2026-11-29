@@ -92,6 +92,7 @@ final class HubImporter
             prepare: static function (HtmlNode $root) use ($format): void {
                 self::markTightLists($root);
                 if ($format === 'gfm') {
+                    self::looseTaskBoxes($root);
                     self::githubAlerts($root);
                 }
             },
@@ -155,6 +156,46 @@ final class HubImporter
             }
             if (!$loose) {
                 $node->attrs['data-carve-tight'] = '';
+            }
+        }
+    }
+
+    /**
+     * league/commonmark puts a loose task item's checkbox inside its first paragraph. The HTML importer reads task
+     * state from an immediate item child, so carry the checkbox to that position without changing the paragraph.
+     */
+    private static function looseTaskBoxes(HtmlNode $root): void
+    {
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            foreach ($node->children as $child) {
+                if ($child->isElement()) {
+                    $pending[] = $child;
+                }
+            }
+            if (!$node->isElement('li')) {
+                continue;
+            }
+            foreach ($node->children as $at => $child) {
+                if ($child->isBlank()) {
+                    continue;
+                }
+                if (!$child->isElement('p')) {
+                    break;
+                }
+                $box = $child->children[0] ?? null;
+                if ($box?->isElement('input') && $box->attr('type') === 'checkbox') {
+                    array_shift($child->children);
+                    $after = $child->children[0] ?? null;
+                    if ($after?->isText() && str_starts_with($after->name, ' ')) {
+                        $after->name = substr($after->name, 1);
+                    }
+                    $box->parent = $node;
+                    array_splice($node->children, $at, 0, [$box]);
+                }
+
+                break;
             }
         }
     }
