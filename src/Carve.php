@@ -459,8 +459,10 @@ final class Carve
     {
         $gc = self::collectorOff();
         $abbreviations = Finisher::$abbreviations;
+        $readScope = ReadScope::$scope;
+        ReadScope::$scope = null;
         try {
-            [$doc, $findings, $hasInclude] = self::stages($source, [], true, ReadScope::$scope);
+            [$doc, $findings, $hasInclude] = self::stages($source, [], true, $readScope);
             self::expand($doc, $findings, $opts, $hasInclude);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
