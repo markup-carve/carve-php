@@ -1676,7 +1676,10 @@ final class Markdown
             if ($tight && $child->type === 'thematic_break' && ($above === 'paragraph' || $above === 'block_quote')) {
                 $written = "***\n\n";
             }
-            if ($tight && str_ends_with($out, "\n\n") && self::separatorCanGo($written, $above, $aboveWritten)) {
+            if (
+                ($tight || $above === 'list') && str_ends_with($out, "\n\n")
+                && self::separatorCanGo($written, $above, $aboveWritten)
+            ) {
                 $out = substr($out, 0, -1);
             }
             $out .= $written;
