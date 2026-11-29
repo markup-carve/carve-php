@@ -190,6 +190,8 @@ final class Markdown
      */
     private int $inlineLevel = 0;
 
+    private bool $bareLoneUnderscore = false;
+
     /**
      * The delimiter runs open around the inline being written.
      *
@@ -257,31 +259,38 @@ final class Markdown
      *
      * @param string $text
      * @param bool $label
+     * @param bool $bareLoneUnderscore
      *
      * @return string
      */
-    private static function escapeText(string $text, bool $label = false): string
+    private static function escapeText(string $text, bool $label = false, bool $bareLoneUnderscore = false): string
     {
         $value = self::clean($text);
 
-        return (string)preg_replace_callback('/[_\\\\`*~\]\[<&]/', static function (array $m) use ($value, $label): string {
-            [$ch, $at] = $m[0];
-            if ($ch === '_') {
-                return self::isWord(self::charBefore($value, $at)) && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
-            }
-            if ($ch === '[') {
-                return $label ? '\[' : '[';
-            }
-            if ($ch === '<') {
-                return preg_match('~^[A-Za-z/!?]~', substr($value, $at + 1, 1)) === 1 ? '\<' : '<';
-            }
-            if ($ch === '&') {
-                return preg_match('/^&(?:#[0-9]{1,7};|#[xX][0-9a-fA-F]{1,6};|[A-Za-z][A-Za-z0-9]*;)/', substr($value, $at, 40)) === 1
+        return (string)preg_replace_callback(
+            '/[_\\\\`*~\]\[<&]/',
+            static function (array $m) use ($value, $label, $bareLoneUnderscore): string {
+                [$ch, $at] = $m[0];
+                if ($ch === '_') {
+                    return $bareLoneUnderscore || self::isWord(self::charBefore($value, $at))
+                    && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
+                }
+                if ($ch === '[') {
+                    return $label ? '\[' : '[';
+                }
+                if ($ch === '<') {
+                    return preg_match('~^[A-Za-z/!?]~', substr($value, $at + 1, 1)) === 1 ? '\<' : '<';
+                }
+                if ($ch === '&') {
+                    return preg_match('/^&(?:#[0-9]{1,7};|#[xX][0-9a-fA-F]{1,6};|[A-Za-z][A-Za-z0-9]*;)/', substr($value, $at, 40)) === 1
                     ? '\&' : '&';
-            }
+                }
 
-            return '\\' . $ch;
-        }, $value, flags: PREG_OFFSET_CAPTURE);
+                return '\\' . $ch;
+            },
+            $value,
+            flags: PREG_OFFSET_CAPTURE,
+        );
     }
 
     /**
@@ -442,6 +451,12 @@ final class Markdown
     {
         return $this->x->nested(function () use ($list): string {
             $inside = $this->inlineLevel > 0;
+            $previous = $this->bareLoneUnderscore;
+            if (!$inside) {
+                $this->bareLoneUnderscore = count($list) === 1 && $list[0]->type === 'text'
+                    ? substr_count(Exporter::str($list[0]->f['value'] ?? ''), '_') === 1
+                    : self::textUnderscores($list) === 1 && self::sourceUnderscores($list) === 1;
+            }
             $out = '';
             $this->inlineLevel++;
             try {
@@ -454,10 +469,89 @@ final class Markdown
                 }
             } finally {
                 $this->inlineLevel--;
+                $this->bareLoneUnderscore = $previous;
             }
 
             return $out;
         });
+    }
+
+    /**
+     * Count text underscores first, so inline lists without one need no scan of other fields.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     */
+    private static function textUnderscores(array $list): int
+    {
+        $count = 0;
+        foreach ($list as $node) {
+            if ($node->type === 'text') {
+                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
+            } elseif ($node->children !== null) {
+                $count += self::textUnderscores($node->children);
+            }
+            if ($count > 1) {
+                return $count;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Count possible underscore output from every inline field before leaving a text underscore bare.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     */
+    private static function sourceUnderscores(array $list): int
+    {
+        $count = 0;
+        foreach ($list as $node) {
+            if ($node->type === 'text') {
+                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
+                if ($count > 1) {
+                    return $count;
+                }
+
+                continue;
+            }
+            foreach ($node->f as $field) {
+                $count += is_string($field) ? substr_count($field, '_') : self::fieldUnderscores($field);
+                if ($count > 1) {
+                    return $count;
+                }
+            }
+            if ($node->children !== null) {
+                $count += self::sourceUnderscores($node->children);
+            }
+            if ($count > 1) {
+                return $count;
+            }
+        }
+
+        return $count;
+    }
+
+    private static function fieldUnderscores(mixed $value): int
+    {
+        if (is_string($value)) {
+            return substr_count($value, '_');
+        }
+        if ($value instanceof Node) {
+            return self::sourceUnderscores([$value]);
+        }
+        if (!is_array($value)) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($value as $part) {
+            $count += self::fieldUnderscores($part);
+            if ($count > 1) {
+                return $count;
+            }
+        }
+
+        return $count;
     }
 
     /**
@@ -751,7 +845,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), $this->x->linkDepth > 0);
+        return self::escapeText(Exporter::str($f['value'] ?? ''), $this->x->linkDepth > 0, $this->bareLoneUnderscore);
     }
 
     private function inlineEmphasis(Node $node): string
@@ -885,11 +979,41 @@ final class Markdown
         return ($display ? '$$' . $value . '$$' : '$' . $value . '$') . $number;
     }
 
+    /**
+     * A link label needs odd backslash parity before a bracket; preserve a key that already supplies it.
+     */
+    private static function escapeLabelBrackets(string $key): string
+    {
+        $out = '';
+        $slashes = 0;
+        for ($i = 0, $length = strlen($key); $i < $length; $i++) {
+            $ch = $key[$i];
+            if ($ch === '\\') {
+                $slashes++;
+                $out .= $ch;
+
+                continue;
+            }
+            if (($ch === '[' || $ch === ']') && $slashes % 2 === 0) {
+                $out .= '\\';
+            }
+            $out .= $ch;
+            $slashes = 0;
+        }
+
+        return $out;
+    }
+
     private function xref(Node $node): string
     {
         [$text, $resolved] = $this->x->xrefText($node);
         if (!$resolved) {
-            return '</#' . self::escapeHtml(Exporter::str($node->f['key'] ?? '')) . '>';
+            $key = self::escapeHtml(Exporter::str($node->f['key'] ?? ''));
+            if ($this->x->linkDepth > 0) {
+                $key = self::escapeLabelBrackets($key);
+            }
+
+            return '</#' . $key . '>';
         }
         $slug = $this->slugs[self::safeDecode(substr(Exporter::str($node->f['href'] ?? ''), 1))] ?? null;
         if ($this->x->linkDepth > 0 || $slug === null) {
@@ -1401,7 +1525,9 @@ final class Markdown
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
 
-        return $delimiter . $info . "\n" . $body . $delimiter . "\n\n";
+        $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
+
+        return $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
     }
 
     private static function quote(string $inner): string
