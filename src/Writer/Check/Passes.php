@@ -139,7 +139,6 @@ final class Passes
         $w->kindRounds = true;
         $saved = self::save($w);
         self::repairOnce($w, $document, $group, $first, $memo);
-        $kindEscapes = $w->escapes;
         if (self::passSettled($w, $group, $first, $reported)) {
             return;
         }
@@ -173,7 +172,7 @@ final class Passes
             self::repairOnce($w, $document, $group, $first, $memo);
             $w->wholeTrials = false;
             $w->kindRounds = true;
-            if (self::keepsEscapes($w->escapes, $kindEscapes) && self::passSettled($w, $group, $first, $reported)) {
+            if (self::passSettled($w, $group, $first, $reported)) {
                 $w->trialLog = null;
 
                 return;
@@ -184,25 +183,6 @@ final class Passes
         $w->kindRounds = false;
         self::repairOnce($w, $document, $group, $first, $memo);
         $w->kindRounds = true;
-    }
-
-    /**
-     * A whole-tree trial can add an escape but does not retract one placed by a prior kind round (C2-W-091).
-     *
-     * @param array<int, list<int>> $candidate
-     * @param array<int, list<int>> $placed
-     */
-    private static function keepsEscapes(array $candidate, array $placed): bool
-    {
-        foreach ($placed as $id => $offsets) {
-            foreach ($offsets as $at) {
-                if (!in_array($at, $candidate[$id] ?? [], true)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
     }
 
     /**
