@@ -46,7 +46,12 @@ final class TableReader
         }
         $digits = ltrim($match[1], '+-');
 
-        return strlen(ltrim($digits, '0')) > 15 ? null : (int)$match[1];
+        $significant = ltrim($digits, '0');
+        if (strlen($significant) > 16 || (strlen($significant) === 16 && strcmp($significant, '9007199254740991') > 0)) {
+            return null;
+        }
+
+        return (int)$match[1];
     }
 
     /**
@@ -335,14 +340,14 @@ final class TableReader
             $children = [['type' => 'cell_paragraph', 'children' => []]];
         }
         $out = ['type' => 'table_cell', 'header' => $header, 'children' => $children];
-        $colspan = self::htmlInteger($node->attr('colspan'));
-        if ($colspan !== null && $colspan > 1) {
+        $colspan = min(self::htmlInteger($node->attr('colspan')) ?? 1, 1_000);
+        if ($colspan > 1) {
             $out['colspan'] = $colspan;
         }
-        $rowspan = self::htmlInteger($node->attr('rowspan'));
+        $rowspan = min(self::htmlInteger($node->attr('rowspan')) ?? 1, 65_534);
         if ($rowspan === 0) {
             $this->context->report($node, 'import-structure-repaired', 'HTML rowspan=0 gives no span');
-        } elseif ($rowspan !== null && $rowspan > 1) {
+        } elseif ($rowspan > 1) {
             $out['rowspan'] = $rowspan;
         }
 

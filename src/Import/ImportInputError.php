@@ -10,6 +10,6 @@ use RuntimeException;
 /**
  * C2-M-006: an input the importer refuses; the command line reports it as `import-input-invalid`.
  */
-final class ImportInputError extends RuntimeException implements CarveException
+class ImportInputError extends RuntimeException implements CarveException
 {
 }

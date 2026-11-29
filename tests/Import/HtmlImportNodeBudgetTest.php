@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportLimitError;
+use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ports the 0.1.18 HtmlImportSpanBoundTest and its caller budget to the 0.2 import entries.
+ */
+final class HtmlImportNodeBudgetTest extends TestCase
+{
+    public function testBudgetCountsParsedNodesAtItsBoundary(): void
+    {
+        try {
+            Carve::importDocument('<p>x</p>', ['from' => 'html', 'maxNodes' => 1]);
+            self::fail('A budget below the parsed node count must refuse the import');
+        } catch (ImportLimitError $error) {
+            self::assertSame('nodes', $error->limit);
+            self::assertInstanceOf(ImportInputError::class, $error);
+        }
+        self::assertSame("x\n", HtmlImporter::import('<p>x</p>', ['maxNodes' => 2])->source);
+        self::assertSame("x\n", Carve::importDocument('<p>x</p>', ['from' => 'html', 'maxNodes' => 3])->source);
+    }
+
+    public function testColumnSpanClampsBeforeBudgetOrAllocation(): void
+    {
+        foreach ([1_000, 1_001, 1_000_000_000] as $span) {
+            $html = '<table><tr><td colspan="' . $span . '">x</td></tr></table>';
+            try {
+                Carve::importHtml($html, ['maxNodes' => 1_003]);
+                self::fail('The generated cells must count against maxNodes');
+            } catch (ImportLimitError) {
+            }
+            $result = Carve::importHtml($html, ['maxNodes' => 1_004]);
+            self::assertCount(1_000, $result->document['children'][0]['columns']);
+            self::assertSame(4_002, strlen($result->source));
+            self::assertSame([], $result->codes());
+        }
+    }
+
+    public function testRowSpanChargesGeneratedCellsWithoutUnboundedAllocation(): void
+    {
+        $html = '<table><tr><td rowspan="1000000000">x</td><td>a</td></tr>'
+            . str_repeat('<tr><td>b</td></tr>', 19) . '</table>';
+        $result = Carve::importHtml($html);
+        self::assertSame(20, $result->document['children'][0]['children'][0]['children'][0]['children'][0]['rowspan']);
+        $this->expectException(ImportLimitError::class);
+        Carve::importHtml($html, ['maxNodes' => 82]);
+    }
+
+    public function testInvalidAndNonHtmlBudgetOptionsAreRejected(): void
+    {
+        foreach ([-1, 1.5, '2', null] as $value) {
+            try {
+                Carve::importHtml('<p>x</p>', ['maxNodes' => $value]);
+                self::fail('Invalid maxNodes option accepted');
+            } catch (OptionError) {
+            }
+        }
+        $this->expectException(OptionError::class);
+        Carve::importDocument('x', ['from' => 'gfm', 'maxNodes' => 1]);
+    }
+}
