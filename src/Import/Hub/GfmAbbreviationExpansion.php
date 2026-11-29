@@ -189,7 +189,11 @@ final class GfmAbbreviationExpansion
                     $spans[] = [$start, $end];
                 }
             } elseif (!str_ends_with($text, '/>')) {
-                $open[] = ['name' => $name, 'start' => $start, 'end' => $end, 'plain' => strtolower($text) === '<' . $name . '>'];
+                $plain = strtolower($text) === '<' . $name . '>';
+                foreach ($open as $parent) {
+                    $plain = $plain && !$parent['plain'];
+                }
+                $open[] = ['name' => $name, 'start' => $start, 'end' => $end, 'plain' => $plain];
             }
         }
 
