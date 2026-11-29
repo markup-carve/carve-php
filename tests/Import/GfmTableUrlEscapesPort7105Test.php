@@ -218,4 +218,26 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             )->source,
         );
     }
+
+    public function testFollowingListItemDoesNotInheritTableUrlHandling(): void
+    {
+        $this->assertSame(
+            "|= a |= b |\n\n- [https://e.com/a](https://e.com/a)|b\n",
+            Carve::importDocument(
+                "| a | b |\n|---|---|\n- https://e.com/a\\|b\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
+
+    public function testUppercaseAutolinkPrefix(): void
+    {
+        $this->assertSame(
+            "|= [HTTP://e.com/a\\|b](HTTP://e.com/a%7Cb) |= z |\n",
+            Carve::importDocument(
+                "| HTTP://e.com/a\\|b | z |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

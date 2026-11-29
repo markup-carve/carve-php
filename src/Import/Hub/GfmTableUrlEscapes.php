@@ -18,7 +18,7 @@ final class GfmTableUrlEscapes
      */
     public static function protect(string $source): array
     {
-        if (!str_contains($source, '\\|') || !preg_match('~(?:https?://|www\.)~', $source)) {
+        if (!str_contains($source, '\\|') || !preg_match('~(?:https?://|www\.)~i', $source)) {
             return [$source, ''];
         }
         $marker = 'carveescapedpipe0';
@@ -95,6 +95,7 @@ final class GfmTableUrlEscapes
             $indent = strspn($body, ' ');
             if (preg_match('/^ *(?:[-+*] |[0-9]+[.)] )/', $body, $item) === 1) {
                 $listIndent = strlen($item[0]);
+                $inTable = false;
             } elseif ($indent < $listIndent && trim($visible) !== '') {
                 $listIndent = 0;
             }
@@ -245,7 +246,7 @@ final class GfmTableUrlEscapes
 
     private static function protectRow(string $line, string $marker): string
     {
-        if (preg_match_all('~(?:https?://|www\.)[^\s<>]+~u', $line, $found, PREG_OFFSET_CAPTURE) < 1) {
+        if (preg_match_all('~(?:https?://|www\.)[^\s<>]+~iu', $line, $found, PREG_OFFSET_CAPTURE) < 1) {
             return $line;
         }
         foreach (array_reverse($found[0]) as [$candidate, $at]) {
