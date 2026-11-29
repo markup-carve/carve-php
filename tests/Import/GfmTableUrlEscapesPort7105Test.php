@@ -153,6 +153,15 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
         }
     }
 
+    public function testPipeMarkerCannotConsumeFollowingUrlText(): void
+    {
+        foreach (['s1', 's999999999999999999999999999999'] as $tail) {
+            $expected = '|= [https://e.com/a\\|' . $tail . '](https://e.com/a%7C' . $tail . ") |= z |\n";
+            $input = '| https://e.com/a\\|' . $tail . " | z |\n|---|---|\n";
+            $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        }
+    }
+
     public function testOneDashDelimitersAndColumnCounts(): void
     {
         $this->assertSame(

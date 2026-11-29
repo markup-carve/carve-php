@@ -74,7 +74,7 @@ final class GfmTableUrlEscapes
     private static function restoreMarkers(string $text, string $marker, bool $href): string
     {
         return preg_replace_callback(
-            '/' . preg_quote($marker, '/') . '(?:s([0-9]+))?/',
+            '/' . preg_quote($marker, '/') . '(?:s([0-9]+)' . preg_quote($marker, '/') . ')?/',
             static function (array $match) use ($href): string {
                 if (isset($match[1])) {
                     return str_repeat($href ? '%5C' : '\\', (int)$match[1]);
@@ -308,7 +308,7 @@ final class GfmTableUrlEscapes
                 $run = strspn($token, '\\', $i);
                 if (($token[$i + $run] ?? '') === '|' && $run % 2 === 1) {
                     if ($run > 1) {
-                        $out .= $marker . 's' . ($run - 1);
+                        $out .= $marker . 's' . ($run - 1) . $marker;
                     }
                     $out .= $marker;
                     $i += $run;
