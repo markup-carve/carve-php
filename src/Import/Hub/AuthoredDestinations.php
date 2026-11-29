@@ -7,87 +7,255 @@ namespace MarkupCarve\Carve\Import\Hub;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource;
 use League\CommonMark\Node\NodeIterator;
+use League\CommonMark\Reference\ReferenceInterface;
+use League\CommonMark\Util\RegexHelper;
+use League\CommonMark\Util\UrlEncoder;
 
 /**
- * CommonMark percent-encodes destination characters before rendering HTML. Recover the authored spelling only when
- * the source actually contains it; an authored percent escape stays an escape.
+ * CommonMark encodes destinations before rendering HTML. Recover them from the corresponding GFM destination token,
+ * rather than from arbitrary matching text elsewhere in the document.
  */
 final class AuthoredDestinations
 {
     private int $nextOffset = 0;
 
-    private ?string $unescapedSource = null;
+    private int|false|null $nextBracket = null;
+
+    private int|false|null $nextAngle = null;
 
     /**
-     * @var array<string, string>
+     * @var array<int, string>
      */
     private array $referenceDestinations = [];
 
+    /**
+     * @var array<string, array<array{string, int}>>|null
+     */
+    private ?array $definitions = null;
+
+    /**
+     * @var array<array{int, int}>|null
+     */
+    private ?array $fences = null;
+
+    private bool $hasCode;
+
+    private bool $hasReferences;
+
     public function __construct(private string $source)
     {
+        $this->hasCode = str_contains($source, '`') || str_contains($source, '~~~');
+        $this->hasReferences = preg_match('/\[[^\]\n]+\]:/', $source) === 1;
     }
 
     public function restore(DocumentParsedEvent $event): void
     {
         foreach (new NodeIterator($event->getDocument()) as $node) {
-            if (!$node instanceof AbstractWebResource || $node->data->get('carve-bare-url', false)) {
+            if (!$node instanceof AbstractWebResource || $node instanceof BareUrlLink) {
                 continue;
             }
             $url = $node->getUrl();
             if (!str_contains($url, '%')) {
                 continue;
             }
-            $reference = $node->data->has('reference');
-            $authored = $reference && isset($this->referenceDestinations[$url])
-                ? $this->referenceDestinations[$url]
-                : $this->find($url);
+            $reference = $this->hasReferences && $node->data->has('reference') ? $node->data->get('reference') : null;
+            $authored = $reference instanceof ReferenceInterface
+                ? $this->fromReference($reference, $url)
+                : $this->fromInline($url);
             if ($authored !== null) {
                 $node->setUrl($authored);
-                if ($reference) {
-                    $this->referenceDestinations[$url] = $authored;
-                }
             }
         }
     }
 
-    private function find(string $url): ?string
+    private function fromReference(ReferenceInterface $reference, string $url): ?string
     {
-        $decoded = rawurldecode($url);
-        $literalAt = strpos($this->source, $decoded, $this->nextOffset);
-        $beforeLiteral = $literalAt === false ? null : substr($this->source, $this->nextOffset, $literalAt - $this->nextOffset);
-        $escapedAt = $beforeLiteral === null ? strpos($this->source, $url, $this->nextOffset) : strpos($beforeLiteral, $url);
-        if ($literalAt !== false && $escapedAt === false) {
-            $this->nextOffset = $literalAt + strlen($decoded);
-
-            return $decoded;
+        $id = spl_object_id($reference);
+        if (isset($this->referenceDestinations[$id])) {
+            return $this->referenceDestinations[$id];
         }
-        if ($escapedAt !== false) {
-            $this->nextOffset = ($beforeLiteral === null ? 0 : $this->nextOffset) + $escapedAt + strlen($url);
-
-            return $url;
-        }
-        $segments = preg_split('/(%[0-9A-Fa-f]{2})/', $url, -1, PREG_SPLIT_DELIM_CAPTURE);
-        if ($segments === false) {
-            return null;
-        }
-        $pattern = '';
-        foreach ($segments as $segment) {
-            if (preg_match('/^%([0-9A-Fa-f]{2})$/D', $segment, $match) === 1) {
-                $decoded = pack('H*', $match[1]);
-                $pattern .= '(?:' . preg_quote($segment, '/') . '|' . preg_quote($decoded, '/') . ')';
-            } else {
-                $pattern .= preg_quote($segment, '/');
+        $label = mb_strtolower(trim($reference->getLabel()));
+        foreach ($this->definitions()[$label] ?? [] as [$line, $at]) {
+            if ($this->hasCode && $this->inCode($at)) {
+                continue;
             }
-        }
-        $this->unescapedSource ??= preg_replace('/\\\\([[:punct:]])/', '$1', $this->source) ?? $this->source;
-        foreach ([$this->unescapedSource, $this->source] as $haystack) {
-            if (preg_match('/' . $pattern . '/', $haystack, $match, PREG_OFFSET_CAPTURE, $this->nextOffset) === 1) {
-                $this->nextOffset = $match[0][1] + strlen($match[0][0]);
+            $start = strpos($line, ']:');
+            $authored = $start === false ? null : self::readDestination($line, $start + 2);
+            if ($authored !== null && self::matches($authored, $url)) {
+                $this->referenceDestinations[$id] = RegexHelper::unescape($authored);
 
-                return mb_check_encoding($match[0][0], 'UTF-8') ? $match[0][0] : null;
+                return $this->referenceDestinations[$id];
             }
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, array<array{string, int}>>
+     */
+    private function definitions(): array
+    {
+        if ($this->definitions !== null) {
+            return $this->definitions;
+        }
+        $this->definitions = [];
+        preg_match_all('/\[([^\]\n]+)\]:[^\r\n]*/', $this->source, $matches, PREG_OFFSET_CAPTURE);
+        foreach ($matches[0] as $i => [$line, $at]) {
+            $label = mb_strtolower(trim($matches[1][$i][0]));
+            $this->definitions[$label][] = [$line, $at];
+        }
+
+        return $this->definitions;
+    }
+
+    private function fromInline(string $url): ?string
+    {
+        $scan = $this->nextOffset;
+        $length = strlen($this->source);
+        while ($scan < $length) {
+            if ($this->nextBracket === null || ($this->nextBracket !== false && $this->nextBracket < $scan)) {
+                $this->nextBracket = strpos($this->source, '](', $scan);
+            }
+            if ($this->nextAngle === null || ($this->nextAngle !== false && $this->nextAngle < $scan)) {
+                $this->nextAngle = strpos($this->source, '<', $scan);
+            }
+            $bracket = $this->nextBracket;
+            $angle = $this->nextAngle;
+            if ($bracket === false && $angle === false) {
+                break;
+            }
+            $isBracket = $bracket !== false && ($angle === false || $bracket < $angle);
+            $at = $isBracket ? $bracket : $angle;
+            if ($at === false) {
+                break;
+            }
+            if ($this->hasCode && $this->inCode($at)) {
+                $scan = $at + ($isBracket ? 2 : 1);
+
+                continue;
+            }
+            $authored = $isBracket
+                ? self::readDestination($this->source, $at + 2)
+                : self::readAngle($this->source, $at);
+            if ($authored !== null && self::matches($authored, $url, !$isBracket)) {
+                $this->nextOffset = $at + 1;
+
+                return $isBracket ? RegexHelper::unescape($authored) : $authored;
+            }
+            $scan = $at + ($isBracket ? 2 : 1);
+        }
+
+        return null;
+    }
+
+    private static function matches(string $authored, string $url, bool $autolink = false): bool
+    {
+        if ($authored === $url || rawurldecode($url) === $authored) {
+            return true;
+        }
+
+        return UrlEncoder::unescapeAndEncode($autolink ? $authored : RegexHelper::unescape($authored)) === $url;
+    }
+
+    private static function readAngle(string $source, int $at): ?string
+    {
+        $end = strpos($source, '>', $at + 1);
+        if ($end === false || str_contains(substr($source, $at + 1, $end - $at - 1), '<')) {
+            return null;
+        }
+
+        return substr($source, $at + 1, $end - $at - 1);
+    }
+
+    private static function readDestination(string $source, int $at): ?string
+    {
+        $length = strlen($source);
+        while ($at < $length && ($source[$at] === ' ' || $source[$at] === "\t")) {
+            $at++;
+        }
+        if (($source[$at] ?? null) === '<') {
+            return self::readAngle($source, $at);
+        }
+        $start = $at;
+        $simple = strcspn($source, " \t\r\n)\\(", $at);
+        if (!in_array($source[$at + $simple] ?? '', ['\\', '('], true)) {
+            return $simple > 0 ? substr($source, $at, $simple) : null;
+        }
+        $parens = 0;
+        while ($at < $length) {
+            $char = $source[$at];
+            if ($char === '\\' && isset($source[$at + 1])) {
+                $at += 2;
+
+                continue;
+            }
+            if ($char === '(') {
+                $parens++;
+            } elseif ($char === ')') {
+                if ($parens === 0) {
+                    break;
+                }
+                $parens--;
+            } elseif ($char === "\n" || $char === "\r" || $char === "\t" || $char === ' ') {
+                break;
+            }
+            $at++;
+        }
+
+        return $at > $start ? substr($source, $start, $at - $start) : null;
+    }
+
+    private function inCode(int $at): bool
+    {
+        if (!$this->hasCode) {
+            return false;
+        }
+        $this->fences ??= $this->fenceRanges();
+        foreach ($this->fences as [$start, $end]) {
+            if ($start <= $at && $at < $end) {
+                return true;
+            }
+        }
+        $lineStart = strrpos(substr($this->source, 0, $at), "\n");
+        $prefix = substr($this->source, $lineStart === false ? 0 : $lineStart + 1, $at - ($lineStart === false ? 0 : $lineStart + 1));
+        if (preg_match_all('/(?<!\\\\)(`+)/', $prefix, $runs) < 1) {
+            return false;
+        }
+        $open = 0;
+        foreach ($runs[1] as $run) {
+            $length = strlen($run);
+            if ($open === 0) {
+                $open = $length;
+            } elseif ($length === $open) {
+                $open = 0;
+            }
+        }
+
+        return $open !== 0;
+    }
+
+    /**
+     * @return array<array{int, int}>
+     */
+    private function fenceRanges(): array
+    {
+        preg_match_all('/^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/m', $this->source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $ranges = [];
+        $open = null;
+        foreach ($matches as $match) {
+            $marker = $match[1][0];
+            if ($open === null) {
+                $open = [$match[0][1], $marker];
+            } elseif ($marker[0] === $open[1][0] && strlen($marker) >= strlen($open[1]) && trim($match[2][0]) === '') {
+                $ranges[] = [$open[0], $match[0][1] + strlen($match[0][0])];
+                $open = null;
+            }
+        }
+        if ($open !== null) {
+            $ranges[] = [$open[0], strlen($this->source)];
+        }
+
+        return $ranges;
     }
 }
