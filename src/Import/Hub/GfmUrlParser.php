@@ -57,7 +57,9 @@ final class GfmUrlParser implements InlineParserInterface
             $href,
         );
         $href = preg_replace('/%(?![A-Za-z0-9]{2})/', '%25', $href) ?? $href;
-        $context->getContainer()->appendChild(new Link($href, $url));
+        $link = new Link($href, $url);
+        $link->data->set('carve-bare-url', true);
+        $context->getContainer()->appendChild($link);
 
         return true;
     }

@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\TestCase;
+
+final class Port01GfmBatch5Test extends TestCase
+{
+    public function testOptInHighlight(): void
+    {
+        // 0.1.18: MarkdownToCarve convertHighlight; carve#7029.
+        self::assertSame("a ==hot== word\n", Carve::importDocument('a ==hot== word', ['from' => 'gfm'])->source);
+        $result = Carve::importDocument('a ==hot== word', ['from' => 'gfm', 'highlight' => true]);
+        self::assertSame("a {=hot=} word\n", $result->source);
+        self::assertSame('<p>a <mark>hot</mark> word</p>', Carve::render($result->source));
+    }
+
+    public function testHighlightIsGfmOnly(): void
+    {
+        $this->expectException(OptionError::class);
+        Carve::importDocument('==hot==', ['from' => 'djot', 'highlight' => true]);
+    }
+
+    public function testEscapedPunctuationEmailKeepsLink(): void
+    {
+        // 0.1.17 JS: markdown-autolink-escapes.test.ts; carve#7113.
+        $result = Carve::importDocument('<foo\\+@bar.example.com>', ['from' => 'gfm']);
+        self::assertSame("<[foo+\\@bar.example.com](mailto:foo+@bar.example.com)>\n", $result->source);
+        self::assertSame(
+            '<p>&lt;<a href="mailto:foo+@bar.example.com">foo+@bar.example.com</a>&gt;</p>',
+            Carve::render($result->source),
+        );
+    }
+
+    public function testQuoteBeyondCarveDepthIsText(): void
+    {
+        // 0.1.17 JS: markdown-import-quote-depth.test.ts; carve#7114.
+        $result = Carve::importDocument(str_repeat('>', 201) . ' x', ['from' => 'gfm']);
+        self::assertSame(str_repeat('> ', 200) . "> x\n", $result->source);
+    }
+
+    public function testDestinationsKeepAuthoredGlyphsAndPercentEscapes(): void
+    {
+        // 0.1.18: MarkdownEditorialLinkDestinationTest and MarkdownUrlEncodingTest; carve#7043.
+        $cases = [
+            '[x](<é/中?q=a&b=c>)' => "[x](é/中?q=a&b=c)\n",
+            '[x](a%zz)' => "[x](a%zz)\n",
+            '[a](/ü.png) and ![b](/ü.png) and [c](/%C3%BC)' => "[a](/ü.png) and ![b](/ü.png) and [c](/%C3%BC)\n",
+            '[x](http://u/[a])' => "[x](http://u/[a])\n",
+            '[x](/a[b]c%25\\)d)' => "[x](/a[b]c%25\\)d)\n",
+            "[x][u] [y][u]\n\n[u]: /ü.png" => "[x](/ü.png) [y](/ü.png)\n",
+        ];
+        foreach ($cases as $input => $expected) {
+            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        }
+    }
+}
