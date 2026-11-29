@@ -83,15 +83,31 @@ final class NodeRulesB
         }
         $before = substr($c->source, $line->start, max(0, $range[0] - $line->start));
         $open = strrpos($before, '[');
-        if ($open === false || strpos($before, ']', $open) !== false) {
+        if ($open === false || strpos($before, ']', $open) !== false || !self::isReferenceLabelOpener($before, $open)) {
             return;
+        }
+        $c->report('comment-in-reference-label', $range[0], $range[1], $path);
+    }
+
+    private static function isReferenceLabelOpener(string $before, int $open): bool
+    {
+        if (self::escaped($before, $open)) {
+            return false;
+        }
+        // An unescaped `^[` starts an inline footnote, not a reference label.
+        if (($before[$open - 1] ?? '') === '^' && !self::escaped($before, $open - 1)) {
+            return false;
         }
         // C2-I-072, C2-I-087: only the bracket glued behind a pair (a full reference) or a `[^` holds a label; any other
         // bracket is link text, and a shortcut has no separate label.
         if (($before[$open - 1] ?? '') !== ']' && ($before[$open + 1] ?? '') !== '^') {
-            return;
+            return false;
         }
-        $c->report('comment-in-reference-label', $range[0], $range[1], $path);
+        if (($before[$open - 1] ?? '') === ']' && self::escaped($before, $open - 1)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
