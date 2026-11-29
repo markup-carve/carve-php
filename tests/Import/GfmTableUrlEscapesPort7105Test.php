@@ -88,4 +88,33 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             Carve::importDocument("| [x https://e.com/a\\|b](u) | z |\n|---|---|\n", ['from' => 'gfm'])->source,
         );
     }
+
+    public function testRawHtmlAttributeIsNotTreatedAsABareUrl(): void
+    {
+        $this->assertSame(
+            "|= `<a href=\"https://e.com/a|b\">`{=html}link`</a>`{=html} |= z |\n",
+            Carve::importDocument(
+                "| <a href=\"https://e.com/a\\|b\">link</a> | z |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
+
+    public function testTableAfterAQuotedFenceAndPipeFreeBodyRow(): void
+    {
+        $this->assertSame(
+            "> ```\n> foo\n> ```\n\n|= [https://e.com/a\\|b](https://e.com/a%7Cb) |= z |\n",
+            Carve::importDocument(
+                "> ```\n> foo\n\n| https://e.com/a\\|b | z |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "|= a |= b |\n| plain | |\n| [https://e.com/a\\|b](https://e.com/a%7Cb) | z |\n",
+            Carve::importDocument(
+                "| a | b |\n|---|---|\nplain\n| https://e.com/a\\|b | z |\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }

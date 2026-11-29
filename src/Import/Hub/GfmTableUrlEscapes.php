@@ -56,10 +56,23 @@ final class GfmTableUrlEscapes
         $rows = [];
         $inTable = false;
         $fence = '';
+        $fenceQuoteDepth = 0;
         $rawEnd = '';
         foreach ($lines as $i => $line) {
             $visible = self::visible($line);
-            if (self::inRaw($visible, $rawEnd) || self::inFence($visible, $fence)) {
+            $quoteDepth = self::quoteDepth($line);
+            if ($fence !== '' && $quoteDepth < $fenceQuoteDepth) {
+                $fence = '';
+            }
+            $wasFenced = $fence !== '';
+            $hidden = $rawEnd !== '' && self::inRaw($visible, $rawEnd);
+            if (!$hidden) {
+                $hidden = self::inFence($visible, $fence) || self::inRaw($visible, $rawEnd);
+            }
+            if ($hidden) {
+                if (!$wasFenced && $fence !== '') {
+                    $fenceQuoteDepth = $quoteDepth;
+                }
                 $inTable = false;
 
                 continue;
@@ -70,7 +83,7 @@ final class GfmTableUrlEscapes
 
                 continue;
             }
-            if ($inTable && trim($visible) !== '' && str_contains($visible, '|')) {
+            if ($inTable && trim($visible) !== '' && !self::startsBlock($visible)) {
                 $rows[] = $i;
             } else {
                 $inTable = false;
@@ -83,6 +96,18 @@ final class GfmTableUrlEscapes
     private static function visible(string $line): string
     {
         return preg_replace('/^\s*(?:>\s*)*(?:[-+*] |[0-9]+[.)] )?/', '', $line) ?? $line;
+    }
+
+    private static function quoteDepth(string $line): int
+    {
+        preg_match('/^\s*((?:>\s*)*)/', $line, $match);
+
+        return substr_count($match[1] ?? '', '>');
+    }
+
+    private static function startsBlock(string $line): bool
+    {
+        return preg_match('/^(?:#{1,6}[ \t]|>|[-+*][ \t]|[0-9]{1,9}[.)][ \t]|`{3,}|~{3,}|<[^>]+>)/', $line) === 1;
     }
 
     private static function inFence(string $line, string &$fence): bool
@@ -148,7 +173,9 @@ final class GfmTableUrlEscapes
 
     private static function insideMarkup(string $before, string $after): bool
     {
-        if (str_ends_with($before, '<')) {
+        $lastTagOpen = strrpos($before, '<');
+        $lastTagClose = strrpos($before, '>');
+        if ($lastTagOpen !== false && ($lastTagClose === false || $lastTagOpen > $lastTagClose)) {
             return true;
         }
         if (substr_count($before, '`') % 2 !== 0) {
