@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
@@ -331,21 +334,23 @@ final class State
      * @param string $path
      * @param array<mixed> $block
      * @param bool $singleCaptionParagraph
+     * @param string $part
      */
-    public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph): void
+    public function coverFlattenedBlock(string $path, array $block, bool $singleCaptionParagraph, string $part): void
     {
         $paragraphs = [];
-        $otherContent = false;
+        $branched = false;
         $pending = [[$block, $path]];
         while ($pending !== []) {
             [$node, $at] = array_pop($pending);
             if (($node['type'] ?? null) === 'paragraph') {
-                $paragraphs[$at] = true;
+                $paragraphs[$at] = $node;
 
                 continue;
             }
-            $otherContent = $otherContent || self::captionInlineContent($node);
-            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
+            $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+            $branched = $branched || count($children) > 1;
+            foreach ($children as $index => $child) {
                 if (!is_array($child)) {
                     continue;
                 }
@@ -353,35 +358,61 @@ final class State
                 $pending[] = [$child, $childPath];
             }
         }
-        // One paragraph alone becomes the caption's paragraph. Another content node merges with it.
-        if ($singleCaptionParagraph && count($paragraphs) === 1 && !$otherContent) {
-            $paragraphPath = (string)array_key_first($paragraphs);
-            $this->losses = array_values(array_filter(
-                $this->losses,
-                static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
-                    || $loss->path !== $paragraphPath,
-            ));
-            unset($this->lost[$paragraphPath]);
+        // A paragraph survives only if it reads back as itself; sibling blocks may add or drop content.
+        if ($singleCaptionParagraph && count($paragraphs) === 1) {
+            $paragraph = reset($paragraphs);
+            if (!$branched || self::captionParagraphReadsBack($paragraph, $part)) {
+                $paragraphPath = (string)array_key_first($paragraphs);
+                $this->losses = array_values(array_filter(
+                    $this->losses,
+                    static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
+                        || $loss->path !== $paragraphPath,
+                ));
+                unset($this->lost[$paragraphPath]);
+            }
         }
         $this->lose($path, is_string($block['type'] ?? null) ? $block['type'] : '', null);
     }
 
     /**
-     * Whether an inline node outside the paragraph supplies caption content.
+     * The only paragraph reads back unchanged when neighboring blocks contribute or drop content.
      *
-     * @param array<mixed> $node
+     * @param array<mixed> $paragraph
+     * @param string $part
      */
-    private static function captionInlineContent(array $node): bool
+    private static function captionParagraphReadsBack(array $paragraph, string $part): bool
     {
-        $type = $node['type'] ?? null;
-        if ($type === 'text') {
-            return is_string($node['value'] ?? null) && $node['value'] !== '';
+        $plain = self::plainCaptionParagraphText($paragraph);
+        if ($plain !== null) {
+            return $part === $plain;
         }
+        $source = "![](x)\n^ " . str_replace("\n", "\n  ", $part) . "\n";
+        $read = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $children = $read['children'] ?? null;
+        $host = is_array($children) ? $children[0] ?? null : null;
+        $caption = is_array($host) ? $host['caption'] ?? null : null;
+        $blocks = is_array($caption) ? $caption['children'] ?? null : null;
+        $readParagraph = is_array($blocks) ? $blocks[0] ?? null : null;
 
-        return in_array($type, [
-            'code', 'math', 'raw_inline', 'literal_inline', 'image', 'inline_extension', 'symbol', 'mention', 'tag',
-            'footnote_ref', 'soft_break', 'hard_break',
-        ], true);
+        return is_array($readParagraph) && TreeEquality::equal($paragraph, $readParagraph);
+    }
+
+    /**
+     * Plain letters and digits need no source escapes or caption syntax, so no parser round is needed.
+     *
+     * @param array<mixed> $paragraph
+     */
+    private static function plainCaptionParagraphText(array $paragraph): ?string
+    {
+        $inlines = $paragraph['children'] ?? null;
+        if (!is_array($inlines) || count($inlines) !== 1 || !is_array($inlines[0] ?? null)) {
+            return null;
+        }
+        $text = ($inlines[0]['type'] ?? null) === 'text' ? $inlines[0]['value'] ?? null : null;
+
+        return is_string($text) && $text !== ''
+            && strspn($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') === strlen($text)
+            ? $text : null;
     }
 
     /**
