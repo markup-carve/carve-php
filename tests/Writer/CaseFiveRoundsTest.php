@@ -45,7 +45,7 @@ final class CaseFiveRoundsTest extends TestCase
     {
         return [
             'a link the bare text breaks' => ["[e\\]\\[f](x)[[`c` [g\\]{h}](x)\n", "[e\\]\\[f](x)[[`c` [g\\]{h}](x)\n"],
-            'an opener inside strong' => ["*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n", "*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n"],
+            'an opener inside strong' => ["*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n", "*[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n"],
         ];
     }
 

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Spoiler;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+use WeakReference;
+
+final class ExtensionCallbackRepairTest extends TestCase
+{
+    public function testRepairAcceptsAnExtensionWithCallbacks(): void
+    {
+        $source = "  e\\]*{.c}}\\[f](x)[][k\\\\[] l](x){.c}[a\n  e\\]*}\\[f](x)[k\\\\[] l](x){.c}[a\n\n[x]: /u";
+
+        $result = Carve::formatWithDiagnostics($source, ['extensions' => [Spoiler::bundle()]]);
+
+        $this->assertSame([], $result->diagnostics);
+        $this->assertSame($result->source, Carve::format($result->source, ['extensions' => [Spoiler::bundle()]]));
+    }
+
+    public function testRepairReleasesCallbackCapturesAfterTheWrite(): void
+    {
+        $source = "  e\\]*{.c}}\\[f](x)[][k\\\\[] l](x){.c}[a\n  e\\]*}\\[f](x)[k\\\\[] l](x){.c}[a\n\n[x]: /u";
+        $owner = new stdClass();
+        $weak = WeakReference::create($owner);
+        $extension = new ExtensionDefinition(
+            'review.example',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'review'],
+            transform: static function (Claim $claim) use ($owner): null {
+                return null;
+            },
+        );
+
+        Carve::formatWithDiagnostics($source, ['extensions' => [Spoiler::bundle(), $extension]]);
+        unset($owner, $extension);
+        gc_collect_cycles();
+
+        $this->assertNull($weak->get());
+    }
+}

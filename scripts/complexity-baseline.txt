@@ -6,6 +6,3 @@ src/Writer/RepairPlanner.php::expandedKindEscapes
 src/Writer/RepairPlanner.php::repair
 src/Writer/RepairPlanner.php::escapeKinds
 src/Writer/Text.php::escapedText
-src/Writer/Writer.php::writeChecked
-src/Writer/Writer.php::scopedRepair
-src/Writer/Writer.php::noteCaretStarts

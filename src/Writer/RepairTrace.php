@@ -31,6 +31,16 @@ final class RepairTrace
     private array $nodeTypes = [];
 
     /**
+     * @var array<string, int>
+     */
+    private array $compactTypeIds = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $compactTypeNames = [];
+
+    /**
      * @var array<string, string> `packPath()` of the paths an inline node still to be traced may extend, by path.
      */
     private array $packed = [];
@@ -44,9 +54,14 @@ final class RepairTrace
      * @param array<string, array<int, true>> $escapes Text paths and byte offsets escaped by prior rounds.
      * @param bool $mark
      * @param string $marker A byte sequence absent from the unmarked candidate.
+     * @param bool $punctuation Whether to trace punctuation owners.
      */
-    public function __construct(private array $escapes = [], private bool $mark = true, private string $marker = '')
-    {
+    public function __construct(
+        private array $escapes = [],
+        private bool $mark = true,
+        private string $marker = '',
+        private bool $punctuation = true,
+    ) {
     }
 
     /**
@@ -97,20 +112,22 @@ final class RepairTrace
         for ($at = 0; $at < $bodyLength; $at++) {
             $char = $value[$at];
             // C2-W-098: in a cell every pipe takes a backslash; that is its spelling, not an escape of the rounds.
-            if (isset($this->escapes[$path][$from + $at]) || ($inCell && $char === '|') || isset($pairs[$at])) {
+            $asked = isset($this->escapes[$path][$from + $at]) || ($inCell && $char === '|') || isset($pairs[$at]);
+            if ($asked) {
                 $out .= '\\';
                 $escaped[$at] = true;
             }
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
-            // the next character is another node's; that is its spelling, not an escape of the rounds.
-            if ($char === '\\') {
+            // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
+            // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
+            if ($char === '\\' && !$asked) {
                 $after = $at + 1 < $bodyLength ? ord($value[$at + 1]) : ($bodyLength < strlen($value) ? 10 : $next);
                 if ($after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after)))) {
                     $out .= '\\';
                     $escaped[$at] = true;
                 }
             }
-            if ($this->mark && Text::isPunct($char)) {
+            if ($this->mark && $this->punctuation && Text::isPunct($char)) {
                 $id = count($this->text);
                 $this->text[] = $nodeId << 32 | ($from + $at);
                 $out .= $this->marker . 't' . $id . "\x02";
@@ -131,6 +148,16 @@ final class RepairTrace
         // Breaks have no paired boundary to probe, so they need no node span.
         if (!$this->mark || $type === 'soft_break' || $type === 'hard_break') {
             return $source;
+        }
+        if (!$this->punctuation) {
+            $id = $this->compactTypeIds[$type] ?? null;
+            if ($id === null) {
+                $id = count($this->compactTypeNames);
+                $this->compactTypeIds[$type] = $id;
+                $this->compactTypeNames[] = $type;
+            }
+
+            return $this->marker . 'n' . $id . "\x02" . $source;
         }
         $id = count($this->nodePaths);
         $this->nodePaths[] = $this->packedPath($path);
@@ -233,7 +260,9 @@ final class RepairTrace
      *     text: array<int, int>,
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes: string,
+     *     nodeTypes: list<string>
      * }
      */
     public function decode(string $marked): array
@@ -242,8 +271,17 @@ final class RepairTrace
         $text = [];
         $nodes = [];
         $ranges = [];
+        $compactNodes = '';
         if ($this->marker === '') {
-            return ['source' => $marked, 'text' => $text, 'paths' => [], 'nodes' => $nodes, 'ranges' => $ranges];
+            return [
+                'source' => $marked,
+                'text' => $text,
+                'paths' => [],
+                'nodes' => $nodes,
+                'ranges' => $ranges,
+                'compactNodes' => '',
+                'nodeTypes' => [],
+            ];
         }
         $length = strlen($marked);
         for ($at = 0; $at < $length;) {
@@ -277,6 +315,8 @@ final class RepairTrace
             $place = strlen($source);
             if ($kind === 't' && isset($this->text[$id])) {
                 $text[$place] = $this->text[$id];
+            } elseif ($kind === 'n' && !$this->punctuation && isset($this->compactTypeNames[$id])) {
+                $compactNodes .= pack('N3', $place >> 32, $place & 0xFFFFFFFF, $id);
             } elseif ($kind === 'n' && isset($this->nodePaths[$id])) {
                 $nodes[$id] = [$this->nodePaths[$id], $this->nodeTypes[$id], $place, -1];
             } elseif ($kind === 'e' && isset($nodes[$id])) {
@@ -295,7 +335,15 @@ final class RepairTrace
             $at = $close + 1;
         }
 
-        return ['source' => $source, 'text' => $text, 'paths' => $this->textNodes, 'nodes' => $nodes, 'ranges' => $ranges];
+        return [
+            'source' => $source,
+            'text' => $text,
+            'paths' => $this->textNodes,
+            'nodes' => $nodes,
+            'ranges' => $ranges,
+            'compactNodes' => $compactNodes,
+            'nodeTypes' => $this->compactTypeNames,
+        ];
     }
 
     /**
