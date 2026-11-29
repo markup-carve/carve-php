@@ -66,8 +66,9 @@ final class Node
      * @param array<mixed> $node
      * @param string $path
      * @param bool $reuseWrittenTree
+     * @param bool $readback The parsed comparison tree needs offsets and identity, but not source paths.
      */
-    public static function mirror(array $node, string $path = '', bool $reuseWrittenTree = false): self
+    public static function mirror(array $node, string $path = '', bool $reuseWrittenTree = false, bool $readback = false): self
     {
         $fields = [];
         $slots = [];
@@ -75,7 +76,8 @@ final class Node
             $name = (string)$name;
             if (is_array($field) && !array_is_list($field) && is_string($field['type'] ?? null) && $name !== 'attrs') {
                 // A single node, as a caption: a slot of one, at the path of the field.
-                $slots[$name] = [self::mirror($field, "{$path}/{$name}", $reuseWrittenTree)];
+                $childPath = $readback ? ($name === 'caption' ? "{$path}/caption" : '') : "{$path}/{$name}";
+                $slots[$name] = [self::mirror($field, $childPath, $reuseWrittenTree, $readback)];
 
                 continue;
             }
@@ -83,7 +85,7 @@ final class Node
                 $list = [];
                 foreach ($field as $at => $child) {
                     if (is_array($child)) {
-                        $list[] = self::mirror($child, "{$path}/{$name}/{$at}", $reuseWrittenTree);
+                        $list[] = self::mirror($child, $readback ? '' : "{$path}/{$name}/{$at}", $reuseWrittenTree, $readback);
                     }
                 }
                 $slots[$name] = $list;
