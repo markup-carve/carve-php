@@ -118,8 +118,6 @@ final class Respell
         return false;
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * @param string $step
      * @param \MarkupCarve\Carve\Writer\Check\Check $c
@@ -142,6 +140,22 @@ final class Respell
             'escapeContentOpener' => self::escapeContentOpener($c, $e),
             'escapeAcrossCloser' => self::escapeAcrossCloser($c, $es, $i),
             'escapeInside' => self::escapeInside($c, $es, $i),
+            default => self::stepMiddle($step, $c, $es, $i, $attempt),
+        };
+    }
+
+    /**
+     * @param string $step
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+@param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
+     * @param int $i
+     */
+    private static function stepMiddle(string $step, Check $c, array $es, int $i, Attempt $attempt): bool
+    {
+        $e = $es[$i];
+
+        return match ($step) {
             'escapeCloserBeforeBrace' => self::escapeCloserBeforeBrace($c, $es, $i),
             // C2-W-125: case five precedes case six, so a lone `[` of the content is escaped before the text behind.
             'unclosedBrackets' => !Compare::readsOtherBracketConstruct($c, $es, $i) && Compare::escapeUnclosedBrackets($c, $e),
@@ -152,6 +166,22 @@ final class Respell
             'otherFormStep' => Compare::hasOtherForm($c, $e) && self::otherForm($c, $es, $i, $attempt),
             'inContent' => Compare::escapeInContent($c, $e),
             'escapeLoneBracket' => self::escapeLoneBracket($c, $es, $i),
+            default => self::stepLast($step, $c, $es, $i, $attempt),
+        };
+    }
+
+    /**
+     * @param string $step
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+@param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
+     * @param int $i
+     */
+    private static function stepLast(string $step, Check $c, array $es, int $i, Attempt $attempt): bool
+    {
+        $e = $es[$i];
+
+        return match ($step) {
             'escapeTextNote' => self::escapeTextNote($c, $es, $i),
             'keyCaret' => self::escapeKeyCaret($c, $e),
             'inContentAlone' => self::inContentAlone($c, $es, $i, $attempt),
@@ -160,8 +190,6 @@ final class Respell
             default => false,
         };
     }
-
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * Records the escape a step asked for as a trial, with what the round needs to know of it.
@@ -942,8 +970,6 @@ final class Respell
         return false;
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * C2-W-088: a construct that opens in the content of the paired node `es[i]` and runs on over its closing mark
      * into the inlines behind it keeps the node from forming. The content, the closing mark as text and the inlines
@@ -970,40 +996,15 @@ final class Respell
         $outer = $end === count($es) ? self::outerInlines($c, $end - $i) : [];
         $closer = self::standIn($c->w, $e, 'closer', $suffix);
         $word = self::standIn($c->w, $e, 'word', 'x');
-        $behind = [];
-        foreach ($outer as $node) {
-            foreach ($node->type === 'text' ? [$node] : Compare::textsBelow($node) as $text) {
-                $behind[spl_object_id($text)] = true;
-            }
-        }
         $inlines = [...$e->children(), $closer, ...array_slice($es, $i + 1, $end - $i - 1), ...$outer];
         // The stand-ins take no escape, and neither does a mark of the node in its content (C2-W-069).
         $mark = Compare::CLOSING_MARKS[$e->type] ?? null;
-        $own = [];
-        foreach (Compare::textsBelow($e) as $text) {
-            $own[spl_object_id($text)] = true;
-        }
         $marks = $outer !== [] ? self::aroundMarks($c, $mark) : '';
-        $takes = static function (Node $node, int $at) use ($closer, $word, $behind, $own, $mark, $marks): bool {
-            $char = ($node->value ?? '')[$at] ?? '';
-
-            return $node !== $closer && $node !== $word && !isset($behind[spl_object_id($node)])
-                && !(isset($own[spl_object_id($node)]) && $char === $mark) && ($char === '' || !str_contains($marks, $char));
-        };
+        $takes = self::acrossCloserTakes($e, $outer, $closer, $word, $mark, $marks);
         $before = count($c->escapes);
         // A note's content is read behind its sigil, which the probe stands in for with a mark that opens nothing.
         $sigil = $e->type === 'inline_footnote' ? self::standIn($c->w, $e, 'sigil', ';') : null;
-        $found = $sigil !== null
-            ? self::probeEscapes(
-                $c,
-                $e,
-                [$sigil, ...$inlines],
-                $flags,
-                'across',
-                static fn (Node $node, int $at): bool => $node !== $sigil && $takes($node, $at),
-            ) === true
-            : self::probeEscapes($c, $e, $inlines, $flags, 'across', $takes) === true
-                || self::probeEscapes($c, $e, [$word, ...$inlines], $flags, 'across', $takes) === true;
+        $found = self::probeAcrossCloser($c, $e, $inlines, $flags, $sigil, $word, $takes);
         if ($found && $outer !== []) {
             self::reportOpeners($c, $before);
         }
@@ -1011,7 +1012,75 @@ final class Respell
         return $found;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $outer
+     * @param string $marks
+     * @param string|null $mark
+     * @param \MarkupCarve\Carve\Writer\Check\Node $word
+     * @param \MarkupCarve\Carve\Writer\Check\Node $closer
+     *
+     * @return \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool
+     */
+    private static function acrossCloserTakes(
+        Node $e,
+        array $outer,
+        Node $closer,
+        Node $word,
+        ?string $mark,
+        string $marks,
+    ): Closure {
+        $behind = [];
+        foreach ($outer as $node) {
+            foreach ($node->type === 'text' ? [$node] : Compare::textsBelow($node) as $text) {
+                $behind[spl_object_id($text)] = true;
+            }
+        }
+        $own = [];
+        foreach (Compare::textsBelow($e) as $text) {
+            $own[spl_object_id($text)] = true;
+        }
+
+        return static function (Node $node, int $at) use ($closer, $word, $behind, $own, $mark, $marks): bool {
+            $char = ($node->value ?? '')[$at] ?? '';
+
+            return $node !== $closer && $node !== $word && !isset($behind[spl_object_id($node)])
+                && !(isset($own[spl_object_id($node)]) && $char === $mark) && ($char === '' || !str_contains($marks, $char));
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $inlines
+     * @param \MarkupCarve\Carve\Writer\Check\Node $word
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $sigil
+     * @param int $flags
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
+     */
+    private static function probeAcrossCloser(
+        Check $c,
+        Node $e,
+        array $inlines,
+        int $flags,
+        ?Node $sigil,
+        Node $word,
+        Closure $takes,
+    ): bool {
+        if ($sigil !== null) {
+            return self::probeEscapes(
+                $c,
+                $e,
+                [$sigil, ...$inlines],
+                $flags,
+                'across',
+                static fn (Node $node, int $at): bool => $node !== $sigil && $takes($node, $at),
+            ) === true;
+        }
+
+        return self::probeEscapes($c, $e, $inlines, $flags, 'across', $takes) === true
+            || self::probeEscapes($c, $e, [$word, ...$inlines], $flags, 'across', $takes) === true;
+    }
 
     /**
      * A span whose attribute block holds a line break forms in no spelling (C2-I-040, C2-I-028).

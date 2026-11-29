@@ -797,16 +797,33 @@ final class PlanResolver
         return $before === 37 || self::literal($leaf, $at - 1, $escaped) || self::lastClose($leaf, 37) < $at + 2;
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-     * @param array<int, int> $escaped
+@param array<int, int> $escaped
      */
     private static function resolve(PlanLeaf $leaf, int $at, array &$escaped): void
     {
         $code = self::code($leaf, $at);
+        if (in_array($code, [33, 34, 35, 36, 37, 39, 64], true)) {
+            self::resolveSigils($leaf, $at, $escaped, $code);
+        } elseif ($code <= 46) {
+            self::resolvePunctuation($leaf, $at, $escaped, $code);
+        } elseif ($code <= 94) {
+            self::resolveMiddle($leaf, $at, $escaped, $code);
+        } else {
+            self::resolveHigh($leaf, $at, $escaped, $code);
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
+     * @param int $at
+@param array<int, int> $escaped
+     * @param int $code
+     */
+    private static function resolveSigils(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
+    {
         switch ($code) {
             case 33:
                 if (self::nextIs($leaf, $at, '=') && ($leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT && $at > 0) {
@@ -843,6 +860,18 @@ final class PlanResolver
                 self::percent($leaf, $at, $escaped);
 
                 break;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
+     * @param int $at
+@param array<int, int> $escaped
+     * @param int $code
+     */
+    private static function resolvePunctuation(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
+    {
+        switch ($code) {
             case 40:
                 self::undecidedIf(
                     self::nextIs($leaf, $at, 't') && self::code($leaf, $at + 2) === 109,
@@ -865,6 +894,18 @@ final class PlanResolver
                 }
 
                 break;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
+     * @param int $at
+@param array<int, int> $escaped
+     * @param int $code
+     */
+    private static function resolveMiddle(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
+    {
+        switch ($code) {
             case 58:
                 if (!self::literal($leaf, $at, $escaped)) {
                     self::colon($leaf, $at, $escaped);
@@ -901,6 +942,18 @@ final class PlanResolver
                 self::caret($leaf, $at, $escaped);
 
                 break;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
+     * @param int $at
+@param array<int, int> $escaped
+     * @param int $code
+     */
+    private static function resolveHigh(PlanLeaf $leaf, int $at, array &$escaped, int $code): void
+    {
+        switch ($code) {
             case 96:
                 self::backtick($leaf, $at, $escaped);
 
@@ -915,8 +968,6 @@ final class PlanResolver
                 break;
         }
     }
-
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
 
     /**
      * @return array<int, int>

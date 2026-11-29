@@ -226,8 +226,6 @@ final class Compare
         return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $c->spanMarks);
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * C2-W-136, C2-W-050: the `attrs` of `e` as the parse holds them: without the keys the writer reported and did not
      * write, and with each value in the spelling the writer gave it.
@@ -240,22 +238,10 @@ final class Compare
             return $attrs;
         }
         $pairs = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
-        $respelled = false;
-        foreach ($pairs as $pair) {
-            $respelled = $respelled || (is_array($pair) && is_string($pair[1] ?? null) && str_contains($pair[1], "\n"));
-        }
-        if ($keys === null && !$respelled) {
+        if ($keys === null && !self::hasRespelledValue($pairs)) {
             return $attrs;
         }
-        $keyValues = [];
-        foreach ($pairs as $pair) {
-            if (!is_array($pair) || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
-                continue;
-            }
-            if ($keys === null || !in_array($pair[0], $keys, true)) {
-                $keyValues[] = [$pair[0], self::spelledValue($pair[1])];
-            }
-        }
+        $keyValues = self::writtenKeyValues($pairs, $keys);
         $rest = $attrs;
         unset($rest['keyValues']);
         if ($keyValues !== []) {
@@ -266,7 +252,40 @@ final class Compare
         return !isset($rest['id']) && $classes === [] && $keyValues === [] ? null : $rest;
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param array<mixed> $pairs
+     */
+    private static function hasRespelledValue(array $pairs): bool
+    {
+        foreach ($pairs as $pair) {
+            if (is_array($pair) && is_string($pair[1] ?? null) && str_contains($pair[1], "\n")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $pairs
+     * @param list<string>|null $keys
+     *
+     * @return list<array{string, string}>
+     */
+    private static function writtenKeyValues(array $pairs, ?array $keys): array
+    {
+        $keyValues = [];
+        foreach ($pairs as $pair) {
+            if (!is_array($pair) || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
+                continue;
+            }
+            if ($keys === null || !in_array($pair[0], $keys, true)) {
+                $keyValues[] = [$pair[0], self::spelledValue($pair[1])];
+            }
+        }
+
+        return $keyValues;
+    }
 
     /**
      * carve-js `spelledValue` (write-attributes.ts): a line feed of a value is written as a space.
@@ -3155,8 +3174,6 @@ final class Compare
         return $node?->type === 'text' && isset($c->marks[spl_object_id($node)]);
     }
 
-    // phpcs:disable Generic.Metrics.CyclomaticComplexity.MaxExceeded
-
     /**
      * Escapes the opener of each line of the paragraph `e`, written at `place`, at which the parse has a block.
      *
@@ -3174,30 +3191,47 @@ final class Compare
         $line = intdiv($place, WriterState::PLACE_COLUMNS);
         $firstLine = $line;
         $nested = static function (?Node $node) use ($c, &$line, $firstLine, $place, $starts): void {
-            if ($node?->type !== 'text') {
-                return;
-            }
-            $value = $node->value ?? '';
-            $written = $c->w->lines[$line] ?? '';
-            // The text stands behind the prefix of its line, which can hold the same characters, as the markers of `- - -`.
-            $offset = $line === $firstLine ? $place % WriterState::PLACE_COLUMNS : 0;
-            $from = $value === '' || $offset > strlen($written) ? false : strpos($written, $value, $offset);
-            $start = $from !== false ? $from : ($value === '' ? false : strpos($written, $value));
-            if ($start === false) {
-                return;
-            }
-            foreach (array_keys($starts['columns'][$line] ?? []) as $column) {
-                $at = $column - $start < 0 ? -1 : self::nestedOpener($value, $column - $start);
-                if ($at >= 0 && $at < strlen($value) && self::escapeAt($c, $node, $at)) {
-                    $c->ownEscapes[spl_object_id($node)][$at] = true;
-                }
-            }
+            self::escapeNestedOpener($c, $node, $line, $firstLine, $place, $starts);
         };
         $nested($top[0] ?? null);
         self::visitOpenerLines($c, $top, $line, $firstLine, $starts, $e, $nested);
     }
 
-    // phpcs:enable Generic.Metrics.CyclomaticComplexity.MaxExceeded
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $node
+     * @param int $line
+     * @param int $firstLine
+     * @param int $place
+     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     */
+    private static function escapeNestedOpener(
+        Check $c,
+        ?Node $node,
+        int $line,
+        int $firstLine,
+        int $place,
+        array $starts,
+    ): void {
+        if ($node?->type !== 'text') {
+            return;
+        }
+        $value = $node->value ?? '';
+        $written = $c->w->lines[$line] ?? '';
+        // The text stands behind the prefix of its line, which can hold the same characters, as the markers of `- - -`.
+        $offset = $line === $firstLine ? $place % WriterState::PLACE_COLUMNS : 0;
+        $from = $value === '' || $offset > strlen($written) ? false : strpos($written, $value, $offset);
+        $start = $from !== false ? $from : ($value === '' ? false : strpos($written, $value));
+        if ($start === false) {
+            return;
+        }
+        foreach (array_keys($starts['columns'][$line] ?? []) as $column) {
+            $at = $column - $start < 0 ? -1 : self::nestedOpener($value, $column - $start);
+            if ($at >= 0 && $at < strlen($value) && self::escapeAt($c, $node, $at)) {
+                $c->ownEscapes[spl_object_id($node)][$at] = true;
+            }
+        }
+    }
 
     /**
      * The walk of `escapeOpenerLines` over the inlines `nodes`: each line break moves to the next line.
