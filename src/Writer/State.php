@@ -348,13 +348,15 @@ final class State
                 $pending[] = [$child, $childPath];
             }
         }
-        $this->losses = array_values(array_filter(
-            $this->losses,
-            static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
-                || !isset($paragraphs[(string)$loss->path]),
-        ));
-        foreach (array_keys($paragraphs) as $where) {
-            unset($this->lost[$where]);
+        // A single paragraph becomes the caption's paragraph. Two or more merge, losing each boundary.
+        if (count($paragraphs) === 1) {
+            $paragraphPath = (string)array_key_first($paragraphs);
+            $this->losses = array_values(array_filter(
+                $this->losses,
+                static fn (Diagnostic $loss): bool => $loss->code !== 'structure-unspellable'
+                    || $loss->path !== $paragraphPath,
+            ));
+            unset($this->lost[$paragraphPath]);
         }
         $this->lose($path, is_string($block['type'] ?? null) ? $block['type'] : '', null);
     }
