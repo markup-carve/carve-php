@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\ImportLimitError;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ports the node/slot distinction of 0.1.18 HtmlImportSpanBoundTest to C2-M-114.
+ */
+final class HtmlTableBudget7102Test extends TestCase
+{
+    public function testDiscardedSvgChargesParsedNodesButNoSlots(): void
+    {
+        $result = Carve::importDocument('<svg><td colspan="1000">x</td></svg>', ['from' => 'html', 'maxNodes' => 10]);
+        self::assertSame("\n", $result->source);
+        self::assertSame([], $result->document['children']);
+        self::assertSame(['import-element-dropped'], $result->codes());
+    }
+
+    public function testForeignCellInsideRealTableDoesNotChargeSlots(): void
+    {
+        $html = '<table><tr><td>a<svg><td colspan="1000">x</td></svg></td></tr></table>';
+        self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 10])->source);
+    }
+
+    public function testMathCellReadAsTextDoesNotChargeSlots(): void
+    {
+        $html = '<math><mtext><td colspan="1000">x</td></mtext></math>';
+        self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 10])->source);
+    }
+
+    public function testTemplateContentCountsNodesButNotSlots(): void
+    {
+        $html = '<template><div><table><tr><td colspan="1000">x</td></tr></table></div></template>';
+        self::assertSame([], Carve::importHtml($html, ['maxNodes' => 7])->document['children']);
+    }
+
+    public function testDiscardedListDefinitionAndFootnoteChildrenDoNotChargeSlots(): void
+    {
+        $inputs = [
+            '<ul><div><table><tr><td colspan="1000">x</td></tr></table></div></ul>',
+            '<dl><div><table><tr><td colspan="1000">x</td></tr></table></div></dl>',
+            '<section role="doc-endnotes"><table><tr><td colspan="1000">x</td></tr></table></section>',
+            '<section role="doc-endnotes"><ol><li><table><tr><td colspan="1000">x</td></tr></table></li></ol></section>',
+        ];
+        foreach ($inputs as $html) {
+            self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 10])->source);
+        }
+    }
+
+    public function testRealAndNestedTablesStillChargeSlots(): void
+    {
+        $inputs = [
+            ['<table><tr><td colspan="1000">x</td></tr></table>', 1_004],
+            ['<table><tr><td>z<table><tr><td colspan="3">x</td></tr></table></td></tr></table>', 12],
+            ['<section role="doc-endnotes"><ol><li id="fn-a"><table><tr><td colspan="1000">x</td></tr></table></li></ol></section>', 1_007],
+        ];
+        foreach ($inputs as [$html, $boundary]) {
+            try {
+                Carve::importHtml($html, ['maxNodes' => $boundary - 1]);
+                self::fail('A live table cell did not charge its covered slots');
+            } catch (ImportLimitError) {
+            }
+            self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => $boundary])->source);
+        }
+    }
+
+    public function testColumnClampAtOneThousandAndOneThousandOne(): void
+    {
+        foreach ([1_000, 1_001] as $span) {
+            $html = '<table><tr><td colspan="' . $span . '">x</td></tr></table>';
+            try {
+                Carve::importHtml($html, ['maxNodes' => 1_003]);
+                self::fail('The 1,000-slot clamp was not charged');
+            } catch (ImportLimitError) {
+            }
+            self::assertCount(1_000, Carve::importHtml($html, ['maxNodes' => 1_004])->document['children'][0]['columns']);
+        }
+    }
+
+    public function testInlineOnlyAndFigurePaths(): void
+    {
+        $ignored = [
+            '<details><summary><table><tr><td colspan="1000">x</td></tr></table></summary></details>',
+            '<fieldset><legend><table><tr><td colspan="1000">x</td></tr></table></legend></fieldset>',
+            '<dl><dt><table><tr><td colspan="1000">x</td></tr></table></dt></dl>',
+            '<div role="heading" aria-level="7"><table><tr><td colspan="1000">x</td></tr></table></div>',
+        ];
+        foreach ($ignored as $html) {
+            self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 10])->source);
+        }
+        $live = [
+            '<figure><figcaption><table><tr><td colspan="1000">x</td></tr></table></figcaption></figure>',
+            '<summary><table><tr><td colspan="1000">x</td></tr></table></summary>',
+            '<figure class="carve-figure-group"><picture><table><tr><td colspan="1000">x</td></tr></table></picture></figure>',
+        ];
+        foreach ($live as $html) {
+            $this->expectLiveTable($html);
+        }
+    }
+
+    private function expectLiveTable(string $html): void
+    {
+        try {
+            Carve::importHtml($html, ['maxNodes' => 20]);
+            self::fail('A live table was not charged');
+        } catch (ImportLimitError) {
+        }
+    }
+}
