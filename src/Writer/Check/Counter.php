@@ -138,6 +138,20 @@ final class Counter
         return true;
     }
 
+    public static function shortcutReferenceForms(Node $node): bool
+    {
+        if ($node->type === 'link' && $node->string('refForm') !== 'collapsed') {
+            return false;
+        }
+        foreach ($node->children() as $child) {
+            if (!self::shortcutReferenceForms($child)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * A changed key or aligned pair is not an extra construct; the tree comparison decides it.
      *

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use LogicException;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -3409,6 +3410,8 @@ final class Compare
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param string $source
+     *
+     * @throws \LogicException
      */
     public static function compareGroup(WriterState $w, Node $document, array $group, string $source, bool $first): Check
     {
@@ -3421,6 +3424,18 @@ final class Compare
         }
         self::compareBlocks($check, $group, $parsed->children(), $document);
         self::escapeOpeners($check, $parsed, $first ? 1 : 2);
+        if (
+            getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
+            && $group[0]->type === 'paragraph' && count($parsed->children()) === 1
+            && $parsed->children()[0]->type === 'paragraph' && $w->linkKeys === []
+            && ($w->options['extensions'] ?? []) === []
+        ) {
+            $eventPairs = Counter::pairs($w->lines);
+            $treePairs = Counter::treePairs($parsed->children()[0]);
+            if ($eventPairs !== null && $treePairs !== null && $eventPairs !== $treePairs) {
+                throw new LogicException('C2-W-088 counter/tree repair pair mismatch');
+            }
+        }
 
         return $check;
     }

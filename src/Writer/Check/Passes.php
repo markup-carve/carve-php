@@ -129,7 +129,7 @@ final class Passes
         ) {
             return false;
         }
-        if (!Counter::modeledTree($group[0])) {
+        if (!Counter::modeledTree($group[0]) || !Counter::shortcutReferenceForms($group[0])) {
             return false;
         }
         $read = Node::mirror(TreeEncoder::decodedWithOffsets(Carve::parse($source), $source));
