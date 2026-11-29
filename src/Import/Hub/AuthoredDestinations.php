@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
+use League\CommonMark\Extension\CommonMark\Node\Block\IndentedCode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource;
+use League\CommonMark\Node\Node;
 use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Util\RegexHelper;
@@ -36,7 +40,7 @@ final class AuthoredDestinations
     /**
      * @var array<array{int, int}>|null
      */
-    private ?array $fences = null;
+    private ?array $ignored = null;
 
     private bool $hasCode;
 
@@ -44,27 +48,37 @@ final class AuthoredDestinations
 
     public function __construct(private string $source)
     {
-        $this->hasCode = str_contains($source, '`') || str_contains($source, '~~~');
+        $this->hasCode = str_contains($source, '`') || str_contains($source, '~~~')
+            || str_contains($source, '    ') || str_contains($source, '<!--');
         $this->hasReferences = preg_match('/\[[^\]\n]+\]:/', $source) === 1;
     }
 
     public function restore(DocumentParsedEvent $event): void
     {
-        foreach (new NodeIterator($event->getDocument()) as $node) {
-            if (!$node instanceof AbstractWebResource || $node instanceof BareUrlLink) {
-                continue;
-            }
-            $url = $node->getUrl();
-            if (!str_contains($url, '%')) {
-                continue;
-            }
-            $reference = $this->hasReferences && $node->data->has('reference') ? $node->data->get('reference') : null;
-            $authored = $reference instanceof ReferenceInterface
-                ? $this->fromReference($reference, $url)
-                : $this->fromInline($url);
-            if ($authored !== null) {
-                $node->setUrl($authored);
-            }
+        if ($this->hasCode) {
+            $this->ignored = $this->ignoredRanges($event);
+        }
+        $this->restoreNode($event->getDocument());
+    }
+
+    private function restoreNode(Node $node): void
+    {
+        foreach ($node->children() as $child) {
+            $this->restoreNode($child);
+        }
+        if (!$node instanceof AbstractWebResource || $node instanceof BareUrlLink) {
+            return;
+        }
+        $url = $node->getUrl();
+        if (!str_contains($url, '%')) {
+            return;
+        }
+        $reference = $this->hasReferences && $node->data->has('reference') ? $node->data->get('reference') : null;
+        $authored = $reference instanceof ReferenceInterface
+            ? $this->fromReference($reference, $url)
+            : $this->fromInline($url);
+        if ($authored !== null) {
+            $node->setUrl($authored);
         }
     }
 
@@ -80,6 +94,10 @@ final class AuthoredDestinations
                 continue;
             }
             $start = strpos($line, ']:');
+            $lineEnd = strpos($line, "\n");
+            if ($start !== false && $lineEnd !== false && trim(substr($line, $start + 2, $lineEnd - $start - 2)) === '') {
+                $start = $lineEnd - 1;
+            }
             $authored = $start === false ? null : self::readDestination($line, $start + 2);
             if ($authored !== null && self::matches($authored, $url)) {
                 $this->referenceDestinations[$id] = RegexHelper::unescape($authored);
@@ -100,7 +118,7 @@ final class AuthoredDestinations
             return $this->definitions;
         }
         $this->definitions = [];
-        preg_match_all('/\[([^\]\n]+)\]:[^\r\n]*/', $this->source, $matches, PREG_OFFSET_CAPTURE);
+        preg_match_all('/\[([^\]\n]+)\]:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)?/', $this->source, $matches, PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as $i => [$line, $at]) {
             $label = mb_strtolower(trim($matches[1][$i][0]));
             $this->definitions[$label][] = [$line, $at];
@@ -211,8 +229,7 @@ final class AuthoredDestinations
         if (!$this->hasCode) {
             return false;
         }
-        $this->fences ??= $this->fenceRanges();
-        foreach ($this->fences as [$start, $end]) {
+        foreach ($this->ignored ?? [] as [$start, $end]) {
             if ($start <= $at && $at < $end) {
                 return true;
             }
@@ -238,22 +255,27 @@ final class AuthoredDestinations
     /**
      * @return array<array{int, int}>
      */
-    private function fenceRanges(): array
+    private function ignoredRanges(DocumentParsedEvent $event): array
     {
-        preg_match_all('/^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/m', $this->source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $ranges = [];
-        $open = null;
-        foreach ($matches as $match) {
-            $marker = $match[1][0];
-            if ($open === null) {
-                $open = [$match[0][1], $marker];
-            } elseif ($marker[0] === $open[1][0] && strlen($marker) >= strlen($open[1]) && trim($match[2][0]) === '') {
-                $ranges[] = [$open[0], $match[0][1] + strlen($match[0][0])];
-                $open = null;
+        $lines = [0];
+        $at = 0;
+        while (($at = strpos($this->source, "\n", $at)) !== false) {
+            $lines[] = ++$at;
+        }
+        foreach (new NodeIterator($event->getDocument()) as $node) {
+            if (!$node instanceof FencedCode && !$node instanceof IndentedCode && !$node instanceof HtmlBlock) {
+                continue;
+            }
+            $start = $node->getStartLine();
+            $end = $node->getEndLine();
+            if ($start !== null && $end !== null) {
+                $ranges[] = [$lines[$start - 1] ?? 0, $lines[$end] ?? strlen($this->source)];
             }
         }
-        if ($open !== null) {
-            $ranges[] = [$open[0], strlen($this->source)];
+        preg_match_all('/<!--.*?-->/s', $this->source, $comments, PREG_OFFSET_CAPTURE);
+        foreach ($comments[0] as [$comment, $at]) {
+            $ranges[] = [$at, $at + strlen($comment)];
         }
 
         return $ranges;
