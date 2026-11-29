@@ -870,12 +870,11 @@ final class Writer
     private static function verbatimByBlock(string $source, array $spans, array $read, array $trimmed, array $options): array
     {
         $children = is_array($trimmed['children'] ?? null) ? $trimmed['children'] : [];
-        $wanted = array_map(static fn (mixed $child): string => TreeEquality::fingerprint($child), $children);
-        $reads = static function (array $read, int $block) use ($wanted): bool {
-            $children = is_array($read['children'] ?? null) ? $read['children'] : [];
+        $reads = static function (array $read, int $block) use ($children): bool {
+            $readChildren = is_array($read['children'] ?? null) ? $read['children'] : [];
 
-            return count($children) === count($wanted) && isset($children[$block], $wanted[$block])
-                && TreeEquality::fingerprint($children[$block]) === $wanted[$block];
+            return count($readChildren) === count($children) && isset($readChildren[$block], $children[$block])
+                && TreeEquality::same($readChildren[$block], $children[$block]);
         };
         $byBlock = [];
         foreach ($spans as $span) {
