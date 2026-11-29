@@ -63,7 +63,13 @@ final class GfmAbbreviationExpansion
             if ($at === false) {
                 return null;
             }
-            $source = substr_replace($source, '`' . $tag . '`{=html}', $at, 2);
+            preg_match_all('/`+/', $tag, $runs);
+            $fenceLength = 1;
+            foreach ($runs[0] as $run) {
+                $fenceLength = max($fenceLength, strlen($run) + 1);
+            }
+            $fence = str_repeat('`', $fenceLength);
+            $source = substr_replace($source, $fence . $tag . $fence . '{=html}', $at, 2);
         }
 
         return $source;
