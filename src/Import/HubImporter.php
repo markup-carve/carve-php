@@ -117,6 +117,7 @@ final class HubImporter
                 return array_merge($fixups, self::withoutHtmlRanges($diagnostics));
             },
             checksTree: $checksTree,
+            gfmAbbreviationWords: $hasAbbreviations,
         );
     }
 

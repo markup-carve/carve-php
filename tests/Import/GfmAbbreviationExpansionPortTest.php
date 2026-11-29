@@ -60,4 +60,15 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertSame(['x'], $decorated->document['children'][1]['children'][0]['attrs']['classes']);
         self::assertSame([], $decorated->codes());
     }
+
+    public function testAdjacentTagAndTextStayOneVisibleWord(): void
+    {
+        foreach (['a', 'other'] as $title) {
+            $result = Carve::importDocument("*[A]: a\n\n<abbr title=\"{$title}\">A</abbr>A\n", ['from' => 'gfm']);
+
+            self::assertSame("*[A]: a\n\n[A]{abbr={$title}}A\n", $result->source);
+            self::assertSame([], $result->codes());
+            self::assertSame('text', $result->document['children'][1]['children'][1]['type']);
+        }
+    }
 }

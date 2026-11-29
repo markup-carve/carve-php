@@ -156,8 +156,9 @@ final class GfmAbbreviationResolution
         if (!is_array($node)) {
             return -1;
         }
-        if (($node['type'] ?? null) === 'text' && is_string($node['value'] ?? null)) {
-            return $node['value'] === '' ? $fallback : Chars::at($node['value'], 0);
+        $visible = self::visibleValue($node);
+        if ($visible !== null) {
+            return $visible === '' ? $fallback : Chars::at($visible, 0);
         }
         if (($node['type'] ?? null) === 'comment') {
             return $fallback;
@@ -180,8 +181,9 @@ final class GfmAbbreviationResolution
         if (!is_array($node)) {
             return -1;
         }
-        if (($node['type'] ?? null) === 'text' && is_string($node['value'] ?? null)) {
-            return $node['value'] === '' ? $fallback : Chars::before($node['value'], strlen($node['value']));
+        $visible = self::visibleValue($node);
+        if ($visible !== null) {
+            return $visible === '' ? $fallback : Chars::before($visible, strlen($visible));
         }
         if (($node['type'] ?? null) === 'comment') {
             return $fallback;
@@ -207,5 +209,17 @@ final class GfmAbbreviationResolution
         $type = $node['type'] ?? null;
 
         return is_string($type) && isset(self::FLOWS[$type]);
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function visibleValue(array $node): ?string
+    {
+        $type = $node['type'] ?? null;
+        $value = $type === 'text' ? ($node['value'] ?? null)
+            : ($type === 'abbreviation' ? ($node['key'] ?? null) : null);
+
+        return is_string($value) ? $value : null;
     }
 }
