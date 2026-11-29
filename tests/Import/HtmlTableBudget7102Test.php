@@ -51,12 +51,20 @@ final class HtmlTableBudget7102Test extends TestCase
         $inputs = [
             '<ul><div><table><tr><td colspan="1000">x</td></tr></table></div></ul>',
             '<dl><div><table><tr><td colspan="1000">x</td></tr></table></div></dl>',
-            '<section role="doc-endnotes"><table><tr><td colspan="1000">x</td></tr></table></section>',
             '<section role="doc-endnotes"><ol><li><table><tr><td colspan="1000">x</td></tr></table></li></ol></section>',
         ];
         foreach ($inputs as $html) {
             self::assertSame(Carve::importHtml($html)->source, Carve::importHtml($html, ['maxNodes' => 10])->source);
         }
+    }
+
+    public function testUnlistedEndnotesSectionTableChargesSlots(): void
+    {
+        $html = '<section role="doc-endnotes"><table><tr><td colspan="1000">x</td></tr></table></section>';
+        self::assertSame('table', Carve::importHtml($html)->document['children'][0]['type']);
+        $this->expectException(ImportLimitError::class);
+
+        Carve::importHtml($html, ['maxNodes' => 10]);
     }
 
     public function testRealAndNestedTablesStillChargeSlots(): void
