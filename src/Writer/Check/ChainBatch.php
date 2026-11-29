@@ -18,6 +18,8 @@ final class ChainBatch
      * @param int $chars
      * @param int $round
      * @param array{int, int} $skipped
+     * @param array<int, array<int, true>> $linkPlaced
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $braced
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape>|null $trialLog
      * @param int $margin
      * @param int $source
@@ -39,6 +41,8 @@ final class ChainBatch
         public readonly int $checks,
         public readonly int $charges,
         public readonly array $skipped,
+        public readonly array $linkPlaced,
+        public readonly array $braced,
         public readonly ?array $trialLog,
         public readonly bool $trialsRetested,
         public readonly int $from,

@@ -225,6 +225,8 @@ final class Chain
             count($pass->checks),
             count($pass->charges),
             $pass->skipped,
+            $w->linkPlaced,
+            $pass->braced,
             $w->trialLog,
             $w->trialsRetested,
             $this->next,
@@ -277,7 +279,9 @@ final class Chain
             $pass->checks = array_slice($pass->checks, 0, $batch->checks);
             $pass->charges = array_slice($pass->charges, 0, $batch->charges);
             $pass->skipped = $batch->skipped;
+            $pass->braced = $batch->braced;
         }
+        $w->linkPlaced = $batch->linkPlaced;
         $w->trialLog = $batch->trialLog;
         $w->trialsRetested = $batch->trialsRetested;
         $this->batch = null;
