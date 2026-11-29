@@ -117,6 +117,34 @@ final class Counter
         return $pairs;
     }
 
+    /**
+     * Count intended pairs before the writer's tree has been placed at source offsets.
+     */
+    public static function treePairCount(Node $paragraph): ?int
+    {
+        if ($paragraph->type !== 'paragraph') {
+            return null;
+        }
+        $count = 0;
+        $pending = $paragraph->children();
+        while (($node = array_pop($pending)) !== null) {
+            if (in_array($node->type, ['emphasis', 'strong', 'link'], true)) {
+                $count++;
+            } elseif ($node->type === 'text') {
+                if (str_contains($node->value ?? '', "\n")) {
+                    return null;
+                }
+            } elseif (!in_array($node->type, ['soft_break', 'hard_break'], true)) {
+                return null;
+            }
+            foreach ($node->children() as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return $count;
+    }
+
     public static function modeledTree(Node $node): bool
     {
         $fields = match ($node->type) {

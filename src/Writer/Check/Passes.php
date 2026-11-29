@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
-
 /**
  * The passes of the repair of a group (C2-W-089, C2-W-005, C2-W-088, C2-W-125), a port of carve-js write.ts
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
@@ -132,20 +129,22 @@ final class Passes
         if (!Counter::modeledTree($group[0]) || !Counter::shortcutReferenceForms($group[0])) {
             return false;
         }
-        $read = Node::mirror(TreeEncoder::decodedWithOffsets(Carve::parse($source), $source));
-        $paragraph = $read->children()[0] ?? null;
-        $wanted = $paragraph !== null && Compare::treesEqual($paragraph, $group[0])
-            ? Counter::treePairs($paragraph) : null;
+        $wanted = Counter::treePairCount($group[0]);
         if ($wanted === null) {
             return false;
         }
         $saved = self::save($w);
         $w->writeGroup($group);
         $got = Counter::pairs($w->lines);
-        if ($got !== null && count($got) < count($wanted)) {
-            $w->lines = explode("\n", substr($source, 0, -1));
-            $parsed = Compare::parseChunk($w, Round::source($w, true));
-            if (!$w->exhausted() && self::matchesGroup($parsed->children(), $group)) {
+        if ($got !== null && count($got) < $wanted) {
+            $parsed = Compare::parseChunk($w, $source);
+            $paragraph = $parsed->children()[0] ?? null;
+            if (
+                !$w->exhausted() && $paragraph !== null && Counter::treePairs($paragraph) !== null
+                && self::matchesGroup($parsed->children(), $group)
+            ) {
+                $w->lines = explode("\n", substr($source, 0, -1));
+
                 return true;
             }
         }

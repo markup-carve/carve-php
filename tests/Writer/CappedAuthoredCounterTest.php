@@ -21,7 +21,9 @@ final class CappedAuthoredCounterTest extends TestCase
     {
         foreach ([300, 683, 1820] as $copies) {
             $source = str_repeat(self::LINE, $copies);
-            self::assertSame($source, Carve::format($source), "{$copies} copies");
+            $written = Carve::format($source);
+            self::assertSame($source, $written, "{$copies} copies");
+            self::assertSame(self::ordered($source), $written, "{$copies} ordered rounds");
         }
     }
 
@@ -44,6 +46,8 @@ final class CappedAuthoredCounterTest extends TestCase
             $actual = Counter::pairs(explode("\n", substr($source, 0, -1)));
             self::assertNotNull($expected);
             self::assertSame($expected, $actual, "{$copies} copies");
+            $unplaced = Node::mirror(TreeEncoder::decodedForWriter(Carve::parse($source)), '', true)->children()[0];
+            self::assertSame(count($expected), Counter::treePairCount($unplaced), "{$copies} intended pairs");
         }
         self::assertNull(Counter::reportedKinds(
             [['link', 0, 3, 'a']],
@@ -58,13 +62,18 @@ final class CappedAuthoredCounterTest extends TestCase
         foreach (["\n", '  ', "\xEF\xBB\xBF"] as $prefix) {
             $source = $prefix . $body;
             $written = Carve::format($source);
-            $previous = getenv('CARVE_LEGACY_REPAIR');
-            putenv('CARVE_LEGACY_REPAIR=1');
-            try {
-                self::assertSame(Carve::format($source), $written, bin2hex($prefix));
-            } finally {
-                $previous === false ? putenv('CARVE_LEGACY_REPAIR') : putenv('CARVE_LEGACY_REPAIR=' . $previous);
-            }
+            self::assertSame(self::ordered($source), $written, bin2hex($prefix));
+        }
+    }
+
+    private static function ordered(string $source): string
+    {
+        $previous = getenv('CARVE_LEGACY_REPAIR');
+        putenv('CARVE_LEGACY_REPAIR=1');
+        try {
+            return Carve::format($source);
+        } finally {
+            $previous === false ? putenv('CARVE_LEGACY_REPAIR') : putenv('CARVE_LEGACY_REPAIR=' . $previous);
         }
     }
 }
