@@ -4585,7 +4585,9 @@ final class Writer
      *     text: array<int, int>,
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes?: string,
+     *     nodeTypes?: list<string>
      * }
      */
     public static function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes): array
