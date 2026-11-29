@@ -26,6 +26,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'HTML break' => ['one<br>two', 'one`<br>`{=html}two'],
             'strike with HTML break' => ['~~x~~<br>y', '~x~`<br>`{=html}y'],
             'HTML break with backtick attribute' => ['a<br title="a`b">c', 'a``<br title="a`b">``{=html}c'],
+            'HTML break inside raw code' => [
+                '~~x~~<code><br></code><br>y',
+                '~x~`<code>`{=html}`<br>`{=html}`</code>`{=html}`<br>`{=html}y',
+            ],
         ];
     }
 

@@ -34,7 +34,7 @@ final class GfmAbbreviationExpansion
         while (str_contains($html, $marker)) {
             $marker .= "\u{E001}";
         }
-        $html = self::strikeHtml($html, $marker);
+        [$html, $rawTags] = self::rawCodeTags(self::strikeHtml($html, $marker), $expansion);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
@@ -42,7 +42,15 @@ final class GfmAbbreviationExpansion
 
         $normalized = self::inlineBreaks(rtrim($result->source, "\r\n"), $html);
 
-        return $normalized === null ? $source : $parts[1] . str_replace($marker, '~', $normalized);
+        if ($normalized === null) {
+            return $source;
+        }
+        $normalized = str_replace($marker, '~', $normalized);
+        foreach ($rawTags as $token => $tag) {
+            $normalized = str_replace($token, $tag, $normalized);
+        }
+
+        return $parts[1] . $normalized;
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
@@ -50,8 +58,15 @@ final class GfmAbbreviationExpansion
         $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
         preg_match_all($pattern, $html, $matches, PREG_SET_ORDER);
         $tags = [];
+        $codeDepth = 0;
         foreach ($matches as $match) {
-            if (strtolower($match[1] ?? '') === 'br' && !str_starts_with($match[0], '</')) {
+            $name = strtolower($match[1] ?? '');
+            if (in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true)) {
+                $codeDepth = self::codeDepth($codeDepth, $match[0]);
+
+                continue;
+            }
+            if ($name === 'br' && $codeDepth === 0 && !str_starts_with($match[0], '</')) {
                 $tags[] = $match[0];
             }
         }
@@ -63,16 +78,58 @@ final class GfmAbbreviationExpansion
             if ($at === false) {
                 return null;
             }
-            preg_match_all('/`+/', $tag, $runs);
-            $fenceLength = 1;
-            foreach ($runs[0] as $run) {
-                $fenceLength = max($fenceLength, strlen($run) + 1);
-            }
-            $fence = str_repeat('`', $fenceLength);
-            $source = substr_replace($source, $fence . $tag . $fence . '{=html}', $at, 2);
+            $source = substr_replace($source, self::rawTag($tag), $at, 2);
         }
 
         return $source;
+    }
+
+    private static function rawTag(string $tag): string
+    {
+        preg_match_all('/`+/', $tag, $runs);
+        $fenceLength = 1;
+        foreach ($runs[0] as $run) {
+            $fenceLength = max($fenceLength, strlen($run) + 1);
+        }
+        $fence = str_repeat('`', $fenceLength);
+
+        return $fence . $tag . $fence . '{=html}';
+    }
+
+    /**
+     * @return array{string, array<string, string>}
+     */
+    private static function rawCodeTags(string $html, string $expansion): array
+    {
+        if (preg_match('/<(?:code|pre|script|style|textarea)\b/i', $expansion) !== 1) {
+            return [$html, []];
+        }
+        $base = "\u{E100}";
+        while (str_contains($html, $base)) {
+            $base .= "\u{E101}";
+        }
+        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
+        preg_match_all($pattern, $html, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $rawTags = [];
+        $output = '';
+        $at = 0;
+        $depth = 0;
+        foreach ($matches as $match) {
+            $name = strtolower($match[1][0] ?? '');
+            [$tag, $start] = $match[0];
+            $outer = in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true);
+            if ($outer || $depth > 0) {
+                $token = $base . count($rawTags) . $base;
+                $output .= substr($html, $at, $start - $at) . $token;
+                $rawTags[$token] = self::rawTag($tag);
+                $at = $start + strlen($tag);
+            }
+            if ($outer) {
+                $depth = self::codeDepth($depth, $tag);
+            }
+        }
+
+        return [$output . substr($html, $at), $rawTags];
     }
 
     private static function strikeHtml(string $html, string $marker): string
