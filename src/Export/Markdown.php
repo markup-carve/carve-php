@@ -735,7 +735,7 @@ final class Markdown
         if ($profile !== null && !$profile->allowsInline($node)) {
             $this->x->profileLoss($node);
 
-            return self::escapeText(self::profileText($profile->plainInline($node)));
+            return self::escapeText(self::profileText($profile->plainInline($node)), $this->x->linkDepth > 0);
         }
         $element = self::ELEMENTS[$node->type] ?? null;
         if ($element !== null) {

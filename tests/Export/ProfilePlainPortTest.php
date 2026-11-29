@@ -101,4 +101,12 @@ final class ProfilePlainPortTest extends TestCase
             }
         }
     }
+
+    public function testDegradedImageStaysInsideMarkdownLinkLabel(): void
+    {
+        $tree = Carve::parse('[![a](x.png)](https://e.com)');
+        $markdown = Carve::writeTo('markdown', $tree, ['profile' => 'comment']);
+        self::assertSame('[\\[img: a\\]](https://e.com)' . "\n", $markdown);
+        self::assertSame('<p><a href="https://e.com">[img: a]</a></p>', Carve::render($markdown));
+    }
 }
