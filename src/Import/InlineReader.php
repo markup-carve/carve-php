@@ -304,6 +304,21 @@ final class InlineReader
 
             return [$abbreviation + Attrs::of($node, ['title'])];
         }
+        if (
+            $definition !== null && count($children) === 1 && ($children[0]['type'] ?? null) === 'text'
+            && ($children[0]['value'] ?? null) === $key
+        ) {
+            // The semantic span's Carve spelling resolves its text against the definition. Import that same child so
+            // the source reads back without thousands of false text losses in a document with repeated abbr tags.
+            $children = [
+                [
+                    'type' => 'abbreviation',
+                    'key' => $key,
+                    'namespace' => 'abbr',
+                    'expansion' => $definition['expansion'],
+                ],
+            ];
+        }
 
         return [$this->semanticSpan($node, $children)];
     }

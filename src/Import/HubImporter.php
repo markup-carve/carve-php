@@ -8,6 +8,7 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
+use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -82,6 +83,9 @@ final class HubImporter
         } catch (Exception|Error $e) {
             throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
         }
+        if ($format === 'gfm') {
+            $html = GfmAbbreviations::tags($html);
+        }
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
@@ -89,9 +93,10 @@ final class HubImporter
         return HtmlImporter::import(
             $html,
             $options,
-            prepare: static function (HtmlNode $root) use ($format): void {
+            prepare: static function (HtmlNode $root) use ($format, $input): void {
                 self::markTightLists($root);
                 if ($format === 'gfm') {
+                    GfmAbbreviations::definitions($root, $input);
                     self::looseTaskBoxes($root);
                     self::githubAlerts($root);
                 }
