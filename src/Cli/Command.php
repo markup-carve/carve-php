@@ -8,6 +8,7 @@ use JsonException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Export\AnsiExporter;
+use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -1171,7 +1172,7 @@ HELP;
     ): array {
         Options::from($options);
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true]);
-        $tree = is_string($input) ? Carve::parse($input, $parseOptions) : $input;
+        [$tree, $parseEntries, $parseSuppressed] = self::exportInput($input, $parseOptions);
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
         $exporterClass = self::EXPORTERS[$exportTarget] ?? null;
@@ -1182,15 +1183,80 @@ HELP;
         $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions'];
         $exportOptions = array_intersect_key($options, array_flip($exportKeys));
         $export = $exporter->export($tree, $exportOptions);
+
+        return self::exportResult(
+            $parsed,
+            $file,
+            $display,
+            $source,
+            $options,
+            $dependencies,
+            $parseEntries,
+            $parseSuppressed,
+            $export,
+            $out,
+            $err,
+        );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<string, mixed> $parseOptions
+     *
+     * @return array{\MarkupCarve\Carve\Node|array<string, mixed>, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, int}
+     */
+    private static function exportInput(mixed $input, array $parseOptions): array
+    {
+        if (!is_string($input)) {
+            return [$input, [], 0];
+        }
+        $result = Carve::parseWithDiagnostics($input, $parseOptions);
+
+        return [$result->tree, $result->diagnostics, $result->suppressedDiagnostics];
+    }
+
+    /**
+     * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @phpstan-param list<array<string, mixed>> $dependencies
+     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     *
+     * @param array<string, mixed> $parsed
+     * @param string $file
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $dependencies
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseEntries
+     * @param int $parseSuppressed
+     * @param \MarkupCarve\Carve\Export\ExportResult $export
+     * @param resource $out
+     * @param resource $err
+     *
+     * @return array<mixed>
+     */
+    private static function exportResult(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        array $dependencies,
+        array $parseEntries,
+        int $parseSuppressed,
+        ExportResult $export,
+        $out,
+        $err,
+    ): array {
         $allowed = $options['allowLosses'] ?? [];
         $losses = array_values(array_filter(
             $export->diagnostics,
             static fn (Diagnostic $d): bool => !in_array($d->code, is_array($allowed) ? $allowed : [], true),
         ));
+        $entries = [...$parseEntries, ...$losses];
         $strictLoss = ($options['strictLosses'] ?? false) && $losses !== [];
         $limit = $options['maxLosses'] ?? 100;
-        $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
-        $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
+        $suppressed = $parseSuppressed + max(0, count($entries) - (is_int($limit) ? $limit : 100));
+        $retained = array_slice($entries, 0, is_int($limit) ? $limit : 100);
         self::exportProduct($export->output, $strictLoss, $out, $err);
         self::report([$display, $source, self::root($parsed, $file)], $retained, false, $err);
         $record = self::report([$display, $source, self::root($parsed, $file)], $retained, true, $err)
@@ -1198,7 +1264,7 @@ HELP;
         $record['suppressed'] = $suppressed;
 
         return [
-            $strictLoss || (($parsed['values']['strict'] ?? false) && $losses !== []) ? 1 : 0, $record,
+            $strictLoss || (($parsed['values']['strict'] ?? false) && $entries !== []) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
