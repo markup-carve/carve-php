@@ -663,8 +663,8 @@ final class Carve
 
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
-     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112) and `strictLosses`
-     * (C2-M-082). Needs `ext-dom`.
+     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`
+     * and `strictLosses` (C2-M-082). Needs `ext-dom`.
      *
      * @param string $html
      * @param array<string, mixed> $options
@@ -862,6 +862,9 @@ final class Carve
         }
         if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
+        }
+        if (array_key_exists('maxNodes', $options)) {
+            throw new OptionError('option maxNodes: HTML only');
         }
         $options = self::normalize($options);
         Options::from($options);

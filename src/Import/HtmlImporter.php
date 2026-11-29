@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
@@ -64,7 +65,7 @@ final class HtmlImporter
     /**
      * @param string $html
      * @param array<string, mixed> $options `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112),
-     *   `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
+     *   `maxNodes`, `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $legacyParser Read with the libxml parser even where `Dom\HTMLDocument` exists.
      * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): void|null $prepare The Markdown and Djot hub's carriers, set on the parsed HTML.
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
@@ -91,6 +92,7 @@ final class HtmlImporter
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
         }
+        $maxNodes = self::nodeLimit($options);
         $opts = Options::from(array_intersect_key(
             $options,
             [
@@ -108,6 +110,7 @@ final class HtmlImporter
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
         $root = HtmlParser::parse($html, $legacyParser);
+        HtmlNodeBudget::check($root, $maxNodes);
         if ($direct && self::exceedsForeignBlockDepth($root)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
@@ -195,6 +198,27 @@ final class HtmlImporter
         }
 
         return new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+    }
+
+    /**
+     * Validates the HTML-only caller budget apart from the generated spec options.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function nodeLimit(array &$options): ?int
+    {
+        if (!array_key_exists('maxNodes', $options)) {
+            return null;
+        }
+        $limit = $options['maxNodes'];
+        if (!is_int($limit) || $limit < 0) {
+            throw new OptionError('option maxNodes: not a count');
+        }
+        unset($options['maxNodes']);
+
+        return $limit;
     }
 
     /**
