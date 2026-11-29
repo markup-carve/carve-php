@@ -79,6 +79,7 @@ final class GfmTableUrlEscapes
         $rawEnd = '';
         $listIndent = 0;
         $previousEligible = false;
+        $previousListIndent = 0;
         foreach ($lines as $i => $line) {
             $visible = self::visible($line);
             $quoteDepth = self::quoteDepth($line);
@@ -117,6 +118,8 @@ final class GfmTableUrlEscapes
             }
             if (
                 !$inTable && $previousEligible && $i > 0
+                && $quoteDepth === self::quoteDepth($lines[$i - 1])
+                && $indent >= $previousListIndent
                 && self::isTableStart(self::visible($lines[$i - 1]), $visible)
             ) {
                 $rows[] = $i - 1;
@@ -132,6 +135,7 @@ final class GfmTableUrlEscapes
                 $inTable = false;
             }
             $previousEligible = trim($visible) !== '' && !self::startsBlock($visible);
+            $previousListIndent = $listIndent;
         }
 
         return $rows;

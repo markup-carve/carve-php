@@ -162,4 +162,22 @@ final class GfmTableUrlEscapesPort7105Test extends TestCase
             Carve::importDocument("| https://e.com/a\\|b | z |\n|---|\n", ['from' => 'gfm'])->source,
         );
     }
+
+    public function testHeaderAndDelimiterMustShareAContainer(): void
+    {
+        $this->assertSame(
+            "\\| [https://e.com/a](https://e.com/a)|b | z |\n\n> \\|-\\--|-\\--|\n",
+            Carve::importDocument(
+                "| https://e.com/a\\|b | z |\n> |---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+        $this->assertSame(
+            "- \\| [https://e.com/a](https://e.com/a)|b | z |\n  \\|-\\--|-\\--|\n",
+            Carve::importDocument(
+                "- | https://e.com/a\\|b | z |\n|---|---|\n",
+                ['from' => 'gfm'],
+            )->source,
+        );
+    }
 }
