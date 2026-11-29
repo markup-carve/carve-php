@@ -91,7 +91,7 @@ final class GfmAbbreviationResolution
         $next = $after;
         for ($i = count($nodes) - 1; $i >= 0; $i--) {
             $following[$i] = $next;
-            $next = self::first($nodes[$i], $next);
+            $next = self::first($nodes[$i]) ?? $next;
         }
         $out = [];
         $previous = $before;
@@ -111,7 +111,7 @@ final class GfmAbbreviationResolution
                     $node['children'] = self::inlines($node['children'], $terms, $innerBefore, $innerAfter);
                 }
                 $out[] = $node;
-                $previous = self::last($node, $previous);
+                $previous = self::last($node) ?? $previous;
             }
         }
 
@@ -151,54 +151,54 @@ final class GfmAbbreviationResolution
         return $out;
     }
 
-    private static function first(mixed $node, int $fallback): int
+    private static function first(mixed $node): ?int
     {
         if (!is_array($node)) {
-            return -1;
+            return null;
         }
         $visible = self::visibleValue($node);
         if ($visible !== null) {
-            return $visible === '' ? $fallback : Chars::at($visible, 0);
+            return $visible === '' ? null : Chars::at($visible, 0);
         }
         if (($node['type'] ?? null) === 'comment') {
-            return $fallback;
+            return null;
         }
         if (!self::isFlow($node) || $node['type'] === 'inline_footnote' || !is_array($node['children'] ?? null)) {
             return -1;
         }
         foreach ($node['children'] as $child) {
-            $found = self::first($child, $fallback);
-            if ($found !== $fallback) {
+            $found = self::first($child);
+            if ($found !== null) {
                 return $found;
             }
         }
 
-        return $fallback;
+        return null;
     }
 
-    private static function last(mixed $node, int $fallback): int
+    private static function last(mixed $node): ?int
     {
         if (!is_array($node)) {
-            return -1;
+            return null;
         }
         $visible = self::visibleValue($node);
         if ($visible !== null) {
-            return $visible === '' ? $fallback : Chars::before($visible, strlen($visible));
+            return $visible === '' ? null : Chars::before($visible, strlen($visible));
         }
         if (($node['type'] ?? null) === 'comment') {
-            return $fallback;
+            return null;
         }
         if (!self::isFlow($node) || $node['type'] === 'inline_footnote' || !is_array($node['children'] ?? null)) {
             return -1;
         }
         foreach (array_reverse($node['children']) as $child) {
-            $found = self::last($child, $fallback);
-            if ($found !== $fallback) {
+            $found = self::last($child);
+            if ($found !== null) {
                 return $found;
             }
         }
 
-        return $fallback;
+        return null;
     }
 
     /**

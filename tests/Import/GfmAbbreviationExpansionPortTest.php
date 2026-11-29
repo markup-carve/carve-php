@@ -71,4 +71,14 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             self::assertSame('text', $result->document['children'][1]['children'][1]['type']);
         }
     }
+
+    public function testNestedInlineCharacterMatchingFallbackStillCountsAsVisible(): void
+    {
+        foreach (['A[A`foo`](x)A', 'A[`foo`A](x)A'] as $body) {
+            $result = Carve::importDocument("*[A]: foo\n\n{$body}\n", ['from' => 'gfm']);
+
+            self::assertSame("*[A]: foo\n\n{$body}\n", $result->source);
+            self::assertSame([], $result->codes());
+        }
+    }
 }
