@@ -72,6 +72,7 @@ final class HubImporter
         }
         self::requireLibrary($format);
         $sink = new Sink();
+        $fixups = [];
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
@@ -92,14 +93,20 @@ final class HubImporter
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink): array {
+            finish: static function (array $children) use ($sink, $format, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
                 $children = self::commentEmptyBodies($children);
+                $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
+                if ($format === 'gfm') {
+                    $children = HeadingFragmentFixup::apply($children, $fixups);
+                }
 
-                return array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
+                return $children;
             },
-            report: self::withoutHtmlRanges(...),
+            report: static function (array $diagnostics) use (&$fixups): array {
+                return array_merge($fixups, self::withoutHtmlRanges($diagnostics));
+            },
             checksTree: $checksTree,
         );
     }

@@ -25,6 +25,43 @@ use Djot\Parser\InlineParser;
  */
 final class DjotInlineParser extends InlineParser
 {
+    private bool $doublePairOpen = false;
+
+    public function parse(Node $parent, string $text, int $sourceLine = 0, ?array $sourceLineMap = null, ?int $sourceColumn = null): void
+    {
+        $this->doublePairOpen = false;
+        parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn);
+    }
+
+    protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
+    {
+        if ($quote === '"') {
+            if ($forced === null && ($this->doublePairOpen || self::hasFollowingQuote($text, $pos))) {
+                $forced = !$this->doublePairOpen;
+            }
+            if ($forced !== null) {
+                $this->doublePairOpen = $forced;
+            }
+        }
+        parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
+    }
+
+    private static function hasFollowingQuote(string $text, int $pos): bool
+    {
+        while (($next = strpos($text, '"', $pos + 1)) !== false) {
+            $slashes = 0;
+            for ($at = $next - 1; $at > $pos && $text[$at] === '\\'; $at--) {
+                $slashes++;
+            }
+            if ($slashes % 2 === 0) {
+                return true;
+            }
+            $pos = $next;
+        }
+
+        return false;
+    }
+
     /**
      * @var string The white space of JavaScript `\s` beyond ASCII, which the djot.js autolink pattern also excludes.
      */

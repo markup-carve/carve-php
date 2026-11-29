@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Resolve\Slug;
+
+/**
+ * The single-file form of the directory importer's unique heading-fragment case repair.
+ */
+final class HeadingFragmentFixup
+{
+    /**
+     * @param array<mixed> $children
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<mixed>
+     */
+    public static function apply(array $children, array &$diagnostics): array
+    {
+        $hasHeading = false;
+        $hasFragment = false;
+        $simple = self::simpleHeading($children, $hasHeading, $hasFragment);
+        if (!$hasHeading || !$hasFragment) {
+            return $children;
+        }
+        if ($simple !== null) {
+            $ids = [$simple => true];
+            $aliases = [self::lower($simple) => $simple];
+        } else {
+            $html = Carve::render(['type' => 'document', 'astVersion' => '2.0', 'children' => $children], ['rawHtml' => true]);
+            [$ids, $aliases] = HeadingTargets::fromHtml($html);
+        }
+        self::rewrite($children, '/children', $ids, $aliases, $diagnostics);
+
+        return $children;
+    }
+
+    /**
+     * A plain single heading has no competing generated or raw target. Its slug needs no render pass.
+     *
+     * @param array<mixed> $nodes
+     * @param bool $hasHeading
+     * @param bool $hasFragment
+     */
+    private static function simpleHeading(array $nodes, bool &$hasHeading, bool &$hasFragment): ?string
+    {
+        $plain = null;
+        $complex = false;
+        $pending = $nodes;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (!is_array($node)) {
+                $complex = true;
+
+                continue;
+            }
+            $type = $node['type'] ?? null;
+            if ($type === 'link' && is_string($node['href'] ?? null) && str_starts_with($node['href'], '#')) {
+                $hasFragment = true;
+            }
+            $complex = $complex || !in_array($type, ['heading', 'paragraph', 'link', 'text'], true)
+                || isset($node['attrs']);
+            $children = $node['children'] ?? [];
+            if (!is_array($children)) {
+                $complex = true;
+                $children = [];
+            }
+            if ($type === 'heading') {
+                $hasHeading = true;
+                if ($plain !== null) {
+                    $complex = true;
+                }
+                $plain = self::plainHeading($children);
+                if ($plain === null) {
+                    $complex = true;
+                }
+            }
+            foreach ($children as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return $plain === null || $complex ? null : Slug::of($plain, 'keep-case');
+    }
+
+    /**
+     * @param array<mixed> $children
+     */
+    private static function plainHeading(array $children): ?string
+    {
+        $out = '';
+        foreach ($children as $child) {
+            if (!is_array($child) || ($child['type'] ?? null) !== 'text' || !is_string($child['value'] ?? null)) {
+                return null;
+            }
+            $out .= $child['value'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param string $path
+     * @param array<string, true> $ids
+     * @param array<string, string|null> $aliases
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private static function rewrite(array &$nodes, string $path, array $ids, array $aliases, array &$diagnostics): void
+    {
+        foreach ($nodes as $index => &$node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            $nodePath = $path . '/' . $index;
+            $href = $node['href'] ?? null;
+            if (($node['type'] ?? null) === 'link' && is_string($href) && str_starts_with($href, '#')) {
+                $raw = substr($href, 1);
+                if (preg_match('/%(?![0-9A-Fa-f]{2})/', $raw) === 1) {
+                    continue;
+                }
+                $fragment = rawurldecode($raw);
+                if (preg_match('//u', $fragment) !== 1) {
+                    continue;
+                }
+                $replacement = $ids[$fragment] ?? false ? null : ($aliases[self::lower($fragment)] ?? null);
+                if (is_string($replacement) && $replacement !== $fragment) {
+                    $node['href'] = '#' . $replacement;
+                    $diagnostics[] = new Diagnostic(
+                        'link-fragment-case-rewritten',
+                        'hint',
+                        'parse',
+                        'Rewrote link fragment #' . $fragment . ' to #' . $replacement
+                            . ', the one heading id it matches without regard to case.',
+                        $nodePath,
+                    );
+                }
+            }
+            if (is_array($node['children'] ?? null)) {
+                self::rewrite($node['children'], $nodePath . '/children', $ids, $aliases, $diagnostics);
+            }
+        }
+        unset($node);
+    }
+
+    private static function lower(string $value): string
+    {
+        return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+    }
+}

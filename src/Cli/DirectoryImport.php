@@ -9,6 +9,7 @@ use DOMElement;
 use DOMXPath;
 use FilesystemIterator;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -325,43 +326,7 @@ final class DirectoryImport
      */
     private static function fragmentTargets(string $html): array
     {
-        $document = new DOMDocument();
-        $before = libxml_use_internal_errors(true);
-        try {
-            $document->loadHTML('<?xml encoding="UTF-8"><body>' . $html, LIBXML_NONET);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($before);
-        }
-        $ids = [];
-        $xpath = new DOMXPath($document);
-        $query = '//*[@id][not(ancestor::template)] | //a[@name][not(ancestor::template)]';
-        foreach ($xpath->query($query) ?: [] as $element) {
-            if ($element instanceof DOMElement) {
-                if ($element->hasAttribute('id')) {
-                    $ids[$element->getAttribute('id')] = true;
-                }
-                if ($element->localName === 'a' && $element->hasAttribute('name')) {
-                    $ids[$element->getAttribute('name')] = true;
-                }
-            }
-        }
-        $aliases = [];
-        $headings = '//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6][@id]'
-            . ' | //section[@id][./h1 or ./h2 or ./h3 or ./h4 or ./h5 or ./h6]';
-        foreach ($xpath->query($headings) ?: [] as $heading) {
-            if (!$heading instanceof DOMElement) {
-                continue;
-            }
-            $id = $heading->getAttribute('id');
-            if (preg_match('/-(?:[2-9]|[1-9]\d+)$/D', $id) === 1) {
-                continue;
-            }
-            $key = function_exists('mb_strtolower') ? mb_strtolower($id, 'UTF-8') : strtolower($id);
-            $aliases[$key] = array_key_exists($key, $aliases) && $aliases[$key] !== $id ? null : $id;
-        }
-
-        return [$ids, $aliases];
+        return HeadingTargets::fromHtml($html);
     }
 
     /**
