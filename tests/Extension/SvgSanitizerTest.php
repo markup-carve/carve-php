@@ -236,10 +236,35 @@ final class SvgSanitizerTest extends TestCase
                 );
             }
         }
-        // An empty default declaration is a legal undeclaration; a clean value stays.
+        // carve#6867: a child that leaves the SVG namespace is foreign content, even if its declaration is legal.
         self::assertSame(
-            '<svg xmlns="http://www.w3.org/2000/svg"><g xmlns=""/><g xmlns="urn:x"/><g xmlns="http://www.w3.org/2000/svg"/></svg>',
+            '<svg xmlns="http://www.w3.org/2000/svg"><g xmlns="http://www.w3.org/2000/svg"/></svg>',
             SvgSanitizer::sanitize('<svg><g xmlns=""/><g xmlns="urn:x"/><g xmlns="http://www.w3.org/2000/svg"/></svg>')['svg'],
+        );
+    }
+
+    public function testForeignDefaultNamespaceDropsItsWholeSubtree(): void
+    {
+        $open = '<svg xmlns="http://www.w3.org/2000/svg"';
+        self::assertSame(
+            $open . '><g/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns="urn:x"><rect/></g><g/></svg>')['svg'],
+        );
+        self::assertSame(
+            $open . '><g/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns=""><rect/></g><g/></svg>')['svg'],
+        );
+        self::assertSame(
+            $open . '><g/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns="urn:&#x78;"><rect/></g><g/></svg>')['svg'],
+        );
+        self::assertSame(
+            $open . '><g xmlns="http://www.w3.org/2000/svg"/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns="http://www.w3.org/2000/svg"/></svg>')['svg'],
+        );
+        self::assertSame(
+            $open . '><g xmlns:xlink="urn:é"/></svg>',
+            SvgSanitizer::sanitize('<svg><g xmlns:xlink="urn:é"/></svg>')['svg'],
         );
     }
 

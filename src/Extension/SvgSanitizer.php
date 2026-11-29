@@ -554,7 +554,14 @@ final class SvgSanitizer
             $this->sawRoot = true;
             $this->rootSelfClosed = $selfClose;
         }
-        $attrs = $this->sanitizeAttrs($raw, $name, $isRoot);
+        [$attrs, $foreignNamespace] = $this->sanitizeAttrs($raw, $name, $isRoot);
+        if ($foreignNamespace) {
+            if (!$selfClose) {
+                $this->dropStack[] = $name;
+            }
+
+            return true;
+        }
         if ($isRoot) {
             $attrs = ' xmlns="' . self::SVG_NS . '"' . $attrs;
         }
@@ -582,11 +589,14 @@ final class SvgSanitizer
             || ($this->opts->allowExternalImages && $lower === 'image');
     }
 
-    private function sanitizeAttrs(string $raw, string $tag, bool $isRoot): string
+    /**
+     * @return array{string, bool} Written attributes and whether a child leaves the SVG namespace.
+     */
+    private function sanitizeAttrs(string $raw, string $tag, bool $isRoot): array
     {
         $this->xlinkUsed = $this->xlinkDeclared = false;
         if ($raw === '') {
-            return '';
+            return ['', false];
         }
         $lowerTag = strtolower($tag);
         $externalHref = ($this->opts->allowLinks && $lowerTag === 'a') || ($this->opts->allowExternalImages && $lowerTag === 'image');
@@ -598,6 +608,7 @@ final class SvgSanitizer
         }
         $animatesHref = stripos($raw, 'attributename') !== false && self::animatesHref($attrs);
         $out = '';
+        $foreignNamespace = false;
         $seen = [];
         foreach ($attrs as $m) {
             $name = $m[1];
@@ -614,10 +625,14 @@ final class SvgSanitizer
             if ($animatesHref && $value !== null && isset(self::$sets['animationValueAttrs'][$lower]) && !self::localRefs($value)) {
                 continue;
             }
-            $out .= $this->sanitizeAttribute($name, $lower, $value, $externalHref);
+            $written = $this->sanitizeAttribute($name, $lower, $value, $externalHref);
+            if (!$isRoot && $name === 'xmlns' && $written !== '' && $value !== null) {
+                $foreignNamespace = self::decodeEntities($value) !== self::SVG_NS;
+            }
+            $out .= $written;
         }
 
-        return $out;
+        return [$out, $foreignNamespace];
     }
 
     /**
