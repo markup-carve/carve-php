@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -199,8 +202,15 @@ final class Markdown
      */
     private int $singleLine = 0;
 
+    private ?Profile $profile;
+
     private function __construct(private Exporter $x)
     {
+        $this->profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $this->profile?->measure($x->document);
+        if ($this->profile !== null) {
+            $this->profile->renderState = $x->renderState();
+        }
     }
 
     public static function export(Exporter $x): string
@@ -721,6 +731,12 @@ final class Markdown
 
     private function inline(Node $node): string
     {
+        $profile = $this->profile;
+        if ($profile !== null && !$profile->allowsInline($node)) {
+            $this->profileLoss($node);
+
+            return self::escapeText(self::profileText($profile->plainInline($node)));
+        }
         $element = self::ELEMENTS[$node->type] ?? null;
         if ($element !== null) {
             return $this->element($element[0], $node, $element[1]);
@@ -1051,6 +1067,23 @@ final class Markdown
 
     private function block(Node $node, ?string $mark = null): string
     {
+        $profile = $this->profile;
+        if ($profile !== null && !HtmlRenderer::visible($node)) {
+            if (!$profile->allowsBlock($node, $this->x->depth)) {
+                $this->profileLoss($node);
+            }
+
+            return '';
+        }
+        if ($profile !== null && !$profile->allowsBlock($node, $this->x->depth)) {
+            $this->profileLoss($node);
+            $paragraphs = array_map(
+                static fn (string $text): string => self::paragraphText(self::escapeText(self::profileText($text))),
+                $profile->degradedParagraphs($node),
+            );
+
+            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
         if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
             $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
         }
@@ -1652,6 +1685,9 @@ final class Markdown
 
     private function footnoteSection(): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType('footnote')) {
+            return '';
+        }
         $out = '';
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
             $body = $this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? []));
@@ -1663,6 +1699,9 @@ final class Markdown
 
     private function frontmatter(): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType('frontmatter')) {
+            return '';
+        }
         foreach ($this->x->document->children ?? [] as $child) {
             if ($child->type !== 'frontmatter') {
                 continue;
@@ -1675,6 +1714,20 @@ final class Markdown
         }
 
         return '';
+    }
+
+    private function profileLoss(Node $node): void
+    {
+        $this->x->loss(
+            $node,
+            'profile-construct-degraded',
+            'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
+        );
+    }
+
+    private static function profileText(string $text): string
+    {
+        return html_entity_decode(str_replace(["<br>\n", "<br />\n"], "\n", $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /**

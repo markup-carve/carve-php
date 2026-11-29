@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
@@ -288,6 +289,9 @@ final class Text
     {
         $profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
         $profile?->measure($x->document);
+        if ($profile !== null) {
+            $profile->renderState = $x->renderState();
+        }
         $footnotes = [];
         $referenced = [];
         $abbreviations = false;
@@ -520,6 +524,17 @@ final class Text
 
     private function block(Node $node): string
     {
+        if ($this->profile !== null && !HtmlRenderer::visible($node)) {
+            if (!$this->profile->allowsBlock($node, $this->x->depth)) {
+                $this->x->loss(
+                    $node,
+                    'profile-construct-degraded',
+                    'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
+                );
+            }
+
+            return '';
+        }
         if ($this->profile !== null && !$this->profile->allowsBlock($node, $this->x->depth)) {
             $this->x->loss(
                 $node,
@@ -527,7 +542,7 @@ final class Text
                 'Degraded a construct the profile "' . $this->x->profile . '" does not allow: ' . $node->type . '.',
             );
             $paragraphs = array_map(
-                fn (string $text): string => $this->clean(self::decodeHtml($text)),
+                fn (string $text): string => $this->clean(self::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
                 $this->profile->degradedParagraphs($node),
             );
 
@@ -1296,6 +1311,9 @@ final class Text
 
     private function footnoteSection(): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType('footnote')) {
+            return '';
+        }
         $out = '';
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
             $body = self::trim($this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? [])));

@@ -203,6 +203,11 @@ final class Exporter
         return new ExportResult($output, $diagnostics);
     }
 
+    public function renderState(): RenderState
+    {
+        return $this->state;
+    }
+
     public function loss(?Node $node, string $code, string $message, string $severity = 'warning'): void
     {
         $this->losses[] = [$code, $severity, $message, $node];

@@ -21,5 +21,27 @@ final class ProfilePlainPortTest extends TestCase
         self::assertSame("[img: a]\n", $exporter->export($tree, ['profile' => 'minimal'])->output);
         self::assertSame(['profile-construct-degraded'], $exporter->export($tree, ['profile' => 'minimal'])->codes());
         self::assertSame("a\n", Carve::writeTo('plain', $tree, ['profile' => 'full']));
+        self::assertSame("[img: a\\]\n", Carve::writeTo('markdown', $tree, ['profile' => 'minimal']));
+    }
+
+    public function testProfileKeepsSilentDefinitionsSilent(): void
+    {
+        $source = "Text[^x].\n\n[^x]: note\n";
+        self::assertSame("Text[^x].\n", Carve::writeTo('plain', Carve::parse($source), ['profile' => 'minimal']));
+    }
+
+    public function testDegradedTableUsesTextLineBreaks(): void
+    {
+        $source = "|= A |= B |\n| 1 | 2 |";
+        self::assertSame("A | B\n1 | 2\n", Carve::writeTo('plain', Carve::parse($source), ['profile' => 'minimal']));
+    }
+
+    public function testDegradedCrossReferenceKeepsResolvedLabel(): void
+    {
+        $source = "{#foo}\n= Different title\n\nSee </#foo>.";
+        self::assertSame(
+            "# Different title\n\nSee Different title.\n",
+            Carve::writeTo('plain', Carve::parse($source), ['profile' => 'minimal']),
+        );
     }
 }
