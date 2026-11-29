@@ -20,7 +20,7 @@ final class AnsiExporter implements OutputWriter
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree of `Carve::parse()` or `Carve::decodeTree()`, or decoded AST JSON
      *   as `Carve::render()` takes it; it is not changed.
      * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `urlPolicy`, `extensions`, `profile`,
-     *   `colors` (default true; false keeps the ANSI layout without SGR sequences).
+     *   `useColors` (default true; false keeps the ANSI layout without SGR sequences).
      *
      * @throws \MarkupCarve\Carve\OptionError
      *
@@ -28,11 +28,11 @@ final class AnsiExporter implements OutputWriter
      */
     public function export(Node|array $tree, array $options = []): ExportResult
     {
-        $colors = array_key_exists('colors', $options) ? $options['colors'] : true;
+        $colors = array_key_exists('useColors', $options) ? $options['useColors'] : true;
         if (!is_bool($colors)) {
-            throw new OptionError('option colors: not a boolean', path: '/colors');
+            throw new OptionError('option useColors: not a boolean', path: '/useColors');
         }
-        unset($options['colors']);
+        unset($options['useColors']);
         $x = Exporter::start('ansi', $tree, $options);
         $output = Text::export($x, true);
         if (!$colors) {
