@@ -111,6 +111,8 @@ A declared entry has:
   JSON. On load the value is a string. The list cannot contain `id` or `class` in any letter case because Carve folds
   those names into its node id or classes (C2-A-034). Use the closure route below with `data-id` for a host id.
 - `content`: `true` for a node with content (inlines in a span, blocks in a div). Without it the node is an atom.
+- `marks`: `true` to give a mapped inline atom the surrounding source marks. An atom has no inherited marks by
+  default, as in 0.1. A `fromTree` closure can instead return its own `marks` field; the loader preserves it.
 - `carve`: `true` when the editor's node type has a `carve` attribute (`addAttributes: () => ({ carve: { default:
   null, rendered: false } })`). The renderer then records a top-level node's place in the loaded document, so
   `toTreeWithOrigins()` reports its origin and the kit's `serializeToCarve(..., { source })` keeps its text after an

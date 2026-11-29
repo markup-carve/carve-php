@@ -201,10 +201,11 @@ final class ProseMirrorRenderer
      *
      * @param array<string, mixed> $node
      * @param string $position `block` or `inline`
+     * @param array<array<string, mixed>> $marks
      *
      * @return array<string, mixed>|null
      */
-    private function loadMapped(array $node, string $position): ?array
+    private function loadMapped(array $node, string $position, array $marks = []): ?array
     {
         foreach ($this->mapping['nodes'] as $name => $entry) {
             if ($entry->as === null) {
@@ -215,7 +216,7 @@ final class ProseMirrorRenderer
                     'inlines' => fn (mixed $children): array => $this->inlines($this->list($children)),
                 ]) : null;
                 if (is_array($pm)) {
-                    return Kit::map($pm);
+                    return self::mappedMarks(Kit::map($pm), $entry, $position, $marks);
                 }
 
                 continue;
@@ -233,10 +234,29 @@ final class ProseMirrorRenderer
                 $pm['content'] = $position === 'block' ? $this->blocks($children) : $this->inlines($children);
             }
 
-            return $pm;
+            return self::mappedMarks($pm, $entry, $position, $marks);
         }
 
         return null;
+    }
+
+    /**
+     * A host atom owns its marks. Content-bearing host nodes keep the surrounding marks.
+     *
+     * @param array<string, mixed> $pm
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
+     * @param string $position
+     * @param array<array<string, mixed>> $marks
+     *
+     * @return array<string, mixed>
+     */
+    private static function mappedMarks(array $pm, MappingEntry $entry, string $position, array $marks): array
+    {
+        if ($position === 'inline' && !array_key_exists('marks', $pm) && ($entry->marks || $entry->content || isset($pm['content']))) {
+            return self::withMarks($pm, $marks);
+        }
+
+        return $pm;
     }
 
     /**
@@ -692,9 +712,9 @@ final class ProseMirrorRenderer
 
                 continue;
             }
-            $hostNode = $this->loadMapped($child, 'inline');
+            $hostNode = $this->loadMapped($child, 'inline', $marks);
             if ($hostNode !== null) {
-                $out[] = self::withMarks($hostNode, $marks);
+                $out[] = $hostNode;
 
                 continue;
             }
