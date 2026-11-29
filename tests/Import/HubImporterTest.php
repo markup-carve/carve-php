@@ -25,6 +25,18 @@ final class HubImporterTest extends TestCase
                 . "        <p>B`</p>\n        <p>desc</p>\n      </dd>\n    </dl>\n  </li>\n</ul>",
             Carve::render($source),
         );
+
+        $hosted = [
+            "- : `A\n\n    B`\n\n    `d\n    e`",
+            "> - : `A\n>\n>     B`\n>\n>     desc",
+            "1. : `A\n\n     B`\n\n     desc",
+            "::: box\n- : `A\n\n    B`\n\n    desc\n:::",
+        ];
+        foreach ($hosted as $input) {
+            $imported = Carve::importDocument($input, ['from' => 'djot']);
+            $this->assertMatchesRegularExpression('/<dd>\s*<p>B`<\/p>\s*<p>/u', Carve::render($imported->source));
+            $this->assertSame([], $imported->diagnostics);
+        }
     }
 
     public function testNonOneOrderedMarkerAfterReferenceDefinitionRemainsParagraph(): void
