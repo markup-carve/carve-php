@@ -64,4 +64,12 @@ final class GfmAbbreviationPortTest extends TestCase
         self::assertSame($input, $result->source);
         self::assertSame('paragraph', $result->document['children'][0]['type']);
     }
+
+    public function testAbbreviationTagWithQuotedAngleBracketKeepsItsCloser(): void
+    {
+        $result = Carve::importDocument('<abbr title="A > B">X</abbr>', ['from' => 'gfm']);
+
+        self::assertSame("[X]{abbr=\"A > B\"}\n", $result->source);
+        self::assertSame([], $result->codes());
+    }
 }

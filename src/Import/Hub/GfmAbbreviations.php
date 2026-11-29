@@ -20,8 +20,10 @@ final class GfmAbbreviations
             '/<span data-carve-raw="html">([^<]*)<\/span>/',
             static function (array $match): string {
                 $tag = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $opening = preg_match('/\A<abbr\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*\/?>\z/i', $tag) === 1;
+                $closing = preg_match('/\A<\/abbr\s*>\z/i', $tag) === 1;
 
-                return preg_match('/\A<\/?abbr(?:\s[^<>]*)?\s*\/?>\z/i', $tag) === 1 ? $tag : $match[0];
+                return $opening || $closing ? $tag : $match[0];
             },
             $html,
         ) ?? $html;
