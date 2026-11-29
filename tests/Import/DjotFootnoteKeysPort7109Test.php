@@ -28,5 +28,9 @@ final class DjotFootnoteKeysPort7109Test extends TestCase
             "x[^a\$1]\n\n[^a\$1]: y\n",
             Carve::importDocument("x[^a\$1]\n\n[^a\$1]: y\n", ['from' => 'djot'])->source,
         );
+        $this->assertSame(
+            "x[^12]\n\n[^12]: y\n",
+            Carve::importDocument("x[^12]\n\n[^12]: y\n", ['from' => 'djot'])->source,
+        );
     }
 }

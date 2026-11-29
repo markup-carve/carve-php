@@ -100,7 +100,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
                 return $match[0];
             }
 
-            return $match[0] . ' data-carve-footnote-label="' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+            $escaped = htmlspecialchars((string)$label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+            return $match[0] . ' data-carve-footnote-label="' . $escaped . '"';
         }, $html) ?? $html;
     }
 }
