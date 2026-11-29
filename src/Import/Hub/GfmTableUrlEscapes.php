@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Extension\Table\TableParser;
+
 /**
  * Keep a GFM table's escaped pipe inside a bare URL until league/commonmark has parsed the cell's inlines.
  */
@@ -21,14 +23,30 @@ final class GfmTableUrlEscapes
         for ($n = 1; str_contains($source, $marker); $n++) {
             $marker = 'carveescapedpipe' . $n;
         }
-        $lines = preg_split('/(?<=\n)/', $source) ?: [$source];
+        $scanEnd = self::scanEnd($source);
+        $lines = preg_split('/(?<=\n)/', substr($source, 0, $scanEnd)) ?: [$source];
         $rows = self::tableRows($lines);
         foreach ($rows as $i) {
             $lines[$i] = self::protectRow($lines[$i], $marker);
         }
-        $prepared = implode('', $lines);
+        $prepared = implode('', $lines) . substr($source, $scanEnd);
 
         return [$prepared, $prepared === $source ? '' : $marker];
+    }
+
+    private static function scanEnd(string $source): int
+    {
+        $lastEscape = strrpos($source, '\\|');
+        if ($lastEscape === false) {
+            return 0;
+        }
+        $endOfLine = strpos($source, "\n", $lastEscape);
+        if ($endOfLine === false) {
+            return strlen($source);
+        }
+        $endOfFollower = strpos($source, "\n", $endOfLine + 1);
+
+        return $endOfFollower === false ? strlen($source) : $endOfFollower + 1;
     }
 
     public static function restore(string $html, string $marker): string
@@ -60,6 +78,7 @@ final class GfmTableUrlEscapes
         $fenceQuoteDepth = 0;
         $rawEnd = '';
         $listIndent = 0;
+        $previousEligible = false;
         foreach ($lines as $i => $line) {
             $visible = self::visible($line);
             $quoteDepth = self::quoteDepth($line);
@@ -72,6 +91,7 @@ final class GfmTableUrlEscapes
             }
             if ($indent - $listIndent >= 4) {
                 $inTable = false;
+                $previousEligible = false;
 
                 continue;
             }
@@ -88,24 +108,30 @@ final class GfmTableUrlEscapes
                     $fenceQuoteDepth = $quoteDepth;
                 }
                 $inTable = false;
-
-                continue;
-            }
-            if (self::isDelimiter($visible) && $i > 0 && str_contains(self::visible($lines[$i - 1]), '|')) {
-                $rows[] = $i - 1;
-                $inTable = true;
-                $tableQuoteDepth = $quoteDepth;
+                $previousEligible = false;
 
                 continue;
             }
             if ($quoteDepth !== $tableQuoteDepth) {
                 $inTable = false;
             }
+            if (
+                !$inTable && $previousEligible && $i > 0
+                && self::isTableStart(self::visible($lines[$i - 1]), $visible)
+            ) {
+                $rows[] = $i - 1;
+                $inTable = true;
+                $tableQuoteDepth = $quoteDepth;
+                $previousEligible = false;
+
+                continue;
+            }
             if ($inTable && trim($visible) !== '' && !self::startsBlock($visible)) {
                 $rows[] = $i;
             } else {
                 $inTable = false;
             }
+            $previousEligible = trim($visible) !== '' && !self::startsBlock($visible);
         }
 
         return $rows;
@@ -172,10 +198,11 @@ final class GfmTableUrlEscapes
         return $end !== '' || str_starts_with($line, '<');
     }
 
-    private static function isDelimiter(string $line): bool
+    private static function isTableStart(string $header, string $delimiter): bool
     {
-        return str_contains($line, '|')
-            && preg_match('/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/', $line) === 1;
+        return str_contains($delimiter, '|')
+            && preg_match('/^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/', $delimiter) === 1
+            && count(TableParser::split($header)) === count(TableParser::split($delimiter));
     }
 
     private static function protectRow(string $line, string $marker): string
