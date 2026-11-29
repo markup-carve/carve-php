@@ -815,11 +815,19 @@ final class Writer
         array $options,
     ): WriteResult {
         $source = $written->source;
+        $treePrint = self::trimmedPrint($tree, $layout, $options);
+        // Like carve-js's all-reference trial, keep the direct verbatim write where it reads back. A tree-form escape
+        // records a round's canonical choice, which a new bare write could drop even if both forms read back.
+        if (!str_contains($source, '\\')) {
+            $direct = self::bareSource($tree, $layout, $options, []);
+            if (self::readsBack($direct, $treePrint, $options)) {
+                return new WriteResult($direct, []);
+            }
+        }
         $spans = self::verbatimSpans($source, $verbatim, $tree, $layout, $options);
         if ($spans === []) {
             return $written;
         }
-        $treePrint = self::trimmedPrint($tree, $layout, $options);
         $all = self::spliced($source, $spans);
         $read = self::readTree($all, $options);
         if (TreeEquality::fingerprint($read) === $treePrint) {
