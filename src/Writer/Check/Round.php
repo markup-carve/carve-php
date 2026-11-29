@@ -56,9 +56,10 @@ final class Round
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $initial
+     * @param \MarkupCarve\Carve\Writer\Check\ChainStep|null $step
      * @param bool $first
      */
-    public static function settle(WriterState $w, Node $document, array $group, bool $first, bool $initial): bool
+    public static function settle(WriterState $w, Node $document, array $group, bool $first, bool $initial, ?ChainStep $step = null): bool
     {
         $check = self::compareWithLinkFallback($w, $document, $group, $first, $initial);
         // The link fallback can rewrite the group during comparison. Trace the candidate `settle` actually decides.
@@ -99,6 +100,9 @@ final class Round
         }
         $w->lastCheck = $check;
 
+        if ($step !== null) {
+            $step->escape = self::openerOnly($check);
+        }
         $changed = self::applyChanges($w, $check);
         self::trace($w, $document, $check, $traceSource, $beforeEscapes);
 

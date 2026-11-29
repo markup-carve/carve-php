@@ -151,6 +151,39 @@ final class PassState
     }
 
     /**
+     * Whether a chain round changed no state beside its newly placed escape and fields rewritten each round.
+     */
+    public static function sameBesideRound(WriterState $w, self $before, self $after): bool
+    {
+        $ignored = [0, 1, 2, 4, 6, 12]; // lines, escapes, escaped, glued, starts, parsed.
+        $fields = $after->fields();
+        foreach ($before->fields() as $at => $value) {
+            if ($at !== self::BRACED && !in_array($at, $ignored, true) && !PassMemo::same($value, $fields[$at])) {
+                return false;
+            }
+        }
+        if (PassMemo::same($before->bracedAnyway, $after->bracedAnyway)) {
+            return true;
+        }
+        if ($w->pass !== null) {
+            $changed = array_diff_key($before->bracedAnyway, $after->bracedAnyway)
+                + array_diff_key($after->bracedAnyway, $before->bracedAnyway);
+            $pending = $w->group;
+            while (($node = array_pop($pending)) !== null) {
+                $id = spl_object_id($node);
+                if (isset($changed[$id])) {
+                    $w->pass->braced[$id] = $node;
+                }
+                foreach ($node->slotLists() as $children) {
+                    array_push($pending, ...$children);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Attempt> $attempts
      *
      * @return array<int, \MarkupCarve\Carve\Writer\Check\Attempt>

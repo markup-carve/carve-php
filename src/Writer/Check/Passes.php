@@ -8,8 +8,7 @@ namespace MarkupCarve\Carve\Writer\Check;
  * The passes of the repair of a group (C2-W-089, C2-W-005, C2-W-088, C2-W-125), a port of carve-js write.ts
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
  * only, with the whole-tree trials, and last by openers again, each through the pass memo (`PassMemo`). The pair
- * rounds of C2-W-146 run around them. Not ported yet: the chain of write-chain.ts and the star and note cases of
- * `prunableOpener`.
+ * rounds of C2-W-146 run around them. Not ported yet: the star and note cases of `prunableOpener`.
  */
 final class Passes
 {
@@ -373,7 +372,9 @@ final class Passes
         $seen = [];
         $recent = [];
         $nodes = self::groupNodes($group);
+        $chain = new Chain();
         for ($round = 0;; $round++) {
+            $before = $chain->watch($w);
             if ($round > 0) {
                 Kinds::releaseLargeGroup($w);
                 $w->parsed = null;
@@ -393,6 +394,10 @@ final class Passes
                 // carve-js `refuseRepair`: the rounds repeat or run out, so the group's first block has no spelling.
                 $w->lose($group[0], null);
 
+                if (!$chain->advance($w, $group, $recent, $seen, $round, $before, ChainStep::start($w), false)) {
+                    continue;
+                }
+
                 return $limited;
             }
             $seen[$key] = true;
@@ -401,7 +406,15 @@ final class Passes
                 unset($seen[array_shift($recent)]);
             }
             $lead = $first && !$w->blankFirst;
-            $settled = Round::settle($w, $document, $group, $lead, $round === 0);
+            $step = ChainStep::start($w);
+            foreach ($w->lines as $line) {
+                $step->written += strlen($line) + 1;
+            }
+            $step->source = $step->written + ($lead ? 0 : 1);
+            $settled = Round::settle($w, $document, $group, $lead, $round === 0, $step);
+            if (!$chain->advance($w, $group, $recent, $seen, $round, $before, $step, $settled)) {
+                continue;
+            }
             // A limit that the round ran out is caught at the start of the next round, which loses the group.
             if ($settled || $w->shared->chars > $w->shared->limit) {
                 continue;

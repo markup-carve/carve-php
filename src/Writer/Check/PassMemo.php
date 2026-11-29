@@ -508,7 +508,7 @@ final class PassMemo
      * Whether two copies are the same: arrays by their keys and items (a list in order, a map by key in any order),
      * attempts and escapes by value, nodes and trees by identity.
      */
-    private static function same(mixed $a, mixed $b): bool
+    public static function same(mixed $a, mixed $b): bool
     {
         if ($a === $b) {
             return true;
