@@ -36,4 +36,25 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(4122, $children[392]->start);
         $this->assertSame('text', $children[393]->type);
     }
+
+    public function testNoteRefusedAtTheCapLeavesRoomForALaterLink(): void
+    {
+        $source = '^[a ' . str_repeat('{*', 199) . '^[b ' . str_repeat('*}', 199)
+            . str_repeat('{*', 198) . '[x](u)';
+
+        $this->assertStringEndsWith('<a href="u">x</a></p>', Carve::render($source));
+    }
+
+    public function testAllCaretProbeDoesNotLetACappedBracketTakeTheNoteCloser(): void
+    {
+        $source = '^[a ' . str_repeat('{*', 197) . '^[b ' . str_repeat('*}', 197)
+            . str_repeat('{*', 197) . '[a](u)';
+        $paragraph = Carve::parse($source)->children[0] ?? null;
+        $this->assertNotNull($paragraph);
+        $children = $paragraph->children;
+        $this->assertNotNull($children);
+
+        $this->assertSame('inline_footnote', $children[1]->type);
+        $this->assertSame(398, $children[1]->start);
+    }
 }

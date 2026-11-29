@@ -386,14 +386,13 @@ final class Scanner
     }
 
     /**
-     * C2-I-089: a scanner that opens every caret pair, at any depth.
+     * C2-I-089: a scanner that opens every caret pair while respecting the C2-I-118 depth cap.
      *
      * @return $this
      */
     public function withCaretsOpen()
     {
         $this->caretsOpen = true;
-        $this->uncapped = true;
 
         return $this;
     }
@@ -1654,7 +1653,11 @@ final class Scanner
         if ($close >= 0 && !$this->hasInnerPlannedCaret($i + 1, $close)) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
         }
-        if ($close < 0) {
+        // The earlier scan could not push a note already at the cap, so it leaves no depth-only entry.
+        if (
+            $close < 0
+            && $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH
+        ) {
             $this->depthTextNotes++;
         }
         $this->ordinaryUntil = $close;
