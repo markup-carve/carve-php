@@ -439,13 +439,13 @@ final class BlockReader
         $at = $first === null ? 0 : (int)array_search($first, $node->children, true);
         $before = array_slice($node->children, 0, $at);
         if ($first === null || $level === null || array_filter($before, static fn (HtmlNode $n): bool => !$n->isBlank()) !== []) {
-            if ($marked) {
-                return $this->ordinaryMarkedSection($node, $top);
-            }
             foreach (['data-carve-explicit-id', 'data-carve-generated-id'] as $name) {
                 if ($node->has($name)) {
                     $this->context->ignoredCarrier($node, $name, 'the section opens with no heading');
                 }
+            }
+            if ($marked) {
+                return $this->ordinaryMarkedSection($node, $top);
             }
             $this->context->report($node, 'import-element-mapped', 'HTML section without a heading read as a div');
 

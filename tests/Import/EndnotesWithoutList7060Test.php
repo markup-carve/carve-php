@@ -40,6 +40,13 @@ final class EndnotesWithoutList7060Test extends TestCase
         self::assertSame([], $withClass->codes());
     }
 
+    public function testHeadingCarrierOnASectionWithoutHeadingIsReported(): void
+    {
+        $result = Carve::importHtml('<section role="doc-endnotes" data-carve-explicit-id=""><p>x</p></section>');
+        self::assertSame("x\n", $result->source);
+        self::assertSame(['import-carrier-ignored'], $result->codes());
+    }
+
     public function testHeadingAndFirstOrderedListKeepTheirReadings(): void
     {
         $heading = Carve::importHtml('<section role="doc-endnotes" id="keep"><h2>Title</h2><p>x</p></section>');
