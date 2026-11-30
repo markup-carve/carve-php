@@ -102,6 +102,19 @@ final class Writer
     private static ?string $parsedSource = null;
 
     /**
+     * The tree of a write with a loss and the print its escaped local write reads back as, which stands in for the
+     * tree's own print in the checks of that write.
+     *
+     * @var array{array<string, mixed>, string}|null
+     */
+    private static ?array $lossTarget = null;
+
+    /**
+     * Whether the first local write of the outer check left an escape to the read-back.
+     */
+    private static ?bool $firstUndecided = null;
+
+    /**
      * The fingerprint each read-back of the outer write gave, by source: the steps after the rounds read some of their
      * forms again. Each entry also holds whether the read came through `ReadbackRound` and whether it has a table cell,
      * the one node the two decodings spell apart. Null outside `writeWithDiagnostics()`.
@@ -321,7 +334,7 @@ final class Writer
                 $written = ReadbackRound::memoized(static fn (): WriteResult => Blocks::withLeadMemo(
                     static fn (): WriteResult => WriteMemo::scoped(
                         static fn (): WriteResult => TreeGroupWriter::scoped(
-                            static fn (): WriteResult => self::writeChecked($tree, $writeLayout, $options),
+                            static fn (): WriteResult => self::writeLossChecked($tree, $writeLayout, $options),
                         ),
                     ),
                 ));
@@ -4241,6 +4254,66 @@ final class Writer
     }
 
     /**
+     * `writeChecked()`, and where its write keeps a loss and its first local write left escapes to the read-back, the
+     * checks again against what the escaped local write reads back as: a loss leaves no read-back equal to the tree, so
+     * without a target the undecided escapes would all stay bare (C2-W-088, C2-W-090).
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private static function writeLossChecked(array $tree, ?array $layout, array $options): WriteResult
+    {
+        $parsed = self::$parsedSource;
+        $outer = self::$firstUndecided;
+        self::$firstUndecided = null;
+        try {
+            $written = self::writeChecked($tree, $layout, $options);
+            $undecided = self::firstUndecided();
+        } finally {
+            self::$firstUndecided = $outer;
+        }
+        if ($written->diagnostics === [] || !$undecided || self::$lossTarget !== null) {
+            return $written;
+        }
+
+        return self::withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
+    }
+
+    private static function firstUndecided(): bool
+    {
+        return self::$firstUndecided === true;
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $lossy
+     * @param string|null $parsed
+     */
+    private static function withLossTarget(array $tree, ?array $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
+    {
+        $escaped = self::localWrite($tree, $layout, $options, true)[0]->source;
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $target = TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($escaped, $parseOptions)));
+        self::$lossTarget = [$tree, $target];
+        self::$parsedSource = $parsed;
+        $outer = self::$firstUndecided;
+        try {
+            $checked = self::writeChecked($tree, $layout, $options);
+        } finally {
+            self::$lossTarget = null;
+            self::$firstUndecided = $outer;
+        }
+        if ($checked->source === $lossy->source || !self::readsBack($checked->source, $target, $options)) {
+            return null;
+        }
+
+        return new WriteResult($checked->source, $lossy->diagnostics);
+    }
+
+    /**
      * The local write, and its group ranges where the check is the outer one and a group carries risk.
      *
      * @param array<string, mixed> $tree
@@ -4263,14 +4336,17 @@ final class Writer
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = Text::$suppliedTree;
         Text::$suppliedTree = $supplied;
+        $records = [];
         try {
             if (self::$inGroups || !$risk) {
-                return [...self::localWrite($tree, $layout, $options, false), null];
+                $local = self::localWrite($tree, $layout, $options, false);
+            } else {
+                [$local, $records] = self::recording(static fn (): array => self::localWrite($tree, $layout, $options, false), false);
             }
-            [$local, $records] = self::recording(static fn (): array => self::localWrite($tree, $layout, $options, false), false);
         } finally {
             Text::$suppliedTree = $outer;
         }
+        self::$firstUndecided ??= $local[2];
 
         return [...$local, $records[0][1] ?? null];
     }
@@ -4297,7 +4373,7 @@ final class Writer
         ?string $parsed,
         bool $risk,
     ): ?WriteResult {
-        if ($result->diagnostics !== []) {
+        if ($result->diagnostics !== [] && (self::$lossTarget === null || self::$lossTarget[0] !== $tree)) {
             return $result;
         }
         $alone = $risk && $groups !== null ? self::checkedAlone($tree, $layout, $options, $result->source, $groups) : null;
@@ -4744,6 +4820,9 @@ final class Writer
      */
     private static function trimmedPrint(array $tree, ?array $layout, array $options): string
     {
+        if (self::$lossTarget !== null && self::$lossTarget[0] === $tree) {
+            return self::$lossTarget[1];
+        }
         $formats = self::tableFormats($layout, $options);
         foreach (self::$trimmedPrints ?? [] as [$known, $knownFormats, $print]) {
             if ($known === $tree && $knownFormats === $formats) {
