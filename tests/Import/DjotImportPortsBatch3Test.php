@@ -18,12 +18,18 @@ final class DjotImportPortsBatch3Test extends TestCase
     {
         return [
             'unindented continuation' => ["{#one\nkey=1}\nalpha\n", "{\\#one\nkey=1}\nalpha\n", "<p>{#one\nkey=1}\nalpha</p>"],
-            'quoted' => ["> {#one\n> key=1}\n> alpha\n", "> {\\#one\n> key=1}\n> alpha\n", "<blockquote><p>{#one\nkey=1}\nalpha</p></blockquote>"],
+            'quoted' => [
+                "> {#one\n> key=1}\n> alpha\n",
+                "> {\\#one\n> key=1}\n> alpha\n",
+                "<blockquote><p>{#one\nkey=1}\nalpha</p></blockquote>",
+            ],
             'indented continuation is a run' => ["{#one\n key=1}\nalpha\n", "{#one key=1}\nalpha\n", '<p id="one" key="1">alpha</p>'],
         ];
     }
 
-    // ARefusedDjotBraceRunEscapesItsOpenerTest::testTheOpenerStaysText
+    /**
+     * 0.1.18 ARefusedDjotBraceRunEscapesItsOpenerTest::testTheOpenerStaysText
+     */
     #[DataProvider('braceRuns')]
     public function testARefusedBraceRunStaysText(string $djot, string $carve, string $html): void
     {
@@ -32,7 +38,9 @@ final class DjotImportPortsBatch3Test extends TestCase
         $this->assertSame($html, Carve::render($source));
     }
 
-    // DjotReferenceLayoutTest::testClassOverridesKeepOtherInheritedAttributesShared
+    /**
+     * 0.1.18 DjotReferenceLayoutTest::testClassOverridesKeepOtherInheritedAttributesShared
+     */
     public function testALinksOwnClassReplacesTheDefinitionClass(): void
     {
         $source = Carve::importDocument("{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n", ['from' => 'djot'])->source;
@@ -44,10 +52,31 @@ final class DjotImportPortsBatch3Test extends TestCase
         );
     }
 
-    // DjotLossReportTest::testReferenceAttributesMergeWithTheLinksOwnKeys
+    /**
+     * 0.1.18 DjotLossReportTest::testReferenceAttributesMergeWithTheLinksOwnKeys
+     */
     public function testReferenceAttributesYieldToTheLinksOwnKeys(): void
     {
         $source = Carve::importDocument("{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n", ['from' => 'djot'])->source;
         $this->assertSame('<p><a href="/url" title="bar" class="new">ref</a></p>', Carve::render($source));
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function imageDepths(): array
+    {
+        return ['at the depth guard' => [101], 'far past it' => [1600]];
+    }
+
+    /**
+     * 0.1.18 DjotNestedImageDepthTest::testNestedImageLabelsKeepTheirTextAtDepth
+     */
+    #[DataProvider('imageDepths')]
+    public function testNestedImageLabelsKeepTheirAltText(int $depth): void
+    {
+        $source = Carve::importDocument(str_repeat('![', $depth) . 'x' . str_repeat('](u)', $depth), ['from' => 'djot'])->source;
+        $this->assertSame("![x](u)\n", $source);
+        $this->assertSame('<img src="u" alt="x">', Carve::render($source));
     }
 }

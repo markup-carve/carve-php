@@ -155,6 +155,11 @@ final class DjotInlineParser extends InlineParser
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
         try {
+            if ($this->imageDepth > 0 && !$this->flattening && $this->inlineDepth >= self::MAX_INLINE_DEPTH) {
+                $this->parseFlattened($parent, $text, $origin);
+
+                return;
+            }
             parent::parseInlines($parent, $text, $origin);
         } finally {
             $this->bracketScanText = $outerText;
@@ -212,6 +217,82 @@ final class DjotInlineParser extends InlineParser
         $token = '(?:[.#][A-Za-z0-9_:-]+|[A-Za-z0-9_:-]+=(?:' . $quoted . '|[A-Za-z0-9_:-]+))';
 
         return preg_match('/^\s*(?:' . $token . '(?:\s+' . $token . ')*)?\s*$/D', $payload) === 1;
+    }
+
+    private int $imageDepth = 0;
+
+    protected function parseImage(string $text, int $pos): ?array
+    {
+        $this->imageDepth++;
+        try {
+            return parent::parseImage($text, $pos);
+        } finally {
+            $this->imageDepth--;
+        }
+    }
+
+    private bool $flattening = false;
+
+    /**
+     * Inside an image label only the alt reads the inlines, so past the library's depth guard, which keeps the rest as
+     * literal source, the label loses its link and image brackets in one pass and its other inlines are read once more.
+     */
+    private function parseFlattened(Node $parent, string $text, int $origin): void
+    {
+        $depth = $this->inlineDepth;
+        $this->flattening = true;
+        $this->inlineDepth = 0;
+        try {
+            parent::parseInlines($parent, self::withoutLabelBrackets($text), $origin);
+        } finally {
+            $this->inlineDepth = $depth;
+            $this->flattening = false;
+        }
+    }
+
+    private static function withoutLabelBrackets(string $text): string
+    {
+        $out = [];
+        $openers = [];
+        $length = strlen($text);
+        $at = 0;
+        while ($at < $length) {
+            $char = $text[$at];
+            if ($char === '\\' && $at + 1 < $length) {
+                $out[] = substr($text, $at, 2);
+                $at += 2;
+            } elseif ($char === '[' || ($char === '!' && ($text[$at + 1] ?? '') === '[')) {
+                $openers[] = count($out);
+                $out[] = $char === '!' ? '![' : '[';
+                $at += strlen($out[array_key_last($out)]);
+            } else {
+                $end = $char === ']' && $openers !== [] ? self::labelCloserEnd($text, $at + 1) : null;
+                if ($end !== null) {
+                    $out[array_pop($openers)] = '';
+                    $at = $end;
+                } else {
+                    $out[] = $char;
+                    $at++;
+                }
+            }
+        }
+
+        return implode('', $out);
+    }
+
+    /**
+     * Where the destination, reference or attributes after a label's `]` end, or null when none follows.
+     */
+    private static function labelCloserEnd(string $text, int $at): ?int
+    {
+        $closers = ['(' => ')', '[' => ']', '{' => '}'];
+        $close = $closers[$text[$at] ?? ''] ?? null;
+        if ($close === null) {
+            return null;
+        }
+        $end = strpos($text, $close, $at + 1);
+
+        return $end === false ? null : $end + 1;
     }
 
     /**
