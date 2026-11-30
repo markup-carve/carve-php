@@ -107,7 +107,8 @@ final class ExtensionExportTest extends TestCase
             ->withExporter('plain', static fn (Node $node, ExportHost $host): string => $url);
         $tree = Carve::parse(':youtube[dQw4w9WgXcQ]', ['extensions' => [$definition]]);
 
-        $this->assertSame($url . "\n", (new MarkdownExporter())->export($tree)->output);
+        // carve#7068 (ruled): the `.` of a bare `www.` not after a letter or digit is escaped (CARVE-P11-060 U2).
+        $this->assertSame(str_replace('www.', 'www\\.', $url) . "\n", (new MarkdownExporter())->export($tree)->output);
         $this->assertSame("[YouTube]($url)\n", (new MarkdownExporter())->export($tree, ['extensions' => [$definition]])->output);
         $this->assertSame($url . "\n", (new PlainTextExporter())->export($tree, ['extensions' => [$definition]])->output);
     }

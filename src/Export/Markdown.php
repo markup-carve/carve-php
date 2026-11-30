@@ -227,6 +227,20 @@ final class Markdown
 
     private ?Profile $profile;
 
+    /**
+     * Whether any text of the document could open a GFM autolink, so a document without one skips the line views.
+     */
+    private bool $autolinkCandidates = false;
+
+    /**
+     * Literal `:`, `.` and `@` that would open a GFM autolink, decided once per outermost inline list.
+     *
+     * @var array<int, array<int, true>>|null
+     */
+    private ?array $autolinks = null;
+
+    private bool $autolinkLine = false;
+
     private function __construct(private Exporter $x)
     {
         $this->profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
@@ -281,17 +295,28 @@ final class Markdown
      * @param string $text
      * @param bool $label
      * @param bool $bareLoneUnderscore
+     * @param array<int, true>|null $autolinks Byte positions of the text that would open a GFM autolink.
+     * @param int $base The offset of `$text` in the text the positions count in.
      *
      * @return string
      */
-    private static function escapeText(string $text, bool $label = false, bool $bareLoneUnderscore = false): string
-    {
+    private static function escapeText(
+        string $text,
+        bool $label = false,
+        bool $bareLoneUnderscore = false,
+        ?array $autolinks = null,
+        int $base = 0,
+    ): string {
         $value = self::clean($text);
 
         return (string)preg_replace_callback(
-            '/[_\\\\`*~\]\[<&]/',
-            static function (array $m) use ($value, $label, $bareLoneUnderscore): string {
+            $autolinks === null ? '/[_\\\\`*~\]\[<&]/' : '/[_\\\\`*~\]\[<&:.@]/',
+            static function (array $m) use ($value, $label, $bareLoneUnderscore, $autolinks, $base): string {
                 [$ch, $at] = $m[0];
+                if ($ch === ':' || $ch === '.' || $ch === '@') {
+                    // Both GFM readers link an address whatever escape its `@` takes, so an empty comment splits it.
+                    return isset($autolinks[$base + $at]) ? ($ch === '@' ? '<!---->@' : '\\' . $ch) : $ch;
+                }
                 if ($ch === '_') {
                     return $bareLoneUnderscore || self::isWord(self::charBefore($value, $at))
                     && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
@@ -329,9 +354,10 @@ final class Markdown
     {
         $value = self::clean(Exporter::str($node->f['value'] ?? ''));
         $label = $this->x->linkDepth > 0;
+        $autolinks = $this->autolinksOf($node);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return self::escapeText($value, $label, $this->bareLoneUnderscore);
+            return self::escapeText($value, $label, $this->bareLoneUnderscore, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -341,7 +367,8 @@ final class Markdown
         while ($from < $length) {
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
-            $out .= strpbrk($part, self::TEXT_SPECIAL) === false ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore);
+            $out .= strpbrk($part, self::TEXT_SPECIAL) === false && $autolinks === null
+                ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -536,6 +563,7 @@ final class Markdown
             if (!$inside) {
                 $this->bareLoneUnderscore = self::loneUnderscore($list);
             }
+            $autolinkRoot = $this->enterAutolinkLine($list);
             $out = '';
             $lastBreak = -1;
             $this->inlineLevel++;
@@ -567,10 +595,79 @@ final class Markdown
             } finally {
                 $this->inlineLevel--;
                 $this->bareLoneUnderscore = $previous;
+                if ($autolinkRoot) {
+                    $this->autolinkLine = false;
+                    $this->autolinks = null;
+                }
             }
 
             return $lastBreak < 0 ? $out : self::terminalBreak($out, $lastBreak);
         });
+    }
+
+    /**
+     * The outermost inline list outside link text decides the autolink escapes for every list it writes.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return bool
+     */
+    private function enterAutolinkLine(array $list): bool
+    {
+        if (!$this->autolinkCandidates || $this->autolinkLine || $this->x->linkDepth > 0) {
+            return false;
+        }
+        $this->autolinkLine = true;
+        $this->autolinks = MarkdownAutolinks::escapes($list, self::inlineLiteral(...), self::flattenedInlines(...));
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, true>|null
+     */
+    private function autolinksOf(Node $node): ?array
+    {
+        return $this->x->linkDepth > 0 ? null : $this->autolinks[spl_object_id($node)] ?? null;
+    }
+
+    /**
+     * The literal text a node writes with nothing of its own around it, before escaping.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function inlineLiteral(Node $node): ?string
+    {
+        $f = $node->f;
+
+        return match ($node->type) {
+            'text', 'literal_inline' => self::clean(Exporter::str($f['value'] ?? '')),
+            'mention' => self::clean(Exporter::mentionText($node)),
+            'tag' => self::clean('#' . Exporter::str($f['name'] ?? '')),
+            'citation_group' => self::clean(Exporter::str($f['raw'] ?? '')),
+            'symbol' => ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':',
+            default => null,
+        };
+    }
+
+    /**
+     * The inlines a span or an inline extension writes with no markup around them.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<\MarkupCarve\Carve\Node>|null
+     */
+    private static function flattenedInlines(Node $node): ?array
+    {
+        return match ($node->type) {
+            'span' => $node->children ?? [],
+            'inline_extension' => Exporter::extensionContent($node, false),
+            default => null,
+        };
     }
 
     /**
@@ -1101,7 +1198,9 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), $this->x->linkDepth > 0, $this->bareLoneUnderscore);
+        $value = Exporter::str($f['value'] ?? '');
+
+        return self::escapeText($value, $this->x->linkDepth > 0, $this->bareLoneUnderscore, $this->autolinksOf($node));
     }
 
     private function inlineEmphasis(Node $node): string
@@ -1137,7 +1236,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''));
+        return self::escapeText(Exporter::str($f['value'] ?? ''), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineInlineFootnote(Node $node): string
@@ -1182,7 +1281,7 @@ final class Markdown
         $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
             ? null : $this->x->socialUrl($mention, $name);
         if ($url === null) {
-            return self::escapeText($label);
+            return self::escapeText($label, autolinks: $this->autolinksOf($node));
         }
 
         return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
@@ -1211,7 +1310,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['raw'] ?? ''));
+        return self::escapeText(Exporter::str($f['raw'] ?? ''), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineSmartPunctuation(Node $node): string
@@ -2222,14 +2321,31 @@ final class Markdown
     {
         Exporter::eachNode($this->x->document, function (Node $node): void {
             $key = $node->f['key'] ?? null;
-            if (!is_string($key)) {
-                return;
-            }
-            if ($node->type === 'footnote') {
+            if (is_string($key) && $node->type === 'footnote') {
                 $this->footnotes[$key] = true;
-            } elseif (($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
+            } elseif (is_string($key) && ($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
                 $this->referenced[$key] = true;
+            } elseif (!$this->autolinkCandidates) {
+                $this->autolinkCandidates = self::mayAutolink($node);
             }
         });
+    }
+
+    /**
+     * Whether a node's text could take part in a bare autolink; an inline extension's fallback is no child of the walk.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private static function mayAutolink(Node $node): bool
+    {
+        if ($node->type === 'inline_extension') {
+            return true;
+        }
+        $value = $node->type === 'text' || $node->type === 'literal_inline'
+            ? Exporter::str($node->f['value'] ?? '') : self::inlineLiteral($node);
+
+        return $value !== null && MarkdownAutolinks::isCandidate($value);
     }
 }
