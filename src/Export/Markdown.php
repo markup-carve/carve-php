@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Resolve\Slug;
+use Normalizer;
 
 /**
  * The Markdown export (carve-js `src/export/markdown.ts`): CommonMark with the GFM tables, task lists, strikethrough
@@ -28,7 +28,6 @@ final class Markdown
      * @var array<string, string>
      */
     private const BLOCK_METHODS = [
-        'section' => 'blockSection',
         'heading' => 'heading',
         'paragraph' => 'blockParagraph',
         'code_block' => 'blockCodeBlock',
@@ -36,17 +35,26 @@ final class Markdown
         'list' => 'blockList',
         'thematic_break' => 'blockThematicBreak',
         'table' => 'blockTable',
-        'admonition' => 'blockAdmonition',
-        'directive' => 'blockAdmonition',
-        'div' => 'div',
         'line_block' => 'lineBlock',
-        'definition_list' => 'definitionList',
         'figure_group' => 'blockFigureGroup',
-        'include' => 'blockInclude',
-        'block_extension' => 'blockBlockExtension',
         'raw_block' => 'rawBlock',
         'abbreviation_def' => 'blockAbbreviationDef',
         'link_reference_definition' => 'linkDefinition',
+    ];
+
+    /**
+     * The containers Markdown has no form for: their title lines and blocks join the blocks around them.
+     *
+     * @var array<string, string>
+     */
+    private const FLATTENED = [
+        'section' => 'flatSection',
+        'admonition' => 'flatTitled',
+        'directive' => 'flatTitled',
+        'div' => 'flatDiv',
+        'definition_list' => 'flatDefinitionList',
+        'include' => 'flatInclude',
+        'block_extension' => 'flatBlockExtension',
     ];
 
     /**
@@ -110,6 +118,20 @@ final class Markdown
     /**
      * @var array
      */
+    /**
+     * @var array<string, true>
+     */
+    /**
+     * The text GFM slugs: `<br>` adds none, a no-break space and an emoji shortcode are dropped, as 0.1 slugged them.
+     *
+     * @var array<string, string>
+     */
+    private const GFM_HEADING_TEXT = [
+        'hard_break' => '',
+        'non_breaking_space' => "\u{00a0}",
+        'symbol' => '',
+    ];
+
     /**
      * @var array<string, true>
      */
@@ -1123,6 +1145,21 @@ final class Markdown
         return preg_match('//u', $decoded) === 1 ? $decoded : $fragment;
     }
 
+    /**
+     * The Markdown title of a link or image: its own, its definition's, or its `title` attribute, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Export\Exporter $x
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function linkTitle(Exporter $x, Node $node): ?string
+    {
+        $attrs = $node->f['attrs'] ?? null;
+
+        return $x->tooltip($node) ?? ($attrs instanceof Attrs ? $attrs->exact('title') : null);
+    }
+
     private function link(Node $node): string
     {
         $key = $node->f['key'] ?? null;
@@ -1134,7 +1171,7 @@ final class Markdown
         }
         $destination = $this->linkDestination(Exporter::str($node->f['href'] ?? ''), $node);
         $text = $this->x->insideLink(fn (): string => $this->inlines($node->children ?? []));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         $titled = $title === null ? '' : ' "' . self::escapeTitle($title) . '"';
 
@@ -1150,7 +1187,7 @@ final class Markdown
         }
         $src = Exporter::stripBidi(self::clean(Exporter::str($node->f['src'] ?? '')));
         $src = self::destinationText($this->x->allowedDestination($src, $node));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         return $title === null ? '![' . $alt . '](' . $src . ')' : '![' . $alt . '](' . $src . ' "' . self::escapeTitle($title) . '")';
     }
@@ -1508,8 +1545,7 @@ final class Markdown
     }
 
     /**
-     * The blocks of a container. Two lists in a row keep apart only where their markers differ, so the second of two
-     * lists with the same bullet or delimiter takes the other one.
+     * The blocks of a container.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      *
@@ -1517,27 +1553,89 @@ final class Markdown
      */
     private function blocks(array $list): string
     {
-        return $this->x->nested(function () use ($list): string {
-            $out = '';
-            $previous = null;
+        $run = new BlockRun();
+        $this->writeBlocks($run, $list);
+
+        return $run->out;
+    }
+
+    /**
+     * Two lists in a row keep apart only where their markers differ, so the second of two lists with the same bullet or
+     * delimiter takes the other one. A flattened container writes its blocks into the same run, so a list after it
+     * compares with the last block it wrote.
+     *
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return void
+     */
+    private function writeBlocks(BlockRun $run, array $list): void
+    {
+        $this->x->nested(function () use ($run, $list): void {
             foreach ($list as $node) {
-                if ($node->type !== 'list') {
-                    $written = $this->block($node);
-                    if ($written !== '') {
-                        $previous = null;
-                    }
-                    $out .= $written;
-
-                    continue;
-                }
-                $mark = self::listMark($node);
-                $used = $previous === $mark ? self::alternateMark($mark) : $mark;
-                $out .= $this->block($node, $used);
-                $previous = $used;
+                $this->writeBlock($run, $node);
             }
-
-            return $out;
         });
+    }
+
+    private function writeBlock(BlockRun $run, Node $node): void
+    {
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null && $this->profileAdmits($node)) {
+            $this->attributesLoss($node);
+            $this->{$flat}($node, $run);
+        } elseif ($node->type === 'list') {
+            $mark = self::listMark($node);
+            $used = $run->previous === $mark ? self::alternateMark($mark) : $mark;
+            $run->out .= $this->block($node, $used);
+            $run->previous = $used;
+        } else {
+            $this->writeText($run, $this->block($node));
+        }
+    }
+
+    private function writeText(BlockRun $run, string $written): void
+    {
+        if ($written === '') {
+            return;
+        }
+        $run->out .= $written;
+        $run->previous = null;
+    }
+
+    /**
+     * Whether the profile lets a container write its blocks, rather than its degraded text.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private function profileAdmits(Node $node): bool
+    {
+        return $this->profile === null || $this->x->allowsExportBlock($node, $this->profile);
+    }
+
+    private function attributesLoss(Node $node): void
+    {
+        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
+            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
+        }
+    }
+
+    /**
+     * A flattened container written on its own, outside a run of its siblings.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $flat
+     *
+     * @return string
+     */
+    private function flattened(Node $node, string $flat): string
+    {
+        $run = new BlockRun();
+        $this->{$flat}($node, $run);
+
+        return $run->out;
     }
 
     /**
@@ -1595,21 +1693,28 @@ final class Markdown
 
             return '';
         }
-        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
-            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
-        }
-
+        $this->attributesLoss($node);
         if ($node->type === 'list' && $mark !== null) {
             return $this->list($node, $mark);
+        }
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null) {
+            return $this->flattened($node, $flat);
         }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
     }
 
-    private function blockSection(Node $node): string
+    private function flatSection(Node $node, BlockRun $run): void
     {
-        return $this->blocks($node->children ?? []);
+        $this->writeBlocks($run, $node->children ?? []);
+    }
+
+    private function flatTitled(Node $node, BlockRun $run): void
+    {
+        $this->writeText($run, $this->titleLines($node));
+        $this->writeBlocks($run, $node->children ?? []);
     }
 
     private function blockParagraph(Node $node): string
@@ -1650,11 +1755,6 @@ final class Markdown
         return $this->table($node, $caption);
     }
 
-    private function blockAdmonition(Node $node): string
-    {
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
-    }
-
     private function blockFigureGroup(Node $node): string
     {
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
@@ -1662,27 +1762,39 @@ final class Markdown
         return $this->figureGroup($node, $caption);
     }
 
-    private function blockInclude(Node $node): string
+    private function flatInclude(Node $node, BlockRun $run): void
     {
-        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        if ($node->children !== null) {
+            $this->writeBlocks($run, $node->children);
 
-        return $node->children === null
-            ? $this->captioned($node, self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n", $caption, "\n")
-            : $this->blocks($node->children);
+            return;
+        }
+        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        $text = self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n";
+        $this->writeText($run, $this->captioned($node, $text, $caption, "\n"));
     }
 
-    private function blockBlockExtension(Node $node): string
+    private function flatBlockExtension(Node $node, BlockRun $run): void
     {
-        return $this->x->extensionOutput($node, function () use ($node): string {
-            $table = ListTableMarkdown::asTable($node);
-            if ($table === null) {
-                return $this->blocks(Exporter::extensionContent($node, true));
-            }
-            $props = $node->f['props'] ?? null;
-            $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        if ($this->x->hasExtensionExporter($node)) {
+            $this->writeText($run, $this->x->extensionOutput($node, fn (): string => $this->flattened($node, 'flatExtensionFallback')));
 
-            return $label . $this->blockTable($table);
-        });
+            return;
+        }
+        $this->flatExtensionFallback($node, $run);
+    }
+
+    private function flatExtensionFallback(Node $node, BlockRun $run): void
+    {
+        $table = ListTableMarkdown::asTable($node);
+        if ($table === null) {
+            $this->writeBlocks($run, Exporter::extensionContent($node, true));
+
+            return;
+        }
+        $props = $node->f['props'] ?? null;
+        $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        $this->writeText($run, $label . $this->blockTable($table));
     }
 
     private function blockAbbreviationDef(Node $node): string
@@ -1693,11 +1805,10 @@ final class Markdown
             . self::escapeHtml(Exporter::str($f['expansion'] ?? '')) . "\n\n";
     }
 
-    private function div(Node $node): string
+    private function flatDiv(Node $node, BlockRun $run): void
     {
         $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
-
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
+        $this->flatTitled($node, $run);
     }
 
     private function lineBlock(Node $node): string
@@ -1717,18 +1828,15 @@ final class Markdown
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
     }
 
-    private function definitionList(Node $node): string
+    private function flatDefinitionList(Node $node, BlockRun $run): void
     {
-        $out = '';
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
-                $out .= self::strongLine($this->inlines($child->children ?? []));
+                $this->writeText($run, self::strongLine($this->inlines($child->children ?? [])));
             } elseif ($child->type === 'definition_description') {
-                $out .= $this->blocks($child->children ?? []);
+                $this->writeBlocks($run, $child->children ?? []);
             }
         }
-
-        return $out;
     }
 
     private function figureGroup(Node $node, ?Node $caption): string
@@ -2046,8 +2154,11 @@ final class Markdown
         $out = '';
         $above = null;
         $aboveWritten = '';
+        $run = new BlockRun();
         foreach ($children as $child) {
-            $written = $this->block($child);
+            $run->out = '';
+            $this->writeBlock($run, $child);
+            $written = $run->out;
             if ($written === '') {
                 continue;
             }
@@ -2133,18 +2244,56 @@ final class Markdown
         $columns = PlainText::nodes($node->f['columns'] ?? []);
         $width = max(count($columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
         $line = static fn (array $cells): string => '| ' . implode(' | ', array_pad($cells, $width, '')) . ' |';
-        $align = [];
-        for ($at = 0; $at < $width; $at++) {
-            $column = $columns[$at] ?? null;
-            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? '';
-            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
-        }
+        $align = self::alignRow($columns, $width, $header === null ? self::bodyAligns($node) : []);
         $out = $line($header ?? []) . "\n| " . implode(' | ', $align) . " |\n";
         foreach ($rows as $row) {
             $out .= $line($row) . "\n";
         }
 
         return $this->captioned($node, $out . "\n", $caption, "\n\n");
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $columns
+     * @param int $width
+     * @param array<int, mixed> $fallback
+     *
+     * @return array<string>
+     */
+    private static function alignRow(array $columns, int $width, array $fallback): array
+    {
+        $align = [];
+        for ($at = 0; $at < $width; $at++) {
+            $column = $columns[$at] ?? null;
+            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? $fallback[$at] ?? '';
+            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
+        }
+
+        return $align;
+    }
+
+    /**
+     * A table without a header row: each column takes the alignment of its first cell that has one, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, mixed>
+     */
+    private static function bodyAligns(Node $node): array
+    {
+        $aligns = [];
+        foreach ($node->children ?? [] as $section) {
+            foreach ($section->type === 'comment' ? [] : $section->children ?? [] as $row) {
+                if ($row->type === 'comment') {
+                    continue;
+                }
+                foreach ($row->children ?? [] as $at => $cell) {
+                    $aligns[$at] ??= $cell->f['align'] ?? null;
+                }
+            }
+        }
+
+        return $aligns;
     }
 
     /**
@@ -2279,7 +2428,9 @@ final class Markdown
      */
     private function gfmSlug(Node $heading): string
     {
-        $slug = mb_strtolower(Slug::of($this->x->plainInlineText($heading->children ?? []), 'keep-case'), 'UTF-8');
+        $text = $this->x->plainInlineText($heading->children ?? [], self::GFM_HEADING_TEXT);
+        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
+        $slug = mb_strtolower($text, 'UTF-8');
 
         return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', $slug));
     }
