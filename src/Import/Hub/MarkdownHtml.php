@@ -15,7 +15,8 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
-use League\CommonMark\Extension\Highlight\HighlightExtension;
+use League\CommonMark\Extension\Highlight\Mark;
+use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListExtension;
 use League\CommonMark\MarkdownConverter;
@@ -57,14 +58,21 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [$destinations, 'restore']);
         }
         if ($highlight) {
-            $environment->addExtension(new HighlightExtension());
+            $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
+            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
+            $environment->addRenderer(Mark::class, new MarkRenderer());
         }
-        $budget = new InlineBudgetParser($environment, $maxNesting, $gfm);
+        $chains = $gfm ? new CappedQuoteChains() : null;
+        if ($chains !== null) {
+            $environment->addEventListener(DocumentParsedEvent::class, [$chains, 'apply']);
+        }
+        $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
-            $environment->addInlineParser(new EscapedEmailParser(), self::PRIORITY);
+            $environment->addInlineParser(new EscapedEmailParser(), self::PRIORITY + 1);
+            $environment->addEventListener(DocumentParsedEvent::class, [EscapedEmailParser::class, 'resolve'], self::PRIORITY + 1);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addExtension(new BudgetTableExtension($budget));

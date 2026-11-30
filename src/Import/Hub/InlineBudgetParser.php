@@ -56,9 +56,14 @@ final class InlineBudgetParser implements BlockStartParserInterface
      * @param \League\CommonMark\Environment\EnvironmentInterface $environment
      * @param int $maxNesting The environment's `max_nesting_level`.
      * @param bool $gfm Apply the GFM quote depth behavior.
+     * @param \MarkupCarve\Carve\Import\Hub\CappedQuoteChains|null $chains
      */
-    public function __construct(private EnvironmentInterface $environment, private int $maxNesting, private bool $gfm = false)
-    {
+    public function __construct(
+        private EnvironmentInterface $environment,
+        private int $maxNesting,
+        private bool $gfm = false,
+        private ?CappedQuoteChains $chains = null,
+    ) {
     }
 
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
@@ -145,6 +150,7 @@ final class InlineBudgetParser implements BlockStartParserInterface
         if ($this->deepQuoteCandidates > self::MAX_CANDIDATES) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
+        $this->chains?->record($cursor->getRemainder());
 
         return $parserState->getActiveBlockParser() instanceof ParagraphParser
             ? BlockStart::abort()

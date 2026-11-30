@@ -932,8 +932,8 @@ final class Carve
         }
         unset($options['math']);
         $highlight = $options['highlight'] ?? false;
-        if (array_key_exists('highlight', $options) && $from !== 'gfm') {
-            throw new OptionError('option highlight: GFM only');
+        if (array_key_exists('highlight', $options) && $from === 'djot') {
+            throw new OptionError('option highlight: Markdown or GFM only');
         }
         if (!is_bool($highlight)) {
             throw new OptionError('option highlight: not a boolean');

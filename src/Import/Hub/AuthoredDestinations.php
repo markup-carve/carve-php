@@ -78,7 +78,8 @@ final class AuthoredDestinations
             ? $this->fromReference($reference, $url)
             : $this->fromInline($url);
         if ($authored !== null) {
-            $node->setUrl($authored);
+            // A raw space or tab would end the native destination.
+            $node->setUrl(str_replace([' ', "\t"], ['%20', '%09'], $authored));
         }
     }
 

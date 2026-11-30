@@ -25,6 +25,26 @@ final class Port01GfmBatch5Test extends TestCase
         Carve::importDocument('==hot==', ['from' => 'djot', 'highlight' => true]);
     }
 
+    public function testHighlightPairsStayInsideOnePlainTextRun(): void
+    {
+        // 0.1.17 JS: markdown-migrate.test.ts reads pairs per text token; carve-js import/src/hub.ts dialectHtml.
+        $cases = [
+            'a ==a b==y' => "a =a b=y\n",
+            '===x== a' => "={=x=} a\n",
+            '==a\\*b== x' => "==a*b== x\n",
+            '==a&amp;b== x' => "==a&b== x\n",
+            '\\==x== a' => "==x== a\n",
+            '`==c==` ==d==' => "`==c==` {=d=}\n",
+            '[==x==](/u)' => "[{=x=}](/u)\n",
+            '![==x==](i)' => "![x](i)\n",
+            '==*x*== e' => "==/x/== e\n",
+        ];
+        foreach ($cases as $input => $expected) {
+            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm', 'highlight' => true])->source, $input);
+        }
+        self::assertSame("a {=hot=} word\n", Carve::importDocument('a ==hot== word', ['from' => 'markdown', 'highlight' => true])->source);
+    }
+
     public function testEscapedPunctuationEmailKeepsLink(): void
     {
         // 0.1.17 JS: markdown-autolink-escapes.test.ts; carve#7113.
@@ -34,6 +54,29 @@ final class Port01GfmBatch5Test extends TestCase
             '<p>&lt;<a href="mailto:foo+@bar.example.com">foo+@bar.example.com</a>&gt;</p>',
             Carve::render($result->source),
         );
+    }
+
+    public function testEscapedPlusEmailLiteralReadsAsMicromarkReadsIt(): void
+    {
+        // 0.1.17 JS: markdown-autolink-escapes.test.ts; carve-js import/src/gfm-email-escapes.ts.
+        $cases = [
+            'x\\+y\\+z@bar.example.com' => "[x+y+z@bar.example.com](mailto:x+y+z@bar.example.com)\n",
+            'a_a\\+@a_b.cd' => "[a_a+\\@a_b.cd](mailto:a_a+@a_b.cd)\n",
+            '[x a\\+@b.cd](/u)' => "[x a+\\@b.cd](/u)\n",
+            '/a\\+b@c.de' => "/a+b@c.de\n",
+            '<a\\#@b.cd>' => "<a#\\@b.cd>\n",
+            'a\\.b\\+c@x.com' => "a.b+c@x.com\n",
+        ];
+        foreach ($cases as $input => $expected) {
+            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source, $input);
+        }
+    }
+
+    public function testQuoteMarksPastTheCapAreSpaced(): void
+    {
+        // 0.1.17 JS: markdown-import-quote-depth.test.ts; carve-js import/src/gfm-quote-cap.ts.
+        $source = Carve::importDocument(str_repeat('>', 203) . " x\n" . str_repeat('>', 203) . ' y', ['from' => 'gfm'])->source;
+        self::assertStringContainsString('<p>&gt; &gt; &gt; x' . "\n" . '&gt; &gt; &gt; y</p>', Carve::render($source));
     }
 
     public function testQuoteBeyondCarveDepthIsText(): void
@@ -64,6 +107,8 @@ final class Port01GfmBatch5Test extends TestCase
             "`\n[fake](/ü)\n` [real](/%C3%BC)" => "`[fake](/ü)` [real](/%C3%BC)\n",
             "[x][u]\n\n\\[u]: /ü\n\n[u]: /%C3%BC" => "[x](/%C3%BC)\n\n\\[u]: /ü\n",
             "[x][a\\]b]\n\n[a\\]b]: /ü" => "[x](/ü)\n",
+            '[x](</a b>)' => "[x](/a%20b)\n",
+            "[x](<a\tb>)" => "[x](a%09b)\n",
         ];
         foreach ($cases as $input => $expected) {
             self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
