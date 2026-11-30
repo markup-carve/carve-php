@@ -455,7 +455,7 @@ final class ReadbackRound
 
     /**
      * @param array<mixed> $node
-     * @param array{text: array<int, int>, paths: array<int, string>} $text
+     * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
      * @param array<string, mixed> $expected
@@ -472,7 +472,7 @@ final class ReadbackRound
         if (in_array($type, ['text', 'paragraph', 'cell_paragraph', 'line'], true)) {
             return false;
         }
-        $shift = self::openerShift($node, $type);
+        $shift = self::openerShift($node, $type) + self::orderedShift($type, $text['source'], $start);
         $owner = RepairTrace::owner($text, $start + $shift);
         if ($owner === null && $shift > 0) {
             $owner = RepairTrace::owner($text, $start);
@@ -541,6 +541,25 @@ final class ReadbackRound
         $value = is_array($text) && ($text['type'] ?? '') === 'text' && is_string($text['value'] ?? null) ? $text['value'] : '';
 
         return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
+    }
+
+    /**
+     * C2-W-088, C2-W-090: an ordered marker reports its delimiter, the line kind it is escaped at.
+     *
+     * @param string $type
+     * @param string $source
+     * @param int $start
+     *
+     * @return int
+     */
+    private static function orderedShift(string $type, string $source, int $start): int
+    {
+        if ($type !== 'list_item') {
+            return 0;
+        }
+        $digits = strspn($source, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $start);
+
+        return $digits > 0 && in_array($source[$start + $digits] ?? '', ['.', ')'], true) ? $digits : 0;
     }
 
     /**
