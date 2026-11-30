@@ -248,8 +248,15 @@ final class TableInclude
         $table->f['columns'] = array_map(static fn (int $i): Node => $columns[$i], $indexes);
         foreach (self::rows($table) as $row) {
             $cells = $row->children ?? [];
-            // A short record stays short: a column it lacks adds no cell, as a delimited table pads no row.
-            $row->children = array_values(array_filter(array_map(static fn (int $i): ?Node => $cells[$i] ?? null, $indexes)));
+            // A short record stays short: the columns it lacks behind its last selected cell add no cell, as a
+            // delimited table pads no row; one it lacks before that cell keeps its place with an empty cell.
+            $kept = [];
+            $filled = 0;
+            foreach ($indexes as $i) {
+                $kept[] = $cells[$i] ?? new Node('table_cell', []);
+                $filled = isset($cells[$i]) ? count($kept) : $filled;
+            }
+            $row->children = array_slice($kept, 0, $filled);
         }
 
         return null;

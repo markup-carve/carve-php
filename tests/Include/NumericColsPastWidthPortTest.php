@@ -35,4 +35,12 @@ final class NumericColsPastWidthPortTest extends TestCase
             $result->html,
         );
     }
+
+    public function testNamedColumnKeepsItsPlaceInAShortRecord(): void
+    {
+        $resolver = static fn (): array => ['text' => "A,B,C\na,b\n", 'id' => 'data.csv'];
+        $result = Carve::renderWithDiagnostics("{table}\n{{ data.csv @code:csv @cols:\"C,A\" }}\n", ['includes' => $resolver]);
+
+        $this->assertStringContainsString('<tr><td></td><td>a</td></tr>', $result->html);
+    }
 }
