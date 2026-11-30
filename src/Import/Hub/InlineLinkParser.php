@@ -64,7 +64,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         $cursor = $context->getCursor();
         $start = $cursor->getBytePosition();
         $block = $context->getContainer();
-        if ($this->recovery !== null && $this->recovery->parse($context)) {
+        if ($this->recovery !== null && $cursor->peek() === '(' && $this->recovery->parse($context)) {
             $link = $block->lastChild();
             if ($this->records && $link instanceof AbstractWebResource) {
                 $this->destinations[$link] = null;
