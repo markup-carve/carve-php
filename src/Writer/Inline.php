@@ -731,7 +731,7 @@ final class Inline
             // C2-W-125 case six: a reported braced opener in a paired node can take a trial beside it in the same
             // round. Force that trial at the closer mark which starts the following text, without giving it a kind.
             if (isset(self::PAIRED[$type])) {
-                $this->markFollowingPairedEscape($type, $following, $part, $path, $at, $c, $traced);
+                $this->markFollowingPairedEscape($node, $following, $part, $path, $at, $c, $traced);
             }
             $parts[0][] = strlen($out);
             $parts[1][] = $first;
@@ -786,7 +786,7 @@ final class Inline
     }
 
     /**
-     * @param string $type
+     * @param array<mixed> $node
      * @param mixed $following
      * @param string $part
      * @param string $path
@@ -795,7 +795,7 @@ final class Inline
      * @param bool $traced
      */
     private function markFollowingPairedEscape(
-        string $type,
+        array $node,
         mixed $following,
         string $part,
         string $path,
@@ -803,13 +803,48 @@ final class Inline
         Context $c,
         bool $traced,
     ): void {
-        $closer = self::PAIRED[$type];
+        $closer = self::PAIRED[self::str($node, 'type')];
         if (
             !$traced && is_array($following) && ($following['type'] ?? '') === 'text'
             && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
+            && self::holdsBracedOpener($node, $closer)
+            && self::keepsTextBehind(self::str($following, 'value'), $closer, $c)
         ) {
             $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
         }
+    }
+
+    /**
+     * In the bare spelling the node's own opener is left open and takes the first `$mark}` behind it. carve-js tries the
+     * escape only where the text keeps characters past that closer; with no closer in the text, not before a run of the
+     * mark inside a node of that mark.
+     */
+    private static function keepsTextBehind(string $value, string $mark, Context $c): bool
+    {
+        $at = strpos($value, $mark . '}');
+        if ($at === false) {
+            return ($value[1] ?? '') !== $mark || !str_contains($c->marks, $mark);
+        }
+
+        return $at + 2 < strlen($value);
+    }
+
+    /**
+     * Whether the content of `$node` spells a braced opener of its own mark. An escaped `{` before the closer of the
+     * node, as in `{/a{\{/}`, is none, and carve-js places no trial behind it.
+     *
+     * @param array<mixed> $node
+     * @param string $mark
+     */
+    private static function holdsBracedOpener(array $node, string $mark): bool
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && str_contains(self::openText($child, $mark), '{' . $mark)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

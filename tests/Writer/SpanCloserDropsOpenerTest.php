@@ -44,6 +44,12 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'empty braced superscript in the text' => ['\\{^^},}^},', '{^^},}^},'],
             'empty braced subscript in quoted text' => ['> ,{,,},,}a,,^},,}', '> ,{,,},,}a,,^},,}'],
             'empty braced strong in the text of an emphasis' => ['x {/{**}*}}', 'x {/{**}*}}'],
+            // carve-php#6305: no trial behind an escaped brace before the node's own closer, as carve-js writes it.
+            'slash closer text behind an emphasis ending in braces' => ['{/a{\\{/}/}', '{/a{\\{/}/}'],
+            'star closer text behind a strong ending in braces' => ['{*a{\\{*}*} b', '{*a{\\{*}*} b'],
+            'closer text with nothing past it behind a braced strong' => ['{*\\{*b*}**}', '{*\\{*b*}**}'],
+            'mark and letter behind a braced strong' => ['{*\\{*b*}*a}', '{*\\{*b*}\\*a}'],
+            'double brace behind an emphasis in a strong' => ['{*/a/\\{\\{*}', '*/a/{\\{*'],
         ];
     }
 
