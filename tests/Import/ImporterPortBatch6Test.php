@@ -14,6 +14,46 @@ use PHPUnit\Framework\TestCase;
 final class ImporterPortBatch6Test extends TestCase
 {
     /**
+     * 0.1.18 tests/TestCase/Converter/DjotBlankAfterASubListKeepsTheItemTightTest.php::testStaysWhereDjotLoosensTheList.
+     */
+    public function testClosedDivAfterASublistLoosensTheList(): void
+    {
+        $source = Carve::importDocument("- one\n\n  - two\n\n  ::: d\n  x\n  :::\n- next\n", ['from' => 'djot'])->source;
+
+        $this->assertSame("- one\n\n  - two\n\n  ::: d\n  x\n  :::\n\n- next\n", $source);
+        $this->assertSame(
+            "<ul>\n  <li><p>one</p>\n    <ul>\n      <li>two</li>\n    </ul>\n"
+            . "    <div class=\"d\">\n      <p>x</p>\n    </div>\n  </li>\n  <li><p>next</p></li>\n</ul>",
+            Carve::toHtml($source),
+        );
+    }
+
+    /**
+     * djot.js reads the closing fence of an item's own div as a blank line.
+     */
+    #[DataProvider('divFenceProvider')]
+    public function testDivClosingFenceInAList(string $input, bool $loose): void
+    {
+        $html = Carve::toHtml(Carve::importDocument($input, ['from' => 'djot'])->source);
+
+        $this->assertSame($loose, str_contains($html, '<p>c</p>'), $html);
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function divFenceProvider(): array
+    {
+        return [
+            'closed div, next item' => ["- ::: d\n  x\n  :::\n- c\n", true],
+            'unclosed div' => ["- ::: d\n  x\n- c\n", false],
+            'sublist after the fence' => ["- ::: d\n  x\n  :::\n  - s\n- c\n", false],
+            'div in a quote' => ["- a\n\n  > ::: d\n  > x\n  > :::\n- c\n", true],
+            'ordered list' => ["1. ::: d\n   x\n   :::\n2. c\n", true],
+        ];
+    }
+
+    /**
      * 0.1.18 tests/TestCase/Converter/DjotPhpExtensionImportTest.php::testStrictDjotKeepsExtensionOpenersLiteral.
      */
     public function testStrictDjotKeepsALabeledFenceInline(): void

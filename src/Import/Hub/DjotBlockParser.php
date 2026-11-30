@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
+use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
+use Djot\Node\Block\ListBlock;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -68,6 +71,7 @@ final class DjotBlockParser extends BlockParser
         if ($this->spaceMarker !== null) {
             DjotCommentSpaces::mark($document, $this->spaceMarker);
         }
+        $this->loosenListsAfterClosedDivs($document);
 
         return $document;
     }
@@ -77,6 +81,33 @@ final class DjotBlockParser extends BlockParser
         $this->spaceMarker = $marker;
 
         return $this;
+    }
+
+    /**
+     * djot.js reads the closing fence of a div that is an item's own block as a blank line, so the list is loose when
+     * a block other than a sublist follows it, in the same item or the next. The library ignores the fence.
+     */
+    private function loosenListsAfterClosedDivs(Node $node): void
+    {
+        foreach ($node->getChildren() as $child) {
+            if ($child instanceof BlockNode) {
+                $this->loosenListsAfterClosedDivs($child);
+            }
+        }
+        if (!$node instanceof ListBlock || !$node->isTight()) {
+            return;
+        }
+        $afterFence = false;
+        foreach ($node->getChildren() as $item) {
+            foreach ($item->getChildren() as $block) {
+                if ($afterFence && !$block instanceof ListBlock) {
+                    $node->setTight(false);
+
+                    return;
+                }
+                $afterFence = $block instanceof Div && $block->getSource() !== null;
+            }
+        }
     }
 
     public function deferReference(Link $node, string $label, int $line, int $column): void
