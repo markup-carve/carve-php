@@ -201,8 +201,9 @@ final class Carve
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
-        return PlainText::withQuotes(
-            $opts->textQuotes(),
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
             static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
         );
     }
@@ -623,7 +624,11 @@ final class Carve
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
-        return PlainText::withQuotes($opts->textQuotes(), static fn (): string => self::sourceHtml($source, $options, $opts));
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): string => self::sourceHtml($source, $options, $opts),
+        );
     }
 
     /**
@@ -854,7 +859,11 @@ final class Carve
         }
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
-        return PlainText::withQuotes($opts->textQuotes(), static fn (): string => self::treeHtml($input, $options, $opts));
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): string => self::treeHtml($input, $options, $opts),
+        );
     }
 
     /**

@@ -32,6 +32,8 @@ final class ExtensionDefinition
      *   transform the extension registers; `render()` runs it, in registration order, on the render view.
      * @param array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string> $exporters
      *   Target-specific output of this registered extension. Other targets write its core fallback.
+     * @param string|null $apostrophe Provisional: the glyph of the apostrophe (C2-I-105) while `quotes` is set; `’` when
+     *   it is not given (C2-X-075).
      */
     public function __construct(
         public readonly string $name,
@@ -46,6 +48,7 @@ final class ExtensionDefinition
         public readonly ?array $quotes = null,
         public readonly ?Closure $documentTransform = null,
         public readonly array $exporters = [],
+        public readonly ?string $apostrophe = null,
     ) {
     }
 
@@ -71,6 +74,7 @@ final class ExtensionDefinition
             $this->quotes,
             $this->documentTransform,
             $this->exporters,
+            $this->apostrophe,
         );
     }
 
@@ -90,6 +94,7 @@ final class ExtensionDefinition
             quotes: $this->quotes,
             documentTransform: $this->documentTransform,
             exporters: $this->exporters,
+            apostrophe: $this->apostrophe,
         );
     }
 
@@ -113,6 +118,7 @@ final class ExtensionDefinition
             $this->quotes,
             $this->documentTransform,
             $this->exporters,
+            $this->apostrophe,
         );
     }
 
@@ -145,6 +151,7 @@ final class ExtensionDefinition
             $this->quotes,
             $this->documentTransform,
             $exporters,
+            $this->apostrophe,
         );
     }
 }

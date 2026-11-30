@@ -687,7 +687,7 @@ final class Compare
             } elseif ($node->type === 'text') {
                 self::pairBrackets($node, $bare, $open, $closers);
             } else {
-                $children = $node->children();
+                $children = $node->writtenInlines();
                 for ($at = count($children) - 1; $at >= 0; $at--) {
                     $pending[] = $children[$at];
                 }
@@ -733,13 +733,15 @@ final class Compare
     }
 
     /**
+     * The text nodes below `node`; with `$written`, ruby pair text too, which only brackets reach (C2-A-175).
+     *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    public static function textsBelow(Node $node): array
+    public static function textsBelow(Node $node, bool $written = false): array
     {
         $texts = [];
-        foreach ($node->children() as $child) {
-            array_push($texts, ...($child->type === 'text' ? [$child] : self::textsBelow($child)));
+        foreach ($written ? $node->writtenInlines() : $node->children() as $child) {
+            array_push($texts, ...($child->type === 'text' ? [$child] : self::textsBelow($child, $written)));
         }
 
         return $texts;
@@ -1376,7 +1378,9 @@ final class Compare
         for ($at = $start; $at < $nodesCount; $at++) {
             $node = $nodes[$at];
             if ($node->type !== 'text') {
-                if ($node->hasChildren() && self::escapeMark($c, $node->children(), 0, 0, $mark)) {
+                // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
+                $content = $mark === '[' || $mark === ']' ? $node->writtenInlines() : $node->children();
+                if (self::escapeMark($c, $content, 0, 0, $mark)) {
                     return true;
                 }
 

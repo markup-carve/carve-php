@@ -1636,7 +1636,7 @@ final class HtmlRenderer
         $label = [];
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
-                $label[] = PlainText::of($child->children ?? []);
+                $label[] = PlainText::written($child->children ?? []);
             }
         }
         $text = implode(' ', $label);

@@ -38,7 +38,7 @@ final class LinkFallback
     {
         if (($node['type'] ?? null) === 'link') {
             $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
-            self::scan(self::children($node), $path, $scan);
+            self::scan(self::written($node, $path), $scan);
             foreach ([...$scan['lone'], ...$scan['open']] as $place) {
                 if (is_array($place)) {
                     $out[$place[0]][$place[1]] = true;
@@ -46,20 +46,19 @@ final class LinkFallback
                 }
             }
         }
-        foreach (self::children($node) as $index => $child) {
-            self::walk($child, $path . '/children/' . $index, $out, $links);
+        foreach (self::written($node, $path) as $at => $child) {
+            self::walk($child, (string)$at, $out, $links);
         }
     }
 
     /**
-     * @param array<int|string, array<mixed>> $nodes
-     * @param string $path The path of the parent of `$nodes`.
+     * @param array<string, array<mixed>> $nodes The nodes by path.
      * @param array{open: array<int, array{string, int}|int>, size: int, lone: array<int, array{string, int}>, loneCount: int} $scan
      */
-    private static function scan(array $nodes, string $path, array &$scan): void
+    private static function scan(array $nodes, array &$scan): void
     {
-        foreach ($nodes as $index => $node) {
-            $at = $path . '/children/' . $index;
+        foreach ($nodes as $at => $node) {
+            $at = (string)$at;
             $type = $node['type'] ?? null;
             if ($type === 'text') {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
@@ -77,7 +76,7 @@ final class LinkFallback
                 }
             } elseif ($type === 'link') {
                 $inner = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
-                self::scan(self::children($node), $at, $inner);
+                self::scan(self::written($node, $at), $inner);
                 $scan['loneCount'] += max(0, $inner['loneCount'] - $scan['size']);
                 self::pop($scan, $inner['loneCount']);
                 if ($inner['size'] > 0) {
@@ -90,7 +89,7 @@ final class LinkFallback
                     $scan['size'] += $inner['size'];
                 }
             } elseif ($type !== 'citation_group') {
-                self::scan(self::children($node), $at, $scan);
+                self::scan(self::written($node, $at), $scan);
             }
         }
     }
@@ -117,14 +116,45 @@ final class LinkFallback
     }
 
     /**
-     * @param array<mixed> $node
+     * The inline content of `$node` at `$path` in written order, by path; a ruby gives each base, then its annotation
+     * (C2-A-175, carve-js `writtenInlines`).
      *
-     * @return array<int|string, array<mixed>>
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return array<string, array<mixed>>
      */
-    private static function children(array $node): array
+    private static function written(array $node, string $path): array
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if (($node['type'] ?? null) !== 'ruby') {
+            return self::listed($node['children'] ?? null, $path . '/children/');
+        }
+        $nodes = [];
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+            if (is_array($pair)) {
+                $nodes += self::listed($pair['base'] ?? null, "{$path}/pairs/{$k}/base/");
+                $nodes += self::listed($pair['annotation'] ?? null, "{$path}/pairs/{$k}/annotation/");
+            }
+        }
 
-        return array_filter($children, 'is_array');
+        return $nodes;
+    }
+
+    /**
+     * @param mixed $list
+     * @param string $prefix
+     *
+     * @return array<string, array<mixed>>
+     */
+    private static function listed(mixed $list, string $prefix): array
+    {
+        $nodes = [];
+        foreach (is_array($list) ? $list : [] as $index => $child) {
+            if (is_array($child)) {
+                $nodes[$prefix . $index] = $child;
+            }
+        }
+
+        return $nodes;
     }
 }

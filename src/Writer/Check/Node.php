@@ -233,6 +233,25 @@ final class Node
     }
 
     /**
+     * C2-A-175: the inline content in written order; a ruby gives each base, then its annotation (carve-js
+     * `writtenInlines`).
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function writtenInlines(): array
+    {
+        if ($this->type !== 'ruby') {
+            return $this->children();
+        }
+        $nodes = [];
+        foreach ($this->slot('pairs') ?? [] as $pair) {
+            array_push($nodes, ...($pair->slot('base') ?? []), ...($pair->slot('annotation') ?? []));
+        }
+
+        return $nodes;
+    }
+
+    /**
      * Whether the node has a `children` field (carve-js `'children' in node`).
      */
     public function hasChildren(): bool

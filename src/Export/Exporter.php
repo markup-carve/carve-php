@@ -97,7 +97,7 @@ final class Exporter
     /**
      * The quote glyphs smart typography writes (C2-X-075), or null for those of C2-H-078.
      *
-     * @var array{0: string, 1: string, 2: string, 3: string}|null
+     * @var array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
     public ?array $quotes;
 
@@ -192,7 +192,11 @@ final class Exporter
             null,
             Carve::class,
         );
-        [$document, , $facts] = PlainText::withQuotes($opts->textQuotes(), static fn (): array => $resolve($tree, $opts));
+        [$document, , $facts] = PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): array => $resolve($tree, $opts),
+        );
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
         $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
@@ -246,7 +250,7 @@ final class Exporter
      */
     public function write(Closure $write): string
     {
-        return PlainText::withQuotes($this->quotes, $write);
+        return PlainText::withTextTypography($this->smartTypography, $this->quotes, $write);
     }
 
     /**
