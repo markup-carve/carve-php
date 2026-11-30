@@ -127,7 +127,7 @@ final class HtmlImporter
         $context = new ImportContext($opts->rawHtml, $opts->labels);
         $context->listTable = $opts->listTable;
         $context->nodeBudget = $nodeBudget;
-        self::fragmentWrapperAttributes($parsed, $context);
+        self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
         self::rootLanguage($root, $context);
         foreach ($root->children as $child) {
