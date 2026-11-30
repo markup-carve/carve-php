@@ -63,6 +63,11 @@ final class TableWriter
     private bool $tickedRow = false;
 
     /**
+     * Whether the row being written escapes the backticks of its quoted titles.
+     */
+    private bool $tickedTitles = false;
+
+    /**
      * @var int
      */
     private const PERCENT_CACHE = 256;
@@ -1083,6 +1088,13 @@ final class TableWriter
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start, [$cells, $first, $continued]);
         }
         $this->tickedCells = [];
+        if (self::titleTicks($row) && self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
+            $this->tickedTitles = true;
+            $this->w->wrapPoints = $points;
+            $this->w->wrapStarts = $starts;
+            [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start);
+            $this->tickedTitles = false;
+        }
         if ($first === []) {
             // C2-W-057: a row with no cell has no spelling, `||` is a row of one empty cell.
             $this->w->lose($path, 'table_row', null);
@@ -1204,6 +1216,42 @@ final class TableWriter
         }
 
         return $found;
+    }
+
+    /**
+     * C2-B-169: a backtick of a quoted title can pair with one in a later cell, so a written line splits otherwise.
+     *
+     * @param array<array<string>> $lines
+     */
+    private static function splitsOtherwise(array $lines): bool
+    {
+        foreach ($lines as $segments) {
+            $line = '|' . implode('|', $segments) . '|';
+            if (str_contains($line, '`') && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a link or image of the row has a title with a backtick.
+     *
+     * @param array<mixed> $node
+     */
+    private static function titleTicks(array $node): bool
+    {
+        if (is_string($node['tooltip'] ?? null) && str_contains($node['tooltip'], '`')) {
+            return true;
+        }
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && self::titleTicks($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1666,6 +1714,7 @@ final class TableWriter
             $c = new Context();
             $c->writerState = $this->w;
             $c->inCell = true;
+            $c->tickedTitles = $this->tickedTitles;
             $c->cellKind = $kind;
             $c->blockLines = false;
             $c->counts = Inline::counts($inlines);

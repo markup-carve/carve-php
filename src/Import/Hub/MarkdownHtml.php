@@ -64,7 +64,7 @@ final class MarkdownHtml
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
         $authored = $gfm && AuthoredDestinations::mayEncode($input);
-        $links = new InlineLinkParser($authored);
+        $links = new InlineLinkParser($authored, $gfm ? $input : null);
         $environment->addInlineParser($links, self::PRIORITY);
         if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
@@ -89,10 +89,13 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'resolve'], self::PRIORITY + 1);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
+            $environment->addInlineParser(new StrikeFlankDelimiterParser(), self::PRIORITY);
             $environment->addExtension(new BudgetTableExtension($budget));
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension());
+            // After the orphan pass, which would drop a definition only alt text calls, and before the numbering.
+            $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
             if (str_contains($input, '*[')) {
@@ -346,6 +349,10 @@ final class MarkdownHtml
         if (str_starts_with($input, "\u{FEFF}")) {
             $input = substr($input, 3);
         }
+        $typed = self::typedFrontmatter($input, $sink);
+        if ($typed !== null) {
+            return substr($input, $typed);
+        }
         if (preg_match('/\A(---|\+\+\+)[ \t]*(?:\r\n|\r|\n)/', $input, $open) !== 1) {
             return $source;
         }
@@ -364,6 +371,23 @@ final class MarkdownHtml
         $sink->frontmatter = $lines === [] ? '' : implode("\n", $lines) . "\n";
 
         return substr($input, $at + strlen($close[0][0]));
+    }
+
+    /**
+     * C2-B-164's typed opener, one ASCII word glued or after one space, closed by a bare `---`; 0.1 imported it so.
+     */
+    private static function typedFrontmatter(string $input, Sink $sink): ?int
+    {
+        $typed = '/\A--- ?([A-Za-z0-9]+)[ \t]*(?:\r\n|\r|\n)((?:[^\r\n]*(?:\r\n|\r|\n))*?)---[ \t]*(?:\r\n|\r|\n|\z)/';
+        if (preg_match($typed, $input, $match) !== 1) {
+            return null;
+        }
+        $lines = preg_split('/\r\n|\r|\n/', $match[2]) ?: [];
+        array_pop($lines);
+        $sink->frontmatterFormat = $match[1];
+        $sink->frontmatter = $lines === [] ? '' : implode("\n", $lines) . "\n";
+
+        return strlen($match[0]);
     }
 
     /**

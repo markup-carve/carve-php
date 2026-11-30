@@ -227,7 +227,11 @@ final class AuthoredDestinations
 
     public static function readAngle(string $source, int $at): ?string
     {
-        $end = $at + 1 + strcspn($source, "<>\n", $at + 1);
+        $end = $at + 1;
+        $length = strlen($source);
+        while (($end += strcspn($source, "<>\n\\", $end)) < $length && $source[$end] === '\\') {
+            $end += ctype_punct($source[$end + 1] ?? '') ? 2 : 1;
+        }
         if (($source[$end] ?? '') !== '>') {
             return null;
         }
@@ -252,7 +256,8 @@ final class AuthoredDestinations
         $parens = 0;
         while ($at < $length) {
             $char = $source[$at];
-            if ($char === '\\' && isset($source[$at + 1])) {
+            // C2-I-010 reads only an escaped ASCII punctuation character as one.
+            if ($char === '\\' && ctype_punct($source[$at + 1] ?? '')) {
                 $at += 2;
 
                 continue;

@@ -22,7 +22,8 @@ use WeakMap;
 /**
  * The library's link parser, with an inline link's destination and title read again from its source: escapes and
  * references in one pass (carve#7028), and an explicit empty title kept (carve#7071). With `$records`, it keeps the
- * authored destination of each inline link or image for `AuthoredDestinations`.
+ * authored destination of each inline link or image for `AuthoredDestinations`. With the GFM source, it first tries the
+ * 0.1 recovery of a destination CommonMark refuses (carve#7054).
  */
 final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareInterface
 {
@@ -33,7 +34,13 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
 
     private CloseBracketParser $inner;
 
-    public function __construct(private bool $records = false)
+    private ?LinkRecovery $recovery = null;
+
+    /**
+     * @param bool $records Whether to keep the authored destination of each link.
+     * @param string|null $recoverIn The GFM source, whose refused destinations are recovered.
+     */
+    public function __construct(private bool $records = false, private ?string $recoverIn = null)
     {
         $this->inner = new CloseBracketParser();
         $this->destinations = new WeakMap();
@@ -42,6 +49,9 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
     public function setEnvironment(EnvironmentInterface $environment): void
     {
         $this->inner->setEnvironment($environment);
+        if ($this->recoverIn !== null) {
+            $this->recovery = new LinkRecovery($environment, new AngleContinuation($this->recoverIn));
+        }
     }
 
     public function getMatchDefinition(): InlineParserMatch
@@ -54,6 +64,14 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         $cursor = $context->getCursor();
         $start = $cursor->getBytePosition();
         $block = $context->getContainer();
+        if ($this->recovery !== null && $this->recovery->parse($context)) {
+            $link = $block->lastChild();
+            if ($this->records && $link instanceof AbstractWebResource) {
+                $this->destinations[$link] = null;
+            }
+
+            return true;
+        }
         if (!$this->inner->parse($context)) {
             // As the engine adds an unparsed character; the library parser after this one must not read the bracket again.
             $last = $block->lastChild();
