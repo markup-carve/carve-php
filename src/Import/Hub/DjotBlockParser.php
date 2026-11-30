@@ -40,6 +40,8 @@ final class DjotBlockParser extends BlockParser
      */
     public array $attributedNotes = [];
 
+    private ?string $spaceMarker = null;
+
     public function __construct()
     {
         parent::__construct();
@@ -62,8 +64,18 @@ final class DjotBlockParser extends BlockParser
             $node->setAttribute('class', $class);
         }
         $this->ownClasses = new WeakMap();
+        if ($this->spaceMarker !== null) {
+            DjotCommentSpaces::mark($document, $this->spaceMarker);
+        }
 
         return $document;
+    }
+
+    public function markCommentSpaces(?string $marker): self
+    {
+        $this->spaceMarker = $marker;
+
+        return $this;
     }
 
     public function deferReference(Link $node, string $label, int $line, int $column): void

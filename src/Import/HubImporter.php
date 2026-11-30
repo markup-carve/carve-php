@@ -8,6 +8,7 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\AlertQuotes;
+use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
@@ -111,6 +112,9 @@ final class HubImporter
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
                 $children = self::commentEmptyBodies($children);
+                if ($sink->djotSpaceMarker !== null) {
+                    $children = DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
+                }
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
                     $children = HeadingFragmentFixup::apply($children, $fixups);
