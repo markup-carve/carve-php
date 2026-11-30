@@ -13,6 +13,7 @@ use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
+use Djot\Util\StringUtil;
 use WeakMap;
 
 /**
@@ -30,6 +31,14 @@ final class DjotBlockParser extends BlockParser
      * @var \WeakMap<\Djot\Node\Inline\Link|\Djot\Node\Inline\Image, string> The class a reference link or image carries itself.
      */
     private WeakMap $ownClasses;
+
+    /**
+     * The one-based source line of each footnote definition that carried block attributes, by label; a later
+     * definition of the label replaces an earlier one (carve-js#5833).
+     *
+     * @var array<string, int>
+     */
+    public array $attributedNotes = [];
 
     public function __construct()
     {
@@ -165,14 +174,29 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseFootnoteDefinition(array $lines, int $start, ?Node $parent = null, ?array $lineMap = null): ?int
     {
+        $attributed = $parent !== null && $this->pendingAttributes !== [];
         $this->noteTrailing = null;
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
             [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $this->noteTrailing ?? [[], []];
+            $this->recordAttributedNote($lines[$start], $attributed ? ($lineMap[$start] ?? $start) + 1 : null);
         }
         $this->noteTrailing = null;
 
         return $consumed;
+    }
+
+    /**
+     * Records the line of a footnote definition whose block attributes the library drops; null clears the label.
+     */
+    private function recordAttributedNote(string $line, ?int $sourceLine): void
+    {
+        preg_match('/^\[\^([^\]]+)\]:/', ltrim($line, " \t"), $matches);
+        $label = StringUtil::normalizeLabel($matches[1] ?? '');
+        unset($this->attributedNotes[$label]);
+        if ($sourceLine !== null) {
+            $this->attributedNotes[$label] = $sourceLine;
+        }
     }
 
     /**

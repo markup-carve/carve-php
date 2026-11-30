@@ -141,6 +141,9 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 Markdown and GFM import keep dollar math literal by default, as the 0.1 converter did. To import `$x$` and `$$`
 blocks as math, pass `['from' => 'gfm', 'math' => true]` (or use `'markdown'`). Currency such as `$5-$10` stays text.
 
+Djot import reports each attribute block of a footnote definition, which Carve cannot hold, as `import-attribute-dropped`
+with the byte range of the attribute line in the Djot source, where 0.1 reported `djot-footnote-definition-attributes-dropped`.
+
 ## Tree
 
 | 0.1 | 0.2 |
