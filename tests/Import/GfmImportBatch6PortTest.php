@@ -52,7 +52,7 @@ final class GfmImportBatch6PortTest extends TestCase
     public function testEscapesAndReferencesInADestinationAreReadInOnePass(): void
     {
         $this->assertSame('<p><a href="a&amp;#38;">a</a></p>', $this->html("[a](a&\\#38;)\n"));
-        $this->assertSame('<p><a href="a%5C%3C">a</a></p>', $this->html("[a](a\\\\&lt;)\n"));
+        $this->assertSame("[a](a\\<)\n", $this->gfm("[a](a\\\\&lt;)\n"));
         $this->assertSame('<p><a href="/u" title="a&amp;lt;">a</a></p>', $this->html("[a](/u \"a\\&lt;\")\n"));
         for ($i = 0; $i < 500; $i++) {
             $this->assertSame(

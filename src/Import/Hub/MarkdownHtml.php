@@ -63,9 +63,10 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        if ($gfm && AuthoredDestinations::mayEncode($input)) {
-            $links = new AuthoredLinkParser();
-            $environment->addInlineParser($links, 31);
+        $authored = $gfm && AuthoredDestinations::mayEncode($input);
+        $links = new InlineLinkParser($authored);
+        $environment->addInlineParser($links, self::PRIORITY);
+        if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
         if ($highlight) {
@@ -79,7 +80,6 @@ final class MarkdownHtml
         }
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
-        $environment->addInlineParser(new InlineLinkParser(), self::PRIORITY);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {

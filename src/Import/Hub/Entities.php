@@ -27,6 +27,14 @@ final class Entities
     }
 
     /**
+     * The value of a destination or title: escapes and references in one pass.
+     */
+    public static function unescape(string $value): string
+    {
+        return RegexHelper::unescape(self::escapesAsReferences($value));
+    }
+
+    /**
      * Each backslash escape as the numeric reference of its character, which the library's two passes then read once.
      */
     public static function escapesAsReferences(string $value): string
