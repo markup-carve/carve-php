@@ -8,11 +8,16 @@ use Closure;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
+use League\CommonMark\Node\Block\Document;
+use League\CommonMark\Node\Block\Paragraph;
+use League\CommonMark\Node\Inline\AbstractStringContainer;
+use League\CommonMark\Node\Inline\Text;
+use League\CommonMark\Node\StringContainerInterface;
 
 /**
  * league/commonmark unescapes (and decodes) a line of a link reference title before it looks for the closing
- * delimiter, so an escaped delimiter at the end of the line closes a title that continues on the next. Such an escape
- * is parsed as a mark of the same byte length, so source offsets hold, and restored in the titles once parsed.
+ * delimiter, so an escaped delimiter at the end of the line closes the title there. Such an escape is parsed as a mark
+ * of the same byte length, so source offsets hold, and restored once the document is parsed.
  */
 final class TitleEscapes
 {
@@ -32,9 +37,10 @@ final class TitleEscapes
 
     /**
      * @param string $input
-     * @param \Closure(string): \League\CommonMark\Node\Block\Document $parse Parses a probe like the import does.
+     * @param \Closure(string): array{\League\CommonMark\Node\Block\Document, \Closure(): string} $parse Parses a
+     *   probe like the import does: the document, and a call that renders everything it shows, raw content included.
      *
-     * @return string|null The input to parse with `restore()` registered, or null when no title holds such an escape.
+     * @return string|null The input to parse with `restore()` registered, or null when league closes no title early.
      */
     public static function protect(string $input, Closure $parse): ?string
     {
@@ -44,37 +50,131 @@ final class TitleEscapes
         ) {
             return null;
         }
-        // Each escape gets a numbered mark in the probe, so the titles league reads tell which ones they hold.
-        $mark = self::MARKS["'"];
-        $probe = $input;
-        foreach (array_reverse($escapes[0], true) as $index => [$escape, $offset]) {
-            $probe = substr_replace($probe, $mark . $index . $mark, $offset, strlen($escape));
+        $escapes = $escapes[1];
+        // The first probe reads every escape as content, as CommonMark does, so a mark in a title or gone with a dropped
+        // duplicate is one league would close the title at.
+        [$closes, $paragraphs] = self::closes($input, $escapes, $parse, false);
+        $protected = self::mark($input, $escapes, $closes);
+        // A title that never closes is paragraph text; the second probe reads the escapes in paragraphs as league does.
+        // Where league closes a title at one, every escape of that paragraph is text.
+        $rest = array_intersect_key($escapes, array_flip(array_merge(...$paragraphs)));
+        if ($rest !== []) {
+            [$closes] = self::closes($protected ?? $input, $rest, $parse, true);
+            $text = array_filter($paragraphs, fn (array $paragraph): bool => array_intersect($paragraph, $closes) !== []);
+            $protected = self::mark($protected ?? $input, $rest, array_merge(...array_values($text))) ?? $protected;
         }
-        $inTitle = [];
-        foreach ($parse($probe)->getReferenceMap() as $reference) {
-            preg_match_all('/' . $mark . '(\d+)' . $mark . '/u', $reference->getTitle(), $marks);
-            foreach ($marks[1] as $index) {
-                $inTitle[(int)$index] = true;
-            }
-        }
-        if ($inTitle === []) {
+
+        return $protected;
+    }
+
+    /**
+     * @param string $input
+     * @param array<int, array{string, int}> $escapes Each escaped delimiter and its offset.
+     * @param array<int> $closes
+     */
+    private static function mark(string $input, array $escapes, array $closes): ?string
+    {
+        if ($closes === []) {
             return null;
         }
-        foreach ($escapes[1] as $index => [$delimiter, $offset]) {
-            if (isset($inTitle[$index])) {
-                $input = substr_replace($input, self::MARKS[$delimiter], $offset - 1, 2);
-            }
+        foreach ($closes as $index) {
+            [$delimiter, $offset] = $escapes[$index];
+            $input = substr_replace($input, self::MARKS[$delimiter], $offset - 1, 2);
         }
 
         return $input;
     }
 
+    /**
+     * @param string $input
+     * @param array<int, array{string, int}> $escapes Each escaped delimiter and its offset.
+     * @param \Closure(string): array{\League\CommonMark\Node\Block\Document, \Closure(): string} $parse
+     * @param bool $asLeague Keep the escape behind its mark, so the probe reads it as league does.
+     *
+     * @return array{array<int>, array<array<int>>} The escapes that close a title, and those of each paragraph.
+     */
+    private static function closes(string $input, array $escapes, Closure $parse, bool $asLeague): array
+    {
+        $mark = self::MARKS["'"];
+        $probe = $input;
+        foreach (array_reverse($escapes, true) as $index => [, $offset]) {
+            $probe = substr_replace($probe, $mark . $index . $mark, $offset - 1, $asLeague ? 0 : 2);
+        }
+        [$document, $render] = $parse($probe);
+        [$titles, $shown, $paragraphs] = self::strings($document);
+        $closes = [];
+        $unseen = [];
+        foreach (array_keys($escapes) as $index) {
+            $found = $mark . $index . $mark;
+            if (str_contains($titles, $found)) {
+                $closes[] = $index;
+            } elseif (!str_contains($shown, $found)) {
+                $unseen[] = $index;
+            }
+        }
+        // Rendering finds the marks in other nodes; what it does not show either went with a dropped definition.
+        if ($unseen !== []) {
+            $rendered = $render();
+            foreach ($unseen as $index) {
+                if (!str_contains($rendered, $mark . $index . $mark)) {
+                    $closes[] = $index;
+                }
+            }
+        }
+        $groups = [];
+        foreach ($paragraphs as $paragraph) {
+            if (preg_match_all('/' . $mark . '(\d+)' . $mark . '/u', $paragraph, $marks) > 0) {
+                $groups[] = array_map('intval', $marks[1]);
+            }
+        }
+
+        return [$closes, $groups];
+    }
+
+    /**
+     * @return array{string, string, array<string>} Reference titles, the other strings of the document, and the text
+     *   of each paragraph.
+     */
+    private static function strings(Document $document): array
+    {
+        $titles = $shown = '';
+        $paragraphs = [];
+        foreach ($document->getReferenceMap() as $reference) {
+            $titles .= $reference->getTitle() . "\n";
+            $shown .= $reference->getLabel() . "\n";
+        }
+        foreach ($document->iterator() as $node) {
+            if ($node instanceof StringContainerInterface) {
+                $shown .= $node->getLiteral() . "\n";
+            } elseif ($node instanceof Link || $node instanceof Image) {
+                $shown .= $node->getTitle() . "\n";
+            } elseif ($node instanceof Paragraph) {
+                $text = '';
+                foreach ($node->iterator() as $inline) {
+                    $text .= $inline instanceof StringContainerInterface ? $inline->getLiteral() : '';
+                }
+                $paragraphs[] = $text;
+            }
+        }
+
+        return [$titles, $shown, $paragraphs];
+    }
+
+    /**
+     * A title gets the character back; a title that never closed is paragraph text again, where the escape stood.
+     */
     public static function restore(DocumentParsedEvent $event): void
     {
-        $delimiters = array_flip(self::MARKS);
+        $characters = array_flip(self::MARKS);
+        $escapes = array_map(fn (string $character): string => '\\' . $character, $characters);
         foreach ($event->getDocument()->iterator() as $node) {
-            if (($node instanceof Link || $node instanceof Image) && preg_match('/[\x{91}-\x{93}]/u', (string)$node->getTitle()) === 1) {
-                $node->setTitle(strtr((string)$node->getTitle(), $delimiters));
+            if ($node instanceof Link || $node instanceof Image) {
+                $title = (string)$node->getTitle();
+                if (preg_match('/[\x{91}-\x{93}]/u', $title) === 1) {
+                    $node->setTitle(strtr($title, $characters));
+                }
+            } elseif ($node instanceof AbstractStringContainer && preg_match('/[\x{91}-\x{93}]/u', $node->getLiteral()) === 1) {
+                $node->setLiteral(strtr($node->getLiteral(), $node instanceof Text ? $characters : $escapes));
             }
         }
     }

@@ -102,6 +102,30 @@ final class ImporterPortBatch6Test extends TestCase
         ];
     }
 
+    /**
+     * 0.1.18 reads both as CommonMark does: a title that never closes is no title, and a later duplicate is dropped whole.
+     */
+    public function testEscapeAtTheEndOfAnUnclosedTitle(): void
+    {
+        $result = Carve::importDocument("[foo]: /u 'a\\'\n\n[foo]\n", ['from' => 'markdown']);
+
+        $this->assertSame("<p>[foo]: /u 'a'</p>\n<p>[foo]</p>", Carve::render($result->tree));
+    }
+
+    public function testDuplicateDefinitionWithAContinuedTitle(): void
+    {
+        $input = "[foo]: /u 'a\\'\nb'\n[foo]: /v 'c\\'\nd'\n\n[foo]\n";
+
+        $this->assertSame("[foo](/u \"a' b\")\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
+    public function testRawHtmlKeepsALineEndEscape(): void
+    {
+        $input = "<div>\n<script>x = 'it\\'\ny'</script>\n</div>\n\n[a]: /u\n";
+
+        $this->assertStringContainsString("x = 'it\\'\ny'", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
     public function testLineEndEscapesOutsideTitlesStay(): void
     {
         $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ['from' => 'gfm'])->source);
