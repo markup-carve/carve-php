@@ -1116,9 +1116,10 @@ final class Text
         $owners = [];
         $shielded = [];
         $atoms = [];
+        $tails = [];
         if (
             $c->leafNodes === null || !Inline::holds($c->leafNodes, '`')
-            || !self::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms) || $owners === []
+            || !self::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;
         }
@@ -1133,7 +1134,7 @@ final class Text
         foreach ($matches[0] as [$run, $at]) {
             $length = strlen($run);
             $runs[] = [$at, $length];
-            $owned = array_intersect_key($owners, array_flip(range($at, $at + $length - 1)));
+            $owned = self::ownedTicks($owners, $at, $length);
             if ($owned !== [] && count($owned) < $length) {
                 // C2-W-125 case six: a tick of text glued behind the closing fence of a verbatim node always takes
                 // the backslash, which ends the fence there. A tick glued before an opening fence is not measured.
@@ -1161,17 +1162,36 @@ final class Text
         $plan = [];
         $fixed = static fn (int $at): bool => !isset($owners[$at]);
         $firsts = $c->tickReportedOnly ? [] : $firsts;
-        foreach (array_keys(self::tickRounds($runs, $firsts, $escaped, $fixed, $shielded)) as $at) {
+        foreach (array_keys(self::tickRounds($runs, $firsts, $escaped, $fixed, $shielded + $tails)) as $at) {
             if (!isset($owners[$at])) {
                 continue;
             }
             [$path, $offset] = $owners[$at];
             $plan[$path][$offset] = true;
         }
-        $c->tickShielded = self::unshielded($shielded, $owners, [$runs, $firsts, $escaped, $fixed]);
+        $c->tickShielded = self::unshielded($shielded, $owners, [$runs, $firsts, $escaped, $fixed, $tails]);
         $c->tickPlan = $plan;
 
         return $plan;
+    }
+
+    /**
+     * @param array<int, array{string, int}> $owners
+     * @param int $at
+     * @param int $length
+     *
+     * @return array<int, array{string, int}>
+     */
+    private static function ownedTicks(array $owners, int $at, int $length): array
+    {
+        $owned = [];
+        for ($k = $at; $k < $at + $length; $k++) {
+            if (isset($owners[$k])) {
+                $owned[$k] = $owners[$k];
+            }
+        }
+
+        return $owned;
     }
 
     /**
@@ -1179,8 +1199,8 @@ final class Text
      *
      * @param array<int, true> $shielded
      * @param array<int, array{string, int}> $owners
-     * @param array{array<array{int, int}>, array<int>, array<int, true>, \Closure(int): bool} $rounds The arguments of the
-     *   plan's rounds.
+     * @param array{array<array{int, int}>, array<int>, array<int, true>, \Closure(int): bool, array<int, true>} $rounds The
+     *   arguments of the plan's rounds.
      *
      * @return array<string, array<int, true>>
      */
@@ -1212,6 +1232,7 @@ final class Text
      * @param bool $atoms Whether a code span, math or literal node stands in by its spelling, whose ticks have no owner.
      * @param array<int, true> $shielded
      * @param array<array{int, int}> $atomSpans The offsets of the first and past the last tick of each such spelling.
+     * @param array<int, true> $tails The ticks of link tails, which close a run of the text and open none.
      *
      * @return bool
      */
@@ -1223,6 +1244,7 @@ final class Text
         bool $atoms = false,
         array &$shielded = [],
         array &$atomSpans = [],
+        array &$tails = [],
     ): bool {
         foreach ($nodes as $k => $node) {
             if (!is_array($node)) {
@@ -1239,14 +1261,9 @@ final class Text
             } elseif ($type === 'soft_break' || $type === 'hard_break') {
                 $flat .= "\n";
             } elseif (is_string($type) && isset(self::PLAN_SPANS[$type]) && is_array($node['children'] ?? null)) {
-                if (Inline::holds($node, '`', 'children')) {
+                if (!self::planSpan($node, $node['children'], $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
                     return false;
                 }
-                $flat .= "\1";
-                if (!self::planNodes($node['children'], $path . '/' . $k . '/children', $flat, $owners, $atoms, $shielded, $atomSpans)) {
-                    return false;
-                }
-                $flat .= "\1";
             } elseif ($atoms && self::plannedAtom($node) !== null) {
                 $spelled = (string)self::plannedAtom($node);
                 $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
@@ -1259,6 +1276,64 @@ final class Text
         }
 
         return true;
+    }
+
+    /**
+     * The content of a span node in the leaf plan. C2-W-088: a code span of a link's text reads across the bracket
+     * into the tail, whose backticks are written bare; a tail tick opens no span once the link forms, so it only closes.
+     *
+     * @param array<mixed> $node
+     * @param array<mixed> $children
+     * @param string $path
+     * @param string $flat
+     * @param array<int, array{string, int}> $owners
+     * @param bool $atoms
+     * @param array<int, true> $shielded
+     * @param array<array{int, int}> $atomSpans
+     * @param array<int, true> $tails
+     */
+    private static function planSpan(
+        array $node,
+        array $children,
+        string $path,
+        string &$flat,
+        array &$owners,
+        bool $atoms,
+        array &$shielded,
+        array &$atomSpans,
+        array &$tails,
+    ): bool {
+        $link = $atoms ? self::linkTail($node) : null;
+        if ($link === null && Inline::holds($node, '`', 'children')) {
+            return false;
+        }
+        $flat .= "\1";
+        if (!self::planNodes($children, $path . '/children', $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
+            return false;
+        }
+        $tail = "\1" . ($link === null ? '' : preg_replace('/[^`]+/', "\1", $link) . "\1");
+        for ($at = strpos($tail, '`'); $at !== false; $at = strpos($tail, '`', $at + 1)) {
+            $tails[strlen($flat) + $at] = true;
+        }
+        $flat .= $tail;
+
+        return true;
+    }
+
+    /**
+     * The destination and title of an inline link whose tail holds a backtick and whose other fields hold none.
+     *
+     * @param array<mixed> $node
+     */
+    private static function linkTail(array $node): ?string
+    {
+        $href = $node['href'] ?? null;
+        $tooltip = $node['tooltip'] ?? '';
+        if (!is_string($href) || !is_string($tooltip) || !str_contains($href . $tooltip, '`') || ($node['type'] ?? null) !== 'link') {
+            return null;
+        }
+
+        return Inline::holds(array_diff_key($node, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`') ? null : $href . ' ' . $tooltip;
     }
 
     /**
@@ -4270,7 +4345,7 @@ final class Text
     private static function nodeSpelling(array $node, string $type, int $first): ?string
     {
         if (in_array($type, self::TICK_ATOMS, true)) {
-            return self::verbatimSpelling($node, $type);
+            return $type === 'raw_inline' ? null : self::verbatimSpelling($node, $type);
         }
         if ($first <= 0 || $first >= 0x80) {
             return null;
@@ -4376,15 +4451,16 @@ final class Text
     private static function verbatimSpelling(array $node, string $type): ?string
     {
         $code = $node['value'] ?? null;
-        if (!is_string($code) || $type === 'raw_inline') {
+        if (!is_string($code)) {
             return null;
         }
+        $format = $node['format'] ?? null;
 
         return match ($type) {
             'math' => (($node['display'] ?? false) === true ? '$$' : '$'),
             'literal_inline' => '!',
             default => '',
-        } . Inline::codeSpan($code);
+        } . Inline::codeSpan($code) . ($type === 'raw_inline' && is_string($format) ? '{=' . $format . '}' : '');
     }
 
     /**

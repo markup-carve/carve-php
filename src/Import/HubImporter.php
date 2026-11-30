@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
+use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
@@ -116,20 +117,8 @@ final class HubImporter
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, $math, $hasAbbreviations, $headingIds, &$fixups): array {
-                $lead = $sink->frontmatterFormat === null ? []
-                    : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
-                $children = self::fillBodies($children, $format, $sink, $math);
-                $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
-                if ($format === 'gfm') {
-                    $children = GfmReferences::restore(self::noteLabels($children, $sink->noteLabels), $sink);
-                    $children = HeadingFragmentFixup::apply($children, $fixups);
-                }
-                if ($headingIds !== null) {
-                    $children = PublishedHeadingIds::apply($children, $headingIds);
-                }
-
-                return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
+            finish: static function (array $children) use ($sink, $format, $math, $hasAbbreviations, $headingIds, $input, &$fixups): array {
+                return self::finishChildren($children, $sink, $format, $math, $hasAbbreviations, $headingIds, $input, $fixups);
             },
             report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink): array {
                 return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
@@ -153,6 +142,52 @@ final class HubImporter
                 );
             },
         );
+    }
+
+    /**
+     * The hub's own steps on the children the HTML importer read: frontmatter, raw blocks, and the GFM restorations.
+     *
+     * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     * @param string $format
+     * @param bool $math
+     * @param bool $hasAbbreviations
+     * @param array<string>|null $headingIds
+     * @param string $input
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $fixups
+     *
+     * @return array<mixed>
+     */
+    private static function finishChildren(
+        array $children,
+        Sink $sink,
+        string $format,
+        bool $math,
+        bool $hasAbbreviations,
+        ?array $headingIds,
+        string $input,
+        array &$fixups,
+    ): array {
+        $lead = $sink->frontmatterFormat === null ? []
+            : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
+        $children = self::fillBodies($children, $format, $sink, $math);
+        $comments = $format === 'gfm' && str_contains($input, '<!--');
+        $children = array_merge(
+            $lead,
+            $sink->raw === [] && !$comments ? $children : self::restoreRaw($children, $sink->raw, $format === 'gfm'),
+        );
+        if ($comments) {
+            $children = GfmComments::attachToLists(GfmComments::splitLines($children));
+        }
+        if ($format === 'gfm') {
+            $children = GfmReferences::restore(self::noteLabels($children, $sink->noteLabels), $sink);
+            $children = HeadingFragmentFixup::apply($children, $fixups);
+        }
+        if ($headingIds !== null) {
+            $children = PublishedHeadingIds::apply($children, $headingIds);
+        }
+
+        return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
     }
 
     /**
@@ -409,10 +444,11 @@ final class HubImporter
      *
      * @param array<mixed> $nodes
      * @param array<array{format: string, value: string}> $raw
+     * @param bool $gfm carve#7096: a GFM comment block becomes a Carve comment.
      *
      * @return array<mixed>
      */
-    private static function restoreRaw(array $nodes, array $raw): array
+    private static function restoreRaw(array $nodes, array $raw, bool $gfm = false): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node)) {
@@ -420,21 +456,27 @@ final class HubImporter
             }
             $value = $node['value'] ?? null;
             $type = $node['type'] ?? null;
+            $kept = null;
             if (
                 ($type === 'raw_block' || $type === 'raw_inline')
                 && is_string($value)
                 && preg_match(Sink::RAW_PLACEHOLDER, $type === 'raw_inline' ? $value . "\n" : $value, $m) === 1
             ) {
                 $kept = $raw[(int)$m[1]] ?? null;
-                if ($kept !== null) {
-                    $text = str_ends_with($kept['value'], "\n") ? substr($kept['value'], 0, -1) : $kept['value'];
-                    $node['format'] = $kept['format'];
-                    $node['value'] = $type === 'raw_block' ? $text . "\n" : $text;
-                }
+            }
+            $comment = $gfm ? GfmComments::native($node, $kept) : null;
+            if ($comment !== null) {
+                $nodes[$i] = $comment;
+
+                continue;
+            }
+            if ($kept !== null) {
+                $text = str_ends_with($kept['value'], "\n") ? substr($kept['value'], 0, -1) : $kept['value'];
+                $node['format'] = $kept['format'];
+                $node['value'] = $type === 'raw_block' ? $text . "\n" : $text;
             }
             if (isset($node['children']) && is_array($node['children'])) {
-                $children = $type === 'list_item' ? self::splitBlockPlaceholders($node['children'], $raw) : $node['children'];
-                $node['children'] = self::restoreRaw($children, $raw);
+                $node = self::restoredChildren($node, $node['children'], $raw, $gfm);
             }
             $nodes[$i] = $node;
         }
@@ -443,15 +485,38 @@ final class HubImporter
     }
 
     /**
+     * @param array<mixed> $node
+     * @param array<mixed> $children
+     * @param array<array{format: string, value: string}> $raw
+     * @param bool $gfm
+     *
+     * @return array<mixed>
+     */
+    private static function restoredChildren(array $node, array $children, array $raw, bool $gfm): array
+    {
+        $type = $node['type'] ?? null;
+        $children = $type === 'list_item' ? self::splitBlockPlaceholders($children, $raw, $gfm) : $children;
+        $children = self::restoreRaw($children, $raw, $gfm);
+        $first = $children[array_key_first($children) ?? 0] ?? null;
+        if ($gfm && $type === 'paragraph' && count($children) === 1 && is_array($first) && ($first['type'] ?? null) === 'comment') {
+            return ['form' => 'line'] + $first;
+        }
+        $node['children'] = $children;
+
+        return $node;
+    }
+
+    /**
      * carve#7129: a tight list item renders its paragraph without `<p>`, so an HTML block that interrupts it
      * (CommonMark 4.6) reaches the tree inside the paragraph. Its placeholder splits the paragraph again, as 0.1 wrote it.
      *
      * @param array<mixed> $children
      * @param array<array{format: string, value: string}> $raw
+     * @param bool $gfm A GFM line comment stays in the paragraph (carve#7096).
      *
      * @return array<mixed>
      */
-    private static function splitBlockPlaceholders(array $children, array $raw): array
+    private static function splitBlockPlaceholders(array $children, array $raw, bool $gfm = false): array
     {
         $result = [];
         foreach ($children as $child) {
@@ -464,10 +529,17 @@ final class HubImporter
                 continue;
             }
             $run = [];
-            foreach ($inlines as $inline) {
+            $inlines = array_values($inlines);
+            foreach ($inlines as $at => $inline) {
                 $placeholder = self::blockPlaceholder($inline, $raw);
-                if ($placeholder === null) {
+                $lineComment = $placeholder !== null && $gfm && self::lineComment($placeholder, $raw);
+                if ($placeholder === null || $lineComment) {
                     $run[] = $inline;
+                    // A line comment runs to the end of its line; the 0.1 importer wrote the next line below it.
+                    $next = $inlines[$at + 1] ?? null;
+                    if ($lineComment && is_array($next) && !in_array($next['type'] ?? null, ['soft_break', 'hard_break'], true)) {
+                        $run[] = ['type' => 'soft_break'];
+                    }
 
                     continue;
                 }
@@ -479,6 +551,17 @@ final class HubImporter
         }
 
         return $result;
+    }
+
+    /**
+     * @param string $placeholder
+     * @param array<array{format: string, value: string}> $raw
+     */
+    private static function lineComment(string $placeholder, array $raw): bool
+    {
+        $kept = preg_match(Sink::RAW_PLACEHOLDER, $placeholder, $m) === 1 ? $raw[(int)$m[1]] ?? null : null;
+
+        return (GfmComments::native(['type' => 'raw_block'], $kept)['form'] ?? null) === 'line';
     }
 
     /**

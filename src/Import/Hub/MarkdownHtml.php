@@ -152,7 +152,12 @@ final class MarkdownHtml
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
-        $raw = new RawHtmlRenderer($sink, $assessments);
+        $tags = null;
+        if ($gfm && str_contains($input, '<')) {
+            $tags = new GfmSemanticTags();
+            $environment->addEventListener(DocumentParsedEvent::class, [$tags, 'onDocumentParsed']);
+        }
+        $raw = new RawHtmlRenderer($sink, $assessments, $tags);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
