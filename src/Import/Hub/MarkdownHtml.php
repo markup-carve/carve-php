@@ -53,9 +53,10 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        if ($gfm) {
-            $destinations = new AuthoredDestinations($input);
-            $environment->addEventListener(DocumentParsedEvent::class, [$destinations, 'restore']);
+        if ($gfm && AuthoredDestinations::mayEncode($input)) {
+            $links = new AuthoredLinkParser();
+            $environment->addInlineParser($links, 31);
+            $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
         if ($highlight) {
             $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);

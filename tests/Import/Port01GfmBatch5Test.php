@@ -108,6 +108,9 @@ final class Port01GfmBatch5Test extends TestCase
             "[x][u]\n\n\\[u]: /ü\n\n[u]: /%C3%BC" => "[x](/%C3%BC)\n\n\\[u]: /ü\n",
             "[x][a\\]b]\n\n[a\\]b]: /ü" => "[x](/ü)\n",
             '[x](</a b>)' => "[x](/a%20b)\n",
+            "[x](\n/ü)" => "[x](/ü)\n",
+            '`unmatched ``[fake](/ü)`` [real](/%C3%BC)' => "\\`unmatched `[fake](/ü)` [real](/%C3%BC)\n",
+            '![fake [x](/ü)](/a) [real](/%C3%BC)' => "![fake x](/a) [real](/%C3%BC)\n",
             "[x](<a\tb>)" => "[x](a%09b)\n",
         ];
         foreach ($cases as $input => $expected) {
@@ -119,6 +122,7 @@ final class Port01GfmBatch5Test extends TestCase
             "<!-- [fake](/ü) -->\n\n[real](/%C3%BC)",
             "<div>\n[fake](/ü)\n</div>\n\n[real](/%C3%BC)",
         ];
+        $nonLinks[] = "text\n[u]: /ü\n\n[real][u]\n\n[u]: /%C3%BC";
         foreach ($nonLinks as $input) {
             self::assertStringContainsString("[real](/%C3%BC)\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
         }

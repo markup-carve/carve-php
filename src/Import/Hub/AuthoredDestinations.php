@@ -9,8 +9,8 @@ use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Block\IndentedCode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource;
+use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
-use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Util\RegexHelper;
 use League\CommonMark\Util\UrlEncoder;
@@ -21,12 +21,6 @@ use League\CommonMark\Util\UrlEncoder;
  */
 final class AuthoredDestinations
 {
-    private int $nextOffset = 0;
-
-    private int|false|null $nextBracket = null;
-
-    private int|false|null $nextAngle = null;
-
     /**
      * @var array<int, string>
      */
@@ -44,53 +38,81 @@ final class AuthoredDestinations
 
     private bool $hasCode;
 
+    private ?Node $document = null;
+
     private bool $hasReferences;
 
-    public function __construct(private string $source)
+    public function __construct(private string $source, private AuthoredLinkParser $links)
     {
         $this->hasCode = str_contains($source, '`') || str_contains($source, '<')
             || str_contains($source, "\t") || str_contains($source, '    ') || str_contains($source, '~~~');
         $this->hasReferences = str_contains($source, ']:');
     }
 
-    public function restore(DocumentParsedEvent $event): void
+    /**
+     * Whether any destination could have been encoded: a resource, definition or angle autolink holding `%`, a
+     * character CommonMark escapes, or a non-ASCII byte. Without one there is nothing to restore.
+     */
+    public static function mayEncode(string $source): bool
     {
-        if (!self::hasEncodedUrl($event->getDocument())) {
-            return;
-        }
-        if ($this->hasCode) {
-            $this->ignored = $this->ignoredRanges($event);
-        }
-        $this->restoreNode($event->getDocument());
-    }
-
-    private static function hasEncodedUrl(Node $document): bool
-    {
-        foreach ($document->iterator() as $node) {
-            if ($node instanceof AbstractWebResource && !$node instanceof BareUrlLink && str_contains($node->getUrl(), '%')) {
+        for ($at = strpos($source, ']('); $at !== false; $at = strpos($source, '](', $at + 2)) {
+            if (self::encodedResourceAt($source, $at + 2)) {
                 return true;
             }
+        }
+        $url = '%"\\\\^`{|}\[\]\x7f-\xff';
+        $chars = '<>' . $url;
+        $definition = '/^[ \t>]*+\[(?!\^)(?:[^\]\n\\\\]|\\\\.)++\]:[ \t]*+\n?[^\n' . $chars . ']*+[' . $chars . ']/m';
+        $autolink = '/<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>' . $url . ']*+[' . $url . ']/';
+
+        return (str_contains($source, ']:') && preg_match($definition, $source) === 1)
+            || (str_contains($source, '<') && preg_match($autolink, $source) === 1);
+    }
+
+    /**
+     * A bare destination ends at whitespace or its unbalanced `)`; `]` counts as encoded, so scans never overlap.
+     */
+    private static function encodedResourceAt(string $source, int $at): bool
+    {
+        static $stops = null;
+        $stops ??= " \t\n()%\"<>\\^`{|}[]" . implode('', array_map('chr', range(0x7f, 0xff)));
+        $length = strlen($source);
+        $at += strspn($source, " \t\n", $at);
+        $depth = 0;
+        while (($at += strcspn($source, $stops, $at)) < $length) {
+            $char = $source[$at];
+            if ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                if ($depth-- === 0) {
+                    return false;
+                }
+            } else {
+                return !str_contains(" \t\n", $char);
+            }
+            $at++;
         }
 
         return false;
     }
 
-    private function restoreNode(Node $node): void
+    public function restore(DocumentParsedEvent $event): void
     {
-        foreach ($node->children() as $child) {
-            $this->restoreNode($child);
+        $this->document = $event->getDocument();
+        foreach ($this->document->iterator() as $node) {
+            if ($node instanceof AbstractWebResource && !$node instanceof BareUrlLink && str_contains($node->getUrl(), '%')) {
+                $this->restoreNode($node);
+            }
         }
-        if (!$node instanceof AbstractWebResource || $node instanceof BareUrlLink) {
-            return;
-        }
+    }
+
+    private function restoreNode(AbstractWebResource $node): void
+    {
         $url = $node->getUrl();
-        if (!str_contains($url, '%')) {
-            return;
-        }
         $reference = $this->hasReferences && $node->data->has('reference') ? $node->data->get('reference') : null;
         $authored = $reference instanceof ReferenceInterface
             ? $this->fromReference($reference, $url)
-            : $this->fromInline($url);
+            : $this->fromInline($node, $url);
         if ($authored !== null) {
             // A raw space or tab would end the native destination.
             $node->setUrl(str_replace([' ', "\t"], ['%20', '%09'], $authored));
@@ -140,6 +162,9 @@ final class AuthoredDestinations
             PREG_OFFSET_CAPTURE,
         );
         foreach ($matches[0] as $i => [$line, $at]) {
+            if ($this->continuesParagraph($at)) {
+                continue;
+            }
             $label = mb_strtolower(trim($matches[1][$i][0]));
             $this->definitions[$label][] = [$line, $at];
         }
@@ -147,82 +172,39 @@ final class AuthoredDestinations
         return $this->definitions;
     }
 
-    private function fromInline(string $url): ?string
+    /**
+     * A definition cannot interrupt a paragraph: the line before it holds text that is no block of its own.
+     */
+    private function continuesParagraph(int $at): bool
     {
-        $scan = $this->nextOffset;
-        $length = strlen($this->source);
-        while ($scan < $length) {
-            if ($this->nextBracket === null || ($this->nextBracket !== false && $this->nextBracket < $scan)) {
-                $this->nextBracket = strpos($this->source, '](', $scan);
-            }
-            if ($this->nextAngle === null || ($this->nextAngle !== false && $this->nextAngle < $scan)) {
-                $this->nextAngle = strpos($this->source, '<', $scan);
-            }
-            $bracket = $this->nextBracket;
-            $angle = $this->nextAngle;
-            if ($bracket === false && $angle === false) {
-                break;
-            }
-            $isBracket = $bracket !== false && ($angle === false || $bracket < $angle);
-            $at = $isBracket ? $bracket : $angle;
-            if ($at === false) {
-                break;
-            }
-            if (($isBracket && !$this->isLinkClose($at)) || ($this->hasCode && $this->inCode($at))) {
-                $scan = $at + ($isBracket ? 2 : 1);
-
-                continue;
-            }
-            $authored = $isBracket
-                ? self::readDestination($this->source, $at + 2)
-                : self::readAngle($this->source, $at);
-            if ($authored !== null && self::matches($authored, $url, !$isBracket)) {
-                $this->nextOffset = $at + 1;
-
-                return $isBracket ? RegexHelper::unescape($authored) : $authored;
-            }
-            $scan = $at + ($isBracket ? 2 : 1);
-        }
-
-        return null;
-    }
-
-    private function isLinkClose(int $at): bool
-    {
-        if ($this->escapedAt($at)) {
+        if ($at === 0) {
             return false;
         }
-        if ($at >= 2 && $this->source[$at - 2] === '[' && !$this->escapedAt($at - 2)) {
-            return true;
-        }
-        $depth = 1;
-        for ($i = $at - 1; $i >= max(0, $at - 1001); $i--) {
-            $char = $this->source[$i];
-            if ($char === "\n") {
-                break;
-            }
-            if ($char === ']' && !$this->escapedAt($i)) {
-                $depth++;
-            } elseif ($char === '[' && !$this->escapedAt($i)) {
-                $depth--;
-                if ($depth === 0) {
-                    return true;
-                }
-            }
-        }
+        $before = substr($this->source, 0, $at - 1);
+        $start = strrpos($before, "\n");
+        $previous = (string)preg_replace('/\A {0,3}(?:> ?)*/', '', substr($before, $start === false ? 0 : $start + 1));
 
-        return false;
+        $block = '/\A {0,3}(?:\[[^\]]+\]:|#{1,6}(?:[ \t]|\z)|`{3,}|~{3,}|(?:[-*_][ \t]*){3,}\z|=+[ \t]*\z|[ \t])/';
+
+        return trim($previous) !== '' && preg_match($block, $previous) !== 1;
     }
 
-    private function escapedAt(int $at): bool
+    /**
+     * The destination the bracket parser recorded, or the text of an angle autolink.
+     */
+    private function fromInline(AbstractWebResource $node, string $url): ?string
     {
-        $slashes = 0;
-        while ($at > 0 && $this->source[$at - 1] === '\\') {
-            $slashes++;
-            $at--;
+        if (isset($this->links->destinations[$node]) || $this->links->destinations->offsetExists($node)) {
+            $authored = $this->links->destinations[$node];
+
+            return $authored !== null && self::matches($authored, $url) ? RegexHelper::unescape($authored) : null;
+        }
+        $text = $node->firstChild();
+        if (!$text instanceof Text || $text->next() !== null) {
+            return null;
         }
 
-        return $slashes % 2 === 1;
+        return self::matches($text->getLiteral(), $url, true) ? $text->getLiteral() : null;
     }
 
     private static function matches(string $authored, string $url, bool $autolink = false): bool
@@ -234,20 +216,20 @@ final class AuthoredDestinations
         return UrlEncoder::unescapeAndEncode($autolink ? $authored : RegexHelper::unescape($authored)) === $url;
     }
 
-    private static function readAngle(string $source, int $at): ?string
+    public static function readAngle(string $source, int $at): ?string
     {
-        $end = strpos($source, '>', $at + 1);
-        if ($end === false || str_contains(substr($source, $at + 1, $end - $at - 1), '<')) {
+        $end = $at + 1 + strcspn($source, "<>\n", $at + 1);
+        if (($source[$end] ?? '') !== '>') {
             return null;
         }
 
         return substr($source, $at + 1, $end - $at - 1);
     }
 
-    private static function readDestination(string $source, int $at): ?string
+    public static function readDestination(string $source, int $at): ?string
     {
         $length = strlen($source);
-        while ($at < $length && ($source[$at] === ' ' || $source[$at] === "\t")) {
+        while ($at < $length && ($source[$at] === ' ' || $source[$at] === "\t" || $source[$at] === "\n")) {
             $at++;
         }
         if (($source[$at] ?? null) === '<') {
@@ -287,7 +269,8 @@ final class AuthoredDestinations
         if (!$this->hasCode) {
             return false;
         }
-        $ranges = $this->ignored ?? [];
+        $this->ignored ??= $this->document === null ? [] : $this->ignoredRanges($this->document);
+        $ranges = $this->ignored;
         $low = 0;
         $high = count($ranges) - 1;
         while ($low <= $high) {
@@ -308,7 +291,7 @@ final class AuthoredDestinations
     /**
      * @return array<array{int, int}>
      */
-    private function ignoredRanges(DocumentParsedEvent $event): array
+    private function ignoredRanges(Node $document): array
     {
         $ranges = [];
         $lines = [0];
@@ -316,7 +299,7 @@ final class AuthoredDestinations
         while (($at = strpos($this->source, "\n", $at)) !== false) {
             $lines[] = ++$at;
         }
-        foreach (new NodeIterator($event->getDocument()) as $node) {
+        foreach ($document->iterator() as $node) {
             if (!$node instanceof FencedCode && !$node instanceof IndentedCode && !$node instanceof HtmlBlock) {
                 continue;
             }
@@ -336,23 +319,45 @@ final class AuthoredDestinations
         $blockAt = 0;
         $blockCount = count($blocks);
         preg_match_all('/(?<!\\\\)(`+)/', $this->source, $ticks, PREG_OFFSET_CAPTURE);
-        $opening = null;
+        $runs = [];
         foreach ($ticks[1] as [$run, $at]) {
             while ($blockAt < $blockCount && $blocks[$blockAt][1] <= $at) {
                 $blockAt++;
             }
-            if ($blockAt < $blockCount && $blocks[$blockAt][0] <= $at) {
-                continue;
-            }
-            if ($opening === null) {
-                $opening = [$at, strlen($run)];
-            } elseif (strlen($run) === $opening[1]) {
-                $ranges[] = [$opening[0], $at + strlen($run)];
-                $opening = null;
+            if ($blockAt >= $blockCount || $blocks[$blockAt][0] > $at) {
+                $runs[] = [$at, strlen($run)];
             }
         }
 
-        return self::mergedRanges($ranges);
+        return self::mergedRanges([...$ranges, ...self::codeSpans($runs)]);
+    }
+
+    /**
+     * A backtick run opens a code span closed by the next run of the same length; an unclosed run is text.
+     *
+     * @param array<array{int, int}> $runs Offset and length of each run.
+     *
+     * @return array<array{int, int}>
+     */
+    private static function codeSpans(array $runs): array
+    {
+        $next = [];
+        $following = [];
+        for ($i = count($runs) - 1; $i >= 0; $i--) {
+            $following[$i] = $next[$runs[$i][1]] ?? null;
+            $next[$runs[$i][1]] = $i;
+        }
+        $spans = [];
+        $count = count($runs);
+        for ($i = 0; $i < $count; $i++) {
+            $close = $following[$i];
+            if ($close !== null) {
+                $spans[] = [$runs[$i][0], $runs[$close][0] + $runs[$close][1]];
+                $i = $close;
+            }
+        }
+
+        return $spans;
     }
 
     /**

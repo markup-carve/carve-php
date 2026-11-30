@@ -38,7 +38,7 @@ final class EscapedEmailParser implements InlineParserInterface
     {
         $cursor = $context->getCursor();
         $line = $cursor->getLine();
-        $at = strlen($line) - strlen($cursor->getRemainder());
+        $at = $cursor->getBytePosition();
         $literal = self::literal($line, $at);
         // A later escaped plus of the same literal is plain text inside the link the first one makes.
         if ($literal === null || str_contains(substr($line, $literal[0], $at - $literal[0]), '\\+')) {
@@ -61,13 +61,17 @@ final class EscapedEmailParser implements InlineParserInterface
      */
     public function resolve(): void
     {
+        $parents = [];
         foreach ($this->markers as $marker) {
             $parent = $marker->parent();
             $link = self::nested($marker) ? null : self::link($marker);
             $marker->replaceWith($link ?? new Text('+'));
             if ($parent !== null) {
-                AdjacentTextMerger::mergeChildNodes($parent);
+                $parents[spl_object_id($parent)] = $parent;
             }
+        }
+        foreach ($parents as $parent) {
+            AdjacentTextMerger::mergeChildNodes($parent);
         }
     }
 
