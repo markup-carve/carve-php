@@ -23,6 +23,11 @@ final class Sink
      */
     public array $raw = [];
 
+    /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public array $losses = [];
+
     public static function escape(string $value): string
     {
         return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], $value);

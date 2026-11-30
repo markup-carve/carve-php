@@ -42,7 +42,7 @@ final class AuthoredDestinations
 
     private bool $hasReferences;
 
-    public function __construct(private string $source, private AuthoredLinkParser $links)
+    public function __construct(private string $source, private InlineLinkParser $links)
     {
         $this->hasCode = str_contains($source, '`') || str_contains($source, '<')
             || str_contains($source, "\t") || str_contains($source, '    ') || str_contains($source, '~~~');
@@ -136,7 +136,7 @@ final class AuthoredDestinations
             }
             $authored = $start === false ? null : self::readDestination($line, $start + 2);
             if ($authored !== null && self::matches($authored, $url)) {
-                $this->referenceDestinations[$id] = RegexHelper::unescape($authored);
+                $this->referenceDestinations[$id] = Entities::unescape($authored);
 
                 return $this->referenceDestinations[$id];
             }
@@ -200,7 +200,7 @@ final class AuthoredDestinations
         if (isset($this->links->destinations[$node]) || $this->links->destinations->offsetExists($node)) {
             $authored = $this->links->destinations[$node];
 
-            return $authored !== null && self::matches($authored, $url) ? RegexHelper::unescape($authored) : null;
+            return $authored !== null && self::matches($authored, $url) ? Entities::unescape($authored) : null;
         }
         $text = $node->firstChild();
         if (!$text instanceof Text || $text->next() !== null) {
@@ -216,7 +216,13 @@ final class AuthoredDestinations
             return true;
         }
 
-        return UrlEncoder::unescapeAndEncode($autolink ? $authored : RegexHelper::unescape($authored)) === $url;
+        if ($autolink) {
+            return UrlEncoder::unescapeAndEncode($authored) === $url;
+        }
+
+        // The library's own reading of a definition decodes references after escapes (carve#7028).
+        return UrlEncoder::unescapeAndEncode(Entities::unescape($authored)) === $url
+            || UrlEncoder::unescapeAndEncode(RegexHelper::unescape($authored)) === $url;
     }
 
     public static function readAngle(string $source, int $at): ?string

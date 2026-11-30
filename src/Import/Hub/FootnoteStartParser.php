@@ -13,7 +13,7 @@ use League\CommonMark\Reference\Reference;
 
 /**
  * league/commonmark's footnote start parser advances the cursor by the label's bytes, not its characters, so a
- * non-ASCII label cut the start of the note; this one counts characters.
+ * non-ASCII label cut the start of the note; this one counts characters and refuses a label whose closer is escaped.
  */
 final class FootnoteStartParser implements BlockStartParserInterface
 {
@@ -23,6 +23,10 @@ final class FootnoteStartParser implements BlockStartParserInterface
             return BlockStart::none();
         }
         if (preg_match('/^\[\^([^\s^\]]+)\]\:(?:\s|$)/u', ltrim($cursor->getRemainder(), " \t"), $match) !== 1) {
+            return BlockStart::none();
+        }
+        // An odd backslash run escapes the closer, so the label never closes (cmark-gfm).
+        if (strspn(strrev($match[1]), '\\') % 2 === 1) {
             return BlockStart::none();
         }
         $cursor->advanceToNextNonSpaceOrTab();

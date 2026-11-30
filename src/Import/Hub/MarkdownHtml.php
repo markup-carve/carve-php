@@ -10,7 +10,6 @@ use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
-use League\CommonMark\Extension\Footnote\FootnoteExtension;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
@@ -18,7 +17,8 @@ use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
 use League\CommonMark\Extension\Highlight\Mark;
 use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
-use League\CommonMark\Extension\TaskList\TaskListExtension;
+use League\CommonMark\Extension\TaskList\TaskListItemMarker;
+use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -38,6 +38,13 @@ final class MarkdownHtml
      */
     private const UNCOUNTED_LEVELS = 8;
 
+    /**
+     * The library's task list priority, below the footnote reference parsers.
+     *
+     * @var int
+     */
+    private const TASK_PRIORITY = 35;
+
     public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
         $input = self::frontmatter($input, $sink);
@@ -56,9 +63,10 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        if ($gfm && AuthoredDestinations::mayEncode($input)) {
-            $links = new AuthoredLinkParser();
-            $environment->addInlineParser($links, 31);
+        $authored = $gfm && AuthoredDestinations::mayEncode($input);
+        $links = new InlineLinkParser($authored);
+        $environment->addInlineParser($links, self::PRIORITY);
+        if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
         if ($highlight) {
@@ -72,6 +80,7 @@ final class MarkdownHtml
         }
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
+        $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -81,14 +90,19 @@ final class MarkdownHtml
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addExtension(new BudgetTableExtension($budget));
-            $environment->addExtension(new TaskListExtension());
-            $environment->addExtension(new FootnoteExtension());
+            $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
+            $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
+            $environment->addExtension(new GfmFootnoteExtension());
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
             if (str_contains($input, '*[')) {
                 $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
             }
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
+            if (str_contains($input, '[!')) {
+                $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
+            }
+            $environment->addInlineParser(new FootnoteRefParser(), self::PRIORITY);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);

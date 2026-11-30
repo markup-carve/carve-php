@@ -77,6 +77,11 @@ final class ImportContext
     public bool $listTable = false;
 
     /**
+     * CommonMark strips spaces and tabs at a block's edges, not U+000C; a GFM table cell strips it (carve#7076).
+     */
+    public bool $markdownEdges = false;
+
+    /**
      * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
      */
     public ?HtmlNodeBudget $nodeBudget = null;
