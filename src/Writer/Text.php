@@ -1650,7 +1650,7 @@ final class Text
     public static function escapePairs(string $value, Context $c, int $next): string
     {
         // A caption keeps its pair escapes in a traced write too: its group is written alone and kept where it reads back.
-        if ($c->writerState?->repairTrace !== null && self::$captionTexts === null) {
+        if ($c->inRuby || $c->writerState?->repairTrace !== null && self::$captionTexts === null) {
             return self::escape($value, $c, $next);
         }
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.

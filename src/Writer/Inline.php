@@ -2028,7 +2028,7 @@ final class Inline
         if ($out === null) {
             $this->w->lose($path, $type, null);
             $out = $this->children($node, $path, $c, $next, 'fallback');
-        } elseif (!in_array($type, ['soft_break', 'hard_break', 'comment'], true)) {
+        } elseif (!in_array($type, ['soft_break', 'hard_break', 'comment', 'ruby'], true)) {
             // C2-W-076: the attribute block is glued to its host. C2-I-040: a span takes the block with no part.
             $block = BraceBlock::of($node, ['pipes' => $c->inCell]);
             $out .= $type === 'span' && $block === '' ? '{}' : $block;
@@ -2567,6 +2567,37 @@ final class Inline
     }
 
     /**
+     * C2-A-175: ruby has no spelling; it is each base with its annotation in parentheses.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return string
+     */
+    private function ruby(array $node, string $path, Context $c): string
+    {
+        $this->w->lose($path, 'ruby', null);
+        $out = '';
+        [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
+        // Each base and annotation is written as content of its own, with no neighbor and no bracket around it.
+        $c->inRuby = true;
+        $c->inBracket = false;
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+            $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
+            $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
+            $c->last = 0;
+            $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
+            $c->last = 0;
+            $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
+        }
+        [$c->inRuby, $c->inBracket] = [$inRuby, $inBracket];
+        $this->moved($c, $out);
+
+        return $out;
+    }
+
+    /**
      * @param array<mixed> $node
      * @param string $type
      * @param string $path
@@ -2579,6 +2610,9 @@ final class Inline
     {
         if ($type === 'inline_extension') {
             return $this->extension($node, $path, $c, $next);
+        }
+        if ($type === 'ruby') {
+            return $this->ruby($node, $path, $c);
         }
 
         return $type === 'citation_group' ? $this->citations($node, $path) : null;
