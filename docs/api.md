@@ -464,6 +464,7 @@ Class. Provisional. Invisible `:index[term]` markers (`carve.indexTerm`), collec
 Class. Provisional. `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references` directive and an optional CSL-JSON pool, with a generated list of the cited entries (`carve.references`).
 
 - `static bundle(string $mode = 'numbered', ?array $bibliography = null): Bundle`
+- `static standardDefinitions(string $mode): array`: C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render without `renderWithDocumentTransforms()` runs it.
 - `static citeDefinition(): ExtensionDefinition`: C2-X-058: the registered `cite` matcher. Without the transform each citation keeps its core-text fallback.
 - `static claim(Claim $claim): ?Node`
 - `static transform(Node $view, string $mode, ?array $bibliography): Node`

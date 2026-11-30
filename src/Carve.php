@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -1240,7 +1241,13 @@ final class Carve
     {
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $list = [];
+            $cite = self::citeMode($options['renderers'] ?? null);
             foreach ($options['extensions'] as $item) {
+                if ($item === Citations::CITE && $cite !== null) {
+                    array_push($list, ...Citations::standardDefinitions($cite));
+
+                    continue;
+                }
                 if ($item instanceof ExtensionProvider) {
                     foreach ($item->definitions() as $definition) {
                         $list[] = $definition;
@@ -1261,6 +1268,20 @@ final class Carve
         }
 
         return $options;
+    }
+
+    // C2-X-058: the standard cite renderer needs the bundle's references directive and its transform.
+
+    private static function citeMode(mixed $renderers): ?string
+    {
+        $renderer = is_array($renderers) ? $renderers[Citations::CITE] ?? null : null;
+        if ($renderer === 'standard') {
+            return Citations::MODES[0];
+        }
+        $mode = is_array($renderer) && array_keys($renderer) === ['standard'] && is_array($renderer['standard'])
+            && array_keys($renderer['standard']) === ['mode'] ? $renderer['standard']['mode'] : null;
+
+        return in_array($mode, Citations::MODES, true) ? $mode : null;
     }
 
     /**
