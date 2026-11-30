@@ -40,6 +40,8 @@ final class DjotBlockParser extends BlockParser
      */
     public array $attributedNotes = [];
 
+    private ?string $spaceMarker = null;
+
     public function __construct()
     {
         parent::__construct();
@@ -62,8 +64,18 @@ final class DjotBlockParser extends BlockParser
             $node->setAttribute('class', $class);
         }
         $this->ownClasses = new WeakMap();
+        if ($this->spaceMarker !== null) {
+            DjotCommentSpaces::mark($document, $this->spaceMarker);
+        }
 
         return $document;
+    }
+
+    public function markCommentSpaces(?string $marker): self
+    {
+        $this->spaceMarker = $marker;
+
+        return $this;
     }
 
     public function deferReference(Link $node, string $label, int $line, int $column): void
@@ -97,8 +109,24 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * djot.js reads `[label]:url` without a space as a reference definition; the library needs the space.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseReferenceDefinition(array $lines, int $start): ?int
+    {
+        if (preg_match('/\A([ \t]*\[[^\]]*\]:)([^ \t]+)\z/', $lines[$start], $match) === 1) {
+            $lines[$start] = $match[1] . ' ' . $match[2];
+        }
+
+        return parent::tryParseReferenceDefinition($lines, $start);
+    }
+
+    /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
+     * djot.js also drops further blanks before the caption text, which the library keeps.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -106,8 +134,8 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
     {
-        if (preg_match('/^\^\t/', $lines[$start]) === 1) {
-            $lines[$start] = '^ ' . substr($lines[$start], 2);
+        if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
+            $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
 
         return parent::tryParseCaption($parent, $lines, $start);

@@ -19,6 +19,11 @@ final class Sink
     public string $frontmatter = '';
 
     /**
+     * The marker of `DjotCommentSpaces`, when the Djot input has a braced comment.
+     */
+    public ?string $djotSpaceMarker = null;
+
+    /**
      * @var array<array{format: string, value: string}>
      */
     public array $raw = [];

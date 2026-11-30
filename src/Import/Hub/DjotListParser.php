@@ -45,6 +45,13 @@ final class DjotListParser extends ListParser
      */
     public function parseListItemMarker(string $line): ?array
     {
+        // djot.js reads a roman marker in one case only: `Iv.` is text.
+        if (
+            preg_match('/\A\(?([ivxlcdmIVXLCDM]{2,})[.)]/', $line, $roman) === 1
+            && strtolower($roman[1]) !== $roman[1] && strtoupper($roman[1]) !== $roman[1]
+        ) {
+            return null;
+        }
         $info = parent::parseListItemMarker(preg_replace(self::MARKER_TAB, '$1 ', $line, 1) ?? $line);
         if ($info === null) {
             return null;

@@ -13,7 +13,8 @@ final class DjotHtml
 {
     public static function html(string $input, Sink $sink): string
     {
-        $parser = new DjotBlockParser();
+        $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
+        $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
         $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
