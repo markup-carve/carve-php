@@ -1807,6 +1807,14 @@ final class Markdown
 
     private function flatDiv(Node $node, BlockRun $run): void
     {
+        $table = ListTableMarkdown::divAsTable($node);
+        if ($table !== null) {
+            $group = $node->f['groupLabel'] ?? null;
+            $label = is_string($group) ? self::strongLine(self::escapeText($group)) : '';
+            $this->writeText($run, $label . $this->blockTable($table));
+
+            return;
+        }
         $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
         $this->flatTitled($node, $run);
     }
