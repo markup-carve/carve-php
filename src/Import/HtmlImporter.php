@@ -109,7 +109,9 @@ final class HtmlImporter
         if ($direct && self::exceedsPlainBlockPrefix($html)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
-        $root = HtmlParser::parse($html, $legacyParser);
+        // C2-M-003: U+0000 in text is U+FFFD, where the HTML5 parser drops it in body text.
+        $parsed = str_replace("\0", "\u{FFFD}", $html);
+        $root = HtmlParser::parse($parsed, $legacyParser);
         $nodeBudget = HtmlNodeBudget::check($root, $maxNodes);
         if ($direct && self::exceedsForeignBlockDepth($root)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
