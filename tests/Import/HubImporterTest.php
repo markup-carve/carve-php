@@ -395,8 +395,9 @@ final class HubImporterTest extends TestCase
     public function testKeepsTheLinkTailAndReportsWhatCarveCannotSpell(): void
     {
         $djot = Carve::importDocument("[closed](hello *a\nb*)\n", ['from' => 'djot']);
-        $this->assertSame("[closed](hello *ab*)\n", $djot->source);
-        $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
+        // carve#7126: the Djot destination is percent-encoded as carve-js does.
+        $this->assertSame("[closed](hello%20*ab*)\n", $djot->source);
+        $this->assertSame([], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
 
         $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ['from' => 'markdown']);
         $this->assertSame("[foo](/url \" title line1 line2 \")\n", $markdown->source);

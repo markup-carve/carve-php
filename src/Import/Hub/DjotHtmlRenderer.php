@@ -8,6 +8,7 @@ use Djot\Node\Block\Heading;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
+use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
@@ -58,9 +59,44 @@ final class DjotHtmlRenderer extends HtmlRenderer
         return parent::renderNode($node);
     }
 
+    /**
+     * The characters of JavaScript `\s`, for a PCRE class.
+     *
+     * @var string
+     */
+    public const JS_SPACE = '\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}';
+
+    /**
+     * The characters the 0.1 importer percent-encoded in a destination; Carve cannot spell whitespace there (C2-I-067).
+     *
+     * @var string
+     */
+    private const UNSPELLED_DESTINATION = '/[' . self::JS_SPACE . '"<>`]/u';
+
+    private static function encodeDestination(string $destination): string
+    {
+        return preg_replace_callback(
+            self::UNSPELLED_DESTINATION,
+            static fn (array $match): string => rawurlencode($match[0]),
+            $destination,
+        ) ?? $destination;
+    }
+
+    protected function renderLink(Link $node): string
+    {
+        $destination = $node->getDestination();
+        if ($destination !== null && !$node->isAutolink()) {
+            $node->setDestination(self::encodeDestination($destination));
+        }
+
+        return parent::renderLink($node);
+    }
+
     protected function renderImage(Image $node): string
     {
         if ($this->parser?->hasUndefinedReference($node) !== true) {
+            $node->setSource(self::encodeDestination($node->getSource()));
+
             return parent::renderImage($node);
         }
 
