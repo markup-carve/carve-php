@@ -1500,7 +1500,7 @@ final class Markdown
     private function heading(Node $node): string
     {
         $inline = $this->oneLine(fn (): string => $this->inlines($node->children ?? []));
-        $text = self::trimSpace((string)preg_replace('/[ \t\n]+/', ' ', $inline));
+        $text = self::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
         // A closing run of `#` would be read as the optional closing sequence.
         $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
         $level = $node->f['level'] ?? 1;
