@@ -27,10 +27,16 @@ final class DjotInlineParser extends InlineParser
 {
     private bool $doublePairOpen = false;
 
-    public function parse(Node $parent, string $text, int $sourceLine = 0, ?array $sourceLineMap = null, ?int $sourceColumn = null): void
-    {
+    public function parse(
+        Node $parent,
+        string $text,
+        int $sourceLine = 0,
+        ?array $sourceLineMap = null,
+        ?int $sourceColumn = null,
+        bool $endsLine = true,
+    ): void {
         $this->doublePairOpen = false;
-        parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn);
+        parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
     }
 
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
