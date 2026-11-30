@@ -10,9 +10,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Editor nodes the 0.1 bridge read and the 0.2 kit does not write: stock Tiptap `mention` and the 0.1 inline names
- * (carve#7049). Ported from carve-php 0.1.18 `tests/TestCase/ProseMirror/AStockTiptapMentionIsNamedByItsIdTest.php`
- * and carve-rs 0.1.14 `tests/prosemirror_bridge.rs` and `tests/prosemirror_literal_and_comment_text_is_child_content.rs`.
+ * Editor nodes the 0.1 bridge read and the 0.2 kit does not write: stock Tiptap `mention`, the 0.1 inline names and
+ * text directly in a table cell (carve#7049, carve#7057). Ported from carve-php 0.1.18
+ * `tests/TestCase/ProseMirror/AStockTiptapMentionIsNamedByItsIdTest.php` and carve-rs 0.1.14
+ * `tests/prosemirror_bridge.rs`, `tests/prosemirror_literal_and_comment_text_is_child_content.rs` and
+ * `tests/prosemirror_table_cells_follow_the_map.rs`.
  */
 final class LegacyEditorNodesTest extends TestCase
 {
@@ -124,5 +126,74 @@ final class LegacyEditorNodesTest extends TestCase
         $tree = (new ProseMirrorToCarve())->toTree($doc);
 
         $this->assertSame(['type' => 'comment', 'form' => 'braced', 'value' => 'n'], $tree['children'][0]['children'][1]);
+    }
+
+    public function testTextDirectlyInACellReadsAsTheCellParagraph(): void
+    {
+        $doc = [
+
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'table',
+                    'content' => [
+                        ['type' => 'tableRow', 'content' => [['type' => 'tableCell', 'content' => [['type' => 'text', 'text' => 'x']]]]],
+                    ],
+                ],
+            ],
+        ];
+        $source = (new ProseMirrorToCarve())->convert($doc);
+
+        $this->assertSame("| x |\n", $source);
+        $this->assertSame("<table>\n  <tbody>\n    <tr><td>x</td></tr>\n  </tbody>\n</table>", Carve::render($source));
+    }
+
+    public function testTheEarlierCellShapeStillReads(): void
+    {
+        $cell = static fn (string $type, string $text): array => [
+
+            'type' => $type,
+            'attrs' => [
+                'colspan' => 1,
+                'rowspan' => 1,
+            ],
+            'content' => [
+                ['type' => 'text', 'text' => $text],
+            ],
+        ];
+        $doc = [
+
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'table',
+                    'content' => [
+                        ['type' => 'tableRow', 'content' => [$cell('tableHeader', 'a'), $cell('tableHeader', 'b')]],
+                        [
+
+                            'type' => 'tableRow',
+                            'content' => [
+                                $cell('tableCell', 'x'),
+                                [
+
+                                    'type' => 'tableCell',
+                                    'content' => [
+                                        ['type' => 'text', 'text' => 'y'],
+                                        ['type' => 'text', 'text' => 'b', 'marks' => [['type' => 'bold']]],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $bridge = new ProseMirrorToCarve();
+
+        $this->assertSame("|= a |= b |\n| x | y{*b*} |\n", $bridge->convert($doc));
+        $mark = '/children/0/children/1/children/0/children/1/children/0/children/1';
+        $this->assertSame('/content/0/content/1/content/1/content/1/marks/0', $bridge->pointerFor($mark));
     }
 }

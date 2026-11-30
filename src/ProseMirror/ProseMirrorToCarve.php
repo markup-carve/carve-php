@@ -67,6 +67,25 @@ final class ProseMirrorToCarve
     ];
 
     /**
+     * Inline nodes that a cell of the 0.1 editor shape holds directly, without a paragraph.
+     *
+     * @var array<string, true>
+     */
+    private const INLINE_LEAVES = [
+        'text' => true,
+        'hardBreak' => true,
+        'carveSoftBreak' => true,
+        'carveMath' => true,
+        'carveFootnoteRef' => true,
+        'carveInline' => true,
+        'mention' => true,
+        'carveMention' => true,
+        'carveTag' => true,
+        'carveLiteral' => true,
+        'carveCommentInline' => true,
+    ];
+
+    /**
      * The tree node `@name` or `#name` parses to, by that source; null when it does not parse to one such node.
      *
      * @var array<string, array<string, mixed>|null>
@@ -1153,14 +1172,16 @@ final class ProseMirrorToCarve
      */
     private function cell(array $pm, string $pointer): array
     {
-        $content = self::content($pm);
+        $content = self::cellContent(self::content($pm));
         $single = count(array_filter($content, static fn (array $c): bool => !self::isPlaceholder($c))) === 1;
         $children = [];
         foreach ($content as $at => $child) {
             if (self::isPlaceholder($child)) {
                 continue;
             }
-            $node = $this->block($child, $pointer . '/content/' . $at);
+            $node = isset($child['$run'])
+                ? self::tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
+                : $this->block($child, $pointer . '/content/' . $at);
             if ($node === null) {
                 continue;
             }
@@ -1182,6 +1203,40 @@ final class ProseMirrorToCarve
         $node['$pointer'] = $pointer;
 
         return $node;
+    }
+
+    /**
+     * The cell's children by content index. A run of inline nodes the 0.1 editor kept directly in a cell is one
+     * paragraph marked `$run`, at the index of its first node.
+     *
+     * @param array<array<string, mixed>> $content
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function cellContent(array $content): array
+    {
+        $out = [];
+        $first = null;
+        $run = [];
+        foreach ($content as $at => $child) {
+            $type = $child['type'] ?? null;
+            if (is_string($type) && isset(self::INLINE_LEAVES[$type])) {
+                $first ??= $at;
+                $run[] = $child;
+
+                continue;
+            }
+            if ($first !== null) {
+                $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
+                [$first, $run] = [null, []];
+            }
+            $out[$at] = $child;
+        }
+        if ($first !== null) {
+            $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
+        }
+
+        return $out;
     }
 
     /**

@@ -218,6 +218,7 @@ The way back also reads what a Tiptap setup without the kit's own content makes:
   `{"type": "mention", "attrs": {"id": "alice"}}` saves as `@alice`. A name that `@name` does not read back as one
   mention is written as text, `\@Lea Thompson`. A different `label` beside the `id` is listed by
   `ignoredAttributes()`, and a node with neither is left out.
+- Text and other inline nodes directly in a cell, as older editors saved them, are the cell's paragraph.
 
 Documents saved by the 0.1 kit also load for its inline nodes: `carveMention` and `carveTag` as above (`#name` for a
 tag), and `carveLiteral` and `carveCommentInline` with their text as child content or in the older `content`
