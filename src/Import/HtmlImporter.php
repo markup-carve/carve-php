@@ -114,8 +114,8 @@ final class HtmlImporter
         // The caller's budgets run first, so a caller limit throws `ImportLimitError` even past the engine depth guard (0.1).
         $budgeted = $maxNodes !== null || $maxDepth !== null;
         $deepPrefix = $direct && self::exceedsPlainBlockPrefix($html);
-        if ($deepPrefix && !$budgeted) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        if ($deepPrefix) {
+            self::refuseDeepPrefix($budgeted, $maxNodes, $maxDepth);
         }
         // C2-M-003: U+0000 in text is U+FFFD, where the HTML5 parser drops it in body text.
         $parsed = str_replace("\0", "\u{FFFD}", $html);
@@ -232,6 +232,26 @@ final class HtmlImporter
         unset($options['maxNodes']);
 
         return $limit;
+    }
+
+    /**
+     * A prefix deeper than the tree allows, without parsing it: one caller budget at or below that depth is exceeded
+     * whatever follows the prefix. With both budgets set, the walk decides which one the input exceeds first.
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
+     * @throws \MarkupCarve\Carve\Import\ImportLimitError
+     */
+    private static function refuseDeepPrefix(bool $budgeted, ?int $maxNodes, ?int $maxDepth): void
+    {
+        if (!$budgeted) {
+            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        }
+        if ($maxNodes === null && $maxDepth !== null && $maxDepth <= Tables::BLOCK_DEPTH) {
+            throw new ImportLimitError('depth');
+        }
+        if ($maxDepth === null && $maxNodes !== null && $maxNodes <= Tables::BLOCK_DEPTH) {
+            throw new ImportLimitError();
+        }
     }
 
     /**

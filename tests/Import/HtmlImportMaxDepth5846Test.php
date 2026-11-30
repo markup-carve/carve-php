@@ -68,6 +68,19 @@ final class HtmlImportMaxDepth5846Test extends TestCase
         $deep = str_repeat('<div>', 1000) . 'x' . str_repeat('</div>', 1000);
         self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1]));
         self::assertSame('nodes', self::limitOf($run, $deep, ['maxNodes' => 10]));
+        self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1, 'maxNodes' => 10_000]));
+        self::assertSame('nodes', self::limitOf($run, $deep, ['maxDepth' => 500, 'maxNodes' => 10]));
+    }
+
+    /**
+     * @param \Closure(string, array<string, mixed>): \MarkupCarve\Carve\Import\ImportResult $run
+     */
+    #[DataProvider('entries')]
+    public function testRefusesADeepPrefixUnderOneBudgetWithoutParsingIt(Closure $run): void
+    {
+        $deep = str_repeat('<div>', 20_000) . 'x';
+        self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1]));
+        self::assertSame('nodes', self::limitOf($run, $deep, ['maxNodes' => 200]));
     }
 
     /**

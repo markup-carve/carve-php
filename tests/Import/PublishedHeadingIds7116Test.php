@@ -67,6 +67,7 @@ final class PublishedHeadingIds7116Test extends TestCase
             'an id with a space' => ['gfm', ['bad id'], 'option preserveHeadingIds: not a list of ids'],
             'a string' => ['gfm', 'a', 'option preserveHeadingIds: not a list of ids'],
             'an empty id' => ['markdown', [''], 'option preserveHeadingIds: not a list of ids'],
+            'ill-formed UTF-8' => ['gfm', ["bad\xff"], 'option preserveHeadingIds: not a list of ids'],
             'djot' => ['djot', [], 'option preserveHeadingIds: Markdown or GFM only'],
             'html' => ['html', [], 'option preserveHeadingIds: Markdown or GFM only'],
         ];

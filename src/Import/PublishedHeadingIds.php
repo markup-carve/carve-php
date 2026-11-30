@@ -31,7 +31,8 @@ final class PublishedHeadingIds
             throw new OptionError('option preserveHeadingIds: not a list of ids');
         }
         foreach ($value as $id) {
-            if (!is_string($id) || $id === '' || preg_match('/\s/u', $id) === 1) {
+            // A failed match is ill-formed UTF-8, which no id may hold.
+            if (!is_string($id) || $id === '' || preg_match('/\s/u', $id) !== 0) {
                 throw new OptionError('option preserveHeadingIds: not a list of ids');
             }
         }
