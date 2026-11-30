@@ -87,6 +87,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'misnested pair' => ['<b>x<i>y</b></i>', '`<b>`{=html}x`<i>`{=html}y`</b>`{=html}`</i>`{=html}'],
             'unpaired opener' => ['<b>y ~~s~~', '`<b>`{=html}y ~s~'],
             'one pair of two openers' => ['<b><b>y</b>', '`<b>`{=html}*y*'],
+            'code holding an element and script content' => [
+                '<code>~~x~~</code> <script><b>y</b></script>',
+                '`<code>`{=html}~x~`</code>`{=html} `<script>`{=html}*y*`</script>`{=html}',
+            ],
             'character reference equal to the authored mark' => [
                 'x &#xE500; <span>z</span>',
                 "x \u{E500} `<span>`{=html}z`</span>`{=html}",
@@ -160,7 +164,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             '~~x~~<span title="<br>">y</span><br>z' => '~x~`<span title="<br>">`{=html}y`</span>`{=html}`<br>`{=html}z',
             '<del><del class="x">x</del>y</del>' => '~`<del class="x">`{=html}x~y`</del>`{=html}',
             '<del><del>x</del>y</del>' => '~{-x-}y~',
-            '<script><del>x</del></script>' => '`<script>`{=html}`<del>`{=html}x`</del>`{=html}`</script>`{=html}',
+            '<script><del>x</del></script>' => '`<script>`{=html}~x~`</script>`{=html}',
         ];
         foreach ($cases as $input => $expected) {
             $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
@@ -170,12 +174,11 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         }
     }
 
-    public function testScriptTextDoesNotTurnIntoStrikeAfterAnUnmatchedClosingTag(): void
+    public function testScriptContentReadsAStrikePairAsReleased(): void
     {
         $result = Carve::importDocument('*[A]: <script>const s="</code><del>x</del>";</script>' . "\n\nA\n", ['from' => 'gfm']);
 
-        self::assertStringContainsString('`<del>`{=html}x`</del>`{=html}', $result->source);
-        self::assertStringNotContainsString('~x~', $result->source);
+        self::assertSame('*[A]: `<script>`{=html}const s=\\"`</code>`{=html}~x~\\";`</script>`{=html}' . "\n\nA\n", $result->source);
         self::assertSame([], $result->codes());
     }
 

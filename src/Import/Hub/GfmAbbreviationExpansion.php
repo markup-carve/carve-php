@@ -49,9 +49,8 @@ final class GfmAbbreviationExpansion
         while (str_contains($html, $marker)) {
             $marker .= "\u{E001}";
         }
-        [$html, $rawTags] = self::rawCodeTags($html, $expansion);
+        [$html, $rawTags] = self::rawUnknownTags($html, [], $authored);
         [$html, $rawTags] = self::rawComments($html, $rawTags);
-        [$html, $rawTags] = self::rawUnknownTags($html, $rawTags, $authored);
         $html = self::strikeHtml(str_replace($authored, '', $html), $marker);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
@@ -169,8 +168,9 @@ final class GfmAbbreviationExpansion
         }
         $pattern = '/(?<=' . preg_quote($authored, '/') . ')(?:<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
             . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/u';
-        preg_match_all($pattern, $inner, $found, PREG_SET_ORDER);
-        $read = self::readTags(array_map(static fn (array $tag): array => [$tag[0], strtolower($tag[1] ?? '')], $found));
+        preg_match_all($pattern, $inner, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $tags = array_map(static fn (array $tag): array => [$tag[0][0], strtolower($tag[1][0] ?? ''), $tag[0][1]], $found);
+        $read = self::readTags($tags, $inner, $authored);
         $at = 0;
         $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$at, $read, $base): string {
             if ($read[$at++]) {
@@ -186,18 +186,20 @@ final class GfmAbbreviationExpansion
     }
 
     /**
-     * Which tags are read: only properly nested pairs of attribute-less read tags. An unpaired or misnested read tag stays
-     * raw, as does every opener a misnested closer crosses.
+     * Which tags are read: only properly nested, non-empty pairs of attribute-less read tags. An unpaired or misnested read
+     * tag stays raw, as does every opener a misnested closer crosses.
      *
-     * @param array<int, array{string, string}> $tags
+     * @param array<int, array{string, string, int}> $tags
+     * @param string $html
+     * @param string $authored
      *
      * @return array<int, bool>
      */
-    private static function readTags(array $tags): array
+    private static function readTags(array $tags, string $html, string $authored): array
     {
         $read = array_fill(0, count($tags), false);
         $open = [];
-        foreach ($tags as $at => [$tag, $name]) {
+        foreach ($tags as $at => [$tag, $name, $start]) {
             if ($name === '' || preg_match(self::READ_TAG, $tag) !== 1) {
                 continue;
             }
@@ -206,21 +208,42 @@ final class GfmAbbreviationExpansion
 
                 continue;
             }
-            $depth = count($open) - 1;
-            while ($depth >= 0 && $open[$depth][0] !== $name) {
-                $depth--;
-            }
-            if ($depth < 0) {
+            $opener = self::pairOpener($open, $name);
+            if ($opener === null) {
                 continue;
             }
-            $crossed = array_splice($open, $depth);
-            if (count($crossed) === 1) {
-                $read[$crossed[0][1]] = true;
+            $from = $tags[$opener][2] + strlen($tags[$opener][0]);
+            $content = str_replace($authored, '', substr($html, $from, $start - $from));
+            // An empty pair, and code holding any element or comment, stays raw.
+            if ($content !== '' && !($name === 'code' && str_contains($content, '<'))) {
+                $read[$opener] = true;
                 $read[$at] = true;
             }
         }
 
         return $read;
+    }
+
+    /**
+     * Pops the opener a closer names, and returns it only when the closer crosses no other opener.
+     *
+     * @param array<int, array{string, int}> $open
+     * @param string $name
+     *
+     * @return int|null
+     */
+    private static function pairOpener(array &$open, string $name): ?int
+    {
+        $depth = count($open) - 1;
+        while ($depth >= 0 && $open[$depth][0] !== $name) {
+            $depth--;
+        }
+        if ($depth < 0) {
+            return null;
+        }
+        $crossed = array_splice($open, $depth);
+
+        return count($crossed) === 1 ? $crossed[0][1] : null;
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
@@ -266,46 +289,6 @@ final class GfmAbbreviationExpansion
         return $fence . $tag . $fence . '{=html}';
     }
 
-    /**
-     * @return array{string, array<string, string>}
-     */
-    private static function rawCodeTags(string $html, string $expansion): array
-    {
-        $authored = preg_replace('/(`+)[\s\S]*?\1/', '', $expansion) ?? $expansion;
-        $hasRawTag = self::hasRawTextTag($authored)
-            || preg_match('/<(code|pre)\b[^>]*>[\s\S]*?<[^>]+>[\s\S]*?<\/\1>/i', $authored) === 1;
-        $hasCodeSpan = preg_match('/(`+)[\s\S]*?\1/', $expansion) === 1;
-        if (!$hasRawTag || $hasCodeSpan) {
-            return [$html, []];
-        }
-        $base = "\u{E100}";
-        while (str_contains($html, $base)) {
-            $base .= "\u{E101}";
-        }
-        $pattern = '/<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/i';
-        preg_match_all($pattern, $html, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-        $rawTags = [];
-        $output = '';
-        $at = 0;
-        $protected = [];
-        foreach ($matches as $match) {
-            $name = strtolower($match[1][0] ?? '');
-            [$tag, $start] = $match[0];
-            $outer = in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true);
-            if ($outer || $protected !== []) {
-                $token = $base . count($rawTags) . $base;
-                $output .= substr($html, $at, $start - $at) . $token;
-                $rawTags[$token] = self::rawTag($tag);
-                $at = $start + strlen($tag);
-            }
-            if ($outer) {
-                self::updateProtectedTags($protected, $name, $tag);
-            }
-        }
-
-        return [$output . substr($html, $at), $rawTags];
-    }
-
     private static function strikeHtml(string $html, string $marker): string
     {
         $spans = self::strikeSpans($html);
@@ -332,18 +315,9 @@ final class GfmAbbreviationExpansion
         preg_match_all($pattern, $html, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $open = [];
         $spans = [];
-        $protected = [];
         foreach ($tags as $tag) {
             $name = strtolower($tag[1][0] ?? '');
             [$text, $start] = $tag[0];
-            if (in_array($name, ['code', 'pre', 'script', 'style', 'textarea'], true)) {
-                self::updateProtectedTags($protected, $name, $text);
-
-                continue;
-            }
-            if ($protected !== []) {
-                continue;
-            }
             // A tag with attributes or spaces stays raw, so it neither opens nor closes a strike.
             if (!in_array($name, ['del', 's'], true) || preg_match(self::READ_TAG, $text) !== 1) {
                 continue;
@@ -369,18 +343,6 @@ final class GfmAbbreviationExpansion
         }
 
         return $spans;
-    }
-
-    private static function hasRawTextTag(string $html): bool
-    {
-        preg_match_all('/<!--[\s\S]*?-->|<([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/', $html, $tags);
-        foreach ($tags[1] as $name) {
-            if (isset(self::RAW_TEXT_TAGS[strtolower($name)])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
