@@ -75,6 +75,20 @@ final class DjotInlineParser extends InlineParser
         return parent::applyConsecutiveAttributes($node, $text, $startPos);
     }
 
+    /**
+     * djot.js reads each `{...}` group on its own and then merges it into the target: a group's class is appended
+     * to the classes of earlier groups, every other key replaces.
+     */
+    protected function applyAttributesToNode(Node $node, string $attrStr): void
+    {
+        $group = new Span();
+        parent::applyAttributesToNode($group, $attrStr);
+        foreach ($group->getAttributes() as $key => $value) {
+            $earlier = $key === 'class' ? (string)$node->getAttribute('class') : '';
+            $node->setAttribute($key, $earlier !== '' ? $earlier . ' ' . $value : $value);
+        }
+    }
+
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
     {
         if ($quote === '"') {

@@ -35,7 +35,7 @@ final class DjotListParser extends ListParser
 
     public function __construct(private Closure $opensBlock)
     {
-        $this->fences = new FencedBlockParser();
+        $this->fences = new DjotFencedBlockParser();
     }
 
     /**
