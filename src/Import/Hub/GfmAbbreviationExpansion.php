@@ -13,6 +13,11 @@ use MarkupCarve\Carve\Carve;
 
 final class GfmAbbreviationExpansion
 {
+    /**
+     * @var array<string, true>
+     */
+    private const RAW_TEXT_TAGS = ['script' => true, 'style' => true, 'textarea' => true];
+
     private static ?MarkdownConverter $converter = null;
 
     public static function normalize(string $source): string
@@ -35,6 +40,7 @@ final class GfmAbbreviationExpansion
             $marker .= "\u{E001}";
         }
         [$html, $rawTags] = self::rawCodeTags(self::strikeHtml($html, $marker), $expansion);
+        [$html, $rawTags] = self::rawComments($html, $rawTags);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
@@ -51,6 +57,33 @@ final class GfmAbbreviationExpansion
         }
 
         return $parts[1] . $normalized;
+    }
+
+    /**
+     * An HTML comment in an expansion stays raw inline HTML, as in 0.1; the HTML importer would drop it.
+     *
+     * @param string $html
+     * @param array<string, string> $rawTags
+     *
+     * @return array{string, array<string, string>}
+     */
+    private static function rawComments(string $html, array $rawTags): array
+    {
+        if (!str_contains($html, '<!--')) {
+            return [$html, $rawTags];
+        }
+        $base = "\u{E200}";
+        while (str_contains($html, $base)) {
+            $base .= "\u{E201}";
+        }
+        $html = preg_replace_callback('/<!--[\s\S]*?-->/', static function (array $match) use (&$rawTags, $base): string {
+            $token = $base . count($rawTags) . $base;
+            $rawTags[$token] = self::rawTag($match[0]);
+
+            return $token;
+        }, $html) ?? $html;
+
+        return [$html, $rawTags];
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
@@ -102,7 +135,7 @@ final class GfmAbbreviationExpansion
     private static function rawCodeTags(string $html, string $expansion): array
     {
         $authored = preg_replace('/(`+)[\s\S]*?\1/', '', $expansion) ?? $expansion;
-        $hasRawTag = preg_match('/<(?:script|style|textarea)\b/i', $authored) === 1
+        $hasRawTag = self::hasRawTextTag($authored)
             || preg_match('/<(code|pre)\b[^>]*>[\s\S]*?<[^>]+>[\s\S]*?<\/\1>/i', $authored) === 1;
         $hasCodeSpan = preg_match('/(`+)[\s\S]*?\1/', $expansion) === 1;
         if (!$hasRawTag || $hasCodeSpan) {
@@ -200,6 +233,18 @@ final class GfmAbbreviationExpansion
         return $spans;
     }
 
+    private static function hasRawTextTag(string $html): bool
+    {
+        preg_match_all('/<!--[\s\S]*?-->|<([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/', $html, $tags);
+        foreach ($tags[1] as $name) {
+            if (isset(self::RAW_TEXT_TAGS[strtolower($name)])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @param array<string> $stack
      * @param string $name
@@ -207,6 +252,15 @@ final class GfmAbbreviationExpansion
      */
     private static function updateProtectedTags(array &$stack, string $name, string $tag): void
     {
+        $top = end($stack);
+        // Inside raw text only the element's own closer is a tag.
+        if ($top !== false && isset(self::RAW_TEXT_TAGS[$top])) {
+            if (str_starts_with($tag, '</') && $name === $top) {
+                array_pop($stack);
+            }
+
+            return;
+        }
         if (str_starts_with($tag, '</')) {
             if (end($stack) === $name) {
                 array_pop($stack);

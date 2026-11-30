@@ -6,6 +6,14 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 final class GfmAbbreviationCodeFold
 {
+    /**
+     * A line that starts a block interrupting the definition's paragraph, so no code span continues onto it.
+     *
+     * @var string
+     */
+    private const INTERRUPT = '/\A {0,3}(?:#{1,6}(?:[ \t]|\z)|>|[-+*][ \t]+\S|1[.)][ \t]+\S|`{3,}|~{3,}'
+        . '|(?:\*[ \t]*){3,}\z|(?:-[ \t]*){3,}\z|(?:_[ \t]*){3,}\z)/';
+
     public static function fold(string $input): string
     {
         if (!str_contains($input, '*[') || !str_contains($input, '`') || !str_contains($input, "\n")) {
@@ -33,17 +41,18 @@ final class GfmAbbreviationCodeFold
         return implode('', $lines);
     }
 
-    private static function inFence(string $body, string &$fence): bool
+    public static function inFence(string $body, string &$fence): bool
     {
         $visible = preg_replace('/\A(?: {0,3}> ?)+/', '', $body) ?? $body;
         if ($fence !== '') {
-            if (preg_match('/\A {0,3}' . preg_quote($fence[0], '/') . '{' . strlen($fence) . ',}[ \t]*\z/', $visible) === 1) {
+            if (preg_match('/\A[ \t]*' . preg_quote($fence[0], '/') . '{' . strlen($fence) . ',}[ \t]*\z/', $visible) === 1) {
                 $fence = '';
             }
 
             return true;
         }
-        if (preg_match('/\A {0,3}(`{3,}|~{3,})/', $visible, $match) === 1) {
+        // Leniently: a fence opened after list markers or deeper indentation also keeps its lines unfolded.
+        if (preg_match('/\A[ \t]*(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*(`{3,}|~{3,})/', $visible, $match) === 1) {
             $fence = $match[1];
 
             return true;
@@ -131,7 +140,7 @@ final class GfmAbbreviationCodeFold
     {
         for ($i = $at + 1, $count = count($lines); $i < $count; $i++) {
             $content = self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent);
-            if ($content === '' || $content === null) {
+            if ($content === '' || $content === null || preg_match(self::INTERRUPT, $content) === 1) {
                 return null;
             }
             if (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) < 1) {

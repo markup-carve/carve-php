@@ -42,7 +42,7 @@ final class MarkdownHtml
     {
         $input = self::frontmatter($input, $sink);
         if ($gfm) {
-            $input = GfmAbbreviationCodeFold::fold($input);
+            $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;

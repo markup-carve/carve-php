@@ -32,6 +32,15 @@ final class GfmAbbreviationPlacementPortTest extends TestCase
             ],
             'quoted definition below quoted text' => ["> Text A\n> *[A]: x\n", "> Text A\n\n*[A]: x\n"],
             'quoted definition before a paragraph' => ["> *[A]: x\n> A\n\nAfter.\n", "> A\n\n*[A]: x\n\nAfter.\n"],
+            'ordered marker below a definition' => ["*[A]: x\n2. bar\n\nA\n", "*[A]: x\n\n2\\. bar\n\nA\n"],
+            'indented line below a definition' => ["*[A]: x\n    code A\n", "*[A]: x\n\ncode A\n"],
+            'setext underline below definitions' => ["*[A]: x\n*[C]: z\n---\n\nA C\n", "== *[A]: x\n   *[C]: z\n\nA C\n"],
+            'unclosed code span before a heading' => ["*[A]: `foo\n# bar`\n\nA\n", "*[A]: `foo\n\n= bar`\n\nA\n"],
+            'fence opened on a list marker line' => [
+                "- ```\n  *[A]: `foo\n  bar`\n  ```\n\nA\n",
+                "- ```\n  *[A]: `foo\n  bar`\n  ```\n\nA\n",
+            ],
+            'quote holding only a definition' => ["> *[A]: x\n\nA\n", ">\n\n*[A]: x\n\nA\n"],
             'list definition before a paragraph' => [
                 "- *[A]: x\n  A\n- two\n\nAfter.\n",
                 "- A\n- two\n\n*[A]: x\n\nAfter.\n",

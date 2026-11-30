@@ -33,6 +33,12 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'code span containing an HTML tag' => ['`<code>`', '`<code>`'],
             'plain HTML code tag' => ['<code>x</code>', '`x`'],
             'raw code beside a Markdown code span' => ['<code>x</code> and `y`', '`x` and `y`'],
+            'HTML comment' => ['<!-- c --> <code>y</code>', '`<!-- c -->`{=html} `y`'],
+            'raw-text tag name in an attribute' => ['<span title="<script>">x</span> <code>y</code>', '[x]{title=<script>} `y`'],
+            'tag text inside a script' => [
+                '<script>a="<code>";</script><del>z</del>',
+                '`<script>`{=html}a=\\"`<code>`{=html}\\";`</script>`{=html}~z~',
+            ],
         ];
     }
 
