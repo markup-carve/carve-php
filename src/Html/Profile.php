@@ -386,7 +386,7 @@ final class Profile
 
         return match ($node->type) {
             'image' => '[img: ' . PlainText::str($f['alt'] ?? '') . ']',
-            'smart_punctuation' => PlainText::of([$node]),
+            'smart_punctuation' => PlainText::written([$node]),
             'autolink' => PlainText::str($f['text'] ?? $f['href'] ?? ''),
             'code', 'literal_inline', 'math', 'raw_inline' => $this->leafValue($f),
             'xref' => $this->xrefText($node),
@@ -516,7 +516,7 @@ final class Profile
     {
         $out = [];
         foreach ($caption->children ?? [] as $block) {
-            $out[] = Escape::text(PlainText::of($block->children ?? []));
+            $out[] = Escape::text(PlainText::written($block->children ?? []));
         }
 
         return $out;
@@ -556,7 +556,7 @@ final class Profile
         if (isset(self::TITLED_BLOCKS[$type])) {
             $title = $node->f['title'] ?? null;
 
-            return trim((is_array($title) ? PlainText::of(PlainText::nodes($title)) : '') . ' ' . $this->joined($kids));
+            return trim((is_array($title) ? PlainText::written(PlainText::nodes($title)) : '') . ' ' . $this->joined($kids));
         }
 
         return match ($type) {
@@ -599,7 +599,7 @@ final class Profile
             } elseif ($node->children !== null && PlainText::usesChildren($node->type)) {
                 $out .= $this->blockInlineText($node->children);
             } else {
-                $out .= PlainText::node($node);
+                $out .= PlainText::written([$node]);
             }
         }
 
@@ -657,7 +657,7 @@ final class Profile
             // C2-H-165: a caption follows the text of its block.
             $caption = $block->type === 'definition_list' ? null : $block->f['caption'] ?? null;
             foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $para) {
-                $text = PlainText::of($para->children ?? []);
+                $text = PlainText::written($para->children ?? []);
                 if ($text !== '') {
                     $parts[] = $text;
                 }
