@@ -181,7 +181,7 @@ final class IndexTerms
      */
     private static function line(array $entry, string $backrefLabel, int &$budget): array
     {
-        $label = $backrefLabel . ' ' . PlainText::of($entry['display']);
+        $label = $backrefLabel . ' ' . PlainText::written($entry['display']);
         $line = [...array_map(Extensions::copy(...), $entry['display']), Apparatus::text(' ')];
         $total = count($entry['ids']);
         foreach ($entry['ids'] as $at => $id) {

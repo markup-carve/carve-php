@@ -481,7 +481,7 @@ final class RenderState
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {
-            $text = $this->xrefText[$id] = PlainText::of($text->children ?? []);
+            $text = $this->xrefText[$id] = PlainText::written($text->children ?? []);
         }
 
         return $text;

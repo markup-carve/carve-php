@@ -62,30 +62,61 @@ final class PlainText
     ];
 
     /**
-     * The quote glyphs plain text writes; a render or an export sets them while smart typography is on.
+     * How plain text writes smart punctuation; a render or an export sets it from its smartTypography and quote glyphs.
      *
      * @var array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
     private static ?array $quotes = null;
 
+    private static bool $smart = true;
+
     /**
-     * Runs `$run` with plain text writing the quotes as `$quotes` (C2-H-143: the glyph a node is written as).
+     * Set while `written()` writes smart punctuation as its source.
+     */
+    private static bool $source = false;
+
+    /**
+     * Runs `$run` with plain text writing smart punctuation as a render with `$smart` and `$quotes` writes it
+     * (C2-H-143: the glyph a node is written as; C2-H-078: its source while smart typography is off).
      *
      * @template T
      *
+     * @param bool $smart
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param \Closure(): T $run
      *
      * @return T
      */
-    public static function withQuotes(?array $quotes, Closure $run): mixed
+    public static function withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed
     {
-        $outer = self::$quotes;
-        self::$quotes = $quotes;
+        [$outerQuotes, $outerSmart] = [self::$quotes, self::$smart];
+        self::$quotes = $smart ? $quotes : null;
+        self::$smart = $smart;
         try {
             return $run();
         } finally {
-            self::$quotes = $outer;
+            [self::$quotes, self::$smart] = [$outerQuotes, $outerSmart];
+        }
+    }
+
+    /**
+     * The plain text a render writes as generated text (cross-reference text, task names, index back-link names): the
+     * source of smart punctuation while smart typography is off, as 0.1 wrote it. Ids and keys keep `of()`.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return string
+     */
+    public static function written(array $nodes): string
+    {
+        if (self::$smart || self::$source) {
+            return self::of($nodes);
+        }
+        self::$source = true;
+        try {
+            return self::of($nodes);
+        } finally {
+            self::$source = false;
         }
     }
 
@@ -177,8 +208,11 @@ final class PlainText
         $f = $node->f;
 
         return match ($node->type) {
-            'smart_punctuation' => self::$quotes === null
-                ? self::str($f['glyph'] ?? $f['source'] ?? '') : self::quotedGlyph($node, self::$quotes),
+            'smart_punctuation' => match (true) {
+                self::$source => self::str($f['source'] ?? ''),
+                self::$quotes === null => self::str($f['glyph'] ?? $f['source'] ?? ''),
+                default => self::quotedGlyph($node, self::$quotes),
+            },
             'autolink' => self::str($f['text'] ?? $f['href'] ?? ''),
             default => is_int($f['n'] ?? null) ? (string)$f['n'] : '',
         };
