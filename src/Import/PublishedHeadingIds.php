@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
+use WeakMap;
 
 /**
  * carve#7116: restores the 0.1 `preserveHeadingIds` route of the Markdown importer (carve-js
@@ -61,7 +63,7 @@ final class PublishedHeadingIds
         }
         $index = 0;
 
-        return self::assign($children, $ids, self::generatedIds($children), $index);
+        return self::assign($children, $ids, self::skipped($children, $ids), $index);
     }
 
     /**
@@ -88,23 +90,23 @@ final class PublishedHeadingIds
      *
      * @param array<mixed> $nodes
      * @param array<string> $ids
-     * @param array<string|null> $generated
+     * @param array<bool> $skipped
      * @param int $index The next heading's position.
      *
      * @return array<mixed>
      */
-    private static function assign(array $nodes, array $ids, array $generated, int &$index): array
+    private static function assign(array $nodes, array $ids, array $skipped, int &$index): array
     {
         foreach ($nodes as $at => $node) {
             if (!is_array($node)) {
                 continue;
             }
             if (($node['type'] ?? null) === 'heading') {
-                $node = self::withId($node, $ids[$index], $generated[$index] ?? null);
+                $node = $skipped[$index] ? $node : self::withId($node, $ids[$index]);
                 $index++;
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::assign($node['children'], $ids, $generated, $index);
+                $node['children'] = self::assign($node['children'], $ids, $skipped, $index);
             }
             $nodes[$at] = $node;
         }
@@ -115,15 +117,13 @@ final class PublishedHeadingIds
     /**
      * @param array<mixed> $heading
      * @param string $id
-     * @param string|null $generated
      *
      * @return array<mixed>
      */
-    private static function withId(array $heading, string $id, ?string $generated): array
+    private static function withId(array $heading, string $id): array
     {
         $attrs = is_array($heading['attrs'] ?? null) ? $heading['attrs'] : [];
-        $authored = $attrs['id'] ?? null;
-        if ($authored === $id || ($authored === null && $generated === $id)) {
+        if (($attrs['id'] ?? null) === $id) {
             return $heading;
         }
         $heading['attrs'] = ['id' => $id] + $attrs;
@@ -132,30 +132,59 @@ final class PublishedHeadingIds
     }
 
     /**
-     * The generated id of each heading in document order, as the renderer resolves the tree.
+     * Whether each heading, in document order, leaves its published id to the renderer (carve#7174): the source
+     * written with the ids applied so far generates it.
      *
      * @param array<mixed> $children
+     * @param array<string> $ids
      *
-     * @return array<string|null>
+     * @return array<bool>
      */
-    private static function generatedIds(array $children): array
+    private static function skipped(array $children, array $ids): array
     {
         $json = json_encode(['type' => 'document', 'astVersion' => '2.0', 'children' => $children], JSON_THROW_ON_ERROR);
         $doc = TreeReader::read($json, []);
-        Resolver::resolve($doc, null, Options::from([]));
-        $ids = [];
+        $copies = self::headingsOf($doc);
+        /** @var \WeakMap<\MarkupCarve\Carve\Node, string> $published */
+        $published = new WeakMap();
+        foreach ($copies as $i => $copy) {
+            $published[$copy] = $ids[$i];
+            $attrs = $copy->f['attrs'] ?? null;
+            // A heading that keeps another authored id gives it up first, as the 0.1 route did.
+            if ($attrs instanceof Attrs && $attrs->id !== null && $attrs->id !== $ids[$i]) {
+                $attrs->id = $ids[$i];
+            }
+        }
+        Resolver::resolvePublishedIds($doc, $published);
+        $skipped = [];
+        foreach ($copies as $i => $copy) {
+            $attrs = $copy->f['attrs'] ?? null;
+            // A heading the resolve does not number, such as one in an unused note, takes its published id as written.
+            $skipped[] = !($attrs instanceof Attrs && $attrs->id !== null) && ($copy->f['generatedId'] ?? null) === $ids[$i];
+        }
+
+        return $skipped;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    private static function headingsOf(Node $doc): array
+    {
+        $headings = [];
         $pending = [$doc];
         while ($pending !== []) {
             $node = array_pop($pending);
             if ($node->type === 'heading') {
-                $generated = $node->f['generatedId'] ?? null;
-                $ids[] = is_string($generated) ? $generated : null;
+                $headings[] = $node;
             }
             foreach (array_reverse($node->children ?? []) as $child) {
                 $pending[] = $child;
             }
         }
 
-        return $ids;
+        return $headings;
     }
 }
