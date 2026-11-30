@@ -42,6 +42,18 @@ final class PublishedHeadingIds7116Test extends TestCase
         self::assertSame("= A\n\n= A\n", self::source("# A\n\n# A\n", ['A', 'A-2']));
     }
 
+    public function testComparesEachPublishedIdWithTheSourceWrittenWithTheIdsAppliedSoFar(): void
+    {
+        $out = self::source("# A\n\n# A\n", ['custom', 'A-2']);
+        self::assertSame("{#custom}\n= A\n\n{#A-2}\n= A\n", $out);
+        self::assertSame(
+            "<section id=\"custom\">\n  <h1>A</h1>\n</section>\n<section id=\"A-2\">\n  <h1>A</h1>\n</section>",
+            Carve::render($out),
+        );
+        self::assertSame("{#x}\n= A\n\n= A\n\n= A\n", self::source("# A\n\n# A\n\n# A\n", ['x', 'A', 'A-2']));
+        self::assertSame("= A\n\n= A-2\n\n= A\n", self::source("# A\n\n# A-2\n\n# A\n", ['A', 'A-2', 'A-3']));
+    }
+
     public function testMigratesTheRestOfTheSyntaxAndSkipsAHashLineInAFence(): void
     {
         self::assertSame("{#legacy}\n= Hello\n\nThis is *bold*.\n", self::source("# Hello\n\nThis is **bold**.\n", ['legacy'], 'markdown'));
