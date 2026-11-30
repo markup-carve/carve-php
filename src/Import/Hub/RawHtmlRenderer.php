@@ -16,8 +16,11 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  */
 final class RawHtmlRenderer implements NodeRendererInterface
 {
-    public function __construct(private Sink $sink, private ?GfmAssessments $assessments = null)
-    {
+    public function __construct(
+        private Sink $sink,
+        private ?GfmAssessments $assessments = null,
+        private ?GfmSemanticTags $tags = null,
+    ) {
     }
 
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
@@ -28,6 +31,9 @@ final class RawHtmlRenderer implements NodeRendererInterface
 
         if (!$node instanceof HtmlInline) {
             return Sink::rawInline('html', '');
+        }
+        if ($this->tags?->holds($node) === true) {
+            return $node->getLiteral();
         }
 
         return Sink::rawInline('html', $this->trimmedSpan($node->getLiteral(), $this->assessments?->lineOf($node)));
