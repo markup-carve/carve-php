@@ -114,8 +114,8 @@ final class HubImporter
 
                 return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
             },
-            report: static function (array $diagnostics) use (&$fixups): array {
-                return array_merge($fixups, self::withoutHtmlRanges($diagnostics));
+            report: static function (array $diagnostics) use (&$fixups, $sink): array {
+                return array_merge($fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
             },
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
