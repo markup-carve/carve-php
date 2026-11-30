@@ -23,6 +23,13 @@ use Normalizer;
 final class Markdown
 {
     /**
+     * The punctuation bits of `punctuationReaders()`: CommonMark 0.31, cmark-gfm 0.29 and micromark.
+     *
+     * @var int
+     */
+    private const EVERY_READER = 7;
+
+    /**
      * The method that writes each node type.
      *
      * @var array<string, string>
@@ -806,16 +813,14 @@ final class Markdown
             return [];
         }
         for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
-            $before = $at === 0 ? 0 : self::flankKind(ord($value[$at - 1]) < 0x80 ? $value[$at - 1] : self::charBefore($value, $at));
+            $before = $at === 0 ? '' : (ord($value[$at - 1]) < 0x80 ? $value[$at - 1] : self::charBefore($value, $at));
             $next = $value[$at + 1] ?? '';
-            $after = $next === '' ? 0 : self::flankKind(ord($next) < 0x80 ? $next : self::charAt($value, $at + 1));
-            // CommonMark 6.2 flanking, as `flanks()` decides it.
-            $left = $after >= 2 && ($after === 3 || $before <= 2);
-            $right = $before >= 2 && ($before === 3 || $after <= 2);
-            if ($left && (!$right || $before === 2)) {
+            $after = $next === '' || ord($next) < 0x80 ? $next : self::charAt($value, $at + 1);
+            $roles = self::underscoreRoles($before, $after);
+            if (($roles & 1) !== 0) {
                 $open[] = $at;
             }
-            if ($right && (!$left || $after === 2)) {
+            if (($roles & 2) !== 0) {
                 $close[] = $at;
             }
         }
@@ -839,27 +844,33 @@ final class Markdown
     }
 
     /**
-     * 0 for a line edge, 1 for a space, 2 for punctuation, 3 for anything else. The reference reads one UTF-16 unit, so
-     * half of a surrogate pair counts as anything else.
+     * The emphasis roles (1 open, 2 close) of an underscore between `$before` and `$after`, joined over every reader.
      *
-     * @param string $ch
+     * @param string $before
+     * @param string $after
      *
      * @return int
      */
-    private static function flankKind(string $ch): int
+    private static function underscoreRoles(string $before, string $after): int
     {
-        $length = strlen($ch);
-        if ($length === 0) {
-            return 0;
-        }
-        if ($length === 1) {
-            return ctype_space($ch) ? 1 : (ctype_punct($ch) ? 2 : 3);
-        }
-        if ($length === 4) {
-            return 3;
+        $beforeEdge = $before === '' || (strlen($before) === 1 ? ctype_space($before) : self::isSpace($before));
+        $afterEdge = $after === '' || (strlen($after) === 1 ? ctype_space($after) : self::isSpace($after));
+        $beforePunctuation = strlen($before) === 1 ? (ctype_punct($before) ? self::EVERY_READER : 0) : self::punctuationReaders($before);
+        $afterPunctuation = strlen($after) === 1 ? (ctype_punct($after) ? self::EVERY_READER : 0) : self::punctuationReaders($after);
+        $roles = 0;
+        // An underscore one reader pairs needs its escape (carve#7180); readers that agree are decided once.
+        $uniform = ($beforePunctuation === 0 || $beforePunctuation === self::EVERY_READER)
+            && ($afterPunctuation === 0 || $afterPunctuation === self::EVERY_READER);
+        $last = $uniform ? 1 : self::EVERY_READER;
+        for ($reader = 1; $reader <= $last; $reader <<= 1) {
+            $punctuationBefore = ($beforePunctuation & $reader) !== 0;
+            $punctuationAfter = ($afterPunctuation & $reader) !== 0;
+            $left = !$afterEdge && (!$punctuationAfter || $beforeEdge || $punctuationBefore);
+            $right = !$beforeEdge && (!$punctuationBefore || $afterEdge || $punctuationAfter);
+            $roles |= ($left && (!$right || $punctuationBefore) ? 1 : 0) | ($right && (!$left || $punctuationAfter) ? 2 : 0);
         }
 
-        return self::isSpace($ch) ? 1 : (self::isPunctuation($ch) ? 2 : 3);
+        return $roles;
     }
 
     /**
@@ -1170,7 +1181,8 @@ final class Markdown
     }
 
     /**
-     * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close.
+     * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close for every
+     * reader; each reader that counts the inside character as punctuation needs punctuation or an edge outside.
      *
      * @param string $before
      * @param string $after
@@ -1182,11 +1194,45 @@ final class Markdown
     {
         $inside = $opening ? $after : $before;
         $outside = $opening ? $before : $after;
-        if ($inside === '' || self::isSpace($inside)) {
+        if (self::isEdge($inside)) {
             return false;
         }
+        $insidePunctuation = self::punctuationReaders($inside);
+        if ($insidePunctuation === 0 || self::isEdge($outside)) {
+            return true;
+        }
 
-        return !self::isPunctuation($inside) || $outside === '' || self::isSpace($outside) || self::isPunctuation($outside);
+        return ($insidePunctuation & ~self::punctuationReaders($outside)) === 0;
+    }
+
+    /**
+     * carve#7180: a bit per reader that counts the code point `$ch` as punctuation. CommonMark 0.31 (1) counts Unicode P
+     * and S; cmark-gfm 0.29 (2, GitHub) only ASCII punctuation and P; micromark (4, the GFM importer) tests one UTF-16
+     * unit, so an astral character is a letter there.
+     *
+     * @param string $ch
+     *
+     * @return int
+     */
+    private static function punctuationReaders(string $ch): int
+    {
+        $length = strlen($ch);
+        if ($length === 0) {
+            return 0;
+        }
+        if ($length === 1) {
+            return ctype_punct($ch) ? self::EVERY_READER : 0;
+        }
+        if (!self::isPunctuation($ch)) {
+            return 0;
+        }
+
+        return 1 | (preg_match('/^\p{P}$/u', $ch) === 1 ? 2 : 0) | ($length < 4 ? 4 : 0);
+    }
+
+    private static function isEdge(string $ch): bool
+    {
+        return $ch === '' || (strlen($ch) === 1 ? ctype_space($ch) : self::isSpace($ch));
     }
 
     private static function isSpace(string $ch): bool
