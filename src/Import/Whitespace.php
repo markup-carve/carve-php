@@ -20,6 +20,11 @@ final class Whitespace
     private const EDGE = " \t\n\f\r";
 
     /**
+     * @var string
+     */
+    private const MARKDOWN_EDGE = " \t\n\r";
+
+    /**
      * C2-M-015: each line feed is a `soft_break`; U+0000 is U+FFFD (C2-M-003).
      *
      * @param string $value
@@ -179,9 +184,10 @@ final class Whitespace
      */
     public static function edges(array $children, HtmlNode $node, ImportContext $context): array
     {
-        $trimmed = self::trimStart($children);
+        $edge = $context->markdownEdges && !$node->isElement('td') && !$node->isElement('th') ? self::MARKDOWN_EDGE : self::EDGE;
+        $trimmed = self::trimStart($children, $edge);
         $children = array_reverse($children);
-        $trimmed = self::trimEnd($children) || $trimmed;
+        $trimmed = self::trimEnd($children, $edge) || $trimmed;
         $children = array_reverse($children);
         if ($trimmed) {
             $context->report($node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
@@ -192,14 +198,15 @@ final class Whitespace
 
     /**
      * @param array<array<string, mixed>> $children
+     * @param string $edge
      */
-    private static function trimStart(array &$children): bool
+    private static function trimStart(array &$children, string $edge): bool
     {
         $trimmed = false;
         while ($children !== []) {
             $value = J::str($children[0], 'value');
-            if ($children[0]['type'] === 'text' && ltrim($value, self::EDGE) !== '') {
-                $children[0]['value'] = ltrim($value, self::EDGE);
+            if ($children[0]['type'] === 'text' && ltrim($value, $edge) !== '') {
+                $children[0]['value'] = ltrim($value, $edge);
 
                 return $trimmed || $children[0]['value'] !== $value;
             }
@@ -217,14 +224,15 @@ final class Whitespace
      * The same at the end of a reversed list, where a `<br>` renders no line either.
      *
      * @param array<array<string, mixed>> $children
+     * @param string $edge
      */
-    private static function trimEnd(array &$children): bool
+    private static function trimEnd(array &$children, string $edge): bool
     {
         $trimmed = false;
         while ($children !== []) {
             $value = J::str($children[0], 'value');
-            if ($children[0]['type'] === 'text' && rtrim($value, self::EDGE) !== '') {
-                $children[0]['value'] = rtrim($value, self::EDGE);
+            if ($children[0]['type'] === 'text' && rtrim($value, $edge) !== '') {
+                $children[0]['value'] = rtrim($value, $edge);
 
                 return $trimmed || $children[0]['value'] !== $value;
             }

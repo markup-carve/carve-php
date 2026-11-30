@@ -119,6 +119,7 @@ final class HubImporter
             },
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
+            markdownEdges: $format !== 'djot',
         );
     }
 
