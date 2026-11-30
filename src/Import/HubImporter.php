@@ -118,10 +118,7 @@ final class HubImporter
             finish: static function (array $children) use ($sink, $format, $hasAbbreviations, $headingIds, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
-                $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
-                if ($sink->djotSpaceMarker !== null) {
-                    $children = DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
-                }
+                $children = self::fillBodies($children, $format, $sink);
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
                     $children = HeadingFragmentFixup::apply($children, $fixups);
@@ -303,6 +300,20 @@ final class HubImporter
         $kind = self::ALERT_KINDS[$m[1]] ?? null;
 
         return $kind === null ? null : [$first, $lead, $m[0], $kind];
+    }
+
+    /**
+     * @param array<mixed> $children
+     * @param string $format
+     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     *
+     * @return array<mixed>
+     */
+    private static function fillBodies(array $children, string $format, Sink $sink): array
+    {
+        $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
+
+        return $sink->djotSpaceMarker === null ? $children : DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
     }
 
     /**

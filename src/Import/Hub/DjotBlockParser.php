@@ -78,14 +78,8 @@ final class DjotBlockParser extends BlockParser
         return $this;
     }
 
-    /**
-     * djot.js matches an explicit reference by its text, escapes read, and a definition by its raw label.
-     */
     public function deferReference(Link $node, string $label, int $line, int $column): void
     {
-        if ($node->getReferenceLabel() !== '' && str_contains($label, '\\')) {
-            $label = preg_replace('/\\\\([!-\/:-@\[-`{-~])/', '$1', $label) ?? $label;
-        }
         parent::deferReference($node, $label, $line, $column);
         $this->labels[$node] = $label;
         $class = $node->getAttribute('class');
@@ -132,6 +126,7 @@ final class DjotBlockParser extends BlockParser
     /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
+     * djot.js also drops further blanks before the caption text, which the library keeps.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -139,8 +134,8 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
     {
-        if (preg_match('/^\^\t/', $lines[$start]) === 1) {
-            $lines[$start] = '^ ' . substr($lines[$start], 2);
+        if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
+            $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
 
         return parent::tryParseCaption($parent, $lines, $start);

@@ -58,6 +58,7 @@ final class DjotCommentSpacePort7040Test extends TestCase
             'link' => ['[{% x %} z](foo)', "[ z](foo)\n"],
             'no comment before the space' => ["[ a](url)\n\n{% x %}", "[ a](url)\n"],
             'trailing blank after the comment' => ["a\n{% x %}  ", "a\n"],
+            'caption blanks without a comment' => ["| a |\n^  cap\n\n{% x %}", "| a |\n^ cap\n"],
         ];
     }
 
