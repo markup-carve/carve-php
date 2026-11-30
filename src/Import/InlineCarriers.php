@@ -752,6 +752,10 @@ final class InlineCarriers
     {
         $href = $this->safe($node, $node->attr('href'));
         $ref = $this->reference($node);
+        // C2-M-051: a link that falls back to a span keeps its `title` as an attribute of the span.
+        if ($href === null && $ref === null) {
+            return self::spanOf(Attrs::of($node, ['href']), $children);
+        }
         $out = ['type' => 'link', 'children' => $children];
         if ($href !== null) {
             $out['href'] = $href;
@@ -762,12 +766,8 @@ final class InlineCarriers
         } elseif ($node->attr('title') !== null) {
             $out['tooltip'] = $node->attr('title');
         }
-        $out += Attrs::of($node, ['href', 'title']);
-        if ($href !== null || $ref !== null) {
-            return [$out];
-        }
 
-        return isset($out['attrs']) ? [['type' => 'span', 'children' => $children, 'attrs' => $out['attrs']]] : $children;
+        return [$out + Attrs::of($node, ['href', 'title'])];
     }
 
     /**
@@ -780,6 +780,13 @@ final class InlineCarriers
         $src = $this->safe($node, $node->attr('src'));
         $long = $this->safe($node, $node->attr('longdesc'));
         $ref = $this->reference($node);
+        // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
+        if ($node->attr('src') !== null && $src === null && $ref === null) {
+            $alt = $node->attr('alt');
+            $omit = $long !== null ? ['src', 'alt'] : ['src', 'alt', 'longdesc'];
+
+            return self::spanOf(Attrs::of($node, $omit), $alt === null || $alt === '' ? [] : [['type' => 'text', 'value' => $alt]]);
+        }
         $out = ['type' => 'image'];
         if ($src !== null) {
             $out['src'] = $src;
@@ -801,13 +808,20 @@ final class InlineCarriers
             $link = ['type' => 'link', 'href' => $long, 'children' => [['type' => 'text', 'value' => $long]]];
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
-        $out += Attrs::of($node, ['src', 'alt', 'title', 'longdesc']);
-        // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
-        if ($src !== null || $ref !== null || $node->attr('src') === null) {
-            return [$out];
-        }
-        $alt = isset($out['alt']) ? [['type' => 'text', 'value' => $out['alt']]] : [];
 
-        return isset($out['attrs']) ? [['type' => 'span', 'children' => $alt, 'attrs' => $out['attrs']]] : $alt;
+        return [$out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'])];
+    }
+
+    /**
+     * The span keeps the attributes, the language and the direction of the link or image it stands for.
+     *
+     * @param array<string, mixed> $carried
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function spanOf(array $carried, array $children): array
+    {
+        return $carried === [] ? $children : [['type' => 'span', 'children' => $children] + $carried];
     }
 }
