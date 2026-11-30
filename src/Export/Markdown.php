@@ -1259,26 +1259,54 @@ final class Markdown
      */
     private function flankingSafe(Node $node, string $written, string $before, array $list, int $next): string
     {
-        $delimiter = match ($node->type) {
-            'emphasis' => '*',
-            'strong' => '**',
-            'strike', 'delete' => '~~',
-            default => null,
-        };
+        $delimiter = self::MARK_DELIMITERS[$node->type] ?? null;
         if ($delimiter === null) {
             return $written;
         }
+        $lead = $trail = '';
         $n = strlen($delimiter);
-        if (!str_starts_with($written, $delimiter) || !str_ends_with($written, $delimiter) || strlen($written) <= $n * 2) {
-            return $written;
+        if (str_starts_with($written, $delimiter) && str_ends_with($written, $delimiter)) {
+            if (strlen($written) <= $n * 2) {
+                return $written;
+            }
+            $core = substr($written, $n, -$n);
+        } else {
+            $core = self::movedSpaceRun($delimiter, $written, $lead, $trail);
+            if ($core === null) {
+                return $written;
+            }
+            $before = $lead === '' ? $before : self::charBefore($lead, strlen($lead));
         }
-        $core = substr($written, $n, -$n);
-        $after = $this->firstCharacter($list, $next, $node);
+        $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : self::charAt($trail, 0);
         if (self::flanks($before, self::charAt($core, 0), true) && self::flanks(self::charBefore($core, strlen($core)), $after, false)) {
             return $written;
         }
 
-        return self::flankingFallback($node, $core);
+        return $lead . self::flankingFallback($node, $core) . $trail;
+    }
+
+    /**
+     * carve#7182: the content of a mark's delimited run whose edge spaces `delimitedNode()` moved outside it.
+     *
+     * @param string $delimiter
+     * @param string $written
+     * @param string $lead
+     * @param string $trail
+     *
+     * @return string|null
+     */
+    private static function movedSpaceRun(string $delimiter, string $written, string &$lead, string &$trail): ?string
+    {
+        if (preg_match('/^(\p{White_Space}*)(.*?)(\p{White_Space}*)$/suD', $written, $m) !== 1) {
+            return null;
+        }
+        [, $lead, $run, $trail] = $m;
+        $n = strlen($delimiter);
+        if (!str_starts_with($run, $delimiter) || !str_ends_with($run, $delimiter) || strlen($run) <= $n * 2) {
+            return null;
+        }
+
+        return substr($run, $n, -$n);
     }
 
     /**
