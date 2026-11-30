@@ -147,10 +147,7 @@ final class MarkdownHtml
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
             $environment->addInlineParser(new MathInlineParser(), self::PRIORITY);
-            $environment->addBlockStartParser(new MathBlockParser(), self::PRIORITY);
-            $mathRenderer = new MathRenderer();
-            $environment->addRenderer(Math::class, $mathRenderer);
-            $environment->addRenderer(MathBlock::class, $mathRenderer);
+            $environment->addRenderer(Math::class, new MathRenderer());
         }
         $environment->addBlockStartParser(new DirectiveParser(), self::PRIORITY);
         $directives = new DirectiveRenderer();

@@ -115,10 +115,10 @@ final class HubImporter
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, $hasAbbreviations, $headingIds, &$fixups): array {
+            finish: static function (array $children) use ($sink, $format, $math, $hasAbbreviations, $headingIds, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
-                $children = self::fillBodies($children, $format, $sink);
+                $children = self::fillBodies($children, $format, $sink, $math);
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
                     $children = self::noteLabels($children, $sink->noteLabels);
@@ -304,6 +304,31 @@ final class HubImporter
     }
 
     /**
+     * carve-js#5935: math glued to a code span has no spelling, so the import keeps 0.1's braced comment between them.
+     *
+     * @param array<mixed> $nodes
+     *
+     * @return array<mixed>
+     */
+    private static function separateMathFromCode(array $nodes): array
+    {
+        $result = [];
+        $previous = null;
+        foreach ($nodes as $node) {
+            if (is_array($node) && is_array($node['children'] ?? null)) {
+                $node['children'] = self::separateMathFromCode($node['children']);
+            }
+            if (is_array($node) && ($node['type'] ?? null) === 'code' && ($previous['type'] ?? null) === 'math') {
+                $result[] = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
+            }
+            $result[] = $node;
+            $previous = is_array($node) ? $node : null;
+        }
+
+        return $result;
+    }
+
+    /**
      * carve#7172: each GFM note and reference takes its definition's label as written, not the lower-cased id.
      *
      * @param array<mixed> $nodes
@@ -336,12 +361,16 @@ final class HubImporter
      * @param array<mixed> $children
      * @param string $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     * @param bool $math
      *
      * @return array<mixed>
      */
-    private static function fillBodies(array $children, string $format, Sink $sink): array
+    private static function fillBodies(array $children, string $format, Sink $sink, bool $math): array
     {
         $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
+        if ($math) {
+            $children = self::separateMathFromCode($children);
+        }
 
         return $sink->djotSpaceMarker === null ? $children : DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
     }

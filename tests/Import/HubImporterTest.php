@@ -143,12 +143,13 @@ final class HubImporterTest extends TestCase
         }
     }
 
-    public function testReadsMathAsMicromarkDoes(): void
+    public function testReadsMathWithTheZeroOneRules(): void
     {
-        $this->assertSame("\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown', true));
+        // carve#7155: inline `$$...$$` is display math and no `$$` fence ends the paragraph, as 0.1 read it.
+        $this->assertSame("\$\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown', true));
         $this->assertSame("\$5\n", self::source("\\\$5\n", 'markdown'));
         $this->assertSame("a \$ b\n", self::source("a \$ b\n", 'markdown'));
-        $this->assertSame("\$\$`x\ny`\n\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown', true));
+        $this->assertSame("\$\$`x\ny`\$\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown', true));
     }
 
     public function testReadsNestedContainerDirectivesAndTheirAttributes(): void
