@@ -238,8 +238,7 @@ final class ListReader
      */
     private function item(HtmlNode $node, bool &$bare): array
     {
-        $boxes = array_values(array_filter($node->elements(), static fn (HtmlNode $c): bool => $c->name === 'input'
-            && $c->attr('type') === 'checkbox'));
+        $boxes = array_values(array_filter($node->elements(), static fn (HtmlNode $c): bool => $c->isCheckbox()));
         $box = $boxes[0] ?? null;
         foreach (array_slice($boxes, 1) as $further) {
             $this->context->report($further, 'import-element-dropped', 'A further checkbox of a task item dropped');
