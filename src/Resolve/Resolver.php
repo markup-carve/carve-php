@@ -35,6 +35,13 @@ final class Resolver
     public const STAGES = ['referenceResolution', 'tableAlignment'];
 
     /**
+     * The `headingIds` value an export resolves with: keep the heading ids a resolved tree holds.
+     *
+     * @var string
+     */
+    public const PARSE_IDS = 'parse';
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Node>
      */
     public array $linkDefs = [];
@@ -644,8 +651,7 @@ final class Resolver
 
                 break;
             case 'heading':
-                unset($node->f['generatedId']);
-                $this->headings[] = $i;
+                $this->listHeading($node, $i);
 
                 break;
             case 'caption_number':
@@ -674,6 +680,14 @@ final class Resolver
         if ($type === 'table' || is_string($node->f['key'] ?? null)) {
             $this->keyed[] = $i;
         }
+    }
+
+    private function listHeading(Node $node, int $i): void
+    {
+        if ($this->o->headingIds !== self::PARSE_IDS) {
+            unset($node->f['generatedId']);
+        }
+        $this->headings[] = $i;
     }
 
     /**
@@ -711,12 +725,21 @@ final class Resolver
         if ($this->o->headingIds === 'off') {
             return;
         }
+        $parse = $this->o->headingIds === self::PARSE_IDS;
         $list = $this->headings;
         $count = count($list);
         for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
             $node = $this->nodes[$list[$h]];
             $attrs = $node->f['attrs'] ?? null;
-            if (!($attrs instanceof Attrs && $attrs->id !== null)) {
+            if ($attrs instanceof Attrs && $attrs->id !== null) {
+                continue;
+            }
+            if ($parse) {
+                $generated = $node->f['generatedId'] ?? null;
+                if (is_string($generated)) {
+                    $this->taken[$generated] = true;
+                }
+            } else {
                 $node->f['generatedId'] = $this->unique(Slug::of(PlainText::of($node->children ?? []), $this->o->headingIds));
             }
         }

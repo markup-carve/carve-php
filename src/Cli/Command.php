@@ -1198,7 +1198,8 @@ HELP;
         $err,
     ): array {
         Options::from($options);
-        $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true]);
+        // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
+        $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
         [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';

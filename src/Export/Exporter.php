@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
@@ -186,7 +187,11 @@ final class Exporter
             $options['extensions'] = $definitions;
         }
         $opts = Options::from($options);
-        $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o), null, Carve::class);
+        $resolve = Closure::bind(
+            static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, true, true),
+            null,
+            Carve::class,
+        );
         [$document, , $facts] = PlainText::withQuotes($opts->textQuotes(), static fn (): array => $resolve($tree, $opts));
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
@@ -461,7 +466,7 @@ final class Exporter
     }
 
     /**
-     * C2-H-086: the label part of an unresolved reference, as typed.
+     * C2-H-086, C2-H-139: the label part of an unresolved reference as typed, then its attribute block as text.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param string $key
@@ -470,11 +475,15 @@ final class Exporter
      */
     public static function referenceLabel(Node $node, string $key): string
     {
-        return match ($node->f['refForm'] ?? null) {
+        $label = match ($node->f['refForm'] ?? null) {
             'collapsed' => '[]',
             'shortcut' => '',
             default => '[' . $key . ']',
         };
+        $attrs = $node->f['attrs'] ?? null;
+        $lang = $node->f['lang'] ?? null;
+
+        return $label . InlineRenderer::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
