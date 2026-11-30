@@ -57,14 +57,16 @@ final class MarkdownHtml
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
-        $titles = TitleEscapes::protect(
-            $input,
-            fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight),
-        );
+        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight);
+        $titles = TitleEscapes::protect($input, $probe);
         $environment = self::environment($titles ?? $input, $gfm, $sink, $math, $highlight, $assessments);
         if ($titles !== null) {
             $input = $titles;
-            $environment->addEventListener(DocumentParsedEvent::class, [TitleEscapes::class, 'restore'], PHP_INT_MAX);
+            $environment->addEventListener(
+                DocumentParsedEvent::class,
+                fn (DocumentParsedEvent $event) => TitleEscapes::restore($event, $probe),
+                PHP_INT_MAX,
+            );
         }
         $html = self::convert($environment, $input, $assessments, $sink);
 

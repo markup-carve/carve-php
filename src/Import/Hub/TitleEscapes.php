@@ -173,13 +173,13 @@ final class TitleEscapes
         $paragraphs = [];
         foreach ($document->getReferenceMap() as $reference) {
             $titles .= $reference->getTitle() . "\n";
-            $shown .= $reference->getLabel() . "\n";
+            $shown .= $reference->getLabel() . "\n" . rawurldecode($reference->getDestination()) . "\n";
         }
         foreach ($document->iterator() as $node) {
             if ($node instanceof StringContainerInterface) {
                 $shown .= $node->getLiteral() . "\n";
             } elseif ($node instanceof Link || $node instanceof Image) {
-                $shown .= $node->getTitle() . "\n";
+                $shown .= $node->getTitle() . "\n" . rawurldecode($node->getUrl()) . "\n";
             } elseif ($node instanceof Paragraph) {
                 $text = '';
                 foreach ($node->iterator() as $inline) {
@@ -194,46 +194,50 @@ final class TitleEscapes
 
     /**
      * A title gets the character back; a title that never closed is paragraph text again, where the escape stood.
+     *
+     * @param \League\CommonMark\Event\DocumentParsedEvent $event
+     * @param \Closure(string): array{\League\CommonMark\Node\Block\Document, \Closure(): string} $parse Parses like
+     *   the import does.
      */
-    public static function restore(DocumentParsedEvent $event): void
+    public static function restore(DocumentParsedEvent $event, Closure $parse): void
     {
         $characters = array_flip(self::MARKS);
         $escapes = array_map(fn (string $character): string => '\\' . $character, $characters);
+        $autolinks = [];
         foreach ($event->getDocument()->iterator() as $node) {
             if ($node instanceof Link || $node instanceof Image) {
                 $title = (string)$node->getTitle();
                 if (preg_match('/[\x{91}-\x{93}]/u', $title) === 1) {
                     $node->setTitle(strtr($title, $characters));
                 }
-                if (preg_match('/[\x{91}-\x{93}]/u', $node->getUrl()) === 1) {
-                    self::restoreAutolink($node, $escapes);
+                // Only a GFM autolink ends a destination at a line end.
+                if ($node instanceof Link && preg_match('/[\x{91}-\x{93}]/u', $node->getUrl()) === 1) {
+                    $autolinks[] = [$node, strtr(self::text($node), $escapes)];
                 }
             } elseif ($node instanceof AbstractStringContainer && preg_match('/[\x{91}-\x{93}]/u', $node->getLiteral()) === 1) {
                 $node->setLiteral(strtr($node->getLiteral(), $node instanceof Text ? $characters : $escapes));
             }
         }
+        // League reads the escape inside the autolink, and where the link ends, from the line as written.
+        foreach ($autolinks as [$link, $source]) {
+            $paragraph = $parse($source)[0]->firstChild();
+            if (!$paragraph instanceof Paragraph) {
+                continue;
+            }
+            foreach (iterator_to_array($paragraph->children(), false) as $child) {
+                $link->insertBefore($child);
+            }
+            $link->detach();
+        }
     }
 
-    /**
-     * Only a GFM autolink ends a destination at a line end. League reads its escape as two characters, encodes the
-     * backslash, and leaves an unbalanced closing parenthesis behind the link.
-     *
-     * @param \League\CommonMark\Extension\CommonMark\Node\Inline\Link|\League\CommonMark\Extension\CommonMark\Node\Inline\Image $node
-     * @param array<string, string> $escapes
-     */
-    private static function restoreAutolink(Link|Image $node, array $escapes): void
+    private static function text(Link $link): string
     {
-        $url = strtr($node->getUrl(), $escapes);
-        $text = $node->firstChild();
-        $trailing = str_ends_with($url, '\\)') && substr_count($url, ')') > substr_count($url, '(');
-        if ($trailing) {
-            $url = substr($url, 0, -1);
-            $node->insertAfter(new Text(')'));
+        $text = '';
+        foreach ($link->children() as $child) {
+            $text .= $child instanceof Text ? $child->getLiteral() : '';
         }
-        $node->setUrl(strtr($url, ['\\' => '%5C', '"' => '%22']));
-        if ($text instanceof Text) {
-            $literal = strtr($text->getLiteral(), $escapes);
-            $text->setLiteral($trailing && str_ends_with($literal, ')') ? substr($literal, 0, -1) : $literal);
-        }
+
+        return $text;
     }
 }

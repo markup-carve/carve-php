@@ -143,6 +143,23 @@ final class ImporterPortBatch6Test extends TestCase
         ];
     }
 
+    public function testAutolinkWithEscapedParenthesesBesideAnUnclosedTitle(): void
+    {
+        $input = "[z]: /u 'a\\'\nhttps://a.com/a\\)b\\)\ny\n\n[z]\n";
+
+        $this->assertStringContainsString(
+            "[https://a.com/a\\\\)b](https://a.com/a%5C\\)b))\ny",
+            Carve::importDocument($input, ['from' => 'gfm'])->source,
+        );
+    }
+
+    public function testLineEndEscapeInAnUnusedDestinationStays(): void
+    {
+        $input = "[a]: /u\n[x]: /v\\'\ny\n\n[a]\n";
+
+        $this->assertStringEndsWith("[x]: /v'\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
     public function testRawHtmlKeepsALineEndEscape(): void
     {
         $input = "<div>\n<script>x = 'it\\'\ny'</script>\n</div>\n\n[a]: /u\n";
