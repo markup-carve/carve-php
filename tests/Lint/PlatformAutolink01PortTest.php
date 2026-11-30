@@ -139,6 +139,19 @@ final class PlatformAutolink01PortTest extends TestCase
     }
 
     /**
+     * C2-B-218: a malformed byte inside a bare URL keeps the URL masked, as carve-js reads it as U+FFFD; a Unicode
+     * space ends it.
+     *
+     * @return void
+     */
+    public function testBareUrlBytes(): void
+    {
+        self::assertSame([], self::summarize("See https://e.com/\xFF#42 now.\n"));
+        self::assertSame([[self::I, 1, 21, '#42']], self::summarize("See https://e.com\u{3000}#42 now.\n"));
+        self::assertSame([], self::summarize("See https://e.com/\u{00E9}#42 now.\n"));
+    }
+
+    /**
      * C2-W-109: each rule switches off by itself.
      *
      * @return void

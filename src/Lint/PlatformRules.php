@@ -16,10 +16,13 @@ final class PlatformRules
     public const NODES = ['text', 'mention', 'tag', 'code'];
 
     /**
+     * The `\S+` of carve-js as bytes: the ECMAScript spaces past ASCII are excluded by their UTF-8 sequences, so a
+     * malformed byte, which carve-js reads as U+FFFD, stays inside the URL (C2-B-218).
+     *
      * @var string
      */
-    private const BARE_URL = '/\b[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\t\n\x0B\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}'
-        . '\x{202F}\x{205F}\x{3000}\x{FEFF}]+/u';
+    private const BARE_URL = '/\b[a-zA-Z][a-zA-Z0-9+.-]*:\/\/(?:[^\t\n\x0B\f\r \xC2\xE1\xE2\xE3\xEF]|\xC2(?!\xA0)'
+        . '|\xE1(?!\x9A\x80)|\xE2(?!\x80[\x80-\x8A\xA8\xA9\xAF]|\x81\x9F)|\xE3(?!\x80\x80)|\xEF(?!\xBB\xBF))+/';
 
     /**
      * @param array<string, mixed> $node
