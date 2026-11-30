@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -52,60 +51,83 @@ final class PublishedHeadingIds
      */
     public static function apply(array $children, array $ids): array
     {
-        $children = array_values($children);
-        $paths = self::headingPaths($children);
-        if (count($paths) !== count($ids)) {
-            throw new ImportInputError('preserveHeadingIds gives ' . count($ids) . ' ids for ' . count($paths) . ' headings');
+        $count = self::count($children);
+        if ($count !== count($ids)) {
+            throw new ImportInputError('preserveHeadingIds gives ' . count($ids) . ' ids for ' . $count . ' headings');
         }
         if ($ids === []) {
             return $children;
         }
-        $generated = self::generatedIds($children);
-        foreach ($paths as $index => $path) {
-            $heading = &self::at($children, $path);
-            $id = $ids[$index];
-            $authored = $heading['attrs']['id'] ?? null;
-            if ($authored === $id || ($authored === null && ($generated[$index] ?? null) === $id)) {
-                unset($heading);
+        $index = 0;
 
-                continue;
-            }
-            $heading['attrs'] = ['id' => $id] + ($heading['attrs'] ?? []);
-            unset($heading);
-        }
-
-        return $children;
+        return self::assign($children, $ids, self::generatedIds($children), $index);
     }
 
     /**
-     * The child index path of every heading in document order.
-     *
-     * @param array<mixed> $children
-     *
-     * @return array<array<int>>
+     * @param array<mixed> $nodes
      */
-    private static function headingPaths(array $children): array
+    private static function count(array $nodes): int
     {
-        $paths = [];
-        $pending = [];
-        for ($index = count($children) - 1; $index >= 0; $index--) {
-            $pending[] = [$children[$index], [$index]];
+        $count = 0;
+        foreach ($nodes as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            $count += ($node['type'] ?? null) === 'heading' ? 1 : 0;
+            if (is_array($node['children'] ?? null)) {
+                $count += self::count($node['children']);
+            }
         }
-        while ($pending !== []) {
-            [$node, $path] = array_pop($pending);
+
+        return $count;
+    }
+
+    /**
+     * Walks the nodes in document order, as `count()` and `generatedIds()` do; a tree is no deeper than C2-A-171 allows.
+     *
+     * @param array<mixed> $nodes
+     * @param array<string> $ids
+     * @param array<string|null> $generated
+     * @param int $index The next heading's position.
+     *
+     * @return array<mixed>
+     */
+    private static function assign(array $nodes, array $ids, array $generated, int &$index): array
+    {
+        foreach ($nodes as $at => $node) {
             if (!is_array($node)) {
                 continue;
             }
             if (($node['type'] ?? null) === 'heading') {
-                $paths[] = $path;
+                $node = self::withId($node, $ids[$index], $generated[$index] ?? null);
+                $index++;
             }
-            $nested = is_array($node['children'] ?? null) ? $node['children'] : [];
-            for ($index = count($nested) - 1; $index >= 0; $index--) {
-                $pending[] = [$nested[$index], [...$path, $index]];
+            if (is_array($node['children'] ?? null)) {
+                $node['children'] = self::assign($node['children'], $ids, $generated, $index);
             }
+            $nodes[$at] = $node;
         }
 
-        return $paths;
+        return $nodes;
+    }
+
+    /**
+     * @param array<mixed> $heading
+     * @param string $id
+     * @param string|null $generated
+     *
+     * @return array<mixed>
+     */
+    private static function withId(array $heading, string $id, ?string $generated): array
+    {
+        $attrs = is_array($heading['attrs'] ?? null) ? $heading['attrs'] : [];
+        $authored = $attrs['id'] ?? null;
+        if ($authored === $id || ($authored === null && $generated === $id)) {
+            return $heading;
+        }
+        $heading['attrs'] = ['id' => $id] + $attrs;
+
+        return $heading;
     }
 
     /**
@@ -129,28 +151,10 @@ final class PublishedHeadingIds
                 $ids[] = is_string($generated) ? $generated : null;
             }
             foreach (array_reverse($node->children ?? []) as $child) {
-                if ($child instanceof Node) {
-                    $pending[] = $child;
-                }
+                $pending[] = $child;
             }
         }
 
         return $ids;
-    }
-
-    /**
-     * @param array<mixed> $children
-     * @param array<int> $path
-     *
-     * @return array<mixed>
-     */
-    private static function &at(array &$children, array $path): array
-    {
-        $node = &$children[array_shift($path)];
-        foreach ($path as $index) {
-            $node = &$node['children'][$index];
-        }
-
-        return $node;
     }
 }
