@@ -204,7 +204,7 @@ final class GfmAbbreviationExpansion
                 continue;
             }
             if (!str_starts_with($tag, '</')) {
-                $open[] = [$name, $at];
+                $open[] = [$name, $at, false];
 
                 continue;
             }
@@ -212,11 +212,14 @@ final class GfmAbbreviationExpansion
             if ($opener === null) {
                 continue;
             }
-            $from = $tags[$opener][2] + strlen($tags[$opener][0]);
-            $content = str_replace($authored, '', substr($html, $from, $start - $from));
-            // An empty pair, and code holding any element or comment, stays raw.
-            if ($content !== '' && !($name === 'code' && str_contains($content, '<'))) {
-                $read[$opener] = true;
+            if ($name === 'del' || $name === 's') {
+                foreach ($open as $i => $outer) {
+                    $open[$i][2] = true;
+                }
+            }
+            $from = $tags[$opener[1]][2] + strlen($tags[$opener[1]][0]);
+            if (self::pairRead($opener, str_replace($authored, '', substr($html, $from, $start - $from)))) {
+                $read[$opener[1]] = true;
                 $read[$at] = true;
             }
         }
@@ -225,14 +228,34 @@ final class GfmAbbreviationExpansion
     }
 
     /**
+     * An empty pair, code holding any element or comment, and a strike holding a strike stay raw.
+     *
+     * @param array{string, int, bool} $opener
+     * @param string $content
+     *
+     * @return bool
+     */
+    private static function pairRead(array $opener, string $content): bool
+    {
+        if ($content === '') {
+            return false;
+        }
+        if ($opener[0] === 'code') {
+            return !str_contains($content, '<');
+        }
+
+        return !($opener[2] && ($opener[0] === 'del' || $opener[0] === 's'));
+    }
+
+    /**
      * Pops the opener a closer names, and returns it only when the closer crosses no other opener.
      *
-     * @param array<int, array{string, int}> $open
+     * @param array<int, array{string, int, bool}> $open
      * @param string $name
      *
-     * @return int|null
+     * @return array{string, int, bool}|null
      */
-    private static function pairOpener(array &$open, string $name): ?int
+    private static function pairOpener(array &$open, string $name): ?array
     {
         $depth = count($open) - 1;
         while ($depth >= 0 && $open[$depth][0] !== $name) {
@@ -243,7 +266,7 @@ final class GfmAbbreviationExpansion
         }
         $crossed = array_splice($open, $depth);
 
-        return count($crossed) === 1 ? $crossed[0][1] : null;
+        return count($crossed) === 1 ? $crossed[0] : null;
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
@@ -335,9 +358,6 @@ final class GfmAbbreviationExpansion
                 }
             } elseif (!str_ends_with($text, '/>')) {
                 $plain = strtolower($text) === '<' . $name . '>';
-                foreach ($open as $parent) {
-                    $plain = $plain && !$parent['plain'];
-                }
                 $open[] = ['name' => $name, 'start' => $start, 'end' => $end, 'plain' => $plain];
             }
         }

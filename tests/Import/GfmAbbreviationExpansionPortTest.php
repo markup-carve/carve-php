@@ -87,6 +87,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'misnested pair' => ['<b>x<i>y</b></i>', '`<b>`{=html}x`<i>`{=html}y`</b>`{=html}`</i>`{=html}'],
             'unpaired opener' => ['<b>y ~~s~~', '`<b>`{=html}y ~s~'],
             'one pair of two openers' => ['<b><b>y</b>', '`<b>`{=html}*y*'],
+            'strike holding a strike' => [
+                '<del><b><s>x</s></b></del> <del>~~y~~</del>',
+                '`<del>`{=html}*~x~*`</del>`{=html} ~~y~~',
+            ],
             'code holding an element and script content' => [
                 '<code>~~x~~</code> <script><b>y</b></script>',
                 '`<code>`{=html}~x~`</code>`{=html} `<script>`{=html}*y*`</script>`{=html}',
@@ -163,7 +167,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             '<del class="x">word</del>' => '`<del class="x">`{=html}word`</del>`{=html}',
             '~~x~~<span title="<br>">y</span><br>z' => '~x~`<span title="<br>">`{=html}y`</span>`{=html}`<br>`{=html}z',
             '<del><del class="x">x</del>y</del>' => '~`<del class="x">`{=html}x~y`</del>`{=html}',
-            '<del><del>x</del>y</del>' => '~{-x-}y~',
+            '<del><del>x</del>y</del>' => '`<del>`{=html}~x~y`</del>`{=html}',
             '<script><del>x</del></script>' => '`<script>`{=html}~x~`</script>`{=html}',
         ];
         foreach ($cases as $input => $expected) {
