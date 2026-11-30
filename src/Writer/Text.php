@@ -2872,13 +2872,37 @@ final class Text
             '<' => self::angle($value, $i, $after, $next, $c),
             '>', '!' => $after === 0x3D,
             '=' => self::ahead($value, $i + 1, 2, $c, $next) === '=>',
-            '+' => $after === 0x2D && !self::plusMinusNeighbor($value, $i, $c, $next),
+            '+' => $after === 0x2D && self::plusMinus($value, $i, $c, $next),
             '(' => strtolower(self::ahead($value, $i, 4, $c, $next)) === '(tm)',
             // C2-I-023
             '%' => !$c->inLineBlock && $after === 0x25
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
             default => false,
         };
+    }
+
+    /**
+     * C2-I-117: `+-` reads as the plus-minus sign unless another `+` or `-` of the same text is next to it. A hyphen run
+     * after the `+` takes a backslash on its second hyphen (C2-W-099), which may leave the `+-` alone, so the read-back
+     * decides that `+` (carve-js `plusHyphen`), as it does for a neighbor behind the text.
+     *
+     * @param string $value
+     * @param int $i
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     *
+     * @return bool
+     */
+    private static function plusMinus(string $value, int $i, Context $c, int $next): bool
+    {
+        if (!self::plusMinusNeighbor($value, $i, $c, $next)) {
+            return true;
+        }
+        if ($i > 0 && ($value[$i - 1] === '+' || $value[$i - 1] === '-')) {
+            return false;
+        }
+
+        return ($value[$i + 2] ?? '-') === '-' && self::undecided();
     }
 
     /**
