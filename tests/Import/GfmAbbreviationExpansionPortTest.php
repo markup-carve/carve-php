@@ -82,6 +82,11 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'bold with an attribute' => ['<b class="c">y</b> ~~z~~', '`<b class="c">`{=html}y`</b>`{=html} ~z~'],
             'strike tag' => ['<strike>y</strike> ~~z~~', '`<strike>`{=html}y`</strike>`{=html} ~z~'],
             'uppercase bold' => ['<B>y</B> <del>z</del>', '*y* ~z~'],
+            'link beside the same tag' => ['[x](u) <a href="u">y</a>', '[x](u) `<a href="u">`{=html}y`</a>`{=html}'],
+            'image beside the same tag' => [
+                '![m](i.png) <img src="i.png" alt="m" />',
+                '![m](i.png) `<img src="i.png" alt="m" />`{=html}',
+            ],
         ];
     }
 

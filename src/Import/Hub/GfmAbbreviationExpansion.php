@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\MarkdownConverter;
 use MarkupCarve\Carve\Carve;
@@ -20,10 +21,14 @@ final class GfmAbbreviationExpansion
 
     /**
      * The tags the 0.1 GFM bridge read in an expansion, and only without attributes.
+     *
+     * @var string
      */
     private const READ_TAG = '/\A<\/?(?:b|code|del|em|i|ins|mark|s|strong|sub|sup|u)>\z/i';
 
     private static ?MarkdownConverter $converter = null;
+
+    private static ?GfmAuthoredHtmlRenderer $authored = null;
 
     public static function normalize(string $source): string
     {
@@ -35,7 +40,11 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        $html = self::inlineHtml($expansion);
+        $authored = "\u{E500}";
+        while (str_contains($expansion, $authored)) {
+            $authored .= "\u{E501}";
+        }
+        $html = self::inlineHtml($expansion, $authored);
         if (preg_match('/\A<p>[^<]*<\/p>\s*\z/s', $html) === 1) {
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
@@ -46,7 +55,8 @@ final class GfmAbbreviationExpansion
         }
         [$html, $rawTags] = self::rawCodeTags(self::strikeHtml($html, $marker), $expansion);
         [$html, $rawTags] = self::rawComments($html, $rawTags);
-        [$html, $rawTags] = self::rawUnknownTags($html, $rawTags, $expansion);
+        [$html, $rawTags] = self::rawUnknownTags($html, $rawTags, $authored);
+        $html = str_replace($authored, '', $html);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
@@ -68,11 +78,18 @@ final class GfmAbbreviationExpansion
     /**
      * The expansion is inline content: a leading block marker or tag must not open a CommonMark block.
      */
-    private static function inlineHtml(string $expansion): string
+    private static function inlineHtml(string $expansion, string $authored): string
     {
         // An ASCII guard keeps the parser off its multibyte path; it is removed by position, so it needs no uniqueness.
         $guard = 'x ';
-        $html = rtrim((string)self::converter()->convert($guard . $expansion), "\r\n");
+        $converter = self::converter();
+        assert(self::$authored !== null);
+        self::$authored->mark = $authored;
+        try {
+            $html = rtrim((string)$converter->convert($guard . $expansion), "\r\n");
+        } finally {
+            self::$authored->mark = '';
+        }
 
         return str_starts_with($html, '<p>' . $guard) ? '<p>' . substr($html, strlen($guard) + 3) : $html;
     }
@@ -112,17 +129,17 @@ final class GfmAbbreviationExpansion
     /**
      * Any other authored tag stays raw inline HTML, as in 0.1; the rest of the expansion is read.
      *
-     * Only authored tags count: CommonMark passes raw inline HTML through verbatim, and renders Markdown images as tags.
+     * Only authored tags count: they carry the authored mark, while links and images render as unmarked tags.
      *
      * @param string $html
      * @param array<string, string> $rawTags
-     * @param string $expansion
+     * @param string $authored
      *
      * @return array{string, array<string, string>}
      */
-    private static function rawUnknownTags(string $html, array $rawTags, string $expansion): array
+    private static function rawUnknownTags(string $html, array $rawTags, string $authored): array
     {
-        if (!str_contains($expansion, '<') || !str_starts_with($html, '<p>') || !str_ends_with($html, '</p>')) {
+        if (!str_contains($html, $authored) || !str_starts_with($html, '<p>') || !str_ends_with($html, '</p>')) {
             return [$html, $rawTags];
         }
         $inner = substr($html, 3, -4);
@@ -133,11 +150,11 @@ final class GfmAbbreviationExpansion
         while (str_contains($html, $base)) {
             $base .= "\u{E401}";
         }
-        $pattern = '/<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
-            . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/';
+        $pattern = '/(?<=' . preg_quote($authored, '/') . ')(?:<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
+            . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/u';
         $open = [];
-        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$open, $base, $expansion): string {
-            if (!str_contains($expansion, $match[0]) || self::tagRead($match[0], strtolower($match[1] ?? ''), $open)) {
+        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$open, $base): string {
+            if (self::tagRead($match[0], strtolower($match[1] ?? ''), $open)) {
                 return $match[0];
             }
             $token = $base . count($rawTags) . $base;
@@ -388,6 +405,8 @@ final class GfmAbbreviationExpansion
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new AutolinkExtension());
         $environment->addExtension(new StrikethroughExtension());
+        self::$authored = new GfmAuthoredHtmlRenderer();
+        $environment->addRenderer(HtmlInline::class, self::$authored, 10);
         self::$converter = new MarkdownConverter($environment);
 
         return self::$converter;
