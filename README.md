@@ -90,7 +90,8 @@ too and writes a level above 6 as 6; the plain-text and ANSI exports refuse it.
 
 Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe tables). Import options: `from`
 (`html`, `markdown`, `gfm` or `djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
-that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102),
+that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102; every
+adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
 `strictLosses`, `allowLosses` and `maxLosses`, and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see Install), render HTML, which the HTML importer reads. Includes: an

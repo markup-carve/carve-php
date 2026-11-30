@@ -27,6 +27,21 @@ final class DjotInlineParser extends InlineParser
 {
     private bool $doublePairOpen = false;
 
+    /**
+     * @var int Where attributes may start again: djot.js reparses the lines of a refused block attribute run without them.
+     */
+    private int $attributeFreeEnd = 0;
+
+    private int $attributeFreeLines = 0;
+
+    /**
+     * The next paragraph begins with the given number of lines of a refused block attribute run.
+     */
+    public function withoutAttributesInLines(int $lines): void
+    {
+        $this->attributeFreeLines = $lines;
+    }
+
     public function parse(
         Node $parent,
         string $text,
@@ -36,7 +51,28 @@ final class DjotInlineParser extends InlineParser
         bool $endsLine = true,
     ): void {
         $this->doublePairOpen = false;
+        $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
+        $this->attributeFreeLines = 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
+    }
+
+    private function refusedRunEnd(string $text): int
+    {
+        $end = -1;
+        for ($line = 0; $line < $this->attributeFreeLines && $end !== false; $line++) {
+            $end = strpos($text, "\n", $end + 1);
+        }
+
+        return $end === false ? strlen($text) : $end;
+    }
+
+    protected function applyConsecutiveAttributes(Node $node, string $text, int $startPos): int
+    {
+        if ($this->textOrigin + $startPos < $this->attributeFreeEnd) {
+            return $startPos;
+        }
+
+        return parent::applyConsecutiveAttributes($node, $text, $startPos);
     }
 
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
@@ -119,6 +155,11 @@ final class DjotInlineParser extends InlineParser
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
         try {
+            if ($this->imageDepth > 0 && !$this->flattening && $this->inlineDepth >= self::MAX_INLINE_DEPTH) {
+                $this->parseFlattened($parent, $text, $origin);
+
+                return;
+            }
             parent::parseInlines($parent, $text, $origin);
         } finally {
             $this->bracketScanText = $outerText;
@@ -135,6 +176,9 @@ final class DjotInlineParser extends InlineParser
      */
     protected function parseInlineAttributes(string $text, int $pos, string $textBuffer, Node $parent): ?array
     {
+        if ($this->textOrigin + $pos < $this->attributeFreeEnd) {
+            return null;
+        }
         $first = $text[$pos + 1] ?? '';
         $simple = $first === '.' || $first === '#';
         if ($simple) {
@@ -175,6 +219,109 @@ final class DjotInlineParser extends InlineParser
         return preg_match('/^\s*(?:' . $token . '(?:\s+' . $token . ')*)?\s*$/D', $payload) === 1;
     }
 
+    private int $imageDepth = 0;
+
+    protected function parseImage(string $text, int $pos): ?array
+    {
+        // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
+        if (preg_match('/\G\[\^[^\]]+\]/', $text, $match, 0, $pos + 1) === 1) {
+            return null;
+        }
+        $this->imageDepth++;
+        try {
+            return parent::parseImage($text, $pos);
+        } finally {
+            $this->imageDepth--;
+        }
+    }
+
+    private bool $flattening = false;
+
+    /**
+     * Inside an image label only the alt reads the inlines, so past the library's depth guard, which keeps the rest as
+     * literal source, the label loses its link and image brackets in one pass and its other inlines are read once more.
+     */
+    private function parseFlattened(Node $parent, string $text, int $origin): void
+    {
+        $depth = $this->inlineDepth;
+        $this->flattening = true;
+        $this->inlineDepth = 0;
+        try {
+            parent::parseInlines($parent, self::withoutLabelBrackets($text), $origin);
+        } finally {
+            $this->inlineDepth = $depth;
+            $this->flattening = false;
+        }
+    }
+
+    private static function withoutLabelBrackets(string $text): string
+    {
+        $out = [];
+        $openers = [];
+        $length = strlen($text);
+        $at = 0;
+        while ($at < $length) {
+            $char = $text[$at];
+            if ($char === '\\' && $at + 1 < $length) {
+                $out[] = substr($text, $at, 2);
+                $at += 2;
+            } elseif ($char === '`') {
+                $end = self::codeSpanEnd($text, $at);
+                $out[] = substr($text, $at, $end - $at);
+                $at = $end;
+            } elseif ($char === '[' || ($char === '!' && ($text[$at + 1] ?? '') === '[')) {
+                $openers[] = count($out);
+                $out[] = $char === '!' ? '![' : '[';
+                $at += strlen($out[array_key_last($out)]);
+            } else {
+                $end = $char === ']' && $openers !== [] ? self::labelCloserEnd($text, $at + 1) : null;
+                if ($end !== null) {
+                    $out[array_pop($openers)] = '';
+                    $at = $end;
+                } else {
+                    $out[] = $char;
+                    $at++;
+                }
+            }
+        }
+
+        return implode('', $out);
+    }
+
+    /**
+     * Where the code span opened by the backtick run at `$at` ends, or the end of the run when no run of its length
+     * closes it.
+     */
+    private static function codeSpanEnd(string $text, int $at): int
+    {
+        $run = strspn($text, '`', $at);
+        $from = $at + $run;
+        while (($next = strpos($text, '`', $from)) !== false) {
+            $length = strspn($text, '`', $next);
+            if ($length === $run) {
+                return $next + $length;
+            }
+            $from = $next + $length;
+        }
+
+        return $at + $run;
+    }
+
+    /**
+     * Where the destination, reference or attributes after a label's `]` end, or null when none follows.
+     */
+    private static function labelCloserEnd(string $text, int $at): ?int
+    {
+        $closers = ['(' => ')', '[' => ']', '{' => '}'];
+        $close = $closers[$text[$at] ?? ''] ?? null;
+        if ($close === null) {
+            return null;
+        }
+        $end = strpos($text, $close, $at + 1);
+
+        return $end === false ? null : $end + 1;
+    }
+
     /**
      * The library link with the brackets of `findBalancedBracketEnd()`: a reference label ends where djot.js ends it,
      * and `]{` closes a span even when no attribute block follows, as in djot.js.
@@ -212,7 +359,8 @@ final class DjotInlineParser extends InlineParser
         $label = substr($text, $end + 2, $labelEnd - $end - 2);
         $link = new Link();
         $this->parseInlines($link, $linkText, $this->textOrigin + $pos + 1);
-        $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $label === '' ? $this->extractText($link) : $label) ?? '', " \t\r\n");
+        $ref = $label === '' ? $this->extractText($link) : self::unescapeLabel($label);
+        $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
         $link->setReferenceLabel($label === '' ? '' : $ref);
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
         $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
@@ -238,6 +386,18 @@ final class DjotInlineParser extends InlineParser
         }
 
         return ['node' => $link, 'pos' => $endPos];
+    }
+
+    /**
+     * djot.js matches an explicit label by its text, so a backslash escape counts as the character it escapes.
+     */
+    private static function unescapeLabel(string $label): string
+    {
+        if (!str_contains($label, '\\')) {
+            return $label;
+        }
+
+        return preg_replace('/\\\\([!-\/:-@\[-`{-~ ])/', '$1', $label) ?? $label;
     }
 
     /**
