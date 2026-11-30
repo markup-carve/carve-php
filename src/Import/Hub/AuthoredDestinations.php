@@ -55,10 +55,24 @@ final class AuthoredDestinations
 
     public function restore(DocumentParsedEvent $event): void
     {
+        if (!self::hasEncodedUrl($event->getDocument())) {
+            return;
+        }
         if ($this->hasCode) {
             $this->ignored = $this->ignoredRanges($event);
         }
         $this->restoreNode($event->getDocument());
+    }
+
+    private static function hasEncodedUrl(Node $document): bool
+    {
+        foreach ($document->iterator() as $node) {
+            if ($node instanceof AbstractWebResource && !$node instanceof BareUrlLink && str_contains($node->getUrl(), '%')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function restoreNode(Node $node): void

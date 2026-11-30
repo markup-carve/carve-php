@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Node\Inline\AdjacentTextMerger;
@@ -25,6 +24,11 @@ final class EscapedEmailParser implements InlineParserInterface
      */
     private const ATEXT = '/[A-Za-z0-9._+-]/';
 
+    /**
+     * @var array<\MarkupCarve\Carve\Import\Hub\EscapedEmail>
+     */
+    private array $markers = [];
+
     public function getMatchDefinition(): InlineParserMatch
     {
         return InlineParserMatch::string('\\+');
@@ -42,10 +46,12 @@ final class EscapedEmailParser implements InlineParserInterface
         }
         [$start, $end] = $literal;
         $cursor->advanceBy(2);
-        $context->getContainer()->appendChild(new EscapedEmail(
+        $marker = new EscapedEmail(
             str_replace('\\+', '+', substr($line, $start, $at - $start)),
             str_replace('\\+', '+', substr($line, $at + 2, $end - $at - 2)),
-        ));
+        );
+        $context->getContainer()->appendChild($marker);
+        $this->markers[] = $marker;
 
         return true;
     }
@@ -53,15 +59,9 @@ final class EscapedEmailParser implements InlineParserInterface
     /**
      * Link each marked literal whose text survived the parse unbroken; any other marker is the plain `+`.
      */
-    public static function resolve(DocumentParsedEvent $event): void
+    public function resolve(): void
     {
-        $markers = [];
-        foreach ($event->getDocument()->iterator() as $node) {
-            if ($node instanceof EscapedEmail) {
-                $markers[] = $node;
-            }
-        }
-        foreach ($markers as $marker) {
+        foreach ($this->markers as $marker) {
             $parent = $marker->parent();
             $link = self::nested($marker) ? null : self::link($marker);
             $marker->replaceWith($link ?? new Text('+'));

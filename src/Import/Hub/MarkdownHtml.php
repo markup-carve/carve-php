@@ -71,8 +71,9 @@ final class MarkdownHtml
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
-            $environment->addInlineParser(new EscapedEmailParser(), self::PRIORITY + 1);
-            $environment->addEventListener(DocumentParsedEvent::class, [EscapedEmailParser::class, 'resolve'], self::PRIORITY + 1);
+            $emails = new EscapedEmailParser();
+            $environment->addInlineParser($emails, self::PRIORITY + 1);
+            $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'resolve'], self::PRIORITY + 1);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addExtension(new BudgetTableExtension($budget));
