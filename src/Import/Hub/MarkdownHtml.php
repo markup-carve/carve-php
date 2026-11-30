@@ -122,7 +122,7 @@ final class MarkdownHtml
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension());
-            // After the orphan pass, which would drop a definition only alt text calls, and before the numbering.
+            // After the orphan pass and before the numbering.
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());

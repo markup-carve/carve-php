@@ -67,7 +67,8 @@ final class HubImporterTest extends TestCase
         foreach (['markdown', 'gfm', 'djot', 'html'] as $format) {
             $this->assertSame("\n", Carve::importDocument('', ['from' => $format])->source);
         }
-        $this->assertSame("\n", Carve::importDocument("[^a]: note\n", ['from' => 'gfm'])->source);
+        // carve#7142: an unused GFM definition stays, as in 0.1.18.
+        $this->assertSame("[^a]: note\n", Carve::importDocument("[^a]: note\n", ['from' => 'gfm'])->source);
         $this->assertSame("\n", Carve::importDocument('<input type="checkbox">', ['from' => 'html'])->source);
         $this->assertSame("\n", Carve::format(''));
     }

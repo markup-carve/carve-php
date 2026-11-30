@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\Footnote\Node\Footnote;
+use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
+use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
+use League\CommonMark\Node\Inline\Text;
+
+/**
+ * carve#7142: the note section holds the first definition of every label in source order, as 0.1 imported it; the
+ * library's listeners drop unused definitions and order the rest by first call. A call to an undefined label is text.
+ */
+final class GfmNotes
+{
+    public static function onDocumentParsed(DocumentParsedEvent $event): void
+    {
+        $document = $event->getDocument();
+        $definitions = [];
+        $duplicates = [];
+        $refs = [];
+        foreach ($document->iterator() as $node) {
+            if ($node instanceof FootnoteRef) {
+                $refs[] = $node;
+            } elseif ($node instanceof Footnote) {
+                $label = $node->getReference()->getLabel();
+                if (isset($definitions[$label])) {
+                    $duplicates[] = $node;
+                } else {
+                    $definitions[$label] = $node;
+                }
+            }
+        }
+        foreach ($refs as $ref) {
+            $label = $ref->getReference()->getLabel();
+            if (!isset($definitions[$label])) {
+                $ref->replaceWith(new Text('[^' . $label . ']'));
+            }
+        }
+        foreach ($duplicates as $duplicate) {
+            $duplicate->detach();
+        }
+        if ($definitions === []) {
+            return;
+        }
+        $container = new FootnoteContainer();
+        $document->appendChild($container);
+        foreach ($definitions as $definition) {
+            $container->appendChild($definition);
+        }
+    }
+}
