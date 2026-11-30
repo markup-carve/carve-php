@@ -7,8 +7,12 @@ namespace MarkupCarve\Carve\Import\Hub;
 use League\CommonMark\Node\Inline\AbstractStringContainer;
 
 /**
- * Inline math of `micromark-extension-math`: `$x$`.
+ * Dollar math of the 0.1 importer: `$x$` inline, `$$x$$` display, both inline in their paragraph.
  */
 final class Math extends AbstractStringContainer
 {
+    public function __construct(string $contents, public readonly bool $display = false)
+    {
+        parent::__construct($contents);
+    }
 }

@@ -137,7 +137,7 @@ final class MarkdownHtml
             $refs = new FootnoteRefParser();
             $environment->addInlineParser($refs, self::PRIORITY);
             $environment->addEventListener(DocumentPreParsedEvent::class, [$refs, 'onDocumentPreParsed']);
-            $footnotes = new FootnoteRenderer();
+            $footnotes = new FootnoteRenderer($sink);
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
@@ -147,10 +147,7 @@ final class MarkdownHtml
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
             $environment->addInlineParser(new MathInlineParser(), self::PRIORITY);
-            $environment->addBlockStartParser(new MathBlockParser(), self::PRIORITY);
-            $mathRenderer = new MathRenderer();
-            $environment->addRenderer(Math::class, $mathRenderer);
-            $environment->addRenderer(MathBlock::class, $mathRenderer);
+            $environment->addRenderer(Math::class, new MathRenderer());
         }
         $environment->addBlockStartParser(new DirectiveParser(), self::PRIORITY);
         $directives = new DirectiveRenderer();

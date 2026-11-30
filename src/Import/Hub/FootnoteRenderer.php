@@ -18,6 +18,10 @@ use League\CommonMark\Renderer\NodeRendererInterface;
  */
 final class FootnoteRenderer implements NodeRendererInterface
 {
+    public function __construct(private Sink $sink)
+    {
+    }
+
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
     {
         if ($node instanceof FootnoteRef) {
@@ -32,7 +36,10 @@ final class FootnoteRenderer implements NodeRendererInterface
             return '';
         }
         if ($node instanceof Footnote) {
-            return '<li id="user-content-fn-' . self::id($node->getReference()->getLabel()) . "\">\n"
+            $label = $node->getReference()->getLabel();
+            $this->sink->noteLabels[self::key($label)] = $label;
+
+            return '<li id="user-content-fn-' . self::id($label) . "\">\n"
                 . $childRenderer->renderNodes($node->children()) . "\n</li>";
         }
         if ($node instanceof FootnoteContainer) {
@@ -45,6 +52,11 @@ final class FootnoteRenderer implements NodeRendererInterface
 
     private static function id(string $label): string
     {
-        return Sink::escape(rawurlencode(mb_strtolower($label, 'UTF-8')));
+        return Sink::escape(self::key($label));
+    }
+
+    private static function key(string $label): string
+    {
+        return rawurlencode(mb_strtolower($label, 'UTF-8'));
     }
 }

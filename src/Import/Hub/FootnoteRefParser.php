@@ -25,7 +25,9 @@ final class FootnoteRefParser implements InlineParserInterface
     private OpenBracketParser $bracket;
 
     /**
-     * @var \WeakMap<\League\CommonMark\Node\Block\Document, array<string, true>>
+     * The first definition label as written, by folded label.
+     *
+     * @var \WeakMap<\League\CommonMark\Node\Block\Document, array<string, string>>
      */
     private WeakMap $labels;
 
@@ -53,18 +55,19 @@ final class FootnoteRefParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         [$label] = $context->getSubMatches();
-        if (!isset($this->definitions($context->getContainer())[$label])) {
+        $definition = $this->definitions($context->getContainer())[GfmNotes::fold($label)] ?? null;
+        if ($definition === null) {
             // A link definition the library read for the label keeps the library's reading.
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
-        $context->getContainer()->appendChild(new FootnoteRef(new Reference($label, '#fn:' . $label, $label)));
+        $context->getContainer()->appendChild(new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition)));
 
         return true;
     }
 
     /**
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private function definitions(Node $node): array
     {
@@ -83,7 +86,8 @@ final class FootnoteRefParser implements InlineParserInterface
             while (($event = $walker->next()) !== null) {
                 $found = $event->getNode();
                 if ($event->isEntering() && $found instanceof Footnote) {
-                    $labels[$found->getReference()->getLabel()] = true;
+                    $label = $found->getReference()->getLabel();
+                    $labels[GfmNotes::fold($label)] ??= $label;
                 }
             }
             $this->labels[$node] = $labels;

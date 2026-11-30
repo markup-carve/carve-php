@@ -12,7 +12,9 @@ use League\CommonMark\Parser\InlineParserContext;
 use WeakReference;
 
 /**
- * `$x$` and `$$x$$` as `micromark-extension-math` reads them: a code-span-like run closed by a run of the same length.
+ * Opt-in dollar math with the 0.1 rules (carve#7155): `$$x$$` is display math anywhere in a paragraph, `$x$` inline
+ * math whose body neither starts nor ends with whitespace and whose closer no digit follows. Code spans and escapes in
+ * the body hide their dollars; a body that is one code span is the span's content; a bare-number body stays text.
  */
 final class MathInlineParser implements InlineParserInterface
 {
@@ -22,80 +24,177 @@ final class MathInlineParser implements InlineParserInterface
     private ?WeakReference $cursor = null;
 
     /**
-     * Run length => the character positions of the runs of that length, in order; scanned once per cursor.
+     * Run length => the byte offsets of the backtick runs of that length, in order; indexed once per cursor.
      *
      * @var array<int, array<int>>
      */
     private array $runs = [];
 
-    /**
-     * @var array<int, int>
-     */
-    private array $next = [];
-
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::regex('\$+');
+        return InlineParserMatch::string('$');
     }
 
     public function parse(InlineParserContext $inlineContext): bool
     {
         $cursor = $inlineContext->getCursor();
-        $dollars = $inlineContext->getFullMatch();
-        $length = strlen($dollars);
-        $this->scan($cursor);
-        $start = $cursor->getPosition() + $length;
-        $close = $this->closer($length, $start);
-        if ($close === null) {
-            $cursor->advanceBy($length);
-            $inlineContext->getContainer()->appendChild(new Text($dollars));
+        $this->index($cursor);
+        $text = $cursor->getLine();
+        $start = $cursor->getBytePosition();
+        $display = ($text[$start + 1] ?? '') === '$';
+        $open = $start + ($display ? 2 : 1);
+        $first = $text[$open] ?? '';
+        if ($first === '' || $first === '$' || (!$display && self::whitespace(self::charAt($text, $open)))) {
+            return false;
+        }
+        $body = $this->body($text, $open, $display);
+        if ($body === null) {
+            return false;
+        }
+        [$end, $code] = $body;
+        $raw = substr($text, $open, $end - $open);
+        $length = $end - $start + ($display ? 2 : 1);
+        $cursor->advanceBy(mb_strlen(substr($text, $start, $length), 'UTF-8'));
+        if ($code !== null) {
+            $inlineContext->getContainer()->appendChild(new Math($code, $display));
 
             return true;
         }
-        $value = $cursor->getSubstring($start, $close - $start);
-        $cursor->advanceBy($close + $length - $cursor->getPosition());
-        $first = $value[0] ?? '';
-        $last = substr($value, -1);
-        if (strlen($value) > 1 && in_array($first, [' ', "\n"], true) && in_array($last, [' ', "\n"], true) && trim($value, " \n") !== '') {
-            $value = substr($value, 1, -1);
+        if (!$display && preg_match('/^[\d.,]+$/', $raw) === 1) {
+            $inlineContext->getContainer()->appendChild(new Text(substr($text, $start, $length)));
+
+            return true;
         }
-        $inlineContext->getContainer()->appendChild(new Math($value));
+        $inlineContext->getContainer()->appendChild(new Math($display ? self::displayValue($raw) : $raw, $display));
 
         return true;
     }
 
-    private function scan(Cursor $cursor): void
+    /**
+     * Indexes the backtick runs of the cursor's text once, so a code span closer is a binary search, not a scan.
+     */
+    private function index(Cursor $cursor): void
     {
         if ($this->cursor !== null && $this->cursor->get() === $cursor) {
             return;
         }
         $this->cursor = WeakReference::create($cursor);
         $this->runs = [];
-        $this->next = [];
-        $text = $cursor->getRemainder();
-        $position = $cursor->getPosition();
-        $byte = 0;
-        preg_match_all('/\$+/', $text, $matches, PREG_OFFSET_CAPTURE);
+        preg_match_all('/`+/', $cursor->getLine(), $matches, PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as [$run, $offset]) {
-            $position += mb_strlen(substr($text, $byte, $offset - $byte), 'UTF-8');
-            $byte = $offset;
-            $this->runs[strlen($run)][] = $position;
+            $this->runs[strlen($run)][] = $offset;
         }
     }
 
     /**
-     * The first run of exactly `$length` dollars at or after `$from`; each length's index only moves forward.
+     * The byte offset of the closer and, when the body is one code span, that span's content.
+     *
+     * @return array{int, string|null}|null
      */
-    private function closer(int $length, int $from): ?int
+    private function body(string $text, int $at, bool $display): ?array
     {
-        $runs = $this->runs[$length] ?? [];
-        $at = $this->next[$length] ?? 0;
-        $count = count($runs);
-        while ($at < $count && $runs[$at] < $from) {
-            $at++;
-        }
-        $this->next[$length] = $at;
+        $length = strlen($text);
+        $last = '';
+        $spans = 0;
+        $chars = 0;
+        $content = null;
+        while ($at < $length) {
+            $char = $text[$at];
+            if ($char === '$') {
+                if (!$display && self::whitespace($last)) {
+                    return null;
+                }
+                if ($display) {
+                    return ($text[$at + 1] ?? '') === '$' ? [$at, $spans === 1 && $chars === 0 ? $content : null] : null;
+                }
+                if (ctype_digit($text[$at + 1] ?? '')) {
+                    return null;
+                }
 
-        return $runs[$at] ?? null;
+                return [$at, $spans === 1 && $chars === 0 ? $content : null];
+            }
+            if ($char === '`') {
+                $run = strspn($text, '`', $at);
+                $close = $this->codeSpanEnd($at + $run, $run);
+                if ($close === null) {
+                    $chars++;
+                    $at += $run;
+                } else {
+                    $spans++;
+                    $content = self::codeContent(substr($text, $at + $run, $close - $at - $run));
+                    $at = $close + $run;
+                }
+                $last = '`';
+
+                continue;
+            }
+            $chars++;
+            $character = self::charAt($text, $at);
+            $at += strlen($character);
+            $last = $character;
+            if ($character === '\\' && preg_match('/[!-\/:-@\[-`{-~]/', $text[$at] ?? '') === 1) {
+                $last = $text[$at];
+                $at++;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The start of the first backtick run exactly `$run` long at or after `$from`, as CommonMark closes a code span.
+     */
+    private function codeSpanEnd(int $from, int $run): ?int
+    {
+        $runs = $this->runs[$run] ?? [];
+        $low = 0;
+        $high = count($runs);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($runs[$middle] < $from) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $runs[$low] ?? null;
+    }
+
+    /**
+     * CommonMark's code span content: line endings as spaces, one padding space stripped from both ends.
+     */
+    private static function codeContent(string $value): string
+    {
+        $value = (string)preg_replace('/\r\n|\r|\n/', ' ', $value);
+        if (strlen($value) > 2 && $value[0] === ' ' && $value[-1] === ' ' && trim($value, ' ') !== '') {
+            return substr($value, 1, -1);
+        }
+
+        return $value;
+    }
+
+    /**
+     * A display body loses its edge line endings, then one padding space per side as a 0.1 code span did.
+     */
+    private static function displayValue(string $value): string
+    {
+        $trimmed = (string)preg_replace('/^[ \t]*(?:\r\n|\r|\n)|(?:\r\n|\r|\n)[ \t]*$/', '', $value);
+
+        return preg_match('/^ [\s\S]*[^ ][\s\S]* $/', $trimmed) === 1 ? substr($trimmed, 1, -1) : $trimmed;
+    }
+
+    private static function charAt(string $text, int $at): string
+    {
+        return preg_match('/./su', $text, $match, 0, $at) === 1 ? $match[0] : ($text[$at] ?? '');
+    }
+
+    /**
+     * A JavaScript `\s`.
+     */
+    private static function whitespace(string $char): bool
+    {
+        return $char === ''
+            || preg_match('/^[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]$/u', $char) === 1;
     }
 }
