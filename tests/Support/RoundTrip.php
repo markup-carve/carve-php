@@ -487,6 +487,10 @@ final class RoundTrip
                 );
             }
         }
+        // C2-M-116 (carve#7157): an item or description left with no block holds an empty line comment.
+        if (($type === 'list_item' || $type === 'definition_description') && ($node['children'] ?? null) === []) {
+            $node['children'] = [['type' => 'comment', 'form' => 'line', 'value' => '']];
+        }
 
         return [$this->fields($node)];
     }
