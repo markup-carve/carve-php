@@ -3986,7 +3986,7 @@ final class Inline
             $this->w->lose($path, self::str($node, 'type'), 'tooltip');
             $tooltip = (string)preg_replace('/\r\n?|\n/', ' ', $tooltip);
         }
-        $title = is_string($tooltip) ? ' ' . BraceBlock::quoted($tooltip, $c->inCell) : '';
+        $title = is_string($tooltip) ? ' ' . BraceBlock::quoted($tooltip, $c->inCell, $c->tickedTitles) : '';
 
         return '(' . self::destination($href, $c->inCell) . $title . ')';
     }

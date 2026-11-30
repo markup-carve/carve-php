@@ -47,21 +47,22 @@ final class BraceBlock
 
     /**
      * C2-I-033: a double quote takes a backslash, and so does a backslash before ASCII punctuation or the closing quote.
-     * C2-W-098: in a table row a pipe takes one too.
+     * C2-W-098: in a table row a pipe takes one too, and with `$ticks` a backtick (C2-B-169).
      *
      * @param string $value
      * @param bool $pipes
+     * @param bool $ticks
      *
      * @return string
      */
-    public static function quoted(string $value, bool $pipes = false): string
+    public static function quoted(string $value, bool $pipes = false, bool $ticks = false): string
     {
         $out = '"';
         $n = strlen($value);
         for ($i = 0; $i < $n; $i++) {
             $c = $value[$i];
             $next = $i + 1 < $n ? $value[$i + 1] : '"';
-            if ($c === '"' || ($c === '\\' && Text::isPunct($next)) || ($pipes && $c === '|')) {
+            if ($c === '"' || ($c === '\\' && Text::isPunct($next)) || ($pipes && $c === '|') || ($ticks && $c === '`')) {
                 $out .= '\\';
             }
             $out .= $c;

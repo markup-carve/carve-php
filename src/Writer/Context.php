@@ -87,6 +87,11 @@ final class Context
     public bool $inCell = false;
 
     /**
+     * C2-B-169: a cell of a row whose quoted titles pair a backtick across a cell pipe; each such backtick is escaped.
+     */
+    public bool $tickedTitles = false;
+
+    /**
      * Where the text being written starts in its text node: a fragment of a continued cell starts behind the wrap.
      */
     public int $fragmentFrom = 0;
