@@ -4566,10 +4566,27 @@ final class Text
             ?? ($c->last === -1 ? self::firstLine($line, $c) : self::laterLine($line, $eol, $c));
         if ($mark < 0 && $c->last !== -1 && self::opensBehind($c->prevOpenedLine, $line)) {
             $mark = self::firstLine($line, $c);
+        } elseif ($mark < 0 && $c->last !== -1 && self::belowAttributeLine($c->prevOpenedLine, $line, $c)) {
+            // C2-W-088: bare, the attribute line attaches to the block this line starts, which may report its own kind.
+            self::undecided();
         }
         $c->openedLine = $mark >= 0 ? $line : null;
 
         return $mark;
+    }
+
+    /**
+     * Whether the line before is an attribute line and this line opens a block as a first line would.
+     *
+     * @param string|null $before
+     * @param string $line
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return bool
+     */
+    private static function belowAttributeLine(?string $before, string $line, Context $c): bool
+    {
+        return $before !== null && str_starts_with($before, '{') && self::firstLine($line, $c) >= 0;
     }
 
     /**
