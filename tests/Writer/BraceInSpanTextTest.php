@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * C2-W-088: a brace in the text of emphasis or strong that opens nothing stays bare, as carve-js writes it: inside
+ * link text (carve-php#6318), beside a later node of the same mark, and behind a node before a character that starts
  * no attribute block (C2-I-036, carve-php#6319).
  */
 final class BraceInSpanTextTest extends TestCase
@@ -23,6 +24,11 @@ final class BraceInSpanTextTest extends TestCase
             'double brace in emphasis in link text' => ['[/{{/](u)', '[/{{/](u)'],
             'brace run before the closer in link text' => ['[{/a\\{\\{/}/}](u)', '[{/a{\\{/}/}](u)'],
             'brace run in strong in link text' => ['[{*a{{\\{*}*}](u)', '[{*a{{\\{*}*}](u)'],
+            'brace before a slash beside an emphasis' => ['{_{/a{{/}/}x_}', '{_{/a{{/}/}x_}'],
+            'brace run beside a nested emphasis' => ['{/{/a{{{/}/}/}', '{/{/a{{{/}/}/}'],
+            'brace behind a strong before an emphasis' => ['{_{/*a*{{/}/}x_}', '{_{/*a*{{/}/}x_}'],
+            'brace and tilde behind a code span' => ['*{{ `c`{~* {=a\\{=}', '*{{ `c`{~* {=a\\{=}'],
+            'brace and tilde behind a code span in strong' => ['*a `c`{~b*', '*a `c`{~b*'],
         ];
     }
 
@@ -35,5 +41,29 @@ final class BraceInSpanTextTest extends TestCase
         $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($expected . "\n", Carve::write($tree));
         self::assertSame(Carve::toHtml($source), Carve::toHtml($expected));
+    }
+
+    /**
+     * A brace before the span's own mark beside a later node of that mark keeps its backslash: left to the read-back,
+     * the rounds refused these trees. Their form is not pinned; `write()` must read back without a diagnostic.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function provideReadBack(): array
+    {
+        return [
+            'slash brace beside a nested emphasis of slashes' => ['{//\\{/b{{///}/}'],
+            'star brace beside a nested strong of a space' => ['{**\\{*b{{* *}*}'],
+            'star brace run beside a nested strong' => ['{**\\{*b{{{*x*}*}'],
+        ];
+    }
+
+    #[DataProvider('provideReadBack')]
+    public function testWritesAFormThatReadsBack(string $source): void
+    {
+        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics($tree);
+        self::assertSame([], $result->diagnostics);
+        self::assertSame(Carve::toHtml($source), Carve::toHtml($result->source));
     }
 }

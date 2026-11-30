@@ -2506,12 +2506,13 @@ final class Text
         }
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = self::laterSpanText($span, $next);
-        // C2-I-036: behind a node a brace may open its attribute block, which no `/`, `*` or `{` starts.
-        if ($i === 0 && $span[2] && $next !== '{' && ($later === null || ($next !== '*' && $next !== '/'))) {
+        // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
+        if ($i === 0 && $span[2] && self::escapedBehindNode($next, $later, $span[5])) {
             return true;
         }
+        // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
         if ($later === null) {
-            return $i < strlen($value) - 1 || self::undecided();
+            return ($next === $span[0] && $i < strlen($value) - 1) || self::undecided();
         }
         $probe = $rest . $span[0] . '}';
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
@@ -2548,6 +2549,35 @@ final class Text
         }
 
         return self::blockTakesSpanCloser($probe, $c);
+    }
+
+    /**
+     * Whether a brace at the start of a span text behind a node takes a backslash: before a bare opener of a mark a later
+     * node may close, or where it can open the node's attribute block.
+     *
+     * @param string $next
+     * @param string|null $later
+     * @param array<mixed> $behind The nodes behind the text.
+     */
+    private static function escapedBehindNode(string $next, ?string $later, array $behind): bool
+    {
+        return ($later === null && ($next === '*' || $next === '/')) || self::mayOpenBlock($next, $behind[0] ?? null);
+    }
+
+    /**
+     * C2-I-036: whether a brace before `$next` can open an attribute block. At the end of the text the node behind
+     * writes the next character; emphasis and strong start with `/`, `*` or `{`, which start no block.
+     *
+     * @param string $next
+     * @param mixed $node The node behind the text.
+     */
+    private static function mayOpenBlock(string $next, mixed $node): bool
+    {
+        if ($next === '') {
+            return !is_array($node) || !in_array($node['type'] ?? null, ['emphasis', 'strong'], true);
+        }
+
+        return str_contains(' }#.:', $next) || strspn($next, Tables::ATTR_KEY_FIRST) === 1;
     }
 
     /**
