@@ -9,6 +9,7 @@ use Djot\Node\Block\BlockNode;
 use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -64,6 +65,7 @@ final class DjotBlockParser extends BlockParser
     public function parse(string $input): Document
     {
         $document = parent::parse($input);
+        $this->carried = null;
         foreach ($this->ownClasses as $node => $class) {
             $node->setAttribute('class', $class);
         }
@@ -188,24 +190,33 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseBlockAttributes(array $lines, int $start): ?int
     {
+        $carried = $this->takeCarried($lines, $start);
+        if ($carried !== null) {
+            [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $carried;
+        }
         $consumed = $this->readBlockAttributes($lines, $start);
-        $body = $this->bodies[array_key_last($this->bodies)] ?? null;
-        if ($consumed !== null && $body !== null && $body[0] && $start + $consumed === $body[1]) {
-            $this->noteTrailing = [$this->pendingAttributes, $this->pendingAttributeSourceLines];
+        $continues = $start > 0 && $lines[$start - 1] === '' && $this->sourceIndex($start - 1) < 0
+            && $this->continuesParagraph($this->sourceIndex($start));
+        if ($consumed !== null && $start + $consumed === count($lines) && !$continues) {
+            $this->carried = [$this->pendingAttributes, $this->pendingAttributeSourceLines, $this->sourceIndex($start + $consumed - 1)];
         }
 
         return $consumed;
     }
 
     /**
-     * @var array<array{bool, int}> Per open container: whether it is a note body, and its line count.
+     * djot.js passes attributes that end a container body, a div before its closing fence included, to the next block
+     * unless a blank line comes first (0.1, carve#7127); the library drops them at the end of the body. The next block
+     * is the next item when the list goes on.
+     *
+     * @var array{array<string, string>, array<string>, int}|null The attributes, their source lines and the source line they end on.
      */
-    private array $bodies = [];
+    private ?array $carried = null;
 
     /**
-     * @var array{array<string, mixed>, array<string>}|null The attributes that end a note body with no line after them.
+     * @var array<array<int>|null> The line map of each open container body.
      */
-    private ?array $noteTrailing = null;
+    private array $lineMaps = [];
 
     /**
      * @param \Djot\Node\Node $parent
@@ -215,17 +226,70 @@ final class DjotBlockParser extends BlockParser
      */
     protected function parseBlocks(Node $parent, array $lines, int $indent, ?array $lineMap = null): void
     {
-        $this->bodies[] = [$parent instanceof Footnote, count($lines)];
+        $this->lineMaps[] = $lineMap;
         try {
+            $carried = $parent instanceof ListItem && $lines !== [] ? $this->takeCarried($lines, 0) : null;
+            foreach ($carried[0] ?? [] as $key => $value) {
+                $parent->setAttribute($key, $value);
+            }
             parent::parseBlocks($parent, $lines, $indent, $lineMap);
         } finally {
-            array_pop($this->bodies);
+            array_pop($this->lineMaps);
         }
     }
 
     /**
-     * djot.js gives the attributes above a note to the note, and passes attributes that end its body without a blank
-     * line to the next block; the library keeps the first for the next block and drops the second.
+     * The carried attributes when no blank line, `>` markers aside, separates them from line `$start` of the body.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     *
+     * @return array{array<string, string>, array<string>}|null
+     */
+    private function takeCarried(array $lines, int $start): ?array
+    {
+        $carried = $this->carried;
+        $this->carried = null;
+        if ($carried === null) {
+            return null;
+        }
+        $at = $this->sourceIndex($start);
+        if ($at < 0 || $carried[2] < 0) {
+            $blank = $start > 0 && IndentationHelper::isBlankLine($lines[$start - 1]);
+        } else {
+            $blank = false;
+            for ($i = $carried[2] + 1; $i < $at && !$blank; $i++) {
+                $blank = trim($this->sourceLines[$i] ?? '', " \t>") === '';
+            }
+        }
+
+        return $blank ? null : [$carried[0], $carried[1]];
+    }
+
+    /**
+     * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
+     * text of a paragraph the line before opened.
+     */
+    private function continuesParagraph(int $line): bool
+    {
+        $text = ltrim($this->sourceLines[$line - 1] ?? '', " \t");
+
+        return $line > 0 && $text !== ''
+            && preg_match('/^(?:[-+*:#|{`~>]|[0-9]+[.)]|[a-zA-Z]+[.)][ \t]|\([0-9a-zA-Z]+\))/', $text) !== 1;
+    }
+
+    /**
+     * The document line of line `$index` of the innermost body, or -1.
+     */
+    private function sourceIndex(int $index): int
+    {
+        $map = $this->lineMaps[array_key_last($this->lineMaps)] ?? null;
+
+        return $map === null ? $index : ($map[$index] ?? -1);
+    }
+
+    /**
+     * djot.js gives the attributes above a note to the note; the library keeps them for the next block.
      *
      * @param array<string> $lines
      * @param int $start
@@ -235,13 +299,12 @@ final class DjotBlockParser extends BlockParser
     protected function tryParseFootnoteDefinition(array $lines, int $start, ?Node $parent = null, ?array $lineMap = null): ?int
     {
         $attributed = $parent !== null && $this->pendingAttributes !== [];
-        $this->noteTrailing = null;
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
-            [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $this->noteTrailing ?? [[], []];
+            $this->pendingAttributes = [];
+            $this->pendingAttributeSourceLines = [];
             $this->recordAttributedNote($lines[$start], $attributed ? ($lineMap[$start] ?? $start) + 1 : null);
         }
-        $this->noteTrailing = null;
 
         return $consumed;
     }
