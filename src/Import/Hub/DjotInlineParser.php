@@ -27,6 +27,21 @@ final class DjotInlineParser extends InlineParser
 {
     private bool $doublePairOpen = false;
 
+    /**
+     * @var int Where attributes may start again: djot.js reparses the lines of a refused block attribute run without them.
+     */
+    private int $attributeFreeEnd = 0;
+
+    private int $attributeFreeLines = 0;
+
+    /**
+     * The next paragraph begins with the given number of lines of a refused block attribute run.
+     */
+    public function withoutAttributesInLines(int $lines): void
+    {
+        $this->attributeFreeLines = $lines;
+    }
+
     public function parse(
         Node $parent,
         string $text,
@@ -36,7 +51,28 @@ final class DjotInlineParser extends InlineParser
         bool $endsLine = true,
     ): void {
         $this->doublePairOpen = false;
+        $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
+        $this->attributeFreeLines = 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
+    }
+
+    private function refusedRunEnd(string $text): int
+    {
+        $end = -1;
+        for ($line = 0; $line < $this->attributeFreeLines && $end !== false; $line++) {
+            $end = strpos($text, "\n", $end + 1);
+        }
+
+        return $end === false ? strlen($text) : $end;
+    }
+
+    protected function applyConsecutiveAttributes(Node $node, string $text, int $startPos): int
+    {
+        if ($this->textOrigin + $startPos < $this->attributeFreeEnd) {
+            return $startPos;
+        }
+
+        return parent::applyConsecutiveAttributes($node, $text, $startPos);
     }
 
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
@@ -135,6 +171,9 @@ final class DjotInlineParser extends InlineParser
      */
     protected function parseInlineAttributes(string $text, int $pos, string $textBuffer, Node $parent): ?array
     {
+        if ($this->textOrigin + $pos < $this->attributeFreeEnd) {
+            return null;
+        }
         $first = $text[$pos + 1] ?? '';
         $simple = $first === '.' || $first === '#';
         if ($simple) {

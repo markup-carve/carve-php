@@ -9,6 +9,8 @@ use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
+use Djot\Parser\Utility\AttributeParser;
+use Djot\Parser\Utility\IndentationHelper;
 use WeakMap;
 
 /**
@@ -70,5 +72,61 @@ final class DjotBlockParser extends BlockParser
         }
 
         return parent::tryParseCaption($parent, $lines, $start);
+    }
+
+    /**
+     * @var array{0: int, 1: int}|null The start line and line count of the block attribute run refused last.
+     */
+    private ?array $refusedRun = null;
+
+    /**
+     * djot.js reads a multi-line attribute block only while every later line is indented, and a refused run is a
+     * paragraph whose lines read so far take no attributes. The library accepts a closing line at column 0 and reads
+     * the refused lines with attributes.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseBlockAttributes(array $lines, int $start): ?int
+    {
+        $this->refusedRun = null;
+        $line = $lines[$start];
+        if (!str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1 || AttributeParser::findEnd($line) !== null) {
+            return parent::tryParseBlockAttributes($lines, $start);
+        }
+        $count = count($lines);
+        for ($i = $start + 1; $i < $count; $i++) {
+            if (preg_match('/^[ \t]/', $lines[$i]) !== 1 || IndentationHelper::isBlankLine($lines[$i])) {
+                break;
+            }
+            if (preg_match('/\}\s*$/', $lines[$i]) === 1) {
+                $consumed = parent::tryParseBlockAttributes($lines, $start);
+                if ($consumed === null) {
+                    $this->refusedRun = [$start, $i - $start + 1];
+                }
+
+                return $consumed;
+            }
+        }
+        $this->refusedRun = [$start, $i - $start];
+
+        return null;
+    }
+
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     * @param string|null $firstLine
+     */
+    protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
+    {
+        if ($this->refusedRun !== null && $this->refusedRun[0] === $start && $this->inlineParser instanceof DjotInlineParser) {
+            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1]);
+        }
+        $this->refusedRun = null;
+
+        return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
     }
 }
