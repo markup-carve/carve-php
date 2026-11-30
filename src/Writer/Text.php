@@ -3215,8 +3215,27 @@ final class Text
             return false;
         }
         $span = $c->spanTexts[$c->textPath] ?? null;
+        $lone = $span === null || $span[0] === $ch || $span[1] || self::bareMarkBehind($value, $i + 1, $ch);
+        if ($lone && ($c->escapedAt[$i - 2] ?? false) === true && !self::pairedBehindEscapedBrace($value, $i, $ch)) {
+            return self::undecided();
+        }
 
-        return $span === null || $span[0] === $ch || $span[1] || self::bareMarkBehind($value, $i + 1, $ch);
+        return $lone;
+    }
+
+    /**
+     * Behind an escaped brace the mark is no braced opener's (C2-I-055). carve-js leaves it bare except where its repair
+     * escapes it or writes the node bare: inside a text that starts with the brace, before another brace, before a later
+     * bare mark it can pair with, or at the end of a text whose leading spaces stand before a mark, which its probe of
+     * the content alone pairs with this one (C2-W-088).
+     */
+    private static function pairedBehindEscapedBrace(string $value, int $i, string $ch): bool
+    {
+        $lead = strspn($value, ' ');
+        $last = $i === strlen($value) - 1;
+
+        return ($i === 2 && !$last) || ($value[$i + 1] ?? '') === '{' || self::bareMarkBehind($value, $i + 1, $ch)
+            || ($lead > 0 && $last && ($value[$lead] ?? '') === $ch);
     }
 
     /**
@@ -3558,13 +3577,13 @@ final class Text
             if ($between) {
                 $inner[$mark] = $at;
             }
-            if (
-                $open[$mark] !== [] && ($held && ($before !== ord($mark) || self::braceHolds($node, $mark))
-                || ($closes && $before !== ord($mark)
-                && (($mark === '*' && $type === 'strong') || ($mark === '/' && $type === 'emphasis'))))
-            ) {
+            $own = $closes && $before !== ord($mark)
+                && (($mark === '*' && $type === 'strong') || ($mark === '/' && $type === 'emphasis'));
+            if ($open[$mark] !== [] && ($held && ($before !== ord($mark) || self::braceHolds($node, $mark)) || $own)) {
                 $from = array_pop($open[$mark]);
-                $paired[$mark][$from] = $from > $bracket && !($held && $blocked);
+                // C2-I-060: behind a text `{` the node's own opener is a braced one, which closes nothing; the read-back
+                // decides.
+                $paired[$mark][$from] = $from > $bracket && !($held && $blocked) && !($own && !$held && $before === 0x7B);
             }
         }
     }

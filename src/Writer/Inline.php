@@ -1460,9 +1460,9 @@ final class Inline
     private function replayBeforeBrace(array $nodes, string $path, int $at, string $out, array $redo): string
     {
         [$from, $length, $text] = $redo;
-        // The replay revisits the same first-line lookahead with the next node now known. A group write keeps its
-        // trace, so the replayed text leaves its escapes to the rounds as the first write did.
-        if (!GroupWrite::active()) {
+        // The replay revisits the same first-line lookahead with the next node now known. A group write and a traced
+        // write keep their trace, so the replayed text leaves its escapes to the rounds as the first write did.
+        if (!GroupWrite::active() && $text->writerState?->repairTrace === null) {
             $text->writerState = null;
         }
         $again = $this->node((array)$nodes[$at - 1], $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
