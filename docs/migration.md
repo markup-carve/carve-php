@@ -87,7 +87,7 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 | `SchemaMap::carveTypeFor()` | `ProseMirrorToCarve::carveTypeFor()`, and `proseMirrorNames()` for the whole map |
 | `withSourcePositions()`, `carvePos` | gone: positions never reach the editor document |
 | `resources/prosemirror-schema-map.json`, `resources/prosemirror-wire-fixtures.json`, `scripts/check-schema-map.php` | the kit itself is the schema; `tests/fixtures/prosemirror/kit-wire.json` pins its output |
-| 0.1 attributes (`id`, `class`, `carveKeyValues`, `carveTight`, `carveMarker`, ...) and nodes (`carveLinkRefDef`, `carveSymbol`, `carveFigure`, ...) | not read: load a stored 0.1 editor document with carve-php 0.1, write its Carve source, and load that source |
+| 0.1 attributes (`id`, `class`, `carveKeyValues`, `carveTight`, `carveMarker`, ...) and nodes (`carveLinkRefDef`, `carveSymbol`, `carveFigure`, ...) | not read: load a stored 0.1 editor document with carve-php 0.1, write its Carve source, and load that source. The 0.1 inline nodes `carveMention`, `carveTag`, `carveLiteral` and `carveCommentInline` are read ([prosemirror.md](prosemirror.md#content-from-a-stock-tiptap-editor)) |
 
 ## Includes
 

@@ -48,7 +48,30 @@ final class ProseMirrorToCarve
         'carveAdmonition' => ['kind'],
         'carveMath' => ['value', 'display'],
         'carveFootnoteRef' => ['key'],
+        'mention' => ['id', 'mentionSuggestionChar'],
+        'carveMention' => ['id', 'mentionSuggestionChar'],
+        'carveTag' => ['id', 'mentionSuggestionChar'],
+        'carveLiteral' => ['content'],
+        'carveCommentInline' => ['content', 'block', 'delimited'],
     ];
+
+    /**
+     * Named atoms the 0.1 bridge read, stock Tiptap `mention` among them: name => [sigil, tree type, name field].
+     *
+     * @var array<string, array{0: string, 1: string, 2: string}>
+     */
+    private const NAMED = [
+        'mention' => ['@', 'mention', 'target'],
+        'carveMention' => ['@', 'mention', 'target'],
+        'carveTag' => ['#', 'tag', 'name'],
+    ];
+
+    /**
+     * The tree node `@name` or `#name` parses to, by that source; null when it does not parse to one such node.
+     *
+     * @var array<string, array<string, mixed>|null>
+     */
+    private static array $spelled = [];
 
     /**
      * Values the kit's own extensions give every node or mark of a type, which carry nothing to lose.
@@ -367,8 +390,13 @@ final class ProseMirrorToCarve
         if ($host !== null) {
             return $host->attributes ?? array_map('strval', array_keys($attrs));
         }
+        $read = self::READ[$type] ?? [];
+        // A label only names the node when there is no id; a different label beside an id is not carried.
+        if (isset(self::NAMED[$type]) && self::labelNames($attrs, self::NAMED[$type][0])) {
+            $read[] = 'label';
+        }
 
-        return self::READ[$type] ?? [];
+        return $read;
     }
 
     /**
@@ -1176,27 +1204,13 @@ final class ProseMirrorToCarve
      *
      * @param array<array<string, mixed>> $content
      * @param string $base
+     * @param int $offset The index of `$content[0]` in the content of the node at `$base`.
      *
      * @return array<array<string, mixed>>
      */
-    private function inlines(array $content, string $base): array
+    private function inlines(array $content, string $base, int $offset = 0): array
     {
-        $leaves = [];
-        foreach (array_values($content) as $at => $pm) {
-            $pointer = $base . '/content/' . $at;
-            $kept = array_filter(
-                Kit::nodes($pm['marks'] ?? null),
-                static fn (array $mark): bool => ($mark['type'] ?? null) !== 'code',
-            );
-            $marks = array_values($kept);
-            $leaves[] = [
-                'pm' => $pm,
-                'pointer' => $pointer,
-                'marks' => $marks,
-                'markPointers' => array_map(static fn (int $index): string => $pointer . '/marks/' . $index, array_keys($kept)),
-                'keys' => array_map(self::markKey(...), $marks),
-            ];
-        }
+        $leaves = $this->leaves($content, $base, $offset);
         $runs = array_fill(0, count($leaves), []);
         for ($index = count($leaves) - 1; $index >= 0; $index--) {
             foreach ($leaves[$index]['keys'] as $key) {
@@ -1229,6 +1243,47 @@ final class ProseMirrorToCarve
         }
 
         return self::assemble($nodes, $kids, -1);
+    }
+
+    /**
+     * Each inline node with its pointer and the marks that wrap it.
+     *
+     * @param array<array<string, mixed>> $content
+     * @param string $base
+     * @param int $offset
+     *
+     * @return array<array{
+     *     pm: array<string, mixed>,
+     *     pointer: string,
+     *     marks: array<array<string, mixed>>,
+     *     markPointers: array<string>,
+     *     keys: array<string>,
+     * }>
+     */
+    private function leaves(array $content, string $base, int $offset): array
+    {
+        $leaves = [];
+        foreach (array_values($content) as $at => $pm) {
+            $pointer = $base . '/content/' . ($at + $offset);
+            $type = $pm['type'] ?? null;
+            if (is_string($type) && isset(self::NAMED[$type]) && $this->isNameless($pm)) {
+                continue;
+            }
+            $kept = array_filter(
+                Kit::nodes($pm['marks'] ?? null),
+                static fn (array $mark): bool => ($mark['type'] ?? null) !== 'code',
+            );
+            $marks = array_values($kept);
+            $leaves[] = [
+                'pm' => $pm,
+                'pointer' => $pointer,
+                'marks' => $marks,
+                'markPointers' => array_map(static fn (int $index): string => $pointer . '/marks/' . $index, array_keys($kept)),
+                'keys' => array_map(self::markKey(...), $marks),
+            ];
+        }
+
+        return $leaves;
     }
 
     /**
@@ -1366,10 +1421,129 @@ final class ProseMirrorToCarve
             'carveFootnoteRef' => self::with(['type' => 'footnote_ref'], Kit::treeFields($carve))
                 + ['key' => Kit::str($attrs['key'] ?? null), 'namespace' => 'footnote'],
             'carveInline' => Kit::map(Kit::clean($carve)),
-            default => throw new InvalidArgumentException(
+            default => self::legacyLeaf($pm, $type, $attrs) ?? throw new InvalidArgumentException(
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror inline "%s"', $type),
             ),
         };
+    }
+
+    /**
+     * The inline nodes the 0.1 bridge read that the 0.2 kit does not write; null for any other name.
+     *
+     * @param array<string, mixed> $pm
+     * @param string $type
+     * @param array<string, mixed> $attrs
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function legacyLeaf(array $pm, string $type, array $attrs): ?array
+    {
+        if (isset(self::NAMED[$type])) {
+            return self::named($attrs, ...self::NAMED[$type]);
+        }
+
+        return match ($type) {
+            'carveLiteral' => ['type' => 'literal_inline', 'value' => self::legacyText($pm, $attrs)],
+            'carveCommentInline' => [
+                'type' => 'comment',
+                'form' => ($attrs['delimited'] ?? null) === true ? 'braced' : 'line',
+                'value' => self::legacyText($pm, $attrs),
+            ],
+            default => null,
+        };
+    }
+
+    /**
+     * A named atom with neither an id nor a label has nothing to write (0.1 left it out too).
+     *
+     * @param array<string, mixed> $pm
+     */
+    private function isNameless(array $pm): bool
+    {
+        $type = Kit::str($pm['type'] ?? null);
+        if (isset($this->mapping['nodes'][$type])) {
+            return false;
+        }
+        $attrs = Kit::map($pm['attrs'] ?? null);
+        $sigil = self::NAMED[$type][0];
+
+        return self::nameOf($attrs['id'] ?? null, $sigil) === '' && self::nameOf($attrs['label'] ?? null, $sigil) === '';
+    }
+
+    /**
+     * A stock or 0.1 mention or tag: named by `id`, else `label`. A name the grammar does not read back as one such
+     * node is written as text with its sigil, as the 0.1 bridge did.
+     *
+     * @param array<string, mixed> $attrs
+     * @param string $sigil
+     * @param string $type
+     * @param string $field
+     *
+     * @return array<string, mixed>
+     */
+    private static function named(array $attrs, string $sigil, string $type, string $field): array
+    {
+        $id = self::nameOf($attrs['id'] ?? null, $sigil);
+        $label = self::nameOf($attrs['label'] ?? null, $sigil);
+        $name = $id !== '' ? $id : $label;
+        if (!array_key_exists($sigil . $name, self::$spelled)) {
+            self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
+        }
+
+        return self::$spelled[$sigil . $name] ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function spelled(string $source, string $type, string $field, string $name): ?array
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
+        $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
+        $inlines = count($blocks) === 1 && ($blocks[0]['type'] ?? null) === 'paragraph' ? Kit::nodes($blocks[0]['children'] ?? null) : [];
+        $node = count($inlines) === 1 ? $inlines[0] : null;
+        if ($node === null || ($node['type'] ?? null) !== $type || ($node[$field] ?? null) !== $name) {
+            return null;
+        }
+        unset($node['pos']);
+
+        return $node;
+    }
+
+    /**
+     * A name attribute as a string without its leading sigil; '' for anything else.
+     */
+    private static function nameOf(mixed $value, string $sigil): string
+    {
+        if (!is_string($value)) {
+            return '';
+        }
+
+        return $sigil !== '' && str_starts_with($value, $sigil) ? substr($value, strlen($sigil)) : $value;
+    }
+
+    /**
+     * Whether the label is what names the node: there is no id, or the label equals it.
+     *
+     * @param array<string, mixed> $attrs
+     * @param string $sigil
+     */
+    private static function labelNames(array $attrs, string $sigil): bool
+    {
+        $id = self::nameOf($attrs['id'] ?? null, $sigil);
+
+        return $id === '' || self::nameOf($attrs['label'] ?? null, $sigil) === $id;
+    }
+
+    /**
+     * The text of a 0.1 literal or inline comment: its child text, or the legacy `content` attribute.
+     *
+     * @param array<string, mixed> $pm
+     * @param array<string, mixed> $attrs
+     */
+    private static function legacyText(array $pm, array $attrs): string
+    {
+        return self::content($pm) !== [] ? self::textOf($pm) : Kit::str($attrs['content'] ?? null);
     }
 
     /**
