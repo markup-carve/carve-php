@@ -137,7 +137,7 @@ final class MarkdownHtml
             $refs = new FootnoteRefParser();
             $environment->addInlineParser($refs, self::PRIORITY);
             $environment->addEventListener(DocumentPreParsedEvent::class, [$refs, 'onDocumentPreParsed']);
-            $footnotes = new FootnoteRenderer();
+            $footnotes = new FootnoteRenderer($sink);
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }

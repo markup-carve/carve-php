@@ -121,6 +121,7 @@ final class HubImporter
                 $children = self::fillBodies($children, $format, $sink);
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
+                    $children = self::noteLabels($children, $sink->noteLabels);
                     $children = HeadingFragmentFixup::apply($children, $fixups);
                 }
                 if ($headingIds !== null) {
@@ -300,6 +301,35 @@ final class HubImporter
         $kind = self::ALERT_KINDS[$m[1]] ?? null;
 
         return $kind === null ? null : [$first, $lead, $m[0], $kind];
+    }
+
+    /**
+     * carve#7172: each GFM note and reference takes its definition's label as written, not the lower-cased id.
+     *
+     * @param array<mixed> $nodes
+     * @param array<string, string> $labels
+     *
+     * @return array<mixed>
+     */
+    private static function noteLabels(array $nodes, array $labels): array
+    {
+        if ($labels === []) {
+            return $nodes;
+        }
+        foreach ($nodes as $i => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (in_array($node['type'] ?? null, ['footnote', 'footnote_ref'], true) && is_string($node['key'] ?? null)) {
+                $node['key'] = $labels[$node['key']] ?? $node['key'];
+            }
+            if (is_array($node['children'] ?? null)) {
+                $node['children'] = self::noteLabels($node['children'], $labels);
+            }
+            $nodes[$i] = $node;
+        }
+
+        return $nodes;
     }
 
     /**

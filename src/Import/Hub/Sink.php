@@ -40,6 +40,13 @@ final class Sink
      */
     public array $assessments = [];
 
+    /**
+     * carve#7172: the key the HTML importer reads for a GFM note, mapped to its first definition's label as written.
+     *
+     * @var array<string, string>
+     */
+    public array $noteLabels = [];
+
     public static function escape(string $value): string
     {
         return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], $value);

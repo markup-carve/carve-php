@@ -26,7 +26,7 @@ final class GfmNotes
             if ($node instanceof FootnoteRef) {
                 $refs[] = $node;
             } elseif ($node instanceof Footnote) {
-                $label = $node->getReference()->getLabel();
+                $label = self::fold($node->getReference()->getLabel());
                 if (isset($definitions[$label])) {
                     $duplicates[] = $node;
                 } else {
@@ -36,7 +36,7 @@ final class GfmNotes
         }
         foreach ($refs as $ref) {
             $label = $ref->getReference()->getLabel();
-            if (!isset($definitions[$label])) {
+            if (!isset($definitions[self::fold($label)])) {
                 $ref->replaceWith(new Text('[^' . $label . ']'));
             }
         }
@@ -51,5 +51,15 @@ final class GfmNotes
         foreach ($definitions as $definition) {
             $container->appendChild($definition);
         }
+    }
+
+    /**
+     * GFM matches note labels as micromark normalizes them: whitespace collapsed, case folded (`ẞ`, `ß`, `ss` alike).
+     */
+    public static function fold(string $label): string
+    {
+        $collapsed = trim((string)preg_replace('/[\t\n\r ]+/', ' ', $label), ' ');
+
+        return mb_strtoupper(mb_strtolower($collapsed, 'UTF-8'), 'UTF-8');
     }
 }

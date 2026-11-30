@@ -99,9 +99,10 @@ final class HubImporterTest extends TestCase
 
     public function testKeepsTheNoteOfANonAsciiFootnoteLabel(): void
     {
-        $this->assertSame("x[^%C3%A9]\n\n[^%C3%A9]: note\n", self::source("x[^é]\n\n[^é]: note\n", 'gfm'));
+        // carve#7172: the label as written, not the percent-encoded note id.
+        $this->assertSame("x[^é]\n\n[^é]: note\n", self::source("x[^é]\n\n[^é]: note\n", 'gfm'));
         $this->assertSame(
-            "x[^%E6%97%A5%E6%9C%AC]\n\n[^%E6%97%A5%E6%9C%AC]: note word\n",
+            "x[^日本]\n\n[^日本]: note word\n",
             self::source("x[^日本]\n\n[^日本]: note word\n", 'gfm'),
         );
     }
