@@ -18,7 +18,8 @@ use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
 use League\CommonMark\Extension\Highlight\Mark;
 use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
-use League\CommonMark\Extension\TaskList\TaskListExtension;
+use League\CommonMark\Extension\TaskList\TaskListItemMarker;
+use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -37,6 +38,13 @@ final class MarkdownHtml
      * @var int
      */
     private const UNCOUNTED_LEVELS = 8;
+
+    /**
+     * The library's task list priority, below the footnote reference parsers.
+     *
+     * @var int
+     */
+    private const TASK_PRIORITY = 35;
 
     public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
@@ -83,7 +91,8 @@ final class MarkdownHtml
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addExtension(new BudgetTableExtension($budget));
-            $environment->addExtension(new TaskListExtension());
+            $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
+            $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new FootnoteExtension());
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
