@@ -60,7 +60,8 @@ final class TitleEscapes
         $rest = array_intersect_key($escapes, array_flip(array_merge(...$paragraphs)));
         if ($rest !== []) {
             [$closes] = self::closes($protected ?? $input, $rest, $parse, true);
-            $text = array_filter($paragraphs, fn (array $paragraph): bool => array_intersect($paragraph, $closes) !== []);
+            $closing = array_flip($closes);
+            $text = array_filter($paragraphs, fn (array $paragraph): bool => array_intersect_key(array_flip($paragraph), $closing) !== []);
             $protected = self::mark($protected ?? $input, $rest, array_merge(...array_values($text))) ?? $protected;
         }
 
@@ -77,12 +78,13 @@ final class TitleEscapes
         if ($closes === []) {
             return null;
         }
+        $edits = [];
         foreach ($closes as $index) {
             [$delimiter, $offset] = $escapes[$index];
-            $input = substr_replace($input, self::MARKS[$delimiter], $offset - 1, 2);
+            $edits[$offset - 1] = [2, self::MARKS[$delimiter]];
         }
 
-        return $input;
+        return self::splice($input, $edits);
     }
 
     /**
@@ -96,39 +98,69 @@ final class TitleEscapes
     private static function closes(string $input, array $escapes, Closure $parse, bool $asLeague): array
     {
         $mark = self::MARKS["'"];
-        $probe = $input;
-        foreach (array_reverse($escapes, true) as $index => [, $offset]) {
-            $probe = substr_replace($probe, $mark . $index . $mark, $offset - 1, $asLeague ? 0 : 2);
+        $edits = [];
+        foreach ($escapes as $index => [, $offset]) {
+            $edits[$offset - 1] = [$asLeague ? 0 : 2, $mark . $index . $mark];
         }
-        [$document, $render] = $parse($probe);
+        [$document, $render] = $parse(self::splice($input, $edits));
         [$titles, $shown, $paragraphs] = self::strings($document);
+        $inTitles = self::marks($titles);
+        $inShown = self::marks($shown);
         $closes = [];
         $unseen = [];
         foreach (array_keys($escapes) as $index) {
-            $found = $mark . $index . $mark;
-            if (str_contains($titles, $found)) {
+            if (isset($inTitles[$index])) {
                 $closes[] = $index;
-            } elseif (!str_contains($shown, $found)) {
+            } elseif (!isset($inShown[$index])) {
                 $unseen[] = $index;
             }
         }
         // Rendering finds the marks in other nodes; what it does not show either went with a dropped definition.
         if ($unseen !== []) {
-            $rendered = $render();
+            $rendered = self::marks($render());
             foreach ($unseen as $index) {
-                if (!str_contains($rendered, $mark . $index . $mark)) {
+                if (!isset($rendered[$index])) {
                     $closes[] = $index;
                 }
             }
         }
         $groups = [];
         foreach ($paragraphs as $paragraph) {
-            if (preg_match_all('/' . $mark . '(\d+)' . $mark . '/u', $paragraph, $marks) > 0) {
-                $groups[] = array_map('intval', $marks[1]);
+            $marks = self::marks($paragraph);
+            if ($marks !== []) {
+                $groups[] = array_keys($marks);
             }
         }
 
         return [$closes, $groups];
+    }
+
+    /**
+     * @return array<int, true> The numbered probe marks in the text, in order.
+     */
+    private static function marks(string $text): array
+    {
+        $mark = self::MARKS["'"];
+        preg_match_all('/' . $mark . '(\d+)' . $mark . '/u', $text, $marks);
+
+        return array_fill_keys(array_map('intval', $marks[1]), true);
+    }
+
+    /**
+     * @param string $input
+     * @param array<int, array{int, string}> $edits The bytes to replace and their replacement, by offset.
+     */
+    private static function splice(string $input, array $edits): string
+    {
+        ksort($edits);
+        $output = '';
+        $from = 0;
+        foreach ($edits as $offset => [$length, $replacement]) {
+            $output .= substr($input, $from, $offset - $from) . $replacement;
+            $from = $offset + $length;
+        }
+
+        return $output . substr($input, $from);
     }
 
     /**
