@@ -12,6 +12,13 @@ use MarkupCarve\Carve\Generated\Tables;
  */
 final class BlockReader
 {
+    /**
+     * The `labels` key of the name a renderer gives each group kind (C2-H-125).
+     *
+     * @var array<string, string>
+     */
+    private const GROUP_LABEL_KEYS = ['tabs' => 'tabsGroup', 'code-group' => 'codeGroup'];
+
     public readonly InlineReader $inline;
 
     public readonly ListReader $lists;
@@ -701,7 +708,7 @@ final class BlockReader
         $parts = $this->titled($node);
         $rest = $parts['rest'];
         unset($parts['rest']);
-        $mapped = Attrs::of($node, [], true, $this->context);
+        $mapped = $this->withoutGeneratedName(Attrs::of($node, [], true, $this->context));
         $kind = J::classes(J::attrs($mapped))[0] ?? '';
         if ((Tables::DIV_NAME_KINDS[$kind] ?? null) === 'directive') {
             return ['type' => 'directive', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)]
@@ -709,6 +716,31 @@ final class BlockReader
         }
 
         return ['type' => 'div'] + $parts + ['children' => $this->flow($rest, $node)] + $mapped;
+    }
+
+    /**
+     * C2-M-101: the `aria-label` of a tabs or code group that equals its `labels` string is the renderer's, not an
+     * attribute (carve-js#5827).
+     *
+     * @param array<string, mixed> $mapped
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutGeneratedName(array $mapped): array
+    {
+        $attrs = J::attrs($mapped);
+        $key = self::GROUP_LABEL_KEYS[J::classes($attrs)[0] ?? ''] ?? null;
+        if ($key === null) {
+            return $mapped;
+        }
+        $label = $this->context->labels[$key] ?? null;
+        foreach (J::pairs($attrs) as [$name, $value]) {
+            if ($name === 'aria-label' && $value === $label) {
+                return Attrs::withoutKeys($mapped, ['aria-label']);
+            }
+        }
+
+        return $mapped;
     }
 
     private static function lineBlockFault(HtmlNode $node): ?string

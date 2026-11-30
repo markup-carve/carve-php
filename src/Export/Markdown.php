@@ -1305,7 +1305,16 @@ final class Markdown
 
     private function blockBlockExtension(Node $node): string
     {
-        return $this->x->extensionOutput($node, fn (): string => $this->blocks(Exporter::extensionContent($node, true)));
+        return $this->x->extensionOutput($node, function () use ($node): string {
+            $table = ListTableMarkdown::asTable($node);
+            if ($table === null) {
+                return $this->blocks(Exporter::extensionContent($node, true));
+            }
+            $props = $node->f['props'] ?? null;
+            $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+
+            return $label . $this->blockTable($table);
+        });
     }
 
     private function blockAbbreviationDef(Node $node): string
