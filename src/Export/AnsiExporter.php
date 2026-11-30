@@ -34,7 +34,7 @@ final class AnsiExporter implements OutputWriter
         }
         unset($options['useColors']);
         $x = Exporter::start('ansi', $tree, $options);
-        $output = Text::export($x, true);
+        $output = $x->write(static fn (): string => Text::export($x, true));
         if (!$colors) {
             $output = (string)preg_replace('/\e\[[0-9;]*m/', '', $output);
         }

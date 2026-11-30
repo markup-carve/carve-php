@@ -27,7 +27,7 @@ final class MarkdownExporter implements OutputWriter
     {
         $x = Exporter::start('markdown', $tree, $options);
 
-        return $x->finish(Markdown::export($x), ($options['strictLosses'] ?? false) === true);
+        return $x->finish($x->write(static fn (): string => Markdown::export($x)), ($options['strictLosses'] ?? false) === true);
     }
 
     public function target(): string
