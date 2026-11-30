@@ -54,8 +54,9 @@ final class ListReader
 
             return [];
         }
-        $mapped = Attrs::of($node, ['start', 'type', 'data-delim']);
         $tasks = array_filter($items, static fn (array $item): bool => isset($item['task'])) !== [];
+        $editor = $tasks && $node->attr('data-type') === 'taskList' ? ['data-type'] : [];
+        $mapped = Attrs::of($node, ['start', 'type', 'data-delim', ...$editor]);
         $out = [
             'type' => 'list',
             'children' => $items,
@@ -238,7 +239,11 @@ final class ListReader
      */
     private function item(HtmlNode $node, bool &$bare): array
     {
+        $labeled = self::labeledBox($node);
         $boxes = array_values(array_filter($node->elements(), static fn (HtmlNode $c): bool => $c->isCheckbox()));
+        if ($labeled !== null) {
+            array_unshift($boxes, $labeled[1]);
+        }
         $box = $boxes[0] ?? null;
         foreach (array_slice($boxes, 1) as $further) {
             $this->context->report($further, 'import-element-dropped', 'A further checkbox of a task item dropped');
@@ -246,14 +251,20 @@ final class ListReader
         if ($box !== null && array_diff(array_keys($box->attrs), self::BOX_FIELDS) !== []) {
             $this->context->report($box, 'import-attribute-dropped', 'Checkbox attributes outside task state dropped');
         }
-        $nodes = array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true)));
-        $boxAt = $box === null ? -1 : (int)array_search($box, $node->children, true);
-        $after = $node->children[$boxAt + 1] ?? null;
+        $label = $labeled[0] ?? null;
+        $nodes = array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true) && $c !== $label));
+        if ($labeled !== null) {
+            $nodes = self::withoutBodyDiv($nodes);
+            $after = $nodes[0] ?? null;
+        } else {
+            $boxAt = $box === null ? -1 : (int)array_search($box, $node->children, true);
+            $after = $node->children[$boxAt + 1] ?? null;
+        }
         if ($box !== null && $after !== null && $after->isText() && str_starts_with($after->name, ' ')) {
             $after->name = substr($after->name, 1);
         }
         // C2-M-032, C2-M-053: only a task item reads `data-task-state` into its mark; any other item keeps it as a key.
-        $mapped = Attrs::of($node, $box === null ? [] : ['data-task-state']);
+        $mapped = Attrs::of($node, $box === null ? [] : ['data-task-state', ...self::taskMarkers($node)]);
         $out = ['type' => 'list_item', 'children' => $this->blocks->flow($nodes, $node, false, $bare)];
         if ($box === null) {
             return $out + $mapped;
@@ -274,7 +285,79 @@ final class ListReader
             $this->context->report($node, 'import-attribute-dropped', 'Unknown task state ' . $state . ' dropped');
         }
 
-        return $box->has('checked') ? 'x' : ' ';
+        return $box->has('checked') || $node->attr('data-checked') === 'true' ? 'x' : ' ';
+    }
+
+    /**
+     * The box that an attribute-free `<label>` leading the item holds alone, as Tiptap writes a task item.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array{\MarkupCarve\Carve\Import\HtmlNode, \MarkupCarve\Carve\Import\HtmlNode}|null The label and its box.
+     */
+    private static function labeledBox(HtmlNode $node): ?array
+    {
+        $label = self::firstSolid($node->children);
+        if ($label === null || !$label->isElement('label') || $label->attrs !== []) {
+            return null;
+        }
+        $solid = array_values(array_filter($label->children, static fn (HtmlNode $c): bool => !$c->isBlank() && !self::isEmptySpan($c)));
+
+        return count($solid) === 1 && $solid[0]->isCheckbox() ? [$label, $solid[0]] : null;
+    }
+
+    private static function isEmptySpan(HtmlNode $node): bool
+    {
+        return $node->isElement('span') && $node->attrs === [] && self::firstSolid($node->children) === null;
+    }
+
+    /**
+     * After a labeled box, an attribute-free `<div>` is the item body.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private static function withoutBodyDiv(array $nodes): array
+    {
+        $body = self::firstSolid($nodes);
+        if ($body === null || !$body->isElement('div') || $body->attrs !== []) {
+            return $nodes;
+        }
+        $at = (int)array_search($body, $nodes, true);
+
+        return [...array_slice($nodes, 0, $at), ...$body->children, ...array_slice($nodes, $at + 1)];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function firstSolid(array $nodes): ?HtmlNode
+    {
+        foreach ($nodes as $child) {
+            if (!$child->isBlank()) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * C2-M-032: the editor markers of a task item, Tiptap's `data-checked` state and `data-type`.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array<string>
+     */
+    private static function taskMarkers(HtmlNode $node): array
+    {
+        $checked = $node->attr('data-checked');
+
+        return [
+            ...($checked === 'true' || $checked === 'false' ? ['data-checked'] : []),
+            ...($node->attr('data-type') === 'taskItem' ? ['data-type'] : []),
+        ];
     }
 
     /**
