@@ -74,6 +74,42 @@ final class ImporterPortBatch6Test extends TestCase
     }
 
     /**
+     * 0.1.18 tests/TestCase/MarkdownToCarveTest.php, provider row `review 9`.
+     */
+    #[DataProvider('continuedTitleProvider')]
+    public function testEscapedDelimiterEndsATitleLine(string $from, string $input, string $title, string $source): void
+    {
+        $result = Carve::importDocument($input, ['from' => $from]);
+
+        $this->assertStringEndsWith('<p><a href="/u" title="' . $title . '">foo</a></p>', Carve::render($result->tree));
+        $this->assertSame($source, $result->source);
+        $this->assertContains('field-unspellable', $result->codes());
+    }
+
+    /**
+     * @return array<string, array{string, string, string, string}>
+     */
+    public static function continuedTitleProvider(): array
+    {
+        return [
+            'review 9' => ['gfm', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
+            'markdown' => ['markdown', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
+            'double quotes' => ['gfm', "[foo]: /u \"a\\\"\nb\"\n\n[foo]\n", "a&quot;\nb", "[foo](/u \"a\\\" b\")\n"],
+            'parentheses' => ['gfm', "[foo]: /u (a\\)\nb)\n\n[foo]\n", "a)\nb", "[foo](/u \"a) b\")\n"],
+            'title on its own line' => ['gfm', "[foo]: /u\n'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
+            'in a quote' => ['gfm', "> [foo]: /u 'a\\'\n> b'\n\n[foo]\n", "a&apos;\nb", ">\n\n[foo](/u \"a' b\")\n"],
+            'crlf' => ['gfm', "[foo]: /u 'a\\'\r\nb'\r\n\r\n[foo]\r\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
+        ];
+    }
+
+    public function testLineEndEscapesOutsideTitlesStay(): void
+    {
+        $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ['from' => 'gfm'])->source);
+        $this->assertSame("```\nx 'a\\'\nb'\n```\n", Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ['from' => 'gfm'])->source);
+        $this->assertSame("[foo](/u \"a\\\\\")\n", Carve::importDocument("[foo]: /u 'a\\\\'\n\n[foo]\n", ['from' => 'markdown'])->source);
+    }
+
+    /**
      * 0.1.14 carve-rs src/djot_migrate/attribute_list_tests.rs: classes accumulate across adjacent groups.
      */
     public function testAdjacentClassGroupsKeepBothClasses(): void

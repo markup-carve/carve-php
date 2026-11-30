@@ -20,6 +20,7 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
+use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
@@ -56,6 +57,29 @@ final class MarkdownHtml
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
+        $titles = TitleEscapes::protect(
+            $input,
+            fn (string $probe): Document => (new MarkdownParser(self::environment($probe, $gfm, new Sink(), $math, $highlight, null)))
+                ->parse($probe),
+        );
+        $environment = self::environment($titles ?? $input, $gfm, $sink, $math, $highlight, $assessments);
+        if ($titles !== null) {
+            $input = $titles;
+            $environment->addEventListener(DocumentParsedEvent::class, [TitleEscapes::class, 'restore'], PHP_INT_MAX);
+        }
+        $html = self::convert($environment, $input, $assessments, $sink);
+
+        return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+    }
+
+    private static function environment(
+        string $input,
+        bool $gfm,
+        Sink $sink,
+        bool $math,
+        bool $highlight,
+        ?GfmAssessments $assessments,
+    ): Environment {
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;
         $environment = new Environment([
             // league/commonmark opens a run of containers on one line in quadratic time (8,000 `> - ` took 5 s). A tree
@@ -130,9 +154,7 @@ final class MarkdownHtml
         $environment->addRenderer(Directive::class, $directives);
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
-        $html = self::convert($environment, $input, $assessments, $sink);
-
-        return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+        return $environment;
     }
 
     /**
