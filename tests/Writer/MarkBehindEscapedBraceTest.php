@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * C2-I-055, C2-W-088: behind an escaped brace a mark is no braced opener's, so it stays bare where carve-js leaves it
- * bare (carve-php#6331), and keeps the backslash where carve-js's repair pairs it.
+ * bare (carve-php#6331), and keeps the backslash where carve-js's repair pairs it. A brace before a braced node stays
+ * bare where carve-js leaves it bare (carve-php#6332).
  */
 final class MarkBehindEscapedBraceTest extends TestCase
 {
@@ -29,6 +30,10 @@ final class MarkBehindEscapedBraceTest extends TestCase
             // carve-js's probe of the content alone pairs these marks, so they keep the backslash.
             'slash run behind a spaced mark' => ['{/ /a\\{///}', '{/ \\/a\\{/\\//}'],
             'slash run before a later slash' => ['{/ /a\\{//x//}', '{/ \\/a\\{/\\/x//}'],
+            // carve-php#6332: the replay of the text before a braced node keeps the bare spelling of a traced write.
+            'brace before a nested emphasis of slashes' => ['{//\\{/b{{///}/}', '{//\\{/b{{///}/}'],
+            'brace before a nested strong of a space' => ['{**\\{*b{{* *}*}', '{**\\{*b{{* *}*}'],
+            'brace run before a nested strong' => ['{**\\{*b{{{*x*}*}', '{**\\{*b{{{*x*}*}'],
         ];
     }
 
