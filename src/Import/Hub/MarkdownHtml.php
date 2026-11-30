@@ -10,7 +10,6 @@ use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
-use League\CommonMark\Extension\Footnote\FootnoteExtension;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
@@ -93,7 +92,7 @@ final class MarkdownHtml
             $environment->addExtension(new BudgetTableExtension($budget));
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
-            $environment->addExtension(new FootnoteExtension());
+            $environment->addExtension(new GfmFootnoteExtension());
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
             if (str_contains($input, '*[')) {
@@ -103,6 +102,7 @@ final class MarkdownHtml
             if (str_contains($input, '[!')) {
                 $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
             }
+            $environment->addInlineParser(new FootnoteRefParser(), self::PRIORITY);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
