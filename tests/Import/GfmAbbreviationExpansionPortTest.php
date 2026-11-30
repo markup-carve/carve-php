@@ -34,7 +34,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'plain HTML code tag' => ['<code>x</code>', '`x`'],
             'raw code beside a Markdown code span' => ['<code>x</code> and `y`', '`x` and `y`'],
             'HTML comment' => ['<!-- c --> <code>y</code>', '`<!-- c -->`{=html} `y`'],
-            'raw-text tag name in an attribute' => ['<span title="<script>">x</span> <code>y</code>', '[x]{title=<script>} `y`'],
+            'raw-text tag name in an attribute' => [
+                '<span title="<script>">x</span> <code>y</code>',
+                '`<span title="<script>">`{=html}x`</span>`{=html} `y`',
+            ],
             'tag text inside a script' => [
                 '<script>a="<code>";</script><del>z</del>',
                 '`<script>`{=html}a=\\"`<code>`{=html}\\";`</script>`{=html}~z~',
@@ -74,6 +77,11 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'break beside strike' => ['x <br> ~~s~~', 'x `<br>`{=html} ~s~'],
             'trailing self-closing break' => ['x <br/>', 'x `<br/>`{=html}'],
             'ruby' => ['x <ruby>r<rt>t</rt></ruby>', 'x `<ruby>`{=html}r`<rt>`{=html}t`</rt>`{=html}`</ruby>`{=html}'],
+            'span' => ['x <span>y</span>', 'x `<span>`{=html}y`</span>`{=html}'],
+            'link tag' => ['x <a href="u">y</a>', 'x `<a href="u">`{=html}y`</a>`{=html}'],
+            'bold with an attribute' => ['<b class="c">y</b> ~~z~~', '`<b class="c">`{=html}y`</b>`{=html} ~z~'],
+            'strike tag' => ['<strike>y</strike> ~~z~~', '`<strike>`{=html}y`</strike>`{=html} ~z~'],
+            'uppercase bold' => ['<B>y</B> <del>z</del>', '*y* ~z~'],
         ];
     }
 
@@ -134,9 +142,9 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
     public function testAttributedStrikeAndQuotedBreakTextArePreserved(): void
     {
         $cases = [
-            '<del class="x">word</del>' => '{-word-}{.x}',
-            '~~x~~<span title="<br>">y</span><br>z' => '~x~[y]{title=<br>}`<br>`{=html}z',
-            '<del><del class="x">x</del>y</del>' => '~{-x-}{.x}y~',
+            '<del class="x">word</del>' => '`<del class="x">`{=html}word`</del>`{=html}',
+            '~~x~~<span title="<br>">y</span><br>z' => '~x~`<span title="<br>">`{=html}y`</span>`{=html}`<br>`{=html}z',
+            '<del><del class="x">x</del>y</del>' => '~`<del class="x">`{=html}x`</del>`{=html}y~',
             '<del><del>x</del>y</del>' => '~{-x-}y~',
             '<script><del>x</del></script>' => '`<script>`{=html}`<del>`{=html}x`</del>`{=html}`</script>`{=html}',
         ];

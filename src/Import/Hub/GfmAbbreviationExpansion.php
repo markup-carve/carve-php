@@ -19,30 +19,9 @@ final class GfmAbbreviationExpansion
     private const RAW_TEXT_TAGS = ['script' => true, 'style' => true, 'textarea' => true];
 
     /**
-     * Elements the HTML importer reads as inline content without a diagnostic.
-     *
-     * @var array<string, true>
+     * The tags the 0.1 GFM bridge read in an expansion, and only without attributes.
      */
-    private const INLINE_TAGS = [
-        'a' => true,
-        'abbr' => true,
-        'b' => true,
-        'code' => true,
-        'del' => true,
-        'em' => true,
-        'i' => true,
-        'ins' => true,
-        'kbd' => true,
-        'mark' => true,
-        's' => true,
-        'span' => true,
-        'strike' => true,
-        'strong' => true,
-        'sub' => true,
-        'sup' => true,
-        'time' => true,
-        'u' => true,
-    ];
+    private const READ_TAG = '/\A<\/?(?:b|code|del|em|i|ins|mark|s|strong|sub|sup|u)>\z/i';
 
     private static ?MarkdownConverter $converter = null;
 
@@ -131,7 +110,7 @@ final class GfmAbbreviationExpansion
     }
 
     /**
-     * A tag the HTML importer cannot read inline stays raw inline HTML, as in 0.1; the rest of the expansion is read.
+     * Any other authored tag stays raw inline HTML, as in 0.1; the rest of the expansion is read.
      *
      * Only authored tags count: CommonMark passes raw inline HTML through verbatim, and renders Markdown images as tags.
      *
@@ -156,9 +135,9 @@ final class GfmAbbreviationExpansion
         }
         $pattern = '/<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
             . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/';
-        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, $base, $expansion): string {
-            $name = strtolower($match[1] ?? '');
-            if (($name !== '' && isset(self::INLINE_TAGS[$name])) || !str_contains($expansion, $match[0])) {
+        $open = [];
+        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$open, $base, $expansion): string {
+            if (!str_contains($expansion, $match[0]) || self::tagRead($match[0], strtolower($match[1] ?? ''), $open)) {
                 return $match[0];
             }
             $token = $base . count($rawTags) . $base;
@@ -168,6 +147,39 @@ final class GfmAbbreviationExpansion
         }, $inner) ?? $inner;
 
         return ['<p>' . $inner . '</p>', $rawTags];
+    }
+
+    /**
+     * A closer is read only when the opener it closes was read.
+     *
+     * @param string $tag
+     * @param string $name
+     * @param array<int, array{name: string, read: bool}> $open
+     *
+     * @return bool
+     */
+    private static function tagRead(string $tag, string $name, array &$open): bool
+    {
+        $read = preg_match(self::READ_TAG, $tag) === 1;
+        if ($name === '' || str_ends_with($tag, '/>')) {
+            return $read;
+        }
+        if (!str_starts_with($tag, '</')) {
+            $open[] = ['name' => $name, 'read' => $read];
+
+            return $read;
+        }
+        for ($at = count($open) - 1; $at >= 0; $at--) {
+            if ($open[$at]['name'] !== $name) {
+                continue;
+            }
+            $opener = $open[$at];
+            array_splice($open, $at);
+
+            return $read && $opener['read'];
+        }
+
+        return $read;
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
@@ -291,7 +303,7 @@ final class GfmAbbreviationExpansion
             if ($protected !== []) {
                 continue;
             }
-            if (!in_array($name, ['del', 's', 'strike'], true)) {
+            if (!in_array($name, ['del', 's'], true)) {
                 continue;
             }
             $end = $start + strlen($text);
