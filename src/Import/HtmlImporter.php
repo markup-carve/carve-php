@@ -75,6 +75,8 @@ final class HtmlImporter
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
+     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
+     *   reads the encoded document and its diagnostics (carve#7059).
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -92,6 +94,7 @@ final class HtmlImporter
         bool $checksTree = true,
         bool $gfmAbbreviationWords = false,
         bool $markdownEdges = false,
+        ?Closure $assess = null,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -179,6 +182,7 @@ final class HtmlImporter
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
+        self::assess($assess, $json, $diagnostics);
         unset($document, $children);
         $tree = null;
         if ($checksTree) {
@@ -197,20 +201,44 @@ final class HtmlImporter
         $hasUnallowedLoss = $unallowed !== [];
         [$diagnostics, $suppressed] = Cap::apply($diagnostics, $opts, true);
         if ($opts->strictLosses) {
-            $diagnostics = array_map(static fn (Diagnostic $d): Diagnostic => new Diagnostic(
-                $d->code,
-                'error',
-                $d->channel,
-                $d->message,
-                $d->path,
-                $d->startOffset,
-                $d->endOffset,
-                $d->file,
-                $d->foreignType,
-            ), $diagnostics);
+            $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
         return new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+    }
+
+    /**
+     * C2-M-082: an entry as an error; a construct assessment (carve#7059) is no loss and keeps its severity.
+     */
+    private static function strict(Diagnostic $d): Diagnostic
+    {
+        if ($d->channel === 'import-assessment') {
+            return $d;
+        }
+
+        return new Diagnostic(
+            $d->code,
+            'error',
+            $d->channel,
+            $d->message,
+            $d->path,
+            $d->startOffset,
+            $d->endOffset,
+            $d->file,
+            $d->foreignType,
+        );
+    }
+
+    /**
+     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess
+     * @param string $json
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private static function assess(?Closure $assess, string $json, array $diagnostics): void
+    {
+        if ($assess !== null) {
+            $assess($json, $diagnostics);
+        }
     }
 
     /**

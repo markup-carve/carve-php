@@ -39,9 +39,14 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
     /**
      * @param bool $records Whether to keep the authored destination of each link.
      * @param string|null $recoverIn The GFM source, whose refused destinations are recovered.
+     * @param \MarkupCarve\Carve\Import\Hub\GfmAssessments|null $assessments Told which links are bracketed and which
+     *   line endings a link tail consumed.
      */
-    public function __construct(private bool $records = false, private ?string $recoverIn = null)
-    {
+    public function __construct(
+        private bool $records = false,
+        private ?string $recoverIn = null,
+        private ?GfmAssessments $assessments = null,
+    ) {
         $this->inner = new CloseBracketParser();
         $this->destinations = new WeakMap();
     }
@@ -66,6 +71,9 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         $block = $context->getContainer();
         if ($this->recovery !== null && $cursor->peek() === '(' && $this->recovery->parse($context)) {
             $link = $block->lastChild();
+            if ($this->assessments !== null && $link !== null) {
+                $this->assessments->bracketed[$link] = true;
+            }
             if ($this->records && $link instanceof AbstractWebResource) {
                 $this->destinations[$link] = null;
             }
@@ -85,7 +93,13 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
             return true;
         }
         $link = $block->lastChild();
+        if ($this->assessments !== null && $link instanceof Link) {
+            $this->assessments->bracketed[$link] = true;
+        }
         $source = substr($cursor->getLine(), $start, $cursor->getBytePosition() - $start);
+        if ($this->assessments !== null && ($link instanceof Link || $link instanceof Image) && str_contains($source, "\n")) {
+            $this->assessments->consumed[$link] = substr_count($source, "\n");
+        }
         if (!($link instanceof Link || $link instanceof Image) || !str_starts_with($source, '](')) {
             return true;
         }

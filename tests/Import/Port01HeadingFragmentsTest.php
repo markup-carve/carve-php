@@ -30,7 +30,10 @@ final class Port01HeadingFragmentsTest extends TestCase
                     'path' => '/children/1/children/0',
                 ],
             ],
-            array_map(static fn ($diagnostic): array => $diagnostic->toArray(), $result->diagnostics),
+            array_map(
+                static fn ($diagnostic): array => $diagnostic->toArray(),
+                array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->channel !== 'import-assessment')),
+            ),
         );
     }
 

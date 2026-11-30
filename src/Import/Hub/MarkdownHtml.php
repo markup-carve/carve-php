@@ -20,6 +20,8 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
+use League\CommonMark\Parser\MarkdownParser;
+use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -47,7 +49,9 @@ final class MarkdownHtml
 
     public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
+        $original = $input;
         $input = self::frontmatter($input, $sink);
+        $assessments = self::assessments($gfm, $original, $input, $sink);
         if ($gfm) {
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
@@ -64,7 +68,7 @@ final class MarkdownHtml
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
         $authored = $gfm && AuthoredDestinations::mayEncode($input);
-        $links = new InlineLinkParser($authored, $gfm ? $input : null);
+        $links = new InlineLinkParser($authored, $gfm ? $input : null, $assessments);
         $environment->addInlineParser($links, self::PRIORITY);
         if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
@@ -111,7 +115,7 @@ final class MarkdownHtml
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
-        $raw = new RawHtmlRenderer($sink);
+        $raw = new RawHtmlRenderer($sink, $assessments);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
@@ -126,9 +130,63 @@ final class MarkdownHtml
         $environment->addRenderer(Directive::class, $directives);
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
-        $html = (string)(new MarkdownConverter($environment))->convert($input);
+        $html = self::convert($environment, $input, $assessments, $sink);
 
         return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+    }
+
+    /**
+     * The construct reader of a GFM import (carve#7059), its lines counted from the input before the frontmatter.
+     */
+    private static function assessments(bool $gfm, string $original, string $input, Sink $sink): ?GfmAssessments
+    {
+        if (!$gfm) {
+            return null;
+        }
+        $frontmatter = null;
+        if ($sink->frontmatterFormat !== null) {
+            $frontmatter = str_starts_with(ltrim($original, "\u{FEFF}"), '+++') ? 'toml' : 'yaml';
+        }
+
+        $lines = preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($input)));
+
+        return new GfmAssessments($input, (int)$lines, $frontmatter);
+    }
+
+    /**
+     * Whether a code span may cross a line ending, so its parser has to count them: a line, not a fence, with an odd
+     * number of backtick runs, a run of two or more, or an escaped backtick. Without one, runs pair within each line.
+     */
+    private static function mayCrossLines(string $input): bool
+    {
+        if (!str_contains($input, '`')) {
+            return false;
+        }
+        if (!str_contains($input, "\n")) {
+            return str_contains($input, "\r");
+        }
+        $line = '/^(?![ \t>]*(?:`{3}|~{3}))';
+
+        return preg_match($line . '[^`\n]*+(?:`++[^`\n]*+`++[^`\n]*+)*+`++[^`\n]*+$/m', $input) === 1
+            || preg_match($line . '[^\n]*?(?:``|\\\\`)/m', $input) === 1;
+    }
+
+    private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
+    {
+        if ($assessments === null) {
+            return (string)(new MarkdownConverter($environment))->convert($input);
+        }
+        if (self::mayCrossLines($input)) {
+            $environment->addInlineParser(new CodeSpanLines($assessments), 151);
+        }
+        // Before the footnote passes, which drop and move definitions the input still holds.
+        $environment->addEventListener(DocumentParsedEvent::class, [$assessments, 'onDocumentParsed'], 35);
+        $parser = new MarkdownParser($environment);
+        $assessments->attach($parser);
+        $html = (string)(new HtmlRenderer($environment))->renderDocument($parser->parse($input));
+        $sink->assessments = $assessments->entries;
+
+        return $html;
     }
 
     /**

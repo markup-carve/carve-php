@@ -83,6 +83,13 @@ dropped, reference links become inline links, a code fence keeps only its langua
 its glyph. Findings name no byte range, as the HTML they point into is not the caller's input. BBCode import is
 JavaScript only (`@markup-carve/carve/import`).
 
+A GFM import also returns one `import-assessment` entry for each source construct, as the 0.1 Markdown importer's
+fidelity report did: its `foreignType` (the micromark name, such as `paragraph`, `atxHeading` or `link`),
+`sourceLine`, `fidelity` (`preserved`, `normalized`, `degraded` or `dropped`), `severity` and `confidence` (`exact`
+or `inferred`). These entries come before the losses. They are no losses: `maxLosses`, `allowLosses` and
+`strictLosses` leave them alone, the command line does not print them or write them to `--report-losses`, and a
+directory import lists them in `migration-report.json` without putting the file under review.
+
 A Markdown or GFM import refuses with `Import\ImportInputError` (`import-input-invalid` on the command line) when one
 inline block (a paragraph across all its lines, a heading or a table row) holds more than 16,384 inline candidate
 positions, the places an inline parser of `league/commonmark` could start: brackets, `*`, `_`, a backtick, a

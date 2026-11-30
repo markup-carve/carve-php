@@ -277,7 +277,12 @@ final class DirectoryImport
         }
         $review = [];
         foreach ($files as &$file) {
-            if ($file['diagnostics'] !== []) {
+            // An assessment of a kept construct (carve#7059) needs no review.
+            $losses = array_filter(
+                $file['diagnostics'],
+                static fn (mixed $d): bool => is_array($d) && $d['channel'] !== 'import-assessment',
+            );
+            if ($losses !== []) {
                 $review[] = $file['source'];
             }
             $path = $stage . '/' . $file['output'];

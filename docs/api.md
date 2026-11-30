@@ -102,9 +102,9 @@ Fields: `Node $tree`, `array $document`, `array $diagnostics`, `string $source`,
 
 ### `MarkupCarve\Carve\Diagnostics\Diagnostic`
 
-Class. One entry of the parse or render-loss channel (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
+Class. One entry of the parse, render-loss or import-assessment channel (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
 
-Fields: `string $code`, `string $severity`, `string $channel`, `string $message`, `?string $path`, `int $startOffset`, `int $endOffset`, `?string $file`, `?string $foreignType`, `?array $includedBy`.
+Fields: `string $code`, `string $severity`, `string $channel`, `string $message`, `?string $path`, `int $startOffset`, `int $endOffset`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?string $fidelity`, `?string $confidence`.
 
 - `toArray(): array`
 

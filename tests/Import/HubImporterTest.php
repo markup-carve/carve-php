@@ -521,7 +521,8 @@ final class HubImporterTest extends TestCase
     {
         $result = Carve::importDocument($input, ['from' => $from]);
         $this->assertSame($expected, $result->source);
-        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $result->diagnostics))));
+        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel !== 'import-assessment');
+        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $losses))));
     }
 
     public function testCommandLineImportsEachHubFormat(): void

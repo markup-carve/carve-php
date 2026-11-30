@@ -252,6 +252,9 @@ final class ImportCommand
         $entries = [];
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
+            if ($entry->channel === 'import-assessment') {
+                continue;
+            }
             $data = $entry->toArray();
             if ($input[0] === 'html' && $entry->startOffset >= 0) {
                 [$data['line'], $data['column']] = Command::location($input[1], $entry->startOffset, $position);
@@ -281,6 +284,9 @@ final class ImportCommand
         // The hub's offsets point into the HTML it built, not into the input.
         $html = $input[0] === 'html' ? $input[1] : null;
         foreach ($result->diagnostics as $entry) {
+            if ($entry->channel === 'import-assessment') {
+                continue;
+            }
             $where = $display;
             if ($html !== null && $entry->startOffset >= 0) {
                 [$line, $column] = Command::location($html, $entry->startOffset, $position);

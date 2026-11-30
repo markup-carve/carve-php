@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  */
 final class RawHtmlRenderer implements NodeRendererInterface
 {
-    public function __construct(private Sink $sink)
+    public function __construct(private Sink $sink, private ?GfmAssessments $assessments = null)
     {
     }
 
@@ -26,28 +26,35 @@ final class RawHtmlRenderer implements NodeRendererInterface
             return $this->sink->rawBlock('html', $node->getLiteral());
         }
 
-        return Sink::rawInline('html', $node instanceof HtmlInline ? $this->trimmedSpan($node->getLiteral()) : '');
+        if (!$node instanceof HtmlInline) {
+            return Sink::rawInline('html', '');
+        }
+
+        return Sink::rawInline('html', $this->trimmedSpan($node->getLiteral(), $this->assessments?->lineOf($node)));
     }
 
     /**
      * carve#2804: a raw span cannot end a content line in whitespace, so the span keeps its text without it.
      */
-    private function trimmedSpan(string $value): string
+    private function trimmedSpan(string $value, ?int $line): string
     {
         if (!str_contains($value, " \n") && !str_contains($value, "\t\n") && preg_match('/[ \t]\r/', $value) !== 1) {
             return $value;
         }
 
-        return preg_replace_callback('/[ \t]+(?=\r\n?|\n)/', function (): string {
+        return preg_replace_callback('/[ \t]+(?=\r\n?|\n)/', function (array $space) use ($value, $line): string {
             $this->sink->losses[] = new Diagnostic(
                 'raw-span-whitespace-trimmed',
                 'warning',
                 'render-loss',
                 'A raw span ends a content line in whitespace, which Carve drops; the whitespace did not reach the converted source',
                 foreignType: 'htmlText',
+                sourceLine: $line === null ? null : $line + preg_match_all('/\r\n?|\n/', substr($value, 0, $space[0][1])),
+                fidelity: $line === null ? null : 'degraded',
+                confidence: $line === null ? null : 'exact',
             );
 
             return '';
-        }, $value) ?? $value;
+        }, $value, flags: PREG_OFFSET_CAPTURE) ?? $value;
     }
 }
