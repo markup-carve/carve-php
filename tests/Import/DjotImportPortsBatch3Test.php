@@ -105,4 +105,35 @@ final class DjotImportPortsBatch3Test extends TestCase
             Carve::render($source),
         );
     }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function invisibleLeads(): array
+    {
+        return [
+            'the ticket' => ["- r[^n]\n\n- [^n]: {.c}\n  foo\n", '<li><p class="c">foo</p></li>'],
+            'a third item' => ["- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", '<li><p class="c">foo</p></li>'],
+            'an ordered list' => ["1. r[^n]\n\n2. [^n]: {.c}\n   foo\n", '<li><p class="c">foo</p></li>'],
+            'the invisible lead first' => ["- [^n]: {.c}\n  foo\n\n- r[^n]\n", '<li><p class="c">foo</p></li>'],
+            'after a paragraph' => ["p\n\n- r\n\n- [^n]: {.c}\n  foo\n\n[^n]: x\n", '<li><p class="c">foo</p></li>'],
+        ];
+    }
+
+    /**
+     * 0.1.18 ADjotListWithAnInvisibleLeadStaysOneListTest::testTheListStaysOneLooseList
+     */
+    #[DataProvider('invisibleLeads')]
+    public function testAnInvisibleLeadKeepsTheItemsClass(string $djot, string $item): void
+    {
+        $html = Carve::render(Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $this->assertStringContainsString($item, $html);
+        $this->assertSame(1, substr_count($html, '<ul>') + substr_count($html, '<ol>'));
+    }
+
+    public function testTheTicketsListImportsWithTheClass(): void
+    {
+        $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ['from' => 'djot'])->source;
+        $this->assertSame("- a\n\n- b\n\n- {.c}\n  foo\n", $source);
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
+use Djot\Node\Block\Footnote;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -117,6 +118,68 @@ final class DjotBlockParser extends BlockParser
      * @param int $start
      */
     protected function tryParseBlockAttributes(array $lines, int $start): ?int
+    {
+        $consumed = $this->readBlockAttributes($lines, $start);
+        $body = $this->bodies[array_key_last($this->bodies)] ?? null;
+        if ($consumed !== null && $body !== null && $body[0] && $start + $consumed === $body[1]) {
+            $this->noteTrailing = [$this->pendingAttributes, $this->pendingAttributeSourceLines];
+        }
+
+        return $consumed;
+    }
+
+    /**
+     * @var array<array{bool, int}> Per open container: whether it is a note body, and its line count.
+     */
+    private array $bodies = [];
+
+    /**
+     * @var array{array<string, mixed>, array<string>}|null The attributes that end a note body with no line after them.
+     */
+    private ?array $noteTrailing = null;
+
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $indent
+     * @param array<int>|null $lineMap
+     */
+    protected function parseBlocks(Node $parent, array $lines, int $indent, ?array $lineMap = null): void
+    {
+        $this->bodies[] = [$parent instanceof Footnote, count($lines)];
+        try {
+            parent::parseBlocks($parent, $lines, $indent, $lineMap);
+        } finally {
+            array_pop($this->bodies);
+        }
+    }
+
+    /**
+     * djot.js gives the attributes above a note to the note, and passes attributes that end its body without a blank
+     * line to the next block; the library keeps the first for the next block and drops the second.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param \Djot\Node\Node|null $parent
+     * @param array<int>|null $lineMap
+     */
+    protected function tryParseFootnoteDefinition(array $lines, int $start, ?Node $parent = null, ?array $lineMap = null): ?int
+    {
+        $this->noteTrailing = null;
+        $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
+        if ($consumed !== null && $parent !== null) {
+            [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $this->noteTrailing ?? [[], []];
+        }
+        $this->noteTrailing = null;
+
+        return $consumed;
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     */
+    private function readBlockAttributes(array $lines, int $start): ?int
     {
         $this->refusedRun = null;
         $line = $lines[$start];
