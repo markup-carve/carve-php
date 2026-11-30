@@ -9,9 +9,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-088: a brace in the text of emphasis or strong that opens nothing stays bare, as carve-js writes it: inside
- * link text (carve-php#6318), beside a later node of the same mark, and behind a node before a character that starts
- * no attribute block (C2-I-036, carve-php#6319).
+ * C2-W-088: a brace that opens nothing stays bare, as carve-js writes it: in the text of emphasis or strong inside
+ * link text (carve-php#6318), beside a later node of the same mark, behind a node before a character that starts no
+ * attribute block (C2-I-036, carve-php#6319), and before a node whose bare closer it would take (carve-php#6326).
  */
 final class BraceInSpanTextTest extends TestCase
 {
@@ -29,6 +29,10 @@ final class BraceInSpanTextTest extends TestCase
             'brace behind a strong before an emphasis' => ['{_{/*a*{{/}/}x_}', '{_{/*a*{{/}/}x_}'],
             'brace and tilde behind a code span' => ['*{{ `c`{~* {=a\\{=}', '*{{ `c`{~* {=a\\{=}'],
             'brace and tilde behind a code span in strong' => ['*a `c`{~b*', '*a `c`{~b*'],
+            // carve-php#6326: a later node's bare closer before `}` is no certain closer; the node is written braced.
+            'slash brace before an emphasis of a brace' => ['{/a{/\\{/}}', '{/a{/\\{/}}'],
+            'slash brace glued before an emphasis' => ['{/{/b\\{/}}', '{/{/b\\{/}}'],
+            'star brace before a strong of a brace' => ['{*a{*\\{*}}', '{*a{*\\{*}}'],
         ];
     }
 

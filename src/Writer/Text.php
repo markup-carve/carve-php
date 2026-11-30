@@ -2738,7 +2738,7 @@ final class Text
             $opened[self::openingCloser($c->flatNodes[$node] ?? [])] = $node;
             foreach ($marks as $mark) {
                 $raw = $mark === '#' || $mark === '%';
-                $supplies = !Inline::known($type) || $bare === $mark
+                $supplies = !Inline::known($type)
                     || ($mark === '%' && $type === 'comment')
                     || ($mark === '#' && $type === 'critic_comment')
                     || ($raw && (str_contains($held, $mark . '}')
@@ -2747,6 +2747,9 @@ final class Text
                         && self::lastCloser(Inline::openText($c->flatNodes[$node] ?? [], $mark), $mark) >= 0);
                 if ($supplies) {
                     $forced[$mark] = $node;
+                } elseif ($bare === $mark) {
+                    // Its bare closing mark before a `}` closes only where the node is written bare: the read-back decides.
+                    $opened[$mark] = $node;
                 }
             }
         }
