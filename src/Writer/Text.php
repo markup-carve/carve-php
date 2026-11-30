@@ -2496,7 +2496,7 @@ final class Text
     private static function braceInSpan(string $value, int $i, Context $c): bool
     {
         $span = $c->spanTexts[$c->textPath] ?? null;
-        if ($span === null || $c->inBracket) {
+        if ($span === null) {
             return true;
         }
         $next = $value[$i + 1] ?? '';
