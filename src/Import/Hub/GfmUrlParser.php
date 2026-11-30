@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
@@ -57,7 +56,7 @@ final class GfmUrlParser implements InlineParserInterface
             $href,
         );
         $href = preg_replace('/%(?![A-Za-z0-9]{2})/', '%25', $href) ?? $href;
-        $context->getContainer()->appendChild(new Link($href, $url));
+        $context->getContainer()->appendChild(new BareUrlLink($href, $url));
 
         return true;
     }

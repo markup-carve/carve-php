@@ -12,6 +12,7 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Block\ParagraphParser;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportInputError;
 
 /**
@@ -49,16 +50,29 @@ final class InlineBudgetParser implements BlockStartParserInterface
 
     private int $lastPosition = 0;
 
+    private int $deepQuoteCandidates = 0;
+
     /**
      * @param \League\CommonMark\Environment\EnvironmentInterface $environment
      * @param int $maxNesting The environment's `max_nesting_level`.
+     * @param bool $gfm Apply the GFM quote depth behavior.
+     * @param \MarkupCarve\Carve\Import\Hub\CappedQuoteChains|null $chains
      */
-    public function __construct(private EnvironmentInterface $environment, private int $maxNesting)
-    {
+    public function __construct(
+        private EnvironmentInterface $environment,
+        private int $maxNesting,
+        private bool $gfm = false,
+        private ?CappedQuoteChains $chains = null,
+    ) {
     }
 
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
+        // A quote marker beyond Carve's block depth is paragraph text (C2-B-190). Start the paragraph before
+        // CommonMark can open another quote, while leaving the foreign nesting limit in place for other containers.
+        $quoteAtLimit =
+            $this->gfm && $cursor->getCurrentCharacter() === '>'
+            && $parserState->getLastMatchedBlockParser()->getBlock()->getDepth() >= Tables::BLOCK_DEPTH;
         // At max_nesting_level league asks no block start about a line, so this parser would miss it. A list start adds
         // two levels at once; a chain that deep is past the tree depth anyway (C2-A-171).
         if ($parserState->getLastMatchedBlockParser()->getBlock()->getDepth() >= $this->maxNesting - 2) {
@@ -69,7 +83,9 @@ final class InlineBudgetParser implements BlockStartParserInterface
         if ($cursor->getPosition() > $this->lastPosition && $line === $this->lastLine) {
             $this->lastPosition = $cursor->getPosition();
 
-            return BlockStart::none();
+            return $quoteAtLimit
+                ? $this->stopQuoteAtLimit($cursor, $parserState)
+                : BlockStart::none();
         }
         $this->lastLine = $line;
         $this->lastPosition = $cursor->getPosition();
@@ -119,7 +135,26 @@ final class InlineBudgetParser implements BlockStartParserInterface
             self::refuse();
         }
 
+        if ($quoteAtLimit) {
+            return $this->stopQuoteAtLimit($cursor, $parserState);
+        }
+
         return BlockStart::none();
+    }
+
+    private function stopQuoteAtLimit(Cursor $cursor, MarkdownParserStateInterface $parserState): BlockStart
+    {
+        // The overflow becomes a separate paragraph on each line. Keep its total inline work bounded even when
+        // CommonMark closes and reopens that paragraph, as the ordinary per-paragraph budget cannot see the sum.
+        $this->deepQuoteCandidates += $this->candidates($cursor->getRemainder());
+        if ($this->deepQuoteCandidates > self::MAX_CANDIDATES) {
+            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        }
+        $this->chains?->record($cursor->getRemainder());
+
+        return $parserState->getActiveBlockParser() instanceof ParagraphParser
+            ? BlockStart::abort()
+            : BlockStart::of(new ParagraphParser())->at($cursor);
     }
 
     /**

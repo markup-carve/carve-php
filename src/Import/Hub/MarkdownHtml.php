@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Environment\Environment;
+use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
@@ -14,6 +15,8 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
+use League\CommonMark\Extension\Highlight\Mark;
+use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListExtension;
 use League\CommonMark\MarkdownConverter;
@@ -35,7 +38,7 @@ final class MarkdownHtml
      */
     private const UNCOUNTED_LEVELS = 8;
 
-    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false): string
+    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
         $input = self::frontmatter($input, $sink);
         $input = self::protectDefinitionFollowers($input);
@@ -50,11 +53,28 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        $budget = new InlineBudgetParser($environment, $maxNesting);
+        if ($gfm && AuthoredDestinations::mayEncode($input)) {
+            $links = new AuthoredLinkParser();
+            $environment->addInlineParser($links, 31);
+            $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
+        }
+        if ($highlight) {
+            $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
+            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
+            $environment->addRenderer(Mark::class, new MarkRenderer());
+        }
+        $chains = $gfm ? new CappedQuoteChains() : null;
+        if ($chains !== null) {
+            $environment->addEventListener(DocumentParsedEvent::class, [$chains, 'apply']);
+        }
+        $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
+            $emails = new EscapedEmailParser();
+            $environment->addInlineParser($emails, self::PRIORITY + 1);
+            $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'resolve'], self::PRIORITY + 1);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addExtension(new BudgetTableExtension($budget));

@@ -50,6 +50,7 @@ final class HubImporter
      * @param array<string, mixed> $options `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
+     * @param bool $highlight Enable the optional GFM highlight dialect.
      *
      * @throws \MarkupCarve\Carve\OptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
@@ -62,6 +63,7 @@ final class HubImporter
         array $options = [],
         bool $checksTree = true,
         bool $math = false,
+        bool $highlight = false,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? 'generic') !== 'generic') {
@@ -76,7 +78,7 @@ final class HubImporter
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
-                : MarkdownHtml::html($input, $format === 'gfm', $sink, $math);
+                : MarkdownHtml::html($input, $format === 'gfm', $sink, $math, $highlight);
         } catch (Exception|Error $e) {
             throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
         }

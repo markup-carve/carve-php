@@ -931,10 +931,18 @@ final class Carve
             throw new OptionError('option math: not a boolean');
         }
         unset($options['math']);
+        $highlight = $options['highlight'] ?? false;
+        if (array_key_exists('highlight', $options) && $from === 'djot') {
+            throw new OptionError('option highlight: Markdown or GFM only');
+        }
+        if (!is_bool($highlight)) {
+            throw new OptionError('option highlight: not a boolean');
+        }
+        unset($options['highlight']);
         $options = self::normalize($options);
         Options::from($options);
 
-        return HubImporter::import($input, $from, $options, math: $math);
+        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight);
     }
 
     /**
