@@ -363,69 +363,6 @@ final class NodeRulesA
     }
 
     /**
-     * @param array<string, mixed> $node
-     * @param string $path
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
-     * @return void
-     */
-    public static function platformIssue(array $node, string $path, Context $c): void
-    {
-        $range = Support::bounds($node);
-        if (($node['type'] ?? null) !== 'text' || $range === null) {
-            return;
-        }
-        $source = Support::raw($node, $c);
-        $length = strlen($source);
-        for ($at = 0; $at < $length; $at++) {
-            if ($source[$at] !== '#' || ($at > 0 && Support::isWord($source[$at - 1])) || !ctype_digit($source[$at + 1] ?? '')) {
-                continue;
-            }
-            $end = $at + 1 + strspn($source, '0123456789', $at + 1);
-            $c->report('platform-issue-reference', $range[0] + $at, $range[0] + $end, $path, [
-                'host' => 'GitHub',
-                'text' => substr($source, $at, $end - $at),
-            ]);
-            $at = $end - 1;
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $node
-     * @param string $path
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
-     * @return void
-     */
-    public static function platformMention(array $node, string $path, Context $c): void
-    {
-        $values = ['host' => 'GitHub', 'what' => 'a mention token'];
-        if (($node['type'] ?? null) === 'mention') {
-            Support::reportNode('platform-mention-token', $node, $path, $c, $values + ['text' => Support::raw($node, $c)]);
-
-            return;
-        }
-        $range = Support::bounds($node);
-        if (($node['type'] ?? null) !== 'text' || $range === null) {
-            return;
-        }
-        $source = Support::raw($node, $c);
-        $length = strlen($source);
-        for ($at = 0; $at < $length; $at++) {
-            if ($source[$at] !== '@' || ($at > 0 && Support::isWord($source[$at - 1])) || !Support::isWord($source[$at + 1] ?? null)) {
-                continue;
-            }
-            $end = $at + 1;
-            while ($end < $length && (Support::isWord($source[$end]) || $source[$end] === '-')) {
-                $end++;
-            }
-            $text = substr($source, $at, $end - $at);
-            $c->report('platform-mention-token', $range[0] + $at, $range[0] + $end, $path, $values + ['text' => $text]);
-            $at = $end - 1;
-        }
-    }
-
-    /**
      * The JS `trim` of ECMAScript whitespace.
      *
      * @param string $text

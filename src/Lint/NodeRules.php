@@ -22,8 +22,8 @@ final class NodeRules
         return self::$all ??= [
             ['deprecated-substitution-arrow', ['strike'], NodeRulesA::substitutionArrow(...)],
             ['bidi-control-in-source', ['text', 'code', 'code_block', 'math'], NodeRulesA::bidiControl(...)],
-            ['platform-issue-reference', ['text'], NodeRulesA::platformIssue(...)],
-            ['platform-mention-token', ['text', 'mention'], NodeRulesA::platformMention(...)],
+            ['platform-issue-reference', PlatformRules::NODES, PlatformRules::issue(...)],
+            ['platform-mention-token', PlatformRules::NODES, PlatformRules::mention(...)],
             ['comment-in-reference-label', ['comment'], NodeRulesB::commentInLabel(...)],
             ['braced-span-opener-as-text', ['text'], NodeRulesB::bracedSpanAsText(...)],
             ['non-descriptive-link-text', ['link'], NodeRulesB::nonDescriptiveLink(...)],
