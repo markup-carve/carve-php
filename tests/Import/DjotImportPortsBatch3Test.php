@@ -136,4 +136,10 @@ final class DjotImportPortsBatch3Test extends TestCase
         $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ['from' => 'djot'])->source;
         $this->assertSame("- a\n\n- b\n\n- {.c}\n  foo\n", $source);
     }
+
+    public function testACodeSpanPastTheDepthGuardKeepsItsBrackets(): void
+    {
+        $source = Carve::importDocument(str_repeat('![', 101) . '`[x](u)`' . str_repeat('](u)', 101), ['from' => 'djot'])->source;
+        $this->assertSame("![[x](u)](u)\n", $source);
+    }
 }

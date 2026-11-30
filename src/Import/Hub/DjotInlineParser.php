@@ -265,6 +265,10 @@ final class DjotInlineParser extends InlineParser
             if ($char === '\\' && $at + 1 < $length) {
                 $out[] = substr($text, $at, 2);
                 $at += 2;
+            } elseif ($char === '`') {
+                $end = self::codeSpanEnd($text, $at);
+                $out[] = substr($text, $at, $end - $at);
+                $at = $end;
             } elseif ($char === '[' || ($char === '!' && ($text[$at + 1] ?? '') === '[')) {
                 $openers[] = count($out);
                 $out[] = $char === '!' ? '![' : '[';
@@ -282,6 +286,25 @@ final class DjotInlineParser extends InlineParser
         }
 
         return implode('', $out);
+    }
+
+    /**
+     * Where the code span opened by the backtick run at `$at` ends, or the end of the run when no run of its length
+     * closes it.
+     */
+    private static function codeSpanEnd(string $text, int $at): int
+    {
+        $run = strspn($text, '`', $at);
+        $from = $at + $run;
+        while (($next = strpos($text, '`', $from)) !== false) {
+            $length = strspn($text, '`', $next);
+            if ($length === $run) {
+                return $next + $length;
+            }
+            $from = $next + $length;
+        }
+
+        return $at + $run;
     }
 
     /**
