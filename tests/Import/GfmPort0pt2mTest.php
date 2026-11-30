@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -177,5 +178,31 @@ final class GfmPort0pt2mTest extends TestCase
     public function testAnUnmatchedDestinationOpenerIsRecovered(string $input, string $expected): void
     {
         $this->assertSame($expected, preg_replace('/>\s+</', '><', self::html($input)));
+    }
+
+    /**
+     * Recovery scanned the rest of the line at every `](`, so a line of them imported in quadratic time.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function recoveryRuns(): array
+    {
+        return [
+            'bare closers' => ['a]('],
+            'links' => ['[a]('],
+            'unmatched openers' => ['[a](b('],
+            'angle openers' => ["[a](<b\\\n"],
+            'recovered links' => ['[a](b( "t") '],
+        ];
+    }
+
+    #[DataProvider('recoveryRuns')]
+    public function testRecoveryIsLinear(string $unit): void
+    {
+        $small = str_repeat($unit, 250) . "\n";
+        $large = str_repeat($unit, 2000) . "\n";
+        $excess = Linearity::excess(static fn () => self::fromGfm($small), static fn () => self::fromGfm($large), 8, 1);
+
+        $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
 }

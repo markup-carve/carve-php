@@ -29,6 +29,15 @@ final class LinkRecovery
 
     private ?Cursor $cursor = null;
 
+    private ?bool $hasBreak = null;
+
+    private ?ParenRuns $runs = null;
+
+    /**
+     * @var array<int>|null
+     */
+    private ?array $newlines = null;
+
     public function __construct(private EnvironmentInterface $environment, private AngleContinuation $continuation)
     {
     }
@@ -42,6 +51,13 @@ final class LinkRecovery
         if ($cursor !== $this->cursor) {
             $this->cursor = $cursor;
             $this->failedTitleUntil = [];
+            $this->hasBreak = null;
+            $this->runs = null;
+            $this->newlines = null;
+        }
+        $opener = $context->getDelimiterStack()->getLastBracket();
+        if ($opener === null || (!$opener->isImage() && !$opener->isActive())) {
+            return false;
         }
         $line = $cursor->getLine();
         $at = $cursor->getBytePosition();
@@ -50,10 +66,6 @@ final class LinkRecovery
             return false;
         }
         [$escaped, $delta] = $tail;
-        $opener = $context->getDelimiterStack()->getLastBracket();
-        if ($opener === null || (!$opener->isImage() && !$opener->isActive())) {
-            return false;
-        }
         $read = new Cursor($escaped);
         $link = self::inlineLinkAndTitle($read);
         if ($link === null) {
@@ -87,33 +99,24 @@ final class LinkRecovery
     }
 
     /**
-     * The tail from `(` with each unmatched destination opener escaped, when a title or `)` follows the destination.
+     * The tail from `(` to the closing `)` with each unmatched destination opener escaped, when a title or `)` follows
+     * the destination.
      *
      * @return array{string, int}|null The tail and the bytes added to it.
      */
     private function nativeTail(string $line, int $at): ?array
     {
-        $length = strlen($line);
-        $end = self::afterSpaces($line, $at + 2);
-        $open = [];
-        for (; $end < $length; $end++) {
-            $char = $line[$end];
-            if ($char === '\\') {
-                $end++;
-            } elseif ($char === '(') {
-                $open[] = $end;
-            } elseif ($char === ')') {
-                if ($open === []) {
-                    break;
-                }
-                array_pop($open);
-            } elseif (self::isSpace($char)) {
-                break;
-            }
-        }
-        if ($open === [] || $end >= $length || $line[$end] === ')' || !$this->closesAfterTitle($line, $end, false)) {
+        $this->runs ??= new ParenRuns($line);
+        $span = $this->runs->destination($at + 1);
+        if ($span === null) {
             return null;
         }
+        [$end, $run, $from] = $span;
+        $close = $this->closingParen($line, $end, false);
+        if ($close === null) {
+            return null;
+        }
+        $open = $this->runs->openers($run, $from);
         $tail = '';
         $from = $at + 1;
         foreach ($open as $paren) {
@@ -121,17 +124,18 @@ final class LinkRecovery
             $from = $paren;
         }
 
-        return [$tail . substr($line, $from), count($open)];
+        return [$tail . substr($line, $from, $close + 1 - $from), count($open)];
     }
 
     /**
-     * The tail from `(` with each escaped line ending of an angle destination spelled `%5C%0A`.
+     * The tail from `(` to the closing `)` with each escaped line ending of an angle destination spelled `%5C%0A`.
      *
      * @return array{string, int}|null The tail and the bytes added to it.
      */
     private function angleTail(string $line, int $at, ?int $startLine): ?array
     {
-        if (!str_contains($line, "\\\n")) {
+        $this->hasBreak ??= str_contains($line, "\\\n");
+        if (!$this->hasBreak) {
             return null;
         }
         $start = $at + 2;
@@ -139,9 +143,43 @@ final class LinkRecovery
         if (($line[$start] ?? '') !== '<') {
             return null;
         }
+        $scan = self::angleBreaks($line, $start + 1);
+        if ($scan === null) {
+            return null;
+        }
+        [$index, $breaks] = $scan;
+        $close = $this->closingParen($line, $index + 1, true);
+        if ($close === null) {
+            return null;
+        }
+        $tail = '';
+        $from = $at + 1;
+        $labelLine = $startLine === null ? null : $startLine + $this->lineOf($line, $at);
+        foreach ($breaks as $slash) {
+            $next = strcspn($line, "\n", $slash + 2);
+            $spelling = $labelLine === null ? null : $this->continuation->spelling(
+                $labelLine,
+                $startLine + $this->lineOf($line, $slash),
+                substr($line, $slash + 2, $next),
+            );
+            $tail .= substr($line, $from, $slash - $from) . ($spelling ?? '%5C%0A');
+            $from = $slash + 2;
+        }
+        $tail .= substr($line, $from, $close + 1 - $from);
+
+        return [$tail, strlen($tail) - ($close - $at)];
+    }
+
+    /**
+     * From inside an angle destination: the offset of its `>` and each escaped line ending, when there is one.
+     *
+     * @return array{int, array<int>}|null
+     */
+    private static function angleBreaks(string $line, int $index): ?array
+    {
         $length = strlen($line);
         $breaks = [];
-        for ($index = $start + 1; $index < $length; $index++) {
+        for (; $index < $length; $index++) {
             $char = $line[$index];
             if ($char === '>') {
                 break;
@@ -156,42 +194,51 @@ final class LinkRecovery
                 $index++;
             }
         }
-        if ($index >= $length || $breaks === [] || !$this->closesAfterTitle($line, $index + 1, true)) {
-            return null;
-        }
-        $tail = '';
-        $from = $at + 1;
-        $labelLine = $startLine === null ? null : $startLine + substr_count($line, "\n", 0, $at);
-        foreach ($breaks as $slash) {
-            $next = strcspn($line, "\n", $slash + 2);
-            $spelling = $labelLine === null ? null : $this->continuation->spelling(
-                $labelLine,
-                $startLine + substr_count($line, "\n", 0, $slash),
-                substr($line, $slash + 2, $next),
-            );
-            $tail .= substr($line, $from, $slash - $from) . ($spelling ?? '%5C%0A');
-            $from = $slash + 2;
-        }
-        $tail .= substr($line, $from);
 
-        return [$tail, strlen($tail) - (strlen($line) - $at - 1)];
+        return $index >= $length || $breaks === [] ? null : [$index, $breaks];
     }
 
-    private function closesAfterTitle(string $line, int $end, bool $angle): bool
+    /**
+     * The 0-based line of an offset within the inline content.
+     */
+    private function lineOf(string $line, int $offset): int
+    {
+        if ($this->newlines === null) {
+            preg_match_all('/\n/', $line, $matches, PREG_OFFSET_CAPTURE);
+            $this->newlines = array_column($matches[0], 1);
+        }
+        $low = 0;
+        $high = count($this->newlines);
+        while ($low < $high) {
+            $mid = intdiv($low + $high, 2);
+            if ($this->newlines[$mid] < $offset) {
+                $low = $mid + 1;
+            } else {
+                $high = $mid;
+            }
+        }
+
+        return $low;
+    }
+
+    /**
+     * The offset of the `)` that closes the link after an optional title, from the end of the destination.
+     */
+    private function closingParen(string $line, int $end, bool $angle): ?int
     {
         $at = self::afterSpaces($line, $end);
         $quote = $line[$at] ?? '';
         if ($quote === ')') {
-            return true;
+            return $at;
         }
         if ($quote !== '"' && $quote !== "'" && $quote !== '(') {
-            return false;
+            return null;
         }
         $at++;
         $close = $quote === '(' ? ')' : $quote;
         $key = ($angle ? '<' : '') . $close;
         if ($at < ($this->failedTitleUntil[$key] ?? 0)) {
-            return false;
+            return null;
         }
         $length = strlen($line);
         while ($at < $length && $line[$at] !== $close) {
@@ -200,22 +247,18 @@ final class LinkRecovery
             }
             $at++;
         }
-        $closes = ($line[$at] ?? '') === $close && ($line[self::afterSpaces($line, $at + 1)] ?? '') === ')';
-        if (!$closes) {
-            $this->failedTitleUntil[$key] = $at;
+        $paren = self::afterSpaces($line, $at + 1);
+        if (($line[$at] ?? '') === $close && ($line[$paren] ?? '') === ')') {
+            return $paren;
         }
+        $this->failedTitleUntil[$key] = $at;
 
-        return $closes;
+        return null;
     }
 
     private static function afterSpaces(string $line, int $at): int
     {
         return $at + strspn($line, " \t\n\r", $at);
-    }
-
-    private static function isSpace(string $char): bool
-    {
-        return $char === ' ' || $char === "\t" || $char === "\n" || $char === "\r";
     }
 
     /**
