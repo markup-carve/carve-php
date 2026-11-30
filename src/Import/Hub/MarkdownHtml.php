@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
@@ -122,7 +123,7 @@ final class MarkdownHtml
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension());
-            // After the orphan pass, which would drop a definition only alt text calls, and before the numbering.
+            // After the orphan pass and before the numbering.
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
@@ -133,7 +134,9 @@ final class MarkdownHtml
             if (str_contains($input, '[!')) {
                 $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
             }
-            $environment->addInlineParser(new FootnoteRefParser(), self::PRIORITY);
+            $refs = new FootnoteRefParser();
+            $environment->addInlineParser($refs, self::PRIORITY);
+            $environment->addEventListener(DocumentPreParsedEvent::class, [$refs, 'onDocumentPreParsed']);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);

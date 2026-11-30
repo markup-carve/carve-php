@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\CommonMark\Parser\Inline\OpenBracketParser;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
@@ -28,10 +29,20 @@ final class FootnoteRefParser implements InlineParserInterface
      */
     private WeakMap $labels;
 
+    /**
+     * A table cell is parsed before it joins the tree, so its root is not the document.
+     */
+    private ?Document $document = null;
+
     public function __construct()
     {
         $this->bracket = new OpenBracketParser();
         $this->labels = new WeakMap();
+    }
+
+    public function onDocumentPreParsed(DocumentPreParsedEvent $event): void
+    {
+        $this->document = $event->getDocument();
     }
 
     public function getMatchDefinition(): InlineParserMatch
@@ -61,7 +72,10 @@ final class FootnoteRefParser implements InlineParserInterface
             $node = $node->parent();
         }
         if (!$node instanceof Document) {
-            return [];
+            if ($this->document === null) {
+                return [];
+            }
+            $node = $this->document;
         }
         if (!isset($this->labels[$node])) {
             $labels = [];
