@@ -90,6 +90,16 @@ final class HtmlNode
         return $this->kind === self::ELEMENT && ($name === null || $this->name === $name);
     }
 
+    /**
+     * C2-M-032: an `<input>` whose type is the keyword `checkbox`, compared without ASCII case as HTML compares it.
+     *
+     * @return bool
+     */
+    public function isCheckbox(): bool
+    {
+        return $this->isElement('input') && strtolower($this->attr('type') ?? '') === 'checkbox';
+    }
+
     public function isText(): bool
     {
         return $this->kind === self::TEXT;

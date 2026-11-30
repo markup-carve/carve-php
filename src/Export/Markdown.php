@@ -935,7 +935,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return is_int($f['n'] ?? null) ? (string)$f['n'] : '\#';
+        return is_int($f['n'] ?? null) ? (string)$f['n'] : '#';
     }
 
     private function inlineCitationGroup(Node $node): string
@@ -1463,7 +1463,8 @@ final class Markdown
         }
         $this->x->loss($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
 
-        return self::trimEndSpace($written) . $separator . $this->captionText($caption) . "\n\n";
+        // CARVE-P11-025: the flattened caption starts a line, so it is protected like a paragraph line.
+        return self::trimEndSpace($written) . $separator . self::protectLine($this->captionText($caption), true) . "\n\n";
     }
 
     private static function trimEndSpace(string $text): string

@@ -194,7 +194,7 @@ final class HubImporter
                     break;
                 }
                 $box = $child->children[0] ?? null;
-                if ($box?->isElement('input') && $box->attr('type') === 'checkbox') {
+                if ($box?->isCheckbox()) {
                     array_shift($child->children);
                     $after = $child->children[0] ?? null;
                     if ($after?->isText() && str_starts_with($after->name, ' ')) {
