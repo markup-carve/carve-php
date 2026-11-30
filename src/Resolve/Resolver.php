@@ -678,22 +678,26 @@ final class Resolver
 
     /**
      * C2-H-022 to C2-H-025: generated ids in document order, those of footnote bodies after the body in
-     * note order; a heading in an unused definition takes none.
+     * note order; a heading in an unused definition takes none. C2-I-084: the first heading in that same
+     * order is the target of its text, and a heading that is not written is no target.
      *
      * @return void
      */
     private function headingIds(): void
     {
-        foreach ($this->body as [$from, $to]) {
-            $this->headingIdsIn($from, $to);
-        }
+        $ranges = $this->body;
         foreach ($this->notes as $note) {
             if ($note->type === 'footnote') {
                 $at = $this->pos[spl_object_id($note)];
-                $this->headingIdsIn($at, $this->end[$at]);
+                $ranges[] = [$at, $this->end[$at]];
             }
         }
-        $this->collectHeadings();
+        foreach ($ranges as [$from, $to]) {
+            $this->headingIdsIn($from, $to);
+        }
+        foreach ($ranges as [$from, $to]) {
+            $this->collectHeadings($from, $to);
+        }
     }
 
     /**
@@ -740,12 +744,17 @@ final class Resolver
     }
 
     /**
+     * @param int $at
+     * @param int $to
+     *
      * @return void
      */
-    private function collectHeadings(): void
+    private function collectHeadings(int $at, int $to): void
     {
-        foreach ($this->headings as $i) {
-            $node = $this->nodes[$i];
+        $list = $this->headings;
+        $count = count($list);
+        for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
+            $node = $this->nodes[$list[$h]];
             $id = self::idOf($node);
             if ($id !== null) {
                 $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [])));

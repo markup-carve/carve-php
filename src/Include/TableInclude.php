@@ -248,7 +248,15 @@ final class TableInclude
         $table->f['columns'] = array_map(static fn (int $i): Node => $columns[$i], $indexes);
         foreach (self::rows($table) as $row) {
             $cells = $row->children ?? [];
-            $row->children = array_map(static fn (int $i): Node => $cells[$i] ?? new Node('table_cell', []), $indexes);
+            // A short record stays short: the columns it lacks behind its last selected cell add no cell, as a
+            // delimited table pads no row; one it lacks before that cell keeps its place with an empty cell.
+            $kept = [];
+            $filled = 0;
+            foreach ($indexes as $i) {
+                $kept[] = $cells[$i] ?? new Node('table_cell', []);
+                $filled = isset($cells[$i]) ? count($kept) : $filled;
+            }
+            $row->children = array_slice($kept, 0, $filled);
         }
 
         return null;
@@ -263,11 +271,11 @@ final class TableInclude
             return 'include-cols-invalid';
         }
         [$first, $last] = array_map('intval', explode('-', $spec, 2));
-        if ($first > $width) {
+        if ($last > $width) {
             return 'include-cols-invalid';
         }
 
-        return range($first - 1, min($last, $width) - 1);
+        return range($first - 1, $last - 1);
     }
 
     /**

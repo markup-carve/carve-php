@@ -423,12 +423,25 @@ final class BlockParser
      */
     private function stanzaOpen(Frame $leaf): bool
     {
-        $n = count($leaf->spans);
-        if ($n === 0) {
+        // A blank line held in an open comment block of the body ends the stanza as well.
+        $comment = $leaf->lineComment;
+        if ($comment !== null && $comment->spans !== [] && !$this->spanHasText($comment->spans)) {
             return false;
         }
-        $start = $leaf->spans[$n - 2];
-        $end = $leaf->spans[$n - 1];
+
+        return $leaf->spans !== [] && $this->spanHasText($leaf->spans);
+    }
+
+    /**
+     * @param array<int> $spans
+     *
+     * @return bool Whether the last span holds more than spaces and tabs.
+     */
+    private function spanHasText(array $spans): bool
+    {
+        $n = count($spans);
+        $start = $spans[$n - 2];
+        $end = $spans[$n - 1];
         $j = $start + strspn($this->s, " \t", $start, $end - $start);
 
         return $j < LineShapes::trimEnd($this->s, $j, $end);
@@ -439,7 +452,7 @@ final class BlockParser
         $j = $this->i + strspn($this->s, " \t", $this->i, $this->le - $this->i);
         if (
             $j + 1 >= $this->le || substr($this->s, $j, 2) !== '%%' || ($this->s[$j + 2] ?? '') === '%'
-            || $this->regionMarker($j) || !$this->stanzaOpen($leaf)
+            || $this->regionMarker($j) || !$this->stanzaOpen($leaf) || $leaf->lineComment !== null
         ) {
             return false;
         }
@@ -2122,9 +2135,16 @@ final class BlockParser
                 }
                 $comment->spans[] = $this->i;
                 $comment->spans[] = $this->le;
+                if ($j >= $end) {
+                    // C2-B-113: held back blank lines count as blank lines above the next line.
+                    $this->blank++;
+
+                    return;
+                }
                 $comment->end = $this->le;
             }
             $f->end = $this->le;
+            $this->blank = 0;
 
             return;
         }

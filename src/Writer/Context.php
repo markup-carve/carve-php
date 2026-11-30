@@ -87,6 +87,11 @@ final class Context
     public bool $inCell = false;
 
     /**
+     * In the pairs of a ruby, whose text the pair rules of lint do not read (C2-A-175, C2-W-146).
+     */
+    public bool $inRuby = false;
+
+    /**
      * C2-B-169: a cell of a row whose quoted titles pair a backtick across a cell pipe; each such backtick is escaped.
      */
     public bool $tickedTitles = false;
