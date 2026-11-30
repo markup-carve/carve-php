@@ -98,6 +98,12 @@ final class MarkdownHtml
         if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
+        if ($gfm && str_contains($input, ']:')) {
+            $references = new GfmReferences($sink, $input);
+            // Before the footnote numbering, which adds its own references to the map.
+            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsedEarly'], 21);
+            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsed'], -10);
+        }
         if ($highlight) {
             $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
             $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
@@ -110,6 +116,10 @@ final class MarkdownHtml
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
+        if ($gfm) {
+            // Above the library's autolink parser, below the one that decodes references.
+            $environment->addInlineParser(new GfmAutolinkParser(), 51);
+        }
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());

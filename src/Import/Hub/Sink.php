@@ -47,6 +47,13 @@ final class Sink
      */
     public array $noteLabels = [];
 
+    /**
+     * carve#7070: the GFM link reference definitions in source order; null where the input has none to read.
+     *
+     * @var array<array{type: string, key: string, namespace: string, href: string, tooltip?: string}>|null
+     */
+    public ?array $definitions = null;
+
     public static function escape(string $value): string
     {
         return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], $value);

@@ -1,0 +1,356 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
+use League\CommonMark\Extension\CommonMark\Node\Block\IndentedCode;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
+use League\CommonMark\Normalizer\TextNormalizer;
+use League\CommonMark\Reference\ReferenceInterface;
+use League\CommonMark\Util\UrlEncoder;
+use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Options;
+
+/**
+ * carve#7070: GFM reference links keep their authored form, and every definition the document holds is written, used
+ * or not, as the 0.1 importer wrote them. A reference carries its key and form to the HTML importer (C2-H-186); the
+ * hub replaces the rebuilt definitions with these, in source order.
+ */
+final class GfmReferences
+{
+    /**
+     * @var string
+     */
+    public const FORM = 'carveRefForm';
+
+    /**
+     * @var string
+     */
+    private const ALERT = '/^!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)$/';
+
+    /**
+     * The link definitions, before the footnote numbering adds its own references to the map.
+     *
+     * @var array<\League\CommonMark\Reference\ReferenceInterface>
+     */
+    private array $references = [];
+
+    /**
+     * The source offsets behind the `]:` of each definition-shaped line, by normalized label.
+     *
+     * @var array<string, array<int>>|null
+     */
+    private ?array $sources = null;
+
+    private TextNormalizer $normalizer;
+
+    /**
+     * The first and last line of each code and HTML block, whose definition-shaped lines are text.
+     *
+     * @var array<array{int, int}>
+     */
+    private array $blocks = [];
+
+    private int $block = 0;
+
+    private string $source;
+
+    public function __construct(private Sink $sink, string $source)
+    {
+        $this->normalizer = new TextNormalizer();
+        // One line ending, so the scan's lines are the parser's.
+        $this->source = str_contains($source, "\r") ? (string)preg_replace('/\r\n?/', "\n", $source) : $source;
+    }
+
+    public function onDocumentParsedEarly(DocumentParsedEvent $event): void
+    {
+        $this->references = array_values(iterator_to_array($event->getDocument()->getReferenceMap()));
+    }
+
+    public function onDocumentParsed(DocumentParsedEvent $event): void
+    {
+        $document = $event->getDocument();
+        foreach ($document->iterator() as $node) {
+            if ($node instanceof FencedCode || $node instanceof IndentedCode || $node instanceof HtmlBlock) {
+                $this->blocks[] = [(int)$node->getStartLine(), (int)$node->getEndLine()];
+            }
+        }
+        sort($this->blocks);
+        $keys = [];
+        $definitions = [];
+        $policy = Options::from([]);
+        foreach ($this->references as $reference) {
+            $definition = $this->definition($reference);
+            if ($definition === null) {
+                continue;
+            }
+            // A denied destination is no link; its reference is read as its content.
+            if (UrlPolicy::passes($definition['href'], $policy)) {
+                $keys[spl_object_id($reference)] = $definition['key'];
+                $definitions[] = $definition;
+            }
+        }
+        $this->sink->definitions = $definitions;
+        if ($keys === []) {
+            return;
+        }
+        foreach ($document->iterator() as $node) {
+            if (!$node instanceof Link && !$node instanceof Image) {
+                continue;
+            }
+            $reference = $node->data->get('reference', null);
+            $key = $reference instanceof ReferenceInterface ? $keys[spl_object_id($reference)] ?? null : null;
+            if ($key === null) {
+                continue;
+            }
+            $form = $node->data->get(self::FORM, 'full');
+            $node->data->set('attributes/data-carve-ref', $key);
+            if ($form === 'collapsed' || $form === 'shortcut') {
+                $node->data->set('attributes/data-carve-ref-' . $form, '');
+            }
+        }
+    }
+
+    /**
+     * C2-W-056, C2-B-083: a definition needs a destination and a title on one line (carve#7153, carve-js#5899).
+     *
+     * @return array{type: string, key: string, namespace: string, href: string, tooltip?: string}|null
+     */
+    private function definition(ReferenceInterface $reference): ?array
+    {
+        [$authored, $emptyTitle] = $this->authored($reference);
+        $href = str_replace([' ', "\t"], ['%20', '%09'], $authored ?? $reference->getDestination());
+        $title = $reference->getTitle();
+        if ($href === '' || preg_match('/[\r\n]/', $title) === 1) {
+            return null;
+        }
+        $definition = [
+            'type' => 'link_reference_definition',
+            'key' => self::spellableKey(Chars::fold(self::decoded($reference->getLabel()))),
+            'namespace' => 'link',
+            'href' => $href,
+        ];
+        if ($title !== '' || $emptyTitle) {
+            $definition['tooltip'] = $title;
+        }
+
+        return $definition;
+    }
+
+    /**
+     * The destination as the definition writes it, where the library encoded it, and whether its title is an explicit
+     * `""` (carve#7071), which the library reads as no title.
+     *
+     * @return array{string|null, bool}
+     */
+    private function authored(ReferenceInterface $reference): array
+    {
+        foreach ($this->sources()[$this->normalizer->normalize($reference->getLabel())] ?? [] as $at) {
+            $found = $this->authoredAt($at, $reference->getDestination());
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return [null, false];
+    }
+
+    /**
+     * @return array{string, bool}|null
+     */
+    private function authoredAt(int $at, string $url): ?array
+    {
+        $at += strspn($this->source, " \t", $at);
+        if (preg_match('/\G\r?\n[ \t>]*+/', $this->source, $next, 0, $at) === 1) {
+            $at += strlen($next[0]);
+        }
+        $raw = in_array($this->source[$at] ?? "\n", ["\n", "\r"], true) ? null : AuthoredDestinations::readDestination($this->source, $at);
+        if ($raw === null) {
+            return null;
+        }
+        $value = Entities::unescape($raw);
+        if ($raw !== $url && UrlEncoder::unescapeAndEncode($value) !== $url && UrlEncoder::unescapeAndEncode($raw) !== $url) {
+            return null;
+        }
+        $end = $at + strlen($raw) + ($this->source[$at] === '<' ? 2 : 0);
+
+        $emptyTitle = '/\G(?:[ \t]++|[ \t]*+\r?\n[ \t>]*+)(?:""|\'\'|\(\))[ \t]*+(?:\r?\n|\z)/';
+
+        return [$value, preg_match($emptyTitle, $this->source, $m, 0, $end) === 1];
+    }
+
+    /**
+     * Whether a definition-shaped line stays in the block of the line before it: no list item opens and no deeper quote.
+     */
+    private function sameBlock(string $text, int $offset): bool
+    {
+        $prefix = substr($text, 0, (int)strpos($text, '['));
+        if (preg_match('/(?:[-+*]|[0-9]{1,9}[.)])[ \t]/', $prefix . ' ') === 1) {
+            return false;
+        }
+        $start = $offset >= 2 ? strrpos($this->source, "\n", $offset - 2 - strlen($this->source)) : false;
+        $from = $start === false ? 0 : $start + 1;
+        $quotes = preg_match('/\A(?:[ \t]*>)*/', substr($this->source, $from, max(0, $offset - 1 - $from)), $m) === 1
+            ? substr_count($m[0], '>') : 0;
+
+        return substr_count($prefix, '>') <= $quotes;
+    }
+
+    /**
+     * Lines are asked in increasing order, so the scan only moves forward.
+     */
+    private function inBlock(int $line): bool
+    {
+        $count = count($this->blocks);
+        while ($this->block < $count && $this->blocks[$this->block][1] < $line) {
+            $this->block++;
+        }
+
+        return $this->block < $count && $this->blocks[$this->block][0] <= $line;
+    }
+
+    /**
+     * @return array<string, array<int>>
+     */
+    private function sources(): array
+    {
+        if ($this->sources !== null) {
+            return $this->sources;
+        }
+        $this->sources = [];
+        preg_match_all(
+            '/^[ \t]*+(?:(?:>|[-+*]|[0-9]{1,9}[.)])[ \t]*+)*+\[((?:[^\]\\\\\r\n]|\\\\.|\r?\n(?![ \t>]*+\r?\n))++)\]:/m',
+            $this->source,
+            $matches,
+            PREG_OFFSET_CAPTURE,
+        );
+        $line = 1;
+        $from = 0;
+        foreach ($matches[0] as $i => [$text, $offset]) {
+            $line += substr_count($this->source, "\n", $from, $offset - $from);
+            $from = $offset;
+            $continues = $this->sameBlock($text, $offset) && AuthoredDestinations::continuesParagraphIn($this->source, $offset);
+            if ($continues || $this->inBlock($line)) {
+                continue;
+            }
+            $label = $this->normalizer->normalize($matches[1][$i][0]);
+            $this->sources[$label][] = $offset + strlen($text);
+        }
+
+        return $this->sources;
+    }
+
+    /**
+     * A label's escapes and character references, read once; an escaped backslash stays, as the key spells it.
+     */
+    private static function decoded(string $label): string
+    {
+        $escaped = preg_replace_callback(
+            '/\\\\([!-\/:-@\[-`{-~])/',
+            static fn (array $m): string => match ($m[1]) {
+                '\\' => '\\\\',
+                '&' => '&amp;',
+                default => $m[1],
+            },
+            $label,
+        ) ?? $label;
+
+        return Entities::decode($escaped);
+    }
+
+    private static function spellableKey(string $key): string
+    {
+        return (string)preg_replace('/[\\\\\[\]]/', '\\\\$0', $key);
+    }
+
+    private static function plainKey(string $key): string
+    {
+        return (string)preg_replace('/\\\\([\\\\\[\]])/', '$1', $key);
+    }
+
+    /**
+     * The imported references: a shortcut that reads as an alert marker is collapsed, and a collapsed or shortcut
+     * reference whose text no longer folds to its key is written in full (carve-js#5894, carve#7150). The definitions
+     * are the source's, in source order.
+     *
+     * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     *
+     * @return array<mixed>
+     */
+    public static function restore(array $children, Sink $sink): array
+    {
+        if ($sink->definitions === null) {
+            return $children;
+        }
+        $children = array_values(array_filter(
+            $children,
+            static fn ($node): bool => !is_array($node) || ($node['type'] ?? null) !== 'link_reference_definition',
+        ));
+
+        return array_merge(self::forms($children), $sink->definitions);
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     *
+     * @return array<mixed>
+     */
+    private static function forms(array $nodes): array
+    {
+        foreach ($nodes as $i => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (in_array($node['type'] ?? null, ['link', 'image'], true) && is_string($node['key'] ?? null)) {
+                $node['refForm'] = self::form($node);
+            }
+            if (is_array($node['children'] ?? null)) {
+                $node['children'] = self::forms($node['children']);
+            }
+            $nodes[$i] = $node;
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function form(array $node): string
+    {
+        $form = is_string($node['refForm'] ?? null) ? $node['refForm'] : 'full';
+        if ($form === 'full') {
+            return $form;
+        }
+        $text = self::text($node);
+        if ($text === null) {
+            return ($node['children'] ?? []) === [] ? $form : 'full';
+        }
+        if ($form === 'shortcut' && preg_match(self::ALERT, $text) === 1) {
+            $form = 'collapsed';
+        }
+
+        return is_string($node['key'] ?? null) && Chars::fold($text) === self::plainKey($node['key']) ? $form : 'full';
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function text(array $node): ?string
+    {
+        if ($node['type'] === 'image') {
+            return is_string($node['alt'] ?? null) ? $node['alt'] : '';
+        }
+        $children = $node['children'] ?? [];
+        $only = is_array($children) && count($children) === 1 ? $children[0] : null;
+
+        return is_array($only) && ($only['type'] ?? null) === 'text' && is_string($only['value'] ?? null) ? $only['value'] : null;
+    }
+}

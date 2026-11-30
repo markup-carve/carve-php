@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
+use MarkupCarve\Carve\Import\Hub\GfmReferences;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -121,7 +122,7 @@ final class HubImporter
                 $children = self::fillBodies($children, $format, $sink, $math);
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
-                    $children = self::noteLabels($children, $sink->noteLabels);
+                    $children = GfmReferences::restore(self::noteLabels($children, $sink->noteLabels), $sink);
                     $children = HeadingFragmentFixup::apply($children, $fixups);
                 }
                 if ($headingIds !== null) {

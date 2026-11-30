@@ -88,33 +88,34 @@ final class Port01GfmBatch5Test extends TestCase
 
     public function testDestinationsKeepAuthoredGlyphsAndPercentEscapes(): void
     {
-        // 0.1.18: MarkdownEditorialLinkDestinationTest and MarkdownUrlEncodingTest; carve#7043.
+        // 0.1.18: MarkdownEditorialLinkDestinationTest and MarkdownUrlEncodingTest; carve#7043. References keep their
+        // authored form and definitions (carve#7070, ruling on carve#7059).
         $cases = [
             '[x](<é/中?q=a&b=c>)' => "[x](é/中?q=a&b=c)\n",
             '[x](a%zz)' => "[x](a%zz)\n",
             '[a](/ü.png) and ![b](/ü.png) and [c](/%C3%BC)' => "[a](/ü.png) and ![b](/ü.png) and [c](/%C3%BC)\n",
             '[x](http://u/[a])' => "[x](http://u/[a])\n",
             '[x](/a[b]c%25\\)d)' => "[x](/a[b]c%25\\)d)\n",
-            "[x][u] [y][u]\n\n[u]: /ü.png" => "[x](/ü.png) [y](/ü.png)\n",
+            "[x][u] [y][u]\n\n[u]: /ü.png" => "[x][u] [y][u]\n\n[u]: /ü.png\n",
             '/ü.png [x](/%C3%BC)' => "/ü.png [x](/%C3%BC)\n",
-            "[a][u] [b](/中)\n\n[u]: /ü.png" => "[a](/ü.png) [b](/中)\n",
-            "[a][u] [b][v]\n\n[u]: /ü\n[v]: /%C3%BC" => "[a](/ü) [b](/%C3%BC)\n",
+            "[a][u] [b](/中)\n\n[u]: /ü.png" => "[a][u] [b](/中)\n\n[u]: /ü.png\n",
+            "[a][u] [b][v]\n\n[u]: /ü\n[v]: /%C3%BC" => "[a][u] [b][v]\n\n[u]: /ü\n\n[v]: /%C3%BC\n",
             '`[y](/ü)` [x](/%C3%BC)' => "`[y](/ü)` [x](/%C3%BC)\n",
             "```\n[y](/ü)\n```\n\n[x](/%C3%BC)" => "```\n[y](/ü)\n```\n\n[x](/%C3%BC)\n",
             '[![alt](/ü)](/%C3%BC)' => "[![alt](/ü)](/%C3%BC)\n",
-            "[x][u]\n\n[u]:\n  /ü" => "[x](/ü)\n",
+            "[x][u]\n\n[u]:\n  /ü" => "[x][u]\n\n[u]: /ü\n",
             '\\[fake](/ü) [real](/%C3%BC)' => "\\[fake](/ü) [real](/%C3%BC)\n",
             "`\n[fake](/ü)\n` [real](/%C3%BC)" => "`[fake](/ü)` [real](/%C3%BC)\n",
-            "[x][u]\n\n\\[u]: /ü\n\n[u]: /%C3%BC" => "[x](/%C3%BC)\n\n\\[u]: /ü\n",
-            "[x][a\\]b]\n\n[a\\]b]: /ü" => "[x](/ü)\n",
+            "[x][u]\n\n\\[u]: /ü\n\n[u]: /%C3%BC" => "[x][u]\n\n\\[u]: /ü\n\n[u]: /%C3%BC\n",
+            "[x][a\\]b]\n\n[a\\]b]: /ü" => "[x][a\\]b]\n\n[a\\]b]: /ü\n",
             '[x](</a b>)' => "[x](/a%20b)\n",
             "[x](\n/ü)" => "[x](/ü)\n",
             '`unmatched ``[fake](/ü)`` [real](/%C3%BC)' => "\\`unmatched `[fake](/ü)` [real](/%C3%BC)\n",
             '![fake [x](/ü)](/a) [real](/%C3%BC)' => "![fake x](/a) [real](/%C3%BC)\n",
             "[x](<a\tb>)" => "[x](a%09b)\n",
-            "[x][a\nb]\n\n[a\nb]: /ü" => "[x](/ü)\n",
-            "[x][u]\r\n\r\n[u]:\r\n  /ü" => "[x](/ü)\n",
-            "[x][a>b]\n\n[a>b]: /ü" => "[x](/ü)\n",
+            "[x][a\nb]\n\n[a\nb]: /ü" => "[x][a b]\n\n[a b]: /ü\n",
+            "[x][u]\r\n\r\n[u]:\r\n  /ü" => "[x][u]\n\n[u]: /ü\n",
+            "[x][a>b]\n\n[a>b]: /ü" => "[x][a>b]\n\n[a>b]: /ü\n",
         ];
         foreach ($cases as $input => $expected) {
             self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
@@ -125,9 +126,13 @@ final class Port01GfmBatch5Test extends TestCase
             "<!-- [fake](/ü) -->\n\n[real](/%C3%BC)",
             "<div>\n[fake](/ü)\n</div>\n\n[real](/%C3%BC)",
         ];
-        $nonLinks[] = "text\n[u]: /ü\n\n[real][u]\n\n[u]: /%C3%BC";
         foreach ($nonLinks as $input) {
             self::assertStringContainsString("[real](/%C3%BC)\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
         }
+        // carve#7070: the reference keeps its form, and the definition its own destination, not the paragraph line's.
+        self::assertStringEndsWith(
+            "[real][u]\n\n[u]: /%C3%BC\n",
+            Carve::importDocument("text\n[u]: /ü\n\n[real][u]\n\n[u]: /%C3%BC", ['from' => 'gfm'])->source,
+        );
     }
 }
