@@ -25,7 +25,8 @@ final class CodeSpanLines implements InlineParserInterface
 
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::string('`');
+        // The library's own match: older releases read the backtick run from it.
+        return $this->inner->getMatchDefinition();
     }
 
     public function parse(InlineParserContext $context): bool
