@@ -57,12 +57,12 @@ final class GfmAbbreviationPortTest extends TestCase
         );
     }
 
-    public function testDefinitionLikeLineDoesNotInterruptAParagraph(): void
+    public function testDefinitionLineInsideAParagraphFollowsTheParagraph(): void
     {
-        $input = "hello\n*[A]: a\nworld\n";
-        $result = Carve::importDocument($input, ['from' => 'gfm']);
+        // carve-js main import/test/port-abbreviation-7065.test.ts: the paragraph's text lines stay together.
+        $result = Carve::importDocument("hello\n*[A]: a\nworld\n", ['from' => 'gfm']);
 
-        self::assertSame($input, $result->source);
+        self::assertSame("hello\nworld\n\n*[A]: a\n", $result->source);
         self::assertSame('paragraph', $result->document['children'][0]['type']);
     }
 

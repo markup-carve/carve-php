@@ -66,10 +66,7 @@ final class GfmAbbreviationCodeFold
         $ending = substr($lines[$at], strlen(rtrim($lines[$at], "\r\n")));
         while (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) > 0) {
             $joined = false;
-            foreach ($runs[0] as $index => [$fence, $position]) {
-                if (self::hasCloser($runs[0], $index + 1, strlen($fence))) {
-                    continue;
-                }
+            foreach (self::unclosedRuns($runs[0]) as $fence) {
                 $continuation = self::continuation($lines, $at, $quote, $indent, strlen($fence));
                 if ($continuation === null) {
                     continue;
@@ -95,19 +92,30 @@ final class GfmAbbreviationCodeFold
     }
 
     /**
+     * The backtick runs that open a code span with no closer on this line; a closed span's closer opens nothing.
+     *
      * @param array<array{string, int}> $runs
-     * @param int $length
-     * @param int $from
+     *
+     * @return array<string>
      */
-    private static function hasCloser(array $runs, int $from, int $length): bool
+    private static function unclosedRuns(array $runs): array
     {
-        for ($i = $from, $count = count($runs); $i < $count; $i++) {
-            if (strlen($runs[$i][0]) === $length) {
-                return true;
+        $open = [];
+        $lengths = array_map(static fn (array $run): int => strlen($run[0]), $runs);
+        for ($i = 0, $count = count($runs); $i < $count; $i++) {
+            $closer = $i + 1;
+            while ($closer < $count && $lengths[$closer] !== $lengths[$i]) {
+                $closer++;
             }
+            if ($closer < $count) {
+                $i = $closer;
+
+                continue;
+            }
+            $open[] = $runs[$i][0];
         }
 
-        return false;
+        return $open;
     }
 
     /**

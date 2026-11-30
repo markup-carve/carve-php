@@ -219,6 +219,16 @@ final class GfmAbbreviationExpansion
         }
     }
 
+    public static function hasStrong(string $line): bool
+    {
+        if (!str_contains($line, '**') && !str_contains($line, '__')) {
+            return false;
+        }
+        $html = (string)self::converter()->convert($line);
+
+        return substr_count($html, '<strong>') > substr_count(strtolower($line), '<strong>');
+    }
+
     private static function converter(): MarkdownConverter
     {
         if (self::$converter !== null) {

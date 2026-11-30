@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Extension\CommonMark\Node\Block\BlockQuote;
+use League\CommonMark\Extension\CommonMark\Node\Block\Heading;
 use League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
+use League\CommonMark\Extension\CommonMark\Node\Block\ThematicBreak;
 use League\CommonMark\Node\Block\Document;
+use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use League\CommonMark\Parser\Block\BlockContinue;
 use League\CommonMark\Parser\Block\BlockContinueParserInterface;
@@ -28,7 +31,11 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
         $host = $parserState->getActiveBlockParser()->getBlock();
-        if (!$host instanceof Document && !$host instanceof BlockQuote && !$host instanceof ListItem && !$host instanceof GfmAbbreviation) {
+        if (
+            !$host instanceof Document && !$host instanceof BlockQuote && !$host instanceof ListItem
+            && !$host instanceof GfmAbbreviation && !$host instanceof Paragraph
+            && !$host instanceof Heading && !$host instanceof ThematicBreak
+        ) {
             return BlockStart::none();
         }
         if ($cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '*') {
@@ -36,6 +43,10 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
         }
         $source = trim($cursor->getRemainder(), " \t");
         if (preg_match('/\A\*\[[^\]\r\n]+\]:[ \t]+\S[^\r\n]*\z/', $source) !== 1) {
+            return BlockStart::none();
+        }
+        // The released GFM bridge leaves a definition-shaped line with a strong run as paragraph text.
+        if (GfmAbbreviationExpansion::hasStrong($source)) {
             return BlockStart::none();
         }
         $tree = json_decode(Carve::toJson($source), true);

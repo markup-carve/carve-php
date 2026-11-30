@@ -85,6 +85,9 @@ final class MarkdownHtml
             $environment->addExtension(new FootnoteExtension());
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
+            if (str_contains($input, '*[')) {
+                $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
+            }
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
@@ -108,7 +111,7 @@ final class MarkdownHtml
 
         $html = (string)(new MarkdownConverter($environment))->convert($input);
 
-        return $gfm ? GfmAbbreviations::hoistDefinitions($html) : $html;
+        return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
     }
 
     /**

@@ -15,30 +15,40 @@ final class GfmAbbreviations
         if (!str_contains($html, '<template data-carve-abbreviations>')) {
             return $html;
         }
-        $pattern = '/<\/?(?:blockquote|li)(?:\s[^>]*)?>'
+        // A definition inside a quote or list item follows the top-level block that holds it, as in 0.1.
+        $pattern = '/<\/?(?:blockquote|li|ul|ol)(?:\s[^>]*)?>'
             . '|<template data-carve-abbreviations>[\s\S]*?<\/template>/i';
         preg_match_all($pattern, $html, $matches, PREG_OFFSET_CAPTURE);
         $depth = 0;
         $at = 0;
         $body = '';
         $hoisted = [];
+        $moved = false;
         foreach ($matches[0] as [$tag, $start]) {
             if (str_starts_with($tag, '<template')) {
                 if ($depth > 0) {
                     $body .= substr($html, $at, $start - $at);
                     $hoisted[] = $tag;
                     $at = $start + strlen($tag);
+                    $moved = true;
                 }
 
                 continue;
             }
             $depth += str_starts_with($tag, '</') ? -1 : 1;
+            if ($depth === 0 && $hoisted !== []) {
+                $end = $start + strlen($tag);
+                $body .= substr($html, $at, $end - $at) . "\n" . implode("\n", $hoisted);
+                $at = $end;
+                $hoisted = [];
+            }
         }
-        if ($hoisted === []) {
+        if (!$moved) {
             return $html;
         }
+        $rest = substr($html, $at);
 
-        return rtrim($body . substr($html, $at), "\r\n") . "\n" . implode("\n", $hoisted) . "\n";
+        return $hoisted === [] ? $body . $rest : rtrim($body . $rest, "\r\n") . "\n" . implode("\n", $hoisted) . "\n";
     }
 
     public static function tags(string $html): string
