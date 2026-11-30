@@ -248,7 +248,8 @@ final class TableInclude
         $table->f['columns'] = array_map(static fn (int $i): Node => $columns[$i], $indexes);
         foreach (self::rows($table) as $row) {
             $cells = $row->children ?? [];
-            $row->children = array_map(static fn (int $i): Node => $cells[$i] ?? new Node('table_cell', []), $indexes);
+            // A short record stays short: a column it lacks adds no cell, as a delimited table pads no row.
+            $row->children = array_values(array_filter(array_map(static fn (int $i): ?Node => $cells[$i] ?? null, $indexes)));
         }
 
         return null;
@@ -263,11 +264,11 @@ final class TableInclude
             return 'include-cols-invalid';
         }
         [$first, $last] = array_map('intval', explode('-', $spec, 2));
-        if ($first > $width) {
+        if ($last > $width) {
             return 'include-cols-invalid';
         }
 
-        return range($first - 1, min($last, $width) - 1);
+        return range($first - 1, $last - 1);
     }
 
     /**
