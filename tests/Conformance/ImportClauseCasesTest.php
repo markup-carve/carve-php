@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -122,7 +123,11 @@ final class ImportClauseCasesTest extends TestCase
      */
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
-        $classes = ['CarveOptionError' => OptionError::class, 'ImportInputError' => ImportInputError::class];
+        $classes = [
+            'CarveOptionError' => OptionError::class,
+            'ImportInputError' => ImportInputError::class,
+            'ImportLimitError' => ImportLimitError::class,
+        ];
         $class = $classes[$refusal['error']] ?? null;
         if ($class === null) {
             return ['refusal ' . $refusal['error'] . ' has no runner mapping'];
