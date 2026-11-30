@@ -15,16 +15,9 @@ final class SmartQuotesProfileTest extends TestCase
         $source = "He said \"hi\" and 'bye'.\n";
         $extension = SmartQuotes::bundle('de');
 
-        foreach (['full', 'article'] as $profile) {
+        foreach (['full', 'article', 'comment', 'minimal'] as $profile) {
             self::assertSame(
                 '<p>He said „hi“ and ‚bye‘.</p>',
-                Carve::render($source, ['profile' => $profile, 'extensions' => [$extension]]),
-                $profile,
-            );
-        }
-        foreach (['comment', 'minimal'] as $profile) {
-            self::assertSame(
-                '<p>He said “hi” and ‘bye’.</p>',
                 Carve::render($source, ['profile' => $profile, 'extensions' => [$extension]]),
                 $profile,
             );
@@ -33,6 +26,18 @@ final class SmartQuotesProfileTest extends TestCase
             '<p>He said "hi" and \'bye\'.</p>',
             Carve::render($source, ['profile' => 'article', 'extensions' => [$extension], 'smartTypography' => false]),
         );
+    }
+
+    public function testLocaleQuotesInDegradedNodes(): void
+    {
+        $extension = SmartQuotes::bundle('de');
+        foreach (['comment', 'minimal'] as $profile) {
+            self::assertSame(
+                '<p>a <strong>‚b‘</strong> c</p>',
+                Carve::render("a *'b'* c\n", ['profile' => $profile, 'extensions' => [$extension]]),
+                $profile,
+            );
+        }
     }
 
     public function testLocaleQuotesInNestedAllowedNodes(): void

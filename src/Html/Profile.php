@@ -386,7 +386,7 @@ final class Profile
 
         return match ($node->type) {
             'image' => '[img: ' . PlainText::str($f['alt'] ?? '') . ']',
-            'smart_punctuation' => PlainText::str($f['glyph'] ?? $f['source'] ?? ''),
+            'smart_punctuation' => PlainText::of([$node]),
             'autolink' => PlainText::str($f['text'] ?? $f['href'] ?? ''),
             'code', 'literal_inline', 'math', 'raw_inline' => $this->leafValue($f),
             'xref' => $this->xrefText($node),

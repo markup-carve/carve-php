@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Html\Profile;
 
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
@@ -244,14 +243,14 @@ final class Options
     }
 
     /**
-     * C2-X-075: the quote glyphs derived plain text writes; none while smart typography is off or the profile degrades
-     * smart punctuation, whose text then keeps the core glyph.
+     * C2-X-075: the quote glyphs derived plain text writes; none while smart typography is off. A profile that degrades
+     * smart punctuation keeps them, as 0.1 did.
      *
      * @return array{0: string, 1: string, 2: string, 3: string}|null
      */
     public function textQuotes(): ?array
     {
-        return $this->smartTypography && Profile::admitsInlineType($this->profile, 'smart_punctuation') ? $this->quotes : null;
+        return $this->smartTypography ? $this->quotes : null;
     }
 
     /**
