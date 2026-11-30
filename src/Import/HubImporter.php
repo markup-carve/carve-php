@@ -137,6 +137,7 @@ final class HubImporter
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
             markdownEdges: $format !== 'djot',
+            commentEmptyTerms: true,
             assess: $sink->assessments === [] ? null : static function (
                 string $document,
                 array $diagnostics,

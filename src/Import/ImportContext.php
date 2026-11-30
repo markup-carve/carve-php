@@ -82,6 +82,11 @@ final class ImportContext
     public bool $markdownEdges = false;
 
     /**
+     * A source format through the hub: an empty term keeps an empty line comment, as an empty item does (C2-A-186).
+     */
+    public bool $commentEmptyTerms = false;
+
+    /**
      * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
      */
     public ?HtmlNodeBudget $nodeBudget = null;

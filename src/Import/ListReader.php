@@ -433,6 +433,9 @@ final class ListReader
         foreach ($nodes as $child) {
             if ($child->isElement('dt')) {
                 $term = ['type' => 'definition_term', 'children' => $this->blocks->inline->children($child)] + Attrs::of($child);
+                if ($term['children'] === [] && $this->context->commentEmptyTerms) {
+                    $term['children'][] = self::EMPTY_COMMENT;
+                }
                 array_push($out, ...$this->blocks->withContent($term, $child));
             } elseif ($child->isElement('dd')) {
                 $out[] = ['type' => 'definition_description', 'children' => self::body($this->blocks->blocks($child))] + Attrs::of($child);
