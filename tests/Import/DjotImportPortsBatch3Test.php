@@ -79,4 +79,17 @@ final class DjotImportPortsBatch3Test extends TestCase
         $this->assertSame("![x](u)\n", $source);
         $this->assertSame('<img src="u" alt="x">', Carve::render($source));
     }
+
+    /**
+     * 0.1.18 DjotImageReferenceKeysTest::testFootnoteLabelsStayOutsideImageResolution
+     */
+    public function testAFootnoteReferenceAfterAnExclamationMarkStaysANote(): void
+    {
+        $source = Carve::importDocument("![^a][]\n\n[^a]: note\n", ['from' => 'djot'])->source;
+        $this->assertSame("\\![^a][]\n\n[^a]: note\n", $source);
+        $this->assertStringStartsWith(
+            '<p>!<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a>[]</p>',
+            Carve::render($source),
+        );
+    }
 }

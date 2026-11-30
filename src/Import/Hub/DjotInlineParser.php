@@ -223,6 +223,10 @@ final class DjotInlineParser extends InlineParser
 
     protected function parseImage(string $text, int $pos): ?array
     {
+        // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
+        if (preg_match('/\G\[\^[^\]]+\]/', $text, $match, 0, $pos + 1) === 1) {
+            return null;
+        }
         $this->imageDepth++;
         try {
             return parent::parseImage($text, $pos);
