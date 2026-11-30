@@ -433,12 +433,8 @@ final class BlockReader
             return $this->footnoteSection($node);
         }
         $marked = Notes::hasMarker($node);
-        $elements = $node->elements();
-        $first = $elements[0] ?? null;
-        $level = $first === null ? null : self::headingLevel($first);
-        $at = $first === null ? 0 : (int)array_search($first, $node->children, true);
-        $before = array_slice($node->children, 0, $at);
-        if ($first === null || $level === null || array_filter($before, static fn (HtmlNode $n): bool => !$n->isBlank()) !== []) {
+        $opening = self::sectionHeading($node);
+        if ($opening === null) {
             foreach (['data-carve-explicit-id', 'data-carve-generated-id'] as $name) {
                 if ($node->has($name)) {
                     $this->context->ignoredCarrier($node, $name, 'the section opens with no heading');
@@ -451,10 +447,33 @@ final class BlockReader
 
             return [['type' => 'div', 'children' => $this->blocks($node)] + Attrs::of($node)];
         }
+        [$first, $level, $at] = $opening;
         $this->sectionAttributes($node);
         $heading = $this->heading($first, $level, $this->sectionId($node, $first));
 
         return array_merge([$heading], $this->flow(array_slice($node->children, $at + 1), $node, $top));
+    }
+
+    /**
+     * The heading a section opens at, its level and its index, so it reads back as the heading and its blocks.
+     *
+     * @return array{0: \MarkupCarve\Carve\Import\HtmlNode, 1: int, 2: int}|null
+     */
+    private static function sectionHeading(HtmlNode $node): ?array
+    {
+        $first = $node->elements()[0] ?? null;
+        $level = $first === null ? null : self::headingLevel($first);
+        if ($first === null || $level === null) {
+            return null;
+        }
+        $at = (int)array_search($first, $node->children, true);
+        foreach (array_slice($node->children, 0, $at) as $before) {
+            if (!$before->isBlank()) {
+                return null;
+            }
+        }
+
+        return [$first, $level, $at];
     }
 
     /**
@@ -547,8 +566,50 @@ final class BlockReader
     private function notesDirective(HtmlNode $node): array
     {
         $parts = $this->titled($node);
-        $siblings = $node->parent === null ? [] : $node->parent->children;
+        $behind = $this->placement($node);
+        // C2-H-158, C2-M-082: only a top-level directive places the section, so a nested one moves to the end, reported.
+        if ($behind === null) {
+            $this->context->report($node, 'import-structure-repaired', 'Nested footnote section moved to the end of the document');
+
+            return [];
+        }
+        if (!isset($parts['title']) && !isset($parts['groupLabel']) && !$behind) {
+            return [];
+        }
+        unset($parts['rest']);
+
+        return [['type' => 'directive', 'kind' => 'footnotes', 'children' => []] + $parts];
+    }
+
+    /**
+     * Whether blocks stand behind a top-level section, or null when it is nested. A section opened at a heading reads
+     * back as top-level blocks (C2-H-026), so a footnote section in one is top-level too.
+     */
+    private function placement(HtmlNode $node): ?bool
+    {
+        $current = $node;
         $behind = false;
+        while ($current->parent !== null) {
+            $parent = $current->parent;
+            $behind = $behind || $this->blocksBehind($current, $parent->children);
+            if ($parent->kind === HtmlNode::ROOT || $parent->isElement('body')) {
+                return $behind;
+            }
+            if (!$parent->isElement('section') || Notes::isSection($parent) || self::sectionHeading($parent) === null) {
+                return null;
+            }
+            $current = $parent;
+        }
+
+        return $behind;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
+     */
+    private function blocksBehind(HtmlNode $node, array $siblings): bool
+    {
         foreach (array_slice($siblings, (int)array_search($node, $siblings, true) + 1) as $sibling) {
             if ($sibling->isBlank()) {
                 continue;
@@ -560,16 +621,11 @@ final class BlockReader
                     continue;
                 }
             }
-            $behind = true;
 
-            break;
+            return true;
         }
-        if (!isset($parts['title']) && !isset($parts['groupLabel']) && !$behind) {
-            return [];
-        }
-        unset($parts['rest']);
 
-        return [['type' => 'directive', 'kind' => 'footnotes', 'children' => []] + $parts];
+        return false;
     }
 
     /**
