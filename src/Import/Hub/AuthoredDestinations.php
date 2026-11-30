@@ -180,12 +180,21 @@ final class AuthoredDestinations
      */
     private function continuesParagraph(int $at): bool
     {
+        return self::continuesParagraphIn($this->source, $at);
+    }
+
+    /**
+     * Whether the line at `$at` of `$source` continues a paragraph.
+     */
+    public static function continuesParagraphIn(string $source, int $at): bool
+    {
         if ($at === 0) {
             return false;
         }
-        $before = substr($this->source, 0, $at - 1);
-        $start = strrpos($before, "\n");
-        $previous = (string)preg_replace('/\A {0,3}(?:> ?)*/', '', substr($before, $start === false ? 0 : $start + 1));
+        // The previous line ends at `$at - 1`; search back from just before it without copying the prefix.
+        $start = $at >= 2 ? strrpos($source, "\n", $at - 2 - strlen($source)) : false;
+        $from = $start === false ? 0 : $start + 1;
+        $previous = (string)preg_replace('/\A {0,3}(?:> ?)*/', '', substr($source, $from, max(0, $at - 1 - $from)));
 
         $block = '/\A {0,3}(?:\[[^\]]+\]:|#{1,6}(?:[ \t]|\z)|`{3,}|~{3,}|(?:[-*_][ \t]*){3,}\z|=+[ \t]*\z|[ \t])/';
 

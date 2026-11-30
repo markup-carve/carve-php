@@ -100,6 +100,9 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         if ($this->assessments !== null && ($link instanceof Link || $link instanceof Image) && str_contains($source, "\n")) {
             $this->assessments->consumed[$link] = substr_count($source, "\n");
         }
+        if (($link instanceof Link || $link instanceof Image) && $link->data->has('reference')) {
+            $link->data->set(GfmReferences::FORM, self::referenceForm($source, $cursor->getLine(), $start));
+        }
         if (!($link instanceof Link || $link instanceof Image) || !str_starts_with($source, '](')) {
             return true;
         }
@@ -111,6 +114,21 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         }
 
         return true;
+    }
+
+    /**
+     * The authored form of a reference; a shortcut followed by `(` is written collapsed, or it would read as a resource.
+     */
+    private static function referenceForm(string $source, string $line, int $start): string
+    {
+        if (str_starts_with($source, '][]')) {
+            return 'collapsed';
+        }
+        if (str_starts_with($source, '][')) {
+            return 'full';
+        }
+
+        return ($line[$start + 1] ?? '') === '(' ? 'collapsed' : 'shortcut';
     }
 
     private static function needsRereading(string $source): bool
