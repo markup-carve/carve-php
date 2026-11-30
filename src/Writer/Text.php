@@ -3140,21 +3140,32 @@ final class Text
         }
         $open = !Chars::isWord($prev) && !Chars::isSpace($after);
         $close = !Chars::isSpace($prev) && !Chars::isWord($after);
+        // C2-I-118: past the depth cap the read-back decides the marks, as in carve-js.
+        if ($c->pastCap && ($open || $close)) {
+            return self::undecided();
+        }
         if ($c->here < 0) {
             return ($open || $close) && ($c->localPartners[$ch][$i] ?? false);
         }
         $at = $c->here + $i;
         $c->partners ??= self::flatPartners($c);
-        $behind = $at + 1;
-        if (
-            $open && !isset($c->partners[$ch][$at]) && $i === strlen($value) - 1 && ($c->flat[$behind] ?? '') === "\0"
-            && !in_array($c->flatTypes[$behind] ?? '', ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
-            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || self::holdsPairable($c->flatNodes[$behind] ?? [], $ch))
-        ) {
+        if ($open && $i === strlen($value) - 1 && self::opensNodeBehind($c, $at, $ch)) {
             return true;
         }
 
         return ($open || $close) && self::partner($c, $at, $ch);
+    }
+
+    /**
+     * Whether the unpaired mark `$ch` at `$at`, the last character of its text, pairs with the node behind it.
+     */
+    private static function opensNodeBehind(Context $c, int $at, string $ch): bool
+    {
+        $behind = $at + 1;
+
+        return !isset($c->partners[$ch][$at]) && ($c->flat[$behind] ?? '') === "\0"
+            && !in_array($c->flatTypes[$behind] ?? '', ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
+            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || self::holdsPairable($c->flatNodes[$behind] ?? [], $ch));
     }
 
     /**

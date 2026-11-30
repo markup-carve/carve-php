@@ -283,6 +283,11 @@ final class Context
     public ?array $bracketPairs = null;
 
     /**
+     * C2-I-118: whether the current bracketed content reaches the depth cap, where the read-back decides its marks.
+     */
+    public bool $pastCap = false;
+
+    /**
      * Whether a `}` may stand in the written top-level leaf, found once per leaf (C2-I-064).
      */
     public ?bool $leafBraces = null;

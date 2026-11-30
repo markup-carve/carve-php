@@ -3152,11 +3152,7 @@ final class Inline
                     }
                     $before = $at > 0 ? Chars::before($value, $at) : self::edgeBefore($k === $first, $edge);
                     $after = $at + 1 < $n ? Chars::at($value, $at + 1) : self::edgeAfter($nodes, $k, $k === $last, $edge, $bareBreaks);
-                    $counts = Chars::isWord($before) && Chars::isWord($after)
-                        ? $words
-                        : !(Chars::isSpace($before) && Chars::isSpace($after))
-                        && (!$nested || (!Chars::isSpace($before) && !Chars::isWord($after)));
-                    if ($counts) {
+                    if (self::markCounts($before, $after, $words, $nested)) {
                         return true;
                     }
                 }
@@ -3173,6 +3169,24 @@ final class Inline
         }
 
         return false;
+    }
+
+    /**
+     * Whether a mark between `$before` and `$after` can pair, for `holdsMark()`.
+     */
+    private static function markCounts(int $before, int $after, bool $words, bool $nested): bool
+    {
+        // C2-I-047, C2-I-050: behind a word character the mark cannot open, and a joining mark after it keeps it from
+        // closing.
+        if (Chars::isWord($before) && Chars::isGlue($after)) {
+            return false;
+        }
+        if (Chars::isWord($before) && Chars::isWord($after)) {
+            return $words;
+        }
+
+        return !(Chars::isSpace($before) && Chars::isSpace($after))
+            && (!$nested || (!Chars::isSpace($before) && !Chars::isWord($after)));
     }
 
     /**
@@ -3389,7 +3403,10 @@ final class Inline
         // C2-I-064: a brace behind a pair opens no attribute block where no `}` stands anywhere in the leaf. A nested
         // bracket reads the answer of its top-level leaf, which is found once per leaf.
         $braces = $bracket ? $c->leafBraces ?? true : $c->leafBraces ??= $c->leafNodes === null || self::mayWriteBrace($c->leafNodes);
-        $c->bracketPairs = self::pairedBrackets($children, $path, $c->labels, $notes && $this->noteDepth === 0, $braces);
+        $capped = false;
+        $c->bracketPairs = self::pairedBrackets($children, $path, $c->labels, $notes && $this->noteDepth === 0, $braces, $capped);
+        $pastCap = $c->pastCap;
+        $c->pastCap = $pastCap || $capped;
         // A bracket is a barrier of the delimiter stack: no closer inside it reaches a node outside.
         $c->marks = '';
         $c->last = 0x5B;
@@ -3421,6 +3438,7 @@ final class Inline
         $c->tickForced = $outer->tickForced;
         $c->inBracket = $bracket;
         $c->bracketPairs = $pairs;
+        $c->pastCap = $pastCap;
         $c->marks = $marks;
 
         return $inner;
@@ -3430,18 +3448,26 @@ final class Inline
      * Pair brackets in text across emphasis and other unbracketed nodes. Nested bracketed constructs own their pairs.
      * C2-W-094: a pair inside one text that forms a construct of its own (its label resolves, a link tail, label or
      * brace block follows, or a caret makes it a footnote) is no balanced text and keeps its backslashes.
-     * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, none is paired.
+     * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, the read-back decides
+     * them, as in carve-js; the conservative write pairs none.
      *
      * @param array<mixed> $nodes
      * @param string $path
      * @param array<string, true> $labels
      * @param bool $notes
      * @param bool $braces Whether a `}` may stand in the written leaf (`mayWriteBrace()`).
+     * @param bool $capped Set where the brackets reach the depth cap.
      *
      * @return array<string, array<int, true>>
      */
-    private static function pairedBrackets(array $nodes, string $path, array $labels, bool $notes, bool $braces = true): array
-    {
+    private static function pairedBrackets(
+        array $nodes,
+        string $path,
+        array $labels,
+        bool $notes,
+        bool $braces = true,
+        bool &$capped = false,
+    ): array {
         // No pair forms without an opening bracket.
         if (!self::holds($nodes, '[')) {
             return [];
@@ -3462,7 +3488,16 @@ final class Inline
             }
         }
 
-        return $deepest + 1 >= Tables::INLINE_DEPTH ? [] : $paired;
+        if ($deepest + 1 < Tables::INLINE_DEPTH) {
+            return $paired;
+        }
+        if (Text::$conservative) {
+            return [];
+        }
+        $capped = true;
+        Text::$undecided = true;
+
+        return $paired;
     }
 
     /**
