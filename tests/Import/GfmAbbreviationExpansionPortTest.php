@@ -53,6 +53,39 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertSame($expected, $result->document['children'][1]['children'][0]['expansion']);
     }
 
+    /**
+     * Outputs of released carve-php 0.1.18 (MarkdownToCarve) for the same definitions.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function rawTagExpansions(): array
+    {
+        return [
+            'leading script before strike' => ['<script>x</script> ~~s~~', '`<script>`{=html}x`</script>`{=html} ~s~'],
+            'leading comment before emphasis' => ['<!-- c --> *i*', '`<!-- c -->`{=html} /i/'],
+            'leading div' => ['<div>x</div>', '`<div>`{=html}x`</div>`{=html}'],
+            'leading div before strike' => ['<div>x</div> ~~s~~', '`<div>`{=html}x`</div>`{=html} ~s~'],
+            'leading table' => ['<table>', '`<table>`{=html}'],
+            'leading paragraph tag' => ['<p>x</p>', '`<p>`{=html}x`</p>`{=html}'],
+            'processing instruction' => ['<?php x ?> ~~s~~', '`<?php x ?>`{=html} ~s~'],
+            'CDATA' => ['<![CDATA[x]]> *i*', '`<![CDATA[x]]>`{=html} /i/'],
+            'small beside strike' => ['x <small>y</small> ~~s~~', 'x `<small>`{=html}y`</small>`{=html} ~s~'],
+            'image beside emphasis' => ['x <img src="i"> *i*', 'x `<img src="i">`{=html} /i/'],
+            'break beside strike' => ['x <br> ~~s~~', 'x `<br>`{=html} ~s~'],
+            'trailing self-closing break' => ['x <br/>', 'x `<br/>`{=html}'],
+            'ruby' => ['x <ruby>r<rt>t</rt></ruby>', 'x `<ruby>`{=html}r`<rt>`{=html}t`</rt>`{=html}`</ruby>`{=html}'],
+        ];
+    }
+
+    #[DataProvider('rawTagExpansions')]
+    public function testTagsTheImporterCannotReadInlineStayRaw(string $input, string $expected): void
+    {
+        $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
+
+        self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
+        self::assertSame([], $result->codes());
+    }
+
     public function testTagLookingAttributeTextAndPrivateUseCharactersStayLiteral(): void
     {
         $attribute = Carve::importDocument("*[A]: <img alt=\"<del>\" src=\"/x\">\n\nA\n", ['from' => 'gfm']);

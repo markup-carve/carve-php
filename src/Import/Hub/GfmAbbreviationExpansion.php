@@ -18,6 +18,32 @@ final class GfmAbbreviationExpansion
      */
     private const RAW_TEXT_TAGS = ['script' => true, 'style' => true, 'textarea' => true];
 
+    /**
+     * Elements the HTML importer reads as inline content without a diagnostic.
+     *
+     * @var array<string, true>
+     */
+    private const INLINE_TAGS = [
+        'a' => true,
+        'abbr' => true,
+        'b' => true,
+        'code' => true,
+        'del' => true,
+        'em' => true,
+        'i' => true,
+        'ins' => true,
+        'kbd' => true,
+        'mark' => true,
+        's' => true,
+        'span' => true,
+        'strike' => true,
+        'strong' => true,
+        'sub' => true,
+        'sup' => true,
+        'time' => true,
+        'u' => true,
+    ];
+
     private static ?MarkdownConverter $converter = null;
 
     public static function normalize(string $source): string
@@ -30,7 +56,7 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        $html = rtrim((string)self::converter()->convert($expansion), "\r\n");
+        $html = self::inlineHtml($expansion);
         if (preg_match('/\A<p>[^<]*<\/p>\s*\z/s', $html) === 1) {
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
@@ -41,6 +67,7 @@ final class GfmAbbreviationExpansion
         }
         [$html, $rawTags] = self::rawCodeTags(self::strikeHtml($html, $marker), $expansion);
         [$html, $rawTags] = self::rawComments($html, $rawTags);
+        [$html, $rawTags] = self::rawUnknownTags($html, $rawTags, $expansion);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
@@ -57,6 +84,18 @@ final class GfmAbbreviationExpansion
         }
 
         return $parts[1] . $normalized;
+    }
+
+    /**
+     * The expansion is inline content: a leading block marker or tag must not open a CommonMark block.
+     */
+    private static function inlineHtml(string $expansion): string
+    {
+        // An ASCII guard keeps the parser off its multibyte path; it is removed by position, so it needs no uniqueness.
+        $guard = 'x ';
+        $html = rtrim((string)self::converter()->convert($guard . $expansion), "\r\n");
+
+        return str_starts_with($html, '<p>' . $guard) ? '<p>' . substr($html, strlen($guard) + 3) : $html;
     }
 
     /**
@@ -89,6 +128,46 @@ final class GfmAbbreviationExpansion
         }, $html) ?? $html;
 
         return [$html, $rawTags];
+    }
+
+    /**
+     * A tag the HTML importer cannot read inline stays raw inline HTML, as in 0.1; the rest of the expansion is read.
+     *
+     * Only authored tags count: CommonMark passes raw inline HTML through verbatim, and renders Markdown images as tags.
+     *
+     * @param string $html
+     * @param array<string, string> $rawTags
+     * @param string $expansion
+     *
+     * @return array{string, array<string, string>}
+     */
+    private static function rawUnknownTags(string $html, array $rawTags, string $expansion): array
+    {
+        if (!str_contains($expansion, '<') || !str_starts_with($html, '<p>') || !str_ends_with($html, '</p>')) {
+            return [$html, $rawTags];
+        }
+        $inner = substr($html, 3, -4);
+        if (!str_contains($inner, '<')) {
+            return [$html, $rawTags];
+        }
+        $base = "\u{E400}";
+        while (str_contains($html, $base)) {
+            $base .= "\u{E401}";
+        }
+        $pattern = '/<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
+            . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/';
+        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, $base, $expansion): string {
+            $name = strtolower($match[1] ?? '');
+            if (($name !== '' && isset(self::INLINE_TAGS[$name])) || !str_contains($expansion, $match[0])) {
+                return $match[0];
+            }
+            $token = $base . count($rawTags) . $base;
+            $rawTags[$token] = self::rawTag($match[0]);
+
+            return $token;
+        }, $inner) ?? $inner;
+
+        return ['<p>' . $inner . '</p>', $rawTags];
     }
 
     private static function inlineBreaks(string $source, string $html): ?string
