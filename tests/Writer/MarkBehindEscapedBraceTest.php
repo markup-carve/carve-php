@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * C2-I-055, C2-W-088: behind an escaped brace a mark is no braced opener's, so it stays bare where carve-js leaves it
  * bare (carve-php#6331), and keeps the backslash where carve-js's repair pairs it. A brace before a braced node stays
- * bare where carve-js leaves it bare (carve-php#6332).
+ * bare where carve-js leaves it bare (carve-php#6332), and so does a mark whose only partner would be the opener of a
+ * node behind a text brace (carve-php#6333).
  */
 final class MarkBehindEscapedBraceTest extends TestCase
 {
@@ -34,6 +35,10 @@ final class MarkBehindEscapedBraceTest extends TestCase
             'brace before a nested emphasis of slashes' => ['{//\\{/b{{///}/}', '{//\\{/b{{///}/}'],
             'brace before a nested strong of a space' => ['{**\\{*b{{* *}*}', '{**\\{*b{{* *}*}'],
             'brace run before a nested strong' => ['{**\\{*b{{{*x*}*}', '{**\\{*b{{{*x*}*}'],
+            // carve-php#6333: a node's own opener behind a text brace is a braced one and closes no mark before it.
+            'slash before a node behind a brace' => ['{/{/\\{/b{{/}/}/}', '\\{/{/\\{/b{{/}/}/}'],
+            'star before a node behind a brace' => ['{*{*\\{*b{{*}*}*}', '\\{*{*\\{*b{{*}*}*}'],
+            'slash before a node behind a brace and a word' => ['{/{/\\{/b{{/}/}x/}', '\\{/{/\\{/b{{/}/}x/}'],
         ];
     }
 

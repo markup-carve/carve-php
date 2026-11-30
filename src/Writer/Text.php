@@ -3577,13 +3577,13 @@ final class Text
             if ($between) {
                 $inner[$mark] = $at;
             }
-            if (
-                $open[$mark] !== [] && ($held && ($before !== ord($mark) || self::braceHolds($node, $mark))
-                || ($closes && $before !== ord($mark)
-                && (($mark === '*' && $type === 'strong') || ($mark === '/' && $type === 'emphasis'))))
-            ) {
+            $own = $closes && $before !== ord($mark)
+                && (($mark === '*' && $type === 'strong') || ($mark === '/' && $type === 'emphasis'));
+            if ($open[$mark] !== [] && ($held && ($before !== ord($mark) || self::braceHolds($node, $mark)) || $own)) {
                 $from = array_pop($open[$mark]);
-                $paired[$mark][$from] = $from > $bracket && !($held && $blocked);
+                // C2-I-060: behind a text `{` the node's own opener is a braced one, which closes nothing; the read-back
+                // decides.
+                $paired[$mark][$from] = $from > $bracket && !($held && $blocked) && !($own && !$held && $before === 0x7B);
             }
         }
     }
