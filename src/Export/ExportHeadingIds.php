@@ -25,13 +25,15 @@ final class ExportHeadingIds
 
     /**
      * A resolved tree keeps the ids of its parse. Those ids predate snippet expansion, so a tree with snippet uses
-     * regenerates them under the value they carry; a tree that was never resolved takes keep-case.
+     * regenerates them under the value it was resolved with while its ids still carry it; otherwise an id that fits
+     * several values takes the first. A tree that was never resolved takes keep-case.
      *
      * @param \MarkupCarve\Carve\Node $document The tree before snippet expansion.
+     * @param \MarkupCarve\Carve\Node|null $original The caller's tree `$document` was copied from.
      *
      * @return string
      */
-    public static function of(Node $document): string
+    public static function of(Node $document, ?Node $original = null): string
     {
         $stages = $document->f['stages'] ?? null;
         if (!is_array($stages) || !in_array('referenceResolution', $stages, true)) {
@@ -57,17 +59,18 @@ final class ExportHeadingIds
             return Resolver::PARSE_IDS;
         }
 
-        return $headings === [] ? 'keep-case' : self::carriedMode($headings);
+        return $headings === [] ? 'keep-case' : self::carriedMode($headings, Resolver::resolvedHeadingIds($original ?? $document));
     }
 
     /**
      * The `headingIds` value whose slugs the generated ids of `$headings` carry.
      *
      * @param array<\MarkupCarve\Carve\Node> $headings The headings without an authored id.
+     * @param string|null $resolved The value the tree was resolved with, if known.
      *
      * @return string
      */
-    private static function carriedMode(array $headings): string
+    private static function carriedMode(array $headings, ?string $resolved): string
     {
         $generated = [];
         foreach ($headings as $heading) {
@@ -78,6 +81,10 @@ final class ExportHeadingIds
         }
         if ($generated === []) {
             return 'off';
+        }
+        // A tree edited after its resolve may no longer carry the value it was resolved with.
+        if ($resolved !== null && $resolved !== 'off' && self::carries($generated, $resolved)) {
+            return $resolved;
         }
         foreach (self::SLUG_MODES as $mode) {
             if (self::carries($generated, $mode)) {
