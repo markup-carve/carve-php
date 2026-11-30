@@ -37,6 +37,8 @@ final class ImportContext
      */
     public array $abbreviations = [];
 
+    public bool $gfmAbbreviationWords = false;
+
     /**
      * The templates that stand where a render writes them, with the definitions each holds.
      *

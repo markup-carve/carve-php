@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The 0.1 Rust assertion tests/markdown_import_commonmark_sweep.rs::a_loose_task_item_keeps_its_box.
+ */
+final class LooseGfmTaskPortTest extends TestCase
+{
+    public function testLooseGfmTaskItemsKeepTheirMarks(): void
+    {
+        $result = Carve::importDocument("* [ ] foo\n\n* [ ] bar\n", ['from' => 'gfm']);
+
+        self::assertSame("- [ ] foo\n\n- [ ] bar\n", $result->source);
+        self::assertSame(' ', $result->document['children'][0]['children'][0]['task']['mark']);
+        self::assertSame(' ', $result->document['children'][0]['children'][1]['task']['mark']);
+    }
+}

@@ -110,7 +110,7 @@ final class Attrs
         }
         $out = [];
         $lang = $node->attr('lang');
-        if ($lang !== null && $lang !== '') {
+        if ($lang !== null) {
             $out['lang'] = $lang;
         }
         $dir = self::dir($node->attr('dir'));

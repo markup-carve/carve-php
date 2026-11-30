@@ -8,6 +8,8 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
+use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
+use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -82,6 +84,10 @@ final class HubImporter
         } catch (Exception|Error $e) {
             throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
         }
+        if ($format === 'gfm') {
+            $html = GfmAbbreviations::tags($html);
+        }
+        $hasAbbreviations = $format === 'gfm' && str_contains($html, 'data-carve-abbreviations');
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
@@ -92,10 +98,11 @@ final class HubImporter
             prepare: static function (HtmlNode $root) use ($format): void {
                 self::markTightLists($root);
                 if ($format === 'gfm') {
+                    self::looseTaskBoxes($root);
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, &$fixups): array {
+            finish: static function (array $children) use ($sink, $format, $hasAbbreviations, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
                 $children = self::commentEmptyBodies($children);
@@ -104,12 +111,13 @@ final class HubImporter
                     $children = HeadingFragmentFixup::apply($children, $fixups);
                 }
 
-                return $children;
+                return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
             },
             report: static function (array $diagnostics) use (&$fixups): array {
                 return array_merge($fixups, self::withoutHtmlRanges($diagnostics));
             },
             checksTree: $checksTree,
+            gfmAbbreviationWords: $hasAbbreviations,
         );
     }
 
@@ -155,6 +163,46 @@ final class HubImporter
             }
             if (!$loose) {
                 $node->attrs['data-carve-tight'] = '';
+            }
+        }
+    }
+
+    /**
+     * league/commonmark puts a loose task item's checkbox inside its first paragraph. The HTML importer reads task
+     * state from an immediate item child, so carry the checkbox to that position without changing the paragraph.
+     */
+    private static function looseTaskBoxes(HtmlNode $root): void
+    {
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            foreach ($node->children as $child) {
+                if ($child->isElement()) {
+                    $pending[] = $child;
+                }
+            }
+            if (!$node->isElement('li')) {
+                continue;
+            }
+            foreach ($node->children as $at => $child) {
+                if ($child->isBlank()) {
+                    continue;
+                }
+                if (!$child->isElement('p')) {
+                    break;
+                }
+                $box = $child->children[0] ?? null;
+                if ($box?->isElement('input') && $box->attr('type') === 'checkbox') {
+                    array_shift($child->children);
+                    $after = $child->children[0] ?? null;
+                    if ($after?->isText() && str_starts_with($after->name, ' ')) {
+                        $after->name = substr($after->name, 1);
+                    }
+                    $box->parent = $node;
+                    array_splice($node->children, $at, 0, [$box]);
+                }
+
+                break;
             }
         }
     }

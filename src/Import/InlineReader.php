@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Inline\Chars;
 use SplObjectStorage;
+use WeakMap;
 
 /**
  * Inline content: the inline elements (C2-M-044 to C2-M-049), the elements without a counterpart read as spans
@@ -101,9 +103,15 @@ final class InlineReader
      */
     private array $texts = [];
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, array<int, int>>
+     */
+    private WeakMap $siblingPositions;
+
     public function __construct(public readonly ImportContext $context)
     {
         $this->carriers = new InlineCarriers($this);
+        $this->siblingPositions = new WeakMap();
     }
 
     /**
@@ -278,7 +286,7 @@ final class InlineReader
 
                 continue;
             }
-            if ($kept || isset($item['lang']) || isset($item['dir'])) {
+            if ($kept || (isset($item['lang']) && $item['lang'] !== '') || isset($item['dir'])) {
                 $this->context->report($node, 'import-structure-repaired', 'Empty HTML ' . $node->name . ' with attributes dropped');
             }
         }
@@ -299,13 +307,82 @@ final class InlineReader
         $expansion = $node->attr('title');
         $key = $node->plain();
         $definition = $this->context->abbreviations[$key] ?? null;
-        if ($definition !== null && ($definition['expansion'] ?? null) === $expansion && $node->elements() === []) {
+        if (
+            $definition !== null && ($definition['expansion'] ?? null) === $expansion
+            && $node->elements() === []
+            && (!$this->context->gfmAbbreviationWords || $this->abbreviationWord($node))
+        ) {
             $abbreviation = ['type' => 'abbreviation', 'key' => $key, 'namespace' => 'abbr', 'expansion' => $expansion];
 
             return [$abbreviation + Attrs::of($node, ['title'])];
         }
+        if (
+            $definition !== null && count($children) === 1 && ($children[0]['type'] ?? null) === 'text'
+            && ($children[0]['value'] ?? null) === $key
+            && (!$this->context->gfmAbbreviationWords || $this->abbreviationWord($node))
+        ) {
+            // The semantic span's Carve spelling resolves its text against the definition. Import that same child so
+            // the source reads back without thousands of false text losses in a document with repeated abbr tags.
+            $children = [
+                [
+                    'type' => 'abbreviation',
+                    'key' => $key,
+                    'namespace' => 'abbr',
+                    'expansion' => $definition['expansion'],
+                ],
+            ];
+        }
 
         return [$this->semanticSpan($node, $children)];
+    }
+
+    private function abbreviationWord(HtmlNode $node): bool
+    {
+        return !Chars::isWord($this->abbreviationNeighbor($node, true))
+            && !Chars::isWord($this->abbreviationNeighbor($node, false));
+    }
+
+    private function abbreviationNeighbor(HtmlNode $node, bool $left): int
+    {
+        while ($node->parent !== null) {
+            $parent = $node->parent;
+            $index = $this->siblingIndex($node, $parent);
+            if ($index === false) {
+                return -1;
+            }
+            $step = $left ? -1 : 1;
+            for ($i = $index + $step; isset($parent->children[$i]); $i += $step) {
+                $sibling = $parent->children[$i];
+                if ($sibling->kind === HtmlNode::COMMENT) {
+                    continue;
+                }
+                $text = $sibling->plain();
+
+                return $text === '' ? -1 : ($left ? Chars::before($text, strlen($text)) : Chars::at($text, 0));
+            }
+            if (Elements::isBlock($parent)) {
+                return -1;
+            }
+            $node = $parent;
+        }
+
+        return -1;
+    }
+
+    private function siblingIndex(HtmlNode $node, HtmlNode $parent): int|false
+    {
+        if (!isset($this->siblingPositions[$parent])) {
+            $positions = [];
+            foreach ($parent->children as $i => $child) {
+                if (!is_int($i)) {
+                    continue;
+                }
+                $positions[spl_object_id($child)] = $i;
+            }
+            $this->siblingPositions[$parent] = $positions;
+        }
+
+        return $this->siblingPositions[$parent][spl_object_id($node)] ?? false;
     }
 
     /**

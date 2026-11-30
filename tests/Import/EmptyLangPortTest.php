@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The 0.1 carve-grammars assertion tests/parse-test.js, empty language attributes use the canonical empty shorthand.
+ */
+final class EmptyLangPortTest extends TestCase
+{
+    public function testHtmlSpanKeepsExplicitEmptyLanguage(): void
+    {
+        $result = Carve::importHtml('<p><span lang="">text</span></p>');
+
+        self::assertSame("[text]{:}\n", $result->source);
+        self::assertSame('', $result->document['children'][0]['children'][0]['lang']);
+        self::assertSame('<p><span lang="">text</span></p>', Carve::render($result->source));
+    }
+}

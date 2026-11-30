@@ -41,6 +41,9 @@ final class MarkdownHtml
     public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
     {
         $input = self::frontmatter($input, $sink);
+        if ($gfm) {
+            $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
+        }
         $input = self::protectDefinitionFollowers($input);
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;
         $environment = new Environment([
@@ -80,6 +83,11 @@ final class MarkdownHtml
             $environment->addExtension(new BudgetTableExtension($budget));
             $environment->addExtension(new TaskListExtension());
             $environment->addExtension(new FootnoteExtension());
+            $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
+            $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
+            if (str_contains($input, '*[')) {
+                $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
+            }
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
@@ -101,7 +109,9 @@ final class MarkdownHtml
         $environment->addRenderer(Directive::class, $directives);
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
-        return (string)(new MarkdownConverter($environment))->convert($input);
+        $html = (string)(new MarkdownConverter($environment))->convert($input);
+
+        return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
     }
 
     /**

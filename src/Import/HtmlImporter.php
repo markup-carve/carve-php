@@ -73,6 +73,7 @@ final class HtmlImporter
      *   The hub's changes to the final diagnostics.
      * @param bool $checksTree Internal: false leaves the tree check to the first read of `tree` (carve-php#5965). The
      *   command line writes only the source.
+     * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -88,6 +89,7 @@ final class HtmlImporter
         ?Closure $finish = null,
         ?Closure $report = null,
         bool $checksTree = true,
+        bool $gfmAbbreviationWords = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -125,6 +127,7 @@ final class HtmlImporter
             $prepare($root);
         }
         $context = new ImportContext($opts->rawHtml, $opts->labels);
+        $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
