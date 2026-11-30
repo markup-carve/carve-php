@@ -128,7 +128,8 @@ final class DjotImportPortsBatch3Test extends TestCase
     {
         $html = Carve::render(Carve::importDocument($djot, ['from' => 'djot'])->source);
         $this->assertStringContainsString($item, $html);
-        $this->assertSame(1, substr_count($html, '<ul>') + substr_count($html, '<ol>'));
+        $body = (string)preg_replace('~<section role="doc-endnotes".*~s', '', $html);
+        $this->assertSame(1, substr_count($body, '<ul>') + substr_count($body, '<ol>'));
     }
 
     public function testTheTicketsListImportsWithTheClass(): void
