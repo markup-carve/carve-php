@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
@@ -112,6 +113,12 @@ final class MarkdownHtml
         if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
+        if ($gfm && str_contains($input, ']:')) {
+            $references = new GfmReferences($sink, $input);
+            // Before the footnote numbering, which adds its own references to the map.
+            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsedEarly'], 21);
+            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsed'], -10);
+        }
         if ($highlight) {
             $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
             $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
@@ -124,6 +131,10 @@ final class MarkdownHtml
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
+        if ($gfm) {
+            // Above the library's autolink parser, below the one that decodes references.
+            $environment->addInlineParser(new GfmAutolinkParser(), 51);
+        }
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -137,7 +148,7 @@ final class MarkdownHtml
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension());
-            // After the orphan pass, which would drop a definition only alt text calls, and before the numbering.
+            // After the orphan pass and before the numbering.
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
             $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
             $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
@@ -148,21 +159,25 @@ final class MarkdownHtml
             if (str_contains($input, '[!')) {
                 $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
             }
-            $environment->addInlineParser(new FootnoteRefParser(), self::PRIORITY);
-            $footnotes = new FootnoteRenderer();
+            $refs = new FootnoteRefParser();
+            $environment->addInlineParser($refs, self::PRIORITY);
+            $environment->addEventListener(DocumentPreParsedEvent::class, [$refs, 'onDocumentPreParsed']);
+            $footnotes = new FootnoteRenderer($sink);
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
-        $raw = new RawHtmlRenderer($sink, $assessments);
+        $tags = null;
+        if ($gfm && str_contains($input, '<')) {
+            $tags = new GfmSemanticTags();
+            $environment->addEventListener(DocumentParsedEvent::class, [$tags, 'onDocumentParsed']);
+        }
+        $raw = new RawHtmlRenderer($sink, $assessments, $tags);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
             $environment->addInlineParser(new MathInlineParser(), self::PRIORITY);
-            $environment->addBlockStartParser(new MathBlockParser(), self::PRIORITY);
-            $mathRenderer = new MathRenderer();
-            $environment->addRenderer(Math::class, $mathRenderer);
-            $environment->addRenderer(MathBlock::class, $mathRenderer);
+            $environment->addRenderer(Math::class, new MathRenderer());
         }
         $environment->addBlockStartParser(new DirectiveParser(), self::PRIORITY);
         $directives = new DirectiveRenderer();

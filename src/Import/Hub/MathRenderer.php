@@ -15,10 +15,13 @@ final class MathRenderer implements NodeRendererInterface
 {
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
     {
-        if ($node instanceof MathBlock) {
-            return '<p><span class="math display">\\[' . Sink::escape($node->literal) . '\\]</span></p>';
+        if (!$node instanceof Math) {
+            return '';
         }
+        $value = Sink::escape($node->getLiteral());
 
-        return '<span class="math inline">\\(' . Sink::escape($node instanceof Math ? $node->getLiteral() : '') . '\\)</span>';
+        return $node->display
+            ? '<span class="math display">\\[' . $value . '\\]</span>'
+            : '<span class="math inline">\\(' . $value . '\\)</span>';
     }
 }

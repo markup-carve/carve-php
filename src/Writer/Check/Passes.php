@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Json\TreeEquality;
+
 /**
  * The passes of the repair of a group (C2-W-089, C2-W-005, C2-W-088, C2-W-125), a port of carve-js write.ts
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
@@ -226,7 +228,8 @@ final class Passes
             self::repairOnce($w, $document, $group, $first, $memo);
             $w->wholeTrials = false;
             $w->kindRounds = true;
-            if (self::keepsEscapes($w->escapes, $kindEscapes) && self::passSettled($w, $group, $first, $reported)) {
+            $keeps = self::lostUnspelled($w, $reported) || self::keepsEscapes($w->escapes, $kindEscapes);
+            if ($keeps && self::passSettled($w, $group, $first, $reported)) {
                 $w->trialLog = null;
 
                 return;
@@ -237,6 +240,21 @@ final class Passes
         $w->kindRounds = false;
         self::repairOnce($w, $document, $group, $first, $memo);
         $w->kindRounds = true;
+    }
+
+    /**
+     * C2-A-175: whether the pass lost a ruby or small caps. Such a group is judged as carve-js judges it, without the
+     * `keepsEscapes` guard.
+     */
+    private static function lostUnspelled(WriterState $w, int $reported): bool
+    {
+        foreach (array_slice($w->lossLog, $reported) as [$node]) {
+            if (Compare::hasNoSpelling($w, $node)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -727,6 +745,36 @@ final class Passes
     }
 
     /**
+     * C2-A-175: a ruby or small caps has no spelling, so its loss alone is no sign of a pass that failed, where the group
+     * reads back as its tree with each such node read as its content.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param int $reported
+     */
+    private static function onlyUnspelledLost(WriterState $w, array $group, bool $first, int $reported): bool
+    {
+        foreach (array_slice($w->lossLog, $reported) as [$node]) {
+            if (!Compare::hasNoSpelling($w, $node)) {
+                return false;
+            }
+        }
+        $parsed = Compare::parseChunk($w, Round::source($w, $first && !$w->blankFirst))->children();
+        if (count($parsed) !== count($group)) {
+            return false;
+        }
+        foreach ($parsed as $index => $block) {
+            $read = Compare::withLostContentRead($w, $group[$index]) ?? $group[$index]->toArray();
+            if (!TreeEquality::same($read, $block->toArray())) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * C2-W-075 (carve#6813): a pass settles the group where it reports no loss.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
@@ -740,6 +788,9 @@ final class Passes
             return false;
         }
         if (count($w->lossLog) === $reported) {
+            return true;
+        }
+        if (self::onlyUnspelledLost($w, $group, $first, $reported)) {
             return true;
         }
         if ($w->verbatimGroupWriter === null) {

@@ -480,11 +480,11 @@ final class Respell
     {
         $owner = $c->owner;
         $e = $es[$i];
-        if ($owner === null || !isset(Compare::BRACKETED[$owner->type]) || !$e->hasChildren()) {
+        if ($owner === null || !isset(Compare::BRACKETED[$owner->type]) || $e->writtenInlines() === []) {
             return false;
         }
         $below = [];
-        foreach (Compare::textsBelow($e) as $text) {
+        foreach (Compare::textsBelow($e, true) as $text) {
             $below[spl_object_id($text)] = true;
         }
         $open = [];
@@ -673,10 +673,36 @@ final class Respell
                     $w->escaped[spl_object_id($text)] = $text;
                 }
             }
+            if ($w->linkFallback && $node->type !== 'text') {
+                self::pairLinkLone($w, $node);
+            }
         }
         $w->attempts = [];
 
         return $w;
+    }
+
+    /**
+     * C2-A-175: link text in ruby pair text keeps no escape of the writer in a probe, but carve-js places the lone link
+     * brackets again on each write of the link while the link fallback is on.
+     */
+    private static function pairLinkLone(WriterState $w, Node $node): void
+    {
+        $below = [];
+        foreach (Compare::textsBelow($node) as $text) {
+            $below[spl_object_id($text)] = true;
+        }
+        foreach (Compare::textsBelow($node, true) as $text) {
+            $id = spl_object_id($text);
+            $lone = $w->linkLone[$id] ?? [];
+            if (isset($below[$id]) || $lone === []) {
+                continue;
+            }
+            $merged = array_values(array_unique([...$w->escapes[$id] ?? [], ...$lone]));
+            sort($merged);
+            $w->escapes[$id] = $merged;
+            $w->escaped[$id] = $text;
+        }
     }
 
     /**
@@ -1226,7 +1252,7 @@ final class Respell
     /**
      * The text `value` that stands in a probe for markup beside `anchor`. A probe made again must see the same node.
      */
-    private static function standIn(WriterState $w, Node $anchor, string $role, string $value): Node
+    public static function standIn(WriterState $w, Node $anchor, string $role, string $value): Node
     {
         $name = "{$role} {$value}";
 
@@ -1256,7 +1282,7 @@ final class Respell
         }
         $pending = $expected;
         while (($node = array_pop($pending)) !== null) {
-            array_push($pending, ...$node->children());
+            array_push($pending, ...$node->writtenInlines());
             $state = self::nodeState($c, $node);
             if ($state !== null) {
                 $parts[] = self::nodeIdOf($w, $node);
@@ -1384,7 +1410,7 @@ final class Respell
             }
         }
         $own = [];
-        foreach (Compare::textsBelow($e) as $text) {
+        foreach (Compare::textsBelow($e, true) as $text) {
             $own[spl_object_id($text)] = true;
         }
 
@@ -1492,7 +1518,7 @@ final class Respell
             return false;
         }
         $opens = false;
-        foreach (Compare::textsBelow($e) as $text) {
+        foreach (Compare::textsBelow($e, true) as $text) {
             $opens = $opens || self::opensAcross($text->value ?? '');
         }
         if (!$opens) {

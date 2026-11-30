@@ -23,6 +23,11 @@ final class ListReader
      */
     private const BOX_FIELDS = ['type', 'checked', 'disabled', 'aria-label'];
 
+    /**
+     * @var array<string, string>
+     */
+    private const EMPTY_COMMENT = ['type' => 'comment', 'form' => 'line', 'value' => ''];
+
     private ImportContext $context;
 
     public function __construct(private BlockReader $blocks)
@@ -265,7 +270,7 @@ final class ListReader
         }
         // C2-M-032, C2-M-053: only a task item reads `data-task-state` into its mark; any other item keeps it as a key.
         $mapped = Attrs::of($node, $box === null ? [] : ['data-task-state', ...self::taskMarkers($node)]);
-        $out = ['type' => 'list_item', 'children' => $this->blocks->flow($nodes, $node, false, $bare)];
+        $out = ['type' => 'list_item', 'children' => self::body($this->blocks->flow($nodes, $node, false, $bare))];
         if ($box === null) {
             return $out + $mapped;
         }
@@ -388,6 +393,18 @@ final class ListReader
     }
 
     /**
+     * C2-M-116: an item or description left with no block holds the empty line comment of `- %%`.
+     *
+     * @param array<array<string, mixed>> $blocks
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function body(array $blocks): array
+    {
+        return $blocks === [] ? [self::EMPTY_COMMENT] : $blocks;
+    }
+
+    /**
      * C2-M-036, C2-M-070.
      *
      * @return array<array<string, mixed>>
@@ -416,9 +433,12 @@ final class ListReader
         foreach ($nodes as $child) {
             if ($child->isElement('dt')) {
                 $term = ['type' => 'definition_term', 'children' => $this->blocks->inline->children($child)] + Attrs::of($child);
+                if ($term['children'] === [] && $this->context->commentEmptyTerms) {
+                    $term['children'][] = self::EMPTY_COMMENT;
+                }
                 array_push($out, ...$this->blocks->withContent($term, $child));
             } elseif ($child->isElement('dd')) {
-                $out[] = ['type' => 'definition_description', 'children' => $this->blocks->blocks($child)] + Attrs::of($child);
+                $out[] = ['type' => 'definition_description', 'children' => self::body($this->blocks->blocks($child))] + Attrs::of($child);
             } elseif ($child->isElement('div') && !$inGroup) {
                 array_push($out, ...$this->entries($child->children, true));
             } elseif (!$child->isBlank() && !$child->isComment()) {

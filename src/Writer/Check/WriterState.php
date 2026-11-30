@@ -86,6 +86,12 @@ final class WriterState
      */
     public array $linkPlaced = [];
 
+    /**
+     * @var array<int, list<int>> The lone link brackets of each text in link text, by node id, while the link fallback
+     * is on (carve-js `escapeLoneLinkBrackets`, which places them on every write of the link).
+     */
+    public array $linkLone = [];
+
     // C2-W-005: the group is written below one blank line.
     public bool $blankFirst = false;
 

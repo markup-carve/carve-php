@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\RoundTrace;
 
 /**
@@ -753,8 +754,21 @@ final class Round
     {
         $all = $placed;
         self::insert($all, new Escape($node, $at));
+        $parsed = self::groupTree($w, $group, $first, $all)->children();
+        if (count($parsed) !== count($group)) {
+            return false;
+        }
+        foreach ($parsed as $index => $block) {
+            if (Compare::writerEqual($w, $group[$index], $block)) {
+                continue;
+            }
+            $read = Compare::withLostContentRead($w, $group[$index]);
+            if ($read === null || !TreeEquality::same($read, $block->toArray())) {
+                return false;
+            }
+        }
 
-        return self::groupEqual($w, $group, self::groupTree($w, $group, $first, $all)->children());
+        return true;
     }
 
     /**

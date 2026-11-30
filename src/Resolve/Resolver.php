@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Normalizer;
+use WeakMap;
 
 /**
  * The resolve stage (C2-A-133): footnote numbers, heading ids, caption numbers, reference
@@ -33,6 +34,20 @@ final class Resolver
      * @var array<string>
      */
     public const STAGES = ['referenceResolution', 'tableAlignment'];
+
+    /**
+     * The `headingIds` value an export resolves with: keep the heading ids a resolved tree holds.
+     *
+     * @var string
+     */
+    public const PARSE_IDS = 'parse';
+
+    /**
+     * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Node, string>|null
+     */
+    private static ?WeakMap $resolvedHeadingIds = null;
 
     /**
      * @var array<string, \MarkupCarve\Carve\Node>
@@ -210,8 +225,44 @@ final class Resolver
         'abbreviation_def' => 'duplicate-abbreviation-definition',
     ];
 
+    /**
+     * carve#7116, carve#7174: the document resolvePublishedIds() resolves and the published id of each of its headings.
+     *
+     * @var array{0: \MarkupCarve\Carve\Node, 1: \WeakMap<\MarkupCarve\Carve\Node, string>}|null
+     */
+    private static ?array $published = null;
+
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     *
+     * @return string|null The `headingIds` value `$doc` was last resolved with.
+     */
+    public static function resolvedHeadingIds(Node $doc): ?string
+    {
+        return self::$resolvedHeadingIds[$doc] ?? null;
+    }
+
     private function __construct(private Node $doc, private Options $o, private ?Findings $findings)
     {
+    }
+
+    /**
+     * carve#7116, carve#7174: resolves `$doc` with `keep-case` ids, giving each heading of `$published` its published
+     * id as authored id where the source written with the ids applied so far, in walk order, would not generate it.
+     *
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string> $published
+     *
+     * @return void
+     */
+    public static function resolvePublishedIds(Node $doc, WeakMap $published): void
+    {
+        self::$published = [$doc, $published];
+        try {
+            self::resolve($doc, null, Options::from([]));
+        } finally {
+            self::$published = null;
+        }
     }
 
     /**
@@ -230,6 +281,10 @@ final class Resolver
         gc_disable();
         try {
             Walk::$rendered = $opts->rendered;
+            if ($opts->headingIds !== self::PARSE_IDS) {
+                self::$resolvedHeadingIds ??= new WeakMap();
+                self::$resolvedHeadingIds[$doc] = $opts->headingIds;
+            }
             $r = new self($doc, $opts, $findings);
             $r->source = $s;
             $doc->f['astVersion'] = '2.0';
@@ -644,8 +699,7 @@ final class Resolver
 
                 break;
             case 'heading':
-                unset($node->f['generatedId']);
-                $this->headings[] = $i;
+                $this->listHeading($node, $i);
 
                 break;
             case 'caption_number':
@@ -674,6 +728,14 @@ final class Resolver
         if ($type === 'table' || is_string($node->f['key'] ?? null)) {
             $this->keyed[] = $i;
         }
+    }
+
+    private function listHeading(Node $node, int $i): void
+    {
+        if ($this->o->headingIds !== self::PARSE_IDS) {
+            unset($node->f['generatedId']);
+        }
+        $this->headings[] = $i;
     }
 
     /**
@@ -711,15 +773,52 @@ final class Resolver
         if ($this->o->headingIds === 'off') {
             return;
         }
+        $parse = $this->o->headingIds === self::PARSE_IDS;
+        $published = self::$published !== null && self::$published[0] === $this->doc ? self::$published[1] : null;
         $list = $this->headings;
         $count = count($list);
         for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
             $node = $this->nodes[$list[$h]];
             $attrs = $node->f['attrs'] ?? null;
-            if (!($attrs instanceof Attrs && $attrs->id !== null)) {
-                $node->f['generatedId'] = $this->unique(Slug::of(PlainText::of($node->children ?? []), $this->o->headingIds));
+            if ($attrs instanceof Attrs && $attrs->id !== null) {
+                continue;
+            }
+            if ($parse) {
+                $generated = $node->f['generatedId'] ?? null;
+                if (is_string($generated)) {
+                    $this->taken[$generated] = true;
+                }
+            } else {
+                $this->generateId($node, $published);
             }
         }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published
+     *
+     * @return void
+     */
+    private function generateId(Node $node, ?WeakMap $published): void
+    {
+        $slug = Slug::of(PlainText::of($node->children ?? []), $this->o->headingIds);
+        $n = $this->suffix[$slug] ?? 2;
+        $id = $this->free($slug, $n);
+        $kept = $published[$node] ?? null;
+        // carve#7174: a published id the ids applied so far do not generate is authored, so it is reserved and takes no suffix.
+        if ($kept !== null && $kept !== $id) {
+            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $attrs instanceof Attrs ? $attrs : new Attrs();
+            $attrs->id = $kept;
+            $node->f['attrs'] = $attrs;
+            $this->taken[$kept] = true;
+
+            return;
+        }
+        $this->suffix[$slug] = $n;
+        $this->taken[$id] = true;
+        $node->f['generatedId'] = $id;
     }
 
     /**
@@ -731,14 +830,27 @@ final class Resolver
      */
     public function unique(string $id): string
     {
-        $out = $id;
         $n = $this->suffix[$id] ?? 2;
+        $out = $this->free($id, $n);
+        $this->suffix[$id] = $n;
+        $this->taken[$out] = true;
+
+        return $out;
+    }
+
+    /**
+     * @param string $id
+     * @param int $n The next suffix to try, left at the one after the id returned.
+     *
+     * @return string The first of `$id`, `$id-$n`, `$id-($n+1)` and so on that is not taken.
+     */
+    private function free(string $id, int &$n): string
+    {
+        $out = $id;
         while (isset($this->taken[$out])) {
             $out = $id . '-' . $n;
             $n++;
         }
-        $this->suffix[$id] = $n;
-        $this->taken[$out] = true;
 
         return $out;
     }

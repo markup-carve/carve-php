@@ -54,57 +54,20 @@ final class HtmlImportWriterParityTest extends TestCase
      */
     public static function emptyItems(): iterable
     {
-        // carve-php#6157: the empty item leaves its list, or a block beside it, reading back as another.
-        yield 'lone empty item' => [
-            '<ul><li></li></ul>', [
-                'structure-unspellable /children/0',
-                'structure-unspellable /children/0/children/0',
-            ],
-        ];
+        // carve-php#6157, C2-M-116 (carve#7157): an empty item or description holds an empty line comment and reads back.
+        yield 'lone empty item' => ['<ul><li></li></ul>', []];
 
-        yield 'two empty items' => [
-            '<ol><li></li><li></li></ol>', [
-                'structure-unspellable /children/0',
-                'structure-unspellable /children/0/children/0',
-                'structure-unspellable /children/0/children/1',
-            ],
-        ];
+        yield 'two empty items' => ['<ol><li></li><li></li></ol>', []];
 
-        yield 'empty item after an item' => [
-            '<ul><li>a</li><li></li></ul>', [
-                'structure-unspellable /children/0/children/0/children/0',
-                'structure-unspellable /children/0/children/1',
-            ],
-        ];
+        yield 'empty item after an item' => ['<ul><li>a</li><li></li></ul>', []];
 
-        yield 'empty item in a nested list' => [
-            '<ul><li>a<ul><li></li></ul></li></ul>', [
-                'structure-unspellable /children/0/children/0/children/0',
-                'structure-unspellable /children/0/children/0/children/1',
-                'structure-unspellable /children/0/children/0/children/1/children/0',
-            ],
-        ];
+        yield 'empty item in a nested list' => ['<ul><li>a<ul><li></li></ul></li></ul>', []];
 
-        yield 'empty item in a quote' => [
-            '<blockquote><ul><li></li></ul></blockquote>', [
-                'structure-unspellable /children/0/children/0',
-                'structure-unspellable /children/0/children/0/children/0',
-            ],
-        ];
+        yield 'empty item in a quote' => ['<blockquote><ul><li></li></ul></blockquote>', []];
 
-        yield 'paragraphs around the list' => [
-            '<p>p</p><ul><li></li><li></li></ul><p>q</p>', [
-                'structure-unspellable /children/1',
-                'structure-unspellable /children/1/children/0',
-                'structure-unspellable /children/1/children/1',
-            ],
-        ];
+        yield 'paragraphs around the list' => ['<p>p</p><ul><li></li><li></li></ul><p>q</p>', []];
 
-        yield 'empty description keeps its list' => [
-            '<dl><dt>t</dt><dd></dd></dl>', [
-                'structure-unspellable /children/0/children/1',
-            ],
-        ];
+        yield 'empty description keeps its list' => ['<dl><dt>t</dt><dd></dd></dl>', []];
     }
 
     /**

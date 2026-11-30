@@ -283,11 +283,22 @@ final class Context
     public ?array $bracketPairs = null;
 
     /**
+     * C2-I-118: whether the current bracketed content reaches the depth cap, where the read-back decides its marks.
+     */
+    public bool $pastCap = false;
+
+    /**
      * Whether a `}` may stand in the written top-level leaf, found once per leaf (C2-I-064).
      */
     public ?bool $leafBraces = null;
 
     public string $textPath = '';
+
+    /**
+     * @var array<string, true> The texts a check writes for markup, by path: the parentheses of a lost ruby, which take
+     * no backslash (C2-A-175).
+     */
+    public array $markTexts = [];
 
     /**
      * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<mixed>}> The text children of

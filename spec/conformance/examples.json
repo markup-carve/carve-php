@@ -51612,7 +51612,7 @@
         },
         {
          "type": "smart_punctuation",
-         "kind": "right_single_quote",
+         "kind": "apostrophe",
          "glyph": "’",
          "source": "'",
          "pos": {
@@ -51670,7 +51670,7 @@
           },
           {
            "type": "smart_punctuation",
-           "kind": "right_single_quote",
+           "kind": "apostrophe",
            "glyph": "’",
            "source": "'",
            "pos": {
@@ -54767,7 +54767,7 @@
         },
         {
          "type": "smart_punctuation",
-         "kind": "right_single_quote",
+         "kind": "apostrophe",
          "glyph": "’",
          "source": "'",
          "pos": {
@@ -54793,7 +54793,7 @@
         },
         {
          "type": "smart_punctuation",
-         "kind": "right_single_quote",
+         "kind": "apostrophe",
          "glyph": "’",
          "source": "'",
          "pos": {
@@ -57190,7 +57190,7 @@
         },
         {
          "type": "smart_punctuation",
-         "kind": "right_single_quote",
+         "kind": "apostrophe",
          "glyph": "’",
          "source": "'",
          "pos": {
@@ -64133,7 +64133,7 @@
         },
         {
          "type": "smart_punctuation",
-         "kind": "right_single_quote",
+         "kind": "apostrophe",
          "glyph": "’",
          "source": "'",
          "pos": {
@@ -93410,6 +93410,7 @@
    "clauses": [
     "C2-M-068",
     "C2-M-069",
+    "C2-M-116",
     "C2-M-070",
     "C2-M-071",
     "C2-M-072",
@@ -93456,6 +93457,7 @@
    "clauses": [
     "C2-M-068",
     "C2-M-069",
+    "C2-M-116",
     "C2-M-070",
     "C2-M-071",
     "C2-M-072",
@@ -93498,6 +93500,7 @@
    "clauses": [
     "C2-M-068",
     "C2-M-069",
+    "C2-M-116",
     "C2-M-070",
     "C2-M-071",
     "C2-M-072",
@@ -93549,6 +93552,7 @@
    "clauses": [
     "C2-M-068",
     "C2-M-069",
+    "C2-M-116",
     "C2-M-070",
     "C2-M-071",
     "C2-M-072",
@@ -93601,6 +93605,7 @@
    "clauses": [
     "C2-M-068",
     "C2-M-069",
+    "C2-M-116",
     "C2-M-070",
     "C2-M-071",
     "C2-M-072",

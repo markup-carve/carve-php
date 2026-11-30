@@ -314,7 +314,6 @@ final class GfmAssessments
             $node instanceof ThematicBreak => 'thematicBreak',
             $node instanceof HtmlBlock => 'htmlFlow',
             $node instanceof Footnote => 'gfmFootnoteDefinition',
-            $node instanceof MathBlock => 'mathFlow',
             default => null,
         };
     }

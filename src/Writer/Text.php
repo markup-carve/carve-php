@@ -1116,9 +1116,10 @@ final class Text
         $owners = [];
         $shielded = [];
         $atoms = [];
+        $tails = [];
         if (
             $c->leafNodes === null || !Inline::holds($c->leafNodes, '`')
-            || !self::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms) || $owners === []
+            || !self::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;
         }
@@ -1133,7 +1134,7 @@ final class Text
         foreach ($matches[0] as [$run, $at]) {
             $length = strlen($run);
             $runs[] = [$at, $length];
-            $owned = array_intersect_key($owners, array_flip(range($at, $at + $length - 1)));
+            $owned = self::ownedTicks($owners, $at, $length);
             if ($owned !== [] && count($owned) < $length) {
                 // C2-W-125 case six: a tick of text glued behind the closing fence of a verbatim node always takes
                 // the backslash, which ends the fence there. A tick glued before an opening fence is not measured.
@@ -1161,17 +1162,36 @@ final class Text
         $plan = [];
         $fixed = static fn (int $at): bool => !isset($owners[$at]);
         $firsts = $c->tickReportedOnly ? [] : $firsts;
-        foreach (array_keys(self::tickRounds($runs, $firsts, $escaped, $fixed, $shielded)) as $at) {
+        foreach (array_keys(self::tickRounds($runs, $firsts, $escaped, $fixed, $shielded + $tails)) as $at) {
             if (!isset($owners[$at])) {
                 continue;
             }
             [$path, $offset] = $owners[$at];
             $plan[$path][$offset] = true;
         }
-        $c->tickShielded = self::unshielded($shielded, $owners, [$runs, $firsts, $escaped, $fixed]);
+        $c->tickShielded = self::unshielded($shielded, $owners, [$runs, $firsts, $escaped, $fixed, $tails]);
         $c->tickPlan = $plan;
 
         return $plan;
+    }
+
+    /**
+     * @param array<int, array{string, int}> $owners
+     * @param int $at
+     * @param int $length
+     *
+     * @return array<int, array{string, int}>
+     */
+    private static function ownedTicks(array $owners, int $at, int $length): array
+    {
+        $owned = [];
+        for ($k = $at; $k < $at + $length; $k++) {
+            if (isset($owners[$k])) {
+                $owned[$k] = $owners[$k];
+            }
+        }
+
+        return $owned;
     }
 
     /**
@@ -1179,8 +1199,8 @@ final class Text
      *
      * @param array<int, true> $shielded
      * @param array<int, array{string, int}> $owners
-     * @param array{array<array{int, int}>, array<int>, array<int, true>, \Closure(int): bool} $rounds The arguments of the
-     *   plan's rounds.
+     * @param array{array<array{int, int}>, array<int>, array<int, true>, \Closure(int): bool, array<int, true>} $rounds The
+     *   arguments of the plan's rounds.
      *
      * @return array<string, array<int, true>>
      */
@@ -1212,6 +1232,7 @@ final class Text
      * @param bool $atoms Whether a code span, math or literal node stands in by its spelling, whose ticks have no owner.
      * @param array<int, true> $shielded
      * @param array<array{int, int}> $atomSpans The offsets of the first and past the last tick of each such spelling.
+     * @param array<int, true> $tails The ticks of link tails, which close a run of the text and open none.
      *
      * @return bool
      */
@@ -1223,6 +1244,7 @@ final class Text
         bool $atoms = false,
         array &$shielded = [],
         array &$atomSpans = [],
+        array &$tails = [],
     ): bool {
         foreach ($nodes as $k => $node) {
             if (!is_array($node)) {
@@ -1239,14 +1261,9 @@ final class Text
             } elseif ($type === 'soft_break' || $type === 'hard_break') {
                 $flat .= "\n";
             } elseif (is_string($type) && isset(self::PLAN_SPANS[$type]) && is_array($node['children'] ?? null)) {
-                if (Inline::holds($node, '`', 'children')) {
+                if (!self::planSpan($node, $node['children'], $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
                     return false;
                 }
-                $flat .= "\1";
-                if (!self::planNodes($node['children'], $path . '/' . $k . '/children', $flat, $owners, $atoms, $shielded, $atomSpans)) {
-                    return false;
-                }
-                $flat .= "\1";
             } elseif ($atoms && self::plannedAtom($node) !== null) {
                 $spelled = (string)self::plannedAtom($node);
                 $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
@@ -1259,6 +1276,64 @@ final class Text
         }
 
         return true;
+    }
+
+    /**
+     * The content of a span node in the leaf plan. C2-W-088: a code span of a link's text reads across the bracket
+     * into the tail, whose backticks are written bare; a tail tick opens no span once the link forms, so it only closes.
+     *
+     * @param array<mixed> $node
+     * @param array<mixed> $children
+     * @param string $path
+     * @param string $flat
+     * @param array<int, array{string, int}> $owners
+     * @param bool $atoms
+     * @param array<int, true> $shielded
+     * @param array<array{int, int}> $atomSpans
+     * @param array<int, true> $tails
+     */
+    private static function planSpan(
+        array $node,
+        array $children,
+        string $path,
+        string &$flat,
+        array &$owners,
+        bool $atoms,
+        array &$shielded,
+        array &$atomSpans,
+        array &$tails,
+    ): bool {
+        $link = $atoms ? self::linkTail($node) : null;
+        if ($link === null && Inline::holds($node, '`', 'children')) {
+            return false;
+        }
+        $flat .= "\1";
+        if (!self::planNodes($children, $path . '/children', $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
+            return false;
+        }
+        $tail = "\1" . ($link === null ? '' : preg_replace('/[^`]+/', "\1", $link) . "\1");
+        for ($at = strpos($tail, '`'); $at !== false; $at = strpos($tail, '`', $at + 1)) {
+            $tails[strlen($flat) + $at] = true;
+        }
+        $flat .= $tail;
+
+        return true;
+    }
+
+    /**
+     * The destination and title of an inline link whose tail holds a backtick and whose other fields hold none.
+     *
+     * @param array<mixed> $node
+     */
+    private static function linkTail(array $node): ?string
+    {
+        $href = $node['href'] ?? null;
+        $tooltip = $node['tooltip'] ?? '';
+        if (!is_string($href) || !is_string($tooltip) || !str_contains($href . $tooltip, '`') || ($node['type'] ?? null) !== 'link') {
+            return null;
+        }
+
+        return Inline::holds(array_diff_key($node, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`') ? null : $href . ' ' . $tooltip;
     }
 
     /**
@@ -2421,7 +2496,7 @@ final class Text
     private static function braceInSpan(string $value, int $i, Context $c): bool
     {
         $span = $c->spanTexts[$c->textPath] ?? null;
-        if ($span === null || $c->inBracket) {
+        if ($span === null) {
             return true;
         }
         $next = $value[$i + 1] ?? '';
@@ -2431,12 +2506,13 @@ final class Text
         }
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = self::laterSpanText($span, $next);
-        // C2-I-036: behind a node a brace may open its attribute block, which no `/` or `*` starts.
-        if ($i === 0 && $span[2] && ($later === null || ($next !== '*' && $next !== '/'))) {
+        // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
+        if ($i === 0 && $span[2] && self::escapedBehindNode($next, $later, $span[5])) {
             return true;
         }
+        // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
         if ($later === null) {
-            return $i < strlen($value) - 1 || self::undecided();
+            return ($next === $span[0] && $i < strlen($value) - 1) || self::undecided();
         }
         $probe = $rest . $span[0] . '}';
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
@@ -2468,11 +2544,55 @@ final class Text
         if (($next === '*' || $next === '/') && self::lastCloser($closerProbe, $next) < 3) {
             return false;
         }
-        if ($next === '' || str_contains(self::MARKS . '%{}"\'\\[`<$@:&!', $next) || str_contains($rest, '}')) {
+        if ($next === '' || str_contains(self::MARKS . '%{}', $next)) {
             return true;
         }
 
-        return AttributeParser::readRun($probe, 0, strlen($probe), new Attrs()) >= 0;
+        return self::blockTakesSpanCloser($probe, $c);
+    }
+
+    /**
+     * Whether a brace at the start of a span text behind a node takes a backslash: before a bare opener of a mark a later
+     * node may close, or where it can open the node's attribute block.
+     *
+     * @param string $next
+     * @param string|null $later
+     * @param array<mixed> $behind The nodes behind the text.
+     */
+    private static function escapedBehindNode(string $next, ?string $later, array $behind): bool
+    {
+        return ($later === null && ($next === '*' || $next === '/')) || self::mayOpenBlock($next, $behind[0] ?? null);
+    }
+
+    /**
+     * C2-I-036: whether a brace before `$next` can open an attribute block. At the end of the text the node behind
+     * writes the next character; emphasis and strong start with `/`, `*` or `{`, which start no block.
+     *
+     * @param string $next
+     * @param mixed $node The node behind the text.
+     */
+    private static function mayOpenBlock(string $next, mixed $node): bool
+    {
+        if ($next === '') {
+            return !is_array($node) || !in_array($node['type'] ?? null, ['emphasis', 'strong'], true);
+        }
+
+        return str_contains(' }#.:', $next) || strspn($next, Tables::ATTR_KEY_FIRST) === 1;
+    }
+
+    /**
+     * C2-W-096: a brace whose block reads on into the span's closer keeps the span from forming. Its backslash is that
+     * of C2-W-125 case one, which gives no kind (C2-W-088).
+     */
+    private static function blockTakesSpanCloser(string $probe, Context $c): bool
+    {
+        if (AttributeParser::readRun($probe, 0, strlen($probe), new Attrs()) < 0) {
+            return false;
+        }
+        $c->gluedBrace = true;
+        $c->gluedNode = false;
+
+        return true;
     }
 
     /**
@@ -2618,7 +2738,7 @@ final class Text
             $opened[self::openingCloser($c->flatNodes[$node] ?? [])] = $node;
             foreach ($marks as $mark) {
                 $raw = $mark === '#' || $mark === '%';
-                $supplies = !Inline::known($type) || $bare === $mark
+                $supplies = !Inline::known($type)
                     || ($mark === '%' && $type === 'comment')
                     || ($mark === '#' && $type === 'critic_comment')
                     || ($raw && (str_contains($held, $mark . '}')
@@ -2627,6 +2747,9 @@ final class Text
                         && self::lastCloser(Inline::openText($c->flatNodes[$node] ?? [], $mark), $mark) >= 0);
                 if ($supplies) {
                     $forced[$mark] = $node;
+                } elseif ($bare === $mark) {
+                    // Its bare closing mark before a `}` closes only where the node is written bare: the read-back decides.
+                    $opened[$mark] = $node;
                 }
             }
         }
@@ -3050,21 +3173,32 @@ final class Text
         }
         $open = !Chars::isWord($prev) && !Chars::isSpace($after);
         $close = !Chars::isSpace($prev) && !Chars::isWord($after);
+        // C2-I-118: past the depth cap the read-back decides the marks, as in carve-js.
+        if ($c->pastCap && ($open || $close)) {
+            return self::undecided();
+        }
         if ($c->here < 0) {
             return ($open || $close) && ($c->localPartners[$ch][$i] ?? false);
         }
         $at = $c->here + $i;
         $c->partners ??= self::flatPartners($c);
-        $behind = $at + 1;
-        if (
-            $open && !isset($c->partners[$ch][$at]) && $i === strlen($value) - 1 && ($c->flat[$behind] ?? '') === "\0"
-            && !in_array($c->flatTypes[$behind] ?? '', ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
-            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || self::holdsPairable($c->flatNodes[$behind] ?? [], $ch))
-        ) {
+        if ($open && $i === strlen($value) - 1 && self::opensNodeBehind($c, $at, $ch)) {
             return true;
         }
 
         return ($open || $close) && self::partner($c, $at, $ch);
+    }
+
+    /**
+     * Whether the unpaired mark `$ch` at `$at`, the last character of its text, pairs with the node behind it.
+     */
+    private static function opensNodeBehind(Context $c, int $at, string $ch): bool
+    {
+        $behind = $at + 1;
+
+        return !isset($c->partners[$ch][$at]) && ($c->flat[$behind] ?? '') === "\0"
+            && !in_array($c->flatTypes[$behind] ?? '', ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
+            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || self::holdsPairable($c->flatNodes[$behind] ?? [], $ch));
     }
 
     /**
@@ -4255,7 +4389,7 @@ final class Text
     private static function nodeSpelling(array $node, string $type, int $first): ?string
     {
         if (in_array($type, self::TICK_ATOMS, true)) {
-            return self::verbatimSpelling($node, $type);
+            return $type === 'raw_inline' ? null : self::verbatimSpelling($node, $type);
         }
         if ($first <= 0 || $first >= 0x80) {
             return null;
@@ -4361,15 +4495,16 @@ final class Text
     private static function verbatimSpelling(array $node, string $type): ?string
     {
         $code = $node['value'] ?? null;
-        if (!is_string($code) || $type === 'raw_inline') {
+        if (!is_string($code)) {
             return null;
         }
+        $format = $node['format'] ?? null;
 
         return match ($type) {
             'math' => (($node['display'] ?? false) === true ? '$$' : '$'),
             'literal_inline' => '!',
             default => '',
-        } . Inline::codeSpan($code);
+        } . Inline::codeSpan($code) . ($type === 'raw_inline' && is_string($format) ? '{=' . $format . '}' : '');
     }
 
     /**
@@ -4475,10 +4610,27 @@ final class Text
             ?? ($c->last === -1 ? self::firstLine($line, $c) : self::laterLine($line, $eol, $c));
         if ($mark < 0 && $c->last !== -1 && self::opensBehind($c->prevOpenedLine, $line)) {
             $mark = self::firstLine($line, $c);
+        } elseif ($mark < 0 && $c->last !== -1 && self::belowAttributeLine($c->prevOpenedLine, $line, $c)) {
+            // C2-W-088: bare, the attribute line attaches to the block this line starts, which may report its own kind.
+            self::undecided();
         }
         $c->openedLine = $mark >= 0 ? $line : null;
 
         return $mark;
+    }
+
+    /**
+     * Whether the line before is an attribute line and this line opens a block as a first line would.
+     *
+     * @param string|null $before
+     * @param string $line
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return bool
+     */
+    private static function belowAttributeLine(?string $before, string $line, Context $c): bool
+    {
+        return $before !== null && str_starts_with($before, '{') && self::firstLine($line, $c) >= 0;
     }
 
     /**

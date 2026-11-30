@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Resolve\Slug;
+use Normalizer;
 
 /**
  * The Markdown export (carve-js `src/export/markdown.ts`): CommonMark with the GFM tables, task lists, strikethrough
@@ -23,12 +23,18 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class Markdown
 {
     /**
+     * The punctuation bits of `punctuationReaders()`: CommonMark 0.31, cmark-gfm 0.29 and micromark.
+     *
+     * @var int
+     */
+    private const EVERY_READER = 7;
+
+    /**
      * The method that writes each node type.
      *
      * @var array<string, string>
      */
     private const BLOCK_METHODS = [
-        'section' => 'blockSection',
         'heading' => 'heading',
         'paragraph' => 'blockParagraph',
         'code_block' => 'blockCodeBlock',
@@ -36,17 +42,26 @@ final class Markdown
         'list' => 'blockList',
         'thematic_break' => 'blockThematicBreak',
         'table' => 'blockTable',
-        'admonition' => 'blockAdmonition',
-        'directive' => 'blockAdmonition',
-        'div' => 'div',
         'line_block' => 'lineBlock',
-        'definition_list' => 'definitionList',
         'figure_group' => 'blockFigureGroup',
-        'include' => 'blockInclude',
-        'block_extension' => 'blockBlockExtension',
         'raw_block' => 'rawBlock',
         'abbreviation_def' => 'blockAbbreviationDef',
         'link_reference_definition' => 'linkDefinition',
+    ];
+
+    /**
+     * The containers Markdown has no form for: their title lines and blocks join the blocks around them.
+     *
+     * @var array<string, string>
+     */
+    private const FLATTENED = [
+        'section' => 'flatSection',
+        'admonition' => 'flatTitled',
+        'directive' => 'flatTitled',
+        'div' => 'flatDiv',
+        'definition_list' => 'flatDefinitionList',
+        'include' => 'flatInclude',
+        'block_extension' => 'flatBlockExtension',
     ];
 
     /**
@@ -113,6 +128,20 @@ final class Markdown
     /**
      * @var array<string, true>
      */
+    /**
+     * The text GFM slugs: `<br>` adds none, a no-break space and an emoji shortcode are dropped, as 0.1 slugged them.
+     *
+     * @var array<string, string>
+     */
+    private const GFM_HEADING_TEXT = [
+        'hard_break' => '',
+        'non_breaking_space' => "\u{00a0}",
+        'symbol' => '',
+    ];
+
+    /**
+     * @var array<string, true>
+     */
     private const SLUG_CONTAINERS = [
         'section' => true,
         'include' => true,
@@ -173,6 +202,19 @@ final class Markdown
     private const TEXT_SPECIAL = '_\\`*~[]<&';
 
     /**
+     * The field holding the literal text of the inlines the underscore scan reads directly.
+     *
+     * @var array<string, string>
+     */
+    private const SCANNED_FIELDS = [
+        'text' => 'value',
+        'literal_inline' => 'value',
+        'tag' => 'name',
+        'symbol' => 'name',
+        'citation_group' => 'raw',
+    ];
+
+    /**
      * @var array<string, string>
      */
     private const ALIGN_ROW = ['left' => ':---', 'center' => ':---:', 'right' => '---:'];
@@ -201,7 +243,17 @@ final class Markdown
      */
     private int $inlineLevel = 0;
 
-    private bool $bareLoneUnderscore = false;
+    /**
+     * Literal underscores that could pair across flattened inline nodes: byte positions by node object id.
+     *
+     * @var array<int, array<int, true>>|null
+     */
+    private ?array $underscorePairs = null;
+
+    /**
+     * The outermost inline list being written holds no literal underscore that any list below it could pair.
+     */
+    private bool $underscoreFree = false;
 
     /**
      * The delimiter runs open around the inline being written.
@@ -226,6 +278,20 @@ final class Markdown
     private bool $verse = false;
 
     private ?Profile $profile;
+
+    /**
+     * Whether any text of the document could open a GFM autolink, so a document without one skips the line views.
+     */
+    private bool $autolinkCandidates = false;
+
+    /**
+     * Literal `:`, `.` and `@` that would open a GFM autolink, decided once per outermost inline list.
+     *
+     * @var array<int, array<int, true>>|null
+     */
+    private ?array $autolinks = null;
+
+    private bool $autolinkLine = false;
 
     private function __construct(private Exporter $x)
     {
@@ -280,21 +346,32 @@ final class Markdown
      *
      * @param string $text
      * @param bool $label
-     * @param bool $bareLoneUnderscore
+     * @param array<int, true>|null $paired Byte positions of the underscores that could pair; null pairs the text alone.
+     * @param array<int, true>|null $autolinks Byte positions of the text that would open a GFM autolink.
+     * @param int $base The offset of `$text` in the text the positions count in.
      *
      * @return string
      */
-    private static function escapeText(string $text, bool $label = false, bool $bareLoneUnderscore = false): string
-    {
+    private static function escapeText(
+        string $text,
+        bool $label = false,
+        ?array $paired = null,
+        ?array $autolinks = null,
+        int $base = 0,
+    ): string {
         $value = self::clean($text);
+        $paired ??= str_contains($value, '_') ? self::pairedUnderscores($value) : [];
 
         return (string)preg_replace_callback(
-            '/[_\\\\`*~\]\[<&]/',
-            static function (array $m) use ($value, $label, $bareLoneUnderscore): string {
+            $autolinks === null ? '/[_\\\\`*~\]\[<&]/' : '/[_\\\\`*~\]\[<&:.@]/',
+            static function (array $m) use ($value, $label, $paired, $autolinks, $base): string {
                 [$ch, $at] = $m[0];
+                if ($ch === ':' || $ch === '.' || $ch === '@') {
+                    // Both GFM readers link an address whatever escape its `@` takes, so an empty comment splits it.
+                    return isset($autolinks[$base + $at]) ? ($ch === '@' ? '<!---->@' : '\\' . $ch) : $ch;
+                }
                 if ($ch === '_') {
-                    return $bareLoneUnderscore || self::isWord(self::charBefore($value, $at))
-                    && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
+                    return isset($paired[$base + $at]) ? '\_' : '_';
                 }
                 if ($ch === '[') {
                     return $label ? '\[' : '[';
@@ -329,9 +406,11 @@ final class Markdown
     {
         $value = self::clean(Exporter::str($node->f['value'] ?? ''));
         $label = $this->x->linkDepth > 0;
+        $autolinks = $this->autolinksOf($node);
+        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? self::pairedUnderscores($value) : []);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return self::escapeText($value, $label, $this->bareLoneUnderscore);
+            return self::escapeText($value, $label, $paired, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -341,7 +420,8 @@ final class Markdown
         while ($from < $length) {
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
-            $out .= strpbrk($part, self::TEXT_SPECIAL) === false ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore);
+            $out .= strpbrk($part, self::TEXT_SPECIAL) === false && $autolinks === null
+                ? $part : self::escapeText($part, $label, $paired, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -372,18 +452,6 @@ final class Markdown
         } finally {
             $this->verse = false;
         }
-    }
-
-    /**
-     * A letter or digit of the Basic Multilingual Plane, as the reference tests one UTF-16 unit.
-     *
-     * @param string $ch
-     *
-     * @return bool
-     */
-    private static function isWord(string $ch): bool
-    {
-        return $ch !== '' && strlen($ch) < 4 && preg_match('/^[\p{L}\p{N}]$/u', $ch) === 1;
     }
 
     /**
@@ -532,10 +600,9 @@ final class Markdown
     {
         return $this->x->nested(function () use ($list): string {
             $inside = $this->inlineLevel > 0;
-            $previous = $this->bareLoneUnderscore;
-            if (!$inside) {
-                $this->bareLoneUnderscore = self::loneUnderscore($list);
-            }
+            $previousPairs = $this->underscorePairs;
+            $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
+            $autolinkRoot = $this->enterAutolinkLine($list);
             $out = '';
             $lastBreak = -1;
             $this->inlineLevel++;
@@ -566,7 +633,14 @@ final class Markdown
                 }
             } finally {
                 $this->inlineLevel--;
-                $this->bareLoneUnderscore = $previous;
+                $this->underscorePairs = $previousPairs;
+                if ($freeRoot) {
+                    $this->underscoreFree = false;
+                }
+                if ($autolinkRoot) {
+                    $this->autolinkLine = false;
+                    $this->autolinks = null;
+                }
             }
 
             return $lastBreak < 0 ? $out : self::terminalBreak($out, $lastBreak);
@@ -574,19 +648,309 @@ final class Markdown
     }
 
     /**
-     * Whether the one underscore of an outermost inline list stays bare: no second one can pair with it.
+     * The outermost inline list outside link text decides the autolink escapes for every list it writes.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      *
      * @return bool
      */
-    private static function loneUnderscore(array $list): bool
+    private function enterAutolinkLine(array $list): bool
     {
-        if (count($list) === 1 && $list[0]->type === 'text') {
-            return substr_count(Exporter::str($list[0]->f['value'] ?? ''), '_') === 1;
+        if (!$this->autolinkCandidates || $this->autolinkLine || $this->x->linkDepth > 0) {
+            return false;
+        }
+        $this->autolinkLine = true;
+        $this->autolinks = MarkdownAutolinks::escapes($list, self::inlineLiteral(...), self::flattenedInlines(...));
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, true>|null
+     */
+    private function autolinksOf(Node $node): ?array
+    {
+        return $this->x->linkDepth > 0 ? null : $this->autolinks[spl_object_id($node)] ?? null;
+    }
+
+    /**
+     * The literal text a node writes with nothing of its own around it, before escaping.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function inlineLiteral(Node $node): ?string
+    {
+        $f = $node->f;
+
+        return match ($node->type) {
+            'text', 'literal_inline' => self::clean(Exporter::str($f['value'] ?? '')),
+            'mention' => self::clean(Exporter::mentionText($node)),
+            'tag' => self::clean('#' . Exporter::str($f['name'] ?? '')),
+            'citation_group' => self::clean(Exporter::str($f['raw'] ?? '')),
+            'symbol' => ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':',
+            default => null,
+        };
+    }
+
+    /**
+     * The inlines a span or an inline extension writes with no markup around them.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<\MarkupCarve\Carve\Node>|null
+     */
+    private static function flattenedInlines(Node $node): ?array
+    {
+        return match ($node->type) {
+            'span' => $node->children ?? [],
+            'inline_extension' => Exporter::extensionContent($node, false),
+            default => null,
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, true>|null
+     */
+    private function pairsOf(Node $node): ?array
+    {
+        return $this->underscorePairs[spl_object_id($node)] ?? null;
+    }
+
+    /**
+     * Pairs the literal underscores of `$list` across its nodes. Returns true when it marked an outermost list free of
+     * underscores, which spares every list below it the pairing.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param bool $inside
+     *
+     * @return bool
+     */
+    private function enterUnderscorePairs(array $list, bool $inside): bool
+    {
+        if (count($list) < 2 && $inside) {
+            return false;
+        }
+        $opaque = false;
+        $count = self::underscoreScan($list, $opaque);
+        if ($count > 1 && count($list) > 1) {
+            $this->underscorePairs = self::mergedUnderscorePairs($this->underscorePairs, self::inlineUnderscorePairs($list));
+        }
+        if ($count > 0) {
+            return false;
+        }
+        $this->underscoreFree = !$inside && !$opaque;
+
+        return $this->underscoreFree;
+    }
+
+    /**
+     * The underscores of the literals and raw HTML of `$children`, counted up to 2: one alone cannot pair. A ruby or an
+     * inline extension may write inline lists the scan does not reach, so it makes the result `$opaque`.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param bool $opaque
+     * @param int $count
+     *
+     * @return int
+     */
+    private static function underscoreScan(array $children, bool &$opaque, int $count = 0): int
+    {
+        foreach ($children as $node) {
+            if ($node->type === 'ruby' || $node->type === 'inline_extension') {
+                $opaque = true;
+            }
+            $field = self::SCANNED_FIELDS[$node->type] ?? null;
+            if ($field !== null) {
+                $value = $node->f[$field] ?? '';
+                $count += is_string($value) ? substr_count($value, '_') : 0;
+            } elseif ($node->type === 'mention' || $node->type === 'raw_inline') {
+                $count += substr_count(self::scannedText($node), '_');
+            } elseif ($node->children !== null) {
+                $count = self::underscoreScan($node->children, $opaque, $count);
+            }
+            if ($count > 1) {
+                return $count;
+            }
         }
 
-        return self::textUnderscores($list) === 1 && self::sourceUnderscores($list) === 1;
+        return $count;
+    }
+
+    /**
+     * The text the scan counts for a mention, or for raw HTML, which Markdown writes without escapes.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string
+     */
+    private static function scannedText(Node $node): string
+    {
+        if ($node->type === 'mention') {
+            return Exporter::mentionText($node);
+        }
+
+        return ($node->f['format'] ?? null) === 'html' ? Exporter::str($node->f['value'] ?? '') : '';
+    }
+
+    /**
+     * Literal underscores need an escape only where a later underscore can close a GFM emphasis run.
+     *
+     * @param string $value
+     *
+     * @return array<int, true>
+     */
+    private static function pairedUnderscores(string $value): array
+    {
+        $open = [];
+        $close = [];
+        if (substr_count($value, '_') < 2) {
+            return [];
+        }
+        for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
+            $before = $at === 0 ? '' : (ord($value[$at - 1]) < 0x80 ? $value[$at - 1] : self::charBefore($value, $at));
+            $next = $value[$at + 1] ?? '';
+            $after = $next === '' || ord($next) < 0x80 ? $next : self::charAt($value, $at + 1);
+            $roles = self::underscoreRoles($before, $after);
+            if (($roles & 1) !== 0) {
+                $open[] = $at;
+            }
+            if (($roles & 2) !== 0) {
+                $close[] = $at;
+            }
+        }
+        $paired = [];
+        if ($open === [] || $close === []) {
+            return $paired;
+        }
+        $lastClose = $close[count($close) - 1];
+        foreach ($open as $at) {
+            if ($at < $lastClose) {
+                $paired[$at] = true;
+            }
+        }
+        foreach ($close as $at) {
+            if ($at > $open[0]) {
+                $paired[$at] = true;
+            }
+        }
+
+        return $paired;
+    }
+
+    /**
+     * The emphasis roles (1 open, 2 close) of an underscore between `$before` and `$after`, joined over every reader.
+     *
+     * @param string $before
+     * @param string $after
+     *
+     * @return int
+     */
+    private static function underscoreRoles(string $before, string $after): int
+    {
+        $beforeEdge = $before === '' || (strlen($before) === 1 ? ctype_space($before) : self::isSpace($before));
+        $afterEdge = $after === '' || (strlen($after) === 1 ? ctype_space($after) : self::isSpace($after));
+        $beforePunctuation = strlen($before) === 1 ? (ctype_punct($before) ? self::EVERY_READER : 0) : self::punctuationReaders($before);
+        $afterPunctuation = strlen($after) === 1 ? (ctype_punct($after) ? self::EVERY_READER : 0) : self::punctuationReaders($after);
+        $roles = 0;
+        // An underscore one reader pairs needs its escape (carve#7180); readers that agree are decided once.
+        $uniform = ($beforePunctuation === 0 || $beforePunctuation === self::EVERY_READER)
+            && ($afterPunctuation === 0 || $afterPunctuation === self::EVERY_READER);
+        $last = $uniform ? 1 : self::EVERY_READER;
+        for ($reader = 1; $reader <= $last; $reader <<= 1) {
+            $punctuationBefore = ($beforePunctuation & $reader) !== 0;
+            $punctuationAfter = ($afterPunctuation & $reader) !== 0;
+            $left = !$afterEdge && (!$punctuationAfter || $beforeEdge || $punctuationBefore);
+            $right = !$beforeEdge && (!$punctuationBefore || $afterEdge || $punctuationAfter);
+            $roles |= ($left && (!$right || $punctuationBefore) ? 1 : 0) | ($right && (!$left || $punctuationAfter) ? 2 : 0);
+        }
+
+        return $roles;
+    }
+
+    /**
+     * A view of literal text across flattened nodes, with each underscore mapped back to its node.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return array<int, array<int, true>>|null
+     */
+    private static function inlineUnderscorePairs(array $list): ?array
+    {
+        $marks = [];
+        $view = '';
+        self::underscoreView($list, $marks, $view);
+        if ($marks === []) {
+            return null;
+        }
+        $paired = self::pairedUnderscores($view);
+        if ($paired === []) {
+            return null;
+        }
+        $byNode = [];
+        foreach ($marks as [$id, $local, $global]) {
+            if (isset($paired[$global])) {
+                $byNode[$id][$local] = true;
+            }
+        }
+
+        return $byNode;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param array<array{int, int, int}> $marks
+     * @param string $view
+     *
+     * @return void
+     */
+    private static function underscoreView(array $children, array &$marks, string &$view): void
+    {
+        foreach ($children as $node) {
+            $value = self::inlineLiteral($node);
+            if ($value !== null) {
+                $id = spl_object_id($node);
+                for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
+                    $marks[] = [$id, $at, strlen($view) + $at];
+                }
+                $view .= $value;
+            } elseif ($node->type === 'soft_break' || $node->type === 'hard_break') {
+                $view .= "\n";
+            } elseif ($node->type === 'comment') {
+                continue;
+            } elseif ($node->type === 'raw_inline' && ($node->f['format'] ?? null) === 'html') {
+                // Escaped raw HTML is written unescaped for Markdown, so its underscores pair with literal ones (0.1).
+                $view .= self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+            } elseif ($node->children !== null) {
+                self::underscoreView($node->children, $marks, $view);
+            } else {
+                // A generated inline may end in punctuation; its unknown edge counts as punctuation so marks cannot pair.
+                $view .= '~';
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array<int, true>>|null $parent
+     * @param array<int, array<int, true>>|null $local
+     *
+     * @return array<int, array<int, true>>|null
+     */
+    private static function mergedUnderscorePairs(?array $parent, ?array $local): ?array
+    {
+        if ($local === null || $parent === null) {
+            return $local ?? $parent;
+        }
+        foreach ($local as $id => $positions) {
+            $parent[$id] = ($parent[$id] ?? []) + $positions;
+        }
+
+        return $parent;
     }
 
     /**
@@ -704,84 +1068,6 @@ final class Markdown
     }
 
     /**
-     * Count text underscores first, so inline lists without one need no scan of other fields.
-     *
-     * @param array<\MarkupCarve\Carve\Node> $list
-     */
-    private static function textUnderscores(array $list): int
-    {
-        $count = 0;
-        foreach ($list as $node) {
-            if ($node->type === 'text') {
-                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
-            } elseif ($node->children !== null) {
-                $count += self::textUnderscores($node->children);
-            }
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
-    }
-
-    /**
-     * Count possible underscore output from every inline field before leaving a text underscore bare.
-     *
-     * @param array<\MarkupCarve\Carve\Node> $list
-     */
-    private static function sourceUnderscores(array $list): int
-    {
-        $count = 0;
-        foreach ($list as $node) {
-            if ($node->type === 'text') {
-                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
-                if ($count > 1) {
-                    return $count;
-                }
-
-                continue;
-            }
-            foreach ($node->f as $field) {
-                $count += is_string($field) ? substr_count($field, '_') : self::fieldUnderscores($field);
-                if ($count > 1) {
-                    return $count;
-                }
-            }
-            if ($node->children !== null) {
-                $count += self::sourceUnderscores($node->children);
-            }
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
-    }
-
-    private static function fieldUnderscores(mixed $value): int
-    {
-        if (is_string($value)) {
-            return substr_count($value, '_');
-        }
-        if ($value instanceof Node) {
-            return self::sourceUnderscores([$value]);
-        }
-        if (!is_array($value)) {
-            return 0;
-        }
-        $count = 0;
-        foreach ($value as $part) {
-            $count += self::fieldUnderscores($part);
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
-    }
-
-    /**
      * The first character the inlines from `$from` on would write, without reporting anything twice.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
@@ -895,7 +1181,8 @@ final class Markdown
     }
 
     /**
-     * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close.
+     * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close for every
+     * reader; each reader that counts the inside character as punctuation needs punctuation or an edge outside.
      *
      * @param string $before
      * @param string $after
@@ -907,11 +1194,45 @@ final class Markdown
     {
         $inside = $opening ? $after : $before;
         $outside = $opening ? $before : $after;
-        if ($inside === '' || self::isSpace($inside)) {
+        if (self::isEdge($inside)) {
             return false;
         }
+        $insidePunctuation = self::punctuationReaders($inside);
+        if ($insidePunctuation === 0 || self::isEdge($outside)) {
+            return true;
+        }
 
-        return !self::isPunctuation($inside) || $outside === '' || self::isSpace($outside) || self::isPunctuation($outside);
+        return ($insidePunctuation & ~self::punctuationReaders($outside)) === 0;
+    }
+
+    /**
+     * carve#7180: a bit per reader that counts the code point `$ch` as punctuation. CommonMark 0.31 (1) counts Unicode P
+     * and S; cmark-gfm 0.29 (2, GitHub) only ASCII punctuation and P; micromark (4, the GFM importer) tests one UTF-16
+     * unit, so an astral character is a letter there.
+     *
+     * @param string $ch
+     *
+     * @return int
+     */
+    private static function punctuationReaders(string $ch): int
+    {
+        $length = strlen($ch);
+        if ($length === 0) {
+            return 0;
+        }
+        if ($length === 1) {
+            return ctype_punct($ch) ? self::EVERY_READER : 0;
+        }
+        if (!self::isPunctuation($ch)) {
+            return 0;
+        }
+
+        return 1 | (preg_match('/^\p{P}$/u', $ch) === 1 ? 2 : 0) | ($length < 4 ? 4 : 0);
+    }
+
+    private static function isEdge(string $ch): bool
+    {
+        return $ch === '' || (strlen($ch) === 1 ? ctype_space($ch) : self::isSpace($ch));
     }
 
     private static function isSpace(string $ch): bool
@@ -1026,6 +1347,21 @@ final class Markdown
         return preg_match('//u', $decoded) === 1 ? $decoded : $fragment;
     }
 
+    /**
+     * The Markdown title of a link or image: its own, its definition's, or its `title` attribute, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Export\Exporter $x
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function linkTitle(Exporter $x, Node $node): ?string
+    {
+        $attrs = $node->f['attrs'] ?? null;
+
+        return $x->tooltip($node) ?? ($attrs instanceof Attrs ? $attrs->exact('title') : null);
+    }
+
     private function link(Node $node): string
     {
         $key = $node->f['key'] ?? null;
@@ -1037,7 +1373,7 @@ final class Markdown
         }
         $destination = $this->linkDestination(Exporter::str($node->f['href'] ?? ''), $node);
         $text = $this->x->insideLink(fn (): string => $this->inlines($node->children ?? []));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         $titled = $title === null ? '' : ' "' . self::escapeTitle($title) . '"';
 
@@ -1053,7 +1389,7 @@ final class Markdown
         }
         $src = Exporter::stripBidi(self::clean(Exporter::str($node->f['src'] ?? '')));
         $src = self::destinationText($this->x->allowedDestination($src, $node));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         return $title === null ? '![' . $alt . '](' . $src . ')' : '![' . $alt . '](' . $src . ' "' . self::escapeTitle($title) . '")';
     }
@@ -1101,7 +1437,11 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), $this->x->linkDepth > 0, $this->bareLoneUnderscore);
+        $value = Exporter::str($f['value'] ?? '');
+
+        $paired = $this->underscorePairs === null ? null : $this->underscorePairs[spl_object_id($node)] ?? null;
+
+        return self::escapeText($value, $this->x->linkDepth > 0, $paired, $this->autolinksOf($node));
     }
 
     private function inlineEmphasis(Node $node): string
@@ -1137,7 +1477,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''));
+        return self::escapeText(Exporter::str($f['value'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineInlineFootnote(Node $node): string
@@ -1147,9 +1487,9 @@ final class Markdown
 
     private function inlineSymbol(Node $node): string
     {
-        $f = $node->f;
+        $name = Exporter::str($node->f['name'] ?? '');
 
-        return ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':';
+        return self::escapeText(':' . $name . ':', paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineMention(Node $node): string
@@ -1182,7 +1522,7 @@ final class Markdown
         $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
             ? null : $this->x->socialUrl($mention, $name);
         if ($url === null) {
-            return self::escapeText($label);
+            return self::escapeText($label, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
         }
 
         return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
@@ -1211,7 +1551,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['raw'] ?? ''));
+        return self::escapeText(Exporter::str($f['raw'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineSmartPunctuation(Node $node): string
@@ -1409,8 +1749,7 @@ final class Markdown
     }
 
     /**
-     * The blocks of a container. Two lists in a row keep apart only where their markers differ, so the second of two
-     * lists with the same bullet or delimiter takes the other one.
+     * The blocks of a container.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      *
@@ -1418,27 +1757,89 @@ final class Markdown
      */
     private function blocks(array $list): string
     {
-        return $this->x->nested(function () use ($list): string {
-            $out = '';
-            $previous = null;
+        $run = new BlockRun();
+        $this->writeBlocks($run, $list);
+
+        return $run->out;
+    }
+
+    /**
+     * Two lists in a row keep apart only where their markers differ, so the second of two lists with the same bullet or
+     * delimiter takes the other one. A flattened container writes its blocks into the same run, so a list after it
+     * compares with the last block it wrote.
+     *
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return void
+     */
+    private function writeBlocks(BlockRun $run, array $list): void
+    {
+        $this->x->nested(function () use ($run, $list): void {
             foreach ($list as $node) {
-                if ($node->type !== 'list') {
-                    $written = $this->block($node);
-                    if ($written !== '') {
-                        $previous = null;
-                    }
-                    $out .= $written;
-
-                    continue;
-                }
-                $mark = self::listMark($node);
-                $used = $previous === $mark ? self::alternateMark($mark) : $mark;
-                $out .= $this->block($node, $used);
-                $previous = $used;
+                $this->writeBlock($run, $node);
             }
-
-            return $out;
         });
+    }
+
+    private function writeBlock(BlockRun $run, Node $node): void
+    {
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null && $this->profileAdmits($node)) {
+            $this->attributesLoss($node);
+            $this->{$flat}($node, $run);
+        } elseif ($node->type === 'list') {
+            $mark = self::listMark($node);
+            $used = $run->previous === $mark ? self::alternateMark($mark) : $mark;
+            $run->out .= $this->block($node, $used);
+            $run->previous = $used;
+        } else {
+            $this->writeText($run, $this->block($node));
+        }
+    }
+
+    private function writeText(BlockRun $run, string $written): void
+    {
+        if ($written === '') {
+            return;
+        }
+        $run->out .= $written;
+        $run->previous = null;
+    }
+
+    /**
+     * Whether the profile lets a container write its blocks, rather than its degraded text.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private function profileAdmits(Node $node): bool
+    {
+        return $this->profile === null || $this->x->allowsExportBlock($node, $this->profile);
+    }
+
+    private function attributesLoss(Node $node): void
+    {
+        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
+            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
+        }
+    }
+
+    /**
+     * A flattened container written on its own, outside a run of its siblings.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $flat
+     *
+     * @return string
+     */
+    private function flattened(Node $node, string $flat): string
+    {
+        $run = new BlockRun();
+        $this->{$flat}($node, $run);
+
+        return $run->out;
     }
 
     /**
@@ -1496,21 +1897,28 @@ final class Markdown
 
             return '';
         }
-        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
-            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
-        }
-
+        $this->attributesLoss($node);
         if ($node->type === 'list' && $mark !== null) {
             return $this->list($node, $mark);
+        }
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null) {
+            return $this->flattened($node, $flat);
         }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
     }
 
-    private function blockSection(Node $node): string
+    private function flatSection(Node $node, BlockRun $run): void
     {
-        return $this->blocks($node->children ?? []);
+        $this->writeBlocks($run, $node->children ?? []);
+    }
+
+    private function flatTitled(Node $node, BlockRun $run): void
+    {
+        $this->writeText($run, $this->titleLines($node));
+        $this->writeBlocks($run, $node->children ?? []);
     }
 
     private function blockParagraph(Node $node): string
@@ -1551,11 +1959,6 @@ final class Markdown
         return $this->table($node, $caption);
     }
 
-    private function blockAdmonition(Node $node): string
-    {
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
-    }
-
     private function blockFigureGroup(Node $node): string
     {
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
@@ -1563,27 +1966,39 @@ final class Markdown
         return $this->figureGroup($node, $caption);
     }
 
-    private function blockInclude(Node $node): string
+    private function flatInclude(Node $node, BlockRun $run): void
     {
-        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        if ($node->children !== null) {
+            $this->writeBlocks($run, $node->children);
 
-        return $node->children === null
-            ? $this->captioned($node, self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n", $caption, "\n")
-            : $this->blocks($node->children);
+            return;
+        }
+        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        $text = self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n";
+        $this->writeText($run, $this->captioned($node, $text, $caption, "\n"));
     }
 
-    private function blockBlockExtension(Node $node): string
+    private function flatBlockExtension(Node $node, BlockRun $run): void
     {
-        return $this->x->extensionOutput($node, function () use ($node): string {
-            $table = ListTableMarkdown::asTable($node);
-            if ($table === null) {
-                return $this->blocks(Exporter::extensionContent($node, true));
-            }
-            $props = $node->f['props'] ?? null;
-            $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        if ($this->x->hasExtensionExporter($node)) {
+            $this->writeText($run, $this->x->extensionOutput($node, fn (): string => $this->flattened($node, 'flatExtensionFallback')));
 
-            return $label . $this->blockTable($table);
-        });
+            return;
+        }
+        $this->flatExtensionFallback($node, $run);
+    }
+
+    private function flatExtensionFallback(Node $node, BlockRun $run): void
+    {
+        $table = ListTableMarkdown::asTable($node);
+        if ($table === null) {
+            $this->writeBlocks($run, Exporter::extensionContent($node, true));
+
+            return;
+        }
+        $props = $node->f['props'] ?? null;
+        $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        $this->writeText($run, $label . $this->blockTable($table));
     }
 
     private function blockAbbreviationDef(Node $node): string
@@ -1594,11 +2009,18 @@ final class Markdown
             . self::escapeHtml(Exporter::str($f['expansion'] ?? '')) . "\n\n";
     }
 
-    private function div(Node $node): string
+    private function flatDiv(Node $node, BlockRun $run): void
     {
-        $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        $table = ListTableMarkdown::divAsTable($node);
+        if ($table !== null) {
+            $group = $node->f['groupLabel'] ?? null;
+            $label = is_string($group) ? self::strongLine(self::escapeText($group)) : '';
+            $this->writeText($run, $label . $this->blockTable($table));
 
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
+            return;
+        }
+        $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        $this->flatTitled($node, $run);
     }
 
     private function lineBlock(Node $node): string
@@ -1618,18 +2040,15 @@ final class Markdown
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
     }
 
-    private function definitionList(Node $node): string
+    private function flatDefinitionList(Node $node, BlockRun $run): void
     {
-        $out = '';
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
-                $out .= self::strongLine($this->inlines($child->children ?? []));
+                $this->writeText($run, self::strongLine($this->inlines($child->children ?? [])));
             } elseif ($child->type === 'definition_description') {
-                $out .= $this->blocks($child->children ?? []);
+                $this->writeBlocks($run, $child->children ?? []);
             }
         }
-
-        return $out;
     }
 
     private function figureGroup(Node $node, ?Node $caption): string
@@ -1947,8 +2366,11 @@ final class Markdown
         $out = '';
         $above = null;
         $aboveWritten = '';
+        $run = new BlockRun();
         foreach ($children as $child) {
-            $written = $this->block($child);
+            $run->out = '';
+            $this->writeBlock($run, $child);
+            $written = $run->out;
             if ($written === '') {
                 continue;
             }
@@ -2034,18 +2456,56 @@ final class Markdown
         $columns = PlainText::nodes($node->f['columns'] ?? []);
         $width = max(count($columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
         $line = static fn (array $cells): string => '| ' . implode(' | ', array_pad($cells, $width, '')) . ' |';
-        $align = [];
-        for ($at = 0; $at < $width; $at++) {
-            $column = $columns[$at] ?? null;
-            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? '';
-            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
-        }
+        $align = self::alignRow($columns, $width, $header === null ? self::bodyAligns($node) : []);
         $out = $line($header ?? []) . "\n| " . implode(' | ', $align) . " |\n";
         foreach ($rows as $row) {
             $out .= $line($row) . "\n";
         }
 
         return $this->captioned($node, $out . "\n", $caption, "\n\n");
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $columns
+     * @param int $width
+     * @param array<int, mixed> $fallback
+     *
+     * @return array<string>
+     */
+    private static function alignRow(array $columns, int $width, array $fallback): array
+    {
+        $align = [];
+        for ($at = 0; $at < $width; $at++) {
+            $column = $columns[$at] ?? null;
+            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? $fallback[$at] ?? '';
+            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
+        }
+
+        return $align;
+    }
+
+    /**
+     * A table without a header row: each column takes the alignment of its first cell that has one, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, mixed>
+     */
+    private static function bodyAligns(Node $node): array
+    {
+        $aligns = [];
+        foreach ($node->children ?? [] as $section) {
+            foreach ($section->type === 'comment' ? [] : $section->children ?? [] as $row) {
+                if ($row->type === 'comment') {
+                    continue;
+                }
+                foreach ($row->children ?? [] as $at => $cell) {
+                    $aligns[$at] ??= $cell->f['align'] ?? null;
+                }
+            }
+        }
+
+        return $aligns;
     }
 
     /**
@@ -2180,7 +2640,9 @@ final class Markdown
      */
     private function gfmSlug(Node $heading): string
     {
-        $slug = mb_strtolower(Slug::of($this->x->plainInlineText($heading->children ?? []), 'keep-case'), 'UTF-8');
+        $text = $this->x->plainInlineText($heading->children ?? [], self::GFM_HEADING_TEXT);
+        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
+        $slug = mb_strtolower($text, 'UTF-8');
 
         return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', $slug));
     }
@@ -2222,14 +2684,31 @@ final class Markdown
     {
         Exporter::eachNode($this->x->document, function (Node $node): void {
             $key = $node->f['key'] ?? null;
-            if (!is_string($key)) {
-                return;
-            }
-            if ($node->type === 'footnote') {
+            if (is_string($key) && $node->type === 'footnote') {
                 $this->footnotes[$key] = true;
-            } elseif (($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
+            } elseif (is_string($key) && ($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
                 $this->referenced[$key] = true;
+            } elseif (!$this->autolinkCandidates) {
+                $this->autolinkCandidates = self::mayAutolink($node);
             }
         });
+    }
+
+    /**
+     * Whether a node's text could take part in a bare autolink; an inline extension's fallback is no child of the walk.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private static function mayAutolink(Node $node): bool
+    {
+        if ($node->type === 'inline_extension') {
+            return true;
+        }
+        $value = $node->type === 'text' || $node->type === 'literal_inline'
+            ? Exporter::str($node->f['value'] ?? '') : self::inlineLiteral($node);
+
+        return $value !== null && MarkdownAutolinks::isCandidate($value);
     }
 }

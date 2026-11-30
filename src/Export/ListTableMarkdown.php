@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -38,12 +39,50 @@ final class ListTableMarkdown
         if (PlainText::str($node->f['name'] ?? '') !== 'carve.listTable' || ($node->f['version'] ?? null) !== '1') {
             return null;
         }
-        $grid = self::rowsOf($node);
+        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
+
+        return self::gridTable(
+            PlainText::nodes($slots['rows'] ?? [])[0] ?? null,
+            $node->f['attrs'] ?? null,
+            PlainText::nodes($slots['caption'] ?? []),
+        );
+    }
+
+    /**
+     * A div named `list-table` (C2-W-039) that the extension did not claim, read as 0.1.17 read it: a row may hold
+     * several lists, which C2-X-078 leaves a core div.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return \MarkupCarve\Carve\Node|null
+     */
+    public static function divAsTable(Node $node): ?Node
+    {
+        $attrs = $node->f['attrs'] ?? null;
+        $children = $node->children ?? [];
+        if (!$attrs instanceof Attrs || ($attrs->classes[0] ?? null) !== 'list-table' || count($children) !== 1) {
+            return null;
+        }
+        $title = $node->f['title'] ?? null;
+
+        return self::gridTable($children[0], $attrs, is_array($title) ? PlainText::nodes($title) : []);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|null $outer
+     * @param mixed $attrs
+     * @param array<\MarkupCarve\Carve\Node> $title
+     *
+     * @return \MarkupCarve\Carve\Node|null
+     */
+    private static function gridTable(?Node $outer, mixed $attrs, array $title): ?Node
+    {
+        $grid = self::rowsOf($outer, $attrs);
         if ($grid === null) {
             return null;
         }
         [$rows, $width] = $grid;
-        $aligns = explode(',', Exporter::attrValue($node->f['attrs'] ?? null, 'aligns') ?? '');
+        $aligns = explode(',', Exporter::attrValue($attrs, 'aligns') ?? '');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $column = new Node('table_column');
@@ -55,8 +94,6 @@ final class ListTableMarkdown
         }
         $table = new Node('table', [new Node('table_body', $rows)]);
         $table->f['columns'] = $columns;
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $title = PlainText::nodes($slots['caption'] ?? []);
         if ($title !== []) {
             $table->f['caption'] = new Node('caption', [new Node('paragraph', $title)]);
         }
@@ -65,31 +102,62 @@ final class ListTableMarkdown
     }
 
     /**
+     * Every list in a row gives cells; any other block joins the cell before it (0.1.17).
+     *
+     * @param \MarkupCarve\Carve\Node $row
+     *
+     * @return array<array{0: \MarkupCarve\Carve\Node, 1: array<\MarkupCarve\Carve\Node>}>|null
+     */
+    private static function rowEntries(Node $row): ?array
+    {
+        $items = [];
+        $blocks = [];
+        foreach ($row->children ?? [] as $block) {
+            if ($block->type === 'list') {
+                foreach ($block->children ?? [] as $item) {
+                    $items[] = $item;
+                    $blocks[] = $item->children ?? [];
+                }
+            } elseif ($items === []) {
+                return null;
+            } else {
+                $blocks[count($blocks) - 1][] = $block;
+            }
+        }
+        $entries = [];
+        foreach ($items as $at => $item) {
+            $entries[] = [$item, $blocks[$at]];
+        }
+
+        return $entries === [] ? null : $entries;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|null $outer
+     * @param mixed $attrs
+     *
      * @return array{0: array<\MarkupCarve\Carve\Node>, 1: int}|null
      */
-    private static function rowsOf(Node $node): ?array
+    private static function rowsOf(?Node $outer, mixed $attrs): ?array
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $outer = PlainText::nodes($slots['rows'] ?? [])[0] ?? null;
         if ($outer?->type !== 'list' || ($outer->children ?? []) === []) {
             return null;
         }
-        $headRows = self::count($node, 'header-rows');
-        $headCols = self::count($node, 'header-cols');
+        $headRows = self::count($attrs, 'header-rows');
+        $headCols = self::count($attrs, 'header-cols');
         $rows = [];
         $width = 0;
         foreach ($outer->children as $index => $row) {
-            $inner = $row->children ?? [];
-            if (count($inner) !== 1 || $inner[0]->type !== 'list' || ($inner[0]->children ?? []) === []) {
+            $entries = self::rowEntries($row);
+            if ($entries === null) {
                 return null;
             }
-            $items = $inner[0]->children;
-            $width = max($width, count($items));
-            $rowHead = $index < $headRows || Exporter::attrValue($items[0]->f['attrs'] ?? null, 'header-row') !== null;
+            $width = max($width, count($entries));
+            $rowHead = $index < $headRows || Exporter::attrValue($entries[0][0]->f['attrs'] ?? null, 'header-row') !== null;
             $cells = [];
-            foreach ($items as $column => $item) {
+            foreach ($entries as $column => [$item, $blocks]) {
                 $header = $rowHead || $column < $headCols || Exporter::attrValue($item->f['attrs'] ?? null, 'header') !== null;
-                $cells[] = self::cell($item, $header);
+                $cells[] = self::cell($item, $blocks, $header);
             }
             $rows[] = new Node('table_row', $cells);
         }
@@ -97,17 +165,24 @@ final class ListTableMarkdown
         return [$rows, $width];
     }
 
-    private static function count(Node $node, string $key): int
+    private static function count(mixed $attrs, string $key): int
     {
-        $written = Exporter::attrValue($node->f['attrs'] ?? null, $key);
+        $written = Exporter::attrValue($attrs, $key);
 
         return $written !== null && preg_match('/^[0-9]+$/D', $written) === 1
             ? (int)min((float)$written, self::MAX_HEADER_COUNT) : 0;
     }
 
-    private static function cell(Node $item, bool $header): Node
+    /**
+     * @param \MarkupCarve\Carve\Node $item
+     * @param array<\MarkupCarve\Carve\Node> $blocks
+     * @param bool $header
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    private static function cell(Node $item, array $blocks, bool $header): Node
     {
-        $mark = self::span($item);
+        $mark = self::span($item, $blocks);
         if ($mark !== null) {
             $cell = new Node('table_cell', []);
             $cell->f['header'] = false;
@@ -115,20 +190,30 @@ final class ListTableMarkdown
 
             return $cell;
         }
-        $cell = new Node('table_cell', self::flatCell($item->children ?? []));
+        $cell = new Node('table_cell', self::flatCell($blocks));
         $cell->f['header'] = $header;
 
         return $cell;
     }
 
-    private static function span(Node $item): ?string
+    /**
+     * A cell is a span mark only as the bare `^` or `<`; an escaped `\^` spans two source bytes and stays text.
+     *
+     * @param \MarkupCarve\Carve\Node $item
+     * @param array<\MarkupCarve\Carve\Node> $blocks
+     *
+     * @return string|null
+     */
+    private static function span(Node $item, array $blocks): ?string
     {
-        $children = $item->children ?? [];
-        if (isset($item->f['attrs']) || count($children) !== 1 || $children[0]->type !== 'paragraph') {
+        if (isset($item->f['attrs']) || count($blocks) !== 1 || $blocks[0]->type !== 'paragraph') {
             return null;
         }
-        $inlines = $children[0]->children ?? [];
+        $inlines = $blocks[0]->children ?? [];
         if (count($inlines) !== 1 || $inlines[0]->type !== 'text') {
+            return null;
+        }
+        if ($inlines[0]->start >= 0 && $inlines[0]->end - $inlines[0]->start !== 1) {
             return null;
         }
 
@@ -182,7 +267,9 @@ final class ListTableMarkdown
         }
         if ($block->type === 'code_block') {
             $text = new Node('text');
-            $text->f['value'] = (string)preg_replace('/\r\n|\r|\n/', ' ', PlainText::str($block->f['value'] ?? ''));
+            // The closing line ending writes no space before the next block of the cell, as 0.1.17.
+            $value = (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', PlainText::str($block->f['value'] ?? ''));
+            $text->f['value'] = (string)preg_replace('/\r\n|\r|\n/', ' ', $value);
 
             return [$text];
         }

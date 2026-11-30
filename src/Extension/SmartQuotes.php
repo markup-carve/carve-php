@@ -63,7 +63,7 @@ final class SmartQuotes
                 $closeDoubleQuote ?? $quotes[1],
                 $openSingleQuote ?? $quotes[2],
                 $closeSingleQuote ?? $quotes[3],
-            ]),
+            ], apostrophe: $closeSingleQuote),
         ]);
     }
 

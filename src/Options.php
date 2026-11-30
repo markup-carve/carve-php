@@ -70,9 +70,9 @@ final class Options
     public array $semanticKeys = self::SEMANTIC_KEYS;
 
     /**
-     * The quote glyphs of a registered extension, or null for those of C2-H-078.
+     * The quote glyphs of a registered extension and its apostrophe, or null for those of C2-H-078.
      *
-     * @var array{0: string, 1: string, 2: string, 3: string}|null
+     * @var array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
     public ?array $quotes = null;
 
@@ -217,7 +217,7 @@ final class Options
         $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
         $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
         if ($extension->quotes !== null && is_array($renderer)) {
-            $this->quotes = SmartQuotes::bundle($renderer['standard']['locale'] ?? 'en')->definitions()[0]->quotes;
+            $this->quotes = self::quotesOf(SmartQuotes::bundle($renderer['standard']['locale'] ?? 'en')->definitions()[0]);
 
             return;
         }
@@ -248,7 +248,7 @@ final class Options
      * C2-X-075: the quote glyphs derived plain text writes; none while smart typography is off. A profile that degrades
      * smart punctuation keeps them, as 0.1 did.
      *
-     * @return array{0: string, 1: string, 2: string, 3: string}|null
+     * @return array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
     public function textQuotes(): ?array
     {
@@ -648,6 +648,22 @@ final class Options
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
+
+    /**
+     * C2-X-075: the quote glyphs of `$item`; the apostrophe is `’` unless it gives its own (C2-I-105).
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string, 4: string}|null
+     */
+    private static function quotesOf(ExtensionDefinition $item): ?array
+    {
+        if ($item->quotes === null) {
+            return null;
+        }
+        [$openDouble, $closeDouble, $openSingle, $closeSingle] = $item->quotes;
+
+        return [$openDouble, $closeDouble, $openSingle, $closeSingle, $item->apostrophe ?? Tables::SMART_GLYPHS['apostrophe']];
+    }
+
     private static function checkHostFields(ExtensionDefinition $item): void
     {
         if ($item->semanticKeys === null) {
@@ -716,7 +732,7 @@ final class Options
                 $this->semanticKeys = $item->semanticKeys;
             }
             if ($item->quotes !== null) {
-                $this->quotes = $item->quotes;
+                $this->quotes = self::quotesOf($item);
             }
             // C2-X-014: two enabled matchers cannot claim one core node.
             $claim = $item->matcher === null ? null : $item->matcher['form'] . ':' . $item->matcher['name'];

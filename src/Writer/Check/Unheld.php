@@ -193,7 +193,8 @@ final class Unheld
             if ($node->type === 'text' && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
-            foreach ($node->slotLists() as $children) {
+            // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
+            foreach ($node->type === 'ruby' ? [] : $node->slotLists() as $children) {
                 foreach ($children as $child) {
                     $pending[] = [$child, $node];
                 }

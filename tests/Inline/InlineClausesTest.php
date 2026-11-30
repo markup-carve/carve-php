@@ -697,7 +697,7 @@ final class InlineClausesTest extends InlineTestCase
     public function testC2I105ApostropheBeforeDigit(): void
     {
         $this->assertSame(
-            'text@0-2(value="a ") smart_punctuation@2-3(kind="right_single_quote" gl'
+            'text@0-2(value="a ") smart_punctuation@2-3(kind="apostrophe" gl'
             . "yph=\"\u{2019}\" source=\"'\") text@3-6(value=\"90s\")",
             self::inline('a \'90s'),
         );

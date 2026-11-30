@@ -21,6 +21,11 @@ use MarkupCarve\Carve\Writer\ReadbackRound;
 final class Compare
 {
     /**
+     * @var string A leading word that keeps a lost node read alone inline (`readAlone`).
+     */
+    private const LEAD = 'a ';
+
+    /**
      * C2-A-162: positions and the results of resolution are not compared.
      *
      * @var list<string>
@@ -348,6 +353,10 @@ final class Compare
     {
         $value = $node->value ?? '';
         if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || self::isEscaped($c, $node, $at)) {
+            return false;
+        }
+        // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
+        if (isset($c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== '[' && $value[$at] !== ']') {
             return false;
         }
         $c->escapes[] = new Escape($node, $at);
@@ -687,7 +696,7 @@ final class Compare
             } elseif ($node->type === 'text') {
                 self::pairBrackets($node, $bare, $open, $closers);
             } else {
-                $children = $node->children();
+                $children = $node->writtenInlines();
                 for ($at = count($children) - 1; $at >= 0; $at--) {
                     $pending[] = $children[$at];
                 }
@@ -733,13 +742,15 @@ final class Compare
     }
 
     /**
+     * The text nodes below `node`; with `$written`, ruby pair text too, which only brackets reach (C2-A-175).
+     *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    public static function textsBelow(Node $node): array
+    public static function textsBelow(Node $node, bool $written = false): array
     {
         $texts = [];
-        foreach ($node->children() as $child) {
-            array_push($texts, ...($child->type === 'text' ? [$child] : self::textsBelow($child)));
+        foreach ($written ? $node->writtenInlines() : $node->children() as $child) {
+            array_push($texts, ...($child->type === 'text' ? [$child] : self::textsBelow($child, $written)));
         }
 
         return $texts;
@@ -1376,7 +1387,9 @@ final class Compare
         for ($at = $start; $at < $nodesCount; $at++) {
             $node = $nodes[$at];
             if ($node->type !== 'text') {
-                if ($node->hasChildren() && self::escapeMark($c, $node->children(), 0, 0, $mark)) {
+                // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
+                $content = $mark === '[' || $mark === ']' ? $node->writtenInlines() : $node->children();
+                if (self::escapeMark($c, $content, 0, 0, $mark)) {
                     return true;
                 }
 
@@ -2800,11 +2813,206 @@ final class Compare
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $written
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     */
+    private static function compareList(Check $c, array $written, array $as, Node $owner): void
+    {
+        $es = self::withLostContent($c, $written);
+        if ($es === $written) {
+            self::compareWritten($c, $es, $as, $owner);
+
+            return;
+        }
+        $before = count($c->losses);
+        self::compareWritten($c, $es, $as, $owner);
+        // C2-A-175: the lost node is reported already; what its content reads as is no loss of its own.
+        $kept = array_filter(
+            array_slice($c->losses, $before),
+            static fn (array $loss): bool => !isset($c->w->shared->lostContent[spl_object_id($loss[0])]),
+        );
+        array_splice($c->losses, $before, count($c->losses) - $before, $kept);
+    }
+
+    /**
+     * C2-A-175: `$es` with each lost ruby or small caps replaced by its content in written order, nested ones too, or
+     * `$es` itself.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function withLostContent(Check $c, array $es): array
+    {
+        $any = false;
+        foreach ($es as $node) {
+            $any = $any || self::hasNoSpelling($c->w, $node);
+        }
+        if (!$any) {
+            return $es;
+        }
+        $out = [];
+        foreach ($es as $node) {
+            if (self::hasNoSpelling($c->w, $node)) {
+                array_push($out, ...self::withLostContent($c, self::lostContent($c, $node)));
+            } else {
+                $out[] = $node;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-A-175: a lost ruby or small caps, which the writer writes as its content.
+     */
+    public static function hasNoSpelling(WriterState $w, Node $node): bool
+    {
+        return ($node->type === 'ruby' || $node->type === 'small_caps') && $w->isLost($node);
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function lostContent(Check $c, Node $node): array
+    {
+        if ($node->type !== 'ruby') {
+            return $node->children();
+        }
+        $nodes = [];
+        foreach ($node->slot('pairs') ?? [] as $pair) {
+            array_push(
+                $nodes,
+                ...($pair->slot('base') ?? []),
+                ...[self::pairMark($c, $pair, '(')],
+                ...($pair->slot('annotation') ?? []),
+                ...[self::pairMark($c, $pair, ')')],
+            );
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * The stand-in for a parenthesis of the ruby fallback, which takes no escape.
+     */
+    private static function pairMark(Check $c, Node $pair, string $mark): Node
+    {
+        $node = Respell::standIn($c->w, $pair, 'ruby', $mark);
+        $c->w->shared->lostContent[spl_object_id($node)] = true;
+
+        return $node;
+    }
+
+    /**
+     * C2-A-175: `$tree` as an array with each lost ruby or small caps replaced by what its spelling reads as, or null
+     * where it holds none. Such a node never reads back as itself, so a trial is judged on the tree it can give.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function withLostContentRead(WriterState $w, Node $tree): ?array
+    {
+        $changed = false;
+        $read = self::lostContentRead($w, $tree, $changed);
+
+        return $changed ? $read : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function lostContentRead(WriterState $w, Node $node, bool &$changed): array
+    {
+        $array = $node->fieldMap();
+        foreach ($node->slotLists() as $name => $list) {
+            if ($name === 'caption' && count($list) === 1 && $list[0]->path === "{$node->path}/caption") {
+                $array[$name] = self::lostContentRead($w, $list[0], $changed);
+
+                continue;
+            }
+            $items = [];
+            foreach ($list as $child) {
+                if (self::hasNoSpelling($w, $child)) {
+                    $changed = true;
+                    array_push($items, ...self::readAlone($w, $child));
+                } else {
+                    $items[] = self::lostContentRead($w, $child, $changed);
+                }
+            }
+            $array[$name] = self::mergeTexts($items);
+        }
+
+        return $array;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function readAlone(WriterState $w, Node $node): array
+    {
+        // A leading word keeps a spelling that starts like a block opener inline; the space keeps it apart from it.
+        $read = self::parseChunk($w, self::LEAD . $w->spell->inlines($w, [$node], 0) . "\n")->children()[0] ?? null;
+        $inlines = $read?->type === 'paragraph' ? array_map(static fn (Node $n): array => $n->toArray(), $read->children()) : [];
+        $first = $inlines[0] ?? null;
+        $value = is_string($first['value'] ?? null) ? $first['value'] : '';
+        if (($first['type'] ?? null) !== 'text' || !str_starts_with($value, self::LEAD)) {
+            return [$node->toArray()];
+        }
+        if ($value === self::LEAD) {
+            array_shift($inlines);
+        } else {
+            $inlines[0]['value'] = substr($value, strlen(self::LEAD));
+        }
+
+        return $inlines;
+    }
+
+    /**
+     * Adjacent plain text nodes as the parse gives them, one node.
+     *
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function mergeTexts(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $last = $out === [] ? null : $out[count($out) - 1];
+            $before = $last === null ? null : self::plainTextValue($last);
+            $value = self::plainTextValue($item);
+            if ($before !== null && $value !== null) {
+                $out[count($out) - 1] = ['type' => 'text', 'value' => $before . $value];
+            } else {
+                $out[] = $item;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The value of a text node with no field beside it, or null.
+     *
+     * @param array<string, mixed> $item
+     */
+    private static function plainTextValue(array $item): ?string
+    {
+        $value = $item['value'] ?? null;
+
+        return ($item['type'] ?? null) === 'text' && is_string($value) && array_diff(array_keys($item), ['type', 'value', 'pos']) === []
+            ? $value : null;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      */
-    private static function compareList(Check $c, array $es, array $as, Node $owner): void
+    private static function compareWritten(Check $c, array $es, array $as, Node $owner): void
     {
         $at = new Cursor();
         $esCount = count($es);

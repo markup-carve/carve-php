@@ -2034,7 +2034,7 @@ final class TableWriter
         if ($inlines === []) {
             return '';
         }
-        if (count($inlines) !== 1 || !is_array($inlines[0]) || ($inlines[0]['type'] ?? '') !== 'text' || count($inlines[0]) > 2) {
+        if (count($inlines) !== 1 || !is_array($inlines[0]) || ($inlines[0]['type'] ?? '') !== 'text' || isset($inlines[0]['attrs'])) {
             return null;
         }
 

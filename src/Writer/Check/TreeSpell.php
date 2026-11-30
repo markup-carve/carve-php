@@ -152,8 +152,9 @@ final class TreeSpell implements Spell
             $pending = [$root];
             while (($node = array_pop($pending)) !== null) {
                 $ids[] = spl_object_id($node);
-                foreach ($node->children() as $child) {
-                    $pending[] = $child;
+                // Every node list, so the pairs of a ruby count too.
+                foreach ($node->slotLists() as $list) {
+                    array_push($pending, ...$list);
                 }
             }
             $w->shared->inlineMembers[$root] = $ids;
@@ -226,6 +227,11 @@ final class TreeSpell implements Spell
             }
         }
         $c->writerState = $state;
+        foreach ($nodes as $at => $node) {
+            if ($node->path === '' && isset($w->shared->lostContent[spl_object_id($node)])) {
+                $c->markTexts[self::LIST . '/' . $at] = true;
+            }
+        }
         $outer = GroupWrite::startSpelled();
         try {
             $out = (new Inline($state))->content($list, self::LIST, $c, $next);

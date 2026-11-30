@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\CommonMark\Parser\Inline\OpenBracketParser;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
@@ -24,14 +25,26 @@ final class FootnoteRefParser implements InlineParserInterface
     private OpenBracketParser $bracket;
 
     /**
-     * @var \WeakMap<\League\CommonMark\Node\Block\Document, array<string, true>>
+     * The first definition label as written, by folded label.
+     *
+     * @var \WeakMap<\League\CommonMark\Node\Block\Document, array<string, string>>
      */
     private WeakMap $labels;
+
+    /**
+     * A table cell is parsed before it joins the tree, so its root is not the document.
+     */
+    private ?Document $document = null;
 
     public function __construct()
     {
         $this->bracket = new OpenBracketParser();
         $this->labels = new WeakMap();
+    }
+
+    public function onDocumentPreParsed(DocumentPreParsedEvent $event): void
+    {
+        $this->document = $event->getDocument();
     }
 
     public function getMatchDefinition(): InlineParserMatch
@@ -42,18 +55,19 @@ final class FootnoteRefParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         [$label] = $context->getSubMatches();
-        if (!isset($this->definitions($context->getContainer())[$label])) {
+        $definition = $this->definitions($context->getContainer())[GfmNotes::fold($label)] ?? null;
+        if ($definition === null) {
             // A link definition the library read for the label keeps the library's reading.
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
-        $context->getContainer()->appendChild(new FootnoteRef(new Reference($label, '#fn:' . $label, $label)));
+        $context->getContainer()->appendChild(new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition)));
 
         return true;
     }
 
     /**
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private function definitions(Node $node): array
     {
@@ -61,7 +75,10 @@ final class FootnoteRefParser implements InlineParserInterface
             $node = $node->parent();
         }
         if (!$node instanceof Document) {
-            return [];
+            if ($this->document === null) {
+                return [];
+            }
+            $node = $this->document;
         }
         if (!isset($this->labels[$node])) {
             $labels = [];
@@ -69,7 +86,8 @@ final class FootnoteRefParser implements InlineParserInterface
             while (($event = $walker->next()) !== null) {
                 $found = $event->getNode();
                 if ($event->isEntering() && $found instanceof Footnote) {
-                    $labels[$found->getReference()->getLabel()] = true;
+                    $label = $found->getReference()->getLabel();
+                    $labels[GfmNotes::fold($label)] ??= $label;
                 }
             }
             $this->labels[$node] = $labels;

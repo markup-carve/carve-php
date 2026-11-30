@@ -139,6 +139,11 @@ final class Inline
     private int $visibleNext = -1;
 
     /**
+     * Whether text, past braced comments, follows the node being written in its list (C2-I-105).
+     */
+    private bool $textNext = false;
+
+    /**
      * The prefix and the value of the text node last written by `text`, for the run log of C2-W-146.
      */
     private int $textPrefix = 0;
@@ -726,7 +731,7 @@ final class Inline
             // C2-W-125 case six: a reported braced opener in a paired node can take a trial beside it in the same
             // round. Force that trial at the closer mark which starts the following text, without giving it a kind.
             if (isset(self::PAIRED[$type])) {
-                $this->markFollowingPairedEscape($type, $following, $part, $path, $at, $c, $traced);
+                $this->markFollowingPairedEscape($node, $following, $part, $path, $at, $c, $traced);
             }
             $parts[0][] = strlen($out);
             $parts[1][] = $first;
@@ -781,7 +786,7 @@ final class Inline
     }
 
     /**
-     * @param string $type
+     * @param array<mixed> $node
      * @param mixed $following
      * @param string $part
      * @param string $path
@@ -790,7 +795,7 @@ final class Inline
      * @param bool $traced
      */
     private function markFollowingPairedEscape(
-        string $type,
+        array $node,
         mixed $following,
         string $part,
         string $path,
@@ -798,13 +803,52 @@ final class Inline
         Context $c,
         bool $traced,
     ): void {
-        $closer = self::PAIRED[$type];
+        $closer = self::PAIRED[self::str($node, 'type')];
         if (
             !$traced && is_array($following) && ($following['type'] ?? '') === 'text'
             && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
+            && self::holdsBracedOpener($node, $closer)
+            && self::keepsTextBehind(self::str($following, 'value'), $closer, $c)
         ) {
             $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
         }
+    }
+
+    /**
+     * In the bare spelling the node's own opener is left open and takes the first `$mark}` behind it. carve-js keeps the
+     * trial only where the text keeps characters past that closer; with no closer in the text, only where the mark could
+     * open (a character behind it that is no space and no run of the mark), outside brackets and outside spans of
+     * other marks.
+     */
+    private static function keepsTextBehind(string $value, string $mark, Context $c): bool
+    {
+        $at = strpos($value, $mark . '}');
+        if ($at === false) {
+            $second = $value[1] ?? ' ';
+
+            return $second !== $mark && !ctype_space($second) && !$c->inBracket
+                && ($c->marks === '' || str_contains($c->marks, $mark));
+        }
+
+        return $at + 2 < strlen($value);
+    }
+
+    /**
+     * Whether the content of `$node` spells a braced opener of its own mark. An escaped `{` before the closer of the
+     * node, as in `{/a{\{/}`, is none, and carve-js places no trial behind it.
+     *
+     * @param array<mixed> $node
+     * @param string $mark
+     */
+    private static function holdsBracedOpener(array $node, string $mark): bool
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && str_contains(self::openText($child, $mark), '{' . $mark)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -918,6 +962,7 @@ final class Inline
         $firstFollowing = is_array($following) ? self::first($following, $c) : null;
         $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
             ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
+        $this->textNext = self::textFollows($nodes, $at);
         $c->lineTail = null;
         $c->lineAfterSpan = '';
         $c->lineAfterSpanEnds = false;
@@ -1009,7 +1054,7 @@ final class Inline
      */
     private function readBack(array $nodes, array $parts, string $out, string $path): void
     {
-        $glued = self::gluedPart($parts, $out);
+        $glued = self::gluedPart($nodes, $parts, $out);
         if ($glued === null) {
             return;
         }
@@ -1059,20 +1104,46 @@ final class Inline
     /**
      * The first part whose closing backtick the part behind it joins.
      *
+     * @param array<mixed> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts
      * @param string $out
      *
      * @return int|null
      */
-    private static function gluedPart(array $parts, string $out): ?int
+    private static function gluedPart(array $nodes, array $parts, string $out): ?int
     {
         foreach ($parts[0] as $k => $start) {
-            if ($k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`') {
+            if (
+                $k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`'
+                && !self::escapedTick($nodes, $parts[2][$k - 1], $out, $start - 1)
+            ) {
                 return $k - 1;
             }
         }
 
         return null;
+    }
+
+    /**
+     * C2-I-015: a backtick that a part other than a verbatim span ends with behind an odd run of backslashes is
+     * escaped text, no closer a run behind it could join.
+     *
+     * @param array<mixed> $nodes
+     * @param int $last The last node of the part.
+     * @param string $out
+     * @param int $at The backtick in `$out`.
+     */
+    private static function escapedTick(array $nodes, int $last, string $out, int $at): bool
+    {
+        if (isset(self::VERBATIM[self::str((array)($nodes[$last] ?? []), 'type')])) {
+            return false;
+        }
+        $run = 0;
+        while ($at - $run > 0 && $out[$at - $run - 1] === '\\') {
+            $run++;
+        }
+
+        return $run % 2 === 1;
     }
 
     /**
@@ -1483,6 +1554,22 @@ final class Inline
     private static function isBracedComment(mixed $node): bool
     {
         return is_array($node) && ($node['type'] ?? '') === 'comment' && ($node['form'] ?? '') === 'braced';
+    }
+
+    /**
+     * Whether a text node follows the node at `$at` in `$nodes`, past braced comments.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     */
+    private static function textFollows(array $nodes, int $at): bool
+    {
+        $k = $at + 1;
+        while (self::isBracedComment($nodes[$k] ?? null)) {
+            $k++;
+        }
+
+        return is_array($nodes[$k] ?? null) && ($nodes[$k]['type'] ?? '') === 'text';
     }
 
     /**
@@ -2353,7 +2440,8 @@ final class Inline
         } elseif ($next === -1 && !$c->openEnd) {
             $value = rtrim($value, " \t");
         }
-        $prefix = $before !== null || $c->last === 0x5D ? $this->textPrefixAfter($value, $c, $before) : '';
+        $prefix = ($before !== null || $c->last === 0x5D) && !isset($c->markTexts[$c->textPath])
+            ? $this->textPrefixAfter($value, $c, $before) : '';
 
         if ($c->writerState?->repairTrace !== null) {
             self::traceGluedTick($prefix, $value, $before, $c);
@@ -2580,9 +2668,9 @@ final class Inline
         $this->w->lose($path, 'ruby', null);
         $out = '';
         [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
-        // Each base and annotation is written as content of its own, with no neighbor and no bracket around it.
+        // Each base and annotation is written as content of its own, with no neighbor; a bracket around the ruby still
+        // reaches its text (C2-W-125).
         $c->inRuby = true;
-        $c->inBracket = false;
         foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
             $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
             $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
@@ -3068,11 +3156,7 @@ final class Inline
                     }
                     $before = $at > 0 ? Chars::before($value, $at) : self::edgeBefore($k === $first, $edge);
                     $after = $at + 1 < $n ? Chars::at($value, $at + 1) : self::edgeAfter($nodes, $k, $k === $last, $edge, $bareBreaks);
-                    $counts = Chars::isWord($before) && Chars::isWord($after)
-                        ? $words
-                        : !(Chars::isSpace($before) && Chars::isSpace($after))
-                        && (!$nested || (!Chars::isSpace($before) && !Chars::isWord($after)));
-                    if ($counts) {
+                    if (self::markCounts($before, $after, $words, $nested)) {
                         return true;
                     }
                 }
@@ -3089,6 +3173,24 @@ final class Inline
         }
 
         return false;
+    }
+
+    /**
+     * Whether a mark between `$before` and `$after` can pair, for `holdsMark()`.
+     */
+    private static function markCounts(int $before, int $after, bool $words, bool $nested): bool
+    {
+        // C2-I-047, C2-I-050: behind a word character the mark cannot open, and a joining mark after it keeps it from
+        // closing.
+        if (Chars::isWord($before) && Chars::isGlue($after)) {
+            return false;
+        }
+        if (Chars::isWord($before) && Chars::isWord($after)) {
+            return $words;
+        }
+
+        return !(Chars::isSpace($before) && Chars::isSpace($after))
+            && (!$nested || (!Chars::isSpace($before) && !Chars::isWord($after)));
     }
 
     /**
@@ -3305,7 +3407,10 @@ final class Inline
         // C2-I-064: a brace behind a pair opens no attribute block where no `}` stands anywhere in the leaf. A nested
         // bracket reads the answer of its top-level leaf, which is found once per leaf.
         $braces = $bracket ? $c->leafBraces ?? true : $c->leafBraces ??= $c->leafNodes === null || self::mayWriteBrace($c->leafNodes);
-        $c->bracketPairs = self::pairedBrackets($children, $path, $c->labels, $notes && $this->noteDepth === 0, $braces);
+        $capped = false;
+        $c->bracketPairs = self::pairedBrackets($children, $path, $c->labels, $notes && $this->noteDepth === 0, $braces, $capped);
+        $pastCap = $c->pastCap;
+        $c->pastCap = $pastCap || $capped;
         // A bracket is a barrier of the delimiter stack: no closer inside it reaches a node outside.
         $c->marks = '';
         $c->last = 0x5B;
@@ -3337,6 +3442,7 @@ final class Inline
         $c->tickForced = $outer->tickForced;
         $c->inBracket = $bracket;
         $c->bracketPairs = $pairs;
+        $c->pastCap = $pastCap;
         $c->marks = $marks;
 
         return $inner;
@@ -3346,18 +3452,26 @@ final class Inline
      * Pair brackets in text across emphasis and other unbracketed nodes. Nested bracketed constructs own their pairs.
      * C2-W-094: a pair inside one text that forms a construct of its own (its label resolves, a link tail, label or
      * brace block follows, or a caret makes it a footnote) is no balanced text and keeps its backslashes.
-     * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, none is paired.
+     * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, the read-back decides
+     * them, as in carve-js; the conservative write pairs none.
      *
      * @param array<mixed> $nodes
      * @param string $path
      * @param array<string, true> $labels
      * @param bool $notes
      * @param bool $braces Whether a `}` may stand in the written leaf (`mayWriteBrace()`).
+     * @param bool $capped Set where the brackets reach the depth cap.
      *
      * @return array<string, array<int, true>>
      */
-    private static function pairedBrackets(array $nodes, string $path, array $labels, bool $notes, bool $braces = true): array
-    {
+    private static function pairedBrackets(
+        array $nodes,
+        string $path,
+        array $labels,
+        bool $notes,
+        bool $braces = true,
+        bool &$capped = false,
+    ): array {
         // No pair forms without an opening bracket.
         if (!self::holds($nodes, '[')) {
             return [];
@@ -3378,7 +3492,16 @@ final class Inline
             }
         }
 
-        return $deepest + 1 >= Tables::INLINE_DEPTH ? [] : $paired;
+        if ($deepest + 1 < Tables::INLINE_DEPTH) {
+            return $paired;
+        }
+        if (Text::$conservative) {
+            return [];
+        }
+        $capped = true;
+        Text::$undecided = true;
+
+        return $paired;
     }
 
     /**
@@ -3465,10 +3588,37 @@ final class Inline
             if ($type === 'text') {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
                 self::pairText($value, $key, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+            } elseif ($type === 'ruby') {
+                // C2-A-175: pair text stands in the bracket around the ruby, each base before its annotation.
+                foreach (self::rubyTexts($node, $key) as $at => $texts) {
+                    self::pairWalk($texts, $at, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+                }
             } elseif (!in_array($type, self::BARRIERS, true) && is_array($node['children'] ?? null)) {
                 self::pairWalk($node['children'], $key . '/children', $open, $nested, $paired, $labels, $notes, $deepest, $walk);
             }
         }
+    }
+
+    /**
+     * The base and annotation lists of the ruby `$node` at `$key`, by path, in written order.
+     *
+     * @param array<mixed> $node
+     * @param string $key
+     *
+     * @return array<string, array<mixed>>
+     */
+    private static function rubyTexts(array $node, string $key): array
+    {
+        $lists = [];
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+            foreach (['base', 'annotation'] as $slot) {
+                if (is_array($pair) && is_array($pair[$slot] ?? null)) {
+                    $lists["{$key}/pairs/{$k}/{$slot}"] = $pair[$slot];
+                }
+            }
+        }
+
+        return $lists;
     }
 
     /**
@@ -4365,8 +4515,27 @@ final class Inline
     }
 
     /**
+     * The kind the straight quote `$source` reads as behind `$before` (C2-I-104, C2-I-105).
+     */
+    private function quoteKind(string $source, int $before): string
+    {
+        $opens = Chars::isSpace($before) || ($before >= 0 && $before < 0x80
+            ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
+            : $before >= 0x80 && $before < 0x110000
+                && mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, (string)mb_chr($before, 'UTF-8')) !== false);
+        $next = $this->visibleNext;
+
+        return match (true) {
+            $source === '"' => $opens ? 'left_double_quote' : 'right_double_quote',
+            ($next >= 0x30 && $next <= 0x39) || (Chars::isWord($before) && $this->textNext && Chars::isWord($next)) => 'apostrophe',
+            default => $opens ? 'left_single_quote' : 'right_single_quote',
+        };
+    }
+
+    /**
      * C2-I-104, C2-I-105: a straight quote takes its direction from the character before it, and a single quote before
-     * an ASCII digit is the apostrophe. A quote node of the other kind reads back as that kind.
+     * an ASCII digit or between two word characters is the apostrophe. A node beside it is no word character. A quote
+     * node of the other kind reads back as that kind.
      *
      * @param array<mixed> $node
      * @param string $path
@@ -4387,22 +4556,16 @@ final class Inline
         }
         $prev = $this->before;
         $prevType = is_array($prev) ? self::str($prev, 'type') : '';
-        // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a word
-        // character, a quote glyph, a no-break space or a line break.
+        // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a quote
+        // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
             '', 'soft_break', 'hard_break', 'non_breaking_space' => -1,
             'text' => $this->visibleLast,
             'smart_punctuation' => in_array(self::str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
-                ? 0x201C : 0x61,
-            default => 0x61,
+                ? 0x201C : 0x110000,
+            default => 0x110000,
         };
-        $opens = Chars::isSpace($before) || ($before >= 0 && $before < 0x80
-            ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
-            : $before >= 0x80 && mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, (string)mb_chr($before, 'UTF-8')) !== false);
-        $kind = $source === '"'
-            ? ($opens ? 'left_double_quote' : 'right_double_quote')
-            : ($opens && ($this->visibleNext < 0x30 || $this->visibleNext > 0x39) ? 'left_single_quote' : 'right_single_quote');
-        if ($kind !== self::str($node, 'kind')) {
+        if ($this->quoteKind($source, $before) !== self::str($node, 'kind')) {
             $this->w->lose($path, 'smart_punctuation', 'kind');
         }
 

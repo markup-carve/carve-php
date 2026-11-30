@@ -67,7 +67,8 @@ final class HubImporterTest extends TestCase
         foreach (['markdown', 'gfm', 'djot', 'html'] as $format) {
             $this->assertSame("\n", Carve::importDocument('', ['from' => $format])->source);
         }
-        $this->assertSame("\n", Carve::importDocument("[^a]: note\n", ['from' => 'gfm'])->source);
+        // carve#7142: an unused GFM definition stays, as in 0.1.18.
+        $this->assertSame("[^a]: note\n", Carve::importDocument("[^a]: note\n", ['from' => 'gfm'])->source);
         $this->assertSame("\n", Carve::importDocument('<input type="checkbox">', ['from' => 'html'])->source);
         $this->assertSame("\n", Carve::format(''));
     }
@@ -92,15 +93,17 @@ final class HubImporterTest extends TestCase
 
     public function testRestoresARawBlockThatATightListItemReadsInline(): void
     {
-        $this->assertSame("- a\n  `<!--x-->`{=html}\n- b\n", self::source("- a\n  <!--x-->\n- b\n", 'markdown'));
-        $this->assertSame("- a\n  `<div>\n  x`{=html}\n- b\n", self::source("- a\n  <div>\n  x\n- b\n", 'markdown'));
+        // carve#7129: the block stays a block, as 0.1 read it (0.1 import policy, carve#7048 and carve#7065).
+        $this->assertSame("- a\n\n  ```=html\n  <!--x-->\n  ```\n- b\n", self::source("- a\n  <!--x-->\n- b\n", 'markdown'));
+        $this->assertSame("- a\n\n  ```=html\n  <div>\n  x\n  ```\n- b\n", self::source("- a\n  <div>\n  x\n- b\n", 'markdown'));
     }
 
     public function testKeepsTheNoteOfANonAsciiFootnoteLabel(): void
     {
-        $this->assertSame("x[^%C3%A9]\n\n[^%C3%A9]: note\n", self::source("x[^é]\n\n[^é]: note\n", 'gfm'));
+        // carve#7172: the label as written, not the percent-encoded note id.
+        $this->assertSame("x[^é]\n\n[^é]: note\n", self::source("x[^é]\n\n[^é]: note\n", 'gfm'));
         $this->assertSame(
-            "x[^%E6%97%A5%E6%9C%AC]\n\n[^%E6%97%A5%E6%9C%AC]: note word\n",
+            "x[^日本]\n\n[^日本]: note word\n",
             self::source("x[^日本]\n\n[^日本]: note word\n", 'gfm'),
         );
     }
@@ -140,12 +143,13 @@ final class HubImporterTest extends TestCase
         }
     }
 
-    public function testReadsMathAsMicromarkDoes(): void
+    public function testReadsMathWithTheZeroOneRules(): void
     {
-        $this->assertSame("\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown', true));
+        // carve#7155: inline `$$...$$` is display math and no `$$` fence ends the paragraph, as 0.1 read it.
+        $this->assertSame("\$\$`a b` and \$`c`\n", self::source("\$\$ a b \$\$ and \$c\$\n", 'markdown', true));
         $this->assertSame("\$5\n", self::source("\\\$5\n", 'markdown'));
         $this->assertSame("a \$ b\n", self::source("a \$ b\n", 'markdown'));
-        $this->assertSame("\$\$`x\ny`\n\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown', true));
+        $this->assertSame("\$\$`x\ny`\$\nafter\n", self::source("\$\$\nx\ny\n\$\$\$\nafter\n", 'markdown', true));
     }
 
     public function testReadsNestedContainerDirectivesAndTheirAttributes(): void
@@ -391,8 +395,9 @@ final class HubImporterTest extends TestCase
     public function testKeepsTheLinkTailAndReportsWhatCarveCannotSpell(): void
     {
         $djot = Carve::importDocument("[closed](hello *a\nb*)\n", ['from' => 'djot']);
-        $this->assertSame("[closed](hello *ab*)\n", $djot->source);
-        $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
+        // carve#7126: the Djot destination is percent-encoded as carve-js does.
+        $this->assertSame("[closed](hello%20*ab*)\n", $djot->source);
+        $this->assertSame([], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
 
         $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ['from' => 'markdown']);
         $this->assertSame("[foo](/url \" title line1 line2 \")\n", $markdown->source);

@@ -44,6 +44,22 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'empty braced superscript in the text' => ['\\{^^},}^},', '{^^},}^},'],
             'empty braced subscript in quoted text' => ['> ,{,,},,}a,,^},,}', '> ,{,,},,}a,,^},,}'],
             'empty braced strong in the text of an emphasis' => ['x {/{**}*}}', 'x {/{**}*}}'],
+            // carve-php#6305: no trial behind an escaped brace before the node's own closer, as carve-js writes it.
+            'slash closer text behind an emphasis ending in braces' => ['{/a{\\{/}/}', '{/a{\\{/}/}'],
+            'star closer text behind a strong ending in braces' => ['{*a{\\{*}*} b', '{*a{\\{*}*} b'],
+            'closer text with nothing past it behind a braced strong' => ['{*\\{*b*}**}', '{*\\{*b*}**}'],
+            'mark and letter behind a braced strong' => ['{*\\{*b*}*a}', '{*\\{*b*}\\*a}'],
+            'double brace behind an emphasis in a strong' => ['{*/a/\\{\\{*}', '*/a/{\\{*'],
+            // carve-php#6320: the trial behind the node is kept only where the mark could open, as carve-js keeps it.
+            'lone star behind a braced strong in a strong' => ['{*{*\\{*b*}**}*}', '{*{*\\{*b*}**}*}'],
+            'lone star behind a braced strong' => ['{*\\{*b*}*', '{*\\{*b*}*'],
+            'star and space behind a braced strong' => ['x {*\\{*b*}* y', 'x {*\\{*b*}* y'],
+            'lone slash behind a braced emphasis' => ['{/\\{/b/}/', '{/\\{/b/}/'],
+            'star and letter behind a braced strong in link text' => ['[{*\\{*b*}*a}](u)', '[{*\\{*b*}*a}](u)'],
+            'star and letter behind a braced strong in an underline' => ['{_{*\\{*b*}*a}_}', '{_{*\\{*b*}*a}_}'],
+            'slash and letter behind a braced emphasis in an emphasis' => ['{/{/\\{/b/}/a}/}', '{/{/\\{/b/}\\/a}/}'],
+            'strong ending in a brace and its mark beside stars' => ['{**{*b\\{**}**}', '{*\\*{*b{\\**}**}'],
+            'braced emphasis opener beside escaped stars' => ['{*{/\\*{/ /\\*/}*}', '{*\\{\\/\\*{/ \\/\\*/}*}'],
         ];
     }
 

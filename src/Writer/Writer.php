@@ -102,6 +102,19 @@ final class Writer
     private static ?string $parsedSource = null;
 
     /**
+     * The tree of a write with a loss and the print its escaped local write reads back as, which stands in for the
+     * tree's own print in the checks of that write.
+     *
+     * @var array{array<string, mixed>, string}|null
+     */
+    private static ?array $lossTarget = null;
+
+    /**
+     * Whether the first local write of the outer check left an escape to the read-back.
+     */
+    private static ?bool $firstUndecided = null;
+
+    /**
      * The fingerprint each read-back of the outer write gave, by source: the steps after the rounds read some of their
      * forms again. Each entry also holds whether the read came through `ReadbackRound` and whether it has a table cell,
      * the one node the two decodings spell apart. Null outside `writeWithDiagnostics()`.
@@ -208,9 +221,71 @@ final class Writer
     private static ?array $captured = null;
 
     /**
+     * Whether the next `writeInternal()` keeps its group ranges where it reports a loss, and the source and ranges it
+     * kept, for `unspelledRepair()`.
+     */
+    private static bool $keepLossyRanges = false;
+
+    /**
+     * @var array{string, array<int, array{int, int, int, int, bool}>|null}|null
+     */
+    private static ?array $lossyRanges = null;
+
+    /**
      * Whether the current check writes the groups of `checkedGroups()` alone.
      */
     private static bool $inGroups = false;
+
+    /**
+     * `BRACKETED_INLINES` by type.
+     *
+     * @var array<string, true>
+     */
+    private const BRACKETED_TYPES = [
+        'link' => true,
+        'image' => true,
+        'span' => true,
+        'inline_footnote' => true,
+        'inline_extension' => true,
+    ];
+
+    /**
+     * Inert text: words of letters, digits, periods and commas between single spaces, with no space where it opens a
+     * line.
+     *
+     * @var string
+     */
+    private const INERT_TEXT = '~^(?=.) ?(?:[A-Za-z0-9.,]++(?: [A-Za-z0-9.,]++)*+ ?)?$~D';
+
+    /**
+     * @var string
+     */
+    private const INERT_OPENING = '~^[A-Za-z0-9.,]++(?: [A-Za-z0-9.,]++)*+ ?$~D';
+
+    /**
+     * @var string
+     */
+    private const INERT_TEXT_UNICODE = '~^(?=.) ?(?:[\p{L}\p{N}.,]++(?: [\p{L}\p{N}.,]++)*+ ?)?$~Du';
+
+    /**
+     * @var string
+     */
+    private const INERT_OPENING_UNICODE = '~^[\p{L}\p{N}.,]++(?: [\p{L}\p{N}.,]++)*+ ?$~Du';
+
+    /**
+     * @var int
+     */
+    private const SHAPE_TYPE = 1;
+
+    /**
+     * @var int
+     */
+    private const SHAPE_TEXT = 2;
+
+    /**
+     * @var int
+     */
+    private const SHAPE_BRACKET = 4;
 
     /**
      * The node types whose blocks a group check may leave out: none feeds the resolve stage (C2-A-133) or the parse
@@ -321,7 +396,7 @@ final class Writer
                 $written = ReadbackRound::memoized(static fn (): WriteResult => Blocks::withLeadMemo(
                     static fn (): WriteResult => WriteMemo::scoped(
                         static fn (): WriteResult => TreeGroupWriter::scoped(
-                            static fn (): WriteResult => self::writeChecked($tree, $writeLayout, $options),
+                            static fn (): WriteResult => self::writeLossChecked($tree, $writeLayout, $options),
                         ),
                     ),
                 ));
@@ -1570,7 +1645,8 @@ final class Writer
         $bareFails = self::bareFails($tree, $localEscapes, $undecided, $localOwn);
         // C2-W-088: the backslashes a row's pairing across a pipe gives were placed as the first round places them;
         // where that form reads back, the procedure ends there.
-        $early = self::earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided);
+        $marked = self::localMarks($result, [$localEscapes, $localDecided, $pairEscapes, $localOwn]);
+        $early = self::earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided, $risk, $groups, $marked);
         if ($early !== null) {
             return $early;
         }
@@ -1765,6 +1841,9 @@ final class Writer
      * @param array<string, mixed> $options
      * @param bool $undecided
      * @param string|null $parsed
+     * @param bool $risk
+     * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
+     * @param array<string, mixed> $marked The paths of the local write's escapes and decisions.
      */
     private static function earlyReadBack(
         WriteResult $result,
@@ -1773,7 +1852,14 @@ final class Writer
         array $options,
         ?string $parsed,
         bool $undecided,
+        bool $risk,
+        ?array $groups,
+        array $marked,
     ): ?WriteResult {
+        // C2-A-175: as in carve-js, a tree that loses only nodes with no spelling is repaired around them.
+        if (self::onlyUnspelledLosses($tree, $result)) {
+            return self::unspelledRepair($tree, $layout, $options, $result, $marked);
+        }
         if (self::$cellKinds && $result->diagnostics === []) {
             $read = self::readBackResult($result, $tree, $layout, $options, $parsed);
             if ($read !== null) {
@@ -1786,7 +1872,22 @@ final class Writer
             return self::readBackResult($result, $tree, $layout, $options, $parsed);
         }
 
-        return null;
+        // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
+        // checks after this one are not needed.
+        return $risk || $undecided ? self::settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
+    }
+
+    /**
+     * The paths the local write escaped or decided, where it reports a loss.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param list<array<string, mixed>> $marks
+     *
+     * @return array<string, mixed>
+     */
+    private static function localMarks(WriteResult $result, array $marks): array
+    {
+        return $result->diagnostics === [] ? [] : array_merge(...$marks);
     }
 
     /**
@@ -2094,7 +2195,7 @@ final class Writer
             $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         }
         // Cell backticks take the backslashes of their whole kind in the rounds, not the reported opener alone.
-        if ($unsettledByKind && !$cellTicks) {
+        if ($unsettledByKind && !$cellTicks && !self::procedureRisk($tree, $bare)) {
             $byKind = self::bareSource($tree, $layout, $options, $expanded);
             if (Text::treePairOpeners($tree, $expanded) === [] && self::readsBack($byKind, $wanted, $options)) {
                 return new WriteResult($byKind, []);
@@ -2126,9 +2227,13 @@ final class Writer
         bool $undecided,
         bool $unsettledByKind,
     ): ?WriteResult {
-        $settled = $unsettledByKind
-            ? self::settledAlone($tree, $layout, $options, $result, $groups, $parsed)
-            : self::settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
+        // `writeChecked()` tried the groups alone before the kind check where the tree has round risk or the plan is
+        // undecided.
+        $settled = match (true) {
+            !$unsettledByKind => self::settled($tree, $layout, $options, $result, $groups, $parsed, $risk),
+            $risk || $undecided => null,
+            default => self::settledAlone($tree, $layout, $options, $result, $groups, $parsed),
+        };
         if ($settled !== null) {
             return $settled;
         }
@@ -2779,14 +2884,32 @@ final class Writer
      * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses Takes the losses of each group.
+     * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, mixed>}|null $local The local write of a tree
+     *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
+     * @param array{string, array<int, array{int, int, int, int, bool}>, array<int, true>}|null $form A source with its
+     *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      *
      * @return array{string, bool}
      */
-    private static function passesRepair(array $tree, ?array $layout, array $options): array
-    {
+    private static function passesRepair(
+        array $tree,
+        ?array $layout,
+        array $options,
+        array &$losses = [],
+        ?array $local = null,
+        ?array $form = null,
+    ): array {
         $ranges = null;
-        $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
+        if ($form !== null) {
+            [$bare, $ranges, $settled] = $form;
+        } else {
+            $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
+        }
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $settled ??= $local !== null && $ranges !== null
+            ? self::unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
+            : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         $document = Node::mirror(['type' => 'document', 'children' => $children], '', true);
         $nodes = $document->children();
@@ -2807,6 +2930,13 @@ final class Writer
         $charged = 0;
         $rewritten = 0;
         foreach ($ranges as [$first, $last, $start, $end]) {
+            if (isset($settled[$first])) {
+                $joined .= substr($bare, $at, $end - $at);
+                $at = $end;
+                $written = $written || $end > $start;
+
+                continue;
+            }
             $w = self::passesGroupState(
                 $layout,
                 $layoutIndex,
@@ -2829,12 +2959,696 @@ final class Writer
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
+            array_push($losses, ...$w->lossLog);
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
         return [$joined . substr($bare, $at), $lost];
+    }
+
+    /**
+     * C2-A-175: whether every loss of the local write is a ruby or small caps, which have no spelling of their own.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     */
+    private static function onlyUnspelledLosses(array $tree, WriteResult $result): bool
+    {
+        if ($result->diagnostics === [] || getenv('CARVE_LEGACY_REPAIR') !== false) {
+            return false;
+        }
+        foreach ($result->diagnostics as $diagnostic) {
+            if ($diagnostic->code !== 'structure-unspellable') {
+                return false;
+            }
+            $node = $tree;
+            foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
+                $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
+            }
+            if (!is_array($node) || !in_array($node['type'] ?? null, ['ruby', 'small_caps'], true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The groups the passes would leave as their bare form, by the index of their first block: each block is `plain()`,
+     * lost no node, took no escape or decision in the local write, takes no pair escape (C2-W-146) and reads back bare,
+     * both in the whole bare form and alone, as a pass reads its group.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     * @param array<string, mixed> $marked
+     * @param string $bare
+     * @param array<int, array{int, int, int, int, bool}> $ranges
+     *
+     * @return array<int, true>
+     */
+    private static function unspelledSettled(
+        array $tree,
+        ?array $layout,
+        array $options,
+        WriteResult $local,
+        array $marked,
+        string $bare,
+        array $ranges,
+    ): array {
+        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        if ($layout !== null || isset($options['extensions']) || self::$inGroups || !array_is_list($children)) {
+            return [];
+        }
+        $skip = self::lostBlocks($local);
+        // Where every block lost a node, no group skips the passes.
+        if ($skip === null || count($skip) === count($children) || !self::markedBlocks($skip, array_keys($marked))) {
+            return [];
+        }
+        $candidates = self::bareCandidates($children, $ranges, $skip);
+        if ($candidates === []) {
+            return [];
+        }
+        $read = self::readTree($bare, $options);
+        if (count(is_array($read['children'] ?? null) ? $read['children'] : []) !== count($children)) {
+            return [];
+        }
+        $treeParts = RepairPlanner::readPrints($tree)[1];
+        $readParts = RepairPlanner::readPrints($read)[1];
+        $settled = [];
+        foreach ($candidates as [$first, $last, $start, $end]) {
+            $form = substr($bare, $start, $end - $start);
+            if (self::readsBareGroup($children, $first, $last, $treeParts, $readParts, $form, $options)) {
+                $settled[$first] = true;
+            }
+        }
+
+        return $settled;
+    }
+
+    /**
+     * Adds the top-level block of each path to `$skip`; false where a path is not inside one.
+     *
+     * @param array<int, true> $skip
+     * @param array<array-key> $paths
+     */
+    private static function markedBlocks(array &$skip, array $paths): bool
+    {
+        foreach ($paths as $path) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', (string)$path, $m) !== 1) {
+                return false;
+            }
+            $skip[(int)$m[1]] = true;
+        }
+
+        return true;
+    }
+
+    /**
+     * The group ranges whose blocks are all `plain()`, outside `$skip` and take no pair escape (C2-W-146).
+     *
+     * @param list<mixed> $children
+     * @param array<int, array{int, int, int, int, bool}> $ranges
+     * @param array<int, true> $skip
+     *
+     * @return list<array{int, int, int, int, bool}>
+     */
+    private static function bareCandidates(array $children, array $ranges, array $skip): array
+    {
+        $candidates = [];
+        foreach ($ranges as $range) {
+            for ($i = $range[0]; $i <= $range[1]; $i++) {
+                if (isset($skip[$i]) || !is_array($children[$i] ?? null) || !self::plain($children[$i])) {
+                    continue 2;
+                }
+            }
+            $blocks = array_slice($children, $range[0], $range[1] - $range[0] + 1);
+            if (Text::treePairOpeners(['type' => 'document', 'children' => $blocks], []) === []) {
+                $candidates[] = $range;
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Whether the blocks `$first` to `$last` read back from the whole bare form, and from their own bare form `$form`
+     * read alone.
+     *
+     * @param list<mixed> $children
+     * @param int $first
+     * @param int $last
+     * @param array<string, string> $treeParts
+     * @param array<string, string> $readParts
+     * @param string $form
+     * @param array<string, mixed> $options
+     */
+    private static function readsBareGroup(
+        array $children,
+        int $first,
+        int $last,
+        array $treeParts,
+        array $readParts,
+        string $form,
+        array $options,
+    ): bool {
+        for ($i = $first; $i <= $last; $i++) {
+            if (($treeParts['/children/' . $i] ?? null) !== ($readParts['/children/' . $i] ?? '')) {
+                return false;
+            }
+        }
+        $alone = self::readTree($form . "\n", $options);
+
+        $blocks = array_slice($children, $first, $last - $first + 1);
+
+        return RepairPlanner::readPrints(['type' => 'document', 'children' => $blocks])[0]
+            === RepairPlanner::readPrints(['type' => 'document', 'children' => $alone['children'] ?? []])[0];
+    }
+
+    /**
+     * The top-level blocks that hold a loss of the write, null where a loss is not inside one.
+     *
+     * @return array<int, true>|null
+     */
+    private static function lostBlocks(WriteResult $result): ?array
+    {
+        $lost = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', (string)$diagnostic->path, $m) !== 1) {
+                return null;
+            }
+            $lost[(int)$m[1]] = true;
+        }
+
+        return $lost;
+    }
+
+    /**
+     * carve-js `writeDocument` for a tree whose only losses have no spelling: each group goes through `Check\Passes`,
+     * which loses those nodes as it writes them, and reports what the passes lost.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result The local write.
+     * @param array<string, mixed> $marked The paths of its escapes and decisions.
+     */
+    private static function unspelledRepair(
+        array $tree,
+        ?array $layout,
+        array $options,
+        WriteResult $result,
+        array $marked,
+    ): WriteResult {
+        [$source, $ranges] = self::$lossyRanges ?? ['', null];
+        $kept = $source === $result->source && is_array($ranges) && $ranges !== []
+            ? self::unspelledKept($tree, $layout, $options, $result, $marked, $ranges) : null;
+        if ($kept !== null) {
+            if (count($kept) === count($ranges)) {
+                return $result;
+            }
+            $losses = [];
+            [$source] = self::passesRepair($tree, $layout, $options, $losses, null, [$source, $ranges, $kept]);
+
+            return new WriteResult(
+                $source,
+                [...self::keptLosses($result, $ranges, $kept), ...self::lossDiagnostics($losses)],
+            );
+        }
+        $losses = [];
+        [$source] = self::passesRepair($tree, $layout, $options, $losses, [$result, $marked]);
+
+        return new WriteResult($source, self::lossDiagnostics($losses));
+    }
+
+    /**
+     * The diagnostics of the losses `Check\Passes` logged.
+     *
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private static function lossDiagnostics(array $losses): array
+    {
+        $diagnostics = [];
+        foreach ($losses as [$node, $field]) {
+            $type = $node->type;
+            $diagnostics[] = $field === null
+                ? new Diagnostic(
+                    'structure-unspellable',
+                    'warning',
+                    'render-loss',
+                    "Carve source cannot spell a $type node here",
+                    $node->path,
+                )
+                : new Diagnostic(
+                    'field-unspellable',
+                    'warning',
+                    'render-loss',
+                    "Carve source cannot spell the $field field of a $type node here",
+                    // The field is a step of the path only where the node holds it.
+                    array_key_exists($field, $node->fieldMap()) ? $node->path . '/' . $field : $node->path,
+                );
+        }
+
+        return $diagnostics;
+    }
+
+    /**
+     * C2-A-175: the groups, by first block, that keep their local form beside a lost ruby or small caps, as the passes
+     * would write them. The local write left no decision to the read-back and took no escape or decision in them
+     * (`$marked`), alone the form does not open on a line a document start reads otherwise (C2-W-099), each block is
+     * `plain()` or a heading, and no lost node touches a bracket a repair could read through it (carve-js
+     * `writtenInlines`). Where its text is not inert, the group also places no pair escape (C2-W-146) and reads back
+     * from the local source. Null where a marked path is outside a top-level block.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result The local write.
+     * @param array<string, mixed> $marked
+     * @param array<int, array{int, int, int, int, bool}> $ranges Its group ranges.
+     *
+     * @return array<int, true>|null
+     */
+    private static function unspelledKept(
+        array $tree,
+        ?array $layout,
+        array $options,
+        WriteResult $result,
+        array $marked,
+        array $ranges,
+    ): ?array {
+        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $lost = self::lostBlocks($result);
+        $skip = [];
+        if (
+            $layout !== null || isset($options['extensions']) || self::$inGroups || !array_is_list($children)
+            || $lost === null || !self::markedBlocks($skip, array_keys($marked))
+        ) {
+            return null;
+        }
+        $kept = [];
+        $checked = [];
+        foreach ($ranges as [$first, $last, $start, $end, $undecided]) {
+            $shape = $undecided || self::opensOtherwiseAlone($result->source, $start, $end)
+                ? null : self::groupShape($children, $skip, $first, $last);
+            if ($shape === 0) {
+                $kept[$first] = true;
+            } elseif ($shape === self::SHAPE_TEXT) {
+                $checked[] = [$first, $last];
+            }
+        }
+
+        return $checked === [] ? $kept : $kept + self::readBackKept($children, $lost, $checked, $result->source, $options);
+    }
+
+    /**
+     * The OR of `keptShape()` over the blocks `$first` to `$last`, null where one of them is skipped.
+     *
+     * @param list<mixed> $children
+     * @param array<int, true> $skip
+     * @param int $last
+     * @param int $first
+     */
+    private static function groupShape(array $children, array $skip, int $first, int $last): ?int
+    {
+        $shape = 0;
+        for ($i = $first; $i <= $last; $i++) {
+            $child = $children[$i] ?? null;
+            if (isset($skip[$i]) || !is_array($child)) {
+                return null;
+            }
+            $shape |= self::keptShape($child, false);
+        }
+
+        return $shape;
+    }
+
+    /**
+     * Of the groups `$checked`, those that place no pair escape (C2-W-146) and read back from the local source `$source`,
+     * a lost node read as its written content.
+     *
+     * @param list<mixed> $children
+     * @param array<int, true> $lost
+     * @param list<array{int, int}> $checked
+     * @param string $source
+     * @param array<string, mixed> $options
+     *
+     * @return array<int, true>
+     */
+    private static function readBackKept(array $children, array $lost, array $checked, string $source, array $options): array
+    {
+        $read = self::readTree($source, $options);
+        if (count(is_array($read['children'] ?? null) ? $read['children'] : []) !== count($children)) {
+            return [];
+        }
+        $readParts = RepairPlanner::readPrints($read)[1];
+        $kept = [];
+        foreach ($checked as [$first, $last]) {
+            $blocks = array_slice($children, $first, $last - $first + 1);
+            if (Text::treePairOpeners(['type' => 'document', 'children' => $blocks], []) !== []) {
+                continue;
+            }
+            for ($i = $first; $i <= $last; $i++) {
+                $block = is_array($children[$i]) ? $children[$i] : [];
+                $print = RepairPlanner::readPrints([
+                    'type' => 'document',
+                    'children' => [isset($lost[$i]) ? self::lostContentRead($block) : $block],
+                ])[1]['/children/0'] ?? null;
+                if ($print === null || $print !== ($readParts['/children/' . $i] ?? null)) {
+                    continue 2;
+                }
+            }
+            $kept[$first] = true;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Whether the form from `$start` to `$end`, written alone, opens on a line the writer moves below a blank line at a
+     * document start (C2-W-099).
+     */
+    private static function opensOtherwiseAlone(string $source, int $start, int $end): bool
+    {
+        $byte = $source[$start] ?? '';
+        if ($byte !== '-' && $byte !== '+' && $byte !== "\xEF") {
+            return false;
+        }
+        $form = substr($source, $start, $end - $start);
+        $line = strpos($form, "\n");
+
+        return str_starts_with($form, "\u{FEFF}")
+            || LineShapes::frontmatter($form, 0, $line === false ? strlen($form) : $line) !== null;
+    }
+
+    /**
+     * The shape of a node for `unspelledKept()`: `SHAPE_TYPE` where a node is not of the `PLAIN` types, a heading, a
+     * ruby or small caps, or carries an id, caption or note key; `SHAPE_TEXT` where a text is not inert; and
+     * `SHAPE_BRACKET` where a ruby or small caps stands in a bracketed node, holds a bracket or touches one.
+     *
+     * @param array<mixed> $node
+     * @param bool $bracketed Whether `$node` stands in a bracketed node.
+     */
+    private static function keptShape(array $node, bool $bracketed): int
+    {
+        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        if ($type === 'ruby' || $type === 'small_caps') {
+            $shape = $bracketed || self::holdsBracket($node) ? self::SHAPE_BRACKET : 0;
+            foreach (self::contentParts($node) as $part) {
+                $shape |= self::inlinesShape($part, true);
+            }
+
+            return $shape;
+        }
+        if ($type !== 'heading' && self::notPlainNode($node)) {
+            return self::SHAPE_TYPE;
+        }
+
+        return isset($node['children'])
+            ? self::inlinesShape($node['children'], $bracketed || isset(self::BRACKETED_TYPES[$type])) : 0;
+    }
+
+    /**
+     * Whether a node is not of the `PLAIN` types or carries an id, caption or note key.
+     *
+     * @param array<mixed> $node
+     */
+    private static function notPlainNode(array $node): bool
+    {
+        $type = $node['type'] ?? null;
+        $attrs = $node['attrs'] ?? null;
+
+        return !is_string($type) || !isset(self::PLAIN[$type]) || (is_array($attrs) && isset($attrs['id'])) || isset($node['caption'])
+            || isset($node['longDescription']) || (isset($node['key']) && ($node['namespace'] ?? null) === 'footnote');
+    }
+
+    /**
+     * `keptShape()` of a list of nodes. A text is inert where it is words of letters, digits, periods and commas
+     * between single spaces, with no space at the edge of a line and no line opening on what could be a list marker.
+     */
+    private static function inlinesShape(mixed $nodes, bool $bracketed): int
+    {
+        if (!is_array($nodes)) {
+            return self::SHAPE_TYPE;
+        }
+        $shape = 0;
+        $opens = true;
+        foreach ($nodes as $k => $child) {
+            if (!is_array($child)) {
+                return self::SHAPE_TYPE;
+            }
+            $type = $child['type'] ?? null;
+            if ($type === 'soft_break' || $type === 'hard_break') {
+                $opens = true;
+
+                continue;
+            }
+            $shape |= $type === 'text'
+                ? $shape & self::SHAPE_TEXT ?: self::textShape($child['value'] ?? null, $nodes, $k, $opens)
+                : self::inlineShape($child, $nodes, $k, $bracketed);
+            $opens = false;
+        }
+
+        return $shape;
+    }
+
+    /**
+     * `keptShape()` of the node at `$k` of `$nodes`, which is no text or break.
+     *
+     * @param array<mixed> $child
+     * @param array<mixed> $nodes
+     * @param bool $bracketed
+     * @param string|int $k
+     */
+    private static function inlineShape(array $child, array $nodes, string|int $k, bool $bracketed): int
+    {
+        $type = $child['type'] ?? null;
+        if ($type === 'ruby' || $type === 'small_caps') {
+            $touches = self::touchesBracket($nodes[(int)$k - 1] ?? null, false)
+                || self::touchesBracket($nodes[(int)$k + 1] ?? null, true);
+
+            return ($touches ? self::SHAPE_BRACKET : 0) | self::keptShape($child, $bracketed);
+        }
+        if ($type === 'smart_punctuation') {
+            return self::SHAPE_TEXT;
+        }
+        if (
+            !is_string($type) || !isset(self::PLAIN[$type])
+            || ((isset($child['attrs']) || isset($child['caption']) || isset($child['longDescription']) || isset($child['key']))
+            && self::notPlainNode($child))
+        ) {
+            return self::SHAPE_TYPE;
+        }
+
+        return isset($child['children'])
+            ? self::inlinesShape($child['children'], $bracketed || isset(self::BRACKETED_TYPES[$type])) : 0;
+    }
+
+    /**
+     * `SHAPE_TEXT` where the text `$value` at `$k` of `$nodes` is not inert, else 0.
+     *
+     * @param mixed $value
+     * @param array<mixed> $nodes
+     * @param bool $opens
+     * @param string|int $k
+     */
+    private static function textShape(mixed $value, array $nodes, string|int $k, bool $opens): int
+    {
+        if (
+            !is_string($value) || ($opens && self::markerLike($value))
+            || (preg_match($opens ? self::INERT_OPENING : self::INERT_TEXT, $value) !== 1
+            && preg_match($opens ? self::INERT_OPENING_UNICODE : self::INERT_TEXT_UNICODE, $value) !== 1)
+        ) {
+            return self::SHAPE_TEXT;
+        }
+        if ($value[-1] !== ' ') {
+            return 0;
+        }
+        $next = $nodes[(int)$k + 1] ?? null;
+        $next = is_array($next) ? $next['type'] ?? null : null;
+
+        return $next === null || $next === 'soft_break' || $next === 'hard_break' ? self::SHAPE_TEXT : 0;
+    }
+
+    /**
+     * Whether a line opening on `$value` could open a list item: its first word is digits, one letter or roman numeral
+     * letters before a period or comma.
+     */
+    private static function markerLike(string $value): bool
+    {
+        $word = strcspn($value, ' .,');
+        if ($word === strlen($value) || $value[$word] === ' ') {
+            return false;
+        }
+
+        return $word === 1 || strspn($value, '0123456789', 0, $word) === $word || strspn($value, 'ivxlcdmIVXLCDM', 0, $word) === $word;
+    }
+
+    /**
+     * Whether a sibling of a ruby or small caps is bracketed or has a bracket at the edge it touches.
+     */
+    private static function touchesBracket(mixed $node, bool $after): bool
+    {
+        if (!is_array($node)) {
+            return false;
+        }
+        $type = $node['type'] ?? null;
+        if (is_string($type) && isset(self::BRACKETED_TYPES[$type])) {
+            return true;
+        }
+        $value = $type === 'text' && is_string($node['value'] ?? null) ? $node['value'] : '';
+
+        return $value !== '' && strpbrk($after ? $value[0] : $value[-1], '[](){}') !== false;
+    }
+
+    /**
+     * Whether a string anywhere in `$node`, its ruby pairs included, holds a bracket, parenthesis or brace, or a node in
+     * it is bracketed.
+     *
+     * @param array<mixed> $node
+     */
+    private static function holdsBracket(array $node): bool
+    {
+        $type = $node['type'] ?? null;
+        if (
+            (is_string($node['value'] ?? null) && strpbrk($node['value'], '[](){}') !== false)
+            || (is_string($type) && isset(self::BRACKETED_TYPES[$type]))
+        ) {
+            return true;
+        }
+        foreach (self::contentParts($node) as $part) {
+            foreach ($part as $child) {
+                if (is_array($child) && self::holdsBracket($child)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The inline lists of a node: its children, and the base and annotation of each ruby pair.
+     *
+     * @param array<mixed> $node
+     *
+     * @return list<array<mixed>>
+     */
+    private static function contentParts(array $node): array
+    {
+        $parts = is_array($node['children'] ?? null) ? [$node['children']] : [];
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
+            $parts[] = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
+            $parts[] = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
+        }
+
+        return $parts;
+    }
+
+    /**
+     * A block with each ruby read as its bases with their annotations in parentheses, and each small caps as its
+     * children, adjacent texts joined, as its written form reads back (C2-A-175).
+     *
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private static function lostContentRead(array $node): array
+    {
+        if (!is_array($node['children'] ?? null)) {
+            return $node;
+        }
+        $joined = [];
+        $text = null;
+        foreach (self::lostContentInlines($node['children']) as $inline) {
+            $inline = is_array($inline) ? self::lostContentRead($inline) : $inline;
+            if (is_array($inline) && ($inline['type'] ?? null) === 'text' && is_string($inline['value'] ?? null)) {
+                if ($text !== null) {
+                    $inline['value'] = $text['value'] . $inline['value'];
+                }
+                $text = $inline;
+
+                continue;
+            }
+            if ($text !== null) {
+                $joined[] = $text;
+                $text = null;
+            }
+            $joined[] = $inline;
+        }
+        if ($text !== null) {
+            $joined[] = $text;
+        }
+        $node['children'] = $joined;
+
+        return $node;
+    }
+
+    /**
+     * The inlines with each ruby and small caps replaced by its written content.
+     *
+     * @param array<mixed> $children
+     *
+     * @return list<mixed>
+     */
+    private static function lostContentInlines(array $children): array
+    {
+        $inlines = [];
+        foreach ($children as $child) {
+            $type = is_array($child) ? ($child['type'] ?? null) : null;
+            if ($type === 'small_caps') {
+                array_push($inlines, ...self::contentParts($child)[0] ?? []);
+
+                continue;
+            }
+            if ($type !== 'ruby') {
+                $inlines[] = $child;
+
+                continue;
+            }
+            $parts = self::contentParts($child);
+            $count = count($parts);
+            for ($at = 0; $at + 1 < $count; $at += 2) {
+                array_push($inlines, ...$parts[$at], ...[['type' => 'text', 'value' => '(']], ...$parts[$at + 1]);
+                $inlines[] = ['type' => 'text', 'value' => ')'];
+            }
+        }
+
+        return $inlines;
+    }
+
+    /**
+     * The diagnostics of the local write inside the groups that keep their local form.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param array<int, array{int, int, int, int, bool}> $ranges
+     * @param array<int, true> $kept
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private static function keptLosses(WriteResult $result, array $ranges, array $kept): array
+    {
+        $blocks = [];
+        foreach ($ranges as [$first, $last]) {
+            if (isset($kept[$first])) {
+                for ($i = $first; $i <= $last; $i++) {
+                    $blocks[$i] = true;
+                }
+            }
+        }
+        $diagnostics = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', (string)$diagnostic->path, $m) === 1 && isset($blocks[(int)$m[1]])) {
+                $diagnostics[] = $diagnostic;
+            }
+        }
+
+        return $diagnostics;
     }
 
     /**
@@ -3406,15 +4220,19 @@ final class Writer
         if ($bare === $result->source || self::$bareRepaired || !self::readsBack($bare, $wanted, $options)) {
             return null;
         }
-        if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
-            return new WriteResult($bare, []);
-        }
+        // C2-W-146 places the pair escapes after the rounds of C2-W-088, so a kind the bare form without them reports
+        // is escaped first, as the `{~` of `{~a~}`.
+        $plain = $bare;
         if ($seed !== $localOwn) {
-            $bare = self::bareSource($tree, $layout, $options, $localOwn);
-            if (!self::readsBack($bare, $wanted, $options)) {
+            $plain = self::bareSource($tree, $layout, $options, $localOwn);
+            if (!self::readsBack($plain, $wanted, $options)) {
                 return null;
             }
         }
+        if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
+            return new WriteResult($bare, []);
+        }
+        $bare = $plain;
 
         return self::pairRounds($tree, $layout, $options, $localOwn, $wanted, $bare);
     }
@@ -3438,9 +4256,27 @@ final class Writer
                 || self::readsBackAsTree($tree, $result->source, $options) || !self::readerAccepts($tree, $options);
         }
 
-        return $parsed === $result->source
-            || ($parsed !== null && self::sameBelowLeadingBlankLines($parsed, $result->source))
-            || !self::hasPunctuation($tree);
+        $source = $parsed === $result->source
+            || ($parsed !== null && self::sameBelowLeadingBlankLines($parsed, $result->source));
+        // A source can read back where the procedure still places backslashes (C2-W-088), as a supplied tree's rounds do.
+        if ($source && self::procedureRisk($tree, (string)$parsed)) {
+            return !self::hasPunctuation($tree);
+        }
+
+        return $source || !self::hasPunctuation($tree);
+    }
+
+    /**
+     * Whether a braced opener in span text may pair with a bare mark, so that only the rounds place the backslashes of
+     * C2-W-088 that a form reading back as the tree can still lack. `$written` is a spelling of the tree; without a
+     * brace in it no opener stands in a text.
+     *
+     * @param array<string, mixed> $tree
+     * @param string $written
+     */
+    private static function procedureRisk(array $tree, string $written): bool
+    {
+        return str_contains($written, '{') && self::hasBracedCloserRisk($tree) && self::hasPairMarkRisk($tree);
     }
 
     /**
@@ -4227,6 +5063,66 @@ final class Writer
     }
 
     /**
+     * `writeChecked()`, and where its write keeps a loss and its first local write left escapes to the read-back, the
+     * checks again against what the escaped local write reads back as: a loss leaves no read-back equal to the tree, so
+     * without a target the undecided escapes would all stay bare (C2-W-088, C2-W-090).
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private static function writeLossChecked(array $tree, ?array $layout, array $options): WriteResult
+    {
+        $parsed = self::$parsedSource;
+        $outer = self::$firstUndecided;
+        self::$firstUndecided = null;
+        try {
+            $written = self::writeChecked($tree, $layout, $options);
+            $undecided = self::firstUndecided();
+        } finally {
+            self::$firstUndecided = $outer;
+        }
+        if ($written->diagnostics === [] || !$undecided || self::$lossTarget !== null) {
+            return $written;
+        }
+
+        return self::withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
+    }
+
+    private static function firstUndecided(): bool
+    {
+        return self::$firstUndecided === true;
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $lossy
+     * @param string|null $parsed
+     */
+    private static function withLossTarget(array $tree, ?array $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
+    {
+        $escaped = self::localWrite($tree, $layout, $options, true)[0]->source;
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $target = TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($escaped, $parseOptions)));
+        self::$lossTarget = [$tree, $target];
+        self::$parsedSource = $parsed;
+        $outer = self::$firstUndecided;
+        try {
+            $checked = self::writeChecked($tree, $layout, $options);
+        } finally {
+            self::$lossTarget = null;
+            self::$firstUndecided = $outer;
+        }
+        if ($checked->source === $lossy->source || !self::readsBack($checked->source, $target, $options)) {
+            return null;
+        }
+
+        return new WriteResult($checked->source, $lossy->diagnostics);
+    }
+
+    /**
      * The local write, and its group ranges where the check is the outer one and a group carries risk.
      *
      * @param array<string, mixed> $tree
@@ -4249,14 +5145,23 @@ final class Writer
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = Text::$suppliedTree;
         Text::$suppliedTree = $supplied;
+        $records = [];
+        self::$lossyRanges = null;
         try {
             if (self::$inGroups || !$risk) {
-                return [...self::localWrite($tree, $layout, $options, false), null];
+                self::$keepLossyRanges = !self::$inGroups;
+                $local = self::localWrite($tree, $layout, $options, false);
+            } else {
+                [$local, $records] = self::recording(static fn (): array => self::localWrite($tree, $layout, $options, false), false);
             }
-            [$local, $records] = self::recording(static fn (): array => self::localWrite($tree, $layout, $options, false), false);
         } finally {
             Text::$suppliedTree = $outer;
+            self::$keepLossyRanges = false;
         }
+        if ($records !== []) {
+            self::$lossyRanges = $records[0];
+        }
+        self::$firstUndecided ??= $local[2];
 
         return [...$local, $records[0][1] ?? null];
     }
@@ -4283,7 +5188,7 @@ final class Writer
         ?string $parsed,
         bool $risk,
     ): ?WriteResult {
-        if ($result->diagnostics !== []) {
+        if ($result->diagnostics !== [] && (self::$lossTarget === null || self::$lossTarget[0] !== $tree)) {
             return $result;
         }
         $alone = $risk && $groups !== null ? self::checkedAlone($tree, $layout, $options, $result->source, $groups) : null;
@@ -4325,7 +5230,7 @@ final class Writer
         foreach (array_keys($groups) as $g) {
             $all[$g] = true;
         }
-        $alone = self::checkedAlone($tree, $layout, $options, $result->source, $groups, $all);
+        $alone = self::checkedAlone($tree, $layout, $options, $result->source, $groups, $all, $parsed !== null);
         if ($alone !== null && ($alone === $parsed || self::readsBack($alone, self::trimmedPrint($tree, $layout, $options), $options))) {
             return new WriteResult($alone, []);
         }
@@ -4443,6 +5348,7 @@ final class Writer
      * @param array<int, array{int, int, int, int, bool}> $groups
      * @param array<int, true>|null $risky The groups to write alone, each kept only where its form is its local write
      *   or, for a single block the rounds stop on, its authored source; null for the risky groups of `aloneRisky()`.
+     * @param bool $parsed Whether the tree is the parse of its sidecar source, so each group is the parse of its slice.
      */
     private static function checkedAlone(
         array $tree,
@@ -4451,6 +5357,7 @@ final class Writer
         string $source,
         array $groups,
         ?array $risky = null,
+        bool $parsed = false,
     ): ?string {
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         $kept = $risky !== null;
@@ -4462,6 +5369,7 @@ final class Writer
         $joined = '';
         $at = 0;
         $index = self::rootIndex($layout);
+        $verbatimIndex = self::rootIndex(self::$verbatimLayout);
         foreach ($groups as $g => [$first, $last, $start, $end]) {
             $joined .= substr($source, $at, $start - $at);
             $at = $end;
@@ -4475,12 +5383,15 @@ final class Writer
             $sub['children'] = array_slice($children, $first, $last - $first + 1);
             $subLayout = self::remapRange($layout, $index, $first, $last);
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
+            $authored = self::authoredGroup($subLayout);
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$sub['children'], self::facts($subLayout), $text, self::authoredGroup($subLayout)]));
+                : md5(serialize([$sub['children'], self::facts($subLayout), $text, $authored]));
+            $groupParsed = $parsed && $authored !== null ? $authored . "\n" : null;
+            $verbatim = self::$verbatimLayout === null ? null : self::remapRange(self::$verbatimLayout, $verbatimIndex, $first, $last);
             $form = $key !== null && array_key_exists($key, $forms)
                 ? $forms[$key]
-                : self::aloneForm($sub, $subLayout, $options, $text, $last - $first, $kept);
+                : self::aloneForm($sub, $subLayout, $options, $text, $last - $first, $kept, [$groupParsed, $verbatim]);
             if ($form === null) {
                 return null;
             }
@@ -4566,6 +5477,8 @@ final class Writer
      * @param int $last The index of its last block.
      * @param bool $kept Whether the group must keep its local write, or take its authored source where it is one block
      *   the rounds stop on (`settledAlone()`).
+     * @param array{string|null, array<mixed>|null} $sources The source the group was parsed from, as
+     *   `formatWithDiagnostics()` gives it, and the group's part of the layout with the verbatim reference texts.
      */
     private static function aloneForm(
         array $sub,
@@ -4574,8 +5487,15 @@ final class Writer
         string $text,
         int $last,
         bool $kept = false,
+        array $sources = [null, null],
     ): ?string {
-        [$result, $captures] = self::recording(static fn (): WriteResult => self::writeChecked($sub, $layout, $options), true);
+        $outerVerbatim = self::$verbatimLayout;
+        [self::$parsedSource, self::$verbatimLayout] = $sources;
+        try {
+            [$result, $captures] = self::recording(static fn (): WriteResult => self::writeChecked($sub, $layout, $options), true);
+        } finally {
+            self::$verbatimLayout = $outerVerbatim;
+        }
         $final = null;
         foreach ($captures as [$written, $ranges]) {
             if ($written === $result->source) {
@@ -4715,6 +5635,9 @@ final class Writer
      */
     private static function trimmedPrint(array $tree, ?array $layout, array $options): string
     {
+        if (self::$lossTarget !== null && self::$lossTarget[0] === $tree) {
+            return self::$lossTarget[1];
+        }
         $formats = self::tableFormats($layout, $options);
         foreach (self::$trimmedPrints ?? [] as [$known, $knownFormats, $print]) {
             if ($known === $tree && $knownFormats === $formats) {
@@ -5720,7 +6643,8 @@ final class Writer
         $w->planMode = self::planModeFrom($options, $w->plan);
         $w->planEscapes = self::plannedEscapesFrom($options);
         $w->repairTrace = $trace;
-        $w->recordGroups = self::$captured !== null;
+        $keepRanges = self::takeKeepRanges();
+        $w->recordGroups = self::recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
         $w->labels = self::linkKeys($options);
         $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
@@ -5751,6 +6675,7 @@ final class Writer
             $source = "\n" . $source;
         }
         self::record($w, $joined, $source);
+        self::keepRanges($keepRanges, $w, $joined, $source);
 
         return new WriteResult($source, $w->losses);
     }
@@ -5856,6 +6781,32 @@ final class Writer
         }
         BlankLines::lose($children, '/children', $w);
         $w->loseLineEndCarriageReturns();
+    }
+
+    /**
+     * The flag `firstWrite()` set for this write, cleared so that a write nested in it keeps no ranges.
+     */
+    private static function takeKeepRanges(): bool
+    {
+        $keep = self::$keepLossyRanges;
+        self::$keepLossyRanges = false;
+
+        return $keep;
+    }
+
+    private static function recordsGroups(bool $keepRanges): bool
+    {
+        return $keepRanges || self::$captured !== null;
+    }
+
+    /**
+     * Keeps the source and group ranges of a write that reports a loss, for `unspelledRepair()`.
+     */
+    private static function keepRanges(bool $keep, State $w, string $joined, string $source): void
+    {
+        if ($keep && $w->losses !== []) {
+            self::$lossyRanges = [$source, self::groupRanges($w, $joined, $source)];
+        }
     }
 
     /**

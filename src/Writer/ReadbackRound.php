@@ -63,12 +63,22 @@ final class ReadbackRound
     private const KEPT_BYTES = 262144;
 
     /**
-     * The last read-backs of the outer write, each with its source, oldest first and at most `MEMO_BYTES` of source;
+     * The last read-backs of the outer write, keyed by source, oldest first and at most `MEMO_BYTES` of source;
      * null outside `memoized()`.
      *
-     * @var array<int, array{string, array<string, mixed>}>|null
+     * @var array<array-key, array<string, mixed>>|null
      */
     private static ?array $memo = null;
+
+    /**
+     * The bytes of the memo's sources up to `MEMO_BYTES` long.
+     */
+    private static int $memoBytes = 0;
+
+    /**
+     * The one memo source longer than `MEMO_BYTES`, if any.
+     */
+    private static ?string $memoLong = null;
 
     /**
      * @var array<string, array<string, mixed>>|null
@@ -112,8 +122,8 @@ final class ReadbackRound
     public static function read(string $source, array $options = [], bool $keep = false): array
     {
         $scope = is_array($options['scope'] ?? null) ? $options['scope'] : null;
-        $memo = isset($options['extensions']) || $scope !== null ? null : self::$memo;
-        $known = $memo === null ? null : self::known($source, $memo);
+        $memo = !isset($options['extensions']) && $scope === null && self::$memo !== null;
+        $known = $memo ? self::known($source) : null;
         if ($known !== null) {
             return $known;
         }
@@ -122,45 +132,61 @@ final class ReadbackRound
         $parsed = self::parse($source, $parseOptions, $scope);
         HeapPages::release();
         $tree = TreeEncoder::decodedWithOffsets($parsed, $source);
-        if ($memo !== null && strlen($source) <= self::KEPT_SOURCE_BYTES) {
+        if ($memo && strlen($source) <= self::KEPT_SOURCE_BYTES) {
             self::keepTree($source, $tree);
         }
-        if ($memo !== null && ($keep || strlen($source) <= self::MEMO_BYTES)) {
-            $memo[] = [$source, $tree];
-            $bytes = 0;
-            $long = false;
-            foreach (array_reverse($memo, true) as $at => [$read]) {
-                $length = strlen($read);
-                $bytes += $length > self::MEMO_BYTES ? 0 : $length;
-                if ($bytes > self::MEMO_BYTES || ($length > self::MEMO_BYTES && $long)) {
-                    unset($memo[$at]);
-                }
-                $long = $long || $length > self::MEMO_BYTES;
-            }
-            self::$memo = $memo;
+        if ($memo && ($keep || strlen($source) <= self::MEMO_BYTES)) {
+            self::remember($source, $tree);
         }
 
         return $tree;
     }
 
     /**
+     * Adds a read-back as the newest; the oldest go until the short sources fit `MEMO_BYTES`, and only the newest long
+     * source stays.
+     *
+     * @param string $source
+     * @param array<string, mixed> $tree
+     */
+    private static function remember(string $source, array $tree): void
+    {
+        $length = strlen($source);
+        if ($length > self::MEMO_BYTES) {
+            if (self::$memoLong !== null) {
+                unset(self::$memo[self::$memoLong]);
+            }
+            self::$memoLong = $source;
+        } else {
+            self::$memoBytes += $length;
+        }
+        self::$memo[$source] = $tree;
+        while (self::$memoBytes > self::MEMO_BYTES) {
+            $oldest = (string)array_key_first(self::$memo);
+            unset(self::$memo[$oldest]);
+            if (strlen($oldest) > self::MEMO_BYTES) {
+                self::$memoLong = null;
+            } else {
+                self::$memoBytes -= strlen($oldest);
+            }
+        }
+    }
+
+    /**
      * A read-back of `source` that the memo or the kept trees hold, which moves to the end of the memo.
      *
      * @param string $source
-     * @param array<int, array{string, array<string, mixed>}> $memo
      *
      * @return array<string, mixed>|null
      */
-    private static function known(string $source, array $memo): ?array
+    private static function known(string $source): ?array
     {
-        foreach ($memo as $at => [$read, $tree]) {
-            if ($read === $source) {
-                unset($memo[$at]);
-                $memo[] = [$read, $tree];
-                self::$memo = $memo;
+        $tree = self::$memo[$source] ?? null;
+        if ($tree !== null) {
+            unset(self::$memo[$source]);
+            self::$memo[$source] = $tree;
 
-                return $tree;
-            }
+            return $tree;
         }
 
         return strlen($source) <= self::KEPT_SOURCE_BYTES ? (self::$keptTrees[$source] ?? null) : null;
@@ -254,18 +280,26 @@ final class ReadbackRound
     public static function memoized(Closure $write): mixed
     {
         $outer = self::$memo;
+        $outerMemoBytes = self::$memoBytes;
+        $outerLong = self::$memoLong;
         $outerKept = self::$keptTrees;
         $outerBytes = self::$keptBytes;
         if ($outer === null) {
             Text::forgetBlockReads();
             Inline::forgetCollapsedReads();
         }
-        self::$memo ??= [];
+        if (self::$memo === null) {
+            self::$memo = [];
+            self::$memoBytes = 0;
+            self::$memoLong = null;
+        }
         self::$keptTrees ??= [];
         try {
             return $write();
         } finally {
             self::$memo = $outer;
+            self::$memoBytes = $outerMemoBytes;
+            self::$memoLong = $outerLong;
             self::$keptTrees = $outerKept;
             self::$keptBytes = $outerBytes;
         }
@@ -421,7 +455,7 @@ final class ReadbackRound
 
     /**
      * @param array<mixed> $node
-     * @param array{text: array<int, int>, paths: array<int, string>} $text
+     * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
      * @param array<string, mixed> $expected
@@ -438,7 +472,7 @@ final class ReadbackRound
         if (in_array($type, ['text', 'paragraph', 'cell_paragraph', 'line'], true)) {
             return false;
         }
-        $shift = self::openerShift($node, $type);
+        $shift = self::openerShift($node, $type) + self::orderedShift($type, $text['source'], $start);
         $owner = RepairTrace::owner($text, $start + $shift);
         if ($owner === null && $shift > 0) {
             $owner = RepairTrace::owner($text, $start);
@@ -507,6 +541,25 @@ final class ReadbackRound
         $value = is_array($text) && ($text['type'] ?? '') === 'text' && is_string($text['value'] ?? null) ? $text['value'] : '';
 
         return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
+    }
+
+    /**
+     * C2-W-088, C2-W-090: an ordered marker reports its delimiter, the line kind it is escaped at.
+     *
+     * @param string $type
+     * @param string $source
+     * @param int $start
+     *
+     * @return int
+     */
+    private static function orderedShift(string $type, string $source, int $start): int
+    {
+        if ($type !== 'list_item') {
+            return 0;
+        }
+        $digits = strspn($source, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $start);
+
+        return $digits > 0 && in_array($source[$start + $digits] ?? '', ['.', ')'], true) ? $digits : 0;
     }
 
     /**

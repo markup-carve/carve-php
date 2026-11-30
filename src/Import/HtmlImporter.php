@@ -75,6 +75,7 @@ final class HtmlImporter
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
+     * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
      *   reads the encoded document and its diagnostics (carve#7059).
      *
@@ -95,6 +96,7 @@ final class HtmlImporter
         bool $gfmAbbreviationWords = false,
         bool $markdownEdges = false,
         ?Closure $assess = null,
+        bool $commentEmptyTerms = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -139,6 +141,7 @@ final class HtmlImporter
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
+        $context->commentEmptyTerms = $commentEmptyTerms;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
