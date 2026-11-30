@@ -93,8 +93,9 @@ final class HubImporterTest extends TestCase
 
     public function testRestoresARawBlockThatATightListItemReadsInline(): void
     {
-        $this->assertSame("- a\n  `<!--x-->`{=html}\n- b\n", self::source("- a\n  <!--x-->\n- b\n", 'markdown'));
-        $this->assertSame("- a\n  `<div>\n  x`{=html}\n- b\n", self::source("- a\n  <div>\n  x\n- b\n", 'markdown'));
+        // carve#7129: the block stays a block, as 0.1 read it (0.1 import policy, carve#7048 and carve#7065).
+        $this->assertSame("- a\n\n  ```=html\n  <!--x-->\n  ```\n- b\n", self::source("- a\n  <!--x-->\n- b\n", 'markdown'));
+        $this->assertSame("- a\n\n  ```=html\n  <div>\n  x\n  ```\n- b\n", self::source("- a\n  <div>\n  x\n- b\n", 'markdown'));
     }
 
     public function testKeepsTheNoteOfANonAsciiFootnoteLabel(): void

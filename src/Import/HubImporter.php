@@ -402,12 +402,93 @@ final class HubImporter
                 }
             }
             if (isset($node['children']) && is_array($node['children'])) {
-                $node['children'] = self::restoreRaw($node['children'], $raw);
+                $children = $type === 'list_item' ? self::splitBlockPlaceholders($node['children'], $raw) : $node['children'];
+                $node['children'] = self::restoreRaw($children, $raw);
             }
             $nodes[$i] = $node;
         }
 
         return $nodes;
+    }
+
+    /**
+     * carve#7129: a tight list item renders its paragraph without `<p>`, so an HTML block that interrupts it
+     * (CommonMark 4.6) reaches the tree inside the paragraph. Its placeholder splits the paragraph again, as 0.1 wrote it.
+     *
+     * @param array<mixed> $children
+     * @param array<array{format: string, value: string}> $raw
+     *
+     * @return array<mixed>
+     */
+    private static function splitBlockPlaceholders(array $children, array $raw): array
+    {
+        $result = [];
+        foreach ($children as $child) {
+            $inlines = is_array($child) && ($child['type'] ?? null) === 'paragraph' ? $child['children'] ?? null : null;
+            $splits = is_array($inlines)
+                && array_filter($inlines, static fn ($inline): bool => self::blockPlaceholder($inline, $raw) !== null);
+            if (!$splits) {
+                $result[] = $child;
+
+                continue;
+            }
+            $run = [];
+            foreach ($inlines as $inline) {
+                $placeholder = self::blockPlaceholder($inline, $raw);
+                if ($placeholder === null) {
+                    $run[] = $inline;
+
+                    continue;
+                }
+                $result = self::flushRun($result, $child, $run);
+                $run = [];
+                $result[] = ['type' => 'raw_block', 'format' => 'html', 'value' => $placeholder];
+            }
+            $result = self::flushRun($result, $child, $run);
+        }
+
+        return $result;
+    }
+
+    /**
+     * The block placeholder an inline raw node holds, with its line ending.
+     *
+     * @param mixed $node
+     * @param array<mixed> $raw
+     *
+     * @return string|null
+     */
+    private static function blockPlaceholder(mixed $node, array $raw): ?string
+    {
+        if (!is_array($node) || ($node['type'] ?? null) !== 'raw_inline' || !is_string($node['value'] ?? null)) {
+            return null;
+        }
+        $value = $node['value'] . "\n";
+
+        return preg_match(Sink::RAW_PLACEHOLDER, $value, $m) === 1 && isset($raw[(int)$m[1]]) ? $value : null;
+    }
+
+    /**
+     * @param array<mixed> $result
+     * @param array<mixed> $paragraph
+     * @param array<mixed> $run
+     *
+     * @return array<mixed>
+     */
+    private static function flushRun(array $result, array $paragraph, array $run): array
+    {
+        $isBreak = static fn ($node): bool => is_array($node) && in_array($node['type'] ?? null, ['soft_break', 'hard_break'], true);
+        while ($run !== [] && $isBreak($run[0])) {
+            array_shift($run);
+        }
+        while ($run !== [] && $isBreak(end($run))) {
+            array_pop($run);
+        }
+        if ($run !== []) {
+            $result[] = ['children' => $run] + $paragraph;
+        }
+
+        return $result;
     }
 
     /**
