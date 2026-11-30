@@ -117,4 +117,46 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertStringNotContainsString('~x~', $result->source);
         self::assertSame([], $result->codes());
     }
+
+    public function testMultilineCodeExpansionFollowsReleasedGfmImporter(): void
+    {
+        // Port of 0.1.18 tests/MarkdownImportFixedPointTest.php::testImportUsesWriterSpellings.
+        $cases = [
+            '`foo' . "\n" . 'bar`' => '`foo bar`',
+            '``foo' . "\n" . 'bar``' => '`foo bar`',
+            'before `foo' . "\n" . 'bar` after' => 'before `foo bar` after',
+            '[link](/url) `foo' . "\n" . 'bar`' => '[link](/url) `foo bar`',
+            '`foo' . "\n" . 'bar` ~~strike~~' => '`foo bar` ~strike~',
+            '`&amp;' . "\n" . 'foo`' => '`&amp; foo`',
+            '`&#38;' . "\n" . 'foo`' => '`&#38; foo`',
+        ];
+        foreach ($cases as $input => $expected) {
+            $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
+
+            self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
+            self::assertSame([], $result->codes());
+        }
+    }
+
+    public function testMultilineCodeExpansionInQuoteAndList(): void
+    {
+        $cases = [
+            "> *[A]: `foo\n> bar`\n> A\n" => "> A\n\n*[A]: `foo bar`\n",
+            "- *[A]: `foo\n  bar`\n  A\n" => "- A\n\n*[A]: `foo bar`\n",
+        ];
+        foreach ($cases as $input => $expected) {
+            $result = Carve::importDocument($input, ['from' => 'gfm']);
+
+            self::assertSame($expected, $result->source);
+            self::assertSame([], $result->codes());
+        }
+    }
+
+    public function testMultilineCodeOutsideDefinitionKeepsItsContainer(): void
+    {
+        $input = "```\n*[A]: `foo\nbar`\n```\n";
+        self::assertSame($input, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $indented = "    *[A]: `foo\n    bar`\n";
+        self::assertSame("```\n*[A]: `foo\nbar`\n```\n", Carve::importDocument($indented, ['from' => 'gfm'])->source);
+    }
 }

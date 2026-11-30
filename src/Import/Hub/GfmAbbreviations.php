@@ -10,6 +10,37 @@ namespace MarkupCarve\Carve\Import\Hub;
  */
 final class GfmAbbreviations
 {
+    public static function hoistDefinitions(string $html): string
+    {
+        if (!str_contains($html, '<template data-carve-abbreviations>')) {
+            return $html;
+        }
+        $pattern = '/<\/?(?:blockquote|li)(?:\s[^>]*)?>'
+            . '|<template data-carve-abbreviations>[\s\S]*?<\/template>/i';
+        preg_match_all($pattern, $html, $matches, PREG_OFFSET_CAPTURE);
+        $depth = 0;
+        $at = 0;
+        $body = '';
+        $hoisted = [];
+        foreach ($matches[0] as [$tag, $start]) {
+            if (str_starts_with($tag, '<template')) {
+                if ($depth > 0) {
+                    $body .= substr($html, $at, $start - $at);
+                    $hoisted[] = $tag;
+                    $at = $start + strlen($tag);
+                }
+
+                continue;
+            }
+            $depth += str_starts_with($tag, '</') ? -1 : 1;
+        }
+        if ($hoisted === []) {
+            return $html;
+        }
+
+        return rtrim($body . substr($html, $at), "\r\n") . "\n" . implode("\n", $hoisted) . "\n";
+    }
+
     public static function tags(string $html): string
     {
         if (stripos($html, 'abbr') === false) {

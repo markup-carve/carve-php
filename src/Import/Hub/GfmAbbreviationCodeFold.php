@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+final class GfmAbbreviationCodeFold
+{
+    public static function fold(string $input): string
+    {
+        if (!str_contains($input, '*[') || !str_contains($input, '`') || !str_contains($input, "\n")) {
+            return $input;
+        }
+        $lines = preg_split('/(?<=\n)|(?<=\r)(?!\n)/', $input) ?: [];
+        $fence = '';
+        foreach ($lines as $i => $line) {
+            if ($line === '' || !isset($lines[$i + 1])) {
+                continue;
+            }
+            $body = rtrim($line, "\r\n");
+            if (self::inFence($body, $fence)) {
+                continue;
+            }
+            if (preg_match('/\A((?: {0,3}> ?)*)( {0,3})([-+*] |[0-9]{1,9}[.)] )?(\*\[[^\]\r\n]+\]:[ \t]+.*)\z/s', $body, $match) !== 1) {
+                continue;
+            }
+            $prefix = $match[1] . $match[2] . $match[3];
+            $content = $match[4];
+            $indent = strlen($match[2]) + strlen($match[3]);
+            $lines[$i] = self::foldLine($lines, $i, $prefix, $content, $match[1], $indent);
+        }
+
+        return implode('', $lines);
+    }
+
+    private static function inFence(string $body, string &$fence): bool
+    {
+        $visible = preg_replace('/\A(?: {0,3}> ?)+/', '', $body) ?? $body;
+        if ($fence !== '') {
+            if (preg_match('/\A {0,3}' . preg_quote($fence[0], '/') . '{' . strlen($fence) . ',}[ \t]*\z/', $visible) === 1) {
+                $fence = '';
+            }
+
+            return true;
+        }
+        if (preg_match('/\A {0,3}(`{3,}|~{3,})/', $visible, $match) === 1) {
+            $fence = $match[1];
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $indent
+     * @param string $quote
+     * @param string $content
+     * @param string $prefix
+     * @param int $at
+     */
+    private static function foldLine(array &$lines, int $at, string $prefix, string $content, string $quote, int $indent): string
+    {
+        $line = $prefix . $content;
+        $ending = substr($lines[$at], strlen(rtrim($lines[$at], "\r\n")));
+        while (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) > 0) {
+            $joined = false;
+            foreach ($runs[0] as $index => [$fence, $position]) {
+                if (self::hasCloser($runs[0], $index + 1, strlen($fence))) {
+                    continue;
+                }
+                $continuation = self::continuation($lines, $at, $quote, $indent, strlen($fence));
+                if ($continuation === null) {
+                    continue;
+                }
+                $last = $continuation;
+                $ending = substr($lines[$last], strlen(rtrim($lines[$last], "\r\n")));
+                for ($i = $at + 1; $i <= $last; $i++) {
+                    $piece = self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent);
+                    $line .= ' ' . $piece;
+                    $lines[$i] = '';
+                }
+                $content = substr($line, strlen($prefix));
+                $joined = true;
+
+                break;
+            }
+            if (!$joined) {
+                break;
+            }
+        }
+
+        return $line . $ending;
+    }
+
+    /**
+     * @param array<array{string, int}> $runs
+     * @param int $length
+     * @param int $from
+     */
+    private static function hasCloser(array $runs, int $from, int $length): bool
+    {
+        for ($i = $from, $count = count($runs); $i < $count; $i++) {
+            if (strlen($runs[$i][0]) === $length) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $length
+     * @param int $indent
+     * @param string $quote
+     * @param int $at
+     *
+     * @return int|null
+     */
+    private static function continuation(array $lines, int $at, string $quote, int $indent, int $length): ?int
+    {
+        for ($i = $at + 1, $count = count($lines); $i < $count; $i++) {
+            $content = self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent);
+            if ($content === '' || $content === null) {
+                return null;
+            }
+            if (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) < 1) {
+                continue;
+            }
+            foreach ($runs[0] as [$fence, $position]) {
+                if (strlen($fence) === $length) {
+                    return $i;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function stripPrefix(string $line, string $quote, int $indent): ?string
+    {
+        if ($quote !== '' && !str_starts_with($line, $quote)) {
+            return null;
+        }
+        $line = substr($line, strlen($quote));
+        if ($indent > 0) {
+            $spaces = strspn($line, ' ');
+            $line = substr($line, min($spaces, $indent));
+        }
+
+        return $line;
+    }
+}

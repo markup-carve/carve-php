@@ -44,14 +44,15 @@ final class GfmAbbreviationPortTest extends TestCase
         self::assertSame('paragraph', $result->document['children'][1]['type']);
     }
 
-    public function testNestedDefinitionLikeTextStaysInItsContainer(): void
+    public function testNestedDefinitionsFollowReleasedHoisting(): void
     {
+        // The 0.1.18 MarkdownToCarve importer hoists these definitions after their host.
         self::assertSame(
-            "> *[A]: a\n> x\n",
+            "> x\n\n*[A]: a\n",
             Carve::importDocument("> *[A]: a\n> x\n", ['from' => 'gfm'])->source,
         );
         self::assertSame(
-            "- *[A]: a\n- x\n",
+            "- %%\n- x\n\n*[A]: a\n",
             Carve::importDocument("- *[A]: a\n- x\n", ['from' => 'gfm'])->source,
         );
     }
