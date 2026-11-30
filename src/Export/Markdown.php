@@ -195,6 +195,19 @@ final class Markdown
     private const TEXT_SPECIAL = '_\\`*~[]<&';
 
     /**
+     * The field holding the literal text of the inlines the underscore scan reads directly.
+     *
+     * @var array<string, string>
+     */
+    private const SCANNED_FIELDS = [
+        'text' => 'value',
+        'literal_inline' => 'value',
+        'tag' => 'name',
+        'symbol' => 'name',
+        'citation_group' => 'raw',
+    ];
+
+    /**
      * @var array<string, string>
      */
     private const ALIGN_ROW = ['left' => ':---', 'center' => ':---:', 'right' => '---:'];
@@ -223,7 +236,17 @@ final class Markdown
      */
     private int $inlineLevel = 0;
 
-    private bool $bareLoneUnderscore = false;
+    /**
+     * Literal underscores that could pair across flattened inline nodes: byte positions by node object id.
+     *
+     * @var array<int, array<int, true>>|null
+     */
+    private ?array $underscorePairs = null;
+
+    /**
+     * The outermost inline list being written holds no literal underscore that any list below it could pair.
+     */
+    private bool $underscoreFree = false;
 
     /**
      * The delimiter runs open around the inline being written.
@@ -316,7 +339,7 @@ final class Markdown
      *
      * @param string $text
      * @param bool $label
-     * @param bool $bareLoneUnderscore
+     * @param array<int, true>|null $paired Byte positions of the underscores that could pair; null pairs the text alone.
      * @param array<int, true>|null $autolinks Byte positions of the text that would open a GFM autolink.
      * @param int $base The offset of `$text` in the text the positions count in.
      *
@@ -325,23 +348,23 @@ final class Markdown
     private static function escapeText(
         string $text,
         bool $label = false,
-        bool $bareLoneUnderscore = false,
+        ?array $paired = null,
         ?array $autolinks = null,
         int $base = 0,
     ): string {
         $value = self::clean($text);
+        $paired ??= str_contains($value, '_') ? self::pairedUnderscores($value) : [];
 
         return (string)preg_replace_callback(
             $autolinks === null ? '/[_\\\\`*~\]\[<&]/' : '/[_\\\\`*~\]\[<&:.@]/',
-            static function (array $m) use ($value, $label, $bareLoneUnderscore, $autolinks, $base): string {
+            static function (array $m) use ($value, $label, $paired, $autolinks, $base): string {
                 [$ch, $at] = $m[0];
                 if ($ch === ':' || $ch === '.' || $ch === '@') {
                     // Both GFM readers link an address whatever escape its `@` takes, so an empty comment splits it.
                     return isset($autolinks[$base + $at]) ? ($ch === '@' ? '<!---->@' : '\\' . $ch) : $ch;
                 }
                 if ($ch === '_') {
-                    return $bareLoneUnderscore || self::isWord(self::charBefore($value, $at))
-                    && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
+                    return isset($paired[$base + $at]) ? '\_' : '_';
                 }
                 if ($ch === '[') {
                     return $label ? '\[' : '[';
@@ -377,9 +400,10 @@ final class Markdown
         $value = self::clean(Exporter::str($node->f['value'] ?? ''));
         $label = $this->x->linkDepth > 0;
         $autolinks = $this->autolinksOf($node);
+        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? self::pairedUnderscores($value) : []);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return self::escapeText($value, $label, $this->bareLoneUnderscore, $autolinks);
+            return self::escapeText($value, $label, $paired, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -390,7 +414,7 @@ final class Markdown
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
             $out .= strpbrk($part, self::TEXT_SPECIAL) === false && $autolinks === null
-                ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore, $autolinks, $from);
+                ? $part : self::escapeText($part, $label, $paired, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -421,18 +445,6 @@ final class Markdown
         } finally {
             $this->verse = false;
         }
-    }
-
-    /**
-     * A letter or digit of the Basic Multilingual Plane, as the reference tests one UTF-16 unit.
-     *
-     * @param string $ch
-     *
-     * @return bool
-     */
-    private static function isWord(string $ch): bool
-    {
-        return $ch !== '' && strlen($ch) < 4 && preg_match('/^[\p{L}\p{N}]$/u', $ch) === 1;
     }
 
     /**
@@ -581,10 +593,8 @@ final class Markdown
     {
         return $this->x->nested(function () use ($list): string {
             $inside = $this->inlineLevel > 0;
-            $previous = $this->bareLoneUnderscore;
-            if (!$inside) {
-                $this->bareLoneUnderscore = self::loneUnderscore($list);
-            }
+            $previousPairs = $this->underscorePairs;
+            $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
             $autolinkRoot = $this->enterAutolinkLine($list);
             $out = '';
             $lastBreak = -1;
@@ -616,7 +626,10 @@ final class Markdown
                 }
             } finally {
                 $this->inlineLevel--;
-                $this->bareLoneUnderscore = $previous;
+                $this->underscorePairs = $previousPairs;
+                if ($freeRoot) {
+                    $this->underscoreFree = false;
+                }
                 if ($autolinkRoot) {
                     $this->autolinkLine = false;
                     $this->autolinks = null;
@@ -693,19 +706,240 @@ final class Markdown
     }
 
     /**
-     * Whether the one underscore of an outermost inline list stays bare: no second one can pair with it.
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, true>|null
+     */
+    private function pairsOf(Node $node): ?array
+    {
+        return $this->underscorePairs[spl_object_id($node)] ?? null;
+    }
+
+    /**
+     * Pairs the literal underscores of `$list` across its nodes. Returns true when it marked an outermost list free of
+     * underscores, which spares every list below it the pairing.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
+     * @param bool $inside
      *
      * @return bool
      */
-    private static function loneUnderscore(array $list): bool
+    private function enterUnderscorePairs(array $list, bool $inside): bool
     {
-        if (count($list) === 1 && $list[0]->type === 'text') {
-            return substr_count(Exporter::str($list[0]->f['value'] ?? ''), '_') === 1;
+        if (count($list) < 2 && $inside) {
+            return false;
+        }
+        $opaque = false;
+        $count = self::underscoreScan($list, $opaque);
+        if ($count > 1 && count($list) > 1) {
+            $this->underscorePairs = self::mergedUnderscorePairs($this->underscorePairs, self::inlineUnderscorePairs($list));
+        }
+        if ($count > 0) {
+            return false;
+        }
+        $this->underscoreFree = !$inside && !$opaque;
+
+        return $this->underscoreFree;
+    }
+
+    /**
+     * The underscores of the literals and raw HTML of `$children`, counted up to 2: one alone cannot pair. A ruby or an
+     * inline extension may write inline lists the scan does not reach, so it makes the result `$opaque`.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param bool $opaque
+     * @param int $count
+     *
+     * @return int
+     */
+    private static function underscoreScan(array $children, bool &$opaque, int $count = 0): int
+    {
+        foreach ($children as $node) {
+            if ($node->type === 'ruby' || $node->type === 'inline_extension') {
+                $opaque = true;
+            }
+            $field = self::SCANNED_FIELDS[$node->type] ?? null;
+            if ($field !== null) {
+                $value = $node->f[$field] ?? '';
+                $count += is_string($value) ? substr_count($value, '_') : 0;
+            } elseif ($node->type === 'mention' || $node->type === 'raw_inline') {
+                $count += substr_count(self::scannedText($node), '_');
+            } elseif ($node->children !== null) {
+                $count = self::underscoreScan($node->children, $opaque, $count);
+            }
+            if ($count > 1) {
+                return $count;
+            }
         }
 
-        return self::textUnderscores($list) === 1 && self::sourceUnderscores($list) === 1;
+        return $count;
+    }
+
+    /**
+     * The text the scan counts for a mention, or for raw HTML, which Markdown writes without escapes.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string
+     */
+    private static function scannedText(Node $node): string
+    {
+        if ($node->type === 'mention') {
+            return Exporter::mentionText($node);
+        }
+
+        return ($node->f['format'] ?? null) === 'html' ? Exporter::str($node->f['value'] ?? '') : '';
+    }
+
+    /**
+     * Literal underscores need an escape only where a later underscore can close a GFM emphasis run.
+     *
+     * @param string $value
+     *
+     * @return array<int, true>
+     */
+    private static function pairedUnderscores(string $value): array
+    {
+        $open = [];
+        $close = [];
+        if (substr_count($value, '_') < 2) {
+            return [];
+        }
+        for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
+            $before = $at === 0 ? 0 : self::flankKind(ord($value[$at - 1]) < 0x80 ? $value[$at - 1] : self::charBefore($value, $at));
+            $next = $value[$at + 1] ?? '';
+            $after = $next === '' ? 0 : self::flankKind(ord($next) < 0x80 ? $next : self::charAt($value, $at + 1));
+            // CommonMark 6.2 flanking, as `flanks()` decides it.
+            $left = $after >= 2 && ($after === 3 || $before <= 2);
+            $right = $before >= 2 && ($before === 3 || $after <= 2);
+            if ($left && (!$right || $before === 2)) {
+                $open[] = $at;
+            }
+            if ($right && (!$left || $after === 2)) {
+                $close[] = $at;
+            }
+        }
+        $paired = [];
+        if ($open === [] || $close === []) {
+            return $paired;
+        }
+        $lastClose = $close[count($close) - 1];
+        foreach ($open as $at) {
+            if ($at < $lastClose) {
+                $paired[$at] = true;
+            }
+        }
+        foreach ($close as $at) {
+            if ($at > $open[0]) {
+                $paired[$at] = true;
+            }
+        }
+
+        return $paired;
+    }
+
+    /**
+     * 0 for a line edge, 1 for a space, 2 for punctuation, 3 for anything else. The reference reads one UTF-16 unit, so
+     * half of a surrogate pair counts as anything else.
+     *
+     * @param string $ch
+     *
+     * @return int
+     */
+    private static function flankKind(string $ch): int
+    {
+        $length = strlen($ch);
+        if ($length === 0) {
+            return 0;
+        }
+        if ($length === 1) {
+            return ctype_space($ch) ? 1 : (ctype_punct($ch) ? 2 : 3);
+        }
+        if ($length === 4) {
+            return 3;
+        }
+
+        return self::isSpace($ch) ? 1 : (self::isPunctuation($ch) ? 2 : 3);
+    }
+
+    /**
+     * A view of literal text across flattened nodes, with each underscore mapped back to its node.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return array<int, array<int, true>>|null
+     */
+    private static function inlineUnderscorePairs(array $list): ?array
+    {
+        $marks = [];
+        $view = '';
+        self::underscoreView($list, $marks, $view);
+        if ($marks === []) {
+            return null;
+        }
+        $paired = self::pairedUnderscores($view);
+        if ($paired === []) {
+            return null;
+        }
+        $byNode = [];
+        foreach ($marks as [$id, $local, $global]) {
+            if (isset($paired[$global])) {
+                $byNode[$id][$local] = true;
+            }
+        }
+
+        return $byNode;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param array<array{int, int, int}> $marks
+     * @param string $view
+     *
+     * @return void
+     */
+    private static function underscoreView(array $children, array &$marks, string &$view): void
+    {
+        foreach ($children as $node) {
+            $value = self::inlineLiteral($node);
+            if ($value !== null) {
+                $id = spl_object_id($node);
+                for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
+                    $marks[] = [$id, $at, strlen($view) + $at];
+                }
+                $view .= $value;
+            } elseif ($node->type === 'soft_break' || $node->type === 'hard_break') {
+                $view .= "\n";
+            } elseif ($node->type === 'comment') {
+                continue;
+            } elseif ($node->type === 'raw_inline' && ($node->f['format'] ?? null) === 'html') {
+                // Escaped raw HTML is written unescaped for Markdown, so its underscores pair with literal ones (0.1).
+                $view .= self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+            } elseif ($node->children !== null) {
+                self::underscoreView($node->children, $marks, $view);
+            } else {
+                // A generated inline may end in punctuation; its unknown edge counts as punctuation so marks cannot pair.
+                $view .= '~';
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array<int, true>>|null $parent
+     * @param array<int, array<int, true>>|null $local
+     *
+     * @return array<int, array<int, true>>|null
+     */
+    private static function mergedUnderscorePairs(?array $parent, ?array $local): ?array
+    {
+        if ($local === null || $parent === null) {
+            return $local ?? $parent;
+        }
+        foreach ($local as $id => $positions) {
+            $parent[$id] = ($parent[$id] ?? []) + $positions;
+        }
+
+        return $parent;
     }
 
     /**
@@ -820,84 +1054,6 @@ final class Markdown
         $tag = $node->type === 'emphasis' ? 'em' : ($node->type === 'strong' ? 'strong' : 'del');
 
         return '<' . $tag . '>' . $core . '</' . $tag . '>';
-    }
-
-    /**
-     * Count text underscores first, so inline lists without one need no scan of other fields.
-     *
-     * @param array<\MarkupCarve\Carve\Node> $list
-     */
-    private static function textUnderscores(array $list): int
-    {
-        $count = 0;
-        foreach ($list as $node) {
-            if ($node->type === 'text') {
-                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
-            } elseif ($node->children !== null) {
-                $count += self::textUnderscores($node->children);
-            }
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
-    }
-
-    /**
-     * Count possible underscore output from every inline field before leaving a text underscore bare.
-     *
-     * @param array<\MarkupCarve\Carve\Node> $list
-     */
-    private static function sourceUnderscores(array $list): int
-    {
-        $count = 0;
-        foreach ($list as $node) {
-            if ($node->type === 'text') {
-                $count += substr_count(Exporter::str($node->f['value'] ?? ''), '_');
-                if ($count > 1) {
-                    return $count;
-                }
-
-                continue;
-            }
-            foreach ($node->f as $field) {
-                $count += is_string($field) ? substr_count($field, '_') : self::fieldUnderscores($field);
-                if ($count > 1) {
-                    return $count;
-                }
-            }
-            if ($node->children !== null) {
-                $count += self::sourceUnderscores($node->children);
-            }
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
-    }
-
-    private static function fieldUnderscores(mixed $value): int
-    {
-        if (is_string($value)) {
-            return substr_count($value, '_');
-        }
-        if ($value instanceof Node) {
-            return self::sourceUnderscores([$value]);
-        }
-        if (!is_array($value)) {
-            return 0;
-        }
-        $count = 0;
-        foreach ($value as $part) {
-            $count += self::fieldUnderscores($part);
-            if ($count > 1) {
-                return $count;
-            }
-        }
-
-        return $count;
     }
 
     /**
@@ -1237,7 +1393,9 @@ final class Markdown
 
         $value = Exporter::str($f['value'] ?? '');
 
-        return self::escapeText($value, $this->x->linkDepth > 0, $this->bareLoneUnderscore, $this->autolinksOf($node));
+        $paired = $this->underscorePairs === null ? null : $this->underscorePairs[spl_object_id($node)] ?? null;
+
+        return self::escapeText($value, $this->x->linkDepth > 0, $paired, $this->autolinksOf($node));
     }
 
     private function inlineEmphasis(Node $node): string
@@ -1273,7 +1431,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), autolinks: $this->autolinksOf($node));
+        return self::escapeText(Exporter::str($f['value'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineInlineFootnote(Node $node): string
@@ -1283,9 +1441,9 @@ final class Markdown
 
     private function inlineSymbol(Node $node): string
     {
-        $f = $node->f;
+        $name = Exporter::str($node->f['name'] ?? '');
 
-        return ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':';
+        return self::escapeText(':' . $name . ':', paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineMention(Node $node): string
@@ -1318,7 +1476,7 @@ final class Markdown
         $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
             ? null : $this->x->socialUrl($mention, $name);
         if ($url === null) {
-            return self::escapeText($label, autolinks: $this->autolinksOf($node));
+            return self::escapeText($label, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
         }
 
         return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
@@ -1347,7 +1505,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['raw'] ?? ''), autolinks: $this->autolinksOf($node));
+        return self::escapeText(Exporter::str($f['raw'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineSmartPunctuation(Node $node): string
