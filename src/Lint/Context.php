@@ -94,6 +94,11 @@ final class Context
      */
     public array $footnoteDefinitions = [];
 
+    /**
+     * @var array<int, array<array{0: int, 1: int}>> The byte ranges of the bare URLs on each line, by line number.
+     */
+    public array $bareUrls = [];
+
     public Layout $layout;
 
     /**
