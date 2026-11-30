@@ -75,7 +75,7 @@ final class GfmAbbreviationCodeFold
         $ending = substr($lines[$at], strlen(rtrim($lines[$at], "\r\n")));
         while (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) > 0) {
             $joined = false;
-            foreach (self::unclosedRuns($runs[0]) as $fence) {
+            foreach (self::unclosedRuns($runs[0], $content) as $fence) {
                 $continuation = self::continuation($lines, $at, $quote, $indent, strlen($fence));
                 if ($continuation === null) {
                     continue;
@@ -103,17 +103,24 @@ final class GfmAbbreviationCodeFold
     /**
      * The backtick runs that open a code span with no closer on this line; a closed span's closer opens nothing.
      *
+     * A backslash escapes the first backtick of an opener; inside a span it is literal, so closers ignore it.
+     *
      * @param array<array{string, int}> $runs
+     * @param string $content
      *
      * @return array<string>
      */
-    private static function unclosedRuns(array $runs): array
+    private static function unclosedRuns(array $runs, string $content): array
     {
         $open = [];
         $lengths = array_map(static fn (array $run): int => strlen($run[0]), $runs);
         for ($i = 0, $count = count($runs); $i < $count; $i++) {
+            $length = $lengths[$i] - self::escapedBacktick($content, $runs[$i][1]);
+            if ($length === 0) {
+                continue;
+            }
             $closer = $i + 1;
-            while ($closer < $count && $lengths[$closer] !== $lengths[$i]) {
+            while ($closer < $count && $lengths[$closer] !== $length) {
                 $closer++;
             }
             if ($closer < $count) {
@@ -121,10 +128,20 @@ final class GfmAbbreviationCodeFold
 
                 continue;
             }
-            $open[] = $runs[$i][0];
+            $open[] = str_repeat('`', $length);
         }
 
         return $open;
+    }
+
+    private static function escapedBacktick(string $content, int $at): int
+    {
+        $backslashes = 0;
+        while ($at - $backslashes > 0 && $content[$at - $backslashes - 1] === '\\') {
+            $backslashes++;
+        }
+
+        return $backslashes % 2;
     }
 
     /**

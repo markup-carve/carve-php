@@ -211,4 +211,26 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $indented = "    *[A]: `foo\n    bar`\n";
         self::assertSame("```\n*[A]: `foo\nbar`\n```\n", Carve::importDocument($indented, ['from' => 'gfm'])->source);
     }
+
+    /**
+     * Outputs of carve-js main: a backslash escapes an opener's first backtick, and is literal inside a span.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function escapedBacktickExpansions(): array
+    {
+        return [
+            'escaped opener' => ['*[A]: \\`foo' . "\n" . 'bar`', '*[A]: \\`foo' . "\n\n" . 'bar`'],
+            'escaped opener of a longer run' => ['*[A]: x \\``foo' . "\n" . 'bar`', '*[A]: x \\``foo bar`'],
+            'backslash before a closer' => ['*[A]: `foo' . "\n" . 'bar\\`', '*[A]: `foo bar\\`'],
+        ];
+    }
+
+    #[DataProvider('escapedBacktickExpansions')]
+    public function testEscapedBacktickFollowsGfmCodeSpans(string $input, string $expected): void
+    {
+        $result = Carve::importDocument($input . "\n\nA\n", ['from' => 'gfm']);
+
+        self::assertSame($expected . "\n\nA\n", $result->source);
+    }
 }
