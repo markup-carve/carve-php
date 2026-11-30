@@ -3416,15 +3416,19 @@ final class Writer
         if ($bare === $result->source || self::$bareRepaired || !self::readsBack($bare, $wanted, $options)) {
             return null;
         }
-        if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
-            return new WriteResult($bare, []);
-        }
+        // C2-W-146 places the pair escapes after the rounds of C2-W-088, so a kind the bare form without them reports
+        // is escaped first, as the `{~` of `{~a~}`.
+        $plain = $bare;
         if ($seed !== $localOwn) {
-            $bare = self::bareSource($tree, $layout, $options, $localOwn);
-            if (!self::readsBack($bare, $wanted, $options)) {
+            $plain = self::bareSource($tree, $layout, $options, $localOwn);
+            if (!self::readsBack($plain, $wanted, $options)) {
                 return null;
             }
         }
+        if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
+            return new WriteResult($bare, []);
+        }
+        $bare = $plain;
 
         return self::pairRounds($tree, $layout, $options, $localOwn, $wanted, $bare);
     }
