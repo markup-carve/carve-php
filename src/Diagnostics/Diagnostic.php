@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 /**
- * One entry of the parse or render-loss channel (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the
- * top-level document when `file` is null (C2-N-063).
+ * One entry of the parse, render-loss or import-assessment channel (C2-A-173). The range is in UTF-8 bytes of the file
+ * `file` names, or of the top-level document when `file` is null (C2-N-063).
  */
 final class Diagnostic
 {
@@ -22,6 +22,9 @@ final class Diagnostic
      * @param string|null $foreignType C2-M-081: the HTML node an importer entry is about.
      * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}>|null $includedBy C2-T-020:
      *   include sites from outermost to innermost.
+     * @param int|null $sourceLine The 1-based input line an import assessment is about.
+     * @param string|null $fidelity How an import kept the construct: `preserved`, `normalized`, `degraded` or `dropped`.
+     * @param string|null $confidence `exact` or `inferred`.
      */
     public function __construct(
         public readonly string $code,
@@ -34,6 +37,9 @@ final class Diagnostic
         public readonly ?string $file = null,
         public readonly ?string $foreignType = null,
         public readonly ?array $includedBy = null,
+        public readonly ?int $sourceLine = null,
+        public readonly ?string $fidelity = null,
+        public readonly ?string $confidence = null,
     ) {
     }
 
@@ -57,6 +63,15 @@ final class Diagnostic
         }
         if ($this->includedBy !== null) {
             $out['includedBy'] = $this->includedBy;
+        }
+        if ($this->sourceLine !== null) {
+            $out['sourceLine'] = $this->sourceLine;
+        }
+        if ($this->fidelity !== null) {
+            $out['fidelity'] = $this->fidelity;
+        }
+        if ($this->confidence !== null) {
+            $out['confidence'] = $this->confidence;
         }
 
         return $out;

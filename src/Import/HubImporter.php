@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Import\Hub\AlertQuotes;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
+use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -80,6 +81,7 @@ final class HubImporter
         self::requireLibrary($format);
         $sink = new Sink();
         $fixups = [];
+        $assessments = [];
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
@@ -119,12 +121,26 @@ final class HubImporter
 
                 return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
             },
-            report: static function (array $diagnostics) use (&$fixups, $sink): array {
-                return array_merge($fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
+            report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink): array {
+                return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
             },
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
             markdownEdges: $format !== 'djot',
+            assess: $sink->assessments === [] ? null : static function (
+                string $document,
+                array $diagnostics,
+            ) use (
+                &$fixups,
+                &$assessments,
+                $sink,
+            ): void {
+                $assessments = GfmAssessmentFinish::finish(
+                    $sink->assessments,
+                    array_merge(self::withoutHtmlRanges($diagnostics), $fixups),
+                    $document,
+                );
+            },
         );
     }
 

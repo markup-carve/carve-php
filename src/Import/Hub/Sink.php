@@ -28,6 +28,13 @@ final class Sink
      */
     public array $losses = [];
 
+    /**
+     * The GFM source constructs `GfmAssessments` read (carve#7059).
+     *
+     * @var array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null, label?: string}>
+     */
+    public array $assessments = [];
+
     public static function escape(string $value): string
     {
         return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], $value);

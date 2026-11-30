@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportLosses;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -51,7 +52,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
 
         self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
-        self::assertSame([], $result->codes());
+        self::assertSame([], ImportLosses::codes($result));
         self::assertSame('abbreviation', $result->document['children'][1]['children'][0]['type']);
         self::assertSame($expected, $result->document['children'][1]['children'][0]['expansion']);
     }
@@ -113,7 +114,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
 
         self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
-        self::assertSame([], $result->codes());
+        self::assertSame([], ImportLosses::codes($result));
     }
 
     public function testTagLookingAttributeTextAndPrivateUseCharactersStayLiteral(): void
@@ -137,7 +138,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $decorated = Carve::importDocument("*[A]: a\n\n<abbr title=\"a\" class=\"x\">A</abbr>\n", ['from' => 'gfm']);
         self::assertSame("*[A]: a\n\nA{.x}\n", $decorated->source);
         self::assertSame(['x'], $decorated->document['children'][1]['children'][0]['attrs']['classes']);
-        self::assertSame([], $decorated->codes());
+        self::assertSame([], ImportLosses::codes($decorated));
     }
 
     public function testAdjacentTagAndTextStayOneVisibleWord(): void
@@ -146,7 +147,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             $result = Carve::importDocument("*[A]: a\n\n<abbr title=\"{$title}\">A</abbr>A\n", ['from' => 'gfm']);
 
             self::assertSame("*[A]: a\n\n[A]{abbr={$title}}A\n", $result->source);
-            self::assertSame([], $result->codes());
+            self::assertSame([], ImportLosses::codes($result));
             self::assertSame('text', $result->document['children'][1]['children'][1]['type']);
         }
     }
@@ -157,7 +158,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             $result = Carve::importDocument("*[A]: foo\n\n{$body}\n", ['from' => 'gfm']);
 
             self::assertSame("*[A]: foo\n\n{$body}\n", $result->source);
-            self::assertSame([], $result->codes());
+            self::assertSame([], ImportLosses::codes($result));
         }
     }
 
@@ -174,7 +175,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
 
             self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
-            self::assertSame([], $result->codes());
+            self::assertSame([], ImportLosses::codes($result));
         }
     }
 
@@ -183,7 +184,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $result = Carve::importDocument('*[A]: <script>const s="</code><del>x</del>";</script>' . "\n\nA\n", ['from' => 'gfm']);
 
         self::assertSame('*[A]: `<script>`{=html}const s=\\"`</code>`{=html}~x~\\";`</script>`{=html}' . "\n\nA\n", $result->source);
-        self::assertSame([], $result->codes());
+        self::assertSame([], ImportLosses::codes($result));
     }
 
     public function testMultilineCodeExpansionFollowsReleasedGfmImporter(): void
@@ -202,7 +203,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             $result = Carve::importDocument("*[A]: {$input}\n\nA\n", ['from' => 'gfm']);
 
             self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
-            self::assertSame([], $result->codes());
+            self::assertSame([], ImportLosses::codes($result));
         }
     }
 
@@ -216,7 +217,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             $result = Carve::importDocument($input, ['from' => 'gfm']);
 
             self::assertSame($expected, $result->source);
-            self::assertSame([], $result->codes());
+            self::assertSame([], ImportLosses::codes($result));
         }
     }
 
