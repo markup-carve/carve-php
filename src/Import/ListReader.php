@@ -253,7 +253,8 @@ final class ListReader
         if ($box !== null && $after !== null && $after->isText() && str_starts_with($after->name, ' ')) {
             $after->name = substr($after->name, 1);
         }
-        $mapped = Attrs::of($node, ['data-task-state']);
+        // C2-M-032, C2-M-053: only a task item reads `data-task-state` into its mark; any other item keeps it as a key.
+        $mapped = Attrs::of($node, $box === null ? [] : ['data-task-state']);
         $out = ['type' => 'list_item', 'children' => $this->blocks->flow($nodes, $node, false, $bare)];
         if ($box === null) {
             return $out + $mapped;
