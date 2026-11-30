@@ -46,16 +46,24 @@ final class DjotBlockParser extends BlockParser
 
     private ?string $spaceMarker = null;
 
+    /**
+     * @var \WeakMap<\Djot\Node\Node, array<array{int, \Djot\Node\Block\Footnote}>> Each note by its container.
+     */
+    private WeakMap $notes;
+
+    private DjotInlineParser $djotInline;
+
     public function __construct()
     {
         parent::__construct();
-        $this->inlineParser = new DjotInlineParser($this);
+        $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
         $this->fencedBlockParser = new DjotFencedBlockParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = new DjotListParser($opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
+        $this->notes = new WeakMap();
     }
 
     /**
@@ -64,8 +72,12 @@ final class DjotBlockParser extends BlockParser
      */
     public function parse(string $input): Document
     {
+        $this->notes = new WeakMap();
+        $this->djotInline->attributeIds = new WeakMap();
         $document = parent::parse($input);
         $this->carried = null;
+        DjotNoteHeadingIds::apply($document, $this->notes, $this->djotInline->attributeIds);
+        $this->notes = new WeakMap();
         foreach ($this->ownClasses as $node => $class) {
             $node->setAttribute('class', $class);
         }
@@ -299,14 +311,30 @@ final class DjotBlockParser extends BlockParser
     protected function tryParseFootnoteDefinition(array $lines, int $start, ?Node $parent = null, ?array $lineMap = null): ?int
     {
         $attributed = $parent !== null && $this->pendingAttributes !== [];
+        $before = $parent === null ? 0 : count($parent->getChildren());
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
+            $this->placeNote($parent, $before, $lines[$start]);
             $this->pendingAttributes = [];
             $this->pendingAttributeSourceLines = [];
             $this->recordAttributedNote($lines[$start], $attributed ? ($lineMap[$start] ?? $start) + 1 : null);
         }
 
         return $consumed;
+    }
+
+    /**
+     * Where the note the line defines sits among the blocks of its container, for its heading ids (carve#7053).
+     */
+    private function placeNote(Node $parent, int $before, string $line): void
+    {
+        preg_match('/^\[\^([^\]]+)\]:/', ltrim($line, " \t"), $matches);
+        $note = $this->footnotes[StringUtil::normalizeLabel($matches[1] ?? '')] ?? null;
+        if ($note instanceof Footnote) {
+            $placed = $this->notes[$parent] ?? [];
+            $placed[] = [$before, $note];
+            $this->notes[$parent] = $placed;
+        }
     }
 
     /**

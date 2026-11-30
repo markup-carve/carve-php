@@ -13,7 +13,10 @@ use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
+use Djot\Parser\BlockParser;
 use Djot\Parser\InlineParser;
+use Djot\Parser\Utility\AttributeParser;
+use WeakMap;
 
 /**
  * The library inline parser with djot.js 0.3.2 autolinks (the reference library decides Djot syntax in the 0.2 hub):
@@ -33,6 +36,18 @@ final class DjotInlineParser extends InlineParser
     private int $attributeFreeEnd = 0;
 
     private int $attributeFreeLines = 0;
+
+    /**
+     * @var \WeakMap<\Djot\Node\Node, array<string>> The id of each inline attribute set read in a container, applied
+     *   or not; djot.js reserves it for heading ids either way (carve#7053).
+     */
+    public WeakMap $attributeIds;
+
+    public function __construct(BlockParser $blockParser)
+    {
+        parent::__construct($blockParser);
+        $this->attributeIds = new WeakMap();
+    }
 
     /**
      * The next paragraph begins with the given number of lines of a refused block attribute run.
@@ -208,8 +223,18 @@ final class DjotInlineParser extends InlineParser
         if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
             $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
         }
+        $read = parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
+        $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
+        if ($end !== null) {
+            $id = AttributeParser::parse($this->removeAttributeComments(trim(substr($text, $pos + 1, $end - $pos - 1))))['id'] ?? null;
+            if (is_string($id) && $id !== '') {
+                $ids = $this->attributeIds[$parent] ?? [];
+                $ids[] = $id;
+                $this->attributeIds[$parent] = $ids;
+            }
+        }
 
-        return parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
+        return $read;
     }
 
     protected function isValidAttrPayload(string $attrStr): bool
