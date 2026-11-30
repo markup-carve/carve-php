@@ -87,6 +87,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'misnested pair' => ['<b>x<i>y</b></i>', '`<b>`{=html}x`<i>`{=html}y`</b>`{=html}`</i>`{=html}'],
             'unpaired opener' => ['<b>y ~~s~~', '`<b>`{=html}y ~s~'],
             'one pair of two openers' => ['<b><b>y</b>', '`<b>`{=html}*y*'],
+            'character reference equal to the authored mark' => [
+                'x &#xE500; <span>z</span>',
+                "x \u{E500} `<span>`{=html}z`</span>`{=html}",
+            ],
             'link beside the same tag' => ['[x](u) <a href="u">y</a>', '[x](u) `<a href="u">`{=html}y`</a>`{=html}'],
             'image beside the same tag' => [
                 '![m](i.png) <img src="i.png" alt="m" />',

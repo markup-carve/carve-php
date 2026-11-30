@@ -40,11 +40,7 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        $authored = "\u{E500}";
-        while (str_contains($expansion, $authored)) {
-            $authored .= "\u{E501}";
-        }
-        $html = self::inlineHtml($expansion, $authored);
+        [$html, $authored] = self::inlineHtml($expansion);
         if (preg_match('/\A<p>[^<]*<\/p>\s*\z/s', $html) === 1) {
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
@@ -77,21 +73,42 @@ final class GfmAbbreviationExpansion
 
     /**
      * The expansion is inline content: a leading block marker or tag must not open a CommonMark block.
+     *
+     * Authored inline HTML carries a mark; a decoded character reference can collide with it, so the count is checked.
+     *
+     * @param string $expansion
+     *
+     * @return array{string, string}
      */
-    private static function inlineHtml(string $expansion, string $authored): string
+    private static function inlineHtml(string $expansion): array
     {
         // An ASCII guard keeps the parser off its multibyte path; it is removed by position, so it needs no uniqueness.
         $guard = 'x ';
         $converter = self::converter();
-        assert(self::$authored !== null);
-        self::$authored->mark = $authored;
-        try {
-            $html = rtrim((string)$converter->convert($guard . $expansion), "\r\n");
-        } finally {
-            self::$authored->mark = '';
+        $renderer = self::$authored;
+        assert($renderer !== null);
+        $authored = "\u{E500}";
+        do {
+            while (str_contains($expansion, $authored)) {
+                $authored .= "\u{E501}";
+            }
+            $renderer->mark = $authored;
+            $renderer->count = 0;
+            try {
+                $html = rtrim((string)$converter->convert($guard . $expansion), "\r\n");
+            } finally {
+                $renderer->mark = '';
+            }
+            $collides = substr_count($html, $authored) !== $renderer->count;
+            if ($collides) {
+                $authored .= "\u{E501}";
+            }
+        } while ($collides);
+        if (str_starts_with($html, '<p>' . $guard)) {
+            $html = '<p>' . substr($html, strlen($guard) + 3);
         }
 
-        return str_starts_with($html, '<p>' . $guard) ? '<p>' . substr($html, strlen($guard) + 3) : $html;
+        return [$html, $authored];
     }
 
     /**

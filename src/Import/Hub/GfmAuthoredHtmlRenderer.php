@@ -16,8 +16,12 @@ final class GfmAuthoredHtmlRenderer implements NodeRendererInterface
 {
     public string $mark = '';
 
+    public int $count = 0;
+
     public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
     {
+        $this->count++;
+
         return $this->mark . ($node instanceof HtmlInline ? $node->getLiteral() : '');
     }
 }
