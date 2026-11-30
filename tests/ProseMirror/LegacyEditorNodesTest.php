@@ -94,6 +94,18 @@ final class LegacyEditorNodesTest extends TestCase
         );
     }
 
+    public function testAnIdTheGrammarRejectsBesideALabelWritesTheLabelAndReportsTheId(): void
+    {
+        $bridge = new ProseMirrorToCarve();
+        $source = $bridge->convert(self::paragraph(['type' => 'mention', 'attrs' => ['id' => 'u 1', 'label' => 'Lea']]));
+
+        $this->assertSame("ping \\@Lea\n", $source);
+        $this->assertSame(
+            [['path' => '/content/0/content/1', 'type' => 'mention', 'attribute' => 'id', 'value' => 'u 1']],
+            $bridge->ignoredAttributes(),
+        );
+    }
+
     public function testBothLiteralAndCommentFormsReadBack(): void
     {
         $current = [

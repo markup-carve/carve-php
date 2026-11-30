@@ -48,9 +48,9 @@ final class ProseMirrorToCarve
         'carveAdmonition' => ['kind'],
         'carveMath' => ['value', 'display'],
         'carveFootnoteRef' => ['key'],
-        'mention' => ['id', 'mentionSuggestionChar'],
-        'carveMention' => ['id', 'mentionSuggestionChar'],
-        'carveTag' => ['id', 'mentionSuggestionChar'],
+        'mention' => ['mentionSuggestionChar'],
+        'carveMention' => ['mentionSuggestionChar'],
+        'carveTag' => ['mentionSuggestionChar'],
         'carveLiteral' => ['content'],
         'carveCommentInline' => ['content', 'block', 'delimited'],
     ];
@@ -410,12 +410,8 @@ final class ProseMirrorToCarve
             return $host->attributes ?? array_map('strval', array_keys($attrs));
         }
         $read = self::READ[$type] ?? [];
-        // A label only names the node when there is no id; a different label beside an id is not carried.
-        if (isset(self::NAMED[$type]) && self::labelNames($attrs, self::NAMED[$type][0])) {
-            $read[] = 'label';
-        }
 
-        return $read;
+        return isset(self::NAMED[$type]) ? [...$read, ...self::carried($attrs, ...self::NAMED[$type])] : $read;
     }
 
     /**
@@ -1540,12 +1536,43 @@ final class ProseMirrorToCarve
     {
         $id = self::nameOf($attrs['id'] ?? null, $sigil);
         $label = self::nameOf($attrs['label'] ?? null, $sigil);
-        $name = $id !== '' ? $id : $label;
+
+        return self::lookup($sigil, $type, $field, $id !== '' ? $id : $label)
+            ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
+    }
+
+    /**
+     * The name attributes `named()` writes: the label when there is no id; both when they are equal; else the id when
+     * it spells the node and the label when the node falls back to the label as text.
+     *
+     * @param array<string, mixed> $attrs
+     * @param string $sigil
+     * @param string $type
+     * @param string $field
+     *
+     * @return array<string>
+     */
+    private static function carried(array $attrs, string $sigil, string $type, string $field): array
+    {
+        $id = self::nameOf($attrs['id'] ?? null, $sigil);
+        $label = self::nameOf($attrs['label'] ?? null, $sigil);
+        if ($id === '' || $label === $id) {
+            return $id === '' ? ['label'] : ['id', 'label'];
+        }
+
+        return $label === '' || self::lookup($sigil, $type, $field, $id) !== null ? ['id'] : ['label'];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function lookup(string $sigil, string $type, string $field, string $name): ?array
+    {
         if (!array_key_exists($sigil . $name, self::$spelled)) {
             self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
         }
 
-        return self::$spelled[$sigil . $name] ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
+        return self::$spelled[$sigil . $name];
     }
 
     /**
@@ -1575,19 +1602,6 @@ final class ProseMirrorToCarve
         }
 
         return $sigil !== '' && str_starts_with($value, $sigil) ? substr($value, strlen($sigil)) : $value;
-    }
-
-    /**
-     * Whether the label is what names the node: there is no id, or the label equals it.
-     *
-     * @param array<string, mixed> $attrs
-     * @param string $sigil
-     */
-    private static function labelNames(array $attrs, string $sigil): bool
-    {
-        $id = self::nameOf($attrs['id'] ?? null, $sigil);
-
-        return $id === '' || self::nameOf($attrs['label'] ?? null, $sigil) === $id;
     }
 
     /**
