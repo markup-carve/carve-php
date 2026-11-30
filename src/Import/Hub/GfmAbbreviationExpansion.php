@@ -53,10 +53,10 @@ final class GfmAbbreviationExpansion
         while (str_contains($html, $marker)) {
             $marker .= "\u{E001}";
         }
-        [$html, $rawTags] = self::rawCodeTags(self::strikeHtml($html, $marker), $expansion);
+        [$html, $rawTags] = self::rawCodeTags($html, $expansion);
         [$html, $rawTags] = self::rawComments($html, $rawTags);
         [$html, $rawTags] = self::rawUnknownTags($html, $rawTags, $authored);
-        $html = str_replace($authored, '', $html);
+        $html = self::strikeHtml(str_replace($authored, '', $html), $marker);
         $result = Carve::importDocument($html, ['from' => 'html']);
         if ($result->codes() !== []) {
             return $source;
@@ -152,9 +152,11 @@ final class GfmAbbreviationExpansion
         }
         $pattern = '/(?<=' . preg_quote($authored, '/') . ')(?:<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<![A-Za-z][^>]*>'
             . '|<\/?([A-Za-z][A-Za-z0-9:-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/u';
-        $open = [];
-        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$open, $base): string {
-            if (self::tagRead($match[0], strtolower($match[1] ?? ''), $open)) {
+        preg_match_all($pattern, $inner, $found, PREG_SET_ORDER);
+        $read = self::readTags(array_map(static fn (array $tag): array => [$tag[0], strtolower($tag[1] ?? '')], $found));
+        $at = 0;
+        $inner = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, &$at, $read, $base): string {
+            if ($read[$at++]) {
                 return $match[0];
             }
             $token = $base . count($rawTags) . $base;
@@ -167,33 +169,38 @@ final class GfmAbbreviationExpansion
     }
 
     /**
-     * A closer is read only when the opener it closes was read.
+     * Which tags are read: only properly nested pairs of attribute-less read tags. An unpaired or misnested read tag stays
+     * raw, as does every opener a misnested closer crosses.
      *
-     * @param string $tag
-     * @param string $name
-     * @param array<int, array{name: string, read: bool}> $open
+     * @param array<int, array{string, string}> $tags
      *
-     * @return bool
+     * @return array<int, bool>
      */
-    private static function tagRead(string $tag, string $name, array &$open): bool
+    private static function readTags(array $tags): array
     {
-        $read = preg_match(self::READ_TAG, $tag) === 1;
-        if ($name === '' || str_ends_with($tag, '/>')) {
-            return $read;
-        }
-        if (!str_starts_with($tag, '</')) {
-            $open[] = ['name' => $name, 'read' => $read];
-
-            return $read;
-        }
-        for ($at = count($open) - 1; $at >= 0; $at--) {
-            if ($open[$at]['name'] !== $name) {
+        $read = array_fill(0, count($tags), false);
+        $open = [];
+        foreach ($tags as $at => [$tag, $name]) {
+            if ($name === '' || preg_match(self::READ_TAG, $tag) !== 1) {
                 continue;
             }
-            $opener = $open[$at];
-            array_splice($open, $at);
+            if (!str_starts_with($tag, '</')) {
+                $open[] = [$name, $at];
 
-            return $read && $opener['read'];
+                continue;
+            }
+            $depth = count($open) - 1;
+            while ($depth >= 0 && $open[$depth][0] !== $name) {
+                $depth--;
+            }
+            if ($depth < 0) {
+                continue;
+            }
+            $crossed = array_splice($open, $depth);
+            if (count($crossed) === 1) {
+                $read[$crossed[0][1]] = true;
+                $read[$at] = true;
+            }
         }
 
         return $read;
@@ -320,7 +327,8 @@ final class GfmAbbreviationExpansion
             if ($protected !== []) {
                 continue;
             }
-            if (!in_array($name, ['del', 's'], true)) {
+            // A tag with attributes or spaces stays raw, so it neither opens nor closes a strike.
+            if (!in_array($name, ['del', 's'], true) || preg_match(self::READ_TAG, $text) !== 1) {
                 continue;
             }
             $end = $start + strlen($text);

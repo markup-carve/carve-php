@@ -82,6 +82,11 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
             'bold with an attribute' => ['<b class="c">y</b> ~~z~~', '`<b class="c">`{=html}y`</b>`{=html} ~z~'],
             'strike tag' => ['<strike>y</strike> ~~z~~', '`<strike>`{=html}y`</strike>`{=html} ~z~'],
             'uppercase bold' => ['<B>y</B> <del>z</del>', '*y* ~z~'],
+            'closer with a space' => ['<b>x</b >', '`<b>`{=html}x`</b >`{=html}'],
+            'strike closer with a space' => ['<del>x</del > ~~s~~', '`<del>`{=html}x`</del >`{=html} ~s~'],
+            'misnested pair' => ['<b>x<i>y</b></i>', '`<b>`{=html}x`<i>`{=html}y`</b>`{=html}`</i>`{=html}'],
+            'unpaired opener' => ['<b>y ~~s~~', '`<b>`{=html}y ~s~'],
+            'one pair of two openers' => ['<b><b>y</b>', '`<b>`{=html}*y*'],
             'link beside the same tag' => ['[x](u) <a href="u">y</a>', '[x](u) `<a href="u">`{=html}y`</a>`{=html}'],
             'image beside the same tag' => [
                 '![m](i.png) <img src="i.png" alt="m" />',
@@ -149,7 +154,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         $cases = [
             '<del class="x">word</del>' => '`<del class="x">`{=html}word`</del>`{=html}',
             '~~x~~<span title="<br>">y</span><br>z' => '~x~`<span title="<br>">`{=html}y`</span>`{=html}`<br>`{=html}z',
-            '<del><del class="x">x</del>y</del>' => '~`<del class="x">`{=html}x`</del>`{=html}y~',
+            '<del><del class="x">x</del>y</del>' => '~`<del class="x">`{=html}x~y`</del>`{=html}',
             '<del><del>x</del>y</del>' => '~{-x-}y~',
             '<script><del>x</del></script>' => '`<script>`{=html}`<del>`{=html}x`</del>`{=html}`</script>`{=html}',
         ];
