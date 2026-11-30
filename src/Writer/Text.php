@@ -2468,11 +2468,26 @@ final class Text
         if (($next === '*' || $next === '/') && self::lastCloser($closerProbe, $next) < 3) {
             return false;
         }
-        if ($next === '' || str_contains(self::MARKS . '%{}"\'\\[`<$@:&!', $next) || str_contains($rest, '}')) {
+        if ($next === '' || str_contains(self::MARKS . '%{}', $next)) {
             return true;
         }
 
-        return AttributeParser::readRun($probe, 0, strlen($probe), new Attrs()) >= 0;
+        return self::blockTakesSpanCloser($probe, $c);
+    }
+
+    /**
+     * C2-W-096: a brace whose block reads on into the span's closer keeps the span from forming. Its backslash is that
+     * of C2-W-125 case one, which gives no kind (C2-W-088).
+     */
+    private static function blockTakesSpanCloser(string $probe, Context $c): bool
+    {
+        if (AttributeParser::readRun($probe, 0, strlen($probe), new Attrs()) < 0) {
+            return false;
+        }
+        $c->gluedBrace = true;
+        $c->gluedNode = false;
+
+        return true;
     }
 
     /**
