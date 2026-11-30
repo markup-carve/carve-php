@@ -2117,7 +2117,7 @@ final class Writer
             $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         }
         // Cell backticks take the backslashes of their whole kind in the rounds, not the reported opener alone.
-        if ($unsettledByKind && !$cellTicks) {
+        if ($unsettledByKind && !$cellTicks && !self::procedureRisk($tree, $bare)) {
             $byKind = self::bareSource($tree, $layout, $options, $expanded);
             if (Text::treePairOpeners($tree, $expanded) === [] && self::readsBack($byKind, $wanted, $options)) {
                 return new WriteResult($byKind, []);
@@ -3534,9 +3534,27 @@ final class Writer
                 || self::readsBackAsTree($tree, $result->source, $options) || !self::readerAccepts($tree, $options);
         }
 
-        return $parsed === $result->source
-            || ($parsed !== null && self::sameBelowLeadingBlankLines($parsed, $result->source))
-            || !self::hasPunctuation($tree);
+        $source = $parsed === $result->source
+            || ($parsed !== null && self::sameBelowLeadingBlankLines($parsed, $result->source));
+        // A source can read back where the procedure still places backslashes (C2-W-088), as a supplied tree's rounds do.
+        if ($source && self::procedureRisk($tree, (string)$parsed)) {
+            return !self::hasPunctuation($tree);
+        }
+
+        return $source || !self::hasPunctuation($tree);
+    }
+
+    /**
+     * Whether a braced opener in span text may pair with a bare mark, so that only the rounds place the backslashes of
+     * C2-W-088 that a form reading back as the tree can still lack. `$written` is a spelling of the tree; without a
+     * brace in it no opener stands in a text.
+     *
+     * @param array<string, mixed> $tree
+     * @param string $written
+     */
+    private static function procedureRisk(array $tree, string $written): bool
+    {
+        return str_contains($written, '{') && self::hasBracedCloserRisk($tree) && self::hasPairMarkRisk($tree);
     }
 
     /**
