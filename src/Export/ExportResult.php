@@ -12,10 +12,14 @@ final class ExportResult
 {
     /**
      * @param string $output
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The losses `maxLosses` keeps, the first ones in order.
+     * @param int $suppressedDiagnostics The losses past `maxLosses`, counted and not kept (C2-H-205).
      */
-    public function __construct(public readonly string $output, public readonly array $diagnostics)
-    {
+    public function __construct(
+        public readonly string $output,
+        public readonly array $diagnostics,
+        public readonly int $suppressedDiagnostics = 0,
+    ) {
     }
 
     /**

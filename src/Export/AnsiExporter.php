@@ -19,7 +19,7 @@ final class AnsiExporter implements OutputWriter
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree of `Carve::parse()` or `Carve::decodeTree()`, or decoded AST JSON
      *   as `Carve::render()` takes it; it is not changed.
-     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `urlPolicy`, `extensions`, `profile`,
+     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `urlPolicy`, `extensions`, `profile`,
      *   `useColors` (default true; false keeps the ANSI layout without SGR sequences).
      *
      * @throws \MarkupCarve\Carve\OptionError

@@ -240,15 +240,15 @@ Class. The export of a 0.2 tree as text styled with ANSI escape sequences for a 
 
 Class. What an export returns: its text and the losses of the run, entries of the `render-loss` channel with the pointer of their node.
 
-Fields: `string $output`, `array $diagnostics`.
+Fields: `string $output`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 - `codes(): array`
 
 ### `MarkupCarve\Carve\Export\CarveExportError`
 
-Class. Thrown under `strictLosses` when an export lost something.
+Class. Thrown under `strictLosses` when an export lost something. `diagnostics` holds the losses `maxLosses` keeps and `suppressedDiagnostics` counts the others, so the total is their sum.
 
-Fields: `array $diagnostics`.
+Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
 
 ## Editor APIs
 
