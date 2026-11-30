@@ -1570,7 +1570,7 @@ final class Writer
         $bareFails = self::bareFails($tree, $localEscapes, $undecided, $localOwn);
         // C2-W-088: the backslashes a row's pairing across a pipe gives were placed as the first round places them;
         // where that form reads back, the procedure ends there.
-        $early = self::earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided);
+        $early = self::earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided, $risk, $groups);
         if ($early !== null) {
             return $early;
         }
@@ -1765,6 +1765,8 @@ final class Writer
      * @param array<string, mixed> $options
      * @param bool $undecided
      * @param string|null $parsed
+     * @param bool $risk
+     * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
      */
     private static function earlyReadBack(
         WriteResult $result,
@@ -1773,6 +1775,8 @@ final class Writer
         array $options,
         ?string $parsed,
         bool $undecided,
+        bool $risk,
+        ?array $groups,
     ): ?WriteResult {
         if (self::$cellKinds && $result->diagnostics === []) {
             $read = self::readBackResult($result, $tree, $layout, $options, $parsed);
@@ -1786,7 +1790,9 @@ final class Writer
             return self::readBackResult($result, $tree, $layout, $options, $parsed);
         }
 
-        return null;
+        // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
+        // checks after this one are not needed.
+        return $risk || $undecided ? self::settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
     }
 
     /**
@@ -2126,9 +2132,13 @@ final class Writer
         bool $undecided,
         bool $unsettledByKind,
     ): ?WriteResult {
-        $settled = $unsettledByKind
-            ? self::settledAlone($tree, $layout, $options, $result, $groups, $parsed)
-            : self::settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
+        // `writeChecked()` tried the groups alone before the kind check where the tree has round risk or the plan is
+        // undecided.
+        $settled = match (true) {
+            !$unsettledByKind => self::settled($tree, $layout, $options, $result, $groups, $parsed, $risk),
+            $risk || $undecided => null,
+            default => self::settledAlone($tree, $layout, $options, $result, $groups, $parsed),
+        };
         if ($settled !== null) {
             return $settled;
         }
@@ -4325,7 +4335,7 @@ final class Writer
         foreach (array_keys($groups) as $g) {
             $all[$g] = true;
         }
-        $alone = self::checkedAlone($tree, $layout, $options, $result->source, $groups, $all);
+        $alone = self::checkedAlone($tree, $layout, $options, $result->source, $groups, $all, $parsed !== null);
         if ($alone !== null && ($alone === $parsed || self::readsBack($alone, self::trimmedPrint($tree, $layout, $options), $options))) {
             return new WriteResult($alone, []);
         }
@@ -4443,6 +4453,7 @@ final class Writer
      * @param array<int, array{int, int, int, int, bool}> $groups
      * @param array<int, true>|null $risky The groups to write alone, each kept only where its form is its local write
      *   or, for a single block the rounds stop on, its authored source; null for the risky groups of `aloneRisky()`.
+     * @param bool $parsed Whether the tree is the parse of its sidecar source, so each group is the parse of its slice.
      */
     private static function checkedAlone(
         array $tree,
@@ -4451,6 +4462,7 @@ final class Writer
         string $source,
         array $groups,
         ?array $risky = null,
+        bool $parsed = false,
     ): ?string {
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         $kept = $risky !== null;
@@ -4462,6 +4474,7 @@ final class Writer
         $joined = '';
         $at = 0;
         $index = self::rootIndex($layout);
+        $verbatimIndex = self::rootIndex(self::$verbatimLayout);
         foreach ($groups as $g => [$first, $last, $start, $end]) {
             $joined .= substr($source, $at, $start - $at);
             $at = $end;
@@ -4475,12 +4488,15 @@ final class Writer
             $sub['children'] = array_slice($children, $first, $last - $first + 1);
             $subLayout = self::remapRange($layout, $index, $first, $last);
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
+            $authored = self::authoredGroup($subLayout);
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$sub['children'], self::facts($subLayout), $text, self::authoredGroup($subLayout)]));
+                : md5(serialize([$sub['children'], self::facts($subLayout), $text, $authored]));
+            $groupParsed = $parsed && $authored !== null ? $authored . "\n" : null;
+            $verbatim = self::$verbatimLayout === null ? null : self::remapRange(self::$verbatimLayout, $verbatimIndex, $first, $last);
             $form = $key !== null && array_key_exists($key, $forms)
                 ? $forms[$key]
-                : self::aloneForm($sub, $subLayout, $options, $text, $last - $first, $kept);
+                : self::aloneForm($sub, $subLayout, $options, $text, $last - $first, $kept, [$groupParsed, $verbatim]);
             if ($form === null) {
                 return null;
             }
@@ -4566,6 +4582,8 @@ final class Writer
      * @param int $last The index of its last block.
      * @param bool $kept Whether the group must keep its local write, or take its authored source where it is one block
      *   the rounds stop on (`settledAlone()`).
+     * @param array{string|null, array<mixed>|null} $sources The source the group was parsed from, as
+     *   `formatWithDiagnostics()` gives it, and the group's part of the layout with the verbatim reference texts.
      */
     private static function aloneForm(
         array $sub,
@@ -4574,8 +4592,15 @@ final class Writer
         string $text,
         int $last,
         bool $kept = false,
+        array $sources = [null, null],
     ): ?string {
-        [$result, $captures] = self::recording(static fn (): WriteResult => self::writeChecked($sub, $layout, $options), true);
+        $outerVerbatim = self::$verbatimLayout;
+        [self::$parsedSource, self::$verbatimLayout] = $sources;
+        try {
+            [$result, $captures] = self::recording(static fn (): WriteResult => self::writeChecked($sub, $layout, $options), true);
+        } finally {
+            self::$verbatimLayout = $outerVerbatim;
+        }
         $final = null;
         foreach ($captures as [$written, $ranges]) {
             if ($written === $result->source) {
