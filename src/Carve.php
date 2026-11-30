@@ -1425,7 +1425,7 @@ final class Carve
         }
         if ($exportIds) {
             $opts = clone $opts;
-            $opts->headingIds = ExportHeadingIds::of($doc);
+            $opts->headingIds = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null);
         }
         $gc = self::collectorOff();
         try {

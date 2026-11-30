@@ -43,6 +43,13 @@ final class Resolver
     public const PARSE_IDS = 'parse';
 
     /**
+     * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Node, string>|null
+     */
+    private static ?WeakMap $resolvedHeadingIds = null;
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Node>
      */
     public array $linkDefs = [];
@@ -225,6 +232,16 @@ final class Resolver
      */
     private static ?array $published = null;
 
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     *
+     * @return string|null The `headingIds` value `$doc` was last resolved with.
+     */
+    public static function resolvedHeadingIds(Node $doc): ?string
+    {
+        return self::$resolvedHeadingIds[$doc] ?? null;
+    }
+
     private function __construct(private Node $doc, private Options $o, private ?Findings $findings)
     {
     }
@@ -264,6 +281,10 @@ final class Resolver
         gc_disable();
         try {
             Walk::$rendered = $opts->rendered;
+            if ($opts->headingIds !== self::PARSE_IDS) {
+                self::$resolvedHeadingIds ??= new WeakMap();
+                self::$resolvedHeadingIds[$doc] = $opts->headingIds;
+            }
             $r = new self($doc, $opts, $findings);
             $r->source = $s;
             $doc->f['astVersion'] = '2.0';
