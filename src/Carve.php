@@ -30,6 +30,7 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\Selection;
@@ -706,8 +707,8 @@ final class Carve
 
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
-     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`
-     * and `strictLosses` (C2-M-082). Needs `ext-dom`.
+     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`,
+     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
      *
      * @param string $html
      * @param array<string, mixed> $options
@@ -902,7 +903,9 @@ final class Carve
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      *
      * @param string $input
-     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM.
+     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM;
+     *   `preserveHeadingIds` (Markdown/GFM, carve#7116) gives the published id of each heading in document order, and
+     *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
      *
      * @throws \MarkupCarve\Carve\OptionError
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
@@ -914,35 +917,72 @@ final class Carve
     {
         $from = $options['from'] ?? 'html';
         unset($options['from']);
+        $headingIds = null;
+        if (array_key_exists('preserveHeadingIds', $options)) {
+            $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
+            if ($from !== 'markdown' && $from !== 'gfm') {
+                throw new OptionError('option preserveHeadingIds: Markdown or GFM only');
+            }
+            unset($options['preserveHeadingIds']);
+        }
         if ($from === 'html') {
             return self::importHtml($input, $options);
         }
         if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
         }
-        if (array_key_exists('maxNodes', $options)) {
-            throw new OptionError('option maxNodes: HTML only');
-        }
-        $math = array_key_exists('math', $options) ? $options['math'] : false;
-        if (array_key_exists('math', $options) && $from === 'djot') {
-            throw new OptionError('option math: Markdown or GFM only');
-        }
-        if (!is_bool($math)) {
-            throw new OptionError('option math: not a boolean');
-        }
-        unset($options['math']);
-        $highlight = $options['highlight'] ?? false;
-        if (array_key_exists('highlight', $options) && $from === 'djot') {
-            throw new OptionError('option highlight: Markdown or GFM only');
-        }
-        if (!is_bool($highlight)) {
-            throw new OptionError('option highlight: not a boolean');
-        }
-        unset($options['highlight']);
+        self::refuseHtmlBudgets($options);
+        $math = self::hubFlag($options, 'math', $from);
+        $highlight = self::hubFlag($options, 'highlight', $from);
         $options = self::normalize($options);
         Options::from($options);
 
-        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight);
+        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight, headingIds: $headingIds);
+    }
+
+    /**
+     * The HTML-only caller budgets, which a hub import refuses.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function refuseHtmlBudgets(array $options): void
+    {
+        if (array_key_exists('maxNodes', $options)) {
+            throw new OptionError('option maxNodes: HTML only');
+        }
+        if (array_key_exists('maxDepth', $options)) {
+            $depth = $options['maxDepth'];
+
+            throw new OptionError(is_int($depth) && $depth >= 0 ? 'option maxDepth: HTML only' : 'option maxDepth: not a count');
+        }
+    }
+
+    /**
+     * A Markdown and GFM switch of the hub import (`math`, `highlight`), taken out of the options.
+     *
+     * @param array<string, mixed> $options
+     * @param string $name
+     * @param string $from
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function hubFlag(array &$options, string $name, string $from): bool
+    {
+        if (!array_key_exists($name, $options)) {
+            return false;
+        }
+        $value = $options[$name];
+        if ($from === 'djot') {
+            throw new OptionError('option ' . $name . ': Markdown or GFM only');
+        }
+        if (!is_bool($value)) {
+            throw new OptionError('option ' . $name . ': not a boolean');
+        }
+        unset($options[$name]);
+
+        return $value;
     }
 
     /**

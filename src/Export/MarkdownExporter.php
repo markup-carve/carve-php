@@ -18,8 +18,8 @@ final class MarkdownExporter implements OutputWriter
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree of `Carve::parse()` or `Carve::decodeTree()`, or decoded AST JSON
      *   as `Carve::render()` takes it; it is not changed.
-     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `urlPolicy`, `extensions`, `profile`,
-     *   `headingShift` (C2-H-209), `social` (C2-H-126: a resolved mention or tag is written as a link).
+     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `urlPolicy`, `extensions`,
+     *   `profile`, `headingShift` (C2-H-209), `social` (C2-H-126: a resolved mention or tag is written as a link).
      *
      * @return \MarkupCarve\Carve\Export\ExportResult
      */

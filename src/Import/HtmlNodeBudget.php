@@ -5,38 +5,58 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 /**
- * Counts parsed HTML nodes before import and covered table slots as the table reader builds cells.
+ * Counts parsed HTML nodes and their depth before import and covered table slots as the table reader builds cells.
  */
 final class HtmlNodeBudget
 {
+    /**
+     * The frame of a full document, which a fragment of the same body does not have.
+     *
+     * @var array<string, true>
+     */
+    private const DOCUMENT_FRAME = ['html' => true, 'head' => true, 'body' => true];
+
     private function __construct(private int $count, private readonly int $maximum)
     {
     }
 
-    public static function check(HtmlNode $root, ?int $maximum): ?self
+    /**
+     * Refuses the caller's node and depth budgets before any table cell is read. An element of the body's top level
+     * stands at depth 1; text and comments are leaves and count toward the nodes only, as in 0.1 (carve-js#5846).
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportLimitError
+     */
+    public static function check(HtmlNode $root, ?int $maximum, ?int $maxDepth = null): ?self
     {
-        if ($maximum === null) {
+        if ($maximum === null && $maxDepth === null) {
             return null;
         }
-        $pending = $root->children;
+        $pending = [];
+        foreach ($root->children as $child) {
+            $pending[] = [$child, 0];
+        }
         $count = 0;
         while ($pending !== []) {
-            $node = array_pop($pending);
-            if (++$count > $maximum) {
+            [$node, $parent] = array_pop($pending);
+            if ($maximum !== null && ++$count > $maximum) {
                 throw new ImportLimitError();
             }
             if ($node->kind !== HtmlNode::ELEMENT) {
                 continue;
             }
+            $depth = isset(self::DOCUMENT_FRAME[$node->name]) ? $parent : $parent + 1;
+            if ($maxDepth !== null && $depth > $maxDepth) {
+                throw new ImportLimitError('depth');
+            }
             foreach ($node->children as $child) {
-                $pending[] = $child;
+                $pending[] = [$child, $depth];
             }
             foreach ($node->content ?? [] as $child) {
-                $pending[] = $child;
+                $pending[] = [$child, $depth];
             }
         }
 
-        return new self($count, $maximum);
+        return $maximum === null ? null : new self($count, $maximum);
     }
 
     public function chargeCell(HtmlNode $node, int $rowsLeft): void

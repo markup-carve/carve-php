@@ -17,6 +17,11 @@ final class DjotHtml
         $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
-        return $converter->convert(RejectedDjotComments::protect($input));
+        $html = $converter->convert(RejectedDjotComments::protect($input));
+        if ($parser->attributedNotes !== []) {
+            array_push($sink->losses, ...DjotNoteAttributes::losses($input, array_values($parser->attributedNotes)));
+        }
+
+        return $html;
     }
 }

@@ -54,6 +54,7 @@ final class HubImporter
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
      * @param bool $highlight Enable the optional GFM highlight dialect.
+     * @param array<string>|null $headingIds Markdown and GFM: the published id of each heading (carve#7116).
      *
      * @throws \MarkupCarve\Carve\OptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
@@ -67,6 +68,7 @@ final class HubImporter
         bool $checksTree = true,
         bool $math = false,
         bool $highlight = false,
+        ?array $headingIds = null,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? 'generic') !== 'generic') {
@@ -103,13 +105,16 @@ final class HubImporter
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, $hasAbbreviations, &$fixups): array {
+            finish: static function (array $children) use ($sink, $format, $hasAbbreviations, $headingIds, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
                 $children = self::commentEmptyBodies($children);
                 $children = array_merge($lead, $sink->raw === [] ? $children : self::restoreRaw($children, $sink->raw));
                 if ($format === 'gfm') {
                     $children = HeadingFragmentFixup::apply($children, $fixups);
+                }
+                if ($headingIds !== null) {
+                    $children = PublishedHeadingIds::apply($children, $headingIds);
                 }
 
                 return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;

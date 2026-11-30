@@ -52,6 +52,13 @@ final class Exporter
     public const MAX_DEPTH = 1000;
 
     /**
+     * The options every export reads, beside the target's own.
+     *
+     * @var array<string>
+     */
+    private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
+
+    /**
      * @var int
      */
     public const DERIVED_TEXT_BYTES = 1000000;
@@ -163,7 +170,7 @@ final class Exporter
             }
             // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
             $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
-            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'profile', ...$own], true)) {
+            if (!in_array($name, [...self::OPTIONS, ...$own], true)) {
                 throw new OptionError('unknown option ' . $name);
             }
         }
@@ -215,11 +222,14 @@ final class Exporter
                 $diagnostics[] = new Diagnostic($code, $severity, 'render-loss', $message, $path, $start, $end, $node?->file);
             }
         }
+        // C2-H-205: the cap keeps the first losses and changes no output; strictLosses counts the suppressed ones too.
+        $kept = array_slice($diagnostics, 0, $this->options->maxLosses);
+        $suppressed = count($diagnostics) - count($kept);
         if ($strict && $diagnostics !== []) {
-            throw new CarveExportError($diagnostics);
+            throw new CarveExportError($kept, $suppressed);
         }
 
-        return new ExportResult($output, $diagnostics);
+        return new ExportResult($output, $kept, $suppressed);
     }
 
     /**

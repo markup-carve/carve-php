@@ -61,6 +61,7 @@ converter.
 | `CarveConverter::markdown()`, `MarkdownRenderer` | `(new Export\MarkdownExporter())->export($tree)`, or `Carve::writeTo('markdown', $tree)` |
 | `CarveConverter::plainText()`, `PlainTextRenderer` | `(new Export\PlainTextExporter())->export($tree)`, or `Carve::writeTo('plain', $tree)` |
 | `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `['useColors' => false]` |
+| the export cap `maxRenderLosses` | `['maxLosses' => $max]` on the three exports: the first losses stay in `diagnostics`, `suppressedDiagnostics` counts the rest, the output does not change, and `strictLosses` counts every loss |
 | `RendererInterface`, `RenderTarget`, `RenderTargetInterface` | `Output\OutputWriter`, registered on `Carve::writers()` |
 | `TableLayout::expand()` | `Carve::tableGrid($table)` |
 | `StringUtil::findSafeCodeFence()` | `Carve::safeCodeFence($content)` |
@@ -121,7 +122,9 @@ gate: it rewrites them only under `--upgrade`, in such a document, or when `--ru
 
 Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`
 or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`, an `ImportInputError` with
-`$limit === 'nodes'`. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
+`$limit === 'nodes'`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same calls (HTML only): an element
+nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$limit === 'depth'` before
+conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
 
 | 0.1 | 0.2 |
 |---|---|
@@ -129,6 +132,7 @@ or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`
 | `convertWithReport($html)`, `convertWithFidelityReport($html)` | `Carve::importDocument($html)->diagnostics` |
 | `convertToAst($html)` | `Carve::importDocument($html)->document` |
 | `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown'])->source` (`'gfm'` for GitHub Markdown) |
+| `MarkdownToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($md, ['from' => 'gfm', 'preserveHeadingIds' => $ids])`: one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
 | `BbcodeToCarve` | not in PHP 0.2; BBCode import is JavaScript only (`@markup-carve/carve/import`) |
@@ -136,6 +140,9 @@ or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`
 
 Markdown and GFM import keep dollar math literal by default, as the 0.1 converter did. To import `$x$` and `$$`
 blocks as math, pass `['from' => 'gfm', 'math' => true]` (or use `'markdown'`). Currency such as `$5-$10` stays text.
+
+Djot import reports each attribute block of a footnote definition, which Carve cannot hold, as `import-attribute-dropped`
+with the byte range of the attribute line in the Djot source, where 0.1 reported `djot-footnote-definition-attributes-dropped`.
 
 ## Tree
 

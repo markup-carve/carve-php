@@ -65,7 +65,7 @@ final class HtmlImporter
     /**
      * @param string $html
      * @param array<string, mixed> $options `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112),
-     *   `maxNodes`, `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
+     *   `maxNodes`, `maxDepth`, `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $legacyParser Read with the libxml parser even where `Dom\HTMLDocument` exists.
      * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): void|null $prepare The Markdown and Djot hub's carriers, set on the parsed HTML.
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
@@ -97,6 +97,7 @@ final class HtmlImporter
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
         }
         $maxNodes = self::nodeLimit($options);
+        $maxDepth = self::depthLimit($options);
         $opts = Options::from(array_intersect_key(
             $options,
             [
@@ -110,14 +111,17 @@ final class HtmlImporter
             ],
         ));
         $direct = $opts->adapter === 'generic' && $prepare === null && $finish === null;
-        if ($direct && self::exceedsPlainBlockPrefix($html)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        // The caller's budgets run first, so a caller limit throws `ImportLimitError` even past the engine depth guard (0.1).
+        $budgeted = $maxNodes !== null || $maxDepth !== null;
+        $deepPrefix = $direct && self::exceedsPlainBlockPrefix($html);
+        if ($deepPrefix) {
+            self::refuseDeepPrefix($budgeted, $maxNodes, $maxDepth);
         }
         // C2-M-003: U+0000 in text is U+FFFD, where the HTML5 parser drops it in body text.
         $parsed = str_replace("\0", "\u{FFFD}", $html);
         $root = HtmlParser::parse($parsed, $legacyParser);
-        $nodeBudget = HtmlNodeBudget::check($root, $maxNodes);
-        if ($direct && self::exceedsForeignBlockDepth($root)) {
+        $nodeBudget = HtmlNodeBudget::check($root, $maxNodes, $maxDepth);
+        if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
         SourceLocations::assign($html, $root);
@@ -226,6 +230,47 @@ final class HtmlImporter
             throw new OptionError('option maxNodes: not a count');
         }
         unset($options['maxNodes']);
+
+        return $limit;
+    }
+
+    /**
+     * A prefix deeper than the tree allows, without parsing it: one caller budget at or below that depth is exceeded
+     * whatever follows the prefix. With both budgets set, the walk decides which one the input exceeds first.
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
+     * @throws \MarkupCarve\Carve\Import\ImportLimitError
+     */
+    private static function refuseDeepPrefix(bool $budgeted, ?int $maxNodes, ?int $maxDepth): void
+    {
+        if (!$budgeted) {
+            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        }
+        if ($maxNodes === null && $maxDepth !== null && $maxDepth <= Tables::BLOCK_DEPTH) {
+            throw new ImportLimitError('depth');
+        }
+        if ($maxDepth === null && $maxNodes !== null && $maxNodes <= Tables::BLOCK_DEPTH) {
+            throw new ImportLimitError();
+        }
+    }
+
+    /**
+     * The HTML-only caller depth budget (carve-js#5846): the deepest element nesting, the body's top level being 1.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function depthLimit(array &$options): ?int
+    {
+        if (!array_key_exists('maxDepth', $options)) {
+            return null;
+        }
+        $limit = $options['maxDepth'];
+        if (!is_int($limit) || $limit < 0) {
+            throw new OptionError('option maxDepth: not a count');
+        }
+        unset($options['maxDepth']);
 
         return $limit;
     }
