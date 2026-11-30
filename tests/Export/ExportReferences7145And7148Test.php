@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Export;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ports carve-js test/export-unresolved-attributes-7145.test.ts and test/export-heading-ids-7148.test.ts
+ * (markup-carve/carve#7145, carve#7148, carve-js#5929).
+ */
+final class ExportReferences7145And7148Test extends TestCase
+{
+    public function testUnresolvedReferenceKeepsItsAttributeRun(): void
+    {
+        $source = "See [a][]{.c} and ![b][]{.c}.\n";
+        self::assertSame('<p>See [a][]{.c} and ![b][]{.c}.</p>', Carve::render($source));
+        foreach (['plain', 'ansi'] as $target) {
+            self::assertSame($source, Carve::writeTo($target, Carve::parse($source)));
+        }
+        self::assertSame("See [a\\][\\]{.c} and ![b\\][\\]{.c}.\n", Carve::writeTo('markdown', Carve::parse($source)));
+    }
+
+    public function testEveryReferenceFormInTheFixedOrder(): void
+    {
+        $tree = Carve::parse("[t][k]{.a #i k=\"x y\"} [s][]{#j} ![alt][k]{k=v}\n");
+        self::assertSame("[t][k]{#i .a k=\"x y\"} [s][]{#j} ![alt][k]{k=v}\n", Carve::writeTo('plain', $tree));
+        self::assertSame("[t\\][k\\]{#i .a k=\"x y\"} [s\\][\\]{#j} ![alt\\][k\\]{k=v}\n", Carve::writeTo('markdown', $tree));
+    }
+
+    public function testReferenceStaysUnresolvedWhereTheHtmlOfTheSameOptionLeavesIt(): void
+    {
+        $source = "# Getting Started\n\nSee </#Getting-Started>.\n";
+        self::assertStringContainsString('<p>See &lt;/#Getting-Started&gt;.</p>', Carve::render($source, ['headingIds' => 'lower']));
+        $tree = Carve::parse($source, ['headingIds' => 'lower']);
+        self::assertSame("# Getting Started\n\nSee </#Getting-Started>.\n", Carve::writeTo('markdown', $tree));
+        foreach (['plain', 'ansi'] as $target) {
+            self::assertStringContainsString("\nSee </#Getting-Started>.\n", Carve::writeTo($target, $tree));
+        }
+    }
+
+    public function testResolvesTheReferenceTheParseIdsName(): void
+    {
+        $tree = Carve::parse("# Getting Started\n\nSee </#getting-started>.\n", ['headingIds' => 'lower']);
+        self::assertSame("# Getting Started\n\nSee [Getting Started](#getting-started).\n", Carve::writeTo('markdown', $tree));
+        self::assertSame("Getting Started\n\nSee Getting Started.\n", Carve::writeTo('plain', $tree));
+    }
+
+    public function testResolvesNoGeneratedIdUnderOff(): void
+    {
+        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", ['headingIds' => 'off']);
+        self::assertSame("Getting Started\n\nSee </#Getting-Started>.\n", Carve::writeTo('plain', $tree));
+    }
+
+    public function testHeadingWithASnippetUseResolvesAsTheHtmlDoes(): void
+    {
+        $source = "{\$v}: Big Name\n\n# Go {{ \$v }}\n\nSee </#Go-Big-Name> and </#go-big-name>.\n";
+        self::assertStringContainsString(
+            '<p>See <a href="#Go-Big-Name">Go Big Name</a> and &lt;/#go-big-name&gt;.</p>',
+            Carve::render($source),
+        );
+        self::assertStringContainsString("\nSee Go Big Name and </#go-big-name>.\n", Carve::writeTo('plain', Carve::parse($source)));
+        $lower = Carve::parse($source, ['headingIds' => 'lower']);
+        self::assertStringContainsString("\nSee </#Go-Big-Name> and Go Big Name.\n", Carve::writeTo('plain', $lower));
+    }
+
+    public function testATreeThatWasNotResolvedKeepsKeepCase(): void
+    {
+        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", ['headingIds' => 'lower']);
+        unset($tree->f['stages']);
+        foreach ($tree->children ?? [] as $child) {
+            unset($child->f['generatedId']);
+        }
+        self::assertSame("Getting Started\n\nSee Getting Started.\n", Carve::writeTo('plain', $tree));
+    }
+}

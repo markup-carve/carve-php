@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Resolve\Slug;
+use Normalizer;
 
 /**
  * The Markdown export (carve-js `src/export/markdown.ts`): CommonMark with the GFM tables, task lists, strikethrough
@@ -28,7 +28,6 @@ final class Markdown
      * @var array<string, string>
      */
     private const BLOCK_METHODS = [
-        'section' => 'blockSection',
         'heading' => 'heading',
         'paragraph' => 'blockParagraph',
         'code_block' => 'blockCodeBlock',
@@ -36,17 +35,26 @@ final class Markdown
         'list' => 'blockList',
         'thematic_break' => 'blockThematicBreak',
         'table' => 'blockTable',
-        'admonition' => 'blockAdmonition',
-        'directive' => 'blockAdmonition',
-        'div' => 'div',
         'line_block' => 'lineBlock',
-        'definition_list' => 'definitionList',
         'figure_group' => 'blockFigureGroup',
-        'include' => 'blockInclude',
-        'block_extension' => 'blockBlockExtension',
         'raw_block' => 'rawBlock',
         'abbreviation_def' => 'blockAbbreviationDef',
         'link_reference_definition' => 'linkDefinition',
+    ];
+
+    /**
+     * The containers Markdown has no form for: their title lines and blocks join the blocks around them.
+     *
+     * @var array<string, string>
+     */
+    private const FLATTENED = [
+        'section' => 'flatSection',
+        'admonition' => 'flatTitled',
+        'directive' => 'flatTitled',
+        'div' => 'flatDiv',
+        'definition_list' => 'flatDefinitionList',
+        'include' => 'flatInclude',
+        'block_extension' => 'flatBlockExtension',
     ];
 
     /**
@@ -110,6 +118,20 @@ final class Markdown
     /**
      * @var array
      */
+    /**
+     * @var array<string, true>
+     */
+    /**
+     * The text GFM slugs: `<br>` adds none, a no-break space and an emoji shortcode are dropped, as 0.1 slugged them.
+     *
+     * @var array<string, string>
+     */
+    private const GFM_HEADING_TEXT = [
+        'hard_break' => '',
+        'non_breaking_space' => "\u{00a0}",
+        'symbol' => '',
+    ];
+
     /**
      * @var array<string, true>
      */
@@ -227,6 +249,20 @@ final class Markdown
 
     private ?Profile $profile;
 
+    /**
+     * Whether any text of the document could open a GFM autolink, so a document without one skips the line views.
+     */
+    private bool $autolinkCandidates = false;
+
+    /**
+     * Literal `:`, `.` and `@` that would open a GFM autolink, decided once per outermost inline list.
+     *
+     * @var array<int, array<int, true>>|null
+     */
+    private ?array $autolinks = null;
+
+    private bool $autolinkLine = false;
+
     private function __construct(private Exporter $x)
     {
         $this->profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
@@ -281,17 +317,28 @@ final class Markdown
      * @param string $text
      * @param bool $label
      * @param bool $bareLoneUnderscore
+     * @param array<int, true>|null $autolinks Byte positions of the text that would open a GFM autolink.
+     * @param int $base The offset of `$text` in the text the positions count in.
      *
      * @return string
      */
-    private static function escapeText(string $text, bool $label = false, bool $bareLoneUnderscore = false): string
-    {
+    private static function escapeText(
+        string $text,
+        bool $label = false,
+        bool $bareLoneUnderscore = false,
+        ?array $autolinks = null,
+        int $base = 0,
+    ): string {
         $value = self::clean($text);
 
         return (string)preg_replace_callback(
-            '/[_\\\\`*~\]\[<&]/',
-            static function (array $m) use ($value, $label, $bareLoneUnderscore): string {
+            $autolinks === null ? '/[_\\\\`*~\]\[<&]/' : '/[_\\\\`*~\]\[<&:.@]/',
+            static function (array $m) use ($value, $label, $bareLoneUnderscore, $autolinks, $base): string {
                 [$ch, $at] = $m[0];
+                if ($ch === ':' || $ch === '.' || $ch === '@') {
+                    // Both GFM readers link an address whatever escape its `@` takes, so an empty comment splits it.
+                    return isset($autolinks[$base + $at]) ? ($ch === '@' ? '<!---->@' : '\\' . $ch) : $ch;
+                }
                 if ($ch === '_') {
                     return $bareLoneUnderscore || self::isWord(self::charBefore($value, $at))
                     && self::isWord(self::charAt($value, $at + 1)) ? '_' : '\_';
@@ -329,9 +376,10 @@ final class Markdown
     {
         $value = self::clean(Exporter::str($node->f['value'] ?? ''));
         $label = $this->x->linkDepth > 0;
+        $autolinks = $this->autolinksOf($node);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return self::escapeText($value, $label, $this->bareLoneUnderscore);
+            return self::escapeText($value, $label, $this->bareLoneUnderscore, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -341,7 +389,8 @@ final class Markdown
         while ($from < $length) {
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
-            $out .= strpbrk($part, self::TEXT_SPECIAL) === false ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore);
+            $out .= strpbrk($part, self::TEXT_SPECIAL) === false && $autolinks === null
+                ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -536,6 +585,7 @@ final class Markdown
             if (!$inside) {
                 $this->bareLoneUnderscore = self::loneUnderscore($list);
             }
+            $autolinkRoot = $this->enterAutolinkLine($list);
             $out = '';
             $lastBreak = -1;
             $this->inlineLevel++;
@@ -567,10 +617,79 @@ final class Markdown
             } finally {
                 $this->inlineLevel--;
                 $this->bareLoneUnderscore = $previous;
+                if ($autolinkRoot) {
+                    $this->autolinkLine = false;
+                    $this->autolinks = null;
+                }
             }
 
             return $lastBreak < 0 ? $out : self::terminalBreak($out, $lastBreak);
         });
+    }
+
+    /**
+     * The outermost inline list outside link text decides the autolink escapes for every list it writes.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return bool
+     */
+    private function enterAutolinkLine(array $list): bool
+    {
+        if (!$this->autolinkCandidates || $this->autolinkLine || $this->x->linkDepth > 0) {
+            return false;
+        }
+        $this->autolinkLine = true;
+        $this->autolinks = MarkdownAutolinks::escapes($list, self::inlineLiteral(...), self::flattenedInlines(...));
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, true>|null
+     */
+    private function autolinksOf(Node $node): ?array
+    {
+        return $this->x->linkDepth > 0 ? null : $this->autolinks[spl_object_id($node)] ?? null;
+    }
+
+    /**
+     * The literal text a node writes with nothing of its own around it, before escaping.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function inlineLiteral(Node $node): ?string
+    {
+        $f = $node->f;
+
+        return match ($node->type) {
+            'text', 'literal_inline' => self::clean(Exporter::str($f['value'] ?? '')),
+            'mention' => self::clean(Exporter::mentionText($node)),
+            'tag' => self::clean('#' . Exporter::str($f['name'] ?? '')),
+            'citation_group' => self::clean(Exporter::str($f['raw'] ?? '')),
+            'symbol' => ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':',
+            default => null,
+        };
+    }
+
+    /**
+     * The inlines a span or an inline extension writes with no markup around them.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<\MarkupCarve\Carve\Node>|null
+     */
+    private static function flattenedInlines(Node $node): ?array
+    {
+        return match ($node->type) {
+            'span' => $node->children ?? [],
+            'inline_extension' => Exporter::extensionContent($node, false),
+            default => null,
+        };
     }
 
     /**
@@ -1026,6 +1145,21 @@ final class Markdown
         return preg_match('//u', $decoded) === 1 ? $decoded : $fragment;
     }
 
+    /**
+     * The Markdown title of a link or image: its own, its definition's, or its `title` attribute, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Export\Exporter $x
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string|null
+     */
+    private static function linkTitle(Exporter $x, Node $node): ?string
+    {
+        $attrs = $node->f['attrs'] ?? null;
+
+        return $x->tooltip($node) ?? ($attrs instanceof Attrs ? $attrs->exact('title') : null);
+    }
+
     private function link(Node $node): string
     {
         $key = $node->f['key'] ?? null;
@@ -1037,7 +1171,7 @@ final class Markdown
         }
         $destination = $this->linkDestination(Exporter::str($node->f['href'] ?? ''), $node);
         $text = $this->x->insideLink(fn (): string => $this->inlines($node->children ?? []));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         $titled = $title === null ? '' : ' "' . self::escapeTitle($title) . '"';
 
@@ -1053,7 +1187,7 @@ final class Markdown
         }
         $src = Exporter::stripBidi(self::clean(Exporter::str($node->f['src'] ?? '')));
         $src = self::destinationText($this->x->allowedDestination($src, $node));
-        $title = $this->x->tooltip($node);
+        $title = self::linkTitle($this->x, $node);
 
         return $title === null ? '![' . $alt . '](' . $src . ')' : '![' . $alt . '](' . $src . ' "' . self::escapeTitle($title) . '")';
     }
@@ -1101,7 +1235,9 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), $this->x->linkDepth > 0, $this->bareLoneUnderscore);
+        $value = Exporter::str($f['value'] ?? '');
+
+        return self::escapeText($value, $this->x->linkDepth > 0, $this->bareLoneUnderscore, $this->autolinksOf($node));
     }
 
     private function inlineEmphasis(Node $node): string
@@ -1137,7 +1273,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''));
+        return self::escapeText(Exporter::str($f['value'] ?? ''), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineInlineFootnote(Node $node): string
@@ -1182,7 +1318,7 @@ final class Markdown
         $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
             ? null : $this->x->socialUrl($mention, $name);
         if ($url === null) {
-            return self::escapeText($label);
+            return self::escapeText($label, autolinks: $this->autolinksOf($node));
         }
 
         return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
@@ -1211,7 +1347,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['raw'] ?? ''));
+        return self::escapeText(Exporter::str($f['raw'] ?? ''), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineSmartPunctuation(Node $node): string
@@ -1409,8 +1545,7 @@ final class Markdown
     }
 
     /**
-     * The blocks of a container. Two lists in a row keep apart only where their markers differ, so the second of two
-     * lists with the same bullet or delimiter takes the other one.
+     * The blocks of a container.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      *
@@ -1418,27 +1553,89 @@ final class Markdown
      */
     private function blocks(array $list): string
     {
-        return $this->x->nested(function () use ($list): string {
-            $out = '';
-            $previous = null;
+        $run = new BlockRun();
+        $this->writeBlocks($run, $list);
+
+        return $run->out;
+    }
+
+    /**
+     * Two lists in a row keep apart only where their markers differ, so the second of two lists with the same bullet or
+     * delimiter takes the other one. A flattened container writes its blocks into the same run, so a list after it
+     * compares with the last block it wrote.
+     *
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return void
+     */
+    private function writeBlocks(BlockRun $run, array $list): void
+    {
+        $this->x->nested(function () use ($run, $list): void {
             foreach ($list as $node) {
-                if ($node->type !== 'list') {
-                    $written = $this->block($node);
-                    if ($written !== '') {
-                        $previous = null;
-                    }
-                    $out .= $written;
-
-                    continue;
-                }
-                $mark = self::listMark($node);
-                $used = $previous === $mark ? self::alternateMark($mark) : $mark;
-                $out .= $this->block($node, $used);
-                $previous = $used;
+                $this->writeBlock($run, $node);
             }
-
-            return $out;
         });
+    }
+
+    private function writeBlock(BlockRun $run, Node $node): void
+    {
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null && $this->profileAdmits($node)) {
+            $this->attributesLoss($node);
+            $this->{$flat}($node, $run);
+        } elseif ($node->type === 'list') {
+            $mark = self::listMark($node);
+            $used = $run->previous === $mark ? self::alternateMark($mark) : $mark;
+            $run->out .= $this->block($node, $used);
+            $run->previous = $used;
+        } else {
+            $this->writeText($run, $this->block($node));
+        }
+    }
+
+    private function writeText(BlockRun $run, string $written): void
+    {
+        if ($written === '') {
+            return;
+        }
+        $run->out .= $written;
+        $run->previous = null;
+    }
+
+    /**
+     * Whether the profile lets a container write its blocks, rather than its degraded text.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private function profileAdmits(Node $node): bool
+    {
+        return $this->profile === null || $this->x->allowsExportBlock($node, $this->profile);
+    }
+
+    private function attributesLoss(Node $node): void
+    {
+        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
+            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
+        }
+    }
+
+    /**
+     * A flattened container written on its own, outside a run of its siblings.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $flat
+     *
+     * @return string
+     */
+    private function flattened(Node $node, string $flat): string
+    {
+        $run = new BlockRun();
+        $this->{$flat}($node, $run);
+
+        return $run->out;
     }
 
     /**
@@ -1496,21 +1693,28 @@ final class Markdown
 
             return '';
         }
-        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
-            $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
-        }
-
+        $this->attributesLoss($node);
         if ($node->type === 'list' && $mark !== null) {
             return $this->list($node, $mark);
+        }
+        $flat = self::FLATTENED[$node->type] ?? null;
+        if ($flat !== null) {
+            return $this->flattened($node, $flat);
         }
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
     }
 
-    private function blockSection(Node $node): string
+    private function flatSection(Node $node, BlockRun $run): void
     {
-        return $this->blocks($node->children ?? []);
+        $this->writeBlocks($run, $node->children ?? []);
+    }
+
+    private function flatTitled(Node $node, BlockRun $run): void
+    {
+        $this->writeText($run, $this->titleLines($node));
+        $this->writeBlocks($run, $node->children ?? []);
     }
 
     private function blockParagraph(Node $node): string
@@ -1551,11 +1755,6 @@ final class Markdown
         return $this->table($node, $caption);
     }
 
-    private function blockAdmonition(Node $node): string
-    {
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
-    }
-
     private function blockFigureGroup(Node $node): string
     {
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
@@ -1563,27 +1762,39 @@ final class Markdown
         return $this->figureGroup($node, $caption);
     }
 
-    private function blockInclude(Node $node): string
+    private function flatInclude(Node $node, BlockRun $run): void
     {
-        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        if ($node->children !== null) {
+            $this->writeBlocks($run, $node->children);
 
-        return $node->children === null
-            ? $this->captioned($node, self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n", $caption, "\n")
-            : $this->blocks($node->children);
+            return;
+        }
+        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        $text = self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n";
+        $this->writeText($run, $this->captioned($node, $text, $caption, "\n"));
     }
 
-    private function blockBlockExtension(Node $node): string
+    private function flatBlockExtension(Node $node, BlockRun $run): void
     {
-        return $this->x->extensionOutput($node, function () use ($node): string {
-            $table = ListTableMarkdown::asTable($node);
-            if ($table === null) {
-                return $this->blocks(Exporter::extensionContent($node, true));
-            }
-            $props = $node->f['props'] ?? null;
-            $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        if ($this->x->hasExtensionExporter($node)) {
+            $this->writeText($run, $this->x->extensionOutput($node, fn (): string => $this->flattened($node, 'flatExtensionFallback')));
 
-            return $label . $this->blockTable($table);
-        });
+            return;
+        }
+        $this->flatExtensionFallback($node, $run);
+    }
+
+    private function flatExtensionFallback(Node $node, BlockRun $run): void
+    {
+        $table = ListTableMarkdown::asTable($node);
+        if ($table === null) {
+            $this->writeBlocks($run, Exporter::extensionContent($node, true));
+
+            return;
+        }
+        $props = $node->f['props'] ?? null;
+        $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        $this->writeText($run, $label . $this->blockTable($table));
     }
 
     private function blockAbbreviationDef(Node $node): string
@@ -1594,11 +1805,18 @@ final class Markdown
             . self::escapeHtml(Exporter::str($f['expansion'] ?? '')) . "\n\n";
     }
 
-    private function div(Node $node): string
+    private function flatDiv(Node $node, BlockRun $run): void
     {
-        $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        $table = ListTableMarkdown::divAsTable($node);
+        if ($table !== null) {
+            $group = $node->f['groupLabel'] ?? null;
+            $label = is_string($group) ? self::strongLine(self::escapeText($group)) : '';
+            $this->writeText($run, $label . $this->blockTable($table));
 
-        return $this->titleLines($node) . $this->blocks($node->children ?? []);
+            return;
+        }
+        $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        $this->flatTitled($node, $run);
     }
 
     private function lineBlock(Node $node): string
@@ -1618,18 +1836,15 @@ final class Markdown
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
     }
 
-    private function definitionList(Node $node): string
+    private function flatDefinitionList(Node $node, BlockRun $run): void
     {
-        $out = '';
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
-                $out .= self::strongLine($this->inlines($child->children ?? []));
+                $this->writeText($run, self::strongLine($this->inlines($child->children ?? [])));
             } elseif ($child->type === 'definition_description') {
-                $out .= $this->blocks($child->children ?? []);
+                $this->writeBlocks($run, $child->children ?? []);
             }
         }
-
-        return $out;
     }
 
     private function figureGroup(Node $node, ?Node $caption): string
@@ -1947,8 +2162,11 @@ final class Markdown
         $out = '';
         $above = null;
         $aboveWritten = '';
+        $run = new BlockRun();
         foreach ($children as $child) {
-            $written = $this->block($child);
+            $run->out = '';
+            $this->writeBlock($run, $child);
+            $written = $run->out;
             if ($written === '') {
                 continue;
             }
@@ -2034,18 +2252,56 @@ final class Markdown
         $columns = PlainText::nodes($node->f['columns'] ?? []);
         $width = max(count($columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
         $line = static fn (array $cells): string => '| ' . implode(' | ', array_pad($cells, $width, '')) . ' |';
-        $align = [];
-        for ($at = 0; $at < $width; $at++) {
-            $column = $columns[$at] ?? null;
-            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? '';
-            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
-        }
+        $align = self::alignRow($columns, $width, $header === null ? self::bodyAligns($node) : []);
         $out = $line($header ?? []) . "\n| " . implode(' | ', $align) . " |\n";
         foreach ($rows as $row) {
             $out .= $line($row) . "\n";
         }
 
         return $this->captioned($node, $out . "\n", $caption, "\n\n");
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $columns
+     * @param int $width
+     * @param array<int, mixed> $fallback
+     *
+     * @return array<string>
+     */
+    private static function alignRow(array $columns, int $width, array $fallback): array
+    {
+        $align = [];
+        for ($at = 0; $at < $width; $at++) {
+            $column = $columns[$at] ?? null;
+            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? $fallback[$at] ?? '';
+            $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
+        }
+
+        return $align;
+    }
+
+    /**
+     * A table without a header row: each column takes the alignment of its first cell that has one, as 0.1 wrote it.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<int, mixed>
+     */
+    private static function bodyAligns(Node $node): array
+    {
+        $aligns = [];
+        foreach ($node->children ?? [] as $section) {
+            foreach ($section->type === 'comment' ? [] : $section->children ?? [] as $row) {
+                if ($row->type === 'comment') {
+                    continue;
+                }
+                foreach ($row->children ?? [] as $at => $cell) {
+                    $aligns[$at] ??= $cell->f['align'] ?? null;
+                }
+            }
+        }
+
+        return $aligns;
     }
 
     /**
@@ -2180,7 +2436,9 @@ final class Markdown
      */
     private function gfmSlug(Node $heading): string
     {
-        $slug = mb_strtolower(Slug::of($this->x->plainInlineText($heading->children ?? []), 'keep-case'), 'UTF-8');
+        $text = $this->x->plainInlineText($heading->children ?? [], self::GFM_HEADING_TEXT);
+        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
+        $slug = mb_strtolower($text, 'UTF-8');
 
         return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', $slug));
     }
@@ -2222,14 +2480,31 @@ final class Markdown
     {
         Exporter::eachNode($this->x->document, function (Node $node): void {
             $key = $node->f['key'] ?? null;
-            if (!is_string($key)) {
-                return;
-            }
-            if ($node->type === 'footnote') {
+            if (is_string($key) && $node->type === 'footnote') {
                 $this->footnotes[$key] = true;
-            } elseif (($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
+            } elseif (is_string($key) && ($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
                 $this->referenced[$key] = true;
+            } elseif (!$this->autolinkCandidates) {
+                $this->autolinkCandidates = self::mayAutolink($node);
             }
         });
+    }
+
+    /**
+     * Whether a node's text could take part in a bare autolink; an inline extension's fallback is no child of the walk.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private static function mayAutolink(Node $node): bool
+    {
+        if ($node->type === 'inline_extension') {
+            return true;
+        }
+        $value = $node->type === 'text' || $node->type === 'literal_inline'
+            ? Exporter::str($node->f['value'] ?? '') : self::inlineLiteral($node);
+
+        return $value !== null && MarkdownAutolinks::isCandidate($value);
     }
 }

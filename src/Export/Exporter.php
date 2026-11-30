@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
@@ -186,7 +187,11 @@ final class Exporter
             $options['extensions'] = $definitions;
         }
         $opts = Options::from($options);
-        $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o), null, Carve::class);
+        $resolve = Closure::bind(
+            static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, true, true),
+            null,
+            Carve::class,
+        );
         [$document, , $facts] = PlainText::withQuotes($opts->textQuotes(), static fn (): array => $resolve($tree, $opts));
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
@@ -303,16 +308,34 @@ final class Exporter
      */
     public function extensionOutput(Node $node, Closure $fallback): string
     {
-        $name = PlainText::str($node->f['name'] ?? '');
-        $version = $node->f['version'] ?? null;
-        $definition = $this->extensions[$name] ?? null;
-        $exporter = $definition !== null && $definition->version === $version
-            ? ($definition->exporters[$this->target] ?? null) : null;
+        $exporter = $this->extensionExporter($node);
         if ($exporter === null) {
             return $fallback();
         }
 
         return $exporter($node, new ExportHost($this->target, $fallback));
+    }
+
+    /**
+     * Whether a registered extension writes this node for the target.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    public function hasExtensionExporter(Node $node): bool
+    {
+        return $this->extensionExporter($node) !== null;
+    }
+
+    private function extensionExporter(Node $node): ?Closure
+    {
+        $name = PlainText::str($node->f['name'] ?? '');
+        $version = $node->f['version'] ?? null;
+        $definition = $this->extensions[$name] ?? null;
+
+        return $definition !== null && $definition->version === $version
+            ? ($definition->exporters[$this->target] ?? null) : null;
     }
 
     /**
@@ -443,7 +466,7 @@ final class Exporter
     }
 
     /**
-     * C2-H-086: the label part of an unresolved reference, as typed.
+     * C2-H-086, C2-H-139: the label part of an unresolved reference as typed, then its attribute block as text.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param string $key
@@ -452,11 +475,15 @@ final class Exporter
      */
     public static function referenceLabel(Node $node, string $key): string
     {
-        return match ($node->f['refForm'] ?? null) {
+        $label = match ($node->f['refForm'] ?? null) {
             'collapsed' => '[]',
             'shortcut' => '',
             default => '[' . $key . ']',
         };
+        $attrs = $node->f['attrs'] ?? null;
+        $lang = $node->f['lang'] ?? null;
+
+        return $label . InlineRenderer::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
@@ -647,13 +674,19 @@ final class Exporter
      * The text of inline content with no styling, for a measure or a slug.
      *
      * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<string, string> $own The text of node types that differ from the plain text, such as for a GFM slug.
      *
      * @return string
      */
-    public function plainInlineText(array $nodes): string
+    public function plainInlineText(array $nodes, array $own = []): string
     {
         $out = '';
         foreach ($nodes as $node) {
+            if (isset($own[$node->type])) {
+                $out .= $own[$node->type];
+
+                continue;
+            }
             $f = $node->f;
             $field = self::PLAIN_FIELD[$node->type] ?? null;
             if ($field !== null) {
@@ -661,13 +694,19 @@ final class Exporter
 
                 continue;
             }
-            $out .= self::PLAIN_FIXED[$node->type] ?? $this->plainNode($node);
+            $out .= self::PLAIN_FIXED[$node->type] ?? $this->plainNode($node, $own);
         }
 
         return $out;
     }
 
-    private function plainNode(Node $node): string
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string, string> $own
+     *
+     * @return string
+     */
+    private function plainNode(Node $node, array $own): string
     {
         $f = $node->f;
 
@@ -679,7 +718,7 @@ final class Exporter
             'xref' => $this->plainXref($node),
             'caption_number' => is_int($f['n'] ?? null) ? (string)$f['n'] : '#',
             'ruby' => $this->plainRuby($node),
-            default => $this->plainInlineText($node->children ?? []),
+            default => $this->plainInlineText($node->children ?? [], $own),
         };
     }
 

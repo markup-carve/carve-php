@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\ExportHeadingIds;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Citations;
@@ -1402,15 +1403,20 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $expand Run the snippet expansion (C2-N-091); the editor bridge keeps the authored uses.
+     * @param bool $exportIds Resolve with the heading ids of the tree's parse, as an export does (C2-H-022, C2-H-131).
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: string|null, 2: \MarkupCarve\Carve\Resolve\Facts|null}
      */
-    private static function resolvedTree(Node|array $tree, Options $opts, bool $expand = true): array
+    private static function resolvedTree(Node|array $tree, Options $opts, bool $expand = true, bool $exportIds = false): array
     {
         $source = $tree instanceof Node ? self::sourceOf($tree) : null;
         $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions));
         if ($source !== null) {
             self::checkRenderInput($source, $opts);
+        }
+        if ($exportIds) {
+            $opts = clone $opts;
+            $opts->headingIds = ExportHeadingIds::of($doc);
         }
         $gc = self::collectorOff();
         try {
