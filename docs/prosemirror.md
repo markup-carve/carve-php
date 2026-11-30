@@ -214,6 +214,15 @@ The way back also reads what a Tiptap setup without the kit's own content makes:
 - In a table without a head, the leading rows whose cells are all `tableHeader` are the head, as they are when the
   written source is parsed.
 - A block-level `image` (Tiptap's Image default) is an image paragraph, the tree of `![alt](src)`.
+- A Mention extension's `mention` node is the mention its `id` names, or its `label` when there is no `id`:
+  `{"type": "mention", "attrs": {"id": "alice"}}` saves as `@alice`. A name that `@name` does not read back as one
+  mention is written as text, `\@Lea Thompson`. A different `label` beside the `id` is listed by
+  `ignoredAttributes()`, and a node with neither is left out.
+- Text and other inline nodes directly in a cell, as older editors saved them, are the cell's paragraph.
+
+Documents saved by the 0.1 kit also load for its inline nodes: `carveMention` and `carveTag` as above (`#name` for a
+tag), and `carveLiteral` and `carveCommentInline` with their text as child content or in the older `content`
+attribute.
 
 `ignoredAttributes()` lists every attribute the last save did not read, with the JSON pointer of its node or mark.
 Examples are the `textAlign` of a TextAlign extension, a link's `target` and the `colwidth` of a resized column. Null
