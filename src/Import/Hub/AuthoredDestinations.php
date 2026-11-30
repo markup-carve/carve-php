@@ -62,7 +62,7 @@ final class AuthoredDestinations
         }
         $url = '%"\\\\^`{|}\[\]\x7f-\xff';
         $chars = '<>' . $url;
-        $definition = '/^[ \t>]*+\[(?!\^)(?:[^\]\n\\\\]|\\\\.)++\]:[ \t]*+\n?[^\n' . $chars . ']*+[' . $chars . ']/m';
+        $definition = '/^[ \t>]*+\[(?!\^)(?:[^\]\\\\\n]|\\\\.|\n(?![ \t>]*\r?\n))++\]:[ \t]*+\r?\n?[^\n' . $chars . ']*+[' . $chars . ']/m';
         $autolink = '/<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>' . $url . ']*+[' . $url . ']/';
 
         return (str_contains($source, ']:') && preg_match($definition, $source) === 1)
@@ -125,13 +125,12 @@ final class AuthoredDestinations
         if (isset($this->referenceDestinations[$id])) {
             return $this->referenceDestinations[$id];
         }
-        $label = mb_strtolower(trim($reference->getLabel()));
-        foreach ($this->definitions()[$label] ?? [] as [$line, $at]) {
+        foreach ($this->definitions()[self::label($reference->getLabel())] ?? [] as [$line, $at]) {
             if ($this->hasCode && $this->inCode($at)) {
                 continue;
             }
             $start = strpos($line, ']:');
-            $lineEnd = strpos($line, "\n");
+            $lineEnd = $start === false ? false : strpos($line, "\n", $start);
             if ($start !== false && $lineEnd !== false && trim(substr($line, $start + 2, $lineEnd - $start - 2)) === '') {
                 $start = $lineEnd - 1;
             }
@@ -146,6 +145,11 @@ final class AuthoredDestinations
         return null;
     }
 
+    private static function label(string $label): string
+    {
+        return mb_strtolower(trim((string)preg_replace('/(?:\r?\n[ \t>]*|[ \t])+/', ' ', $label)));
+    }
+
     /**
      * @return array<string, array<array{string, int}>>
      */
@@ -156,7 +160,7 @@ final class AuthoredDestinations
         }
         $this->definitions = [];
         preg_match_all(
-            '/^ {0,3}(?:> ?)* {0,3}\[([^\r\n]+?)\]:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)?/m',
+            '/^ {0,3}(?:> ?)* {0,3}\[((?:[^\r\n]|\r?\n(?![ \t>]*\r?\n))+?)\]:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)?/m',
             $this->source,
             $matches,
             PREG_OFFSET_CAPTURE,
@@ -165,8 +169,7 @@ final class AuthoredDestinations
             if ($this->continuesParagraph($at)) {
                 continue;
             }
-            $label = mb_strtolower(trim($matches[1][$i][0]));
-            $this->definitions[$label][] = [$line, $at];
+            $this->definitions[self::label($matches[1][$i][0])][] = [$line, $at];
         }
 
         return $this->definitions;
