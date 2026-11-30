@@ -1009,7 +1009,7 @@ final class Inline
      */
     private function readBack(array $nodes, array $parts, string $out, string $path): void
     {
-        $glued = self::gluedPart($parts, $out);
+        $glued = self::gluedPart($nodes, $parts, $out);
         if ($glued === null) {
             return;
         }
@@ -1059,20 +1059,46 @@ final class Inline
     /**
      * The first part whose closing backtick the part behind it joins.
      *
+     * @param array<mixed> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts
      * @param string $out
      *
      * @return int|null
      */
-    private static function gluedPart(array $parts, string $out): ?int
+    private static function gluedPart(array $nodes, array $parts, string $out): ?int
     {
         foreach ($parts[0] as $k => $start) {
-            if ($k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`') {
+            if (
+                $k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`'
+                && !self::escapedTick($nodes, $parts[2][$k - 1], $out, $start - 1)
+            ) {
                 return $k - 1;
             }
         }
 
         return null;
+    }
+
+    /**
+     * C2-I-015: a backtick that a part other than a verbatim span ends with behind an odd run of backslashes is
+     * escaped text, no closer a run behind it could join.
+     *
+     * @param array<mixed> $nodes
+     * @param int $last The last node of the part.
+     * @param string $out
+     * @param int $at The backtick in `$out`.
+     */
+    private static function escapedTick(array $nodes, int $last, string $out, int $at): bool
+    {
+        if (isset(self::VERBATIM[self::str((array)($nodes[$last] ?? []), 'type')])) {
+            return false;
+        }
+        $run = 0;
+        while ($at - $run > 0 && $out[$at - $run - 1] === '\\') {
+            $run++;
+        }
+
+        return $run % 2 === 1;
     }
 
     /**
