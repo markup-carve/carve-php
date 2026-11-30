@@ -336,7 +336,8 @@ final class DjotInlineParser extends InlineParser
         $label = substr($text, $end + 2, $labelEnd - $end - 2);
         $link = new Link();
         $this->parseInlines($link, $linkText, $this->textOrigin + $pos + 1);
-        $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $label === '' ? $this->extractText($link) : $label) ?? '', " \t\r\n");
+        $ref = $label === '' ? $this->extractText($link) : self::unescapeLabel($label);
+        $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
         $link->setReferenceLabel($label === '' ? '' : $ref);
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
         $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
@@ -362,6 +363,18 @@ final class DjotInlineParser extends InlineParser
         }
 
         return ['node' => $link, 'pos' => $endPos];
+    }
+
+    /**
+     * djot.js matches an explicit label by its text, so a backslash escape counts as the character it escapes.
+     */
+    private static function unescapeLabel(string $label): string
+    {
+        if (!str_contains($label, '\\')) {
+            return $label;
+        }
+
+        return preg_replace('/\\\\([!-\/:-@\[-`{-~ ])/', '$1', $label) ?? $label;
     }
 
     /**

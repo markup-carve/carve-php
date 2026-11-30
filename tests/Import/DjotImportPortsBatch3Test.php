@@ -92,4 +92,17 @@ final class DjotImportPortsBatch3Test extends TestCase
             Carve::render($source),
         );
     }
+
+    /**
+     * 0.1.18 DjotReferenceLayoutTest::testBracketAndPipeLabelResolvesInsideItsTableCell
+     */
+    public function testAnEscapedReferenceLabelMatchesItsDefinition(): void
+    {
+        $source = Carve::importDocument("[a[b|c]: /u\n\n| [x][a\\[b\\|c] |\n", ['from' => 'djot'])->source;
+        $this->assertSame("| [x](/u) |\n", $source);
+        $this->assertSame(
+            "<table>\n  <tbody>\n    <tr><td><a href=\"/u\">x</a></td></tr>\n  </tbody>\n</table>",
+            Carve::render($source),
+        );
+    }
 }
