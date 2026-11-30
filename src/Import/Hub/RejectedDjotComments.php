@@ -53,8 +53,9 @@ final class RejectedDjotComments
             $listBlank = $listOpen && trim($line) === '';
             $opening = self::opening($line);
             $quotedParagraph = $opening !== null && self::quotedParagraphRefusal($lines, $i, $opening, $paragraphOpen);
+            $closesQuote = self::closesDeeperQuote($depth, $quoteDepth, $paragraphOpen);
             $blockPosition = $opening !== null
-                && (self::blockPosition($opening, $listOpen, $paragraphOpen) || $quotedParagraph);
+                && (self::blockPosition($opening, $listOpen, $paragraphOpen || $closesQuote, $closesQuote) || $quotedParagraph);
             $refusal = $blockPosition ? self::refusal($lines, $i, $opening) : null;
             if ($refusal !== null && self::quoteBoundary($lines, $refusal, $opening)) {
                 $blockPosition = false;
@@ -68,7 +69,7 @@ final class RejectedDjotComments
                     $listOpen = false;
                     $paragraphOpen = false;
                 }
-                if (self::headingBefore($lines, $i, $quote, $paragraphOpen)) {
+                if ($closesQuote || self::headingBefore($lines, $i, $quote, $paragraphOpen)) {
                     $out[] = $quote === '' ? '' : rtrim($quote);
                 }
                 if ($lazyQuoteEnded && $quote === '' && end($out) !== '') {
@@ -377,6 +378,15 @@ final class RejectedDjotComments
     }
 
     /**
+     * As djot.js, a `{` line under fewer quote marks than the open paragraph starts a block: it is no lazy line, and
+     * the deeper quote ends before it.
+     */
+    private static function closesDeeperQuote(int $depth, int $quoteDepth, bool $paragraphOpen): bool
+    {
+        return $paragraphOpen && $depth > 0 && $depth < $quoteDepth;
+    }
+
+    /**
      * @return array{string, string}
      */
     private static function quoteParts(string $line): array
@@ -394,11 +404,12 @@ final class RejectedDjotComments
      * @param array{int, string, bool} $opening
      * @param bool $listOpen
      * @param bool $paragraphOpen
+     * @param bool $closesQuote
      */
-    private static function blockPosition(array $opening, bool $listOpen, bool $paragraphOpen): bool
+    private static function blockPosition(array $opening, bool $listOpen, bool $paragraphOpen, bool $closesQuote): bool
     {
         [$brace, $quote, $marker] = $opening;
-        if ($marker) {
+        if ($marker || $closesQuote) {
             return true;
         }
         if ($listOpen) {
