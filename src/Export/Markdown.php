@@ -908,15 +908,37 @@ final class Markdown
     private function inlineMention(Node $node): string
     {
         $f = $node->f;
+        $name = Exporter::str($f['target'] ?? '');
 
-        return self::escapeText(isset($f['label']) ? Exporter::str($f['label']) : '@' . Exporter::str($f['target'] ?? ''));
+        return $this->social($node, true, $name, isset($f['label']) ? Exporter::str($f['label']) : '@' . $name);
     }
 
     private function inlineTag(Node $node): string
     {
-        $f = $node->f;
+        $name = Exporter::str($node->f['name'] ?? '');
 
-        return self::escapeText('#' . Exporter::str($f['name'] ?? ''));
+        return $this->social($node, false, $name, '#' . $name);
+    }
+
+    /**
+     * C2-H-126: a mention or a tag is a link where `social` gives a URL for it, as in the HTML render.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param bool $mention
+     * @param string $name
+     * @param string $label
+     *
+     * @return string
+     */
+    private function social(Node $node, bool $mention, string $name, string $label): string
+    {
+        $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
+            ? null : $this->x->socialUrl($mention, $name);
+        if ($url === null) {
+            return self::escapeText($label);
+        }
+
+        return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
     }
 
     private function inlineInlineExtension(Node $node): string
