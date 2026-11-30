@@ -14,6 +14,26 @@ use PHPUnit\Framework\TestCase;
 final class ImporterPortBatch6Test extends TestCase
 {
     /**
+     * 0.1.18 tests/TestCase/Converter/DjotPhpExtensionImportTest.php::testStrictDjotKeepsExtensionOpenersLiteral.
+     */
+    public function testStrictDjotKeepsALabeledFenceInline(): void
+    {
+        $source = Carve::importDocument("``` php [Example]\ncode\n```\n", ['from' => 'djot'])->source;
+
+        $this->assertSame("` php [Example]\ncode\n`\n", $source);
+        $this->assertSame("<p><code> php [Example]\ncode\n</code></p>", Carve::toHtml($source));
+    }
+
+    public function testFenceInfoWithoutSpaceStillOpensCode(): void
+    {
+        $this->assertSame("```php\ncode\n```\n", Carve::importDocument("``` php\ncode\n```\n", ['from' => 'djot'])->source);
+        $this->assertSame(
+            "- a\n\n  ` php [E]\n  code\n  `\n",
+            Carve::importDocument("- a\n\n  ``` php [E]\n  code\n  ```\n", ['from' => 'djot'])->source,
+        );
+    }
+
+    /**
      * 0.1.14 carve-rs src/djot_migrate/attribute_list_tests.rs: classes accumulate across adjacent groups.
      */
     public function testAdjacentClassGroupsKeepBothClasses(): void

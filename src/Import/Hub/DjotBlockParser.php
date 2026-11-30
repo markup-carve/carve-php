@@ -46,6 +46,7 @@ final class DjotBlockParser extends BlockParser
     {
         parent::__construct();
         $this->inlineParser = new DjotInlineParser($this);
+        $this->fencedBlockParser = new DjotFencedBlockParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = new DjotListParser($opensBlock);
