@@ -706,8 +706,8 @@ final class Carve
 
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
-     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`
-     * and `strictLosses` (C2-M-082). Needs `ext-dom`.
+     * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`,
+     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
      *
      * @param string $html
      * @param array<string, mixed> $options
@@ -922,6 +922,10 @@ final class Carve
         }
         if (array_key_exists('maxNodes', $options)) {
             throw new OptionError('option maxNodes: HTML only');
+        }
+        if (array_key_exists('maxDepth', $options)) {
+            $depth = $options['maxDepth'];
+            throw new OptionError(is_int($depth) && $depth >= 0 ? 'option maxDepth: HTML only' : 'option maxDepth: not a count');
         }
         $math = array_key_exists('math', $options) ? $options['math'] : false;
         if (array_key_exists('math', $options) && $from === 'djot') {

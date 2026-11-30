@@ -121,7 +121,9 @@ gate: it rewrites them only under `--upgrade`, in such a document, or when `--ru
 
 Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`
 or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`, an `ImportInputError` with
-`$limit === 'nodes'`. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
+`$limit === 'nodes'`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same calls (HTML only): an element
+nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$limit === 'depth'` before
+conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
 
 | 0.1 | 0.2 |
 |---|---|
