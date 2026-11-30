@@ -229,13 +229,16 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
     }
 
     /**
-     * Outputs of carve-js main: a backslash escapes an opener's first backtick, and is literal inside a span.
+     * Outputs of carve-js main: a backslash escapes an opener's first backtick and is literal inside a span, and a
+     * continuation line loses its initial whitespace.
      *
      * @return array<string, array{string, string}>
      */
     public static function escapedBacktickExpansions(): array
     {
         return [
+            'indented continuation line' => ['*[A]: `foo' . "\n" . '   bar`', '*[A]: `foo bar`'],
+            'indented quoted continuation line' => ['> *[A]: `x' . "\n" . '>  y`', '>' . "\n\n" . '*[A]: `x y`'],
             'escaped opener' => ['*[A]: \\`foo' . "\n" . 'bar`', '*[A]: \\`foo' . "\n\n" . 'bar`'],
             'escaped opener of a longer run' => ['*[A]: x \\``foo' . "\n" . 'bar`', '*[A]: x \\``foo bar`'],
             'backslash before a closer' => ['*[A]: `foo' . "\n" . 'bar\\`', '*[A]: `foo bar\\`'],

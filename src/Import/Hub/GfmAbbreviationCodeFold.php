@@ -83,7 +83,8 @@ final class GfmAbbreviationCodeFold
                 $last = $continuation;
                 $ending = substr($lines[$last], strlen(rtrim($lines[$last], "\r\n")));
                 for ($i = $at + 1; $i <= $last; $i++) {
-                    $piece = self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent);
+                    // A paragraph strips the initial whitespace of each line (CommonMark 4.8).
+                    $piece = ltrim((string)self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent), " \t");
                     $line .= ' ' . $piece;
                     $lines[$i] = '';
                 }
