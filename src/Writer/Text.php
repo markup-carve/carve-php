@@ -3940,7 +3940,8 @@ final class Text
     public static function opensBlock(string $line, ?Context $context = null, bool $first = false): bool
     {
         $line = ltrim($line, " \t");
-        if ($line === '' || strspn($line, '`') >= 3) {
+        // C2-B-108: a backtick run with a backtick in its info string opens no fence.
+        if ($line === '' || (strspn($line, '`') >= 3 && LineShapes::codeFence($line, 0, strlen($line)) !== null)) {
             return true;
         }
         if ($context !== null && str_starts_with($line, '%%')) {
@@ -4589,14 +4590,6 @@ final class Text
         }
         if (!in_array($c->owner, ['body', 'description'], true)) {
             return -1;
-        }
-        if ($ch === ':' && $c->owner === 'description') {
-            // A comment-only line does not open a definition on the paragraph's next line (C2-B-137).
-            if ($c->lineCommentBefore) {
-                return -1;
-            }
-
-            return $gap || substr($line, 1, 1) === ':' ? 0 : -1;
         }
         if (Markers::quickReject($line, 0, strlen($line))) {
             return -1;
