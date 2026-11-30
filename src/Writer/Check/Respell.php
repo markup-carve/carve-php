@@ -480,11 +480,11 @@ final class Respell
     {
         $owner = $c->owner;
         $e = $es[$i];
-        if ($owner === null || !isset(Compare::BRACKETED[$owner->type]) || !$e->hasChildren()) {
+        if ($owner === null || !isset(Compare::BRACKETED[$owner->type]) || $e->writtenInlines() === []) {
             return false;
         }
         $below = [];
-        foreach (Compare::textsBelow($e) as $text) {
+        foreach (Compare::textsBelow($e, true) as $text) {
             $below[spl_object_id($text)] = true;
         }
         $open = [];

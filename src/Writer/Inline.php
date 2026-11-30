@@ -2606,9 +2606,9 @@ final class Inline
         $this->w->lose($path, 'ruby', null);
         $out = '';
         [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
-        // Each base and annotation is written as content of its own, with no neighbor and no bracket around it.
+        // Each base and annotation is written as content of its own, with no neighbor; a bracket around the ruby still
+        // reaches its text (C2-W-125).
         $c->inRuby = true;
-        $c->inBracket = false;
         foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
             $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
             $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
@@ -3491,10 +3491,37 @@ final class Inline
             if ($type === 'text') {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
                 self::pairText($value, $key, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+            } elseif ($type === 'ruby') {
+                // C2-A-175: pair text stands in the bracket around the ruby, each base before its annotation.
+                foreach (self::rubyTexts($node, $key) as $at => $texts) {
+                    self::pairWalk($texts, $at, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+                }
             } elseif (!in_array($type, self::BARRIERS, true) && is_array($node['children'] ?? null)) {
                 self::pairWalk($node['children'], $key . '/children', $open, $nested, $paired, $labels, $notes, $deepest, $walk);
             }
         }
+    }
+
+    /**
+     * The base and annotation lists of the ruby `$node` at `$key`, by path, in written order.
+     *
+     * @param array<mixed> $node
+     * @param string $key
+     *
+     * @return array<string, array<mixed>>
+     */
+    private static function rubyTexts(array $node, string $key): array
+    {
+        $lists = [];
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+            foreach (['base', 'annotation'] as $slot) {
+                if (is_array($pair) && is_array($pair[$slot] ?? null)) {
+                    $lists["{$key}/pairs/{$k}/{$slot}"] = $pair[$slot];
+                }
+            }
+        }
+
+        return $lists;
     }
 
     /**
