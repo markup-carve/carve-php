@@ -1791,6 +1791,10 @@ final class Writer
         bool $risk,
         ?array $groups,
     ): ?WriteResult {
+        // C2-A-175: as in carve-js, a tree that loses only nodes with no spelling is repaired around them.
+        if (self::onlyUnspelledLosses($tree, $result)) {
+            return self::unspelledRepair($tree, $layout, $options);
+        }
         if (self::$cellKinds && $result->diagnostics === []) {
             $read = self::readBackResult($result, $tree, $layout, $options, $parsed);
             if ($read !== null) {
@@ -2802,10 +2806,11 @@ final class Writer
      * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses Takes the losses of each group.
      *
      * @return array{string, bool}
      */
-    private static function passesRepair(array $tree, ?array $layout, array $options): array
+    private static function passesRepair(array $tree, ?array $layout, array $options, array &$losses = []): array
     {
         $ranges = null;
         $bare = self::recordedBare($tree, $layout, $options, [], $ranges);
@@ -2852,12 +2857,76 @@ final class Writer
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
+            array_push($losses, ...$w->lossLog);
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
         return [$joined . substr($bare, $at), $lost];
+    }
+
+    /**
+     * C2-A-175: whether every loss of the local write is a ruby or small caps, which have no spelling of their own.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     */
+    private static function onlyUnspelledLosses(array $tree, WriteResult $result): bool
+    {
+        if ($result->diagnostics === [] || getenv('CARVE_LEGACY_REPAIR') !== false) {
+            return false;
+        }
+        foreach ($result->diagnostics as $diagnostic) {
+            if ($diagnostic->code !== 'structure-unspellable') {
+                return false;
+            }
+            $node = $tree;
+            foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
+                $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
+            }
+            if (!is_array($node) || !in_array($node['type'] ?? null, ['ruby', 'small_caps'], true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * carve-js `writeDocument` for a tree whose only losses have no spelling: each group goes through `Check\Passes`,
+     * which loses those nodes as it writes them, and reports what the passes lost.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private static function unspelledRepair(array $tree, ?array $layout, array $options): WriteResult
+    {
+        $losses = [];
+        [$source] = self::passesRepair($tree, $layout, $options, $losses);
+        $diagnostics = [];
+        foreach ($losses as [$node, $field]) {
+            $type = $node->type;
+            $diagnostics[] = $field === null
+                ? new Diagnostic(
+                    'structure-unspellable',
+                    'warning',
+                    'render-loss',
+                    "Carve source cannot spell a $type node here",
+                    $node->path,
+                )
+                : new Diagnostic(
+                    'field-unspellable',
+                    'warning',
+                    'render-loss',
+                    "Carve source cannot spell the $field field of a $type node here",
+                    // The field is a step of the path only where the node holds it.
+                    array_key_exists($field, $node->fieldMap()) ? $node->path . '/' . $field : $node->path,
+                );
+        }
+
+        return new WriteResult($source, $diagnostics);
     }
 
     /**

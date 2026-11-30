@@ -394,11 +394,34 @@ final class TreeGroupWriter implements GroupWriter
             if ($at > 0 && Compare::joinsNextCode($nodes, $at - 1)) {
                 $w->lose($node, null);
             }
+            if ($node->type === 'ruby' || $node->type === 'small_caps') {
+                $w->lose($node, null);
+                self::markLostContent($w, $node);
+            }
+            if ($node->type === 'ruby') {
+                foreach ($node->slot('pairs') ?? [] as $pair) {
+                    self::loseWritten($w, $pair->slot('base') ?? []);
+                    self::loseWritten($w, $pair->slot('annotation') ?? []);
+                }
+            }
             $children = $node->children();
             if (isset(self::TEXT_LEAVES[$node->type]) && $children === []) {
                 $w->lose($node, null);
             } elseif ($children !== []) {
                 self::loseWritten($w, $children);
+            }
+        }
+    }
+
+    /**
+     * C2-A-175: records the pair text of the lost `node`, which takes only bracket escapes (`Compare::escapeAt`).
+     */
+    private static function markLostContent(WriterState $w, Node $node): void
+    {
+        foreach ($node->writtenInlines() as $child) {
+            if ($child->type === 'text') {
+                $w->shared->lostContent[spl_object_id($child)] = true;
+                $w->shared->held[] = $child;
             }
         }
     }
@@ -515,6 +538,7 @@ final class TreeGroupWriter implements GroupWriter
                 continue;
             }
             $id = spl_object_id($text);
+            $w->linkLone[$id] = array_keys($offsets);
             $current = $w->escapes[$id] ?? [];
             $added = array_diff(array_keys($offsets), $current);
             if ($added === []) {
