@@ -815,15 +815,19 @@ final class Inline
     }
 
     /**
-     * In the bare spelling the node's own opener is left open and takes the first `$mark}` behind it. carve-js tries the
-     * escape only where the text keeps characters past that closer; with no closer in the text, not before a run of the
-     * mark inside a node of that mark.
+     * In the bare spelling the node's own opener is left open and takes the first `$mark}` behind it. carve-js keeps the
+     * trial only where the text keeps characters past that closer; with no closer in the text, only where the mark could
+     * open (a character behind it that is no space and no run of the mark), outside brackets and outside spans of
+     * other marks.
      */
     private static function keepsTextBehind(string $value, string $mark, Context $c): bool
     {
         $at = strpos($value, $mark . '}');
         if ($at === false) {
-            return ($value[1] ?? '') !== $mark || !str_contains($c->marks, $mark);
+            $second = $value[1] ?? ' ';
+
+            return $second !== $mark && !ctype_space($second) && !$c->inBracket
+                && ($c->marks === '' || str_contains($c->marks, $mark));
         }
 
         return $at + 2 < strlen($value);
