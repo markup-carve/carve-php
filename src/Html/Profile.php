@@ -98,6 +98,22 @@ final class Profile
     }
 
     /**
+     * Whether the profile `$name` admits the inline type `$type`, nesting aside.
+     *
+     * @param string $name
+     * @param string $type
+     *
+     * @return bool
+     */
+    public static function admitsInlineType(string $name, string $type): bool
+    {
+        $spec = Tables::PROFILES[$name] ?? [];
+
+        return (!isset($spec['allowed_inline']) || in_array($type, $spec['allowed_inline'], true))
+            && !in_array($type, $spec['denied_inline'] ?? [], true);
+    }
+
+    /**
      * @var array<string, true>|null
      */
     private ?array $allowedBlock = null;

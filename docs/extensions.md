@@ -197,8 +197,11 @@ replace authored pairs of those names.
 `SmartQuotes::bundle(locale, openDoubleQuote, closeDoubleQuote, openSingleQuote, closeSingleQuote)` sets the quote
 glyphs smart typography writes; the `smartTypography` option still turns it on. The locale is matched exactly, then
 by its language, then falls back to English; `SmartQuotes::locales()` lists the table and
-`SmartQuotes::isLocaleSupported()` checks one. Only quote nodes that carry the default glyph of their kind change,
-and a closing single quote between two letters stays an apostrophe.
+`SmartQuotes::isLocaleSupported()` checks one. Only quote nodes that carry the default glyph of their kind change.
+An apostrophe is a closing single quote and takes its glyph (C2-I-105). The glyphs also reach generated text, such as
+task names, cross-reference text and index back-link names, and the Markdown, plain-text and ANSI exports when the
+bundle is in their `extensions` option. Straight glyphs for all four reproduce the 0.1 quotes-source mode:
+`SmartQuotes::bundle('en', '"', '"', "'", "'")`.
 
 ```php
 use MarkupCarve\Carve\Carve;

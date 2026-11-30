@@ -197,6 +197,20 @@ final class Carve
     private static function renderDetailed(Node|array|string $input, array $transforms, array $options): RenderResult
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return PlainText::withQuotes(
+            $opts->textQuotes(),
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
+        );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Options $opts
+     */
+    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
+    {
         $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         if (is_string($input)) {
             $source = $input;
@@ -600,13 +614,26 @@ final class Carve
      * @param string $source
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\RenderError
-     *
      * @return string
      */
     public static function toHtml(string $source, array $options = []): string
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return PlainText::withQuotes($opts->textQuotes(), static fn (): string => self::sourceHtml($source, $options, $opts));
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options $opts
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     *
+     * @return string
+     */
+    private static function sourceHtml(string $source, array $options, Options $opts): string
+    {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($source, $options, $opts);
         }
@@ -815,8 +842,6 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\RenderError A loss under `strictLosses`.
-     *
      * @return string
      */
     public static function render(Node|array|string $input, array $options = []): string
@@ -825,6 +850,21 @@ final class Carve
             return self::toHtml($input, $options);
         }
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return PlainText::withQuotes($opts->textQuotes(), static fn (): string => self::treeHtml($input, $options, $opts));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $input
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options $opts
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     *
+     * @return string
+     */
+    private static function treeHtml(Node|array $input, array $options, Options $opts): string
+    {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);
         }

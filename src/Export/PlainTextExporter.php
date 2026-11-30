@@ -26,7 +26,7 @@ final class PlainTextExporter implements OutputWriter
     {
         $x = Exporter::start('plain', $tree, $options);
 
-        return $x->finish(Text::export($x, false), ($options['strictLosses'] ?? false) === true);
+        return $x->finish($x->write(static fn (): string => Text::export($x, false)), ($options['strictLosses'] ?? false) === true);
     }
 
     public function target(): string

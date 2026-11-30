@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use Closure;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -45,6 +47,64 @@ final class PlainText
         'mention' => ['target', '@'],
         'tag' => ['name', '#'],
     ];
+
+    /**
+     * The quote kinds, by their place in a glyph set.
+     *
+     * @var array<string, int>
+     */
+    private const QUOTE_AT = ['left_double_quote' => 0, 'right_double_quote' => 1, 'left_single_quote' => 2, 'right_single_quote' => 3];
+
+    /**
+     * The quote glyphs plain text writes; a render or an export sets them while smart typography is on.
+     *
+     * @var array{0: string, 1: string, 2: string, 3: string}|null
+     */
+    private static ?array $quotes = null;
+
+    /**
+     * Runs `$run` with plain text writing the quotes as `$quotes` (C2-H-143: the glyph a node is written as).
+     *
+     * @template T
+     *
+     * @param array{0: string, 1: string, 2: string, 3: string}|null $quotes
+     * @param \Closure(): T $run
+     *
+     * @return T
+     */
+    public static function withQuotes(?array $quotes, Closure $run): mixed
+    {
+        $outer = self::$quotes;
+        self::$quotes = $quotes;
+        try {
+            return $run();
+        } finally {
+            self::$quotes = $outer;
+        }
+    }
+
+    /**
+     * C2-X-075, C2-I-105: the glyph a smart punctuation node is written as under `$quotes`. A quote, the apostrophe
+     * included, that carries the glyph of its kind takes that of `$quotes`; an authored glyph stays.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array{0: string, 1: string, 2: string, 3: string} $quotes
+     *
+     * @return string
+     */
+    public static function quotedGlyph(Node $node, array $quotes): string
+    {
+        $f = $node->f;
+        $kind = $f['kind'] ?? null;
+        $own = is_string($kind) ? Tables::SMART_GLYPHS[$kind] ?? null : null;
+        $glyph = $f['glyph'] ?? $own ?? $f['source'] ?? '';
+        if ($glyph !== $own) {
+            return is_string($glyph) ? $glyph : self::str($glyph);
+        }
+        $at = self::QUOTE_AT[$kind] ?? null;
+
+        return $at === null ? $glyph : $quotes[$at];
+    }
 
     /**
      * C2-H-143: only nodes in the default arm take their children's plain text.
@@ -111,7 +171,8 @@ final class PlainText
         $f = $node->f;
 
         return match ($node->type) {
-            'smart_punctuation' => self::str($f['glyph'] ?? $f['source'] ?? ''),
+            'smart_punctuation' => self::$quotes === null
+                ? self::str($f['glyph'] ?? $f['source'] ?? '') : self::quotedGlyph($node, self::$quotes),
             'autolink' => self::str($f['text'] ?? $f['href'] ?? ''),
             default => is_int($f['n'] ?? null) ? (string)$f['n'] : '',
         };

@@ -85,6 +85,13 @@ final class Exporter
 
     public bool $smartTypography;
 
+    /**
+     * The quote glyphs smart typography writes (C2-X-075), or null for those of C2-H-078.
+     *
+     * @var array{0: string, 1: string, 2: string, 3: string}|null
+     */
+    public ?array $quotes;
+
     public string $profile;
 
     /**
@@ -120,6 +127,7 @@ final class Exporter
         ?Facts $facts,
     ) {
         $this->smartTypography = $options->smartTypography;
+        $this->quotes = $options->textQuotes();
         $this->profile = $options->profile;
         $this->state = new RenderState($document, $options, null, $facts);
         foreach ($options->extensions as $definition) {
@@ -162,7 +170,7 @@ final class Exporter
         }
         $opts = Options::from($options);
         $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o), null, Carve::class);
-        [$document, , $facts] = $resolve($tree, $opts);
+        [$document, , $facts] = PlainText::withQuotes($opts->textQuotes(), static fn (): array => $resolve($tree, $opts));
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
         $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
@@ -202,6 +210,18 @@ final class Exporter
         }
 
         return new ExportResult($output, $diagnostics);
+    }
+
+    /**
+     * Runs a target writer with plain text writing the quote glyphs of this export.
+     *
+     * @param \Closure(): string $write
+     *
+     * @return string
+     */
+    public function write(Closure $write): string
+    {
+        return PlainText::withQuotes($this->quotes, $write);
     }
 
     public function renderState(): RenderState
@@ -377,6 +397,9 @@ final class Exporter
         $source = self::str($node->f['source'] ?? '');
         if (!$this->smartTypography) {
             return $source;
+        }
+        if ($this->quotes !== null) {
+            return PlainText::quotedGlyph($node, $this->quotes);
         }
         $glyph = $node->f['glyph'] ?? null;
         if (is_string($glyph)) {

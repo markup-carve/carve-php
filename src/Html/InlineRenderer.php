@@ -154,10 +154,7 @@ final class InlineRenderer
         }
         // With no comment in the tree, or a single node, C2-H-069 drops nothing.
         $list = $this->state->comments && count($nodes) > 1 ? self::dropCommentLineBreaks($nodes, $nested) : $nodes;
-        if ($this->o->quotes !== null) {
-            $list = array_values($list);
-        }
-        foreach ($list as $i => $node) {
+        foreach ($list as $node) {
             $written = strlen($out);
             $tag = $node->f === [] && !isset($node->layout['snippetCarrier']) ? Tables::DELIMITER_HTML[$node->type] ?? null : null;
             if ($tag !== null) {
@@ -169,7 +166,7 @@ final class InlineRenderer
                 $out .= !$this->verse && is_string($value) && strcspn($value, Escape::TEXT_SPECIAL) === strlen($value)
                     ? $value : $this->textHtml(PlainText::str($value));
             } else {
-                $out .= $this->other($node, $list, $i, $depth);
+                $out .= $this->other($node, $depth);
             }
             // A node that writes nothing, such as a comment, leaves the lead of the line in place.
             if ($this->verseLead && strlen($out) > $written) {
@@ -190,12 +187,11 @@ final class InlineRenderer
      */
     private function profileInlines(array $nodes, int $depth, bool $nested, Profile $profile): string
     {
-        $list = array_values(self::dropCommentLineBreaks($nodes, $nested, $profile));
         $out = '';
-        foreach ($list as $i => $node) {
+        foreach (self::dropCommentLineBreaks($nodes, $nested, $profile) as $node) {
             $written = strlen($out);
             if ($node->type === 'smart_punctuation' && $this->o->quotes !== null && $profile->allowsInline($node)) {
-                $out .= Escape::text($this->quote($node, $this->o->quotes, $list[$i - 1] ?? null, $list[$i + 1] ?? null));
+                $out .= Escape::text($this->quote($node, $this->o->quotes));
             } else {
                 $out .= $profile->inline($node, $depth, $this);
             }
@@ -211,54 +207,34 @@ final class InlineRenderer
      * A node that is no plain text and no bare delimiter span.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<\MarkupCarve\Carve\Node> $list
-     * @param int $i
      * @param int $depth
      *
      * @return string
      */
-    private function other(Node $node, array $list, int $i, int $depth): string
+    private function other(Node $node, int $depth): string
     {
         if ($node->type === 'smart_punctuation' && $this->o->quotes !== null) {
-            return Escape::text($this->quote($node, $this->o->quotes, $list[$i - 1] ?? null, $list[$i + 1] ?? null));
+            return Escape::text($this->quote($node, $this->o->quotes));
         }
 
         return $this->node($node, $depth);
     }
 
     /**
-     * C2-H-078: a quote that carries the glyph of its kind takes the glyph of a registered extension; a closing single
-     * quote between two letters is an apostrophe and keeps its glyph.
+     * C2-H-078: a quote that carries the glyph of its kind takes the glyph of a registered extension.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param array{0: string, 1: string, 2: string, 3: string} $quotes
-     * @param \MarkupCarve\Carve\Node|null $before
-     * @param \MarkupCarve\Carve\Node|null $after
      *
      * @return string
      */
-    private function quote(Node $node, array $quotes, ?Node $before, ?Node $after): string
+    private function quote(Node $node, array $quotes): string
     {
-        $f = $node->f;
         if (!$this->o->smartTypography) {
-            return PlainText::str($f['source'] ?? '');
-        }
-        $kind = PlainText::str($f['kind'] ?? '');
-        $own = Tables::SMART_GLYPHS[$kind] ?? null;
-        $glyph = PlainText::str($f['glyph'] ?? $own ?? $f['source'] ?? '');
-        $at = array_search($kind, ['left_double_quote', 'right_double_quote', 'left_single_quote', 'right_single_quote'], true);
-        if ($at === false || $glyph !== $own) {
-            return $glyph;
-        }
-        if (
-            $kind === 'right_single_quote' && $before?->type === 'text' && $after?->type === 'text'
-            && preg_match('/\p{L}$/u', PlainText::str($before->f['value'] ?? '')) === 1
-            && preg_match('/^\p{L}/u', PlainText::str($after->f['value'] ?? '')) === 1
-        ) {
-            return $glyph;
+            return PlainText::str($node->f['source'] ?? '');
         }
 
-        return $quotes[$at];
+        return PlainText::quotedGlyph($node, $quotes);
     }
 
     /**
