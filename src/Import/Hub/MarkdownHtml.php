@@ -72,6 +72,7 @@ final class MarkdownHtml
         }
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
+        $environment->addInlineParser(new InlineLinkParser(), self::PRIORITY);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
