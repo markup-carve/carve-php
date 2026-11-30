@@ -102,6 +102,71 @@ final class ImporterPortBatch6Test extends TestCase
         ];
     }
 
+    /**
+     * 0.1.18 reads both as CommonMark does: a title that never closes is no title, and a later duplicate is dropped whole.
+     */
+    public function testEscapeAtTheEndOfAnUnclosedTitle(): void
+    {
+        $result = Carve::importDocument("[foo]: /u 'a\\'\n\n[foo]\n", ['from' => 'markdown']);
+
+        $this->assertSame("<p>[foo]: /u 'a'</p>\n<p>[foo]</p>", Carve::render($result->tree));
+    }
+
+    public function testDuplicateDefinitionWithAContinuedTitle(): void
+    {
+        $input = "[foo]: /u 'a\\'\nb'\n[foo]: /v 'c\\'\nd'\n\n[foo]\n";
+
+        $this->assertSame("[foo](/u \"a' b\")\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
+    /**
+     * An autolink in the text of an unclosed title keeps the destination league reads without the title.
+     */
+    #[DataProvider('autolinkEscapes')]
+    public function testAutolinkLineEndEscapeBesideAnUnclosedTitle(string $delimiter, string $expected): void
+    {
+        $open = $delimiter === ')' ? '(' : $delimiter;
+        $input = "[z]: /u {$open}a\\{$delimiter}\nhttps://a.com/x\\{$delimiter}\ny\n\n[z]\n";
+
+        $this->assertStringContainsString($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function autolinkEscapes(): array
+    {
+        return [
+            'single quote' => ["'", "[https://a.com/x\\\\\\'](https://a.com/x%5C')\ny"],
+            'double quote' => ['"', "[https://a.com/x\\\\\\\"](https://a.com/x%5C%22)\ny"],
+            'parenthesis' => [')', "[https://a.com/x\\\\](https://a.com/x%5C))\ny"],
+        ];
+    }
+
+    public function testAutolinkWithEscapedParenthesesBesideAnUnclosedTitle(): void
+    {
+        $input = "[z]: /u 'a\\'\nhttps://a.com/a\\)b\\)\ny\n\n[z]\n";
+
+        $this->assertStringContainsString(
+            "[https://a.com/a\\\\)b](https://a.com/a%5C\\)b))\ny",
+            Carve::importDocument($input, ['from' => 'gfm'])->source,
+        );
+    }
+
+    public function testLineEndEscapeInAnUnusedDestinationStays(): void
+    {
+        $input = "[a]: /u\n[x]: /v\\'\ny\n\n[a]\n";
+
+        $this->assertStringEndsWith("[x]: /v'\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
+    public function testRawHtmlKeepsALineEndEscape(): void
+    {
+        $input = "<div>\n<script>x = 'it\\'\ny'</script>\n</div>\n\n[a]: /u\n";
+
+        $this->assertStringContainsString("x = 'it\\'\ny'", Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
     public function testLineEndEscapesOutsideTitlesStay(): void
     {
         $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ['from' => 'gfm'])->source);

@@ -21,7 +21,6 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
-use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
@@ -58,19 +57,37 @@ final class MarkdownHtml
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
-        $titles = TitleEscapes::protect(
-            $input,
-            fn (string $probe): Document => (new MarkdownParser(self::environment($probe, $gfm, new Sink(), $math, $highlight, null)))
-                ->parse($probe),
-        );
+        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight);
+        $titles = TitleEscapes::protect($input, $probe);
         $environment = self::environment($titles ?? $input, $gfm, $sink, $math, $highlight, $assessments);
         if ($titles !== null) {
             $input = $titles;
-            $environment->addEventListener(DocumentParsedEvent::class, [TitleEscapes::class, 'restore'], PHP_INT_MAX);
+            $environment->addEventListener(
+                DocumentParsedEvent::class,
+                fn (DocumentParsedEvent $event) => TitleEscapes::restore($event, $probe),
+                PHP_INT_MAX,
+            );
         }
         $html = self::convert($environment, $input, $assessments, $sink);
 
         return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+    }
+
+    /**
+     * @return array{\League\CommonMark\Node\Block\Document, \Closure(): string} The document, and a call that
+     *   renders it with its raw content.
+     */
+    private static function probe(string $input, bool $gfm, bool $math, bool $highlight): array
+    {
+        $sink = new Sink();
+        $environment = self::environment($input, $gfm, $sink, $math, $highlight, null);
+        $document = (new MarkdownParser($environment))->parse($input);
+
+        return [
+            $document,
+            fn (): string => (new HtmlRenderer($environment))->renderDocument($document)
+                . implode('', array_column($sink->raw, 'value')),
+        ];
     }
 
     private static function environment(
