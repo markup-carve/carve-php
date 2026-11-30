@@ -23,6 +23,8 @@ final class HtmlNodeBudget
     /**
      * Refuses the caller's node and depth budgets before any table cell is read. An element of the body's top level
      * stands at depth 1; text and comments are leaves and count toward the nodes only, as in 0.1 (carve-js#5846).
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportLimitError
      */
     public static function check(HtmlNode $root, ?int $maximum, ?int $maxDepth = null): ?self
     {
