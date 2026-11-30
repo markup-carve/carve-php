@@ -173,9 +173,35 @@ final class TitleEscapes
                 if (preg_match('/[\x{91}-\x{93}]/u', $title) === 1) {
                     $node->setTitle(strtr($title, $characters));
                 }
+                if (preg_match('/[\x{91}-\x{93}]/u', $node->getUrl()) === 1) {
+                    self::restoreAutolink($node, $escapes);
+                }
             } elseif ($node instanceof AbstractStringContainer && preg_match('/[\x{91}-\x{93}]/u', $node->getLiteral()) === 1) {
                 $node->setLiteral(strtr($node->getLiteral(), $node instanceof Text ? $characters : $escapes));
             }
+        }
+    }
+
+    /**
+     * Only a GFM autolink ends a destination at a line end. League reads its escape as two characters, encodes the
+     * backslash, and leaves an unbalanced closing parenthesis behind the link.
+     *
+     * @param \League\CommonMark\Extension\CommonMark\Node\Inline\Link|\League\CommonMark\Extension\CommonMark\Node\Inline\Image $node
+     * @param array<string, string> $escapes
+     */
+    private static function restoreAutolink(Link|Image $node, array $escapes): void
+    {
+        $url = strtr($node->getUrl(), $escapes);
+        $text = $node->firstChild();
+        $trailing = str_ends_with($url, '\\)') && substr_count($url, ')') > substr_count($url, '(');
+        if ($trailing) {
+            $url = substr($url, 0, -1);
+            $node->insertAfter(new Text(')'));
+        }
+        $node->setUrl(strtr($url, ['\\' => '%5C', '"' => '%22']));
+        if ($text instanceof Text) {
+            $literal = strtr($text->getLiteral(), $escapes);
+            $text->setLiteral($trailing && str_ends_with($literal, ')') ? substr($literal, 0, -1) : $literal);
         }
     }
 }

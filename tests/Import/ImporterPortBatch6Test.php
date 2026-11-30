@@ -119,6 +119,30 @@ final class ImporterPortBatch6Test extends TestCase
         $this->assertSame("[foo](/u \"a' b\")\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
     }
 
+    /**
+     * An autolink in the text of an unclosed title keeps the destination league reads without the title.
+     */
+    #[DataProvider('autolinkEscapes')]
+    public function testAutolinkLineEndEscapeBesideAnUnclosedTitle(string $delimiter, string $expected): void
+    {
+        $open = $delimiter === ')' ? '(' : $delimiter;
+        $input = "[z]: /u {$open}a\\{$delimiter}\nhttps://a.com/x\\{$delimiter}\ny\n\n[z]\n";
+
+        $this->assertStringContainsString($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function autolinkEscapes(): array
+    {
+        return [
+            'single quote' => ["'", "[https://a.com/x\\\\\\'](https://a.com/x%5C')\ny"],
+            'double quote' => ['"', "[https://a.com/x\\\\\\\"](https://a.com/x%5C%22)\ny"],
+            'parenthesis' => [')', "[https://a.com/x\\\\](https://a.com/x%5C))\ny"],
+        ];
+    }
+
     public function testRawHtmlKeepsALineEndEscape(): void
     {
         $input = "<div>\n<script>x = 'it\\'\ny'</script>\n</div>\n\n[a]: /u\n";
