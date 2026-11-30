@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ports 0.1 importer assertions that the 0.2 hub lost: carve-php#6228, #6229, #6231 and #6233.
+ */
+final class ImporterPortBatch6Test extends TestCase
+{
+    /**
+     * 0.1.14 carve-rs src/djot_migrate/attribute_list_tests.rs: classes accumulate across adjacent groups.
+     */
+    public function testAdjacentClassGroupsKeepBothClasses(): void
+    {
+        $source = Carve::importDocument("word{class=a}{class=b}\n", ['from' => 'djot'])->source;
+
+        $this->assertSame("[word]{.a .b}\n", $source);
+        $this->assertSame('<p><span class="a b">word</span></p>', Carve::toHtml($source));
+    }
+
+    #[DataProvider('attributeGroupProvider')]
+    public function testAttributeGroupsMergeAsDjotJs(string $input, string $source): void
+    {
+        $this->assertSame($source, Carve::importDocument($input, ['from' => 'djot'])->source);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function attributeGroupProvider(): array
+    {
+        return [
+            'shorthand then key' => ["word{.a}{class=b}\n", "[word]{.a .b}\n"],
+            'one group keeps the last class key' => ["word{class=a class=b}\n", "[word]{.b}\n"],
+            'span' => ["[w]{class=a}{class=b}\n", "[w]{.a .b}\n"],
+            'link' => ["[x](/u){class=a}{class=b}\n", "[x](/u){.a .b}\n"],
+            'emphasis' => ["_e_{class=a}{class=b}\n", "/e/{.a .b}\n"],
+            'empty group between' => ["word{class=a}{}{class=b}\n", "[word]{.a .b}\n"],
+            'other keys replace' => ["word{k=1}{k=2}\n", "[word]{k=2}\n"],
+            'id and class' => ["word{class=a}{id=x class=b}\n", "[word]{#x .a .b}\n"],
+        ];
+    }
+}
