@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
+use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Node;
@@ -24,6 +25,11 @@ final class DjotBlockParser extends BlockParser
      */
     private WeakMap $labels;
 
+    /**
+     * @var \WeakMap<\Djot\Node\Inline\Link|\Djot\Node\Inline\Image, string> The class a reference link or image carries itself.
+     */
+    private WeakMap $ownClasses;
+
     public function __construct()
     {
         parent::__construct();
@@ -32,12 +38,32 @@ final class DjotBlockParser extends BlockParser
         $opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = new DjotListParser($opensBlock);
         $this->labels = new WeakMap();
+        $this->ownClasses = new WeakMap();
+    }
+
+    /**
+     * djot.js lets a reference link's own class replace the class of its definition, as every other key does; the
+     * library joins the two.
+     */
+    public function parse(string $input): Document
+    {
+        $document = parent::parse($input);
+        foreach ($this->ownClasses as $node => $class) {
+            $node->setAttribute('class', $class);
+        }
+        $this->ownClasses = new WeakMap();
+
+        return $document;
     }
 
     public function deferReference(Link $node, string $label, int $line, int $column): void
     {
         parent::deferReference($node, $label, $line, $column);
         $this->labels[$node] = $label;
+        $class = $node->getAttribute('class');
+        if ($class !== null) {
+            $this->ownClasses[$node] = $class;
+        }
     }
 
     public function transferDeferredReference(Link $link, Image $image): void
@@ -45,6 +71,9 @@ final class DjotBlockParser extends BlockParser
         parent::transferDeferredReference($link, $image);
         if (isset($this->labels[$link])) {
             $this->labels[$image] = $this->labels[$link];
+        }
+        if (isset($this->ownClasses[$link])) {
+            $this->ownClasses[$image] = $this->ownClasses[$link];
         }
     }
 

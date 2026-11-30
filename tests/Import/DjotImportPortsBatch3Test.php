@@ -31,4 +31,23 @@ final class DjotImportPortsBatch3Test extends TestCase
         $this->assertSame($carve, $source);
         $this->assertSame($html, Carve::render($source));
     }
+
+    // DjotReferenceLayoutTest::testClassOverridesKeepOtherInheritedAttributesShared
+    public function testALinksOwnClassReplacesTheDefinitionClass(): void
+    {
+        $source = Carve::importDocument("{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n", ['from' => 'djot'])->source;
+        $this->assertSame("| [x](/u \"a\\|b\"){.base} | [x](/u \"a\\|b\"){.own} |\n", $source);
+        $this->assertSame(
+            "<table>\n  <tbody>\n    <tr><td><a href=\"/u\" title=\"a|b\" class=\"base\">x</a></td>"
+            . "<td><a href=\"/u\" title=\"a|b\" class=\"own\">x</a></td></tr>\n  </tbody>\n</table>",
+            Carve::render($source),
+        );
+    }
+
+    // DjotLossReportTest::testReferenceAttributesMergeWithTheLinksOwnKeys
+    public function testReferenceAttributesYieldToTheLinksOwnKeys(): void
+    {
+        $source = Carve::importDocument("{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n", ['from' => 'djot'])->source;
+        $this->assertSame('<p><a href="/url" title="bar" class="new">ref</a></p>', Carve::render($source));
+    }
 }
