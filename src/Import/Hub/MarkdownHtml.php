@@ -100,6 +100,9 @@ final class MarkdownHtml
                 $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
             }
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
+            if (str_contains($input, '[!')) {
+                $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
+            }
             $footnotes = new FootnoteRenderer();
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);

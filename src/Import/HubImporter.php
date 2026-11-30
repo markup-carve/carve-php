@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\Hub\AlertQuotes;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
@@ -208,7 +209,8 @@ final class HubImporter
     }
 
     /**
-     * A GitHub alert, a quote whose first line is `[!KIND]` alone, is the admonition the 0.1 importer made of it (C2-A-066).
+     * A GitHub alert, a top-level quote that `AlertQuotes` marked and whose first line is `[!KIND]` alone, is the
+     * admonition the 0.1 importer made of it (C2-A-066).
      */
     private static function githubAlerts(HtmlNode $root): void
     {
@@ -220,26 +222,17 @@ final class HubImporter
                     $pending[] = $child;
                 }
             }
-            if (!$node->isElement('blockquote') || $node->attrs !== []) {
+            if (!$node->isElement('blockquote')) {
                 continue;
             }
-            $first = null;
-            foreach ($node->children as $child) {
-                if (!($child->isText() && trim($child->name) === '')) {
-                    $first = $child;
-
-                    break;
-                }
-            }
-            $lead = $first !== null && $first->isElement('p') ? ($first->children[0] ?? null) : null;
-            if ($first === null || $lead === null || !$lead->isText() || preg_match('/^\[!([A-Z]+)\](?:\n|$)/', $lead->name, $m) !== 1) {
+            $marked = isset($node->attrs[AlertQuotes::MARK]);
+            unset($node->attrs[AlertQuotes::MARK]);
+            $alert = $marked && $node->attrs === [] ? self::alertMarker($node) : null;
+            if ($alert === null) {
                 continue;
             }
-            $kind = self::ALERT_KINDS[$m[1]] ?? null;
-            if ($kind === null) {
-                continue;
-            }
-            $lead->name = substr($lead->name, strlen($m[0]));
+            [$first, $lead, $marker, $kind] = $alert;
+            $lead->name = substr($lead->name, strlen($marker));
             if ($lead->name === '') {
                 array_shift($first->children);
             }
@@ -253,6 +246,30 @@ final class HubImporter
             $node->name = 'aside';
             $node->attrs['class'] = 'admonition ' . $kind;
         }
+    }
+
+    /**
+     * The quote's first paragraph, the text that leads it with the marker, the marker and the alert kind.
+     *
+     * @return array{0: \MarkupCarve\Carve\Import\HtmlNode, 1: \MarkupCarve\Carve\Import\HtmlNode, 2: string, 3: string}|null
+     */
+    private static function alertMarker(HtmlNode $quote): ?array
+    {
+        $first = null;
+        foreach ($quote->children as $child) {
+            if (!($child->isText() && trim($child->name) === '')) {
+                $first = $child;
+
+                break;
+            }
+        }
+        $lead = $first !== null && $first->isElement('p') ? ($first->children[0] ?? null) : null;
+        if ($first === null || $lead === null || !$lead->isText() || preg_match('/^\[!([A-Z]+)\][ \t]*(?:\n|$)/', $lead->name, $m) !== 1) {
+            return null;
+        }
+        $kind = self::ALERT_KINDS[$m[1]] ?? null;
+
+        return $kind === null ? null : [$first, $lead, $m[0], $kind];
     }
 
     /**
