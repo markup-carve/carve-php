@@ -1,0 +1,2248 @@
+[
+  {
+    "template": "seed",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "seed<br>\n"
+  },
+  {
+    "template": "seed",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "<br><!---->\n"
+  },
+  {
+    "template": "seed",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "seed\\\n<br>\n"
+  },
+  {
+    "template": "seed",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": "tail"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "seed\\\ntail\n"
+  },
+  {
+    "template": "seed",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": " "
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "seed<br>\n"
+  },
+  {
+    "template": "seed",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "soft_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 4
+    },
+    "markdown": "seed<br>\n"
+  },
+  {
+    "template": "- seed",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- seed<br>\n"
+  },
+  {
+    "template": "- seed",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- <br><!---->\n"
+  },
+  {
+    "template": "- seed",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- seed\\\n  <br>\n"
+  },
+  {
+    "template": "- seed",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "text",
+                      "value": "tail"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- seed\\\n  tail\n"
+  },
+  {
+    "template": "- seed",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "text",
+                      "value": " "
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- seed<br>\n"
+  },
+  {
+    "template": "- seed",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "soft_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "- seed<br>\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "seed"
+                            },
+                            {
+                              "type": "hard_break"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - seed<br>\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "hard_break"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - <br><!---->\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "seed"
+                            },
+                            {
+                              "type": "hard_break"
+                            },
+                            {
+                              "type": "hard_break"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - seed\\\n    <br>\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "seed"
+                            },
+                            {
+                              "type": "hard_break"
+                            },
+                            {
+                              "type": "text",
+                              "value": "tail"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - seed\\\n    tail\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "seed"
+                            },
+                            {
+                              "type": "hard_break"
+                            },
+                            {
+                              "type": "text",
+                              "value": " "
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - seed<br>\n"
+  },
+  {
+    "template": "- - seed",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "tight": true,
+          "items": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "tight": true,
+                  "items": [
+                    {
+                      "type": "list_item",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "seed"
+                            },
+                            {
+                              "type": "hard_break"
+                            },
+                            {
+                              "type": "soft_break"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "- - seed<br>\n"
+  },
+  {
+    "template": "> seed",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> seed<br>\n"
+  },
+  {
+    "template": "> seed",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> <br><!---->\n"
+  },
+  {
+    "template": "> seed",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> seed\\\n> <br>\n"
+  },
+  {
+    "template": "> seed",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": "tail"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> seed\\\n> tail\n"
+  },
+  {
+    "template": "> seed",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": " "
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> seed<br>\n"
+  },
+  {
+    "template": "> seed",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "block_quote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "soft_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "> seed<br>\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**seed<br>**\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**<br><!---->**\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**seed\\\n<br>**\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": "tail"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**seed\\\ntail**\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": " "
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**seed<br>**\n"
+  },
+  {
+    "template": "{*seed*}",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "soft_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "**seed<br>**\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*seed<br>*\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*<br><!---->*\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*seed\\\n<br>*\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": "tail"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*seed\\\ntail*\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": " "
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*seed<br>*\n"
+  },
+  {
+    "template": "{/seed/}",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "soft_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "*seed<br>*\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup>seed<br></sup>\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup><br><!----></sup>\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup>seed\\\n<br></sup>\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": "tail"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup>seed\\\ntail</sup>\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": " "
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup>seed<br> </sup>\n"
+  },
+  {
+    "template": "{^seed^}",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "soft_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "<sup>seed<br>\n</sup>\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[seed<br>](https://example.test)\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[<br><!---->](https://example.test)\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "hard_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[seed\\\n<br>](https://example.test)\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": "tail"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[seed\\\ntail](https://example.test)\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "text",
+                  "value": " "
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[seed<br> ](https://example.test)\n"
+  },
+  {
+    "template": "[seed](https://example.test)",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.test",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "seed"
+                },
+                {
+                  "type": "hard_break"
+                },
+                {
+                  "type": "soft_break"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 28
+    },
+    "markdown": "[seed<br>\n](https://example.test)\n"
+  },
+  {
+    "template": "# seed",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# seed<br>\n"
+  },
+  {
+    "template": "# seed",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# <br>\n"
+  },
+  {
+    "template": "# seed",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# seed<br><br>\n"
+  },
+  {
+    "template": "# seed",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": "tail"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# seed<br>tail\n"
+  },
+  {
+    "template": "# seed",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": " "
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# seed<br>\n"
+  },
+  {
+    "template": "# seed",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "soft_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 6
+    },
+    "markdown": "# seed<br>\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| seed<br> |\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "only",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| <br> |\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "repeated",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "hard_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| seed<br><br> |\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "interior",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "text",
+                      "value": "tail"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| seed<br>tail |\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "text",
+                      "value": " "
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| seed<br> |\n"
+  },
+  {
+    "template": "| seed |",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "rows": [
+            {
+              "type": "table_row",
+              "cells": [
+                {
+                  "type": "table_cell",
+                  "header": false,
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "seed"
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "soft_break"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 8
+    },
+    "markdown": "|  |\n| --- |\n| seed<br> |\n"
+  },
+  {
+    "template": "::: note \"seed\"\nbody\n:::",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "note",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 24
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "::: note \"seed\"\nbody\n:::",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "note",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": " "
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 24
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "::: note \"seed\"\nbody\n:::",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "note",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "soft_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 24
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "::: details \"seed\"\nbody\n:::",
+    "name": "terminal",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "details",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 27
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "::: details \"seed\"\nbody\n:::",
+    "name": "trailing-space",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "details",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": " "
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 27
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "::: details \"seed\"\nbody\n:::",
+    "name": "trailing-soft-break",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "admonition",
+          "kind": "details",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "body"
+                }
+              ]
+            }
+          ],
+          "title": [
+            {
+              "type": "text",
+              "value": "seed"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "soft_break"
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 27
+    },
+    "markdown": "**seed<br>**\n\nbody\n"
+  },
+  {
+    "template": "{#target}\n# seed\n\n[heading](#target)\n",
+    "name": "heading-space-link",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "A"
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "value": " B"
+            }
+          ],
+          "attrs": {
+            "id": "target",
+            "order": [
+              "#id"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "#target",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "heading"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 37
+    },
+    "markdown": "# A<br> B\n\n[heading](#a-b)\n"
+  },
+  {
+    "template": "{#target}\n# seed\n\n[heading](#target)\n",
+    "name": "heading-soft-link",
+    "document": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "value": "A"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "value": "B"
+            }
+          ],
+          "attrs": {
+            "id": "target",
+            "order": [
+              "#id"
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "#target",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "heading"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "srcByteLength": 37
+    },
+    "markdown": "# A B\n\n[heading](#a-b)\n"
+  }
+]

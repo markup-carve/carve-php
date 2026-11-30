@@ -24,7 +24,7 @@ final class DeletionRoundTripPortTest extends TestCase
         $source = "a {- x\\\n -} b";
 
         self::assertStringContainsString(
-            '<del class="critic-delete">x\\</del>',
+            '~~x<br>~~',
             Carve::writeTo('markdown', Carve::parse($source)),
         );
     }
