@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Closure;
+use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
@@ -90,6 +91,7 @@ final class Options
     private const RENDERER_OPTIONS = [
         'carve.tabs' => ['mode', ['css', 'aria']],
         'carve.codeGroup' => ['mode', ['css', 'aria']],
+        Citations::CITE => ['mode', Citations::MODES],
         'carve.smartQuotes' => [
             'locale', [
                 'en', 'de', 'de-CH', 'fr', 'pl', 'ru', 'ja', 'zh', 'sv', 'da',
@@ -505,7 +507,7 @@ final class Options
 
                 continue;
             }
-            if ($renderer === 'standard' && Standard::rendered($name)) {
+            if ($renderer === 'standard' && (Standard::rendered($name) || Standard::definitions($name) !== null)) {
                 $validated[$name] = $renderer;
 
                 continue;
@@ -522,7 +524,31 @@ final class Options
             }
             $validated[$name] = ['standard' => [$option[0] => $renderer['standard'][$option[0]]]];
         }
-        $this->rendererOptions = $validated;
+        $this->rendererOptions = $validated + self::registeredRenderers($validated);
+    }
+
+    /**
+     * C2-X-072: a row that registers others, as `carve.glossary` does `carve.term`, gives each its standard renderer.
+     *
+     * @param array<string, mixed> $renderers
+     *
+     * @return array<string, string>
+     */
+    private static function registeredRenderers(array $renderers): array
+    {
+        $registered = [];
+        foreach ($renderers as $name => $renderer) {
+            if ($renderer !== 'standard') {
+                continue;
+            }
+            foreach (Standard::definitions($name) ?? [] as $definition) {
+                if (Standard::renderer($definition->name, 'interactive') !== null) {
+                    $registered[$definition->name] = 'standard';
+                }
+            }
+        }
+
+        return $registered;
     }
 
     /**

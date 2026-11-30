@@ -1198,7 +1198,17 @@ final class DataModel
             'type' => $type,
             'content_column' => $content,
             'marker_column' => $this->context->layout->markerColumn($path),
+            'start_line' => $this->startLine($path, $quotes),
         ];
+    }
+
+    // The line of the opener itself: attribute lines above it do not start the block (carve-php#5344).
+
+    private function startLine(string $path, int $quotes): int
+    {
+        $start = $this->context->layout->startOffset($path);
+
+        return $start === null ? 1 : $this->context->lineOf($this->openerStart($start, $quotes));
     }
 
     private function openerStart(int $start, int $quotes): int

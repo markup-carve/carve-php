@@ -67,6 +67,31 @@ final class Citations
     }
 
     /**
+     * C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render
+     * without `renderWithDocumentTransforms()` runs it.
+     *
+     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     */
+    public static function standardDefinitions(string $mode): array
+    {
+        $render = static fn (Node $node, RenderHost $host): string => self::render($node, $host, $mode);
+        $cite = self::citeDefinition();
+
+        return [
+            new ExtensionDefinition(
+                $cite->name,
+                $cite->version,
+                matcher: $cite->matcher,
+                transform: $cite->transform,
+                renderer: $render,
+                buildTimeRenderer: $render,
+                documentTransform: static fn (Node $view): Node => self::transform($view, $mode, null),
+            ),
+            Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
+        ];
+    }
+
+    /**
      * C2-X-058: the registered `cite` matcher. Without the transform each citation keeps its core-text fallback.
      */
     public static function citeDefinition(): ExtensionDefinition
