@@ -290,6 +290,12 @@ final class Context
     public string $textPath = '';
 
     /**
+     * @var array<string, true> The texts a check writes for markup, by path: the parentheses of a lost ruby, which take
+     * no backslash (C2-A-175).
+     */
+    public array $markTexts = [];
+
+    /**
      * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<mixed>}> The text children of
      * braced and paired spans, by path: the mark of the span, whether a sibling node stands behind and before the text,
      * whether the span is written braced whatever its escapes, the character behind its bare closer, and the siblings

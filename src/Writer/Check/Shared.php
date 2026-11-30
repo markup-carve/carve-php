@@ -31,6 +31,12 @@ final class Shared
     public array $standIns = [];
 
     /**
+     * @var array<int, true> C2-A-175: the pair text of each ruby or small caps the writer lost, and the stand-ins for its
+     * parentheses, by node id.
+     */
+    public array $lostContent = [];
+
+    /**
      * @var array<int, int> The id of each node in the keys of the probes.
      */
     public array $nodeIds = [];

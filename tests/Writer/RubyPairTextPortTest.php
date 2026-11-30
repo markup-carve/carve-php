@@ -60,6 +60,8 @@ final class RubyPairTextPortTest extends TestCase
         $pair = ['type' => 'ruby_pair', 'base' => [$em], 'annotation' => [['type' => 'text', 'value' => '_u_']]];
         $tree = self::tree([$pair], [[['type' => 'text', 'value' => 'x']]]);
 
-        $this->assertSame("x/e/(_u_)\n", Carve::writeWithDiagnostics($tree)->source);
+        // carve#7176: the emphasis takes its braced form, as in the group with the ruby's text in its place; `x/e/`
+        // read back as text.
+        $this->assertSame("x{/e/}(_u_)\n", Carve::writeWithDiagnostics($tree)->source);
     }
 }

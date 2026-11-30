@@ -2436,7 +2436,8 @@ final class Inline
         } elseif ($next === -1 && !$c->openEnd) {
             $value = rtrim($value, " \t");
         }
-        $prefix = $before !== null || $c->last === 0x5D ? $this->textPrefixAfter($value, $c, $before) : '';
+        $prefix = ($before !== null || $c->last === 0x5D) && !isset($c->markTexts[$c->textPath])
+            ? $this->textPrefixAfter($value, $c, $before) : '';
 
         if ($c->writerState?->repairTrace !== null) {
             self::traceGluedTick($prefix, $value, $before, $c);
