@@ -159,8 +159,19 @@ final class Markdown
     ];
 
     /**
-     * @var array
+     * The delimiter run of each mark the export can write with one.
+     *
+     * @var array<string, string>
      */
+    private const MARK_DELIMITERS = ['emphasis' => '*', 'strong' => '**', 'strike' => '~~', 'delete' => '~~'];
+
+    /**
+     * The characters `escapeText()` may escape.
+     *
+     * @var string
+     */
+    private const TEXT_SPECIAL = '_\\`*~[]<&';
+
     /**
      * @var array<string, string>
      */
@@ -203,6 +214,16 @@ final class Markdown
      * Inside a table cell or a heading, which hold one line: a hard break is `<br>` and a soft break a space.
      */
     private int $singleLine = 0;
+
+    /**
+     * An inline HTML mark separates the current run from its enclosing run.
+     */
+    private bool $htmlBoundary = false;
+
+    /**
+     * Inside a line of a line block, whose spaces keep their columns (C2-H-043).
+     */
+    private bool $verse = false;
 
     private ?Profile $profile;
 
@@ -291,6 +312,66 @@ final class Markdown
             $value,
             flags: PREG_OFFSET_CAPTURE,
         );
+    }
+
+    /**
+     * C2-H-043: the text of a line-block line, with U+00A0 where the HTML render writes `&nbsp;`. A run of spaces and
+     * tabs keeps one U+00A0 per column when it leads the line or covers two or more columns; a tab advances to the next
+     * multiple of 4. Every escape treats a space beside a character like the edge of the text, so each stretch between
+     * runs escapes on its own.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param bool $lead The node is the line's first child.
+     *
+     * @return string
+     */
+    private function verseText(Node $node, bool $lead): string
+    {
+        $value = self::clean(Exporter::str($node->f['value'] ?? ''));
+        $label = $this->x->linkDepth > 0;
+        $leads = $lead && strspn($value, " \t", 0, 1) === 1;
+        if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
+            return self::escapeText($value, $label, $this->bareLoneUnderscore);
+        }
+        $out = '';
+        $column = 0;
+        $from = 0;
+        $length = strlen($value);
+        $multibyte = preg_match('/[\x80-\xFF]/', $value) === 1;
+        while ($from < $length) {
+            $word = strcspn($value, " \t", $from);
+            $part = substr($value, $from, $word);
+            $out .= strpbrk($part, self::TEXT_SPECIAL) === false ? $part : self::escapeText($part, $label, $this->bareLoneUnderscore);
+            $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
+            $runStart = $from + $word;
+            $run = strspn($value, " \t", $runStart);
+            if ($run === 0) {
+                break;
+            }
+            $start = $column;
+            for ($i = $runStart; $i < $runStart + $run; $i++) {
+                $column = $value[$i] === "\t" ? $column + 4 - $column % 4 : $column + 1;
+            }
+            $out .= ($leads && $runStart === 0) || $column - $start >= 2 ? str_repeat("\u{00A0}", $column - $start) : ' ';
+            $from = $runStart + $run;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return string
+     */
+    private function verseLine(array $list): string
+    {
+        $this->verse = true;
+        try {
+            return $this->inlines($list);
+        } finally {
+            $this->verse = false;
+        }
     }
 
     /**
@@ -453,18 +534,27 @@ final class Markdown
             $inside = $this->inlineLevel > 0;
             $previous = $this->bareLoneUnderscore;
             if (!$inside) {
-                $this->bareLoneUnderscore = count($list) === 1 && $list[0]->type === 'text'
-                    ? substr_count(Exporter::str($list[0]->f['value'] ?? ''), '_') === 1
-                    : self::textUnderscores($list) === 1 && self::sourceUnderscores($list) === 1;
+                $this->bareLoneUnderscore = self::loneUnderscore($list);
             }
             $out = '';
+            $lastBreak = -1;
             $this->inlineLevel++;
             try {
                 foreach ($list as $at => $node) {
                     if (($node->type === 'soft_break' || $node->type === 'hard_break') && Exporter::isSkippedBreak($list, $at, $inside)) {
                         continue;
                     }
-                    $written = $this->inline($node);
+                    $type = $node->type;
+                    if ($type === 'text') {
+                        $written = $this->verse ? $this->verseText($node, !$inside && $at === 0) : $this->inline($node);
+                    } else {
+                        $written = $this->inline($node);
+                        if ($type === 'hard_break') {
+                            $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
+                        } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && isset(self::MARK_DELIMITERS[$type])) {
+                            $written = $this->seamSafe($node, $written, $out, $list, $at);
+                        }
+                    }
                     if (str_ends_with($out, '~~') && str_starts_with($written, '~~')) {
                         $written = match ($node->type) {
                             'delete' => $this->element('del', $node, ['critic-delete']),
@@ -479,8 +569,138 @@ final class Markdown
                 $this->bareLoneUnderscore = $previous;
             }
 
-            return $out;
+            return $lastBreak < 0 ? $out : self::terminalBreak($out, $lastBreak);
         });
+    }
+
+    /**
+     * Whether the one underscore of an outermost inline list stays bare: no second one can pair with it.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     *
+     * @return bool
+     */
+    private static function loneUnderscore(array $list): bool
+    {
+        if (count($list) === 1 && $list[0]->type === 'text') {
+            return substr_count(Exporter::str($list[0]->f['value'] ?? ''), '_') === 1;
+        }
+
+        return self::textUnderscores($list) === 1 && self::sourceUnderscores($list) === 1;
+    }
+
+    /**
+     * A backslash at the end of the content reads as text, so the last hard break that only whitespace follows in its
+     * inline list is `<br>`; with nothing visible before it, an empty comment keeps a lone `<br>` from opening an HTML block.
+     *
+     * @param string $out
+     * @param int $at
+     *
+     * @return string
+     */
+    private static function terminalBreak(string $out, int $at): string
+    {
+        $rest = substr($out, $at + 2);
+        if (strspn($rest, " \t\r\n") !== strlen($rest)) {
+            return $out;
+        }
+        $before = substr($out, 0, $at);
+
+        return $before . (strspn($before, " \t\r\n") !== strlen($before) ? '<br>' : '<br><!---->') . $rest;
+    }
+
+    /**
+     * The sibling before `$at`, past comments and empty text, which write nothing.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     *
+     * @return \MarkupCarve\Carve\Node|null
+     */
+    private static function previousSibling(array $list, int $at): ?Node
+    {
+        for ($before = $at - 1; $before >= 0; $before--) {
+            $node = $list[$before];
+            if ($node->type !== 'comment' && !($node->type === 'text' && Exporter::str($node->f['value'] ?? '') === '')) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether `$node` and `$previous` are marks whose delimiters are made of one character.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Node|null $previous
+     *
+     * @return bool
+     */
+    private static function sharesRun(Node $node, ?Node $previous): bool
+    {
+        $mine = self::MARK_DELIMITERS[$node->type] ?? null;
+        $theirs = $previous === null ? null : self::MARK_DELIMITERS[$previous->type] ?? null;
+
+        return $mine !== null && $theirs !== null && $mine[0] === $theirs[0];
+    }
+
+    /**
+     * carve#2045: touching delimiter runs of one character read as one run. The right of two adjacent marks takes its
+     * HTML element, unless they are an emphasis and a strong whose joined run can both close the left and open the right.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $written
+     * @param string $out
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     *
+     * @return string
+     */
+    private function seamSafe(Node $node, string $written, string $out, array $list, int $at): string
+    {
+        $previous = self::previousSibling($list, $at);
+        if ($previous === null || !self::sharesRun($node, $previous)) {
+            return $written;
+        }
+        $delimiter = self::MARK_DELIMITERS[$node->type];
+        $closing = self::MARK_DELIMITERS[$previous->type];
+        if (!str_starts_with($written, $delimiter) || !str_ends_with($out, $closing)) {
+            return $written;
+        }
+        preg_match('/\p{White_Space}*$/uD', $written, $tm);
+        $trail = $tm[0] ?? '';
+        $core = substr($written, 0, strlen($written) - strlen($trail));
+        $n = strlen($delimiter);
+        if (!str_ends_with($core, $delimiter) || strlen($core) <= $n * 2) {
+            return $written;
+        }
+        $joinedBefore = self::charBefore($out, strlen($out) - strlen($closing));
+        $joinedAfter = self::charAt($core, $n);
+        if (
+            $closing !== $delimiter && self::flanks($joinedBefore, $joinedAfter, true)
+            && self::flanks($joinedBefore, $joinedAfter, false)
+        ) {
+            return $written;
+        }
+
+        return self::flankingFallback($node, substr($core, $n, -$n)) . $trail;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $core
+     *
+     * @return string
+     */
+    private static function flankingFallback(Node $node, string $core): string
+    {
+        if ($node->type === 'delete') {
+            return '<del class="critic-delete">' . $core . '</del>';
+        }
+        $tag = $node->type === 'emphasis' ? 'em' : ($node->type === 'strong' ? 'strong' : 'del');
+
+        return '<' . $tag . '>' . $core . '</' . $tag . '>';
     }
 
     /**
@@ -566,16 +786,21 @@ final class Markdown
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      * @param int $from
+     * @param \MarkupCarve\Carve\Node $previous
      *
      * @return string
      */
-    private function firstCharacter(array $list, int $from): string
+    private function firstCharacter(array $list, int $from, Node $previous): string
     {
         $count = count($list);
         for ($at = $from; $at < $count; $at++) {
             $node = $list[$at];
             if ($node->type === 'comment' || ($node->type === 'text' && Exporter::str($node->f['value'] ?? '') === '')) {
                 continue;
+            }
+            // The right of two adjacent marks on one delimiter character takes its HTML element where the run fails (`seamSafe`).
+            if (isset(self::MARK_DELIMITERS[$node->type]) && self::sharesRun($node, $previous)) {
+                return '<';
             }
 
             return match ($node->type) {
@@ -623,7 +848,28 @@ final class Markdown
     }
 
     /**
-     * A delimiter run inside a run of the same delimiter would close the outer one, so it takes the HTML element.
+     * An HTML mark separates its children's Markdown runs from enclosing runs.
+     *
+     * @param string $tag
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string> $base
+     *
+     * @return string
+     */
+    private function htmlMark(string $tag, Node $node, array $base): string
+    {
+        $boundary = $this->htmlBoundary;
+        $this->htmlBoundary = true;
+        try {
+            return $this->element($tag, $node, $base);
+        } finally {
+            $this->htmlBoundary = $boundary;
+        }
+    }
+
+    /**
+     * A delimiter run inside a run of the same delimiter would close the outer one, and adjacent star runs can pair in
+     * a different order from the source marks (carve#7048), so such a mark takes the HTML element.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param string $delimiter
@@ -634,8 +880,11 @@ final class Markdown
      */
     private function delimitedNode(Node $node, string $delimiter, string $tag, array $base = []): string
     {
-        if (self::hasAttributes($node->f['attrs'] ?? null) || in_array($delimiter, $this->open, true)) {
-            return $this->element($tag, $node, $base);
+        $clashes = $this->open !== [] && ($delimiter === '*' || $delimiter === '**'
+            ? in_array('*', $this->open, true) || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
+            : in_array($delimiter, $this->open, true));
+        if (self::hasAttributes($node->f['attrs'] ?? null) || $clashes) {
+            return $node->type === 'delete' ? $this->element($tag, $node, $base) : $this->htmlMark($tag, $node, $base);
         }
         $this->open[] = $delimiter;
         try {
@@ -703,14 +952,12 @@ final class Markdown
             return $written;
         }
         $core = substr($written, $n, -$n);
-        $after = $this->firstCharacter($list, $next);
+        $after = $this->firstCharacter($list, $next, $node);
         if (self::flanks($before, self::charAt($core, 0), true) && self::flanks(self::charBefore($core, strlen($core)), $after, false)) {
             return $written;
         }
-        $tag = $node->type === 'emphasis' ? 'em' : ($node->type === 'strong' ? 'strong' : 'del');
 
-        return $node->type === 'delete' ? '<del class="critic-delete">' . $core . '</del>'
-            : '<' . $tag . '>' . $core . '</' . $tag . '>';
+        return self::flankingFallback($node, $core);
     }
 
     /**
@@ -1365,7 +1612,7 @@ final class Markdown
             if ($children !== [] && $children[count($children) - 1]->type === 'hard_break') {
                 array_pop($children);
             }
-            $lines[] = self::paragraphText($this->inlines($children));
+            $lines[] = self::paragraphText($this->verseLine($children));
         }
 
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
@@ -1727,14 +1974,24 @@ final class Markdown
         $text = $this->oneLine(function () use ($cell): string {
             $parts = [];
             foreach ($cell->children ?? [] as $child) {
-                $parts[] = $child->type === 'cell_paragraph' ? $this->inlines($child->children ?? [])
-                    : (string)preg_replace('/\n+/', ' ', self::trimSpace($this->blocks([$child])));
+                $parts[] = $child->type === 'cell_paragraph' ? $this->inlines($child->children ?? []) : $this->cellBlockText($child);
             }
 
             return implode(' ', $parts);
         });
 
         return self::escapePipes(self::trimSpace(str_replace(["\r", "\n"], ' ', $text)));
+    }
+
+    private function cellBlockText(Node $child): string
+    {
+        if ($child->type === 'code_block') {
+            $content = (string)preg_replace('/\r\n|\r|\n/', ' ', Exporter::str($child->f['value'] ?? ''));
+
+            return self::trimSpace(preg_match('/[\\\\`*~\[\]_<&]/', $content) === 1 ? self::escapeText($content) : self::clean($content));
+        }
+
+        return (string)preg_replace('/\n+/', ' ', self::trimSpace($this->blocks([$child])));
     }
 
     /**
