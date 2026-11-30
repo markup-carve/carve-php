@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
+use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Node;
@@ -107,6 +108,11 @@ final class Exporter
 
     public int $linkDepth = 0;
 
+    /**
+     * Whether `social` gives any URL source (C2-H-126), so an export without it skips the lookup.
+     */
+    public readonly bool $social;
+
     private RenderState $state;
 
     /**
@@ -129,6 +135,8 @@ final class Exporter
         $this->smartTypography = $options->smartTypography;
         $this->quotes = $options->textQuotes();
         $this->profile = $options->profile;
+        $this->social = $options->resolveMention !== null || $options->resolveTag !== null
+            || $options->mentionUrl !== null || $options->tagUrl !== null;
         $this->state = new RenderState($document, $options, null, $facts);
         foreach ($options->extensions as $definition) {
             $this->extensions[$definition->name] = $definition;
@@ -153,7 +161,9 @@ final class Exporter
             if ($name === 'headingShift' && $target !== 'markdown') {
                 throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
             }
-            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'headingShift', 'profile'], true)) {
+            // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
+            $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
+            if (!in_array($name, ['smartTypography', 'strictLosses', 'urlPolicy', 'extensions', 'profile', ...$own], true)) {
                 throw new OptionError('unknown option ' . $name);
             }
         }
@@ -222,6 +232,19 @@ final class Exporter
     public function write(Closure $write): string
     {
         return PlainText::withQuotes($this->quotes, $write);
+    }
+
+    /**
+     * C2-H-126: the URL `social` gives for a mention or a tag, or null.
+     *
+     * @param bool $mention
+     * @param string $name
+     *
+     * @return string|null
+     */
+    public function socialUrl(bool $mention, string $name): ?string
+    {
+        return Social::url($this->options, $mention, $name);
     }
 
     public function renderState(): RenderState

@@ -1208,6 +1208,9 @@ HELP;
         }
         $exporter = new $exporterClass();
         $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
+        if ($exportTarget === 'markdown') {
+            $exportKeys[] = 'social';
+        }
         $exportOptions = array_intersect_key($options, array_flip($exportKeys));
         if ($exportTarget === 'ansi' && isset($parsed['values']['color'])) {
             $exportOptions['useColors'] = $parsed['values']['color'];

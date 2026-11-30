@@ -1142,7 +1142,7 @@ final class InlineRenderer
         $label = $mention && is_string($node->f['label'] ?? null) ? $node->f['label'] : ($mention ? '@' : '#') . $name;
         $inner = '<strong>' . Escape::text($label) . '</strong>';
         $url = $this->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
-            ? null : $this->socialUrl($mention, $name);
+            ? null : Social::url($this->o, $mention, $name);
         $class = $mention ? 'mention' : 'tag';
         if ($url === null) {
             return '<span' . $this->aw->build([], null, $attrs, $lang, [$class], dir: AttrWriter::dirOf($node)) . '>' . $inner . '</span>';
@@ -1161,36 +1161,6 @@ final class InlineRenderer
         }
 
         return '<a' . $built . '>' . Escape::text($label) . '</a>';
-    }
-
-    /**
-     * @param bool $mention
-     * @param string $name
-     *
-     * @return string|null
-     */
-    private function socialUrl(bool $mention, string $name): ?string
-    {
-        $resolver = $mention ? $this->o->resolveMention : $this->o->resolveTag;
-        if ($resolver !== null) {
-            $request = ['kind' => $mention ? 'mention' : 'tag', 'name' => $name];
-            if ($this->o->socialHasContext) {
-                $request['context'] = $this->o->socialContext;
-            }
-            try {
-                $url = $resolver($request);
-            } catch (Throwable) {
-                return null;
-            }
-
-            return is_string($url) && $url !== '' ? $url : null;
-        }
-        $template = $mention ? $this->o->mentionUrl : $this->o->tagUrl;
-
-        $encoded = str_replace(['%21', '%27', '%28', '%29', '%2A'], ['!', "'", '(', ')', '*'], rawurlencode(Escape::clean($name)));
-        $url = $template === null ? '' : str_replace('{name}', $encoded, $template);
-
-        return $url === '' ? null : $url;
     }
 
     /**
