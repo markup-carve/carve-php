@@ -78,8 +78,14 @@ final class DjotBlockParser extends BlockParser
         return $this;
     }
 
+    /**
+     * djot.js matches an explicit reference by its text, escapes read, and a definition by its raw label.
+     */
     public function deferReference(Link $node, string $label, int $line, int $column): void
     {
+        if ($node->getReferenceLabel() !== '' && str_contains($label, '\\')) {
+            $label = preg_replace('/\\\\([!-\/:-@\[-`{-~])/', '$1', $label) ?? $label;
+        }
         parent::deferReference($node, $label, $line, $column);
         $this->labels[$node] = $label;
         $class = $node->getAttribute('class');
