@@ -53,12 +53,18 @@ final class PlainText
      *
      * @var array<string, int>
      */
-    private const QUOTE_AT = ['left_double_quote' => 0, 'right_double_quote' => 1, 'left_single_quote' => 2, 'right_single_quote' => 3];
+    private const QUOTE_AT = [
+        'left_double_quote' => 0,
+        'right_double_quote' => 1,
+        'left_single_quote' => 2,
+        'right_single_quote' => 3,
+        'apostrophe' => 4,
+    ];
 
     /**
      * The quote glyphs plain text writes; a render or an export sets them while smart typography is on.
      *
-     * @var array{0: string, 1: string, 2: string, 3: string}|null
+     * @var array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
     private static ?array $quotes = null;
 
@@ -67,7 +73,7 @@ final class PlainText
      *
      * @template T
      *
-     * @param array{0: string, 1: string, 2: string, 3: string}|null $quotes
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param \Closure(): T $run
      *
      * @return T
@@ -84,11 +90,11 @@ final class PlainText
     }
 
     /**
-     * C2-X-075, C2-I-105: the glyph a smart punctuation node is written as under `$quotes`. A quote, the apostrophe
-     * included, that carries the glyph of its kind takes that of `$quotes`; an authored glyph stays.
+     * C2-X-075, C2-I-105: the glyph a smart punctuation node is written as under `$quotes`. A quote or the apostrophe
+     * that carries the glyph of its kind takes that of `$quotes`; an authored glyph stays.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array{0: string, 1: string, 2: string, 3: string} $quotes
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string} $quotes
      *
      * @return string
      */

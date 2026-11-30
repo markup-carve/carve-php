@@ -18,9 +18,12 @@ final class Finisher
     private const START = -1;
 
     /**
+     * C2-I-104: what a quote sees behind a closing mark or an atom. It closes a quote as a letter does but is no word
+     * character, so it never makes an apostrophe (C2-I-105).
+     *
      * @var int
      */
-    private const NODE_END = 0x61;
+    private const NODE_END = 0x110000;
 
     /**
      * The abbreviation nodes made so far; a parse that made none has no expansion to limit.
@@ -605,7 +608,7 @@ final class Finisher
         $before = $j > $first ? Chars::before($t, $j) : $prev;
         $before = $this->context($j, $before);
         $after = false;
-        if ($before >= 0) {
+        if ($before >= 0 && $before !== self::NODE_END) {
             $after = $before < 128
                 ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
                 : mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, mb_chr($before, 'UTF-8')) !== false;
@@ -616,8 +619,12 @@ final class Finisher
         }
 
         $next = $this->sc->nextCp($j + 1);
+        // C2-I-105: the apostrophe is a single quote before an ASCII digit or between two word characters.
+        if (($next >= 0x30 && $next <= 0x39) || (Chars::isWord($before) && Chars::isWord($next))) {
+            return ['apostrophe', 1];
+        }
 
-        return [$opens && ($next < 0x30 || $next > 0x39) ? 'left_single_quote' : 'right_single_quote', 1];
+        return [$opens ? 'left_single_quote' : 'right_single_quote', 1];
     }
 
     /**

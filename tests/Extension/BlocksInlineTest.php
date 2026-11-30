@@ -291,7 +291,7 @@ final class BlocksInlineTest extends TestCase
     public function testSmartQuotes(): void
     {
         $german = SmartQuotes::bundle('de');
-        $this->assertSame('<p>„Hi“ it‘s ‚x‘</p>', self::html("\"Hi\" it's 'x'", $german, ['smartTypography' => true]));
+        $this->assertSame('<p>„Hi“ it’s ‚x‘</p>', self::html("\"Hi\" it's 'x'", $german, ['smartTypography' => true]));
         $this->assertSame('<p>"Hi"</p>', self::html('"Hi"', SmartQuotes::bundle('de'), ['smartTypography' => false]));
         $this->assertSame('<p>«a»</p>', self::html('"a"', SmartQuotes::bundle('de_CH')));
         $this->assertSame('<p>«&nbsp;a&nbsp;»</p>', self::html('"a"', SmartQuotes::bundle('fr-CA')));

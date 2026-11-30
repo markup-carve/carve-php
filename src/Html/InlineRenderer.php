@@ -224,7 +224,7 @@ final class InlineRenderer
      * C2-H-078: a quote that carries the glyph of its kind takes the glyph of a registered extension.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array{0: string, 1: string, 2: string, 3: string} $quotes
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string} $quotes
      *
      * @return string
      */

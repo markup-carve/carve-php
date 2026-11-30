@@ -14,6 +14,13 @@ final class PlanSmart
      */
     private const RUN_CHARACTERS = '!+-.<=>()';
 
+    /**
+     * C2-I-104: what the reader sees behind a closing mark or an atom (`Finisher::NODE_END`).
+     *
+     * @var int
+     */
+    private const AFTER_NODE = 0x110000;
+
     private static function code(PlanLeaf $leaf, int $at): int
     {
         return $leaf->codes[$at] ?? -1;
@@ -75,7 +82,7 @@ final class PlanSmart
             return -1;
         }
         if ($kind === PlanLeaf::CLOSE) {
-            return 97;
+            return self::AFTER_NODE;
         }
         if ($kind !== PlanLeaf::ATOM || $node === null || ($node['type'] ?? '') === 'comment') {
             return null;
@@ -84,7 +91,7 @@ final class PlanSmart
             return 0xA0;
         }
 
-        return in_array($node['type'] ?? '', ['soft_break', 'hard_break'], true) ? 10 : 97;
+        return in_array($node['type'] ?? '', ['soft_break', 'hard_break'], true) ? 10 : self::AFTER_NODE;
     }
 
     private static function previousOf(PlanLeaf $leaf, int $from): ?int
@@ -133,14 +140,35 @@ final class PlanSmart
         return ($code - 0xD800) * 0x400 + $low - 0xDC00 + 0x10000;
     }
 
+    /**
+     * C2-I-104, C2-I-105: the parser's single quote test (`Finisher::quote()`).
+     */
+    private static function singleQuoteKind(int $previous, int $next): string
+    {
+        if (($next >= 48 && $next <= 57) || (Chars::isWord($previous) && Chars::isWord($next))) {
+            return 'apostrophe';
+        }
+
+        return self::quoteOpens($previous) ? 'left_single_quote' : 'right_single_quote';
+    }
+
+    /**
+     * C2-I-105: the kind a single quote reads back as. A node behind it is no neighbor, so a word character it writes
+     * makes no apostrophe; a digit written by a node is left to the repair.
+     */
     private static function singleKind(PlanLeaf $leaf, int $end, int $previous, int $next): ?string
     {
-        $digit = $next >= 48 && $next <= 57;
-        if ($digit && $end < count($leaf->kinds) && $leaf->kinds[$end] !== PlanLeaf::TEXT) {
+        $at = $end;
+        $count = count($leaf->codes);
+        while ($at < $count && self::bracedComment($leaf, $at)) {
+            $at++;
+        }
+        $byNode = $at < count($leaf->kinds) && $leaf->kinds[$at] !== PlanLeaf::TEXT;
+        if ($byNode && $next >= 48 && $next <= 57) {
             return null;
         }
 
-        return self::quoteOpens($previous) && !$digit ? 'left_single_quote' : 'right_single_quote';
+        return self::singleQuoteKind($previous, $byNode ? -1 : $next);
     }
 
     public static function textQuoteKind(string $source, int $previous, int $next): string
@@ -149,8 +177,7 @@ final class PlanSmart
             return self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote';
         }
 
-        return self::quoteOpens($previous) && !($next >= 48 && $next <= 57)
-            ? 'left_single_quote' : 'right_single_quote';
+        return self::singleQuoteKind($previous, $next);
     }
 
     private static function runCharacter(int $code): bool

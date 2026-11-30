@@ -5727,7 +5727,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'de0fd1d1b1c3d60598763ad014bc3d4ea8e0b444',
+        'commit' => '443add7c81653c4c5fd562cc66db86b44bb37f91',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6075,6 +6075,7 @@ final class Tables
 
     /** C2-I-104 C2-I-111 smart-punctuation.json */
     public const SMART_GLYPHS = [
+        'apostrophe' => '’',
         'left_double_quote' => '“',
         'left_single_quote' => '‘',
         'right_double_quote' => '”',
@@ -6085,6 +6086,7 @@ final class Tables
 
     /** C2-A-098 smart-punctuation.json */
     public const SMART_SOURCES = [
+        'apostrophe' => '\'',
         'left_double_quote' => '"',
         'left_single_quote' => '\'',
         'right_double_quote' => '"',
@@ -7868,5 +7870,5 @@ final class Tables
     ];
 
     /** C2-I-104 to C2-I-117 smart-punctuation.json: characters that can start a replacement */
-    public const SMART_TRIGGERS = '!(+-.<=>"\'';
+    public const SMART_TRIGGERS = '!(+-.<=>\'"';
 }

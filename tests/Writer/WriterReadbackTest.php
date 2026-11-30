@@ -105,7 +105,7 @@ final class WriterReadbackTest extends TestCase
             'C2-I-047 stars with no partner that can pair' => [
                 $p(
                     $t('x*# } '),
-                    ['type' => 'smart_punctuation', 'kind' => 'right_single_quote', 'glyph' => '’', 'source' => "'"],
+                    ['type' => 'smart_punctuation', 'kind' => 'apostrophe', 'glyph' => '’', 'source' => "'"],
                     $t('1*a'),
                 ),
                 "x*# } '1*a\n",

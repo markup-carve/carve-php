@@ -139,6 +139,11 @@ final class Inline
     private int $visibleNext = -1;
 
     /**
+     * Whether text, past braced comments, follows the node being written in its list (C2-I-105).
+     */
+    private bool $textNext = false;
+
+    /**
      * The prefix and the value of the text node last written by `text`, for the run log of C2-W-146.
      */
     private int $textPrefix = 0;
@@ -918,6 +923,7 @@ final class Inline
         $firstFollowing = is_array($following) ? self::first($following, $c) : null;
         $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
             ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
+        $this->textNext = self::textFollows($nodes, $at);
         $c->lineTail = null;
         $c->lineAfterSpan = '';
         $c->lineAfterSpanEnds = false;
@@ -1509,6 +1515,22 @@ final class Inline
     private static function isBracedComment(mixed $node): bool
     {
         return is_array($node) && ($node['type'] ?? '') === 'comment' && ($node['form'] ?? '') === 'braced';
+    }
+
+    /**
+     * Whether a text node follows the node at `$at` in `$nodes`, past braced comments.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     */
+    private static function textFollows(array $nodes, int $at): bool
+    {
+        $k = $at + 1;
+        while (self::isBracedComment($nodes[$k] ?? null)) {
+            $k++;
+        }
+
+        return is_array($nodes[$k] ?? null) && ($nodes[$k]['type'] ?? '') === 'text';
     }
 
     /**
@@ -4418,8 +4440,27 @@ final class Inline
     }
 
     /**
+     * The kind the straight quote `$source` reads as behind `$before` (C2-I-104, C2-I-105).
+     */
+    private function quoteKind(string $source, int $before): string
+    {
+        $opens = Chars::isSpace($before) || ($before >= 0 && $before < 0x80
+            ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
+            : $before >= 0x80 && $before < 0x110000
+                && mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, (string)mb_chr($before, 'UTF-8')) !== false);
+        $next = $this->visibleNext;
+
+        return match (true) {
+            $source === '"' => $opens ? 'left_double_quote' : 'right_double_quote',
+            ($next >= 0x30 && $next <= 0x39) || (Chars::isWord($before) && $this->textNext && Chars::isWord($next)) => 'apostrophe',
+            default => $opens ? 'left_single_quote' : 'right_single_quote',
+        };
+    }
+
+    /**
      * C2-I-104, C2-I-105: a straight quote takes its direction from the character before it, and a single quote before
-     * an ASCII digit is the apostrophe. A quote node of the other kind reads back as that kind.
+     * an ASCII digit or between two word characters is the apostrophe. A node beside it is no word character. A quote
+     * node of the other kind reads back as that kind.
      *
      * @param array<mixed> $node
      * @param string $path
@@ -4440,22 +4481,16 @@ final class Inline
         }
         $prev = $this->before;
         $prevType = is_array($prev) ? self::str($prev, 'type') : '';
-        // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a word
-        // character, a quote glyph, a no-break space or a line break.
+        // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a quote
+        // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
             '', 'soft_break', 'hard_break', 'non_breaking_space' => -1,
             'text' => $this->visibleLast,
             'smart_punctuation' => in_array(self::str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
-                ? 0x201C : 0x61,
-            default => 0x61,
+                ? 0x201C : 0x110000,
+            default => 0x110000,
         };
-        $opens = Chars::isSpace($before) || ($before >= 0 && $before < 0x80
-            ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
-            : $before >= 0x80 && mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, (string)mb_chr($before, 'UTF-8')) !== false);
-        $kind = $source === '"'
-            ? ($opens ? 'left_double_quote' : 'right_double_quote')
-            : ($opens && ($this->visibleNext < 0x30 || $this->visibleNext > 0x39) ? 'left_single_quote' : 'right_single_quote');
-        if ($kind !== self::str($node, 'kind')) {
+        if ($this->quoteKind($source, $before) !== self::str($node, 'kind')) {
             $this->w->lose($path, 'smart_punctuation', 'kind');
         }
 
