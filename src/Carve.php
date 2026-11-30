@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -902,7 +903,9 @@ final class Carve
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      *
      * @param string $input
-     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM.
+     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM;
+     *   `preserveHeadingIds` (Markdown/GFM, carve#7116) gives the published id of each heading in document order, and
+     *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
      *
      * @throws \MarkupCarve\Carve\OptionError
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
@@ -914,6 +917,14 @@ final class Carve
     {
         $from = $options['from'] ?? 'html';
         unset($options['from']);
+        $headingIds = null;
+        if (array_key_exists('preserveHeadingIds', $options)) {
+            $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
+            if ($from !== 'markdown' && $from !== 'gfm') {
+                throw new OptionError('option preserveHeadingIds: Markdown or GFM only');
+            }
+            unset($options['preserveHeadingIds']);
+        }
         if ($from === 'html') {
             return self::importHtml($input, $options);
         }
@@ -946,7 +957,7 @@ final class Carve
         $options = self::normalize($options);
         Options::from($options);
 
-        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight);
+        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight, headingIds: $headingIds);
     }
 
     /**
