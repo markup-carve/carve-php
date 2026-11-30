@@ -76,7 +76,12 @@ final class GfmAbbreviationExpansion
         while (str_contains($html, $base)) {
             $base .= "\u{E201}";
         }
-        $html = preg_replace_callback('/<!--[\s\S]*?-->/', static function (array $match) use (&$rawTags, $base): string {
+        // Tags are matched too, so comment-like text inside a quoted attribute value stays literal.
+        $pattern = '/<!--[\s\S]*?-->|<\/?[A-Za-z][A-Za-z0-9:-]*\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/';
+        $html = preg_replace_callback($pattern, static function (array $match) use (&$rawTags, $base): string {
+            if (!str_starts_with($match[0], '<!--')) {
+                return $match[0];
+            }
             $token = $base . count($rawTags) . $base;
             $rawTags[$token] = self::rawTag($match[0]);
 
