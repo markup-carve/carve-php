@@ -95,6 +95,13 @@ final class GfmAssessments
     public WeakMap $consumed;
 
     /**
+     * The source line of each inline HTML node.
+     *
+     * @var \WeakMap<\League\CommonMark\Node\Node, int>
+     */
+    private WeakMap $htmlLines;
+
+    /**
      * Links the bracket parser built, as opposed to autolinks.
      *
      * @var \WeakMap<\League\CommonMark\Node\Node, true>
@@ -110,10 +117,19 @@ final class GfmAssessments
     {
         $this->definitionLines = new WeakMap();
         $this->consumed = new WeakMap();
+        $this->htmlLines = new WeakMap();
         $this->bracketed = new WeakMap();
         if ($frontmatter !== null) {
             $this->entries[] = ['type' => $frontmatter, 'line' => 1, 'parent' => null];
         }
+    }
+
+    /**
+     * The source line of an inline HTML node, once the tree is read.
+     */
+    public function lineOf(Node $node): ?int
+    {
+        return $this->htmlLines[$node] ?? null;
     }
 
     public function attach(MarkdownParser $parser): void
@@ -349,6 +365,7 @@ final class GfmAssessments
             if ($child instanceof Newline) {
                 $breaks++;
             } elseif ($child instanceof HtmlInline) {
+                $this->htmlLines[$child] = $line + $breaks + $this->lineOffset;
                 $breaks += substr_count($child->getLiteral(), "\n");
             }
             if ($child->firstChild() !== null) {

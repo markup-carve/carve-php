@@ -115,7 +115,7 @@ final class MarkdownHtml
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
-        $raw = new RawHtmlRenderer($sink);
+        $raw = new RawHtmlRenderer($sink, $assessments);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
@@ -148,7 +148,27 @@ final class MarkdownHtml
             $frontmatter = str_starts_with(ltrim($original, "\u{FEFF}"), '+++') ? 'toml' : 'yaml';
         }
 
-        return new GfmAssessments($input, substr_count($original, "\n", 0, strlen($original) - strlen($input)), $frontmatter);
+        $lines = preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($input)));
+
+        return new GfmAssessments($input, (int)$lines, $frontmatter);
+    }
+
+    /**
+     * Whether a code span may cross a line ending, so its parser has to count them: a line, not a fence, with an odd
+     * number of backtick runs, a run of two or more, or an escaped backtick. Without one, runs pair within each line.
+     */
+    private static function mayCrossLines(string $input): bool
+    {
+        if (!str_contains($input, '`')) {
+            return false;
+        }
+        if (!str_contains($input, "\n")) {
+            return str_contains($input, "\r");
+        }
+        $line = '/^(?![ \t>]*(?:`{3}|~{3}))';
+
+        return preg_match($line . '[^`\n]*+(?:`++[^`\n]*+`++[^`\n]*+)*+`++[^`\n]*+$/m', $input) === 1
+            || preg_match($line . '[^\n]*?(?:``|\\\\`)/m', $input) === 1;
     }
 
     private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
@@ -156,8 +176,7 @@ final class MarkdownHtml
         if ($assessments === null) {
             return (string)(new MarkdownConverter($environment))->convert($input);
         }
-        // Only a code span that crosses a line ending needs counting: a line, not a fence, with an odd number of runs.
-        if (preg_match('/^(?![ \t>]*(?:`{3}|~{3}))[^`\n]*+(?:`++[^`\n]*+`++[^`\n]*+)*+`++[^`\n]*+$/m', $input) === 1) {
+        if (self::mayCrossLines($input)) {
             $environment->addInlineParser(new CodeSpanLines($assessments), 151);
         }
         // Before the footnote passes, which drop and move definitions the input still holds.

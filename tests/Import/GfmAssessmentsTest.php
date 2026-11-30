@@ -72,6 +72,29 @@ final class GfmAssessmentsTest extends TestCase
                     ['markdown-paragraph', 8, 'preserved', 'info'],
                 ],
             ],
+            'frontmatter with CR line endings' => [
+                "---\rx: y\r---\r# H\r", [
+                    ['markdown-yaml', 1, 'preserved', 'info'],
+                    ['markdown-atx-heading', 4, 'preserved', 'info'],
+                ],
+            ],
+            'code span closing on the next line beside runs of other lengths' => [
+                "`x ``\n` *z* ``\n", [
+                    ['markdown-paragraph', 1, 'degraded', 'warning'],
+                    ['markdown-code-text', 1, 'degraded', 'warning'],
+                    ['markdown-emphasis', 2, 'preserved', 'info'],
+                    ['field-unspellable', null, null, 'warning'],
+                ],
+            ],
+            'trimmed raw span located' => [
+                "x\n\ny <b \nc=\"d  \ne\"> z\n", [
+                    ['markdown-paragraph', 1, 'preserved', 'info'],
+                    ['markdown-paragraph', 3, 'preserved', 'info'],
+                    ['markdown-html-text', 3, 'preserved', 'info'],
+                    ['raw-span-whitespace-trimmed', 3, 'degraded', 'warning'],
+                    ['raw-span-whitespace-trimmed', 4, 'degraded', 'warning'],
+                ],
+            ],
         ];
     }
 
