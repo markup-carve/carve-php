@@ -115,6 +115,21 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * djot.js reads `[label]:url` without a space as a reference definition; the library needs the space.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseReferenceDefinition(array $lines, int $start): ?int
+    {
+        if (preg_match('/\A([ \t]*\[[^\]]*\]:)([^ \t]+)\z/', $lines[$start], $match) === 1) {
+            $lines[$start] = $match[1] . ' ' . $match[2];
+        }
+
+        return parent::tryParseReferenceDefinition($lines, $start);
+    }
+
+    /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
      *

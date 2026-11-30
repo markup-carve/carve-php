@@ -50,6 +50,13 @@ final class HubImporter
     private const EMPTY_BODIES = ['list_item', 'definition_description'];
 
     /**
+     * A Djot note reference with no definition, or with an empty one, gets an empty note.
+     *
+     * @var array<string>
+     */
+    private const DJOT_EMPTY_BODIES = ['list_item', 'definition_description', 'footnote'];
+
+    /**
      * @param string $input
      * @param string $format `markdown`, `gfm` or `djot`.
      * @param array<string, mixed> $options `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
@@ -111,7 +118,7 @@ final class HubImporter
             finish: static function (array $children) use ($sink, $format, $hasAbbreviations, $headingIds, &$fixups): array {
                 $lead = $sink->frontmatterFormat === null ? []
                     : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
-                $children = self::commentEmptyBodies($children);
+                $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
                 if ($sink->djotSpaceMarker !== null) {
                     $children = DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
                 }
@@ -303,19 +310,20 @@ final class HubImporter
      * An item the library left empty (`-`, or one whose only content was dropped) takes that comment.
      *
      * @param array<mixed> $nodes
+     * @param array<string> $types
      *
      * @return array<mixed>
      */
-    private static function commentEmptyBodies(array $nodes): array
+    private static function commentEmptyBodies(array $nodes, array $types): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node) || !is_array($node['children'] ?? null)) {
                 continue;
             }
-            if ($node['children'] === [] && in_array($node['type'] ?? null, self::EMPTY_BODIES, true)) {
+            if ($node['children'] === [] && in_array($node['type'] ?? null, $types, true)) {
                 $node['children'] = [['type' => 'comment', 'form' => 'line', 'value' => '']];
             } else {
-                $node['children'] = self::commentEmptyBodies($node['children']);
+                $node['children'] = self::commentEmptyBodies($node['children'], $types);
             }
             $nodes[$i] = $node;
         }
