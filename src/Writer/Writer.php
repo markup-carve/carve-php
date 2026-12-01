@@ -423,6 +423,7 @@ final class Writer
 
             $written = self::withAttributeValueLosses($written, $losses, $fallbackNodes);
             $written = self::withUnreadLosses($written, $tree, $layout, $options);
+            $written = ReferenceHrefLosses::apply($tree, $written, $options);
 
             return count($written->diagnostics) < 2 ? $written
                 : new WriteResult($written->source, EntryOrder::sort($tree, $written->diagnostics));
