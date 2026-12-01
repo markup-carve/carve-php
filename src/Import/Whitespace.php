@@ -187,10 +187,14 @@ final class Whitespace
         $edge = $context->markdownEdges && !$node->isElement('td') && !$node->isElement('th') ? self::MARKDOWN_EDGE : self::EDGE;
         $trimmed = self::trimStart($children, $edge);
         $children = array_reverse($children);
-        $trimmed = self::trimEnd($children, $edge) || $trimmed;
+        $dropped = [];
+        $trimmed = self::trimEnd($children, $edge, $dropped) || $trimmed;
         $children = array_reverse($children);
         if ($trimmed) {
             $context->report($node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
+            foreach ($dropped as $break) {
+                Breaks::reportDropped($break, $node, $context);
+            }
         }
 
         return $children;
@@ -225,8 +229,9 @@ final class Whitespace
      *
      * @param array<array<string, mixed>> $children
      * @param string $edge
+     * @param array<array<string, mixed>> $dropped The hard breaks removed, last first.
      */
-    private static function trimEnd(array &$children, string $edge): bool
+    private static function trimEnd(array &$children, string $edge, array &$dropped): bool
     {
         $trimmed = false;
         while ($children !== []) {
@@ -238,6 +243,9 @@ final class Whitespace
             }
             if (!in_array($children[0]['type'], ['text', 'soft_break', 'hard_break'], true)) {
                 break;
+            }
+            if ($children[0]['type'] === 'hard_break') {
+                $dropped[] = $children[0];
             }
             array_shift($children);
             $trimmed = true;

@@ -422,12 +422,47 @@ final class TableReader
     private function inline(HtmlNode $node): array
     {
         $changed = false;
-        $children = self::flatten($this->blocks->inline->children($node), $changed);
+        $inline = $this->blocks->inline->children($node);
+        $children = self::flatten($inline, $changed);
         if ($changed) {
             $this->context->report($node, 'import-whitespace-normalized', 'HTML table cell line break read as a space');
+            if ($this->context->breakSources) {
+                foreach (self::cellBreaks($inline) as $break) {
+                    Breaks::reportDropped($break, $node, $this->context);
+                }
+            }
         }
 
         return Whitespace::coalesce($children);
+    }
+
+    /**
+     * The hard breaks `flatten()` reads as spaces, each group's own before the groups below it, the last group first.
+     *
+     * @param array<array<string, mixed>> $nodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function cellBreaks(array $nodes): array
+    {
+        $breaks = [];
+        $pending = [$nodes];
+        while ($pending !== []) {
+            foreach (array_pop($pending) as $child) {
+                if ($child['type'] === 'hard_break') {
+                    $breaks[] = $child;
+                } elseif ($child['type'] === 'ruby') {
+                    foreach (J::nodes($child, 'pairs') as $pair) {
+                        $pending[] = J::nodes($pair, 'base');
+                        $pending[] = J::nodes($pair, 'annotation');
+                    }
+                } elseif (isset($child['children'])) {
+                    $pending[] = J::nodes($child);
+                }
+            }
+        }
+
+        return $breaks;
     }
 
     /**

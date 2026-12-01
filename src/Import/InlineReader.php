@@ -248,7 +248,7 @@ final class InlineReader
     private function leaf(HtmlNode $node): ?array
     {
         return match ($node->name) {
-            'br' => [['type' => 'hard_break']],
+            'br' => [Breaks::of($node, $this->context)],
             'img' => $this->carriers->image($node),
             'math' => $this->math($node),
             'ruby' => $this->ruby($node),

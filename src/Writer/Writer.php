@@ -7570,7 +7570,8 @@ final class Writer
                     $w->lose($here, $type, $field);
                 }
             }
-            if (isset($node['dir'])) {
+            // C2-W-117: an atom that hosts no attribute block reports one of its fields (`Inline::loseAtomAttributes()`).
+            if (isset($node['dir']) && !(isset(Inline::NO_HOSTS[$type]) && (isset($node['attrs']) || isset($node['lang'])))) {
                 $w->lose($here, $type, 'dir');
             }
             foreach ($node as $field => $value) {
