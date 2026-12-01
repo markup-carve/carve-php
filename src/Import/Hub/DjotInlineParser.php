@@ -260,7 +260,7 @@ final class DjotInlineParser extends InlineParser
     protected function parseImage(string $text, int $pos): ?array
     {
         // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
-        if (preg_match('/\G\[\^[^\]]+\]/', $text, $match, 0, $pos + 1) === 1) {
+        if (self::noteRefEnd($text, $pos + 1) !== null) {
             return null;
         }
         $this->imageDepth++;
@@ -269,6 +269,37 @@ final class DjotInlineParser extends InlineParser
         } finally {
             $this->imageDepth--;
         }
+    }
+
+    protected function parseFootnoteRef(string $text, int $pos): ?array
+    {
+        return self::noteRefEnd($text, $pos) === null ? null : parent::parseFootnoteRef($text, $pos);
+    }
+
+    /**
+     * Where the footnote reference at `$at` ends. An unescaped `[` before the first `]` makes the label invalid, so
+     * the opener stays a plain bracket, as in djot.js (carve#7256).
+     */
+    private static function noteRefEnd(string $text, int $at): ?int
+    {
+        if (preg_match('/\G\[\^[^\]]+\]/', $text, $match, 0, $at) !== 1) {
+            return null;
+        }
+        $slashes = 0;
+        $end = $at + strlen($match[0]) - 1;
+        for ($i = $at + 2; $i < $end; $i++) {
+            if ($text[$i] === '\\') {
+                $slashes++;
+
+                continue;
+            }
+            if ($text[$i] === '[' && $slashes % 2 === 0) {
+                return null;
+            }
+            $slashes = 0;
+        }
+
+        return $end + 1;
     }
 
     private bool $flattening = false;
@@ -531,7 +562,7 @@ final class DjotInlineParser extends InlineParser
             '\\' => $next === '' ? null : $at + 2,
             '`' => $this->findVerbatimEnd($text, $at),
             '<' => $this->findAutolinkEnd($text, $at),
-            '[' => $next === '^' && preg_match('/\G\[\^[^\]]+\]/', $text, $note, 0, $at) === 1 ? $at + strlen($note[0]) : null,
+            '[' => $next === '^' ? self::noteRefEnd($text, $at) : null,
             default => null,
         };
     }
