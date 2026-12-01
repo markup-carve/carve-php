@@ -597,6 +597,25 @@ final class Passes
                 $at--;
             }
         }
+        // C2-W-099: a repair for a different construct can leave a hyphen run with more escapes than its canonical
+        // every-second-hyphen form. Three hyphens retain the thematic-break-safe spelling. Keep the compact form only
+        // when the entire group still reads back unchanged.
+        $canonical = preg_replace_callback(
+            '/(?<!\\\\)(?:\\\\?-){4,}/',
+            static function (array $match): string {
+                $length = substr_count($match[0], '-');
+
+                return str_repeat('-\\-', intdiv($length, 2)) . ($length % 2 === 1 ? '-' : '');
+            },
+            $source,
+        );
+        if ($canonical !== null && $canonical !== $source && !$w->exhausted()) {
+            $parsed = Compare::parseChunk($w, $canonical);
+            if (self::matchesGroup($parsed->children(), $group)) {
+                $source = $canonical;
+                $w->parsed = $parsed;
+            }
+        }
         $lines = substr($source, $first ? 0 : 1, -1);
         $w->lines = explode("\n", $lines);
     }

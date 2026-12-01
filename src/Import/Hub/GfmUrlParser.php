@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Extension\Table\TableCell;
+use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
@@ -21,7 +23,8 @@ final class GfmUrlParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         $cursor = $context->getCursor();
-        if (!in_array($cursor->peek(-1), [null, ' ', "\t", "\n", "\r", '*', '_', '~', '(', '<'], true)) {
+        $before = $cursor->peek(-1);
+        if ($before !== null && preg_match('/\p{L}/u', $before) === 1) {
             return false;
         }
         $line = $cursor->getLine();
@@ -29,6 +32,12 @@ final class GfmUrlParser implements InlineParserInterface
         $domain = '(?:(?:[\pL\pN_-]+\.)+[\pL\pN-]+|[\pL\pN_-]+|\[[0-9a-f:.]+\])';
         if (preg_match('/\G(?:https?:\/\/|ftp:\/\/|www\.)' . $domain . '(?::[0-9]+)?/iu', $line, $host, 0, $start) !== 1) {
             return false;
+        }
+        if ($context->getDelimiterStack()->getLastBracket() !== null) {
+            $cursor->advanceBy(mb_strlen($host[0], 'UTF-8'));
+            $context->getContainer()->appendChild(new Text($host[0]));
+
+            return true;
         }
         $end = $start + strlen($host[0]);
         $length = strlen($line);
@@ -50,12 +59,11 @@ final class GfmUrlParser implements InlineParserInterface
         }
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
         $href = str_starts_with($url, 'www.') ? 'http://' . $url : $url;
-        $href = str_replace(
-            ['[', ']', '>', '\\', '"', '^', '`', '{', '|', '}'],
-            ['%5B', '%5D', '%3E', '%5C', '%22', '%5E', '%60', '%7B', '%7C', '%7D'],
-            $href,
-        );
-        $href = preg_replace('/%(?![A-Za-z0-9]{2})/', '%25', $href) ?? $href;
+        $href = str_replace(['[', ']'], ['%5B', '%5D'], $href);
+        if ($context->getContainer() instanceof TableCell) {
+            // The table's escaped pipe is a cell delimiter escape, not a literal backslash in the destination.
+            $href = str_replace('|', '%7C', $href);
+        }
         $context->getContainer()->appendChild(new BareUrlLink($href, $url));
 
         return true;

@@ -1264,6 +1264,10 @@ final class Text
                 if (!self::planSpan($node, $node['children'], $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
                     return false;
                 }
+            } elseif ($type === 'image' && $atoms) {
+                if (!self::appendPlannedImage($node, $flat, $tails)) {
+                    return false;
+                }
             } elseif ($atoms && self::plannedAtom($node) !== null) {
                 $spelled = (string)self::plannedAtom($node);
                 $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
@@ -1276,6 +1280,41 @@ final class Text
         }
 
         return true;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $flat
+     * @param array<int, true> $tails
+     */
+    private static function appendPlannedImage(array $node, string &$flat, array &$tails): bool
+    {
+        $image = self::plannedImage($node);
+        if ($image === null) {
+            return false;
+        }
+        for ($at = strpos($image, '`'); $at !== false; $at = strpos($image, '`', $at + 1)) {
+            $tails[strlen($flat) + $at] = true;
+        }
+        $flat .= $image;
+
+        return true;
+    }
+
+    /**
+     * The image's written backticks take part in the same lexical runs as neighboring text, but have no text owner.
+     *
+     * @param array<mixed> $node
+     */
+    private static function plannedImage(array $node): ?string
+    {
+        $alt = $node['alt'] ?? '';
+        $src = $node['src'] ?? null;
+        if (!is_string($alt) || !is_string($src) || isset($node['key'])) {
+            return null;
+        }
+
+        return '![' . AltSource::image($alt, '()') . '](' . Inline::destination($src) . ')';
     }
 
     /**

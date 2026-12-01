@@ -1873,6 +1873,13 @@ final class Writer
         if (self::onlyUnspelledLosses($tree, $result)) {
             return self::unspelledRepair($tree, $layout, $options, $result, $marked);
         }
+        if ($result->diagnostics !== [] && $undecided && $groups !== null && count($groups) > 1) {
+            $losses = [];
+            [$source, $lost] = self::passesRepair($tree, $layout, $options, $losses);
+            if ($lost) {
+                return new WriteResult($source, self::lossDiagnostics($losses));
+            }
+        }
         if (self::$cellKinds && $result->diagnostics === []) {
             $read = self::readBackResult($result, $tree, $layout, $options, $parsed);
             if ($read !== null) {
