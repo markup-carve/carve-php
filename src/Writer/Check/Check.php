@@ -89,6 +89,11 @@ final class Check
     public bool $cut = false;
 
     /**
+     * C2-W-040: the content under comparison is a container title, whose markup quotes take a backslash.
+     */
+    public bool $inTitle = false;
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $leadTrials = [];
