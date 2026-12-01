@@ -486,11 +486,11 @@ final class MarkdownHtml
     }
 
     /**
-     * C2-B-164's typed opener, one ASCII word glued or after one space, closed by a bare `---`; 0.1 imported it so.
+     * The three typed openers supported by 0.1 Markdown import, closed by a bare `---`.
      */
     private static function typedFrontmatter(string $input, Sink $sink): ?int
     {
-        $typed = '/\A--- ?([A-Za-z0-9]+)[ \t]*(?:\r\n|\r|\n)((?:[^\r\n]*(?:\r\n|\r|\n))*?)---[ \t]*(?:\r\n|\r|\n|\z)/';
+        $typed = '/\A--- ?(yaml|toml|json)[ \t]*(?:\r\n|\r|\n)((?:[^\r\n]*(?:\r\n|\r|\n))*?)---[ \t]*(?:\r\n|\r|\n|\z)/';
         if (preg_match($typed, $input, $match) !== 1) {
             return null;
         }
