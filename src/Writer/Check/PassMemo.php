@@ -141,7 +141,7 @@ final class PassMemo
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\WholeTest>|null $tests
      *
-     * @return list<array{string, \MarkupCarve\Carve\Writer\Check\Node|null, bool}>|null
+     * @return list<array{string, bool, bool}>|null
      */
     private static function runWholeTests(WriterState $w, ?array $tests): ?array
     {
@@ -208,12 +208,12 @@ final class PassMemo
         }
         $w->trialsRetested = $known->retested;
         // The parses the pass would make again are charged as `parseChunk` charges them; a kept tree makes none.
-        foreach ($known->trace->charges as [$source, $tree, $cacheable]) {
-            self::chargeParse($w, $source, $tree, $cacheable);
+        foreach ($known->trace->charges as [$source, $parsed, $cacheable]) {
+            self::chargeParse($w, $source, $parsed, $cacheable);
         }
         if ($whole) {
-            foreach ($known->whole ?? [] as [$source, $tree, $cacheable]) {
-                self::chargeParse($w, $source, $tree, $cacheable);
+            foreach ($known->whole ?? [] as [$source, $parsed, $cacheable]) {
+                self::chargeParse($w, $source, $parsed, $cacheable);
             }
         }
         $w->shared->parses += $known->trace->skipped[0];
@@ -221,9 +221,11 @@ final class PassMemo
     }
 
     /**
-     * C2-W-133: what `parseChunk` charges for `source` where a replayed pass of the repair stands for the parse.
+     * C2-W-133: what `parseChunk` charges for `source` where a replayed pass of the repair stands for the parse. `parsed`
+     * is whether that parse made a tree the cache could keep; the tree is parsed again only where the cache keeps it, so a
+     * long chain of rounds does not hold a tree per round.
      */
-    public static function chargeParse(WriterState $w, string $source, ?Node $tree, bool $cacheable): void
+    public static function chargeParse(WriterState $w, string $source, bool $parsed, bool $cacheable): void
     {
         $cache = $w->shared->parseCache;
         $known = $cacheable && array_key_exists($source, $cache->trees);
@@ -234,8 +236,8 @@ final class PassMemo
             $w->shared->parses++;
             $w->shared->chars += strlen($source);
         }
-        if ($cacheable && $tree !== null) {
-            $cache->remember($source, $tree, $known);
+        if ($cacheable && $parsed) {
+            $cache->remember($source, static fn (): Node => Compare::sourceTree($w, $source), $known);
         }
     }
 
@@ -247,7 +249,7 @@ final class PassMemo
         if ($w->pass === null) {
             return null;
         }
-        $w->pass->charges[] = [$source, null, $cacheable];
+        $w->pass->charges[] = [$source, false, $cacheable];
 
         return count($w->pass->charges) - 1;
     }
@@ -255,10 +257,10 @@ final class PassMemo
     /**
      * A short tree that `parseChunk` keeps is kept for the pass that stands in for this one too.
      */
-    public static function keepCharged(WriterState $w, ?int $charge, bool $cacheable, Node $parsed): void
+    public static function keepCharged(WriterState $w, ?int $charge, bool $cacheable): void
     {
         if ($charge !== null && $cacheable && $w->pass !== null && isset($w->pass->charges[$charge])) {
-            $w->pass->charges[$charge][1] = $parsed;
+            $w->pass->charges[$charge][1] = true;
         }
     }
 

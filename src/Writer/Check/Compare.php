@@ -843,7 +843,7 @@ final class Compare
         } elseif ($plain && strlen($source) <= 65536) {
             $cache->rememberRecent($source, $parsed);
         }
-        PassMemo::keepCharged($w, $charge, $cacheable, $parsed);
+        PassMemo::keepCharged($w, $charge, $cacheable);
 
         return $parsed;
     }
@@ -854,6 +854,14 @@ final class Compare
     private static function plainParse(WriterState $w): bool
     {
         return ($w->options['extensions'] ?? []) === [] && $w->abbreviations === [] && $w->linkKeys === [];
+    }
+
+    /**
+     * The tree `parseChunk` makes for a short source, uncounted, where a replayed pass stands in for that parse.
+     */
+    public static function sourceTree(WriterState $w, string $source): Node
+    {
+        return self::parsedTree($w, $source, true);
     }
 
     /**

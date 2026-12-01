@@ -6,7 +6,36 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 final class Chain
 {
+    /**
+     * The unmatched brackets before a `[` (carve-js#5666), or a progression of the last steps (carve#7184).
+     *
+     * @var int
+     */
+    public const BRACKETS = 0;
+
+    /**
+     * @var int
+     */
+    public const PROGRESSION = 1;
+
+    /**
+     * @var int Three periods of the longest progression `ChainProgression` reads.
+     */
+    private const TRAIL = 12;
+
+    /**
+     * The escape of the last round where it was a `[` chain step, else null.
+     */
     private ?Escape $last = null;
+
+    /**
+     * The escapes of the chain steps in a row since the last round that was none (carve#7184).
+     *
+     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private array $trail = [];
+
+    private ?ChainProgression $order = null;
 
     /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
@@ -19,13 +48,26 @@ final class Chain
 
     private ?ChainBatch $batch = null;
 
-    private int $wasted = 0;
+    /**
+     * Which prediction gave `candidates`.
+     */
+    private int $kind = self::BRACKETS;
 
-    private int $saved = 0;
+    /**
+     * By kind: parse characters of the rounds that tested a batch taken back, and of the rounds batches stood in for.
+     *
+     * @var array<int, int>
+     */
+    private array $wasted = [0, 0];
+
+    /**
+     * @var array<int, int>
+     */
+    private array $saved = [0, 0];
 
     public function watch(WriterState $w): ?PassState
     {
-        return $this->last !== null || $this->batch !== null ? PassState::take($w) : null;
+        return $this->last !== null || $this->batch !== null || $this->trail !== [] ? PassState::take($w) : null;
     }
 
     /**
@@ -58,7 +100,7 @@ final class Chain
                 $pure && $expected !== null && self::sameEscape($step->escape, $expected)
                 && $step->source === $batch->source + $batch->size
             ) {
-                $this->saved += $batch->charged;
+                $this->saved[$batch->kind] += $batch->charged;
                 $this->batch = null;
                 $this->next = $batch->from + $batch->size + 1;
                 $this->size = $batch->size * 2;
@@ -82,25 +124,89 @@ final class Chain
         }
         if (!$pure) {
             $this->last = null;
+            $this->trail = [];
 
             return true;
         }
-        if ($before === null || $this->last === null) {
-            $this->last = $step->escape;
-
-            return true;
-        }
-        $escape = $step->escape;
-        if ($escape === null) {
-            return true;
-        }
-        $this->candidates = self::openersBefore($w, $group, $escape);
-        $this->next = 0;
-        $this->size = 2;
-        $this->last = $step->escape;
-        $this->startBatch($w, $recent, $seen, $round, $step);
+        $this->continueChain($w, $group, $recent, $seen, $round, $before, $step);
 
         return true;
+    }
+
+    /**
+     * After a chain step outside a batch: starts a batch where the steps predict the next ones.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<string> $recent
+     * @param array<string, true> $seen
+     * @param int $round
+     * @param \MarkupCarve\Carve\Writer\Check\PassState|null $before
+     * @param \MarkupCarve\Carve\Writer\Check\ChainStep $step
+     */
+    private function continueChain(
+        WriterState $w,
+        array $group,
+        array &$recent,
+        array &$seen,
+        int &$round,
+        ?PassState $before,
+        ChainStep $step,
+    ): void {
+        $escape = $step->escape;
+        if ($escape === null) {
+            return;
+        }
+        if ($before === null) {
+            $this->trail = [];
+        }
+        $this->trail[] = $escape;
+        if (count($this->trail) > self::TRAIL) {
+            array_shift($this->trail);
+        }
+        if (count($this->trail) >= 3) {
+            $this->order = ChainProgression::textOrder($this->order, $group);
+            $next = ChainProgression::progression($w, $this->order, $this->trail);
+            if ($next !== null) {
+                $this->trail = [];
+                $this->startChain($w, $recent, $seen, $round, $step, $next, self::PROGRESSION);
+
+                return;
+            }
+        }
+        if ((($escape->node->value ?? '')[$escape->at] ?? '') !== '[') {
+            $this->last = null;
+        } elseif ($before === null || $this->last === null) {
+            $this->last = $escape;
+        } else {
+            $this->startChain($w, $recent, $seen, $round, $step, self::openersBefore($w, $group, $escape), self::BRACKETS);
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<string> $recent
+     * @param array<string, true> $seen
+     * @param int $round
+     * @param \MarkupCarve\Carve\Writer\Check\ChainStep $step
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
+     * @param int $kind
+     */
+    private function startChain(
+        WriterState $w,
+        array &$recent,
+        array &$seen,
+        int &$round,
+        ChainStep $step,
+        array $candidates,
+        int $kind,
+    ): void {
+        $this->kind = $kind;
+        $this->candidates = $candidates;
+        $this->next = 0;
+        $this->size = max(2, count($candidates) - 1);
+        $this->last = $step->escape;
+        $this->startBatch($w, $recent, $seen, $round, $step);
     }
 
     private static function chainStep(WriterState $w, ChainStep $step, ?PassState $before): bool
@@ -205,7 +311,7 @@ final class Chain
         ) {
             $size >>= 1;
         }
-        if ($size <= 0 || $this->wasted > $this->saved + 4 * $source || $w->pass === null) {
+        if ($size <= 0 || $this->wasted[$this->kind] > $this->saved[$this->kind] + 4 * $source || $w->pass === null) {
             $this->batch = null;
 
             return;
@@ -235,6 +341,7 @@ final class Chain
             $margin,
             $pattern,
             $charged,
+            $this->kind,
         );
         $placed = array_slice($this->candidates, $this->next, $size);
         Round::addEscapes($w, $placed);
@@ -265,7 +372,8 @@ final class Chain
      */
     private function takeBack(WriterState $w, array &$recent, array &$seen, int &$round, ChainBatch $batch): void
     {
-        $this->wasted += $w->shared->chars - $batch->chars;
+        // The rounds a taken-back batch stood in for were never parsed: only the round that tested it was (carve#7184).
+        $this->wasted[$batch->kind] += $w->shared->chars - $batch->chars - $batch->charged;
         $batch->state->restore($w);
         $recent = $batch->recent;
         $seen = $batch->seen;

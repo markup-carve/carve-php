@@ -28,6 +28,7 @@ final class ChainBatch
      * @param bool $trialsRetested
      * @param list<bool> $pattern
      * @param int $charged
+     * @param int $kind `Chain::BRACKETS` or `Chain::PROGRESSION`.
      */
     public function __construct(
         public readonly PassState $state,
@@ -51,6 +52,7 @@ final class ChainBatch
         public readonly int $margin,
         public readonly array $pattern,
         public readonly int $charged,
+        public readonly int $kind,
     ) {
     }
 }

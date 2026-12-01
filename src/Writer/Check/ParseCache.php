@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
+
 /**
  * The trees of the repair parses a writer keeps (carve-js `ParseCache` in write-check.ts). `trees` and `recent` decide
  * what a parse is charged (C2-W-133); `kept` only spares a parse and is shared with a cache made for a trial test.
@@ -48,9 +50,13 @@ final class ParseCache
 
     /**
      * A repeated source keeps its tree from its second parse on, so each source is parsed uncounted at most once, which
-     * is no longer than its counted first parse (carve-js `remember`).
+     * is no longer than its counted first parse (carve-js `remember`). A closure is called only where the tree is kept.
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Writer\Check\Node|\Closure(): \MarkupCarve\Carve\Writer\Check\Node $parsed
+     * @param bool $repeated
      */
-    public function remember(string $source, Node $parsed, bool $repeated): void
+    public function remember(string $source, Node|Closure $parsed, bool $repeated): void
     {
         if (!$repeated && count($this->trees) >= 128) {
             $this->trees = [];
@@ -60,7 +66,7 @@ final class ParseCache
         if ($kept) {
             $this->treeChars += strlen($source);
         }
-        $this->trees[$source] = $kept ? $parsed : null;
+        $this->trees[$source] = $kept ? ($parsed instanceof Closure ? $parsed() : $parsed) : null;
     }
 
     public function rememberRecent(string $source, Node $parsed): void

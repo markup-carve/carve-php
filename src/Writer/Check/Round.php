@@ -168,7 +168,7 @@ final class Round
     }
 
     /**
-     * The escape of a round that asks for nothing but the escape of one construct's `[` (write-chain.ts).
+     * The escape of a round that asks for nothing but the escape of one construct's opener (write-chain.ts).
      */
     public static function openerOnly(Check $check): ?Escape
     {
@@ -180,7 +180,7 @@ final class Round
         }
         $escape = $check->escapes[0];
 
-        return Check::has($check->constructs, $escape) && (($escape->node->value ?? '')[$escape->at] ?? '') === '[' ? $escape : null;
+        return Check::has($check->constructs, $escape) ? $escape : null;
     }
 
     /**
