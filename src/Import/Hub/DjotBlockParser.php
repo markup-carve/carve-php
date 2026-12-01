@@ -97,14 +97,19 @@ final class DjotBlockParser extends BlockParser
 
     private DjotInlineParser $djotInline;
 
+    /**
+     * @var \Closure(string): bool
+     */
+    private Closure $opensBlock;
+
     public function __construct()
     {
         parent::__construct();
         $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
         $this->fencedBlockParser = new DjotFencedBlockParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
-        $opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
-        $this->listParser = new DjotListParser($opensBlock);
+        $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
+        $this->listParser = new DjotListParser($this->opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -300,6 +305,69 @@ final class DjotBlockParser extends BlockParser
         }
 
         return parent::tryParseCaption($parent, $lines, $start);
+    }
+
+    /**
+     * djot.js ends a list at an unindented line that opens an attribute block left open on that line; the library
+     * reads it as lazy text of the item.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     */
+    protected function tryParseList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
+    {
+        $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
+        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
+        if ($end === null) {
+            return parent::tryParseList($parent, $lines, $start, $lineMap);
+        }
+        // A view from `$start`, as slicing from 0 would copy every line above each such list.
+        $map = [];
+        for ($i = $start; $i < $end; $i++) {
+            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
+        }
+
+        return parent::tryParseList($parent, array_slice($lines, $start, $end - $start), 0, $map);
+    }
+
+    /**
+     * The line that opens such an attribute block below the list at `$start`, looked for until the list has ended.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<string, mixed> $marker
+     */
+    private function listEnd(array $lines, int $start, array $marker): ?int
+    {
+        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $blank = false;
+        $count = count($lines);
+        for ($i = $start + 1; $i < $count; $i++) {
+            if (IndentationHelper::isBlankLine($lines[$i])) {
+                $blank = true;
+
+                continue;
+            }
+            $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
+            if ($indent > $base) {
+                $blank = false;
+
+                continue;
+            }
+            $text = substr($lines[$i], $indent);
+            if (DjotAttributeOpener::opens($text)) {
+                return $i;
+            }
+            $item = $this->listParser->parseListItemMarker($text);
+            if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
+                return null;
+            }
+            $blank = false;
+        }
+
+        return null;
     }
 
     /**
@@ -707,7 +775,8 @@ final class DjotBlockParser extends BlockParser
                 break;
             }
             if (preg_match('/\}\s*$/', $lines[$i]) === 1) {
-                $consumed = parent::tryParseBlockAttributes($lines, $start);
+                $run = [$line, ...array_map(ltrim(...), array_slice($lines, $start + 1, $i - $start))];
+                $consumed = DjotAttributeOpener::closes($run) ? parent::tryParseBlockAttributes($lines, $start) : null;
                 if ($consumed === null) {
                     $this->refusedRun = [$start, $i - $start + 1];
                 }

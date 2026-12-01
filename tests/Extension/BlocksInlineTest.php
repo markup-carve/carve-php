@@ -91,6 +91,32 @@ final class BlocksInlineTest extends TestCase
         );
     }
 
+    /**
+     * C2-H-161 drops only `on*`, `srcdoc` and `formaction`; a URL list key passes the URL policy (EXT-140, carve-js#6026).
+     */
+    public function testDetailsWritesAuthoredKeysTheCoreWrites(): void
+    {
+        $this->assertSame(
+            "<details nonce=\"n\" srcset=\"https://x/a 1x\">\n  <summary>T</summary>\n  <p>body</p>\n</details>",
+            self::html("{nonce=n srcset=\"https://x/a 1x\"}\n::: details \"T\"\nbody\n:::\n", Details::bundle()),
+        );
+        $this->assertSame(
+            "<details nonce=\"n\" integrity=\"i\" action=\"a\" srcset=\"https://x/a 1x\">\n  <summary>T</summary>\n  <p>b</p>\n</details>",
+            self::html(
+                "{nonce=n integrity=i action=a srcset=\"https://x/a 1x\" formaction=f}\n::: details \"T\"\nb\n:::\n",
+                Details::bundle(),
+            ),
+        );
+        $this->assertSame(
+            "<details ping=\"\" srcset=\"/a 1x\">\n  <summary>T</summary>\n  <p>b</p>\n</details>",
+            self::html(
+                "{ping=\"https://p\" srcset=\"/a 1x\"}\n::: details \"T\"\nb\n:::\n",
+                Details::bundle(),
+                ['urlPolicy' => ['allow' => ['data']]],
+            ),
+        );
+    }
+
     public function testDetailsPreservesLiteralCodeLines(): void
     {
         $this->assertSame(
