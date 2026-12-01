@@ -205,6 +205,7 @@ final class MarkdownHtml
             $emails = new EscapedEmailParser();
             $environment->addInlineParser($emails, self::PRIORITY + 1);
             $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'resolve'], self::PRIORITY + 1);
+            self::addControlUrl($environment, $input);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addInlineParser(new StrikeFlankDelimiterParser(), self::PRIORITY);
@@ -248,6 +249,13 @@ final class MarkdownHtml
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
         return $environment;
+    }
+
+    private static function addControlUrl(Environment $environment, string $input): void
+    {
+        if (preg_match('/https?:\/\/[\x01-\x08\x0e-\x1f]/i', $input) === 1) {
+            $environment->addInlineParser(new GfmControlUrlParser(), self::PRIORITY + 1);
+        }
     }
 
     private static function addSharedReferences(
