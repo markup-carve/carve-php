@@ -15,7 +15,7 @@ use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\Lint\DataModel;
+use MarkupCarve\Carve\Node as TreeNode;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\Node;
@@ -825,7 +825,7 @@ final class Writer
                 continue;
             }
             $at = $path . '/children/' . $k;
-            if (is_string($child['type'] ?? null) && isset(DataModel::INLINE_PARENTS[$child['type']])) {
+            if (is_string($child['type'] ?? null) && isset(TreeNode::INLINE_PARENTS[$child['type']])) {
                 $leaves[$at] = $child;
             } else {
                 $leaves += self::leafPaths($child, $at);
@@ -5176,7 +5176,7 @@ final class Writer
             if (!is_array($child)) {
                 continue;
             }
-            if (is_string($child['type'] ?? null) && isset(DataModel::INLINE_PARENTS[$child['type']])) {
+            if (is_string($child['type'] ?? null) && isset(TreeNode::INLINE_PARENTS[$child['type']])) {
                 $leaves[] = $child;
             } else {
                 array_push($leaves, ...self::leafBlocks($child));

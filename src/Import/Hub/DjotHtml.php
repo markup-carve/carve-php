@@ -19,7 +19,8 @@ final class DjotHtml
         $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
-        $html = $converter->convert(RejectedDjotComments::protect($input));
+        // Checked here so a document that cannot need the class does not compile it.
+        $html = $converter->convert(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
         $sink->djotNotePositions = $parser->notePositions;
         if ($parser->attributedNotes !== []) {
             array_push($sink->losses, ...DjotNoteAttributes::losses($input, array_values($parser->attributedNotes)));

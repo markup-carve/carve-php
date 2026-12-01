@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
 use Throwable;
@@ -145,31 +146,7 @@ final class DataModel
         'citation_group' => 'plainEmpty',
     ];
 
-    /**
-     * @var array<string, true>
-     */
-    public const INLINE_PARENTS = [
-        'paragraph' => true,
-        'heading' => true,
-        'definition_term' => true,
-        'cell_paragraph' => true,
-        'line' => true,
-        'citation_definition' => true,
-        'emphasis' => true,
-        'strong' => true,
-        'underline' => true,
-        'strike' => true,
-        'highlight' => true,
-        'superscript' => true,
-        'subscript' => true,
-        'insert' => true,
-        'delete' => true,
-        'span' => true,
-        'link' => true,
-        'inline_footnote' => true,
-        'inline_extension' => true,
-        'small_caps' => true,
-    ];
+    public const INLINE_PARENTS = Node::INLINE_PARENTS;
 
     /**
      * @var list<\stdClass>

@@ -23,7 +23,7 @@ final class BlockReader
 
     public readonly ListReader $lists;
 
-    public readonly TableReader $tables;
+    private ?TableReader $tables = null;
 
     private ImportContext $context;
 
@@ -32,7 +32,11 @@ final class BlockReader
         $this->inline = $inline;
         $this->context = $inline->context;
         $this->lists = new ListReader($this);
-        $this->tables = new TableReader($this);
+    }
+
+    private function tables(): TableReader
+    {
+        return $this->tables ??= new TableReader($this);
     }
 
     /**
@@ -231,7 +235,7 @@ final class BlockReader
             'ul', 'ol', 'menu' => $this->lists->list($node),
             'dl' => $this->lists->definitionList($node),
             'pre' => [$this->pre($node)],
-            'table' => [$this->tables->table($node)],
+            'table' => [$this->tables()->table($node)],
             'figure' => [$this->figure($node)],
             'div' => [$this->container($node)],
             default => $this->fallback($node),
@@ -1055,7 +1059,7 @@ final class BlockReader
         $inner = $node->elements();
         $panel = ($node->classes()[0] ?? null) === 'carve-figure-panel';
         if ($panel && count($inner) === 1 && $inner[0]->name === 'table' && count($node->attrs) === 1) {
-            return $this->tables->table($inner[0]);
+            return $this->tables()->table($inner[0]);
         }
 
         return $this->figure($node, $panel ? ['carve-figure-panel'] : []);
