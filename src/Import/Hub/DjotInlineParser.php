@@ -363,7 +363,8 @@ final class DjotInlineParser extends InlineParser
 
     /**
      * The library link with the brackets of `findBalancedBracketEnd()`: a reference label ends where djot.js ends it,
-     * and `]{` closes a span even when no attribute block follows, as in djot.js.
+     * and `]{` before a brace delimiter closes a span, as in djot.js. A brace that starts an attribute block the
+     * library refuses leaves the brackets text (djot.js 00eb258).
      */
     protected function parseLink(string $text, int $pos): ?array
     {
@@ -376,7 +377,7 @@ final class DjotInlineParser extends InlineParser
             }
         }
         $result = parent::parseLink($text, $pos);
-        if ($result === null && $end !== null && $next === '{') {
+        if ($result === null && $end !== null && $next === '{' && strpbrk($text[$end + 2] ?? ' ', '_*~^+=\'"-') !== false) {
             $span = new Span();
             $this->parseInlines($span, substr($text, $pos + 1, $end - $pos - 1), $this->textOrigin + $pos + 1);
 
