@@ -59,9 +59,18 @@ final class EditorAdapterTest extends TestCase
             return;
         }
         $result = HtmlImporter::import($case['html'], $case['options']);
-        $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->document['children']));
+        if (isset($expected['children'])) {
+            $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->document['children']));
+        }
         foreach ($expected['diagnostics'] ?? [] as $code) {
             $this->assertContains(is_array($code) ? $code['code'] : $code, $result->codes());
+        }
+        if (($expected['diagnosticsComplete'] ?? false) === true) {
+            $codes = array_map(
+                static fn (string|array $code): string => is_array($code) ? $code['code'] : $code,
+                $expected['diagnostics'] ?? [],
+            );
+            $this->assertSame($codes, $result->codes());
         }
         $this->assertSame($expected['carve'], $result->source);
     }

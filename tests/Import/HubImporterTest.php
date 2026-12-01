@@ -164,7 +164,7 @@ final class HubImporterTest extends TestCase
             "{#a .x}\n:::: warning\nout\n\n{.y}\n::: box\nin\n:::\n::::\n\n\\:::\n",
             self::source(":::warning{#a .x}\nout\n\n:::box{.y}\nin\n:::\n:::\n", 'markdown'),
         );
-        $this->assertSame(":::name{bad\n", self::source(":::name{bad\n", 'markdown'));
+        $this->assertSame("\\:::name{bad\n", self::source(":::name{bad\n", 'markdown'));
     }
 
     public function testReadsAGfmFootnoteWithoutThePointerAtTheNotesLabel(): void

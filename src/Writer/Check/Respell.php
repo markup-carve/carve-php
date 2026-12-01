@@ -531,7 +531,33 @@ final class Respell
     {
         $before = $i > 0 ? Compare::lastText($es[$i - 1]) : null;
 
-        return Compare::escapeEnd($c, $before, true) || self::escapeNameSigil($c, $before, $es[$i]);
+        return Compare::escapeEnd($c, $before, true) || self::escapeNameSigil($c, $before, $es[$i])
+            || self::escapeBeforeExtension($c, $es, $i);
+    }
+
+    /**
+     * C2-I-129: escape a literal colon before an extension, including across braced comments.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $i
+     *
+     * @return bool
+     */
+    private static function escapeBeforeExtension(Check $c, array $es, int $i): bool
+    {
+        $e = $es[$i];
+        if ($e->type !== 'inline_extension' || !str_starts_with($c->w->spell->inlines($c->w, [$e], $c->flags), ':')) {
+            return false;
+        }
+        $at = $i - 1;
+        while ($at >= 0 && $es[$at]->type === 'comment' && $es[$at]->field('form') === 'braced') {
+            $at--;
+        }
+        $text = $at >= 0 ? Compare::lastText($es[$at]) : null;
+        $value = $text === null ? '' : ($text->value ?? '');
+
+        return $text !== null && str_ends_with($value, ':') && Compare::escapeAt($c, $text, strlen($value) - 1);
     }
 
     /**
@@ -543,6 +569,9 @@ final class Respell
             return false;
         }
         $value = $text->value ?? '';
+        if (str_ends_with($value, '-') || str_ends_with($value, '_')) {
+            return false;
+        }
         $start = strlen($value);
         while ($start > 0 && Smart::isExtensionNameChar($value[$start - 1])) {
             $start--;
@@ -553,7 +582,8 @@ final class Respell
             $start++;
         }
 
-        return $start < strlen($value) && $start > 0 && $value[$start - 1] === ':' && Compare::escapeAt($c, $text, $start - 1);
+        return $start < strlen($value) && $start > 0 && $value[$start - 1] === ':'
+            && ($start < 2 || $value[$start - 2] !== ':') && Compare::escapeAt($c, $text, $start - 1);
     }
 
     /**

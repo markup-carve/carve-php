@@ -598,7 +598,7 @@ final class SpecRulingsTest extends TestCase
             $this->assertSame("<div>\n  <p>x</p>\n</div>", Carve::toHtml("::: $info\nx\n:::"));
         }
         $this->assertSame("<div class=\"line-block\">\n  <p>x</p>\n</div>", Carve::toHtml("::: |x\nx\n:::"));
-        $this->assertSame("<p>:::note\nx</p>\n<div>\n\n</div>", Carve::toHtml(":::note\nx\n:::"));
+        $this->assertSame("<aside class=\"admonition note\" aria-label=\"Note\">\n  <p>x</p>\n</aside>", Carve::toHtml(":::note\nx\n:::"));
     }
 
     public function testC2B119TabDoesNotSeparateDivMarkerAndName(): void

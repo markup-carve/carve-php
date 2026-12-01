@@ -290,6 +290,15 @@ final class InlineClausesTest extends InlineTestCase
         );
     }
 
+    public function testC2I040EmptyBlockAfterInlineExtension(): void
+    {
+        $this->assertSame(
+            'inline_extension@0-7(name="x"){text@3-4(value="a")} text@7-8(value=" ") '
+            . 'inline_extension@8-20(name="x" attrs={"id":null,"classes":["c"],"keyValues":[]}){text@11-12(value="a")}',
+            self::inline(':x[a]{} :x[a]{ }{.c}'),
+        );
+    }
+
     /**
      * @return void
      */
@@ -625,6 +634,20 @@ final class InlineClausesTest extends InlineTestCase
             . 'kbd[y] :e[")',
             self::inline('a :kbd[Ctrl]{.k} x:kbd[y] :e['),
         );
+    }
+
+    public function testC2I094ExtensionNameCannotEndWithHyphenOrUnderscore(): void
+    {
+        $this->assertSame(
+            'text@0-14(value=":a-[x] :a_[x] ") inline_extension@14-21(name="a_b"){text@19-20(value="x")}',
+            self::inline(':a-[x] :a_[x] :a_b[x]'),
+        );
+    }
+
+    public function testC2I129ExtensionNeedsFreeColon(): void
+    {
+        $this->assertStringNotContainsString('inline_extension', self::inline('::a[x] :{%c%}:a[x]'));
+        $this->assertSame(2, substr_count(self::inline('\\::a[x] \\:{%c%}:a[x]'), 'inline_extension'));
     }
 
     /**

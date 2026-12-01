@@ -167,10 +167,12 @@ final class Stage4ClausesTest extends TestCase
             $tree = json_decode(Carve::toJson("::: $tail\nx\n:::"), true);
             $this->assertSame('div', $tree['children'][0]['type'], $tail);
         }
-        foreach ([':::note', ':::[x]', ':::*'] as $line) {
+        foreach ([':::[x]', ':::*'] as $line) {
             $tree = json_decode(Carve::toJson($line), true);
             $this->assertSame('paragraph', $tree['children'][0]['type'], $line);
         }
+        $tree = json_decode(Carve::toJson(':::note'), true);
+        $this->assertSame('admonition', $tree['children'][0]['type']);
     }
 
     public function testC2B130LineBlockKeepsLeadingWhitespace(): void

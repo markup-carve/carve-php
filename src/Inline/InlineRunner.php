@@ -349,27 +349,38 @@ final class InlineRunner
         $out = [];
         $end = -1;
         $n = count($spans);
+        $specials = Scanner::SPECIALS . Tables::SMART_TRIGGERS;
         for ($k = 0; $k + 1 < $n; $k += 2) {
             $start = $spans[$k];
             $length = max(0, $spans[$k + 1] - $start);
-            if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
+            if (strcspn($s, $specials, $start, $length) !== $length) {
                 return null;
             }
-            $value = rtrim(substr($s, $start, $length), " \t");
-            if ($k > 0) {
+            $value = substr($s, $start, $length);
+            if ($value !== '' && ($value[-1] === ' ' || $value[-1] === "\t")) {
+                $value = rtrim($value, " \t");
+            }
+            if ($k > 0 && $value !== '' && ($value[0] === ' ' || $value[0] === "\t")) {
                 // The break takes the spaces that open the next line (Scanner::lineBreak).
                 $lead = strspn($value, " \t");
                 $start += $lead;
                 $value = substr($value, $lead);
             }
-            if ($value === '' || Finisher::replaces($value)) {
+            if ($value === '') {
                 return null;
             }
             if ($k > 0) {
-                $out[] = Node::at($type, $end, $start);
+                $break = new Node($type);
+                $break->start = $end;
+                $break->end = $start;
+                $out[] = $break;
             }
             $end = $start + strlen($value);
-            $out[] = Node::text($value, $start, $end);
+            $text = new Node('text');
+            $text->f = ['value' => $value];
+            $text->start = $start;
+            $text->end = $end;
+            $out[] = $text;
         }
 
         return $out;
