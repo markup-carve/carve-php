@@ -310,7 +310,7 @@ final class InlineReader
         if (
             $definition !== null && ($definition['expansion'] ?? null) === $expansion
             && $node->elements() === []
-            && (!$this->context->gfmAbbreviationWords || $this->abbreviationWord($node))
+            && !$this->context->gfmAbbreviationWords
         ) {
             $abbreviation = ['type' => 'abbreviation', 'key' => $key, 'namespace' => 'abbr', 'expansion' => $expansion];
 
