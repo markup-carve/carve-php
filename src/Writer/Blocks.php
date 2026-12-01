@@ -229,7 +229,7 @@ final class Blocks
                 continue;
             }
             if ($rootGroup) {
-                $this->endRootGroup($first, $at, $written, $undecided);
+                $this->endRootGroup($first, $at, $written, $undecided, self::joinsGroup($before, $node));
             }
             if (count($this->w->lines) === $written) {
                 // C2-W-029: a block that writes nothing leaves no blank line behind.
@@ -251,16 +251,37 @@ final class Blocks
      * @param int $last
      * @param int $written The first line of the group.
      * @param bool $outer The undecided record of the groups before it.
+     * @param bool $joins Whether the block joins the group of the block before it.
      *
      * @return void
      */
-    private function endRootGroup(int $first, int $last, int $written, bool $outer): void
+    private function endRootGroup(int $first, int $last, int $written, bool $outer, bool $joins): void
     {
         $this->w->endRepairGroup();
         $undecided = Text::leaveGroup($outer);
-        if ($this->w->recordGroups && count($this->w->lines) !== $written) {
-            $this->w->rootGroups[] = [$first, $last, $written, count($this->w->lines), $undecided];
+        if (!$this->w->recordGroups || count($this->w->lines) === $written) {
+            return;
         }
+        $previous = array_key_last($this->w->rootGroups);
+        if ($joins && $previous !== null && $this->w->rootGroups[$previous][1] === $first - 1) {
+            [$from, , $start, , $before] = $this->w->rootGroups[$previous];
+            $this->w->rootGroups[$previous] = [$from, $last, $start, count($this->w->lines), $before || $undecided];
+
+            return;
+        }
+        $this->w->rootGroups[] = [$first, $last, $written, count($this->w->lines), $undecided];
+    }
+
+    /**
+     * C2-B-016: a description mark reads differently below a description list, also behind a blank line, so a
+     * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
+     *
+     * @param array<mixed>|null $before
+     * @param array<mixed> $node
+     */
+    private static function joinsGroup(?array $before, array $node): bool
+    {
+        return ($node['type'] ?? '') === 'paragraph' && ($before['type'] ?? '') === 'definition_list';
     }
 
     /**
