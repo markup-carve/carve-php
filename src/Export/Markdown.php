@@ -273,6 +273,11 @@ final class Markdown
     private bool $htmlBoundary = false;
 
     /**
+     * The current emphasis contains exactly one strong child, so their stars may form one run.
+     */
+    private bool $combinedStrong = false;
+
+    /**
      * Inside a line of a line block, whose spaces keep their columns (C2-H-043).
      */
     private bool $verse = false;
@@ -1039,6 +1044,10 @@ final class Markdown
         if (!str_ends_with($core, $delimiter) || strlen($core) <= $n * 2) {
             return $written;
         }
+        // The left mark may itself end in a combined emphasis/strong run. Another star run can re-pair all of it.
+        if ($closing[0] === '*' && substr($out, -strlen($closing) - 1, 1) === '*') {
+            return self::flankingFallback($node, substr($core, $n, -$n)) . $trail;
+        }
         $joinedBefore = self::charBefore($out, strlen($out) - strlen($closing));
         $joinedAfter = self::charAt($core, $n);
         if (
@@ -1167,15 +1176,20 @@ final class Markdown
     private function delimitedNode(Node $node, string $delimiter, string $tag, array $base = []): string
     {
         $clashes = $this->open !== [] && ($delimiter === '*' || $delimiter === '**'
-            ? in_array('*', $this->open, true) || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
+            ? (in_array('*', $this->open, true) && !($delimiter === '**' && $this->combinedStrong))
+                || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
             : in_array($delimiter, $this->open, true));
         if (self::hasAttributes($node->f['attrs'] ?? null) || $clashes) {
             return $node->type === 'delete' ? $this->element($tag, $node, $base) : $this->htmlMark($tag, $node, $base);
         }
         $this->open[] = $delimiter;
+        $previousCombinedStrong = $this->combinedStrong;
+        $this->combinedStrong = $delimiter === '*' && count($node->children ?? []) === 1
+            && ($node->children[0]->type ?? null) === 'strong';
         try {
             return self::delimited($this->inlines($node->children ?? []), $delimiter, $tag);
         } finally {
+            $this->combinedStrong = $previousCombinedStrong;
             array_pop($this->open);
         }
     }
@@ -1278,7 +1292,10 @@ final class Markdown
             $before = $lead === '' ? $before : self::charBefore($lead, strlen($lead));
         }
         $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : self::charAt($trail, 0);
-        if (self::flanks($before, self::charAt($core, 0), true) && self::flanks(self::charBefore($core, strlen($core)), $after, false)) {
+        $nestedStrong = $node->type === 'emphasis' && str_starts_with($core, '**') && str_ends_with($core, '**');
+        $openingInside = self::charAt($core, $nestedStrong ? 2 : 0);
+        $closingInside = self::charBefore($core, strlen($core) - ($nestedStrong ? 2 : 0));
+        if (self::flanks($before, $openingInside, true) && self::flanks($closingInside, $after, false)) {
             return $written;
         }
 
