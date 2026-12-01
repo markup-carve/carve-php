@@ -82,6 +82,7 @@ final class DataModel
         'definition_term' => true,
         'heading' => true,
         'line' => true,
+        'leaf_extension' => true,
         'cell_paragraph' => true,
         'code_block' => true,
         'raw_block' => true,
@@ -100,6 +101,7 @@ final class DataModel
         'heading' => true,
         'line' => true,
         'cell_paragraph' => true,
+        'leaf_extension' => true,
     ];
 
     /**

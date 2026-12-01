@@ -5469,6 +5469,7 @@ final class Tables
             'description',
             'div_bare_run',
             'div_opener',
+            'leaf_extension',
             'term',
         ],
         '=' => [
@@ -5727,7 +5728,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'bfbbcf34dc90d05bf4160efd8cf0b19e4736fcf3',
+        'commit' => 'a90ab7ec4441b030d0f8ce6addd07922d9df76eb',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -5745,6 +5746,7 @@ final class Tables
             'figure_group',
             'heading',
             'include',
+            'leaf_extension',
             'line_block',
             'list',
             'paragraph',

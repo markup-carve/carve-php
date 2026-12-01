@@ -21,7 +21,12 @@ final class Extensions
      *
      * @var array<string, string>
      */
-    private const CLAIMED_TYPES = ['div' => 'div', 'fence' => 'code_block', 'inline' => 'inline_extension'];
+    private const CLAIMED_TYPES = [
+        'div' => 'div',
+        'fence' => 'code_block',
+        'inline' => 'inline_extension',
+        'leaf' => 'leaf_extension',
+    ];
 
     /**
      * The definitions with a transform, by the node type they claim, in declaration order.
@@ -313,18 +318,13 @@ final class Extensions
             return null;
         }
         $name = $matcher['name'];
-        $matches = match ($matcher['form']) {
-            'div' => $node->type === 'div' && $node->sourceName === $name,
-            'fence' => $node->type === 'code_block' && ($node->f['syntax'] ?? null) === $name,
-            'inline' => $node->type === 'inline_extension' && ($node->f['name'] ?? null) === $name,
-            default => false,
-        };
-        if (!$matches) {
+        if (!self::matches($node, $matcher['form'], $name)) {
             return null;
         }
         $source = match ($matcher['form']) {
             'div' => $this->divSource($node, $name),
             'fence' => self::titled(['form' => 'fence', 'name' => $name, 'body' => PlainText::str($node->f['value'] ?? '')], $node),
+            'leaf' => ['form' => 'leaf', 'name' => $name, 'body' => $this->leafBody($node, $name)],
             default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
         };
 
@@ -336,6 +336,17 @@ final class Extensions
             static fn (Node $div): ?string => $div->sourceName,
             $this->divSource(...),
         );
+    }
+
+    private static function matches(Node $node, string $form, string $name): bool
+    {
+        return match ($form) {
+            'div' => $node->type === 'div' && $node->sourceName === $name,
+            'fence' => $node->type === 'code_block' && ($node->f['syntax'] ?? null) === $name,
+            'inline' => $node->type === 'inline_extension' && ($node->f['name'] ?? null) === $name,
+            'leaf' => $node->type === 'leaf_extension' && ($node->f['name'] ?? null) === $name,
+            default => false,
+        };
     }
 
     /**
@@ -353,6 +364,23 @@ final class Extensions
         $written = ($this->body)(new Node('div', [new Node('paragraph', [$core])]));
 
         return substr(rtrim($written, "\n"), strlen($name) + 2, -1);
+    }
+
+    /**
+     * C2-X-026: the label of a leaf extension as its core node writes it, without attributes.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $name
+     *
+     * @return string
+     */
+    private function leafBody(Node $node, string $name): string
+    {
+        $core = new Node('leaf_extension', $node->children ?? []);
+        $core->f['name'] = $name;
+        $written = ($this->body)(new Node('div', [$core]));
+
+        return substr(rtrim($written, "\n"), strlen($name) + 3, -1);
     }
 
     /**

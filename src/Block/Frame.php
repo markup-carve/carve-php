@@ -140,6 +140,13 @@ final class Frame
      */
     public const SNIPPET_USE = 26;
 
+    /**
+     * C2-B-238: a leaf extension line.
+     *
+     * @var int
+     */
+    public const LEAF_EXTENSION = 27;
+
     public int $markerCol = 0;
 
     public int $contentCol = 0;

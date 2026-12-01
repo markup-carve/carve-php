@@ -271,6 +271,86 @@ final class LineShapes
     }
 
     /**
+     * C2-B-238: `::name[label]`, optional glued attribute blocks and trailing spaces. The label's closing bracket is
+     * found by raw bracket counting, where an escaped bracket does not count.
+     *
+     * @param string $s
+     * @param int $j
+     * @param int $le
+     *
+     * @return array{name: string, labelStart: int, labelEnd: int, attrsStart: int}|null
+     */
+    public static function leafExtension(string $s, int $j, int $le): ?array
+    {
+        if ($j + 2 >= $le || $s[$j] !== ':' || $s[$j + 1] !== ':') {
+            return null;
+        }
+        $open = strpos($s, '[', $j + 2);
+        if ($open === false || $open >= $le) {
+            return null;
+        }
+        $name = substr($s, $j + 2, $open - $j - 2);
+        if (!self::isLeafName($name)) {
+            return null;
+        }
+        $close = self::leafLabelEnd($s, $open, $le);
+        if ($close < 0) {
+            return null;
+        }
+        $after = AttributeParser::readRun($s, $close + 1, $le, new Attrs(), true);
+        $after = $after < 0 ? $close + 1 : $after;
+        if (self::trimEnd($s, $after, $le) !== $after) {
+            return null;
+        }
+
+        return ['name' => $name, 'labelStart' => $open + 1, 'labelEnd' => $close, 'attrsStart' => $close + 1];
+    }
+
+    /**
+     * C2-I-094: a letter or `_`, then letters, digits, `_` and `-`, not ending with `-` or `_`.
+     *
+     * @param string $name
+     *
+     * @return bool
+     */
+    public static function isLeafName(string $name): bool
+    {
+        $n = strlen($name);
+
+        return $n > 0 && strspn($name, Tables::SIGIL_INLINE_EXTENSION_FIRST, 0, 1) === 1
+            && strspn($name, Tables::SIGIL_INLINE_EXTENSION_REST, 1) === $n - 1
+            && $name[$n - 1] !== '-' && $name[$n - 1] !== '_';
+    }
+
+    /**
+     * @param string $s
+     * @param int $open
+     * @param int $le
+     *
+     * @return int
+     */
+    private static function leafLabelEnd(string $s, int $open, int $le): int
+    {
+        $depth = 1;
+        for ($at = $open + 1; $at < $le; $at++) {
+            $at += strcspn($s, '\\[]', $at, $le - $at);
+            if ($at >= $le) {
+                return -1;
+            }
+            $ch = $s[$at];
+            if ($ch === '\\') {
+                $at++;
+            } elseif ($ch === '[') {
+                $depth++;
+            } elseif (--$depth === 0) {
+                return $at;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
      * C2-B-146: `^`, one or more spaces and content. Returns the content offset or -1.
      *
      * @param string $s

@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Node;
 final class Claim
 {
     /**
-     * @param string $form `div`, `fence` or `inline`.
+     * @param string $form `div`, `fence`, `inline` or `leaf`.
      * @param string $name The source name.
      * @param \MarkupCarve\Carve\Node $node The claimed core node.
      * @param array<string, string> $source The source record (C2-X-024).

@@ -95,6 +95,8 @@ final class ExtensionSource
             'div' => self::divName($node) === $name && Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body,
             'inline' => ($node['type'] ?? '') === 'inline_extension' && ($node['name'] ?? '') === $name
                 && self::inlineBody($name, $children) === $body,
+            'leaf' => ($node['type'] ?? '') === 'leaf_extension' && ($node['name'] ?? '') === $name
+                && self::leafBody($name, $children) === $body,
             default => false,
         };
     }
@@ -129,6 +131,21 @@ final class ExtensionSource
         $core = ['type' => 'inline_extension', 'name' => $name, 'children' => $children];
 
         return substr(rtrim(Writer::writeBlocks([['type' => 'paragraph', 'children' => [$core]]]), "\n"), strlen($name) + 2, -1);
+    }
+
+    /**
+     * C2-B-238: the label as spelled between the brackets of `::name[...]`.
+     *
+     * @param string $name
+     * @param array<mixed> $children
+     *
+     * @return string
+     */
+    private static function leafBody(string $name, array $children): string
+    {
+        $core = ['type' => 'leaf_extension', 'name' => $name, 'children' => $children];
+
+        return substr(rtrim(Writer::writeBlocks([$core]), "\n"), strlen($name) + 3, -1);
     }
 
     /**

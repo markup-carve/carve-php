@@ -1458,7 +1458,7 @@ final class BlockParser
         $done = match ($s[$j]) {
             '>' => $this->openQuote($j, $c),
             '`' => $this->openCode($j, $c),
-            ':' => $this->openDiv($j, $c),
+            ':' => $this->openDiv($j, $c) || $this->openLeafExtension($j),
             '%' => $this->openPercent($j, $c),
             '=', '#' => $this->openHeading($j, $c),
             '|' => $this->openTable($j),
@@ -2003,6 +2003,35 @@ final class BlockParser
         $f->include = $inc;
         $f->end = $this->le;
         $this->take($f);
+        $this->emitLeaf($f);
+
+        return true;
+    }
+
+    /**
+     * C2-B-238, C2-B-239: a leaf extension line; the attribute blocks glued to its label merge after an attribute line above.
+     *
+     * @param int $j
+     *
+     * @return bool
+     */
+    private function openLeafExtension(int $j): bool
+    {
+        $parts = LineShapes::leafExtension($this->s, $j, $this->le);
+        if ($parts === null) {
+            return false;
+        }
+        $f = new Frame(Frame::LEAF_EXTENSION, $j);
+        $f->value = $parts['name'];
+        $f->spans = [$parts['labelStart'], $parts['labelEnd']];
+        $f->end = $this->le;
+        $this->take($f);
+        $attrs = new Attrs();
+        AttributeParser::readRun($this->s, $parts['attrsStart'], $this->le, $attrs, true);
+        if (!$attrs->isEmpty()) {
+            $f->attrs ??= new Attrs();
+            $f->attrs->merge($attrs);
+        }
         $this->emitLeaf($f);
 
         return true;

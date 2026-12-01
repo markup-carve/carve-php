@@ -102,7 +102,7 @@ final class PlanPlaces
 
         return in_array($type, [
             'paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'citation_definition',
-            'snippet_definition',
+            'snippet_definition', 'leaf_extension',
         ], true);
     }
 

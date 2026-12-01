@@ -366,8 +366,7 @@ final class PlanLines
             return self::divLine($leaf, $at, $end);
         }
         if ($end - $at === 2) {
-            return self::code($leaf, $end) === 32 ? $at
-                : (self::code($leaf, $end) === 9 ? self::UNDECIDED : self::NO_ESCAPE);
+            return self::twoColons($leaf, $at, $end);
         }
         if (!self::blank(self::code($leaf, $end)) && !self::lineEnd(self::code($leaf, $end))) {
             return self::NO_ESCAPE;
@@ -375,6 +374,23 @@ final class PlanLines
 
         return $place['before'] === 'definition_list' || $place['inDescriptionList']
             ? self::UNDECIDED : self::NO_ESCAPE;
+    }
+
+    /**
+     * A term mark, or a leaf extension line (C2-B-238) when the whole line reads as one.
+     */
+    private static function twoColons(PlanLeaf $leaf, int $at, int $end): int
+    {
+        $next = self::code($leaf, $end);
+        if ($next === 32) {
+            return $at;
+        }
+        if ($next === 9) {
+            return self::UNDECIDED;
+        }
+        $line = $leaf->text($at, self::lastOfLine($leaf, $at) + 1);
+
+        return LineShapes::leafExtension($line, 0, strlen($line)) === null ? self::NO_ESCAPE : $at;
     }
 
     /**

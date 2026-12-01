@@ -975,6 +975,7 @@ final class Blocks
             'figure_group' => $this->figureGroup($node, $path, $prefix),
             'line_block' => $this->lineBlock($node, $path, $prefix),
             'block_extension' => $this->blockExtension($node, $path, $prefix),
+            'leaf_extension' => $this->leafExtension($node, $path, $prefix),
             default => $this->childrenOnly($node, $path, $prefix),
         };
     }
@@ -1021,6 +1022,20 @@ final class Blocks
         if (isset($node['dir'])) {
             $this->w->lose($path, Inline::str($node, 'type'), 'dir');
         }
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function leafExtension(array $node, string $path, string $prefix): void
+    {
+        $this->checkAttrs($node, $path);
+        $writer = new LeafExtension($this->w, $this->inline, fn (array $nodes): Context => $this->context($nodes, false, $prefix));
+        $this->w->emit($prefix, $writer->line($node, $path));
     }
 
     /**
@@ -1414,7 +1429,7 @@ final class Blocks
             // C2-W-088, C2-W-090: the line kind is the first punctuation that keeps the paragraph; an inline construct
             // the escape uncovers is the next round's kind, not a reason to escape elsewhere.
             if ($isParagraph && $i === 0 && $leadText) {
-                return $candidate;
+                return self::bothColons($candidate, $children, $head, $referenceLead, $nested) ?? $candidate;
             }
             if ($isParagraph && $marker) {
                 $paragraph ??= $candidate;
@@ -1422,6 +1437,28 @@ final class Blocks
         }
 
         return $paragraph ?? $text;
+    }
+
+    /**
+     * C2-B-238, C2-I-129: behind an escaped colon the next one can open an inline extension, so a leaf extension line
+     * takes a backslash on both colons.
+     *
+     * @param string $candidate
+     * @param array<mixed> $children
+     * @param string $head
+     * @param bool $referenceLead
+     * @param array<string> $nested
+     *
+     * @return string|null
+     */
+    private static function bothColons(string $candidate, array $children, string $head, bool $referenceLead, array $nested): ?string
+    {
+        if (!str_starts_with($candidate, '\\::')) {
+            return null;
+        }
+        $both = '\\:\\:' . substr($candidate, 3);
+
+        return self::readsAsParagraph($head . $both, $children, $referenceLead, $nested) ? $both : null;
     }
 
     public static function mayOpenBlock(string $text): bool
@@ -2833,6 +2870,11 @@ final class Blocks
 
             return;
         }
+        if ($form === 'leaf') {
+            $this->leafSource($node, $path, $prefix, '::' . $name . '[' . $source['body'] . ']' . BraceBlock::of($node));
+
+            return;
+        }
         $lines = explode("\n", $source['body']);
         if (end($lines) === '') {
             array_pop($lines);
@@ -2853,6 +2895,27 @@ final class Blocks
         $this->w->emit($prefix, $opener);
         $this->verbatim($lines, $prefix);
         $this->w->emit($prefix, $run);
+    }
+
+    /**
+     * C2-B-238: the source form of a claimed leaf extension, one line with its glued attribute blocks.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     * @param string $line
+     *
+     * @return void
+     */
+    private function leafSource(array $node, string $path, string $prefix, string $line): void
+    {
+        if (str_contains($line, "\n") || !ExtensionSource::readsBack($node, $line . "\n", $this->w->extensions, $this->w, $path)) {
+            $this->childrenOnly($node, $path, $prefix);
+
+            return;
+        }
+        $this->checkAttrs($node, $path);
+        $this->w->emit($prefix, $line);
     }
 
     /**

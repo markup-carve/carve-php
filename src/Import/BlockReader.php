@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -708,6 +709,11 @@ final class BlockReader
             }
             $this->context->ignoredCarrier($node, 'data-carve-line-block', $fault);
         }
+        $first = $node->classes()[0] ?? '';
+        if (str_starts_with($first, 'ext-') && LineShapes::isLeafName(substr($first, 4)) && self::onlyInlineContent($node)) {
+            return ['type' => 'leaf_extension', 'name' => substr($first, 4), 'children' => $this->inline->children($node)]
+                + Attrs::withoutClasses(Attrs::of($node, [], false, $this->context), [$first]);
+        }
         if ($node->has('data-carve-div') && count($node->attrs) > 1) {
             $this->context->ignoredCarrier($node, 'data-carve-div', 'the div carries other attributes');
         }
@@ -747,6 +753,20 @@ final class BlockReader
         }
 
         return $mapped;
+    }
+
+    /**
+     * C2-H-218: a leaf extension's div holds its label, inline content only.
+     */
+    private static function onlyInlineContent(HtmlNode $node): bool
+    {
+        foreach ($node->children as $child) {
+            if ($child->isElement() && (Elements::isBlock($child) || !self::onlyInlineContent($child))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function lineBlockFault(HtmlNode $node): ?string
