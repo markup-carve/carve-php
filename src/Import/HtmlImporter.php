@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
@@ -30,6 +31,21 @@ final class HtmlImporter
      * @var int
      */
     private const FREED = 4 * 1024 * 1024;
+
+    /**
+     * The input bytes up to which the writer reads a titled import back. A larger import keeps the local write: a parse
+     * of one 32,000-span paragraph does not fit beside it (carve-php#5664, #5722).
+     *
+     * @var int
+     */
+    private const READ_BACK_BYTES = 64 * 1024;
+
+    /**
+     * C2-W-040: the containers whose quoted title rereads escapes, which the local write cannot check.
+     *
+     * @var array<string, true>
+     */
+    private const QUOTED_TITLES = ['div' => true, 'admonition' => true, 'directive' => true];
 
     /**
      * Plain opening tags that always add one imported block level in a flow.
@@ -178,13 +194,9 @@ final class HtmlImporter
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: false);
+        $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document));
         $source = $written->source;
-        $diagnostics = array_merge(
-            $diagnostics,
-            $written->diagnostics,
-            self::abbreviationLosses($document, $context->abbreviations),
-        );
+        $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
@@ -539,6 +551,74 @@ final class HtmlImporter
         foreach ($node->children as $child) {
             self::audit($child, $context);
         }
+    }
+
+    /**
+     * Whether the writer reads the import back, as carve-js does for every write: only where a quoted container title
+     * can spell a quote or a backslash, since the other importer trees read back as written and a read-back costs a
+     * parse.
+     *
+     * @param string $html
+     * @param array<string, mixed> $document
+     */
+    private static function readsBack(string $html, array $document): bool
+    {
+        if (strlen($html) > self::READ_BACK_BYTES) {
+            return false;
+        }
+        /** @var array<array<string, mixed>> $pending */
+        $pending = [$document];
+        while (($node = array_pop($pending)) !== null) {
+            $type = $node['type'] ?? null;
+            if (is_string($type) && isset(self::QUOTED_TITLES[$type]) && self::quotesInTitle($node['title'] ?? null)) {
+                return true;
+            }
+            $children = $node['children'] ?? null;
+            foreach (is_array($children) ? $children : [] as $child) {
+                if (is_array($child) && isset($child['children'])) {
+                    $pending[] = $child;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-040: a title spells a quote or a backslash only from a string holding one, a tooltip or an attribute value.
+     */
+    private static function quotesInTitle(mixed $title): bool
+    {
+        if (!is_array($title) || $title === []) {
+            return false;
+        }
+
+        return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title)) === 1;
+    }
+
+    /**
+     * The writer's entries, then the abbreviation losses a read-back has not reported at the same field already.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, mixed> $document
+     * @param array<string, array<string, mixed>> $abbreviations
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private static function writerLosses(WriteResult $written, array $document, array $abbreviations): array
+    {
+        $reported = [];
+        foreach ($written->diagnostics as $d) {
+            $reported[$d->code . ' ' . $d->path] = true;
+        }
+        $out = $written->diagnostics;
+        foreach (self::abbreviationLosses($document, $abbreviations) as $d) {
+            if (!isset($reported[$d->code . ' ' . $d->path])) {
+                $out[] = $d;
+            }
+        }
+
+        return $out;
     }
 
     /**

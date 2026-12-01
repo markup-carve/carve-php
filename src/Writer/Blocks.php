@@ -2429,7 +2429,31 @@ final class Blocks
             $this->w->smartRun = $outer;
         }
 
-        return $this->openerTail($node, $path, $title, $title ?? '');
+        return $this->openerTail($node, $path, $title, $title === null ? '' : self::titleQuotes($title));
+    }
+
+    /**
+     * C2-W-040: a double quote the title reader would take as the closing one takes a backslash. Markup such as a link
+     * title or an attribute value writes it bare; the inline writer already escapes one of text.
+     */
+    public static function titleQuotes(string $spelled): string
+    {
+        if (!str_contains($spelled, '"')) {
+            return $spelled;
+        }
+        $out = '';
+        $from = 0;
+        $length = strlen($spelled);
+        for ($at = 0; $at < $length; $at++) {
+            if ($spelled[$at] === '\\') {
+                $at++;
+            } elseif ($spelled[$at] === '"') {
+                $out .= substr($spelled, $from, $at - $from) . '\\';
+                $from = $at;
+            }
+        }
+
+        return $out . substr($spelled, $from);
     }
 
     /**
