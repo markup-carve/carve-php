@@ -21,6 +21,25 @@ final class TreeMigration
     ];
 
     /**
+     * C2-A-012: 0.1 read an absent vocabulary as this one, so dropping it loses nothing.
+     *
+     * @var string
+     */
+    private const CORE_VOCABULARY = 'https://markup-carve.org/ast/core';
+
+    /**
+     * C2-A-180: the `migration-loss` entries of the running migration, by input path.
+     *
+     * @var array<int, array<string, string>>
+     */
+    private static array $losses = [];
+
+    /**
+     * The input path of the node whose shape is being migrated.
+     */
+    private static string $at = '';
+
+    /**
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
      *
@@ -30,14 +49,7 @@ final class TreeMigration
     {
         [$old, $envelope, $original] = self::input($input);
         $current = ($old['astVersion'] ?? null) === '2.0' && self::validCurrent($old);
-        $document = $current ? $old : self::node($old)[0];
-        $diagnostics = [];
-        if (!$current) {
-            $document['astVersion'] = '2.0';
-            $json = self::positions($document, is_string($options['source'] ?? null) ? $options['source'] : null, $diagnostics);
-            $json ??= self::encoded($document);
-            Carve::decodeTree($json);
-        }
+        [$document, $diagnostics] = $current ? [$old, []] : self::migrated($old, $envelope, $original, $options);
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
         $layout = self::layout($old, $document);
         if (is_string($options['source'] ?? null)) {
@@ -80,8 +92,9 @@ final class TreeMigration
      * @param array<mixed, mixed> $document
      * @param string|null $source
      * @param array<int, array<string, string>> $diagnostics
+     * @param string $base
      */
-    private static function positions(array &$document, ?string $source, array &$diagnostics): ?string
+    private static function positions(array &$document, ?string $source, array &$diagnostics, string $base): ?string
     {
         if ($source === null) {
             $encoded = self::encoded($document);
@@ -98,9 +111,63 @@ final class TreeMigration
                 $offsets[] = $bytes;
             }
         }
-        self::visitPositions($document, '', $offsets, $diagnostics);
+        $reported = false;
+        self::visitPositions($document, $base, $offsets, $diagnostics, $reported);
 
         return null;
+    }
+
+    /**
+     * The 2.0 document of a 0.1 one and its `migration-loss` entries: those of the nodes by input path, then the
+     * position loss.
+     *
+     * @param array<string, mixed> $old
+     * @param bool $envelope
+     * @param array<string, mixed> $original
+     * @param array<string, mixed> $options
+     *
+     * @return array{0: array<string, mixed>, 1: array<int, array<string, string>>}
+     */
+    private static function migrated(array $old, bool $envelope, array $original, array $options): array
+    {
+        $base = $envelope ? '/document' : '';
+        self::$losses = [];
+        self::vocabulary($original, $envelope);
+        $document = self::node($old, $base)[0];
+        $diagnostics = self::$losses;
+        self::$losses = [];
+        $document['astVersion'] = '2.0';
+        $source = is_string($options['source'] ?? null) ? $options['source'] : null;
+        $json = self::positions($document, $source, $diagnostics, $base);
+        Carve::decodeTree($json ?? self::encoded($document));
+
+        return [$document, $diagnostics];
+    }
+
+    /**
+     * C2-A-180: a stored fact migration could not preserve, at its input path.
+     */
+    private static function lose(string $path, string $message): void
+    {
+        self::$losses[] = [
+            'code' => 'migration-loss',
+            'severity' => 'warning',
+            'channel' => 'render-loss',
+            'path' => $path,
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @param bool $envelope
+     */
+    private static function vocabulary(array $input, bool $envelope): void
+    {
+        $vocabulary = $envelope ? ($input['vocabulary'] ?? null) : null;
+        if ($vocabulary !== null && self::object($vocabulary) === null && $vocabulary !== self::CORE_VOCABULARY) {
+            self::lose('/vocabulary', '0.2 has no vocabulary other than the core one in this form');
+        }
     }
 
     /**
@@ -117,10 +184,11 @@ final class TreeMigration
      * @param string $path
      * @param array<int, int>|null $offsets
      * @param array<int, array<string, string>> $diagnostics
+     * @param bool $reported Whether the one position loss is reported already.
      */
-    private static function visitPositions(array &$node, string $path, ?array $offsets, array &$diagnostics): void
+    private static function visitPositions(array &$node, string $path, ?array $offsets, array &$diagnostics, bool &$reported): void
     {
-        self::convertPosition($node, $path, $offsets, $diagnostics);
+        self::convertPosition($node, $path, $offsets, $diagnostics, $reported);
         foreach ($node as $key => &$child) {
             if (in_array($key, ['pos', 'data', 'payload', 'props'], true) || !is_array($child)) {
                 continue;
@@ -128,12 +196,12 @@ final class TreeMigration
             if (array_is_list($child)) {
                 foreach ($child as $index => &$entry) {
                     if (is_array($entry)) {
-                        self::visitPositions($entry, $path . '/' . $key . '/' . $index, $offsets, $diagnostics);
+                        self::visitPositions($entry, $path . '/' . $key . '/' . $index, $offsets, $diagnostics, $reported);
                     }
                 }
                 unset($entry);
             } else {
-                self::visitPositions($child, $path . '/' . $key, $offsets, $diagnostics);
+                self::visitPositions($child, $path . '/' . $key, $offsets, $diagnostics, $reported);
             }
         }
         unset($child);
@@ -144,8 +212,9 @@ final class TreeMigration
      * @param string $path
      * @param array<int, int>|null $offsets
      * @param array<int, array<string, string>> $diagnostics
+     * @param bool $reported
      */
-    private static function convertPosition(array &$node, string $path, ?array $offsets, array &$diagnostics): void
+    private static function convertPosition(array &$node, string $path, ?array $offsets, array &$diagnostics, bool &$reported): void
     {
         if (!isset($node['type']) || !is_array($node['pos'] ?? null)) {
             return;
@@ -162,7 +231,8 @@ final class TreeMigration
             return;
         }
         unset($node['pos']);
-        if ($diagnostics === []) {
+        if (!$reported) {
+            $reported = true;
             $diagnostics[] = [
                 'code' => 'migration-loss',
                 'severity' => 'warning',
@@ -387,18 +457,19 @@ final class TreeMigration
 
     /**
      * @param array<string, mixed> $old
+     * @param string $path
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function node(array $old): array
+    private static function node(array $old, string $path): array
     {
         $type = $old['type'] ?? null;
-        $simple = self::simpleNode($old);
+        $simple = self::simpleNode($old, $path);
         if ($simple !== null) {
             return [$simple];
         }
         if ($type === 'critic_substitution' || $type === 'substitution') {
-            return self::substitution($old);
+            return self::substitution($old, $path);
         }
         if ($type === 'cell_wrap') {
             return [['type' => 'text', 'value' => ' '] + (isset($old['pos']) ? ['pos' => $old['pos']] : [])];
@@ -407,7 +478,8 @@ final class TreeMigration
         $node['type'] = match ($type) {
             'escaped_text' => 'text', 'rubyPair' => 'ruby_pair', 'heading_ref' => 'xref', default => $type,
         };
-        self::slots($node, $old);
+        self::slots($node, $old, $path);
+        self::$at = $path;
         self::fields($node, is_string($type) ? $type : '');
         self::attrs($node);
         self::shape($node, $old, is_string($type) ? $type : '');
@@ -418,10 +490,11 @@ final class TreeMigration
 
     /**
      * @param array<string, mixed> $old
+     * @param string $path
      *
      * @return array<string, mixed>|null
      */
-    private static function simpleNode(array $old): ?array
+    private static function simpleNode(array $old, string $path): ?array
     {
         $type = $old['type'] ?? null;
         if (
@@ -436,7 +509,7 @@ final class TreeMigration
             && count($old['children']) === 1 && is_array($old['children'][0])
             && ($old['children'][0]['type'] ?? null) === 'text'
         ) {
-            $old['children'] = self::node($old['children'][0]);
+            $old['children'] = self::node($old['children'][0], $path . '/children/0');
 
             return $old;
         }
@@ -447,12 +520,13 @@ final class TreeMigration
     /**
      * @param array<string, mixed> $node
      * @param array<string, mixed> $old
+     * @param string $path
      */
-    private static function slots(array &$node, array $old): void
+    private static function slots(array &$node, array $old, string $path): void
     {
         foreach (self::SLOTS as $slot) {
             if (isset($old[$slot]) && is_array($old[$slot]) && array_is_list($old[$slot])) {
-                $node[$slot] = self::nodes($old[$slot]);
+                $node[$slot] = self::nodes($old[$slot], $path . '/' . $slot);
             }
         }
         foreach (['items', 'cells', 'inline'] as $slot) {
@@ -463,33 +537,39 @@ final class TreeMigration
         }
         $caption = self::object($old['caption'] ?? null);
         if ($caption !== null) {
-            $node['caption'] = self::node($caption)[0];
+            $node['caption'] = self::node($caption, $path . '/caption')[0];
         } elseif (is_array($old['caption'] ?? null) && array_is_list($old['caption'])) {
             $node['caption'] = [
 
                 'type' => 'caption',
                 'children' => [
-                    ['type' => 'paragraph', 'children' => self::nodes($old['caption'])],
+                    ['type' => 'paragraph', 'children' => self::nodes($old['caption'], $path . '/caption')],
                 ],
             ];
         }
         $target = self::object($old['target'] ?? null);
         if (($old['type'] ?? null) === 'figure' && $target !== null) {
-            $node['kind'] = self::node($target)[0];
+            $node['kind'] = self::node($target, $path . '/target')[0];
         }
     }
 
     /**
      * @param array<string, mixed> $old
+     * @param string $path
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function substitution(array $old): array
+    private static function substitution(array $old, string $path): array
     {
-        $previous = is_array($old['old'] ?? null) ? self::nodes($old['old'])
+        $previous = is_array($old['old'] ?? null) ? self::nodes($old['old'], $path . '/old')
             : [['type' => 'text', 'value' => is_string($old['old'] ?? null) ? $old['old'] : '']];
-        $next = is_array($old['new'] ?? null) ? self::nodes($old['new'])
+        $next = is_array($old['new'] ?? null) ? self::nodes($old['new'], $path . '/new')
             : [['type' => 'text', 'value' => is_string($old['new'] ?? null) ? $old['new'] : '']];
+        // T-001: the split leaves no single node for the attributes.
+        $attrs = self::object($old['attrs'] ?? null);
+        if ($attrs !== null && $attrs !== []) {
+            self::lose($path . '/attrs', 'a substitution splits into delete and insert; its attributes are dropped');
+        }
         $pos = isset($old['pos']) ? ['pos' => $old['pos']] : [];
 
         return [
@@ -781,6 +861,8 @@ final class TreeMigration
             $node['display'] = ($old['display'] ?? null) === true;
             if (is_string($old['label'] ?? null) && $node['display']) {
                 $node['numberPrefix'] = $old['label'];
+            } elseif (is_string($old['label'] ?? null)) {
+                self::lose(self::$at . '/label', 'inline math has no number prefix');
             }
             unset($node['label']);
         }
@@ -799,7 +881,7 @@ final class TreeMigration
         if (isset($old['locatorLabel']) || $locator !== null) {
             $node['locator'] = [
                 ...(is_string($old['locatorLabel'] ?? null) ? ['label' => $old['locatorLabel']] : []),
-                'children' => is_array($locator) ? self::nodes($locator)
+                'children' => is_array($locator) ? self::nodes($locator, self::$at . '/locator/children')
                     : (is_string($locator) ? [['type' => 'text', 'value' => $locator]] : []),
             ];
         }
@@ -975,13 +1057,15 @@ final class TreeMigration
             return;
         }
         $lines = [];
-        foreach ($children as $block) {
+        foreach ($children as $index => $block) {
             if (($block['type'] ?? null) === 'comment') {
                 $lines[] = self::line([$block]);
 
                 continue;
             }
             if (($block['type'] ?? null) !== 'paragraph') {
+                self::lose(self::$at . '/children/' . $index, 'a line block holds only lines');
+
                 continue;
             }
             if ($lines !== []) {
@@ -1350,7 +1434,7 @@ final class TreeMigration
         unset($node['shortCaption']);
         $kind = self::object($node['kind'] ?? null);
         if ($kind !== null && isset($kind['type'])) {
-            $node['children'] = [self::node($kind)[0]];
+            $node['children'] = [self::node($kind, self::$at . '/target')[0]];
         }
         unset($node['kind'], $node['target']);
     }
@@ -1569,17 +1653,24 @@ final class TreeMigration
 
     /**
      * @param array<mixed> $items
+     * @param string $path
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function nodes(array $items): array
+    private static function nodes(array $items, string $path): array
     {
         $out = [];
-        foreach ($items as $item) {
+        foreach ($items as $index => $item) {
             $node = self::object($item);
-            if ($node !== null && is_string($node['type'] ?? null)) {
-                array_push($out, ...self::node($node));
+            if ($node === null) {
+                continue;
             }
+            if (!is_string($node['type'] ?? null)) {
+                self::lose($path . '/' . $index, 'a node has no type');
+
+                continue;
+            }
+            array_push($out, ...self::node($node, $path . '/' . $index));
         }
 
         return $out;
