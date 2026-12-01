@@ -32,4 +32,19 @@ final class MarkdownTitles7246Test extends TestCase
     {
         self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
     }
+
+    public function testTakesTheTitleOfTheDefinitionInTheIncludedFile(): void
+    {
+        $options = [
+            'includes' => fn (array $request): array => [
+                'id' => $request['path'],
+                'text' => "[a][r]\n\n[r]: /child {title=\"child\"}\n",
+            ],
+        ];
+
+        self::assertSame(
+            "[a](/child \"child\")\n",
+            Carve::writeTo('markdown', Carve::parse("[r]: /root {title=\"root\"}\n\n{{ a.crv }}\n", $options)),
+        );
+    }
 }

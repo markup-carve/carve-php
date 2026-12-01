@@ -529,6 +529,9 @@ final class Exporter
      */
     public function linkDefinition(Node $node): ?Node
     {
+        if ($node->linkDefinition !== null) {
+            return $node->linkDefinition;
+        }
         $key = $node->f['key'] ?? null;
 
         return is_string($key) ? $this->state->linkDefs[$key] ?? null : null;

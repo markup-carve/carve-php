@@ -72,6 +72,11 @@ final class Node
     public ?self $noteDefinition = null;
 
     /**
+     * The link reference definition a reference resolved to, from its include file where it has one.
+     */
+    public ?self $linkDefinition = null;
+
+    /**
      * C2-X-032: an extension node in the slots of one whose renderer is registered shows its slots too.
      */
     public bool $slotView = false;
