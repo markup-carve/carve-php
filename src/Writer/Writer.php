@@ -409,11 +409,6 @@ final class Writer
             }
             $written = self::withAuthoredBlock($written, $tree, $layout, $options);
 
-            if ($written->diagnostics === [] && self::notePrunable($written->source)) {
-                $print = self::trimmedPrint($tree, $layout, $options);
-                $written = self::withPrunedNoteCarets($written, $print, $options, $parsedSource);
-            }
-
             $written = self::withAttributeValueLosses($written, $losses, $fallbackNodes);
             $written = self::withUnreadLosses($written, $tree, $layout, $options);
 
@@ -613,7 +608,14 @@ final class Writer
             $spelled = $decode($pos[0], $pos[1]);
             $end = strpos($spelled, "\n");
             if ($end === false) {
-                return null;
+                // C2-W-079: a final hard break spells only its backslash.
+                if ($pos[1] !== $to) {
+                    return null;
+                }
+                $text .= self::withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . $spelled;
+                $at = $to;
+
+                continue;
             }
             $text .= self::withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes)
                 . rtrim(substr($spelled, 0, $end), " \t\r") . "\n";
@@ -924,7 +926,7 @@ final class Writer
         }
         $spans = self::verbatimSpans($source, $verbatim, $tree, $layout, $options);
         if ($spans === []) {
-            return $written;
+            return self::alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
         }
         $all = self::spliced($source, $spans);
         $read = self::readTree($all, $options);
@@ -932,20 +934,115 @@ final class Writer
             return new WriteResult($all, []);
         }
         if (in_array(-1, array_column($spans, 3), true)) {
-            return self::verbatimOneByOne($written, $spans, $treePrint, $options);
+            $found = self::verbatimOneByOne($written, $spans, $treePrint, $options);
+
+            return self::alignedVerbatimReferences($found, $verbatim, $treePrint, $layout, $options) ?? $found;
         }
         $removed = [];
         $trimmed = LineEndBlanks::trimmed($tree, self::tableFormats($layout, $options), $removed);
         $final = self::verbatimByBlock($source, $spans, $read, $trimmed, $options);
         if ($final === []) {
-            return $written;
+            return self::alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
         }
         $out = self::spliced($source, $final);
         if (TreeEquality::fingerprint(self::readTree($out, $options)) === $treePrint) {
             return new WriteResult($out, []);
         }
 
-        return self::verbatimOneByOne($written, $spans, $treePrint, $options);
+        $found = self::verbatimOneByOne($written, $spans, $treePrint, $options);
+
+        return self::alignedVerbatimReferences($found, $verbatim, $treePrint, $layout, $options) ?? $found;
+    }
+
+    /**
+     * C2-W-075: a temporary form can lose a reference node, so its read-back layout has no reference span. Align the
+     * authored ranges with the candidate before testing verbatim texts in that case; a trial is kept only if the whole
+     * tree reads back. Alignment has its own bounded edit distance (C2-W-133).
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, array{string, bool}> $verbatim
+     * @param string $treePrint
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private static function alignedVerbatimReferences(
+        WriteResult $written,
+        array $verbatim,
+        string $treePrint,
+        ?array $layout,
+        array $options,
+    ): ?WriteResult {
+        if (!self::onlyRefused($written)) {
+            return null;
+        }
+        $authored = $layout['source'] ?? null;
+        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
+            $authored = base64_decode($authored, true);
+        }
+        if (!is_string($authored)) {
+            return null;
+        }
+        [$ranges, $texts] = self::authoredReferenceRanges($authored, $layout, $verbatim);
+        if ($ranges === []) {
+            return null;
+        }
+        $aligned = RepairAlignment::onto([
+            'source' => $authored,
+            'text' => [],
+            'paths' => [],
+            'nodes' => [],
+            'ranges' => $ranges,
+        ], $written->source);
+        if ($aligned['ranges'] === []) {
+            return null;
+        }
+        $spans = [];
+        foreach ($aligned['ranges'] as $path => [$start, $end]) {
+            if ($end <= $start || $end > strlen($written->source) || !isset($texts[$path])) {
+                continue;
+            }
+            $spans[] = [$start, $end, $texts[$path], -1];
+        }
+        usort($spans, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        if ($spans === []) {
+            return null;
+        }
+        $trial = self::spliced($written->source, $spans);
+
+        return self::readsBack($trial, $treePrint, $options) ? new WriteResult($trial, []) : null;
+    }
+
+    /**
+     * The contiguous authored reference ranges, including those a temporary form's parse cannot find.
+     *
+     * @param string $authored
+     * @param array<mixed>|null $layout
+     * @param array<string, array{string, bool}> $verbatim
+     *
+     * @return array{array<string, array{int, int}>, array<string, string>}
+     */
+    private static function authoredReferenceRanges(string $authored, ?array $layout, array $verbatim): array
+    {
+        $ranges = [];
+        $texts = [];
+        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $path = $entry['path'] ?? null;
+            $raw = $entry['rawRef'] ?? null;
+            if (!is_string($path) || !isset($verbatim[$path]) || !is_string($raw) || !is_int($entry['startByte'] ?? null)) {
+                continue;
+            }
+            $start = $entry['startByte'] + ($verbatim[$path][1] ? 1 : 0);
+            if (substr($authored, $start, strlen($raw)) !== $raw) {
+                continue;
+            }
+            $ranges[$path] = [$start, $start + strlen($raw)];
+            $texts[$path] = $verbatim[$path][0];
+        }
+
+        return [$ranges, $texts];
     }
 
     /**
@@ -1632,8 +1729,85 @@ final class Writer
         $parsed = self::$parsedSource;
         self::$parsedSource = null;
 
-        return self::canonicalRepeatedGroups($tree, $layout, $options, $parsed)
+        return self::separateNoteGroups($tree, $layout, $options, $parsed)
+            ?? self::canonicalRepeatedGroups($tree, $layout, $options, $parsed)
             ?? self::writeCheckedOrdinary($tree, $layout, $options, $parsed);
+    }
+
+    /**
+     * C2-W-088: a separated group with a note opener takes its own rounds, including the authored-block fallback.
+     * The joined form is kept only if the complete document reads back with its reference context.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     */
+    private static function separateNoteGroups(array $tree, ?array $layout, array $options, ?string $parsed): ?WriteResult
+    {
+        $input = self::separateNoteGroupSpans($tree, $layout, $options, $parsed);
+        if ($input === null) {
+            return null;
+        }
+        [$parsed, $spans] = $input;
+        $forms = [];
+        $joined = [];
+        foreach ($spans as [$start, $end]) {
+            $text = substr($parsed, $start, $end - $start) . "\n";
+            if (!array_key_exists($text, $forms)) {
+                $written = self::formatWithDiagnostics($text, $options);
+                $forms[$text] = $written->diagnostics === [] && str_ends_with($written->source, "\n")
+                    ? substr($written->source, 0, -1) : null;
+            }
+            if ($forms[$text] === null) {
+                return null;
+            }
+            // A note in another group does not choose this group's spelling.
+            if (!self::hasNoteOpener($text) && $forms[$text] !== substr($text, 0, -1)) {
+                return null;
+            }
+            $joined[] = $forms[$text];
+        }
+        $candidate = implode("\n\n", $joined) . "\n";
+
+        return $candidate === $parsed || self::readsBack($candidate, self::trimmedPrint($tree, $layout, $options), $options)
+            ? new WriteResult($candidate, []) : null;
+    }
+
+    /**
+     * The blank-line-separated paragraphs and their source, where each group can be formatted alone.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     *
+     * @return array{string, array<int, array{int, int}>}|null
+     */
+    private static function separateNoteGroupSpans(array $tree, ?array $layout, array $options, ?string $parsed): ?array
+    {
+        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        if (
+            $parsed === null || !self::hasNoteOpener($parsed) || $layout === null || self::$inGroups || self::$lossTarget !== null
+            || count($children) < 2 || ($tree['type'] ?? null) !== 'document' || isset($options['extensions'])
+        ) {
+            return null;
+        }
+        foreach ($children as $child) {
+            if (!is_array($child) || ($child['type'] ?? null) !== 'paragraph') {
+                return null;
+            }
+        }
+        $source = $layout['source'] ?? null;
+        if (is_string($source) && ($layout['encoding'] ?? null) === 'base64') {
+            $source = base64_decode($source, true);
+        }
+        if ($source !== $parsed) {
+            return null;
+        }
+        $spans = self::separateSourceGroups($layout, count($children), $parsed);
+
+        return $spans === null ? null : [$parsed, $spans];
     }
 
     /**
@@ -1645,6 +1819,7 @@ final class Writer
     private static function writeCheckedOrdinary(array $tree, ?array $layout, array $options, ?string $parsed): WriteResult
     {
         $risk = self::hasRoundRisk($tree);
+        $noteSource = self::noteRoundSource($tree, $layout, $parsed);
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups]
             = self::firstWrite($tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null);
         $localOwn = self::$localOwn;
@@ -1700,6 +1875,7 @@ final class Writer
             $options,
             $result,
             $parsed,
+            $noteSource,
             $localEscapes,
             $localOwn,
             $pairsOnly,
@@ -1769,6 +1945,7 @@ final class Writer
             $options,
             $result,
             $parsed,
+            $noteSource,
             $removed,
             $firstBare,
             $markedBare,
@@ -1843,7 +2020,6 @@ final class Writer
             $cellTicks,
             $unsettled,
             $spans,
-            $parsed,
         );
     }
 
@@ -1993,6 +2169,45 @@ final class Writer
     }
 
     /**
+     * A note opener in the parsed source can leave local bracket decisions that the group rounds must compare.
+     */
+    private static function hasNoteOpener(?string $parsed): bool
+    {
+        return $parsed !== null && (str_contains($parsed, '^[') || str_contains($parsed, '[^'));
+    }
+
+    /**
+     * A note opener in every separate block can affect each block's local escape decisions.
+     * A note in only one of several blocks does not change the rounds of its neighbors.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param string|null $parsed
+     */
+    private static function noteRoundSource(array $tree, ?array $layout, ?string $parsed): bool
+    {
+        if ($parsed === null || !self::hasNoteOpener($parsed)) {
+            return false;
+        }
+        $count = count(is_array($tree['children'] ?? null) ? $tree['children'] : []);
+        if ($count <= 1) {
+            return substr_count(rtrim($parsed, "\n"), "\n") === 0;
+        }
+        $spans = $layout === null ? null : self::separateSourceGroups($layout, $count, $parsed);
+        if ($spans === null) {
+            return false;
+        }
+        foreach ($spans as [$start, $end]) {
+            $part = substr($parsed, $start, $end - $start);
+            if (!self::hasNoteOpener($part) || str_contains($part, "\n")) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @phpstan-param BareRead|null $firstBare
      * @phpstan-param MarkedBare|null $markedBare
      *
@@ -2000,6 +2215,7 @@ final class Writer
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
+     * @param bool $noteSource
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int, true>> $localEscapes
      * @param array<string, array<int, true>> $localOwn
@@ -2019,6 +2235,7 @@ final class Writer
         array $options,
         WriteResult $result,
         ?string $parsed,
+        bool $noteSource,
         array $localEscapes,
         array $localOwn,
         bool $pairsOnly,
@@ -2032,7 +2249,7 @@ final class Writer
         bool &$unsettledByKind,
     ): ?WriteResult {
         if (
-            $parsed !== null && self::checkedKindEligible(
+            $parsed !== null && self::$verbatimLayout === null && self::checkedKindEligible(
                 $tree,
                 $result,
                 $parsed,
@@ -2097,6 +2314,7 @@ final class Writer
                     $wanted,
                     $localEscapes,
                     $cellTicks,
+                    $noteSource,
                     $markedBare,
                     $unsettledByKind,
                 );
@@ -2188,6 +2406,7 @@ final class Writer
      * @param string $wanted
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $cellTicks
+     * @param bool $noteRound
      * @param array<mixed>|null $markedBare
      * @param bool $unsettledByKind
      */
@@ -2200,6 +2419,7 @@ final class Writer
         string $wanted,
         array $localEscapes,
         bool $cellTicks,
+        bool $noteRound,
         ?array &$markedBare,
         bool &$unsettledByKind,
     ): ?WriteResult {
@@ -2208,14 +2428,11 @@ final class Writer
         $reported = ReadbackRound::compare($marked, $readBare, $tree, $wanted, false)['openers'];
         $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         $unsettledByKind = $expanded !== $localEscapes;
-        // C2-W-092: a round that reads blocks the local form did not escape also reports the plain lines of
-        // the containers it opened, as carve-js does for a misaligned round.
-        if ($unsettledByKind) {
+        if ($unsettledByKind && !$noteRound) {
             $reported = ReadbackRound::compare($marked, $readBare, $tree, $wanted, false, true)['openers'];
             $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         }
-        // Cell backticks take the backslashes of their whole kind in the rounds, not the reported opener alone.
-        if ($unsettledByKind && !$cellTicks && !self::procedureRisk($tree, $bare)) {
+        if ($unsettledByKind && !$noteRound && !$cellTicks && !self::procedureRisk($tree, $bare)) {
             $byKind = self::bareSource($tree, $layout, $options, $expanded);
             if (Text::treePairOpeners($tree, $expanded) === [] && self::readsBack($byKind, $wanted, $options)) {
                 return new WriteResult($byKind, []);
@@ -2580,6 +2797,7 @@ final class Writer
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
+     * @param bool $noteSource
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $markedBare
@@ -2613,6 +2831,7 @@ final class Writer
         array $options,
         WriteResult $result,
         ?string $parsed,
+        bool $noteSource,
         array $removed,
         ?array $firstBare,
         ?array $markedBare,
@@ -2658,7 +2877,8 @@ final class Writer
             $needsKindRound = $needsKindRound || ($reported === [] && $bareCompared['moved'] !== []);
             unset($bareCompared, $bare);
         }
-        if (!$needsKindRound && self::takesLocalForm($unchecked, $undecided, $localDecided)) {
+        $noteRound = $noteSource && $localDecided !== [];
+        if (!$needsKindRound && !$noteRound && self::takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? self::suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
                 : null;
@@ -2674,7 +2894,7 @@ final class Writer
                 return self::withPrunedNoteCarets($result, $treePrint, $options, $parsed);
             }
         }
-        if ($undecided && !$needsKindRound) {
+        if ($undecided && !$needsKindRound && !$noteRound) {
             // C2-W-088: a bracket the plan left bare stays bare where the form reads back; otherwise the plan takes
             // its backslash there, and the rounds below go on from that form.
             // The rounds read the bare form, which is this local form where the plan placed no escape.
@@ -2769,7 +2989,6 @@ final class Writer
      * @param bool $risk
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, string, string, string}>|null $spans
-     * @param string|null $parsed
      */
     private static function finishCheckedRepair(
         ?string $repaired,
@@ -2784,7 +3003,6 @@ final class Writer
         bool $cellTicks,
         ?string $unsettled,
         ?array $spans,
-        ?string $parsed,
     ): WriteResult {
         $fallback = null;
         if ($repaired === null) {
@@ -2802,8 +3020,7 @@ final class Writer
             return self::unrepairedOr($fallback, $tree, $unsettled === null ? $result : new WriteResult($unsettled, []), $options);
         }
 
-        $pruned = self::prunedNoteCarets($repaired, $treePrint, $options, $parsed);
-        $repaired = self::prunedEmptyLabelBrackets($pruned, $treePrint, $options, $pruned === $repaired ? $spans : null);
+        $repaired = self::prunedEmptyLabelBrackets($repaired, $treePrint, $options, $spans);
 
         return new WriteResult($repaired, []);
     }

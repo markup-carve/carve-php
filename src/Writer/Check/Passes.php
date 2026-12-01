@@ -812,7 +812,7 @@ final class Passes
         if (self::onlyUnspelledLost($w, $group, $first, $reported)) {
             return true;
         }
-        if ($w->verbatimGroupWriter === null) {
+        if ($w->verbatimGroupWriter === null || !self::onlyKeysLost($w, $reported)) {
             return false;
         }
         $trial = clone $w;
@@ -828,6 +828,17 @@ final class Passes
         $w->starts = $trial->starts;
         $w->groupCandidate = $trial->groupCandidate;
         $w->rollBackLosses($reported);
+
+        return true;
+    }
+
+    private static function onlyKeysLost(WriterState $w, int $reported): bool
+    {
+        foreach (array_slice($w->lossLog, $reported) as [, $field]) {
+            if ($field !== 'key') {
+                return false;
+            }
+        }
 
         return true;
     }
