@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use Normalizer;
+use Throwable;
 
 /**
  * The Markdown export (carve-js `src/export/markdown.ts`): CommonMark with the GFM tables, task lists, strikethrough
@@ -287,6 +289,21 @@ final class Markdown
      */
     private int $quoteDepth = 0;
 
+    /**
+     * The opt-in 0.1 Markdown carrier mode.
+     */
+    private bool $roundtrip = false;
+
+    /**
+     * Number of carried colon fences around the current block.
+     */
+    private int $carrierDepth = 0;
+
+    /**
+     * Admonition carrier pairs the current GFM importer can restore around this block.
+     */
+    private int $admonitionDepth = 0;
+
     private ?Profile $profile;
 
     /**
@@ -312,9 +329,10 @@ final class Markdown
         }
     }
 
-    public static function export(Exporter $x): string
+    public static function export(Exporter $x, bool $roundtrip = false): string
     {
         $m = new self($x);
+        $m->roundtrip = $roundtrip;
         $m->collectKeys();
         $m->headingSlugs();
         $written = $m->blocks($x->document->children ?? []) . $m->footnoteSection();
@@ -1856,8 +1874,7 @@ final class Markdown
     {
         $flat = self::FLATTENED[$node->type] ?? null;
         if ($flat !== null && $this->profileAdmits($node)) {
-            $this->attributesLoss($node);
-            $this->{$flat}($node, $run);
+            $this->writeFlat($run, $node, $flat);
         } elseif ($node->type === 'list') {
             $mark = self::listMark($node);
             $used = $run->previous === $mark ? self::alternateMark($mark) : $mark;
@@ -1865,6 +1882,45 @@ final class Markdown
             $run->previous = $used;
         } else {
             $this->writeText($run, $this->block($node));
+        }
+    }
+
+    /**
+     * A flattened container keeps its sibling run, with optional source comments around that run.
+     *
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $flat
+     *
+     * @return void
+     */
+    private function writeFlat(BlockRun $run, Node $node, string $flat): void
+    {
+        $markers = $this->carrierMarkers($node);
+        $protectedAdmonition = $markers !== null && $node->type === 'admonition';
+        if ($markers === null || $node->type !== 'admonition') {
+            $this->attributesLoss($node);
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[0];
+            $this->carrierDepth++;
+        }
+        if ($protectedAdmonition) {
+            $this->admonitionDepth++;
+        }
+        try {
+            $this->{$flat}($node, $run);
+        } finally {
+            if ($markers !== null) {
+                $this->carrierDepth--;
+            }
+            if ($protectedAdmonition) {
+                $this->admonitionDepth--;
+            }
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[1];
+            $run->previous = null;
         }
     }
 
@@ -1900,16 +1956,150 @@ final class Markdown
      * A flattened container written on its own, outside a run of its siblings.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param string $flat
      *
      * @return string
      */
-    private function flattened(Node $node, string $flat): string
+    private function flattened(Node $node): string
     {
         $run = new BlockRun();
-        $this->{$flat}($node, $run);
+        $this->writeBlock($run, $node);
 
         return $run->out;
+    }
+
+    /**
+     * The canonical writer supplies source fences, so the carrier follows every container spelling.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return bool
+     */
+    private static function carriesSourceFence(Node $node): bool
+    {
+        if ($node->type === 'div') {
+            return ListTableMarkdown::divAsTable($node) === null;
+        }
+
+        return in_array($node->type, ['admonition', 'directive', 'line_block', 'figure_group'], true);
+    }
+
+    /**
+     * Escapes the only sequence that could close a carrier comment early.
+     *
+     * @param string $line
+     *
+     * @return string
+     */
+    private static function carrierComment(string $line): string
+    {
+        return '<!-- carve: ' . (string)preg_replace('/--(\\\\*)>/u', '--${1}\\\\>', $line) . " -->\n";
+    }
+
+    /**
+     * The carrier comments before and after `$node`, or null where it is not carried.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array{string, string}|null
+     */
+    private function carrierMarkers(Node $node): ?array
+    {
+        if (!$this->roundtrip || !self::carriesSourceFence($node)) {
+            return null;
+        }
+        // The GFM importer pairs admonitions only; an inner unsupported pair would invalidate its outer pair.
+        if ($this->admonitionDepth > 0 && $node->type !== 'admonition') {
+            return null;
+        }
+        $bodyless = clone $node;
+        $bodyless->children = [];
+        $document = new Node('document', [$bodyless]);
+        $document->f['astVersion'] = '2.0';
+        try {
+            $source = Carve::write($document);
+        } catch (Throwable) {
+            return null;
+        }
+        $lines = explode("\n", rtrim($source));
+        $open = -1;
+        foreach ($lines as $at => $line) {
+            if (preg_match('/^:{3,}(?: |$)/D', $line) === 1) {
+                $open = $at;
+
+                break;
+            }
+        }
+        $close = -1;
+        $count = count($lines);
+        for ($at = $open + 1; $at < $count; $at++) {
+            if (preg_match('/^:{3,}$/D', $lines[$at]) === 1) {
+                $close = $at;
+            }
+        }
+        if ($open < 0 || $close <= $open) {
+            return null;
+        }
+        $width = str_repeat(':', 3 + $this->carrierDepth);
+        $widen = static fn (string $line): string => (string)preg_replace('/^:{3,}/', $width, $line);
+        $head = implode('', array_map(self::carrierComment(...), array_slice($lines, 0, $open)))
+            . self::carrierComment($widen($lines[$open]));
+        $after = array_filter(array_slice($lines, $close + 1), static fn (string $line): bool => $line !== '');
+        $tail = self::carrierComment($widen($lines[$close])) . implode('', array_map(self::carrierComment(...), $after));
+
+        return [$head, $tail];
+    }
+
+    /**
+     * A figure group is written as panels, but its source fence still brackets those panels.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string
+     */
+    private function carriedFigure(Node $node): string
+    {
+        $markers = $this->carrierMarkers($node);
+        if ($markers === null) {
+            if ($this->admonitionDepth > 0) {
+                $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+            }
+
+            return $this->blockFigureGroup($node);
+        }
+        $this->carrierDepth++;
+        $body = '';
+        try {
+            foreach ($node->children ?? [] as $child) {
+                $body .= $this->panel($child);
+            }
+        } finally {
+            $this->carrierDepth--;
+        }
+        $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
+        if ($caption !== null) {
+            $this->x->loss($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+        }
+        $captionLine = $caption === null ? '' : self::strongLine($this->captionText($caption));
+
+        return $markers[0] . $body . $markers[1] . $captionLine;
+    }
+
+    /**
+     * A line block is not flattened by the writer, but its Markdown lines still lose the container.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return string
+     */
+    private function carriedLineBlock(Node $node): string
+    {
+        $body = $this->lineBlock($node);
+        $markers = $this->carrierMarkers($node);
+        if ($markers === null && $this->admonitionDepth > 0) {
+            $this->x->loss($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        }
+
+        return $markers === null ? $body : $markers[0] . $body . $markers[1];
     }
 
     /**
@@ -1967,14 +2157,25 @@ final class Markdown
 
             return '';
         }
-        $this->attributesLoss($node);
+        if ($this->roundtrip && $node->type === 'figure_group') {
+            $this->attributesLoss($node);
+
+            return $this->carriedFigure($node);
+        }
+        if ($this->roundtrip && $node->type === 'line_block') {
+            $this->attributesLoss($node);
+
+            return $this->carriedLineBlock($node);
+        }
         if ($node->type === 'list' && $mark !== null) {
+            $this->attributesLoss($node);
+
             return $this->list($node, $mark);
         }
-        $flat = self::FLATTENED[$node->type] ?? null;
-        if ($flat !== null) {
-            return $this->flattened($node, $flat);
+        if (isset(self::FLATTENED[$node->type])) {
+            return $this->flattened($node);
         }
+        $this->attributesLoss($node);
         $method = self::BLOCK_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
@@ -2058,7 +2259,12 @@ final class Markdown
     private function flatBlockExtension(Node $node, BlockRun $run): void
     {
         if ($this->x->hasExtensionExporter($node)) {
-            $this->writeText($run, $this->x->extensionOutput($node, fn (): string => $this->flattened($node, 'flatExtensionFallback')));
+            $this->writeText($run, $this->x->extensionOutput($node, function () use ($node): string {
+                $fallback = new BlockRun();
+                $this->flatExtensionFallback($node, $fallback);
+
+                return $fallback->out;
+            }));
 
             return;
         }

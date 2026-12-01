@@ -1252,6 +1252,9 @@ HELP;
         $exportOptions = array_intersect_key($options, array_flip($exportKeys));
         // The command caps the losses itself, after its allow list.
         $exportOptions['maxLosses'] = PHP_INT_MAX;
+        if ($exportTarget === 'markdown' && isset($options['roundtrip'])) {
+            $exportOptions['roundtrip'] = $options['roundtrip'];
+        }
         if ($exportTarget === 'ansi' && isset($parsed['values']['color'])) {
             $exportOptions['useColors'] = $parsed['values']['color'];
         }

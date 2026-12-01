@@ -67,8 +67,11 @@ converter.
 | `StringUtil::findSafeCodeFence()` | `Carve::safeCodeFence($content)` |
 | `SoftBreakMode` | option `softBreak` (`newline`, `space` or `br`) |
 
-The `roundtrip` option of the 0.1 Markdown writer is gone: 0.2 has no Markdown carrier format. The target `text` is
-named `plain`. `docs/README.md` lists the losses the exports report.
+`MarkdownExporter` keeps the opt-in `roundtrip` option (CLI `render --to markdown --roundtrip`). It carries flattened
+colon-fence containers in HTML comments containing their canonical Carve opener and closer. GFM import restores
+admonition carriers. Other container carriers remain comments when imported by the current 0.2 GFM importer. Inside an
+admonition, the exporter leaves out unsupported inner carriers and reports their loss so that GFM import can still
+restore the admonition. The target `text` is named `plain`. `docs/README.md` lists the losses the exports report.
 
 ## ProseMirror bridge
 
