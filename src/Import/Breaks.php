@@ -79,7 +79,7 @@ final class Breaks
         }
         self::strip($nodes);
 
-        return $nodes;
+        return J::nodes(['children' => $nodes]);
     }
 
     /**
