@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
+use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\Selection;
@@ -928,6 +929,13 @@ final class Carve
     public static function importDocument(string $input, array $options = []): ImportResult
     {
         $from = $options['from'] ?? 'html';
+        if ($from === 'gfm' && count($options) === 1) {
+            HubImporter::requireLibrary('gfm');
+            $simple = SimpleGfm::import($input);
+            if ($simple !== null) {
+                return $simple;
+            }
+        }
         unset($options['from']);
         $headingIds = null;
         if (array_key_exists('preserveHeadingIds', $options)) {
