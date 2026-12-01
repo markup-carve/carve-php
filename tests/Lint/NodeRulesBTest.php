@@ -349,10 +349,10 @@ final class NodeRulesBTest extends TestCase
                 "- :::\n  :::e\n  ::::\nl\n",
                 [
                     'colon-fence-length-mismatch',
-                    '/children/0/children/0/children/0',
+                    '/children/0/children/0/children/0/children/0',
                     15,
                     19,
-                    'Bare 4-colon fence has a different width from the innermost 3-colon div opened at 1:3; it closes the '
+                    'Bare 4-colon fence has a different width from the innermost 3-colon div opened at 2:3; it closes the '
                         . 'container.',
                 ],
                 "- :::\n  :::e\n\nl\n",

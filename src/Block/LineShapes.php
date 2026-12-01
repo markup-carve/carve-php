@@ -206,13 +206,13 @@ final class LineShapes
                 // C2-B-122: a sigil div takes no title and no label.
                 return self::further($s, $p + 1, $end, $info, " \t");
             }
-            $w = strspn($s, Tables::CHARS_DIV_NAME, $p, $end - $p);
-            if ($w > 0) {
-                $info->name = substr($s, $p, $w);
-                $info->wordEnd = $p + $w;
+        }
+        $w = strspn($s, Tables::CHARS_DIV_NAME, $p, $end - $p);
+        if ($w > 0) {
+            $info->name = substr($s, $p, $w);
+            $info->wordEnd = $p + $w;
 
-                return self::further($s, self::titleAndLabel($s, $p + $w, $end, $info, true), $end, $info, " \t");
-            }
+            return self::further($s, self::titleAndLabel($s, $p + $w, $end, $info, true), $end, $info, " \t");
         }
         // G-blocks-5: a title or label with no name stands after one or more spaces, like a name.
         if ($sp > 0 && $p < $end && ($s[$p] === '[' || $s[$p] === '"')) {

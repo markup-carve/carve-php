@@ -29,6 +29,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ### Fixes
 
+- Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271).
 - Markdown and GFM import needs `league/commonmark` 2.10.10 or newer, which uses far less memory per inline candidate position and ends a GFM table at a row that starts another block, such as `> quote | text`. One paragraph of 100,000 `[` peaked at 107 MB on 2.10.7 and 41 MB on 2.10.11. Composer refuses older versions (#5615).
 - `convert()` renders a list with a blank line before a nested list on the fast HTML path again, as fast as the tight shape; it had fallen back to the full parser (carve#6026).
 - A fence after a closed `+`-attached fence keeps its blank lines and the lines after them as payload; only the attached fence ends at a line that misses its host. Documents that hit this nested every later container and, on carve-bench `large.crv`, needed 149 MB and wrote 1.64 MB of HTML; now 69 MB and 650 KB (#5215).

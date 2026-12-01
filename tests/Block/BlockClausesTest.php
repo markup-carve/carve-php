@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -223,6 +224,13 @@ final class BlockClausesTest extends TestCase
     public function testC2B119GluedLabelIsText(): void
     {
         $this->assertTree(":::[x]\nhi\n:::", '[{"type":"paragraph"},{"type":"div","children":[]}]');
+    }
+
+    public function testC2B119GluedNameOpensDiv(): void
+    {
+        $this->assertTree(":::note\nx\n:::\n", '[{"type":"admonition","kind":"note","children":[{"type":"paragraph"}]}]');
+        $codes = array_map(static fn ($finding): string => $finding->code, Carve::lint(":::note\nx\n:::\n"));
+        $this->assertNotContains('block-marker-as-text', $codes);
     }
 
     /**

@@ -3029,7 +3029,7 @@ final class Text
     {
         return match ($value[$i]) {
             '@', '#' => !self::isLetterOrNumber($prev) && self::sigilName($value, $i, $c, $next),
-            ':' => !self::isLetterOrNumber($prev) && self::colonOpens($value, $i, $c, $next),
+            ':' => !self::isLetterOrNumber($prev) && self::colonOpens($value, $i, $prev, $c, $next),
             '<' => self::angle($value, $i, $after, $next, $c),
             '>', '!' => $after === 0x3D,
             '=' => self::ahead($value, $i + 1, 2, $c, $next) === '=>',
@@ -3777,12 +3777,13 @@ final class Text
      *
      * @param string $value
      * @param int $i
+     * @param int $prev
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return bool
      */
-    private static function colonOpens(string $value, int $i, Context $c, int $next): bool
+    private static function colonOpens(string $value, int $i, int $prev, Context $c, int $next): bool
     {
         // A character inside the text that starts neither a symbol name nor an extension name opens nothing.
         $first = $value[$i + 1] ?? '';
@@ -3798,6 +3799,12 @@ final class Text
         if (self::symbolFollows($value, $i)) {
             return true;
         }
+        if ($i === $own - 1 && self::extensionNodeBehind($c, $own)) {
+            return true;
+        }
+        if ($prev === 0x3A && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
+            return false;
+        }
         if (!self::extensionFollows($value, $i, $next)) {
             return false;
         }
@@ -3805,6 +3812,22 @@ final class Text
         $bracket = $i + 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2) + 1;
 
         return $bracket >= $own || $c->here < 0 || (self::extensionCloses($c)[$c->here + $bracket] ?? true);
+    }
+
+    /**
+     * C2-I-129: a literal colon before an extension must take the backslash across braced comments too.
+     */
+    private static function extensionNodeBehind(Context $c, int $length): bool
+    {
+        if ($c->here < 0) {
+            return false;
+        }
+        $at = $c->here + $length;
+        while (($c->flatTypes[$at] ?? '') === 'comment' && ($c->flatNodes[$at]['form'] ?? '') === 'braced') {
+            $at++;
+        }
+
+        return ($c->flatTypes[$at] ?? '') === 'inline_extension' && ($c->flatFirst[$at] ?? -1) === 0x3A;
     }
 
     /**
@@ -4019,6 +4042,10 @@ final class Text
         $len = 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2);
 
         $end = $i + 1 + $len;
+
+        if (in_array($value[$end - 1], ['-', '_'], true)) {
+            return false;
+        }
 
         return $end < strlen($value) ? $value[$end] === '[' : $next === 0x5B;
     }

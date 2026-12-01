@@ -37,7 +37,7 @@ final class ColonRunLinearityTest extends TestCase
         return [
             'runs before escaped colons' => ["a ::\\:x: b :::\\:y: c\n", "a \\::\\:x\\: b \\:::\\:y\\: c\n"],
             'a run on a paragraph line' => ["x\n:::\\::\n", "x\n\\:::::\n"],
-            'a run before an extension name' => ["a:::\\:ext[b]\n", "a\\:::\\:ext[b]\n"],
+            'a run before an extension name' => ["a:::\\:ext[b]\n", "a::::ext[b]\n"],
         ];
     }
 

@@ -1340,15 +1340,37 @@ final class Scanner
                 return $this->emit([self::NODE, $node, $i, $close + 1, true, null]);
             }
         }
-        if (strspn($c, Tables::SIGIL_INLINE_EXTENSION_FIRST) === 1) {
+        if (
+            ($this->prevCp($i) !== 0x3A || $this->escapedColonBefore($i))
+            && strspn($c, Tables::SIGIL_INLINE_EXTENSION_FIRST) === 1
+        ) {
             $k = 1 + strspn($t, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2);
             $b = $i + 1 + $k;
-            if ($b < $this->n && $t[$b] === '[') {
+            if ($b < $this->n && $t[$b] === '[' && !in_array($t[$b - 1], ['-', '_'], true)) {
                 return $this->pushFrameOrText(self::F_EXTENSION, $i, $b + 1, substr($t, $i + 1, $k));
             }
         }
 
         return -1;
+    }
+
+    /**
+     * C2-I-129: an escaped colon frees the following colon, also across braced comments.
+     */
+    private function escapedColonBefore(int $i): bool
+    {
+        while (isset($this->commentStart[$i])) {
+            $i = $this->commentStart[$i];
+        }
+        if (($this->t[$i - 1] ?? '') !== ':') {
+            return false;
+        }
+        $slashes = 0;
+        for ($at = $i - 2; $at >= 0 && $this->t[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
     }
 
     /**
@@ -1798,7 +1820,22 @@ final class Scanner
                 $node->f['name'] = $frame[4];
             }
 
-            return $this->form($frame, $node, $i, $i + 1);
+            $end = $this->form($frame, $node, $i, $i + 1);
+            if ($kind === self::F_EXTENSION) {
+                while (($this->t[$end] ?? '') === '{') {
+                    $attrs = new Attrs();
+                    $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs);
+                    if ($after <= $end || !AttributeParser::$lastEmpty) {
+                        break;
+                    }
+                    $node->end = $this->c->src($after);
+                    $this->tok[count($this->tok) - 1][3] = $after;
+                    $this->textStart = $after;
+                    $end = $after;
+                }
+            }
+
+            return $end;
         }
 
         return $this->pair($frame, $i);
