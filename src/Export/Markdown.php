@@ -506,7 +506,12 @@ final class Markdown
 
     private static function escapeTitle(string $title): string
     {
-        return (string)preg_replace('/[\\\\"]/', '\\\\$0', self::clean($title));
+        $value = self::clean($title);
+        if (str_contains($value, '&')) {
+            $value = (string)preg_replace('/&(?=#[0-9]{1,8};|#[xX][0-9a-fA-F]{1,8};|[a-zA-Z][a-zA-Z0-9]{0,31};)/', '&amp;', $value);
+        }
+
+        return (string)preg_replace('/[\\\\"]/', '\\\\$0', $value);
     }
 
     /**
