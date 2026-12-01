@@ -29,12 +29,15 @@
     },
     "suggest": {
         "ext-dom": "Required for HTML import and HTML heading-ID conversion.",
-        "league/commonmark": "Required for Markdown and GFM import (^2.10.3).",
+        "league/commonmark": "Required for Markdown and GFM import (^2.10.9).",
         "php-collective/djot": "Required for Djot import (^0.1.36).",
         "ext-intl": "Recommended for heading-ID transliteration: enables ICU romanization of non-Latin scripts (e.g. CJK, Arabic). Without it, a baked map covers Latin/Cyrillic/punctuation identically and other scripts fall back to the generated `section` id."
     },
+    "conflict": {
+        "league/commonmark": "<2.10.9"
+    },
     "require-dev": {
-        "league/commonmark": "^2.10.3",
+        "league/commonmark": "^2.10.9",
         "php-collective/djot": "^0.1.36",
         "php-collective/code-sniffer": "^0.6.8",
         "phpstan/phpstan": "^2.1.32",
