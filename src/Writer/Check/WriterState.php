@@ -95,8 +95,11 @@ final class WriterState
     // C2-W-005: the group is written below one blank line.
     public bool $blankFirst = false;
 
-    // carve-js `refuseRepair`: the rounds repeated or ran out, which a loss the compare found is not.
-    public bool $refused = false;
+    /**
+     * @var list<array{int, \MarkupCarve\Carve\Writer\Check\Node}> carve-js `refuseRepair`: the loss entries of rounds
+     * that repeated or ran out, by their index in `lossLog`. A restore that drops the entry drops the refusal.
+     */
+    public array $refusals = [];
 
     public ?Check $lastCheck = null;
 
@@ -224,6 +227,35 @@ final class WriterState
             throw new LogicException('A round writes its group through a group writer.');
         }
         $this->groupWriter->write($this, $group);
+    }
+
+    /**
+     * The rounds repeat or run out, so `node`, the group's first block, has no spelling (carve-js `refuseRepair`).
+     */
+    public function refuse(Node $node): void
+    {
+        $this->lose($node, null);
+        foreach ($this->lossLog as $at => [$lost]) {
+            if ($lost === $node) {
+                $this->refusals[] = [$at, $node];
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Whether a refusal is still in the loss log.
+     */
+    public function refused(): bool
+    {
+        foreach ($this->refusals as [$at, $node]) {
+            if (($this->lossLog[$at][0] ?? null) === $node) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

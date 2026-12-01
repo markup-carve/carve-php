@@ -768,6 +768,7 @@ final class Respell
             $c->w->bracedAnyway = $w->bracedAnyway;
             $c->w->linkPlaced = $w->linkPlaced;
             $c->w->lossLog = $w->lossLog;
+            $c->w->refusals = $w->refusals;
             $c->w->starts = $w->starts;
             $c->w->raws = $w->raws;
         }

@@ -3196,7 +3196,7 @@ final class Writer
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
-            $refused = $refused || $w->refused || $w->exhausted();
+            $refused = $refused || $w->refused() || $w->exhausted();
             array_push($losses, ...$w->lossLog);
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;
