@@ -17,12 +17,32 @@ use MarkupCarve\Carve\Resolve\Walk;
 final class Extensions
 {
     /**
+     * The node type each matcher form can claim; no other node is offered to a transform.
+     *
+     * @var array<string, string>
+     */
+    private const CLAIMED_TYPES = ['div' => 'div', 'fence' => 'code_block', 'inline' => 'inline_extension'];
+
+    /**
+     * The definitions with a transform, by the node type they claim, in declaration order.
+     *
+     * @var array<string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>
+     */
+    private array $claimants = [];
+
+    /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body The canonical spelling of the blocks of a div (C2-X-026).
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
      */
     private function __construct(private array $definitions, private Closure $body, private ?Findings $findings)
     {
+        foreach ($definitions as $definition) {
+            $type = self::CLAIMED_TYPES[$definition->matcher['form'] ?? ''] ?? null;
+            if ($type !== null && $definition->transform !== null) {
+                $this->claimants[$type][] = $definition;
+            }
+        }
     }
 
     /**
@@ -197,7 +217,7 @@ final class Extensions
      */
     private function replace(Node $node, ?array $parent): Node
     {
-        foreach ($this->definitions as $definition) {
+        foreach ($this->claimants[$node->type] ?? [] as $definition) {
             $transform = $definition->transform;
             $claim = $transform === null ? null : $this->claim($node, $definition);
             if ($transform === null || $claim === null) {
