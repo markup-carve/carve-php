@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -6888,6 +6889,9 @@ final class Writer
 
             return false;
         }
+        if (self::opensAttributeKey($node)) {
+            return true;
+        }
         if (isset(self::BRACED_CLOSERS[$type])) {
             $closers .= self::BRACED_CLOSERS[$type];
         } elseif (isset(self::PAIRED_CLOSERS[$type])) {
@@ -6900,6 +6904,23 @@ final class Writer
         }
 
         return false;
+    }
+
+    /**
+     * C2-W-125, case nine: the braced spelling `{_` of a span whose text starts with key characters and `=` can read
+     * as an attribute block (C2-I-043), which only the plan escapes.
+     *
+     * @param array<mixed> $node
+     */
+    private static function opensAttributeKey(array $node): bool
+    {
+        if (!in_array($node['type'] ?? null, ['underline', 'emphasis'], true)) {
+            return false;
+        }
+        $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
+        $value = is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
+
+        return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === '=';
     }
 
     /**
