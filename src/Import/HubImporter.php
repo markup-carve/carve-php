@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
+use MarkupCarve\Carve\Import\Hub\GfmAdmonitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
@@ -101,6 +102,7 @@ final class HubImporter
         $sink = new Sink();
         $fixups = [];
         $assessments = [];
+        $carrierState = ['fields' => [], 'hasRaw' => true];
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
@@ -129,7 +131,8 @@ final class HubImporter
         return HtmlImporter::import(
             $html,
             $options,
-            prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink): void {
+            prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
+                $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input);
                 self::markTightLists($root);
                 if ($fencedDivs || $attributes) {
                     MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
@@ -147,10 +150,22 @@ final class HubImporter
                 $headingIds,
                 $input,
                 &$fixups,
+                &$carrierState,
                 $inlineFootnotes,
                 $attributes,
             ): array {
-                $finished = self::finishChildren($children, $sink, $format, $math, $hasAbbreviations, $headingIds, $input, $fixups);
+                $finished = self::finishChildren(
+                    $children,
+                    $sink,
+                    $format,
+                    $math,
+                    $hasAbbreviations,
+                    $headingIds,
+                    $input,
+                    $fixups,
+                    GfmAdmonitionCarriers::consumedAll($carrierState),
+                );
+                GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
 
                 return $inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished;
             },
@@ -190,6 +205,7 @@ final class HubImporter
      * @param array<string>|null $headingIds
      * @param string $input
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $fixups
+     * @param bool $carriersOnly The GFM carrier pass consumed every raw placeholder.
      *
      * @return array<mixed>
      */
@@ -202,6 +218,7 @@ final class HubImporter
         ?array $headingIds,
         string $input,
         array &$fixups,
+        bool $carriersOnly,
     ): array {
         $lead = $sink->frontmatterFormat === null ? []
             : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
@@ -209,10 +226,11 @@ final class HubImporter
         if ($format === 'djot' && $sink->djotNotePositions !== []) {
             $children = self::placeDjotNotes($children, $sink->djotNotePositions);
         }
-        $comments = $format === 'gfm' && str_contains($input, '<!--');
+        $comments = $format === 'gfm' && !$carriersOnly && str_contains($input, '<!--');
         $children = array_merge(
             $lead,
-            $sink->raw === [] && !$comments ? $children : self::restoreRaw($children, $sink->raw, $format === 'gfm'),
+            $carriersOnly || ($sink->raw === [] && !$comments)
+                ? $children : self::restoreRaw($children, $sink->raw, $format === 'gfm'),
         );
         if ($comments) {
             $children = GfmComments::attachToLists(GfmComments::splitLines($children));
