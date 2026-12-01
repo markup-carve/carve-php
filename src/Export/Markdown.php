@@ -318,7 +318,7 @@ final class Markdown
         $m->collectKeys();
         $m->headingSlugs();
         $written = $m->blocks($x->document->children ?? []) . $m->footnoteSection();
-        $body = rtrim((string)preg_replace(['/\n{3,}/', '/^\n+/'], ["\n\n", ''], $written));
+        $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $m->frontmatter();
         if ($body === '') {
             return $head === '' ? '' : rtrim($head) . "\n";
