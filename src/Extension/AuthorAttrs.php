@@ -22,21 +22,7 @@ final class AuthorAttrs
         'href' => true,
         'src' => true,
         'poster' => true,
-        'action' => true,
-        'formaction' => true,
         'xlink:href' => true,
-    ];
-
-    /**
-     * @var array<string, true>
-     */
-    private const BLOCKED = [
-        'srcdoc' => true,
-        'srcset' => true,
-        'nonce' => true,
-        'integrity' => true,
-        'formaction' => true,
-        'action' => true,
     ];
 
     /**
@@ -93,16 +79,35 @@ final class AuthorAttrs
     {
         $lower = strtolower($name);
         if (
-            preg_match('/^[a-z_:][\w:.-]*$/i', $name) !== 1 || str_starts_with($lower, 'on') || isset(self::BLOCKED[$lower])
+            preg_match('/^[a-z_:][\w:.-]*$/i', $name) !== 1 || str_starts_with($lower, 'on')
+            || in_array($lower, Tables::URL_DROPPED_ATTRIBUTES['name'], true)
             || in_array($lower, $consumed, true) || ($lower === 'style' && $host->stripAuthoredStyle)
         ) {
             return '';
         }
-        if (isset(self::URL_NAMES[$lower]) && !$host->isUrlAllowed($value) || $lower === 'style' && self::styleIsDangerous($value)) {
+        if (
+            isset(self::URL_NAMES[$lower]) && !$host->isUrlAllowed($value)
+            || isset(Tables::URL_LIST_ATTRIBUTES[$lower]) && !self::urlListAllowed($value, Tables::URL_LIST_ATTRIBUTES[$lower], $host)
+            || $lower === 'style' && self::styleIsDangerous($value)
+        ) {
             return ' ' . $name . '=""';
         }
 
         return ' ' . $name . '="' . RenderHost::escapeAttribute(self::authoredValue($lower, $value)) . '"';
+    }
+
+    /**
+     * C2-H-161: every token of a URL list attribute passes the URL policy, or the whole value is written empty.
+     */
+    private static function urlListAllowed(string $value, bool $commas, RenderHost $host): bool
+    {
+        foreach (preg_split($commas ? '/[\s,]+/' : '/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            if (!$host->isUrlAllowed($token)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
