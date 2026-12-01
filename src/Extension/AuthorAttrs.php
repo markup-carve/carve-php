@@ -73,7 +73,8 @@ final class AuthorAttrs
             $out .= ' id="' . RenderHost::escapeAttribute($attrs->id) . '"';
         }
         if ($attrs->classes !== []) {
-            $out .= ' class="' . RenderHost::escapeAttribute(implode(' ', $attrs->classes)) . '"';
+            // C2-H-012: a repeated class is written once, at its first place.
+            $out .= ' class="' . RenderHost::escapeAttribute(implode(' ', array_unique($attrs->classes, SORT_STRING))) . '"';
         }
         foreach ($attrs->pairs as [$name, $value]) {
             $out .= self::pair($name, $value, $host, $consumed);

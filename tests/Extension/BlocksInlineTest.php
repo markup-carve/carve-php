@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -404,5 +405,30 @@ final class BlocksInlineTest extends TestCase
             '<details title="" lang="en">',
             self::html("{title=\"JavaScript:x\" lang=\"en\"}\n::: details\nx\n:::\n", Details::bundle()),
         );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function repeatedClassProvider(): array
+    {
+        return [
+            'details' => ["{.c1 .c2 .c1}\n::: details \"T\"\nb\n:::\n", '<details class="c1 c2">'],
+            'spoiler block' => ["{.spoiler .x .x}\n::: spoiler\nb\n:::\n", '<details class="spoiler x">'],
+            'spoiler inline' => [":spoiler[a]{.x .spoiler .x}\n", '<span class="spoiler x">'],
+            'wikilink' => [":wiki[P]{.a .wikilink .a}\n", '<a href="p" class="wikilink a"'],
+            'color swatch' => [":color[#f00]{.a .a}\n", '<span class="swatch a">'],
+            'list table' => ["{.a .a}\n::: list-table\n- - a\n  - b\n:::\n", '<table class="a">'],
+        ];
+    }
+
+    /**
+     * C2-H-012: a class that occurs more than once is written once, at its first place.
+     */
+    #[DataProvider('repeatedClassProvider')]
+    public function testRepeatedClassIsWrittenOnce(string $source, string $element): void
+    {
+        $bundle = Bundle::merge(Details::bundle(), Spoiler::bundle(), Wikilinks::bundle(), ColorSwatch::bundle(), ListTable::bundle());
+        $this->assertStringContainsString($element, self::html($source, $bundle));
     }
 }
