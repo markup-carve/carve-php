@@ -55,7 +55,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
     {
         $this->inner->setEnvironment($environment);
         if ($this->recoverIn !== null) {
-            $this->recovery = new LinkRecovery($environment, new AngleContinuation($this->recoverIn));
+            $this->recovery = new LinkRecovery($environment);
         }
     }
 
