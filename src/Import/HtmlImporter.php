@@ -471,24 +471,52 @@ final class HtmlImporter
     }
 
     /**
-     * C2-M-004: fragment parsing ignores a literal body opener, but its unused attributes still draw losses.
+     * C2-M-004: fragment parsing ignores a literal body opener; its `lang` and `dir` still reach the document node and
+     * its other attributes draw losses.
      */
     private static function fragmentWrapperAttributes(string $html, ImportContext $context): void
     {
-        if (HtmlParser::isDocument($html) || preg_match('/^\s*<body\b([^>]*)>/i', $html, $match, PREG_OFFSET_CAPTURE) !== 1) {
+        if (HtmlParser::isDocument($html) || preg_match('/<body[\s>]/i', $html, $match, PREG_OFFSET_CAPTURE) !== 1) {
             return;
         }
+        $values = HtmlParser::bodyAttributes($html) ?? self::bodyOpenerAttributes($html);
         $body = new HtmlNode(HtmlNode::ELEMENT, 'body');
         $body->sourceStart = $match[0][1];
         $body->sourceEnd = $body->sourceStart + strlen($match[0][0]);
         $body->contentStart = $body->sourceEnd;
-        preg_match_all('/([A-Za-z_:][A-Za-z0-9_:.-]*)\s*=\s*(?:"[^"]*"|\x27[^\x27]*\x27|[^\s>]+)/', $match[1][0], $attributes);
-        foreach ($attributes[1] as $name) {
-            $name = strtolower($name);
-            if ($name !== 'lang' && $name !== 'dir') {
+        foreach ($values as $name => $value) {
+            if ($name !== 'lang' && $name !== 'dir' && Attrs::dropped($name, $value) === null) {
                 $context->report($body, 'import-attribute-dropped', 'Attribute ' . $name . ' of body dropped');
             }
         }
+        if (($values['lang'] ?? '') !== '') {
+            $context->rootLang = $values['lang'];
+        }
+        $dir = Attrs::dir($values['dir'] ?? null);
+        if ($dir !== null) {
+            $context->rootDir = $dir;
+        }
+    }
+
+    /**
+     * The attributes of the body openers outside comments and raw text, for the libxml parser, which has no document
+     * body; as in HTML5, a later opener adds only the attributes the earlier ones lack.
+     *
+     * @return array<string, string>
+     */
+    private static function bodyOpenerAttributes(string $html): array
+    {
+        $html = (string)preg_replace('/<!--.*?(?:-->|$)|<(script|style|textarea|title)\b.*?(?:<\/\1\s*>|$)/is', '', $html);
+        preg_match_all('/<body\b([^>]*)>/i', $html, $openers);
+        $values = [];
+        foreach ($openers[1] as $opener) {
+            preg_match_all('/([A-Za-z_:][A-Za-z0-9_:.-]*)\s*=\s*("[^"]*"|\x27[^\x27]*\x27|[^\s>]+)/', $opener, $found, PREG_SET_ORDER);
+            foreach ($found as [, $name, $value]) {
+                $values[strtolower($name)] ??= html_entity_decode(trim($value, '"\''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+
+        return $values;
     }
 
     /**

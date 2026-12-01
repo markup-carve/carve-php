@@ -86,6 +86,26 @@ final class HtmlParser
     }
 
     /**
+     * The attributes of `<body>` when `$html` is parsed as a whole document, in source order; null without
+     * `Dom\HTMLDocument`.
+     *
+     * @return array<string, string>|null
+     */
+    public static function bodyAttributes(string $html): ?array
+    {
+        if (!self::html5()) {
+            return null;
+        }
+        $body = HTMLDocument::createFromString($html, LIBXML_NOERROR)->body;
+        $attributes = [];
+        foreach ($body === null ? [] : $body->attributes as $attribute) {
+            $attributes[$attribute->name] = $attribute->value;
+        }
+
+        return $attributes;
+    }
+
+    /**
      * @param string $html
      * @param bool $legacy Use the libxml parser even where `Dom\HTMLDocument` exists.
      *
