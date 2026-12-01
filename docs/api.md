@@ -142,6 +142,12 @@ Class.
 
 Fields: `string $reason`, `string $pointer`.
 
+### `MarkupCarve\Carve\Json\PatchError`
+
+Class. A patch that cannot be applied: `pointer` points into the patch, or into the tree the patch gave (C2-A-167).
+
+Fields: `string $pointer`, `string $reason`.
+
 ### `MarkupCarve\Carve\Layout\LayoutError`
 
 Class. A source-layout record a reader refuses (C2-L-008, C2-L-058); `pointer` names the field inside the record.
@@ -509,3 +515,13 @@ Class. Provisional. A standalone SVG sanitizer, the port of carve-js `sanitizeSv
 Class. Provisional. Options for `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeSvgOptions`. Every flag defaults to off.
 
 - `static fromArray(array $options): SvgSanitizeOptions`
+
+### `MarkupCarve\Carve\Extension\Name`
+
+Enum. The configuration names of the extensions a host can switch on, as the framework adapters accept them.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+- `static values(): array`
+- `create(array $options = []): array`: Builds the extensions this name stands for.

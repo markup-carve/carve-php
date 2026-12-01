@@ -333,9 +333,9 @@ row of the specification's
 - **Code that 0.1 refused to write** (C2-W-016). A code value `a`, a line feed and `# h` inside a list item was refused
   by the 0.1 writer; `Carve::writeWithDiagnostics()` in 0.2 writes a code run that reads back to the same value.
 - **An empty raw inline node** (C2-W-011, C2-W-134). 0.1 threw `SourceUnspellableException` with `nodeType` and
-  `reason`. In 0.2 `Writer::write($tree)` throws `CarveWriteError` with the message
+  `reason`. In 0.2 `Carve::write($tree)` throws `CarveWriteError` with the message
   `structure-unspellable: Carve source cannot spell a raw_inline node here at /children/0/children/0`, and
-  `Writer::writeWithDiagnostics($tree)` returns the nearest source with a `structure-unspellable` diagnostic. The 0.1
+  `Carve::writeWithDiagnostics($tree)` returns the nearest source with a `structure-unspellable` diagnostic. The 0.1
   exception fields have no direct counterpart.
 
 ### Tree

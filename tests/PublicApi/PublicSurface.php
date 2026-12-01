@@ -36,6 +36,7 @@ final class PublicSurface
         'MarkupCarve\Carve\RenderError' => 'error',
         'MarkupCarve\Carve\Writer\CarveWriteError' => 'error',
         'MarkupCarve\Carve\Json\TreeError' => 'error',
+        'MarkupCarve\Carve\Json\PatchError' => 'error',
         'MarkupCarve\Carve\Layout\LayoutError' => 'error',
         'MarkupCarve\Carve\Import\ImportInputError' => 'error',
         'MarkupCarve\Carve\Import\ImportLimitError' => 'error',
@@ -78,6 +79,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\Navigation' => 'provisional',
         'MarkupCarve\Carve\Extension\SvgSanitizer' => 'provisional',
         'MarkupCarve\Carve\Extension\SvgSanitizeOptions' => 'provisional',
+        'MarkupCarve\Carve\Extension\Name' => 'provisional',
     ];
 
     /**
@@ -164,7 +166,7 @@ final class PublicSurface
                     continue;
                 }
                 $class = new ReflectionClass($name);
-                $kind = $class->isInterface() ? 'interface' : 'class';
+                $kind = $class->isInterface() ? 'interface' : ($class->isEnum() ? 'enum' : 'class');
                 $out .= "\n### `" . $name . "`\n\n" . rtrim(ucfirst($kind) . '. ' . self::summary($class->getDocComment())) . "\n";
                 $methods = self::methods($class);
                 $props = array_filter(
