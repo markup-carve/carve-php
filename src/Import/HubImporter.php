@@ -99,6 +99,10 @@ final class HubImporter
             throw new OptionError('option listTable: HTML only');
         }
         self::requireLibrary($format);
+        // The Djot library breaks lines at LF and CRLF only; a lone CR becomes LF as in 0.1, keeping every offset.
+        if ($format === 'djot' && str_contains($input, "\r")) {
+            $input = (string)preg_replace('/\r(?!\n)/', "\n", $input);
+        }
         $sink = new Sink();
         $fixups = [];
         $assessments = [];
