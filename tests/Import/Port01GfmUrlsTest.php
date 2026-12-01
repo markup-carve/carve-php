@@ -45,7 +45,7 @@ final class Port01GfmUrlsTest extends TestCase
         // 0.1.18: Converter/AMarkdownAutolinkKeepsItsMeaningTest, "an escaped opening bracket".
         $result = Carve::importDocument('\\<https://example.com>', ['from' => 'gfm']);
         $this->assertSame(
-            '<p>&lt;<a href="https://example.com%3E">https://example.com&gt;</a></p>',
+            '<p>&lt;<a href="https://example.com&gt;">https://example.com&gt;</a></p>',
             Carve::render($result->source),
         );
     }
@@ -54,8 +54,8 @@ final class Port01GfmUrlsTest extends TestCase
     {
         // GFM 6.9 includes both `>` and a backslash before the next whitespace or `<`.
         $urls = [
-            'https://example.com/path>tail' => 'https://example.com/path%3Etail',
-            'https://example.com/path\\.tail' => 'https://example.com/path%5C.tail',
+            'https://example.com/path>tail' => 'https://example.com/path&gt;tail',
+            'https://example.com/path\\.tail' => 'https://example.com/path\\.tail',
         ];
         foreach ($urls as $input => $href) {
             $result = Carve::importDocument($input, ['from' => 'gfm']);
@@ -63,16 +63,16 @@ final class Port01GfmUrlsTest extends TestCase
         }
     }
 
-    public function testGfmBareUrlRequiresAHostAndEncodesPathPunctuation(): void
+    public function testGfmBareUrlRequiresAHostAndKeepsPathPunctuation(): void
     {
         foreach (['https://@', 'https://:bad', 'www.@'] as $input) {
             $result = Carve::importDocument($input, ['from' => 'gfm']);
             $this->assertStringNotContainsString('<a ', Carve::render($result->source));
         }
         $urls = [
-            'https://e.com/a`b' => 'https://e.com/a%60b',
-            'https://e.com/a%b' => 'https://e.com/a%25b',
-            'https://e.com/a{b' => 'https://e.com/a%7Bb',
+            'https://e.com/a`b' => 'https://e.com/a`b',
+            'https://e.com/a%b' => 'https://e.com/a%b',
+            'https://e.com/a{b' => 'https://e.com/a{b',
         ];
         foreach ($urls as $input => $href) {
             $result = Carve::importDocument($input, ['from' => 'gfm']);

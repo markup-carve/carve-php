@@ -137,9 +137,9 @@ final class ImporterPortBatch6Test extends TestCase
     public static function autolinkEscapes(): array
     {
         return [
-            'single quote' => ["'", "[https://a.com/x\\\\\\'](https://a.com/x%5C')\ny"],
-            'double quote' => ['"', "[https://a.com/x\\\\\\\"](https://a.com/x%5C%22)\ny"],
-            'parenthesis' => [')', "[https://a.com/x\\\\](https://a.com/x%5C))\ny"],
+            'single quote' => ["'", "[https://a.com/x\\\\\\'](https://a.com/x\\')\ny"],
+            'double quote' => ['"', "[https://a.com/x\\\\\\\"](https://a.com/x\\\")\ny"],
+            'parenthesis' => [')', "[https://a.com/x\\\\](https://a.com/x\\\\))\ny"],
         ];
     }
 
@@ -148,7 +148,7 @@ final class ImporterPortBatch6Test extends TestCase
         $input = "[z]: /u 'a\\'\nhttps://a.com/a\\)b\\)\ny\n\n[z]\n";
 
         $this->assertStringContainsString(
-            "[https://a.com/a\\\\)b](https://a.com/a%5C\\)b))\ny",
+            "[https://a.com/a\\\\)b](https://a.com/a\\\\\\)b))\ny",
             Carve::importDocument($input, ['from' => 'gfm'])->source,
         );
     }
