@@ -39,6 +39,7 @@ final class Markdown
     private const BLOCK_METHODS = [
         'heading' => 'heading',
         'paragraph' => 'blockParagraph',
+        'leaf_extension' => 'leafExtension',
         'code_block' => 'blockCodeBlock',
         'block_quote' => 'blockBlockQuote',
         'list' => 'blockList',
@@ -2197,6 +2198,16 @@ final class Markdown
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
 
         return $this->captioned($node, self::paragraphText($this->inlines($node->children ?? [])) . "\n\n", $caption, "\n");
+    }
+
+    /**
+     * C2-A-222: a leaf extension with no handler is its label, as an inline extension is its content.
+     */
+    private function leafExtension(Node $node): string
+    {
+        $text = self::paragraphText($this->inlines($node->children ?? []));
+
+        return $text === '' ? '' : $text . "\n\n";
     }
 
     private function blockCodeBlock(Node $node): string

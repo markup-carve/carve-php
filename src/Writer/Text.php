@@ -1764,11 +1764,15 @@ final class Text
     {
         // A caption keeps its pair escapes in a traced write too: its group is written alone and kept where it reads back.
         if ($c->inRuby || $c->writerState?->repairTrace !== null && self::$captionTexts === null) {
-            return self::escape($value, $c, $next);
+            $c->pairEscapes = $c->labelEscapes;
+            $out = self::escape($value, $c, $next);
+            $c->pairEscapes = [];
+
+            return $out;
         }
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.
         $start = strpbrk($value, '_~=*') === false ? null : clone $c;
-        $forced = $c->runPairEscapes[$c->textPath] ?? [];
+        $forced = ($c->runPairEscapes[$c->textPath] ?? []) + $c->labelEscapes;
         $c->pairEscapes = $forced;
         $out = self::escape($value, $c, $next);
         $c->pairEscapes = [];
@@ -1794,7 +1798,7 @@ final class Text
             $c->writerState = $start->writerState;
         }
         if (self::$recorded !== null) {
-            $pairs = array_intersect_key(self::$recorded[$c->textPath] ?? [], $forced);
+            $pairs = array_intersect_key(self::$recorded[$c->textPath] ?? [], array_diff_key($forced, $c->labelEscapes));
             if ($pairs === []) {
                 unset(self::$recordedPairs[$c->textPath]);
             } else {
@@ -4234,6 +4238,10 @@ final class Text
             return $lead;
         }
 
+        // C2-B-238: a tail spells other nodes approximately, so a leaf extension shape is left to the written line.
+        if ($tail !== null && str_starts_with($line, '::') && LineShapes::leafExtension($line, 0, strlen($line)) !== null) {
+            return -1;
+        }
         $mark = self::lineMark($line, $eol, $c);
         if ($mark >= 0 && $mark < strlen($line) - 1) {
             $c->behindMarker = self::nestedOpeners($line, $mark, $c);

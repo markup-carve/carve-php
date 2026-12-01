@@ -2531,15 +2531,24 @@ final class Inline
         $this->textPrefix = strlen($prefix);
         $this->textValue = $value;
 
+        $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
-            $c->pairEscapes = $this->w->planEscapes[$c->textPath] ?? [];
+            $c->pairEscapes = ($this->w->planEscapes[$c->textPath] ?? []) + $label;
             $written = Text::escape($value, $c, $next);
             $c->pairEscapes = [];
-
-            return $prefix . $written;
+        } else {
+            $c->labelEscapes = $label;
+            try {
+                $written = Text::escapePairs($value, $c, $next);
+            } finally {
+                $c->labelEscapes = [];
+            }
+        }
+        if ($this->w->labelProbe !== null) {
+            $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
 
-        return $prefix . Text::escapePairs($value, $c, $next);
+        return $prefix . $written;
     }
 
     private function textPrefixAfter(string &$value, Context $c, mixed $before): string

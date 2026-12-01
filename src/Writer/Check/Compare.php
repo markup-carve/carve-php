@@ -134,6 +134,7 @@ final class Compare
         'link' => true,
         'inline_footnote' => true,
         'inline_extension' => true,
+        'leaf_extension' => true,
         'small_caps' => true,
     ];
 

@@ -30,6 +30,7 @@ final class Text
         'section' => 'blockSection',
         'heading' => 'blockHeading',
         'paragraph' => 'blockParagraph',
+        'leaf_extension' => 'leafExtension',
         'code_block' => 'blockCodeBlock',
         'block_quote' => 'blockBlockQuote',
         'list' => 'list',
@@ -567,6 +568,11 @@ final class Text
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
 
         return $this->captioned($this->inlines($node->children ?? []) . "\n\n", $caption);
+    }
+
+    private function leafExtension(Node $node): string
+    {
+        return ($node->children ?? []) === [] ? '' : $this->inlines($node->children ?? []) . "\n\n";
     }
 
     private function blockCodeBlock(Node $node): string

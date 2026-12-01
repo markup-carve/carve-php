@@ -18,7 +18,7 @@ final class ExtensionDefinition
      * @param string $name
      * @param string $version
      * @param array<string> $slots The slot names in declaration order.
-     * @param array{form: string, name: string}|null $matcher `form` is `div`, `fence` or `inline`.
+     * @param array{form: string, name: string}|null $matcher `form` is `div`, `fence`, `inline` or `leaf`.
      * @param array{name: string, slot: string}|null $parent
      * @param (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null $transform
      * @param (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null $renderer

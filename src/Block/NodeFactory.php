@@ -191,6 +191,12 @@ final class NodeFactory
                 $node->f['mode'] = 'block';
 
                 return $node;
+            case Frame::LEAF_EXTENSION:
+                $node = Node::at('leaf_extension', $f->start, $f->end);
+                $node->f['name'] = $f->value;
+                $node->lines = $f->spans;
+
+                return $node;
             case Frame::COMMENT_LINE:
                 $node = Node::at('comment', $f->start, $f->end);
                 $node->f['form'] = 'line';

@@ -27,6 +27,20 @@ final class State
     public array $planEscapes = [];
 
     /**
+     * C2-B-238: the label brackets of leaf extensions that take a backslash, by text path.
+     *
+     * @var array<string, array<int, true>>
+     */
+    public array $labelEscapes = [];
+
+    /**
+     * While a leaf extension label is probed: the offsets each text node was written with a backslash at, by text path.
+     *
+     * @var array<string, array<int, true>>|null
+     */
+    public ?array $labelProbe = null;
+
+    /**
      * @var array<string, string>
      */
     public array $planParts = [];
@@ -485,6 +499,25 @@ final class State
                 $this->lose($owner[1], $owner[2], 'value');
             }
         }
+    }
+
+    /**
+     * @return array{0: int, 1: array<string, true>}
+     */
+    public function markLosses(): array
+    {
+        return [count($this->losses), $this->lost];
+    }
+
+    /**
+     * Takes back every loss reported after `$mark`.
+     *
+     * @param array{0: int, 1: array<string, true>} $mark
+     */
+    public function rollBackLosses(array $mark): void
+    {
+        array_splice($this->losses, $mark[0]);
+        $this->lost = $mark[1];
     }
 
     public function lostAt(string $path): bool

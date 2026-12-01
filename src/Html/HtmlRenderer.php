@@ -55,6 +55,7 @@ final class HtmlRenderer
         'include' => 'includeBlock',
         'section' => 'sectionBlock',
         'block_extension' => 'blockExtension',
+        'leaf_extension' => 'leafExtension',
     ];
 
     /**
@@ -870,6 +871,22 @@ final class HtmlRenderer
         $html = $this->paragraph($node, $depth, false);
 
         return $this->state->longDescriptions ? $this->withLongDescriptions($html, $node, $depth) : $html;
+    }
+
+    /**
+     * C2-H-218: a leaf extension no handler claimed is a div of its name around its label.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param int $depth
+     *
+     * @return string
+     */
+    private function leafExtension(Node $node, int $depth): string
+    {
+        $name = PlainText::str($node->f['name'] ?? '');
+
+        return self::pad($depth) . '<div' . $this->attrs($node, ['ext-' . $name]) . '>'
+            . $this->inline->leaf($node->children ?? [], $depth + 1) . '</div>';
     }
 
     /**

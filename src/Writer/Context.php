@@ -356,6 +356,13 @@ final class Context
     public array $runPairEscapes = [];
 
     /**
+     * C2-B-238: the offsets of the text being written that take a backslash so a leaf extension label closes where it ends.
+     *
+     * @var array<int, bool>
+     */
+    public array $labelEscapes = [];
+
+    /**
      * C2-W-146: each text node and soft break of the content as written, in order, for the pair test of a run.
      *
      * @var array<\MarkupCarve\Carve\Writer\RunEntry>

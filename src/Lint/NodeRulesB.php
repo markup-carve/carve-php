@@ -32,6 +32,7 @@ final class NodeRulesB
         'cell_paragraph' => true,
         'line' => true,
         'citation_definition' => true,
+        'leaf_extension' => true,
     ];
 
     /**
