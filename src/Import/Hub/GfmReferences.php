@@ -61,7 +61,12 @@ final class GfmReferences
 
     private string $source;
 
-    public function __construct(private Sink $sink, string $source)
+    /**
+     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     * @param string $source
+     * @param bool $gfm False reads CommonMark, whose `[^x]:` definition would read back as a Carve note (carve#7258).
+     */
+    public function __construct(private Sink $sink, string $source, private bool $gfm = true)
     {
         $this->normalizer = new TextNormalizer();
         // One line ending, so the scan's lines are the parser's.
@@ -87,7 +92,7 @@ final class GfmReferences
         $policy = Options::from([]);
         foreach ($this->references as $reference) {
             $definition = $this->definition($reference);
-            if ($definition === null) {
+            if ($definition === null || (!$this->gfm && str_starts_with($definition['key'], '^'))) {
                 continue;
             }
             // A denied destination is no link; its reference is read as its content.
@@ -121,7 +126,7 @@ final class GfmReferences
      * Nested dialect content shares the document's definitions, but has no definition lines of its own. Preserve the
      * reference carriers in that content without replacing the outer document's definition list.
      */
-    public static function markNested(DocumentParsedEvent $event): void
+    public static function markNested(DocumentParsedEvent $event, bool $gfm = true): void
     {
         $policy = Options::from([]);
         foreach ($event->getDocument()->iterator() as $node) {
@@ -133,6 +138,9 @@ final class GfmReferences
                 continue;
             }
             $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
+            if (!$gfm && str_starts_with($key, '^')) {
+                continue;
+            }
             $form = $node->data->get(self::FORM, 'full');
             $node->data->set('attributes/data-carve-ref', $key);
             if ($form === 'collapsed' || $form === 'shortcut') {

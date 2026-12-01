@@ -264,6 +264,8 @@ final class HubImporter
         if ($format === 'gfm') {
             $children = GfmReferences::restore(self::noteLabels($children, $sink->noteLabels), $sink);
             $children = HeadingFragmentFixup::apply($children, $fixups);
+        } elseif ($format === 'markdown') {
+            $children = GfmReferences::restore($children, $sink);
         }
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds);

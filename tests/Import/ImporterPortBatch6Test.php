@@ -171,7 +171,11 @@ final class ImporterPortBatch6Test extends TestCase
     {
         $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ['from' => 'gfm'])->source);
         $this->assertSame("```\nx 'a\\'\nb'\n```\n", Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ['from' => 'gfm'])->source);
-        $this->assertSame("[foo](/u \"a\\\\\")\n", Carve::importDocument("[foo]: /u 'a\\\\'\n\n[foo]\n", ['from' => 'markdown'])->source);
+        // carve#7258: the shortcut reference and its definition keep their CommonMark form.
+        $this->assertSame(
+            "[foo]\n\n[foo]: /u \"a\\\\\"\n",
+            Carve::importDocument("[foo]: /u 'a\\\\'\n\n[foo]\n", ['from' => 'markdown'])->source,
+        );
     }
 
     /**
