@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\DefinitionDescription;
+use Djot\Node\Block\DefinitionList;
+use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
@@ -374,7 +377,7 @@ final class DjotBlockParser extends BlockParser
             $end++;
         }
         if (!$changed) {
-            return parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap);
+            return $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
         }
         $view = [];
         $map = [];
@@ -393,9 +396,46 @@ final class DjotBlockParser extends BlockParser
                 $origin[] = $at;
             }
         }
-        $consumed = parent::tryParseDjotDefinitionList($parent, $view, 0, $map);
+        $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $consumed === null ? null : $origin[$consumed - 1] + 1 - $start;
+    }
+
+    /**
+     * Each Djot `:` marker starts its own item; the library groups consecutive terms over one description. Give every
+     * term that another term follows an empty description of its own.
+     */
+    private function oneTermPerItem(Node $parent, ?int $consumed): ?int
+    {
+        if ($consumed === null) {
+            return null;
+        }
+        $children = $parent->getChildren();
+        $list = $children[array_key_last($children)] ?? null;
+        if (!$list instanceof DefinitionList) {
+            return $consumed;
+        }
+        $items = $list->getChildren();
+        $split = [];
+        foreach ($items as $index => $item) {
+            $split[] = $item;
+            if ($item instanceof DefinitionTerm && ($items[$index + 1] ?? null) instanceof DefinitionTerm) {
+                $description = new DefinitionDescription();
+                $line = $item->getAttribute('data-source-line');
+                if ($line !== null) {
+                    $description->setAttribute('data-source-line', $line);
+                }
+                $split[] = $description;
+            }
+        }
+        if (count($split) !== count($items)) {
+            $list->removeChildren(array_values($items));
+            foreach ($split as $item) {
+                $list->appendChild($item);
+            }
+        }
+
+        return $consumed;
     }
 
     /**
