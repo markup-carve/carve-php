@@ -2466,8 +2466,9 @@ final class Markdown
     {
         $cells = [];
         foreach ($row->children ?? [] as $cell) {
-            if (($cell->f['colspan'] ?? 1) > 1 || ($cell->f['rowspan'] ?? 1) > 1) {
-                $this->x->loss($cell, 'table-span-flattened', 'Flattened a spanned table cell while rendering markdown');
+            $source = isset($cell->f['span']) ? ListTableMarkdown::spanSource($cell) : null;
+            if ($source !== null || ($cell->f['colspan'] ?? 1) > 1 || ($cell->f['rowspan'] ?? 1) > 1) {
+                $this->x->loss($source ?? $cell, 'table-span-flattened', 'Flattened a spanned table cell while rendering markdown');
             }
             if (!$isHeader && ($cell->f['header'] ?? false) === true) {
                 $this->x->loss($cell, 'table-header-cell-demoted', 'Wrote a header cell as an ordinary cell in Markdown');
@@ -2553,14 +2554,14 @@ final class Markdown
                     continue;
                 }
                 $isHeader = self::isHeaderRow($row);
+                if ($isHeader && ($header !== null || $rows !== [])) {
+                    $this->x->loss($row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
+                }
                 $cells = $this->tableCells($row, $isHeader);
                 if ($isHeader && $header === null && $rows === []) {
                     $header = $cells;
 
                     continue;
-                }
-                if ($isHeader) {
-                    $this->x->loss($row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
                 }
                 $rows[] = $cells;
             }

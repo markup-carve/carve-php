@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Export;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use WeakMap;
 
 /**
  * A recognized list-table extension as the table node the Markdown writer already handles (carve#2392, ported from
@@ -33,6 +34,16 @@ final class ListTableMarkdown
      * @var array<string, true>
      */
     private const FLAT_CONTAINERS = ['block_quote' => true, 'div' => true, 'section' => true];
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Node>|null
+     */
+    private static ?WeakMap $spanSources = null;
+
+    public static function spanSource(Node $cell): ?Node
+    {
+        return self::$spanSources !== null ? (self::$spanSources[$cell] ?? null) : null;
+    }
 
     public static function asTable(Node $node): ?Node
     {
@@ -187,6 +198,8 @@ final class ListTableMarkdown
             $cell = new Node('table_cell', []);
             $cell->f['header'] = false;
             $cell->f['span'] = $mark;
+            self::$spanSources ??= new WeakMap();
+            self::$spanSources[$cell] = $item;
 
             return $cell;
         }
