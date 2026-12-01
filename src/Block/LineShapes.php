@@ -301,7 +301,8 @@ final class LineShapes
      */
     public static function isBlockImage(string $s, int $j, int $le): bool
     {
-        return ImageLine::isImageOnly($s, $j, $le);
+        // Checked here so a document that cannot need the class does not compile it.
+        return $j + 1 < $le && $s[$j] === '!' && ImageLine::isImageOnly($s, $j, $le);
     }
 
     /**

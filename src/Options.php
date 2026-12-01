@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Closure;
-use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
@@ -90,7 +89,7 @@ final class Options
     private const RENDERER_OPTIONS = [
         'carve.tabs' => ['mode', ['css', 'aria']],
         'carve.codeGroup' => ['mode', ['css', 'aria']],
-        Citations::CITE => ['mode', Citations::MODES],
+        'carve.cite' => ['mode', ['numbered', 'author-date']],
         'carve.smartQuotes' => [
             'locale', [
                 'en', 'de', 'de-CH', 'fr', 'pl', 'ru', 'ja', 'zh', 'sv', 'da',

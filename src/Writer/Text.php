@@ -17,8 +17,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Lint\DataModel;
-use MarkupCarve\Carve\Lint\NodeRulesA;
+use MarkupCarve\Carve\Lint\PairRanges;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -2002,7 +2001,7 @@ final class Text
             }
             foreach (self::PAIR_RULES as [$mark, $id]) {
                 $size = strlen($mark);
-                foreach (NodeRulesA::pairRanges($source, $mark, $id) as [$from]) {
+                foreach (PairRanges::find($source, $mark, $id) as [$from]) {
                     for ($k = 0; $k < $size; $k++) {
                         self::askRun($run, $owners, $from + $k, $asked);
                     }
@@ -2073,7 +2072,7 @@ final class Text
         }
         foreach (self::PAIR_RULES as [$mark, $id]) {
             $size = strlen($mark);
-            foreach (NodeRulesA::pairRanges($out, $mark, $id) as [$from]) {
+            foreach (PairRanges::find($out, $mark, $id) as [$from]) {
                 for ($k = 0; $k < $size; $k++) {
                     $i = $place[$from + $k] ?? null;
                     if ($i !== null && !($escaped[$i] ?? false)) {
@@ -4368,7 +4367,7 @@ final class Text
             if ($child->type !== 'paragraph') {
                 $starts[$child->start] = true;
             }
-            if (!isset(DataModel::INLINE_PARENTS[$child->type])) {
+            if (!isset(Node::INLINE_PARENTS[$child->type])) {
                 self::blockStarts($child, $length, $starts);
             }
         }

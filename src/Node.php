@@ -12,6 +12,34 @@ namespace MarkupCarve\Carve;
 final class Node
 {
     /**
+     * The types whose children are inlines (carve-js `isInlineParent`).
+     *
+     * @var array<string, true>
+     */
+    public const INLINE_PARENTS = [
+        'paragraph' => true,
+        'heading' => true,
+        'definition_term' => true,
+        'cell_paragraph' => true,
+        'line' => true,
+        'citation_definition' => true,
+        'emphasis' => true,
+        'strong' => true,
+        'underline' => true,
+        'strike' => true,
+        'highlight' => true,
+        'superscript' => true,
+        'subscript' => true,
+        'insert' => true,
+        'delete' => true,
+        'span' => true,
+        'link' => true,
+        'inline_footnote' => true,
+        'inline_extension' => true,
+        'small_caps' => true,
+    ];
+
+    /**
      * @var array<\MarkupCarve\Carve\Node>|null
      */
     public ?array $children = null;

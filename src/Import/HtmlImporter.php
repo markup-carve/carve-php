@@ -183,7 +183,7 @@ final class HtmlImporter
         $diagnostics = array_merge(
             $diagnostics,
             $written->diagnostics,
-            AbbreviationLosses::find($document, $context->abbreviations),
+            self::abbreviationLosses($document, $context->abbreviations),
         );
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
@@ -511,6 +511,18 @@ final class HtmlImporter
         foreach ($node->children as $child) {
             self::audit($child, $context);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     * @param array<string, array<string, mixed>> $abbreviations
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private static function abbreviationLosses(array $document, array $abbreviations): array
+    {
+        // Checked here so a document that cannot need the class does not compile it.
+        return $abbreviations === [] ? [] : AbbreviationLosses::find($document, $abbreviations);
     }
 
     /**
