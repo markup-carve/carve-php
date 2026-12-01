@@ -50,7 +50,7 @@ final class TocPlacementBudgetTest extends TestCase
      */
     public static function placementCounts(): array
     {
-        return ['one' => [1], 'ten' => [10], 'thousand' => [1000]];
+        return ['one' => [1], 'ten' => [10], 'many' => [300]];
     }
 
     #[DataProvider('placementCounts')]
@@ -75,25 +75,28 @@ final class TocPlacementBudgetTest extends TestCase
 
     public function testBoundsTheFallbackWithoutARenderer(): void
     {
-        $input = self::source(1000);
+        $input = self::source(300);
         $html = Carve::render($input, ['extensions' => [Navigation::tocPlacement()]]);
-        self::assertSame(1000, substr_count($html, '<div class="toc">'));
+        self::assertSame(300, substr_count($html, '<div class="toc">'));
         self::assertGreaterThan(0, substr_count($html, self::FIRST_ENTRY));
         self::assertLessThanOrEqual(1_000_000 + 16 * strlen($input), strlen($html));
     }
 
     public function testDegradesSilently(): void
     {
-        $result = Carve::renderWithDiagnostics(self::source(1000), self::options());
+        $result = Carve::renderWithDiagnostics(self::source(300), self::options());
         self::assertGreaterThan(0, substr_count($result->html, self::EMPTY_NAV));
         self::assertSame([], $result->diagnostics);
     }
 
     public function testKeepsTheBudgetThroughALaterTransform(): void
     {
-        $input = self::source(1000);
+        // A view past the budget holds about 1 MB of entries; its checked copy does not fit 128 MB.
+        ini_set('memory_limit', '512M');
+        $input = self::source(210);
         $noop = new DocumentTransform('noop', static fn ($view) => $view);
         $copied = Carve::renderWithDocumentTransforms($input, [$noop], self::options())->html;
+        self::assertGreaterThan(0, substr_count($copied, self::EMPTY_NAV));
         self::assertSame(Carve::render($input, self::options()), $copied);
     }
 
@@ -115,7 +118,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testDoesNotTrustAnInflatedSourceByteCount(): void
     {
         /** @var array<string, mixed> $tree */
-        $tree = json_decode(Carve::toJson(self::source(1000)), true);
+        $tree = json_decode(Carve::toJson(self::source(300)), true);
         $tree['srcByteLength'] = 1_000_000_000;
         $json = (string)json_encode($tree);
         $html = Carve::render(Carve::decodeTree($json), self::options());

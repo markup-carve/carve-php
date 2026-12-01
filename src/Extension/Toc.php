@@ -129,7 +129,8 @@ final class Toc
             }
             NavTree::declare($view, self::PLACEMENT, ['title', 'body', 'list']);
             $source = $view->layout['transformSource'] ?? null;
-            $rewrite = self::placementRewrite($entries, $directives, self::budget($view, $directives), $source);
+            $source = is_string($source) ? $source : null;
+            $rewrite = self::placementRewrite($entries, $directives, self::budget($view, $directives, $source), $source);
             NavTree::rewrite($view, $rewrite, false, [], false);
 
             return $view;
@@ -149,11 +150,12 @@ final class Toc
      * The entry bytes all placements of `$view` may write. One placement cannot amplify its headings across the
      * document; repeated ones need an independent upper bound because a supplied tree may claim any srcByteLength.
      */
-    private static function budget(Node $view, int $directives): int
+    private static function budget(Node $view, int $directives, ?string $source): int
     {
         $srcBytes = is_int($view->f['srcByteLength'] ?? null) ? $view->f['srcByteLength'] : 0;
+        // carve-js caps by the JSON of its view, which holds the positions of a parsed source.
         $sourceBytes = $directives === 1 || $srcBytes * self::BUDGET_FACTOR <= self::BUDGET_BYTES
-            ? $srcBytes : min($srcBytes, strlen(TreeEncoder::json($view, null)));
+            ? $srcBytes : min($srcBytes, strlen(TreeEncoder::json($view, $source)));
 
         return max(self::BUDGET_BYTES, self::BUDGET_FACTOR * $sourceBytes);
     }
@@ -162,13 +164,13 @@ final class Toc
      * @param array<array{level: int, id: string, text: array<\MarkupCarve\Carve\Node>}> $entries
      * @param int $directives
      * @param int $budget
-     * @param mixed $source
+     * @param string|null $source
      *
      * @return \Closure(\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Node>): (array<\MarkupCarve\Carve\Node>|null)
      */
-    private static function placementRewrite(array $entries, int $directives, int $budget, mixed $source): Closure
+    private static function placementRewrite(array $entries, int $directives, int $budget, ?string $source): Closure
     {
-        $positions = is_string($source) ? TreeEncoder::positions($source) : null;
+        $positions = $source === null ? null : TreeEncoder::positions($source);
         $plans = [];
         $openLevels = [];
         $rewrite = static function (
