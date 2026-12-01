@@ -1420,8 +1420,11 @@ final class Markdown
     private static function linkTitle(Exporter $x, Node $node): ?string
     {
         $attrs = $node->f['attrs'] ?? null;
+        $definitionAttrs = $x->linkDefinition($node)?->f['attrs'] ?? null;
 
-        return $x->tooltip($node) ?? ($attrs instanceof Attrs ? $attrs->exact('title') : null);
+        return $x->tooltip($node)
+            ?? ($attrs instanceof Attrs ? $attrs->exact('title') : null)
+            ?? ($definitionAttrs instanceof Attrs ? $definitionAttrs->exact('title') : null);
     }
 
     private function link(Node $node): string
@@ -1464,6 +1467,10 @@ final class Markdown
             return self::escapeText($label);
         }
         $allowed = $this->x->allowedDestination(Exporter::stripBidi(self::clean($href)), $node);
+        $title = Exporter::attrValue($node->f['attrs'] ?? null, 'title');
+        if ($title !== null) {
+            return '[' . self::escapeText($label) . '](' . self::destinationText($allowed) . ' "' . self::escapeTitle($title) . '")';
+        }
         if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
             return '<' . $label . '>';
         }
