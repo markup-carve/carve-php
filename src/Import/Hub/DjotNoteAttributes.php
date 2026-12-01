@@ -28,16 +28,27 @@ final class DjotNoteAttributes
     private const COMMENT_BLOCK = '/^\{(?:\s|%[^%]*%)*(?:%[^%}]*)?\}$/u';
 
     /**
-     * One `import-attribute-dropped` entry per attribute block of a footnote definition, at the block's opening line.
+     * An attribute line, blank lines, then a definition: the only shape the detached scan can report (carve-js).
+     *
+     * @var string
+     */
+    private const DETACHED = '/\}[ \t]*(?:\r?\n)(?:[ \t>]*\r?\n)+[ \t>]*\[\^[^\]\r\n]+\]:/u';
+
+    /**
+     * One `import-attribute-dropped` entry per dropped attribute block, at the block's opening line and column.
      *
      * @param string $input The Djot source.
-     * @param array<int> $definitionLines The one-based line of each footnote definition that carried attributes.
+     * @param array<array{starts: array<array{int, int}>|null, line: int}> $definitions Each footnote definition: the
+     *   one-based line and byte column of each attribute block pending for it, or null for none, and its own line.
+     * @param bool $kept Some note kept attributes, which carve-js reads from the Djot tree.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function losses(string $input, array $definitionLines): array
+    public static function losses(string $input, array $definitions, bool $kept): array
     {
-        sort($definitionLines);
+        if (!$kept && preg_match(self::DETACHED, $input) !== 1) {
+            return [];
+        }
         $lines = preg_split('/\r\n|\r|\n/', $input) ?: [];
         $lineStarts = [0];
         preg_match_all('/\r\n|\r|\n/', $input, $breaks, PREG_OFFSET_CAPTURE);
@@ -45,27 +56,99 @@ final class DjotNoteAttributes
             $lineStarts[] = $at + strlen($break);
         }
         $found = [];
-        $floor = 0;
-        foreach ($definitionLines as $definitionLine) {
-            array_push($found, ...self::attributeLines($lines, $definitionLine, $floor));
-            $floor = $definitionLine;
+        foreach ($definitions as $definition) {
+            if ($definition['starts'] !== null) {
+                array_push($found, ...$definition['starts']);
+            } elseif ($definition['line'] > 0) {
+                array_push($found, ...self::detachedStarts($lines, $definition['line']));
+            }
         }
+        usort($found, static fn (array $a, array $b): int => $a <=> $b);
         $out = [];
-        foreach ($found as $sourceLine) {
-            $text = $lines[$sourceLine - 1];
-            $lead = strlen($text) - strlen(ltrim($text, " \t>"));
+        foreach ($found as [$sourceLine, $column]) {
+            $text = $lines[$sourceLine - 1] ?? '';
             $out[] = new Diagnostic(
                 'import-attribute-dropped',
                 'warning',
                 'render-loss',
                 self::MESSAGE,
-                startOffset: $lineStarts[$sourceLine - 1] + $lead,
+                startOffset: $lineStarts[$sourceLine - 1] + min($column, strlen($text)),
                 endOffset: $lineStarts[$sourceLine - 1] + strlen($text),
                 foreignType: 'footnote',
+                sourceLine: $sourceLine,
+                fidelity: 'dropped',
+                confidence: 'exact',
             );
         }
 
         return $out;
+    }
+
+    /**
+     * Whether the `{...}` block holds only comments.
+     */
+    public static function commentOnly(string $block): bool
+    {
+        return preg_match(self::COMMENT_BLOCK, $block) === 1;
+    }
+
+    /**
+     * The line index and byte column of each attribute block in one group of lines, comment-only blocks aside.
+     *
+     * @param array<string> $lines
+     *
+     * @return array<array{int, int}>
+     */
+    public static function groupBlocks(array $lines): array
+    {
+        $text = implode("\n", $lines);
+        $length = strlen($text);
+        $found = [];
+        for ($at = 0; $at < $length;) {
+            if ($text[$at] !== '{') {
+                $at++;
+
+                continue;
+            }
+            $close = self::blockEnd($text, $at);
+            if ($close === null || $close === -1) {
+                $at++;
+
+                continue;
+            }
+            if (preg_match(self::COMMENT_BLOCK, substr($text, $at, $close - $at + 1)) !== 1) {
+                $line = substr_count($text, "\n", 0, $at);
+                $lineStart = $line === 0 ? 0 : (int)strrpos(substr($text, 0, $at), "\n") + 1;
+                $found[] = [$line, $at - $lineStart];
+            }
+            $at = $close + 1;
+        }
+
+        return $found;
+    }
+
+    /**
+     * Attribute lines a blank line detaches from the definition below, still reported by the 0.1 importer.
+     *
+     * @param array<string> $lines
+     * @param int $definitionLine
+     *
+     * @return array<array{int, int}>
+     */
+    private static function detachedStarts(array $lines, int $definitionLine): array
+    {
+        $blank = $definitionLine - 1;
+        while ($blank > 0 && self::content($lines[$blank - 1] ?? '') === '') {
+            $blank--;
+        }
+        if ($blank === $definitionLine - 1) {
+            return [];
+        }
+
+        return array_map(
+            static fn (int $line): array => [$line, (int)strpos($lines[$line - 1], '{')],
+            self::attributeLines($lines, $blank + 1, 0),
+        );
     }
 
     /**

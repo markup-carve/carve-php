@@ -40,12 +40,47 @@ final class DjotBlockParser extends BlockParser
     private WeakMap $ownClasses;
 
     /**
-     * The one-based source line of each footnote definition that carried block attributes, by label; a later
-     * definition of the label replaces an earlier one (carve-js#5833).
+     * Each footnote definition in source order, a replaced one included (carve-js#5833, carve#7238): the one-based
+     * source line and byte column of each attribute block pending for it, or null when no group was, and its own
+     * one-based line.
      *
-     * @var array<string, int>
+     * @var array<array{starts: array<array{int, int}>|null, line: int}>
      */
-    public array $attributedNotes = [];
+    public array $noteDefinitions = [];
+
+    /**
+     * Whether the last definition of some label kept attributes the library hands to it.
+     */
+    public bool $noteAttributesKept = false;
+
+    /**
+     * @var array<string, bool> Per label, whether its last definition had attributes attached.
+     */
+    private array $attachedNotes = [];
+
+    /**
+     * The attribute groups read since the last block opened, blank lines included as in djot.js: their lines as the
+     * body reads them and the source line index of each (carve#7238).
+     *
+     * @var array<array{array<string>, array<int>}>
+     */
+    private array $attributeGroups = [];
+
+    /**
+     * The groups pending when the block at source line `$blockLine` opened.
+     *
+     * @var array<array{array<string>, array<int>}>
+     */
+    private array $blockGroups = [];
+
+    private int $blockLine = -1;
+
+    /**
+     * @var array<array{key: string, before: int, line: int}> The place of each note a nested container defines.
+     */
+    private array $nestedNotes = [];
+
+    private ?Document $document = null;
 
     /**
      * @var array<array{key: string, before: int}> The authored place of each top-level definition among Djot blocks.
@@ -55,7 +90,7 @@ final class DjotBlockParser extends BlockParser
     private ?string $spaceMarker = null;
 
     /**
-     * @var \WeakMap<\Djot\Node\Node, array<array{int, \Djot\Node\Block\Footnote}>> Each note by its container.
+     * @var \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> Each note by its container.
      */
     private WeakMap $notes;
 
@@ -83,16 +118,19 @@ final class DjotBlockParser extends BlockParser
     {
         $this->notes = new WeakMap();
         $this->djotInline->attributeIds = new WeakMap();
+        $this->noteDefinitions = [];
+        $this->attachedNotes = [];
+        $this->attributeGroups = [];
+        $this->blockGroups = [];
+        $this->blockLine = -1;
+        $this->nestedNotes = [];
+        $this->document = null;
         $document = parent::parse($input);
         $this->carried = null;
-        $positions = [];
-        foreach ($this->notes[$document] ?? [] as [$before, $note]) {
-            // A later definition replaces an earlier one in the library; only its final authored place survives.
-            $key = $note->getLabel();
-            unset($positions[$key]);
-            $positions[$key] = ['key' => $key, 'before' => $before];
-        }
-        $this->notePositions = array_values($positions);
+        $this->document = null;
+        $this->notePositions = $this->positions($document);
+        $this->noteAttributesKept = $this->keptAttributes();
+        $this->attachedNotes = [];
         DjotNoteHeadingIds::apply($document, $this->notes, $this->djotInline->attributeIds);
         $this->notes = new WeakMap();
         foreach ($this->ownClasses as $node => $class) {
@@ -105,6 +143,41 @@ final class DjotBlockParser extends BlockParser
         $this->loosenListsAfterClosedDivs($document);
 
         return $document;
+    }
+
+    /**
+     * The place of each note among the top-level blocks. A note a list or quote defines sits after that top-level
+     * block, as carve-js places it by its source offset (carve#7238).
+     *
+     * @return array<array{key: string, before: int}>
+     */
+    private function positions(Document $document): array
+    {
+        $placed = [];
+        foreach ($this->notes[$document] ?? [] as [$before, $note, $line]) {
+            $placed[] = ['key' => $note->getLabel(), 'before' => $before, 'line' => $line];
+        }
+        if ($this->nestedNotes !== []) {
+            array_push($placed, ...$this->nestedNotes);
+            usort($placed, static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
+        }
+        $positions = [];
+        foreach ($placed as $entry) {
+            // A later definition replaces an earlier one in the library; only its final authored place survives.
+            unset($positions[$entry['key']]);
+            $positions[$entry['key']] = ['key' => $entry['key'], 'before' => $entry['before']];
+        }
+        $this->nestedNotes = [];
+
+        return array_values($positions);
+    }
+
+    /**
+     * Whether the last definition of some label had attributes attached.
+     */
+    private function keptAttributes(): bool
+    {
+        return in_array(true, $this->attachedNotes, true);
     }
 
     public function markCommentSpaces(?string $marker): self
@@ -248,6 +321,7 @@ final class DjotBlockParser extends BlockParser
             [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $carried;
         }
         $consumed = $this->readBlockAttributes($lines, $start);
+        $this->trackAttributeGroups($lines, $start, $consumed);
         $continues = $start > 0 && $lines[$start - 1] === '' && $this->sourceIndex($start - 1) < 0
             && $this->continuesParagraph($this->sourceIndex($start));
         if ($consumed !== null && $start + $consumed === count($lines) && !$continues) {
@@ -255,6 +329,38 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * Records the group read at `$start`, or, when a block opens there, hands the pending groups to it.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     */
+    private function trackAttributeGroups(array $lines, int $start, ?int $consumed): void
+    {
+        if ($consumed !== null) {
+            $map = [];
+            for ($k = $start; $k < $start + $consumed; $k++) {
+                $map[] = $this->sourceIndex($k);
+            }
+            $this->attributeGroups[] = [array_slice($lines, $start, $consumed), $map];
+
+            return;
+        }
+        $line = $lines[$start];
+        $text = ltrim($line, ' ');
+        // The library retries an indented attribute line dedented; a comment-only block sets no attribute (0.1).
+        if ($text === '' || IndentationHelper::isBlankLine($line) || ($text[0] === '{' && $text !== $line)) {
+            return;
+        }
+        if (str_starts_with($text, '{%') && DjotNoteAttributes::commentOnly(rtrim($text))) {
+            return;
+        }
+        $this->blockGroups = $this->attributeGroups;
+        $this->blockLine = $this->sourceIndex($start);
+        $this->attributeGroups = [];
     }
 
     /**
@@ -279,6 +385,9 @@ final class DjotBlockParser extends BlockParser
      */
     protected function parseBlocks(Node $parent, array $lines, int $indent, ?array $lineMap = null): void
     {
+        if ($parent instanceof Document) {
+            $this->document = $parent;
+        }
         $this->lineMaps[] = $lineMap;
         try {
             $carried = $parent instanceof ListItem && $lines !== [] ? $this->takeCarried($lines, 0) : null;
@@ -351,14 +460,19 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseFootnoteDefinition(array $lines, int $start, ?Node $parent = null, ?array $lineMap = null): ?int
     {
-        $attributed = $parent !== null && $this->pendingAttributes !== [];
+        $line = $lineMap === null ? $start : ($lineMap[$start] ?? -1);
+        $groups = $parent !== null && $line === $this->blockLine ? $this->blockGroups : [];
+        $attached = $this->pendingAttributes !== [];
         $before = $parent === null ? 0 : count($parent->getChildren());
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
-            $this->placeNote($parent, $before, $lines[$start]);
+            $this->placeNote($parent, $before, $lines[$start], $line);
             $this->pendingAttributes = [];
             $this->pendingAttributeSourceLines = [];
-            $this->recordAttributedNote($lines[$start], $attributed ? ($lineMap[$start] ?? $start) + 1 : null);
+            $this->attributeGroups = [];
+            $this->blockGroups = [];
+            $this->blockLine = -1;
+            $this->recordNote($lines[$start], $groups, $line, $attached);
         }
 
         return $consumed;
@@ -449,28 +563,87 @@ final class DjotBlockParser extends BlockParser
     /**
      * Where the note the line defines sits among the blocks of its container, for its heading ids (carve#7053).
      */
-    private function placeNote(Node $parent, int $before, string $line): void
+    private function placeNote(Node $parent, int $before, string $line, int $sourceLine): void
     {
         preg_match('/^\[\^([^\]]+)\]:/', ltrim($line, " \t"), $matches);
         $note = $this->footnotes[StringUtil::normalizeLabel($matches[1] ?? '')] ?? null;
-        if ($note instanceof Footnote) {
-            $placed = $this->notes[$parent] ?? [];
-            $placed[] = [$before, $note];
-            $this->notes[$parent] = $placed;
+        if (!$note instanceof Footnote) {
+            return;
+        }
+        $placed = $this->notes[$parent] ?? [];
+        $placed[] = [$before, $note, $sourceLine];
+        $this->notes[$parent] = $placed;
+        $top = $this->topBlockIndex($parent);
+        if ($top !== null && $sourceLine >= 0) {
+            $this->nestedNotes[] = ['key' => $note->getLabel(), 'before' => $top + 1, 'line' => $sourceLine];
         }
     }
 
     /**
-     * Records the line of a footnote definition whose block attributes the library drops; null clears the label.
+     * The index among the document's blocks of the top-level block a nested container sits in, or null for the
+     * document itself and for a note body.
      */
-    private function recordAttributedNote(string $line, ?int $sourceLine): void
+    private function topBlockIndex(Node $parent): ?int
+    {
+        $document = $this->document;
+        if ($document === null || $parent === $document) {
+            return null;
+        }
+        $node = $parent;
+        while (($up = $node->getParent()) !== null && $up !== $document) {
+            if ($up instanceof Footnote) {
+                return null;
+            }
+            $node = $up;
+        }
+        if ($node instanceof Footnote) {
+            return null;
+        }
+        if ($up === $document) {
+            foreach (array_values($document->getChildren()) as $index => $child) {
+                if ($child === $node) {
+                    return $index;
+                }
+            }
+
+            return null;
+        }
+
+        // The top-level block is still being built; it is appended after the blocks the document has.
+        return count($document->getChildren());
+    }
+
+    /**
+     * Records the attribute blocks a footnote definition drops, from the groups pending for it.
+     *
+     * @param string $line
+     * @param array<array{array<string>, array<int>}> $groups
+     * @param int $sourceLine The source line index of the definition, or -1.
+     * @param bool $attached The library had attributes pending for it.
+     */
+    private function recordNote(string $line, array $groups, int $sourceLine, bool $attached): void
     {
         preg_match('/^\[\^([^\]]+)\]:/', ltrim($line, " \t"), $matches);
-        $label = StringUtil::normalizeLabel($matches[1] ?? '');
-        unset($this->attributedNotes[$label]);
-        if ($sourceLine !== null) {
-            $this->attributedNotes[$label] = $sourceLine;
+        $this->attachedNotes[StringUtil::normalizeLabel($matches[1] ?? '')] = $attached;
+        if ($groups === []) {
+            $this->noteDefinitions[] = ['starts' => null, 'line' => $sourceLine + 1];
+
+            return;
         }
+        $starts = [];
+        foreach ($groups as [$groupLines, $map]) {
+            foreach (DjotNoteAttributes::groupBlocks($groupLines) as [$index, $column]) {
+                $at = $map[$index] ?? -1;
+                if ($at < 0) {
+                    continue;
+                }
+                $local = $groupLines[$index];
+                $text = $this->sourceLines[$at] ?? '';
+                $shift = str_ends_with($text, $local) ? strlen($text) - strlen($local) : (int)strpos($text, '{') - $column;
+                $starts[] = [$at + 1, $shift + $column];
+            }
+        }
+        $this->noteDefinitions[] = ['starts' => $starts, 'line' => $sourceLine + 1];
     }
 
     /**

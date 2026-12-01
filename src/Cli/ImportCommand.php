@@ -256,7 +256,7 @@ final class ImportCommand
                 continue;
             }
             $data = $entry->toArray();
-            if ($input[0] === 'html' && $entry->startOffset >= 0) {
+            if (self::placed($entry, $input)) {
                 [$data['line'], $data['column']] = Command::location($input[1], $entry->startOffset, $position);
             }
             $entries[] = $data;
@@ -273,6 +273,18 @@ final class ImportCommand
     }
 
     /**
+     * Whether the entry's offset points into the input. The hub's other offsets point into the HTML it built; an entry
+     * it reports at an input line carries that line (carve#7238).
+     *
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
+     * @param array{string, string} $input
+     */
+    private static function placed(Diagnostic $entry, array $input): bool
+    {
+        return $entry->startOffset >= 0 && ($input[0] === 'html' || $entry->sourceLine !== null);
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
      * @param array{string, string} $input
@@ -281,15 +293,13 @@ final class ImportCommand
     private static function writeDiagnostics(ImportResult $result, string $display, array $input, $err): void
     {
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
-        // The hub's offsets point into the HTML it built, not into the input.
-        $html = $input[0] === 'html' ? $input[1] : null;
         foreach ($result->diagnostics as $entry) {
             if ($entry->channel === 'import-assessment') {
                 continue;
             }
             $where = $display;
-            if ($html !== null && $entry->startOffset >= 0) {
-                [$line, $column] = Command::location($html, $entry->startOffset, $position);
+            if (self::placed($entry, $input)) {
+                [$line, $column] = Command::location($input[1], $entry->startOffset, $position);
                 $where .= ':' . $line . ':' . $column;
             }
             fwrite($err, $where . ': ' . $entry->severity . ' ' . $entry->code . ' ' . $entry->message . "\n");
