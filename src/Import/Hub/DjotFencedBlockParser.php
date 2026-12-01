@@ -8,7 +8,8 @@ use Djot\Parser\Block\FencedBlockParser;
 
 /**
  * djot.js opens a code fence only on a single-word info string; the library also accepts the djot-php `lang [Label]`
- * form, which strict Djot reads as a code span.
+ * form, which strict Djot reads as a code span. Likewise a div opener takes only a class word, not the djot-php
+ * attribute block (`:::{.note}` is an attributed span in djot.js).
  */
 final class DjotFencedBlockParser extends FencedBlockParser
 {
@@ -19,6 +20,19 @@ final class DjotFencedBlockParser extends FencedBlockParser
     {
         $opener = parent::parseCodeFenceOpener($line);
         if ($opener !== null && preg_match('/\s/', $opener['info']) === 1) {
+            return null;
+        }
+
+        return $opener;
+    }
+
+    /**
+     * @return array{fence: string, length: int, className: string, attributes: array<string, string>}|null
+     */
+    public function parseDivFenceOpener(string $line): ?array
+    {
+        $opener = parent::parseDivFenceOpener($line);
+        if ($opener !== null && preg_match('/^[ \t]*:{3,}[ \t]*\{/', $line) === 1) {
             return null;
         }
 
