@@ -354,10 +354,15 @@ final class DirectoryImport
     ): void {
         self::checkRawNode($node, $source, $outputs, $ids, $aliases, $links);
         $key = match ($node['type'] ?? null) {
-            'link' => 'href', 'image' => 'src', default => null
+            'link', 'link_reference_definition' => 'href', 'image' => 'src', default => null
         };
         if ($key !== null && isset($node[$key]) && is_string($node[$key])) {
-            $replacement = self::checkDestination($node[$key], $source, $outputs, $ids, $aliases, $links);
+            // A reference use follows its definition's destination, which the definition reports.
+            $unreported = [];
+            $use = $node['type'] !== 'link_reference_definition' && is_string($node['key'] ?? null);
+            $replacement = $use
+                ? self::checkDestination($node[$key], $source, $outputs, $ids, $aliases, $unreported)
+                : self::checkDestination($node[$key], $source, $outputs, $ids, $aliases, $links);
             if ($replacement !== null && $replacement !== $node[$key]) {
                 $node[$key] = $replacement;
                 $changed = true;

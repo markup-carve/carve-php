@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Cli;
 
 use FilesystemIterator;
 use MarkupCarve\Carve\Cli\Command;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -124,6 +125,33 @@ final class DirectoryImportTest extends TestCase
         self::assertSame("[Next](b.crv#Next)\n", file_get_contents($this->root . '/dst/a.crv'));
         $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame([], $report['review']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function referenceRoutes(): array
+    {
+        return ['gfm' => ['gfm']];
+    }
+
+    /**
+     * carve#7258: the reference form stays, so its definition carries the rewritten destination.
+     */
+    #[DataProvider('referenceRoutes')]
+    public function testRewritesAReferenceDefinition(string $from): void
+    {
+        file_put_contents($this->root . '/src/a.md', "[Next][n] [again][n]\n\n[n]: b.md#Next\n");
+        file_put_contents($this->root . '/src/b.md', "# Next\n");
+        [$status, , $err] = self::call([
+            '--from', $from, '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ]);
+        self::assertSame(0, $status, $err);
+        self::assertSame("[Next][n] [again][n]\n\n[n]: b.crv#Next\n", file_get_contents($this->root . '/dst/a.crv'));
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([], $report['review']);
+        self::assertCount(1, $report['files'][0]['links']);
+        self::assertSame('rewritten', $report['files'][0]['links'][0]['status']);
     }
 
     public function testFragmentIdsComeFromHtmlElementsNotComments(): void

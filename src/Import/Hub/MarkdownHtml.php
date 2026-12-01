@@ -177,8 +177,8 @@ final class MarkdownHtml
         if ($authored) {
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
-        if ($gfm && str_contains($input, ']:')) {
-            $gfmReferences = new GfmReferences($sink, $input);
+        if (str_contains($input, ']:')) {
+            $gfmReferences = new GfmReferences($sink, $input, $gfm);
             // Before the footnote numbering, which adds its own references to the map.
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
@@ -195,10 +195,8 @@ final class MarkdownHtml
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
-        if ($gfm) {
-            // Above the library's autolink parser, below the one that decodes references.
-            $environment->addInlineParser(new GfmAutolinkParser(), 51);
-        }
+        // Above the library's autolink parser, below the one that decodes references.
+        $environment->addInlineParser(new GfmAutolinkParser(), 51);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -278,9 +276,11 @@ final class MarkdownHtml
             },
             PHP_INT_MAX,
         );
-        if ($gfm) {
-            $environment->addEventListener(DocumentParsedEvent::class, [GfmReferences::class, 'markNested'], -11);
-        }
+        $environment->addEventListener(
+            DocumentParsedEvent::class,
+            static fn (DocumentParsedEvent $event) => GfmReferences::markNested($event, $gfm),
+            -11,
+        );
     }
 
     private static function addDialect(

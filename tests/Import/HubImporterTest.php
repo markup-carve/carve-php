@@ -48,18 +48,19 @@ final class HubImporterTest extends TestCase
 
     public function testNonOneOrderedMarkerAfterReferenceDefinitionRemainsParagraph(): void
     {
-        $this->assertSame("10\\) y\n", self::source("[a]: /x\n10) y\n", 'markdown'));
-        $this->assertSame("2\\. y\n", self::source("[label]: /destination\n2. y\n", 'markdown'));
-        $this->assertSame("> 12\\) y\n", self::source("> [a]: /x\n> 12) y\n", 'markdown'));
-        $this->assertSame("- 3\\. y\n", self::source("- [a]: /x\n  3. y\n", 'markdown'));
+        // carve#7258: the unused definition keeps its CommonMark form.
+        $this->assertSame("10\\) y\n\n[a]: /x\n", self::source("[a]: /x\n10) y\n", 'markdown'));
+        $this->assertSame("2\\. y\n\n[label]: /destination\n", self::source("[label]: /destination\n2. y\n", 'markdown'));
+        $this->assertSame("> 12\\) y\n\n[a]: /x\n", self::source("> [a]: /x\n> 12) y\n", 'markdown'));
+        $this->assertSame("- 3\\. y\n\n[a]: /x\n", self::source("- [a]: /x\n  3. y\n", 'markdown'));
         $this->assertSame("```\n[a]: /x\n10) y\n```\n", self::source("```\n[a]: /x\n10) y\n```\n", 'markdown'));
         $this->assertSame(
             "```=html\n<div>\n[a]: /x\n10) y\n</div>\n```\n",
             self::source("<div>\n[a]: /x\n10) y\n</div>\n", 'markdown'),
         );
-        $this->assertSame("> ```\n> code\n> ```\n\n2\\. y\n", self::source("> ```\n> code\n[a]: /x\n2. y\n", 'markdown'));
-        $this->assertSame("> ```=html\n> <div>\n> ```\n\n2\\. y\n", self::source("> <div>\n[a]: /x\n2. y\n", 'markdown'));
-        $this->assertSame("- ```\n  code\n  ```\n\n2\\. y\n", self::source("- ```\n  code\n[a]: /x\n2. y\n", 'markdown'));
+        $this->assertSame("> ```\n> code\n> ```\n\n2\\. y\n\n[a]: /x\n", self::source("> ```\n> code\n[a]: /x\n2. y\n", 'markdown'));
+        $this->assertSame("> ```=html\n> <div>\n> ```\n\n2\\. y\n\n[a]: /x\n", self::source("> <div>\n[a]: /x\n2. y\n", 'markdown'));
+        $this->assertSame("- ```\n  code\n  ```\n\n2\\. y\n\n[a]: /x\n", self::source("- ```\n  code\n[a]: /x\n2. y\n", 'markdown'));
     }
 
     public function testEmptyHubDocumentKeepsTheFinalLineEnding(): void
