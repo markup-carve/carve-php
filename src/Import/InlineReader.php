@@ -252,7 +252,7 @@ final class InlineReader
             'img' => $this->carriers->image($node),
             'math' => $this->math($node),
             'ruby' => $this->ruby($node),
-            'code' => [['type' => 'code', 'value' => $node->plain()] + Attrs::of($node)],
+            'code' => [['type' => 'code', 'value' => Elements::codeValue($node, $this->context)] + Attrs::of($node)],
             default => null,
         };
     }

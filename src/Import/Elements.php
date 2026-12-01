@@ -229,6 +229,33 @@ final class Elements
     }
 
     /**
+     * C2-M-030, C2-M-066: code keeps ordinary descendant text, but raw descendants follow normal HTML treatment.
+     */
+    public static function codeValue(HtmlNode $node, ImportContext $context): string
+    {
+        if ($node->isText()) {
+            return $node->name;
+        }
+        if ($node->isComment()) {
+            self::keepsRaw($node, $context);
+
+            return '';
+        }
+        if (!$node->isElement()) {
+            return '';
+        }
+        if ($node->name === 'input' || self::isRawSpan($node) || self::treatment($node) === 'raw') {
+            return self::keepsRaw($node, $context) ? $node->plain() : '';
+        }
+        $value = '';
+        foreach ($node->children as $child) {
+            $value .= self::codeValue($child, $context);
+        }
+
+        return $value;
+    }
+
+    /**
      * C2-M-057: an element of the treatment `drop` is reported unless its row says otherwise.
      */
     public static function drop(HtmlNode $node, ImportContext $context): void
