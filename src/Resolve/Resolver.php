@@ -1098,6 +1098,7 @@ final class Resolver
         // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
         unset($node->f[$field], $node->f['tooltip']);
         $definition = $this->definition($node, $key, 'link');
+        $node->linkDefinition = $definition;
         if ($definition !== null) {
             $node->f[$field] = $definition->f['href'] ?? '';
             if (isset($definition->f['tooltip'])) {

@@ -515,10 +515,26 @@ final class Exporter
         if (is_string($own)) {
             return $own;
         }
-        $key = $node->f['key'] ?? null;
-        $tooltip = is_string($key) ? ($this->state->linkDefs[$key] ?? null)?->f['tooltip'] ?? null : null;
+        $tooltip = $this->linkDefinition($node)?->f['tooltip'] ?? null;
 
         return is_string($tooltip) ? $tooltip : null;
+    }
+
+    /**
+     * The link reference definition a reference link or image resolves to.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return \MarkupCarve\Carve\Node|null
+     */
+    public function linkDefinition(Node $node): ?Node
+    {
+        if ($node->linkDefinition !== null) {
+            return $node->linkDefinition;
+        }
+        $key = $node->f['key'] ?? null;
+
+        return is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
     }
 
     /**
