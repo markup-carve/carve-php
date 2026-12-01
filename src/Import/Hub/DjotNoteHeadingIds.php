@@ -59,7 +59,7 @@ final class DjotNoteHeadingIds
     private int $openSingles = 0;
 
     /**
-     * @param \WeakMap<\Djot\Node\Node, array<array{int, \Djot\Node\Block\Footnote}>> $notes Each note by the container
+     * @param \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> $notes Each note by the container
      *   it is defined in and the number of blocks before it.
      * @param \WeakMap<\Djot\Node\Node, array<string>> $inlineIds
      */
@@ -69,7 +69,7 @@ final class DjotNoteHeadingIds
 
     /**
      * @param \Djot\Node\Document $document
-     * @param \WeakMap<\Djot\Node\Node, array<array{int, \Djot\Node\Block\Footnote}>> $notes
+     * @param \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> $notes
      * @param \WeakMap<\Djot\Node\Node, array<string>> $inlineIds The ids of the inline attribute sets read in each container.
      */
     public static function apply(Document $document, WeakMap $notes, WeakMap $inlineIds): void
@@ -109,7 +109,7 @@ final class DjotNoteHeadingIds
     }
 
     /**
-     * @param array<array{int, \Djot\Node\Block\Footnote}> $placed
+     * @param array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}> $placed
      * @param int $at The first note not visited yet.
      * @param int $before Visits the notes defined before this many blocks.
      */

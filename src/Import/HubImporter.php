@@ -132,15 +132,7 @@ final class HubImporter
             $html,
             $options,
             prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
-                $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input);
-                self::markTightLists($root);
-                if ($fencedDivs || $attributes) {
-                    MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
-                }
-                if ($format === 'gfm') {
-                    self::looseTaskBoxes($root);
-                    self::githubAlerts($root);
-                }
+                $carrierState = self::prepareRoot($root, $format, $fencedDivs, $attributes, $sink, $input);
             },
             finish: static function (array $children) use (
                 $sink,
@@ -192,6 +184,40 @@ final class HubImporter
                 );
             },
         );
+    }
+
+    /**
+     * The hub's own steps on the parsed HTML, before the HTML importer reads it.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $root
+     * @param string $format
+     * @param bool $fencedDivs
+     * @param bool $attributes
+     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
+     * @param string $input
+     *
+     * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool}
+     */
+    private static function prepareRoot(
+        HtmlNode $root,
+        string $format,
+        bool $fencedDivs,
+        bool $attributes,
+        Sink $sink,
+        string $input,
+    ): array {
+        $sink->djotNestedLinks?->restore($root);
+        $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input);
+        self::markTightLists($root);
+        if ($fencedDivs || $attributes) {
+            MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
+        }
+        if ($format === 'gfm') {
+            self::looseTaskBoxes($root);
+            self::githubAlerts($root);
+        }
+
+        return $carrierState;
     }
 
     /**
