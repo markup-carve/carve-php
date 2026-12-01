@@ -86,6 +86,8 @@ final class ImportContext
      */
     public bool $commentEmptyTerms = false;
 
+    public ?string $djotImageAlt = null;
+
     /**
      * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
      */

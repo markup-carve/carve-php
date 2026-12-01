@@ -115,6 +115,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderImage(Image $node): string
     {
+        $this->carryAuthoredAlt($node);
         if ($this->parser?->hasUndefinedReference($node) !== true) {
             $node->setSource(self::encodeDestination($node->getSource()));
 
@@ -132,6 +133,23 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
         return '<img alt="' . $this->escapeAttribute($node->getAlt()) . '"' . $this->renderAttributesExcluding($node, ['alt'])
             . ($this->xhtml ? ' />' : '>');
+    }
+
+    private function carryAuthoredAlt(Image $node): void
+    {
+        $attributes = $node->getAttributes();
+        if (!array_key_exists('alt', $attributes) || $this->sink?->djotAltCarrier === null) {
+            return;
+        }
+        foreach (array_keys($attributes) as $key) {
+            $node->removeAttribute($key);
+        }
+        $carrier = $this->sink->djotAltCarrier;
+        $mapped = [];
+        foreach ($attributes as $key => $value) {
+            $mapped[$key === 'alt' ? $carrier : $key] = $value;
+        }
+        $node->setAttributes($mapped);
     }
 
     protected function sanitizeUrlBaseline(string $url): string

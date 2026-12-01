@@ -13,6 +13,7 @@ final class DjotHtml
 {
     public static function html(string $input, Sink $sink): string
     {
+        $sink->djotAltCarrier = self::imageAltCarrier($input);
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
         $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
         $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
@@ -25,5 +26,21 @@ final class DjotHtml
         }
 
         return $html;
+    }
+
+    private static function imageAltCarrier(string $input): string
+    {
+        $base = 'data-carve-djot-alt';
+        if (!str_contains(strtolower($input), $base)) {
+            return $base;
+        }
+        preg_match_all('/data-carve-djot-alt(?:-[0-9]+)?/iu', $input, $matches);
+        $used = array_fill_keys(array_map('strtolower', $matches[0]), true);
+        for ($index = 0;; $index++) {
+            $candidate = $base . '-' . $index;
+            if (!isset($used[$candidate])) {
+                return $candidate;
+            }
+        }
     }
 }
