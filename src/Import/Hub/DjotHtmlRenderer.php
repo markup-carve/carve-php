@@ -28,9 +28,18 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     private ?Sink $sink = null;
 
+    private ?DjotNestedLinks $nestedLinks = null;
+
     public function readReferencesOf(DjotBlockParser $parser): self
     {
         $this->parser = $parser;
+
+        return $this;
+    }
+
+    public function nestLinksWith(DjotNestedLinks $nestedLinks): self
+    {
+        $this->nestedLinks = $nestedLinks;
 
         return $this;
     }
@@ -85,6 +94,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
     }
 
     protected function renderLink(Link $node): string
+    {
+        return $this->nestedLinks === null
+            ? $this->renderOwnLink($node)
+            : $this->nestedLinks->render($node, fn (): string => $this->renderOwnLink($node));
+    }
+
+    private function renderOwnLink(Link $node): string
     {
         $reference = $this->parser?->unresolvedReference($node);
         if ($reference !== null) {

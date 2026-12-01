@@ -172,6 +172,14 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * The reference key of a reference link, or null for an inline link.
+     */
+    public function referenceKey(Link $node): ?string
+    {
+        return $this->labels[$node] ?? null;
+    }
+
+    /**
      * The key and form of a reference the Djot library leaves without a destination. Its HTML needs the Carve
      * reference carrier, or the HTML importer sees only the link's text.
      *

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\DjotConverter;
+use Djot\Node\Inline\Link;
 
 /**
  * Djot to HTML with `php-collective/djot`; raw content of every format is carried as in Markdown.
@@ -16,7 +17,13 @@ final class DjotHtml
         $sink->djotAltCarrier = self::imageAltCarrier($input);
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
         $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
-        $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)->setSections(false);
+        $sink->djotNestedLinks = new DjotNestedLinks(
+            $input,
+            static fn (Link $node): bool => $parser->unresolvedReference($node) !== null,
+            $parser->referenceKey(...),
+        );
+        $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)
+            ->nestLinksWith($sink->djotNestedLinks)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
         // Checked here so a document that cannot need the class does not compile it.
