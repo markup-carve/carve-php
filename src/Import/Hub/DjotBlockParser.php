@@ -386,15 +386,23 @@ final class DjotBlockParser extends BlockParser
     protected function tryParseBlockAttributes(array $lines, int $start): ?int
     {
         $carried = $this->takeCarried($lines, $start);
-        if ($carried !== null) {
+        $passed = $carried !== null && $carried[2] && DjotNoteAttributes::commentOnly(trim($lines[$start]));
+        if ($carried !== null && !$passed) {
             [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $carried;
         }
         $consumed = $this->readBlockAttributes($lines, $start);
         $this->trackAttributeGroups($lines, $start, $consumed);
+        // A released group passes a comment-only group to the block after it (carve-js#6045).
+        if ($passed) {
+            $this->carried = [$carried[0], $carried[1], $this->sourceIndex($start + ($consumed ?? 1) - 1), true];
+
+            return $consumed;
+        }
         $continues = $start > 0 && $lines[$start - 1] === '' && $this->sourceIndex($start - 1) < 0
             && $this->continuesParagraph($this->sourceIndex($start));
         if ($consumed !== null && $start + $consumed === count($lines) && !$continues) {
-            $this->carried = [$this->pendingAttributes, $this->pendingAttributeSourceLines, $this->sourceIndex($start + $consumed - 1)];
+            $end = $this->sourceIndex($start + $consumed - 1);
+            $this->carried = [$this->pendingAttributes, $this->pendingAttributeSourceLines, $end, false];
         }
 
         return $consumed;
@@ -437,7 +445,8 @@ final class DjotBlockParser extends BlockParser
      * unless a blank line comes first (0.1, carve#7127); the library drops them at the end of the body. The next block
      * is the next item when the list goes on.
      *
-     * @var array{array<string, string>, array<string>, int}|null The attributes, their source lines and the source line they end on.
+     * @var array{array<string, string>, array<string>, int, bool}|null The attributes, their source lines, the source line they
+     *   end on, and whether a div closer released them.
      */
     private ?array $carried = null;
 
@@ -475,7 +484,8 @@ final class DjotBlockParser extends BlockParser
      * @param array<string> $lines
      * @param int $start
      *
-     * @return array{array<string, string>, array<string>}|null
+     * @return array{array<string, string>, array<string>, bool}|null The attributes, their source lines and whether a div
+     *   closer released them.
      */
     private function takeCarried(array $lines, int $start): ?array
     {
@@ -485,16 +495,26 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
         $at = $this->sourceIndex($start);
-        if ($at < 0 || $carried[2] < 0) {
+        $released = $carried[3];
+        if ($released) {
+            $blank = false;
+        } elseif ($at < 0 || $carried[2] < 0) {
             $blank = $start > 0 && IndentationHelper::isBlankLine($lines[$start - 1]);
         } else {
             $blank = false;
             for ($i = $carried[2] + 1; $i < $at && !$blank; $i++) {
-                $blank = trim($this->sourceLines[$i] ?? '', " \t>") === '';
+                $line = trim($this->sourceLines[$i] ?? '', " \t>");
+                // A div fence closer releases the group to the next block, past blank lines (carve-js#6045).
+                if (strlen($line) >= 3 && strspn($line, ':') === strlen($line)) {
+                    $released = true;
+
+                    break;
+                }
+                $blank = $line === '';
             }
         }
 
-        return $blank ? null : [$carried[0], $carried[1]];
+        return $blank ? null : [$carried[0], $carried[1], $released];
     }
 
     /**
