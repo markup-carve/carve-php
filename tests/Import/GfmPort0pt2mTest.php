@@ -169,8 +169,6 @@ final class GfmPort0pt2mTest extends TestCase
             ['[a](/x\\ )', '<p><a href="/x\\">a</a></p>'],
             ['[a](<\\>>)', '<p><a href="&gt;">a</a></p>'],
             ['[a](/x()', '<p>[a](/x()</p>'],
-            ["[a](<a\\\nb>)", '<p><a href="a%5C%0Ab">a</a></p>'],
-            ["> [a](<a\\\n   b>)", '<blockquote><p><a href="a%5C%0A%20%20%20b">a</a></p></blockquote>'],
         ];
     }
 
@@ -178,6 +176,24 @@ final class GfmPort0pt2mTest extends TestCase
     public function testAnUnmatchedDestinationOpenerIsRecovered(string $input, string $expected): void
     {
         $this->assertSame($expected, preg_replace('/>\s+</', '><', self::html($input)));
+    }
+
+    public function testALineBreakInsideAnAngleDestinationStaysText(): void
+    {
+        // Ruling A of carve#7194 replaces the two 0.1 angle rows in recoveredDestinations.
+        $rows = [
+            ["[a](<a\\\nb>)", "[a](<a\\\nb>)\n", "<p>[a](&lt;a<br>\nb&gt;)</p>"],
+            ["> [a](<a\\\n   b>)", "> [a](<a\\\n> b>)\n", "<blockquote><p>[a](&lt;a<br>\nb&gt;)</p></blockquote>"],
+        ];
+        foreach ($rows as [$input, $source, $html]) {
+            $imported = Carve::importDocument($input, ['from' => 'gfm']);
+            $this->assertSame($source, $imported->source);
+            $this->assertSame($html, Carve::render($source, ['sections' => false]));
+            $this->assertSame([], array_values(array_filter(
+                $imported->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'markdown-link',
+            )));
+        }
     }
 
     /**
