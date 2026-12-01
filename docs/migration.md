@@ -30,7 +30,7 @@ converter.
 | `$converter->setSafeMode(...)`, `SafeMode` | option `profile` plus `urlPolicy`; strict style filtering is `stripAuthoredStyle => true`; raw HTML is off unless `rawHtml` |
 | `$converter->setRenderMode($mode)`, `getRenderMode()` | option `mode`: `interactive` or `static` |
 | `SmartTypographyMode` | option `smartTypography` (on by default); locale quotes through `Extension\SmartQuotes` |
-| `$converter->getWarnings()`, `hasWarnings()`, `clearWarnings()` | `parseWithDiagnostics()->diagnostics`, `renderWithDiagnostics()->diagnostics` |
+| `$converter->getWarnings()`, `hasWarnings()`, `clearWarnings()` | `parseWithDiagnostics()->diagnostics`, `renderWithDiagnostics()->diagnostics`; reference findings such as an undefined `[text][missing]` come only from `Carve::lint()` (`unresolved-reference-link`, C2-W-107, C2-W-113, C2-T-025) |
 | `getProfileViolations()`, `hasProfileViolations()` | `renderWithDiagnostics()`, the entries of channel `render-loss` |
 | `$converter->setRenderers([...])` | gone: a renderer belongs to its `ExtensionDefinition`; option `renderers` is reserved |
 | `$converter->on($event, $listener)`, `RenderEvent` | gone: no render events; use an extension renderer or walk the tree |
@@ -185,9 +185,10 @@ The 0.2 extension host is provisional (see the [guide](README.md#extensions-prov
 
 | 0.1 | 0.2 |
 |---|---|
-| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `OptionError` |
+| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `OptionError`. `Diagnostic::toArray()` has `code`, `severity`, `channel`, `message` and an optional byte range and path; the 0.1 `category`, `suggestion`, line and column have no counterpart (C2-A-173, C2-A-174) |
 | `RenderLossException` | `RenderError` under `strictLosses` |
 | `ProfileViolationException`, `ProfileViolation` | `render-loss` diagnostics, or `InputError` for a source over the profile limit |
+| `Profile::minimal()->setMaxLength($n)` and its `LengthException` | gone: `max_length` is fixed in the profile data (C2-H-163), so check the length in the host before calling |
 | catching every engine error | `catch (\MarkupCarve\Carve\CarveException $e)` |
 
 ## Command line
@@ -235,3 +236,254 @@ New in 0.2: the commands `ast`, `diagnostics`, `fix`, `flatten`, `migrate-ast` a
 `--heading-ids`, `--heading-shift`, `--soft-break`, `--sections`, `--source-lines`, `--labels`, `--social` and
 `--symbols`; `render`, `ast`, `lint` and `fmt` take `--extensions` and `--extension-options`. The
 [README](../README.md#command-line) describes them.
+
+## Same input, different result
+
+The tables above map calls. The entries below are cases where the same source, HTML or tree gives a different result
+in 0.2, found while porting the 0.1.18 test suite. Each names the clause that decides it. A `U-` number points to the
+row of the specification's
+[upgrade map](https://github.com/markup-carve/carve/blob/main/spec/0.2/UPGRADING.md), which also says whether the
+`upgrade` tool rewrites the source.
+
+### Reading source
+
+- **A lone CR is not a line ending** (C2-B-010). For the bytes `{.a}` CR `word` CR,
+  `createEditorSession($input)->snapshot()` had an attribute token at bytes `[0, 4)` in 0.1 and has none in 0.2. LF
+  and CRLF still give the token.
+- **A tab after a list or description marker is padding.** `-`, a space, a tab and `x` rendered `<li>	x</li>` in 0.1
+  and renders `<li>x</li>` in 0.2; ordered items behave the same (U-153, C2-B-027, C2-B-033). A description term
+  `<dt>	x</dt>` becomes `<dt>x</dt>`, and a description body `<p>	x</p>` becomes `<p>x</p>` (U-193, C2-B-067,
+  C2-B-069).
+- **A malformed region marker is a comment line** (C2-B-137, C2-B-053). This source rendered two lists in 0.1 and
+  renders one list in 0.2:
+
+  ```
+  - a
+  %% #region 9
+  - b
+  ```
+
+- **The table head wins over the footer** (C2-B-187). On a one-row TSV table with
+  `{table header-rows=1 footer-rows=1}`, the row was a body cell in 0.1 and is a head cell in 0.2.
+- **A braced comment inside image alt text** (C2-I-074). `![a{% ] %}b](/u)` was a literal `!` and a link in 0.1, and
+  is an image with alt `a{% ] %}b` in 0.2.
+- **An indented reference definition is text** (C2-B-081). Outside a container, a definition starts at column 0. With
+  two spaces before `[a]: https://e.com/@mark`, 0.1 read a definition; 0.2 reads text, and
+  `lint(['platforms' => ['github']])` reports `platform-mention-token` at 1:22.
+- **A definition-shaped lazy line below an item column stays item text** (C2-B-024). After `- - a`, a footnote, link or
+  abbreviation definition indented by one space was registered in 0.1; in 0.2 it continues the open paragraph, and a
+  later reference to it stays unresolved.
+- **A definition-shaped line ends a line-block stanza** (C2-B-024, U-130). In 0.1 `: d` stayed in the stanza; in 0.2
+  the line block holds only `v`, and `: d` is not in the rendered HTML:
+
+  ```
+  - b
+    ::: |
+      v
+      %%%
+  : d
+  ```
+
+- **A table row indented past a description mark belongs to the description** (C2-B-078). In 0.1 this table followed
+  the description list inside the quote; in 0.2 it is inside the description body:
+
+  ```
+  > :: t
+  > : para
+  >  | a |
+  ```
+
+### Rendering
+
+- **Heading ids inside footnotes follow footnote number order** (C2-H-025). With notes defined `b` then `a` and
+  referenced `a` then `b`, 0.1 gave the first rendered note heading `H-2` and the second `H`; 0.2 gives `H`, then
+  `H-2`, after the body headings.
+- **An unresolved reference under a profile** (C2-H-086, C2-H-177). Under `profile: comment`, `</#missing>` rendered
+  `<p>missing</p>` in 0.1 and renders `<p>&lt;/#missing&gt;</p>` in 0.2.
+- **A caption is filtered like its figure** (C2-H-163). 0.1 exempted a caption from custom profile allow lists. In 0.2 a
+  captioned quote is a `figure`; under `profile: comment` it is degraded and reported as `profile-construct-degraded`.
+- **Attribute values are HTML-escaped, not percent-encoded** (C2-H-003). For the Djot link
+  `[x](https://example.org/a->b)`, 0.1 wrote the `>` in `href` as `%3E` and 0.2 writes `&gt;`. Both point to the same
+  URL after HTML parsing.
+- **Static diagrams use the plain code block** (C2-X-061). With the Mermaid extension in static mode, 0.1 rendered
+  `<pre class="mermaid"><code class="language-mermaid">` and 0.2 renders `<pre><code class="language-mermaid">`. The
+  final line break of the payload stays.
+- **The table of contents lists only document-level headings** (C2-X-077). With `carve.toc` and `carve.tabs` enabled, a
+  heading inside a tab had a TOC link in 0.1. In 0.2 the panel keeps `<h3 id="Heading-Inside-Tab">`, but the TOC has
+  no link to it. The `upgrade` tool moves the tab's `label` attribute to its quoted title (U-413).
+- **Mentions** (C2-H-100, C2-H-126, C2-H-159, C2-H-160). The URL templates stay; the classes are fixed as `mention` and
+  `tag`, so the 0.1 `mentionClass` and `tagClass` overrides are gone. A denied social URL renders an anchor with
+  `href=""` where 0.1 rendered an inert span. The resolver request still has `kind`, `name` and `context` but no longer
+  the mention's attributes; the rendered mention keeps its authored attributes.
+
+### Formatting and writing
+
+- **Padding after a hard break at the end of a cell** (C2-W-062). `Carve::format()` adds one space after the terminal
+  backslash: `| a\ | b |` becomes `| a\  | b |`. The same applies to `| a\ | b\ |`, `|= head\ | data |` and
+  `| a\|b\ | c\|d |`. The HTML is unchanged.
+- **Padding after a braced comment opener** (C2-W-059). 0.1 kept the input below as written; 0.2 writes a space after
+  `{%` at the end of the first line. A one-line comment is unchanged, and a missing space before `%}` is still added.
+
+  ```
+  a {%
+  A b
+   %} c
+  ```
+
+- **Code that 0.1 refused to write** (C2-W-016). A code value `a`, a line feed and `# h` inside a list item was refused
+  by the 0.1 writer; `Carve::writeWithDiagnostics()` in 0.2 writes a code run that reads back to the same value.
+- **An empty raw inline node** (C2-W-011, C2-W-134). 0.1 threw `SourceUnspellableException` with `nodeType` and
+  `reason`. In 0.2 `Writer::write($tree)` throws `CarveWriteError` with the message
+  `structure-unspellable: Carve source cannot spell a raw_inline node here at /children/0/children/0`, and
+  `Writer::writeWithDiagnostics($tree)` returns the nearest source with a `structure-unspellable` diagnostic. The 0.1
+  exception fields have no direct counterpart.
+
+### Tree
+
+- **A line-block stanza holds `line` nodes** (C2-A-069). For `::: |`, `![a](i.png)`, `:::`, the 0.1 stanza was a
+  `Paragraph`; in 0.2 it is a `line` node with an `image` child. The HTML is the same.
+- **Abbreviation order is child order** (C2-A-080). `Document::hasAbbreviationsBeforeBody()` is gone. Document order
+  decides definition precedence, so read the order of `abbreviation_def` among the document's children.
+- **The AST envelope vocabulary is an object** (C2-A-012). 0.1 refused a foreign vocabulary string unless the caller
+  allowed it. `Carve::decodeTree()` accepts a vocabulary object with a foreign entry without an allow list, so it no
+  longer works as a gate.
+- **Positions in included files are UTF-8 byte offsets** (C2-A-141). For an included file that starts with a BOM, 0.1
+  gave `startOffset=1`. 0.2 gives `start=3`, `end=3` for a BOM-only file and `start=3`, `end=4` for a BOM followed by
+  `a`.
+
+### Includes
+
+- **An invalid line range does not call the resolver** (C2-N-025, C2-N-062). For `@lines:0-2`, `2-1` and `01-2`, 0.1
+  left the directive literal but still called the resolver and recorded `data.txt` as resolved. 0.2 leaves it literal,
+  reports `include-option-invalid`, does not call the resolver, and `Carve::includeDependencies($tree)` lists
+  `data.txt` with `read=false`.
+- **No resolver means a diagnostic and a dependency** (C2-N-003, C2-N-014, C2-N-083). `FileResolver::forRoot()` throws
+  `OptionError: option includes: root must be absolute` for a blank, whitespace-only, `.` or relative root. Without a
+  resolver, 0.1 returned no warnings and no dependencies for `{{ child.crv }}`; 0.2 reports `include-no-resolver`, and
+  the dependency list holds `child.crv` with `read=false`.
+- **The byte budget** (C2-N-065, C2-N-062). Under a four-byte budget, 0.1 read a five-byte target, charged five bytes
+  and called no resolver for later directives. 0.2 calls the resolver, reports `include-budget`, and does not charge
+  the rejected text, so the next directive calls the resolver too. Includes are block-only in 0.2 (C2-N-002): with
+  each directive on its own line, a nine-byte cap admits two four-byte targets, reads the third, and reports
+  `include-budget` for it.
+- **An authored id beats a generated heading id** (C2-H-024, C2-N-027). `{{ r.crv #Hello }}` into a file with
+  `# Hello` and a later paragraph `{#Hello}` selected the heading section in 0.1. 0.2 reserves authored ids first, so
+  the heading id takes a suffix and the include renders `<p id="Hello">para</p>`.
+- **Table includes** (C2-N-045, C2-B-181, C2-N-046, C2-N-039, C2-N-074).
+  - `{table}` above `{{ m.csv @code:csv @lines:2-2 }}`, for a file with `h`, `b` and an unmatched quote on a later
+    line: 0.1 rendered a code block with `b`; 0.2 renders a table with header `h` and cell `b`, and reports
+    `delimited-table-malformed`. A quote inside the first field is literal and gives the same table without the
+    diagnostic.
+  - A CSV record on lines 2 and 3 selected with `@lines:3-3` gave a code fallback in 0.1; 0.2 renders the table with
+    only its header, because a record is selected only when its first line is in the range.
+  - `#region r` inside a quoted CSV field was a region marker in 0.1. In 0.2 it is field data, so there is no region
+    `r`: the include stays literal and reports `include-region-invalid`.
+  - A refused `{table}` code include with `@rows:9-10` followed by `^ Plans` rendered the caret literally in 0.1. 0.2
+    reports `include-rows-out-of-range` and renders `<p>Plans</p>` (U-360).
+- **`carve flatten` refuses what would render differently** (C2-T-048). A parent and two included files that each
+  define `[^note]` and `{#intro}` flattened with renamed labels in 0.1. 0.2 exits `1`, writes no source, and reports
+  `carve[flatten-changed]: FILE: flattened source renders differently`. `flatten` on standard input with no root
+  exits `1` with `carve[include-unresolved]`, where 0.1 exited `2` with an `--include-root` hint.
+- **An unusable include root** (C2-T-040). The exit status stays `2`; the message changed from
+  `Include root does not exist` to `carve[usage]: include root is unavailable`.
+
+### HTML import
+
+- **Footnote sections** (C2-M-061, C2-M-110). Every item with an `id` in the first ordered list of a `doc-endnotes` or
+  `footnotes` section becomes a footnote, even one nothing references. 0.1 kept unreferenced notes visible (as an
+  `<hr>` and `<ol>`, or as text under the `word` adapter); 0.2 writes `[^2]: Nothing points here.`, which renders
+  nothing, and reports no diagnostic. An item without an `id` is dropped with `import-structure-repaired`.
+  `<section data-footnotes>` alone is no longer a note section: it needs `role="doc-endnotes"` or class `footnotes`.
+- **Line feeds in text are soft breaks** (C2-M-015). LibreOffice HTML that wraps `The` and `first note body.` across a
+  source line imported as `The first note body.` in 0.1. 0.2 keeps the break in the source and the HTML.
+- **Edge spaces stay inside inline elements** (C2-M-021). `<a href="/x"> x</a>` imported as ` [x](/x)` in 0.1 and as
+  `[ x](/x)` in 0.2. Links, spans and emphasis behave the same.
+- **Semantic spans** (C2-M-056, C2-M-057, C2-I-043). `<p><samp>out</samp></p>` imported as `[out]{samp}` in 0.1 and
+  imports as `[out]{}` with `import-element-mapped` in 0.2; `var`, `cite` and `dfn` behave the same. `<small>`,
+  `<bdi>` and `<output>` import as empty attribute spans instead of plain text. `<mark>` imports as `{=m=}`, not
+  `=m=`. `<p><q cite="c">a<br>b</q></p>` imported with curly quotes around the text; 0.2 writes the span without them
+  and reports `import-element-mapped`.
+- **Containers and ids** (C2-M-056, C2-M-025, C2-M-091, C2-M-035, C2-W-039). `<div class=""><p>a</p></div>` imported
+  as `a` in 0.1 and imports as a `:::` div holding `a` in 0.2. A heading with `id="Methods"` and no roundtrip marker
+  imports with an authored `{#Methods}`. The HTML of a `::: note` admonition imports as the shorthand `::: note`.
+- **Container labels are literal** (C2-A-187, C2-W-117). 0.1 folded whitespace in a `<p class="div-label">` into
+  spaces. In 0.2 a tab stays in `groupLabel`, and a label with a line feed is left out of the source and reported as
+  `field-unspellable`. For `<div><p class="div-label">a  b` LF `c</p><p>body</p></div>`, 0.1 wrote the first block
+  and 0.2 writes the second:
+
+  ```
+  ::: [a b c]
+  body
+  :::
+  ```
+
+  ```
+  :::
+  body
+  :::
+  ```
+
+- **Task items** (C2-M-032). `<li data-task-state="x"><input type="checkbox">open` imported as
+  `-{data-task-state=x} [ ] open` in 0.1 and imports as `- [x] open` in 0.2. An unrecognized state attribute is
+  dropped with `import-attribute-dropped`.
+- **Image size in `style`** (C2-M-055, C2-M-080). 0.1 read pixel values from `style` into `width` and `height`. 0.2
+  keeps the style as an attribute: `<img src="x" alt="x" style="width:20px;height:30px">` imports as
+  `![x](x){style=width:20px;height:30px}`.
+- **Empty inline code is dropped** (C2-M-069). 0.1 wrote an empty code span at the end of a block and reported
+  `structure-unspellable` for many others. 0.2 drops every empty inline `<code>`, with no loss when it has no
+  attributes and `import-structure-repaired` when an attribute is lost. An empty `<pre><code>` still imports
+  (C2-M-030).
+- **MathML** (C2-M-049, C2-M-050). Presentation MathML imports all its text: `<mfrac><mn>1</mn><mn>2</mn></mfrac>`
+  imports as `12` with `import-element-mapped`, where 0.1 dropped it. A MathML node next to an image imports both;
+  0.1 treated the image as the formula's fallback and kept one. Preprocess the HTML to keep the 0.1 behavior.
+- **A caret in a table cell is escaped** (C2-B-172, C2-B-174). An attributed caret cell imported as `|{#x} ^ |` in 0.1
+  and imports as `|{#x} \^ |` in 0.2, because an unescaped caret joins cells even after an attribute prefix. The cell
+  renders the same.
+- **Fewer, merged loss rows** (C2-M-066, C2-M-032). `<p><input type="checkbox"></p>` gave separate `element-dropped` and
+  `attribute-dropped` rows in 0.1 and one `import-element-dropped` row in 0.2. A task checkbox with `onclick`, `name`
+  and `value` gave three attribute rows and now gives one `import-attribute-dropped` row.
+
+### Markdown, GFM and Djot import
+
+- **No per-node fidelity rows** (C2-M-080). 0.1 returned a fidelity record for each imported node, including preserved
+  paragraphs. 0.2 `ImportResult` diagnostics list losses only.
+- **Canonical source spelling.** The importer writes what `Carve::format()` writes, so several spellings changed while
+  the HTML stayed the same (C2-B-024, C2-B-053, C2-W-024, C2-W-028, C2-W-044): a table after text in a list item, a
+  bullet change in a quote, an ordered list's start and content column, a lazy heading-shaped line, lazy
+  definition-shaped lines, the markers of a loose list, and an item followed by a separate code block.
+- **An empty quoted list item** (C2-B-145) gets a comment marker where 0.1 wrote an `{empty}` sentinel.
+- **GFM `~~` is a deletion** (C2-H-073). The first block imported as the second in 0.1 (`<s>`) and as the third in 0.2
+  (`<del>`):
+
+  ```
+  a ~~b
+    c~~
+  ```
+
+  ```
+  a ~b
+  c~
+  ```
+
+  ```
+  a {-b
+  c-}
+  ```
+
+- **No escape on a lazy line** (C2-B-012, C2-B-015). For `a`, U+0002, `b`, a line break and `    - c`, 0.1 wrote
+  `\- c` on the second line; 0.2 writes `- c`, which is a lazy line of the same paragraph.
+- **Escapes that keep GFM text** (C2-I-096). `[a </#x\]> b](u)` imported as `[a </#x]> b](u)` in 0.1, which reads an
+  `xref` in Carve, and imports as `[a \</\#x\]> b](u)` in 0.2. The link renders the same.
+- **Trailing spaces and blank lines** (C2-I-002). GFM `hello ` and `hello` followed by two line feeds both import as
+  `hello` and one line feed. The HTML is unchanged.
+- **A line break inside `<...>` ends the link** (GFM spec, ruling on markup-carve/carve#7059). The GFM link destination
+  rule forbids a line break even inside angle brackets. 0.1 imported this as a link to `a\%0Ab`; 0.2 leaves it as text
+  and renders `<p>[a](&lt;a<br>` followed by `b&gt;)</p>`:
+
+  ```
+  [a](<a\
+  b>)
+  ```
+
+- **Djot continuation lines start at the content column** (C2-W-024). Djot `x`, a line break and `  a. y` imported with
+  the indent in 0.1 and as `x` and `a. y` on two lines in 0.2. Both render one paragraph with the literal `a. y`.
