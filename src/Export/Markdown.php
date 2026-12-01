@@ -282,6 +282,11 @@ final class Markdown
      */
     private bool $verse = false;
 
+    /**
+     * A block quote keeps its authored empty lines after raw HTML, as the 0.1 exporter did.
+     */
+    private int $quoteDepth = 0;
+
     private ?Profile $profile;
 
     /**
@@ -1991,7 +1996,14 @@ final class Markdown
     {
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
 
-        return $this->captioned($node, self::quote($this->blocks($node->children ?? [])), $caption, "\n\n");
+        $this->quoteDepth++;
+        try {
+            $quoted = self::quote($this->blocks($node->children ?? []));
+        } finally {
+            $this->quoteDepth--;
+        }
+
+        return $this->captioned($node, $quoted, $caption, "\n\n");
     }
 
     private function blockList(Node $node): string
@@ -2126,7 +2138,14 @@ final class Markdown
         }
         $this->x->loss($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        return self::escapeHtml(Exporter::str($node->f['value'] ?? '')) . "\n\n";
+        $text = self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+        if ($this->quoteDepth > 0) {
+            $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
+        } else {
+            $text = rtrim($text, " \t\n");
+        }
+
+        return $text . "\n\n";
     }
 
     private function linkDefinition(Node $node): string
