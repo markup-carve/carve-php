@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
+use MarkupCarve\Carve\Resolve\Walk;
 
 final class ReferenceHrefLosses
 {
@@ -366,52 +367,95 @@ final class ReferenceHrefLosses
      * @param string $source
      * @param \MarkupCarve\Carve\Node|null $parsed
      *
-     * @return array<string, string>
+     * @return array<string, string|null>
      */
     private static function sourceHeadings(string $source, ?Node &$parsed): array
     {
         $parsed ??= Carve::parse($source);
         $headings = [];
-        self::collectHeadings($parsed, $headings);
+        $definitions = [];
+        foreach ($parsed->children ?? [] as $child) {
+            if ($child->type === 'footnote' && is_string($child->f['key'] ?? null)) {
+                $definitions[Chars::fold($child->f['key'])] ??= $child;
+            }
+        }
+        $notes = [];
+        $seen = [];
+        self::scanHeadingTargets($parsed, $definitions, $headings, $notes, $seen);
+        for ($at = 0; isset($notes[$at]); $at++) {
+            foreach ($notes[$at]->children ?? [] as $child) {
+                self::scanHeadingTargets($child, $definitions, $headings, $notes, $seen);
+            }
+        }
 
         return $headings;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<string, string> $headings
+     * @param \MarkupCarve\Carve\Node $root
+     * @param array<string, \MarkupCarve\Carve\Node> $definitions
+     * @param array<string, string|null> $headings
+     * @param list<\MarkupCarve\Carve\Node> $notes
+     * @param array<int, true> $seen
      */
-    private static function collectHeadings(Node $node, array &$headings): void
-    {
-        if ($node->type === 'heading') {
-            $attrs = $node->f['attrs'] ?? null;
-            $id = $attrs instanceof Attrs ? $attrs->id : null;
-            $id ??= $node->f['generatedId'] ?? null;
-            $key = Resolver::nfc(Chars::fold(PlainText::of($node->children ?? [])));
-            if ($key !== '' && is_string($id)) {
-                $headings[$key] ??= '#' . $id;
+    private static function scanHeadingTargets(
+        Node $root,
+        array $definitions,
+        array &$headings,
+        array &$notes,
+        array &$seen,
+    ): void {
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if ($node->type === 'footnote' || $node->type === 'snippet_definition') {
+                continue;
             }
-        }
-        foreach ($node->children ?? [] as $child) {
-            self::collectHeadings($child, $headings);
-        }
-        foreach ($node->f as $value) {
-            self::headingsInValue($value, $headings);
+            if ($node->type === 'footnote_ref' || $node->type === 'inline_footnote') {
+                $key = $node->f['key'] ?? null;
+                $note = $node->type === 'footnote_ref' && is_string($key)
+                    ? $definitions[Chars::fold($key)] ?? null : $node;
+                self::queueHeadingNote($note, $notes, $seen);
+
+                continue;
+            }
+            if ($node->type === 'heading') {
+                self::recordHeadingTarget($node, $headings);
+            }
+            $children = Walk::kids($node);
+            for ($at = count($children) - 1; $at >= 0; $at--) {
+                $pending[] = $children[$at];
+            }
         }
     }
 
     /**
-     * @param mixed $value
-     * @param array<string, string> $headings
+     * @param \MarkupCarve\Carve\Node|null $note
+     * @param list<\MarkupCarve\Carve\Node> $notes
+     * @param array<int, true> $seen
      */
-    private static function headingsInValue(mixed $value, array &$headings): void
+    private static function queueHeadingNote(?Node $note, array &$notes, array &$seen): void
     {
-        if ($value instanceof Node) {
-            self::collectHeadings($value, $headings);
-        } elseif (is_array($value)) {
-            foreach ($value as $child) {
-                self::headingsInValue($child, $headings);
-            }
+        if ($note === null || isset($seen[spl_object_id($note)])) {
+            return;
         }
+        $seen[spl_object_id($note)] = true;
+        $notes[] = $note;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string, string|null> $headings
+     */
+    private static function recordHeadingTarget(Node $node, array &$headings): void
+    {
+        $key = Resolver::nfc(Chars::fold(PlainText::of($node->children ?? [])));
+        if ($key === '' || array_key_exists($key, $headings)) {
+            return;
+        }
+        $attrs = $node->f['attrs'] ?? null;
+        $id = $attrs instanceof Attrs ? $attrs->id : null;
+        $id ??= $node->f['generatedId'] ?? null;
+        $headings[$key] = is_string($id) ? '#' . $id : null;
     }
 }
