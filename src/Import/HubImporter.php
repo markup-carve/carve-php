@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\GfmAdmonitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
+use MarkupCarve\Carve\Import\Hub\GfmDefinitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
@@ -106,7 +107,7 @@ final class HubImporter
         $sink = new Sink();
         $fixups = [];
         $assessments = [];
-        $carrierState = ['fields' => [], 'hasRaw' => true];
+        $carrierState = ['fields' => [], 'hasRaw' => true, 'lists' => []];
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
@@ -162,6 +163,7 @@ final class HubImporter
                     GfmAdmonitionCarriers::consumedAll($carrierState),
                 );
                 GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
+                GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
 
                 return $inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished;
             },
@@ -200,7 +202,7 @@ final class HubImporter
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param string $input
      *
-     * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool}
+     * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool, lists: array<string, array<string, mixed>>}
      */
     private static function prepareRoot(
         HtmlNode $root,
@@ -211,7 +213,8 @@ final class HubImporter
         string $input,
     ): array {
         $sink->djotNestedLinks?->restore($root);
-        $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input);
+        $lists = GfmDefinitionCarriers::prepare($root, $sink->raw, $format, $input);
+        $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input) + ['lists' => $lists];
         self::markTightLists($root);
         if ($fencedDivs || $attributes) {
             MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
