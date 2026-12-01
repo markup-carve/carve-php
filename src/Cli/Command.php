@@ -416,6 +416,7 @@ HELP;
     {
         $command = isset($args[0], self::COMMANDS[$args[0]]) ? ($args[0] === 'format' ? 'fmt' : $args[0]) : 'render';
         $parsed = ['command' => $command, 'files' => [], 'values' => [], 'options' => []];
+        $scoped = [];
         $count = count($args);
         for ($i = isset($args[0], self::COMMANDS[$args[0]]) ? 1 : 0; $i < $count; $i++) {
             $arg = $args[$i];
@@ -429,10 +430,17 @@ HELP;
 
                 continue;
             }
+            $flag = substr($arg, 2);
+            if (in_array($flag, ['json', 'no-json', 'positions', 'no-positions'], true)) {
+                $scoped[] = $flag;
+            }
             $i = self::option($args, $i, $parsed);
         }
         if ($parsed['values']['tree'] ?? false) {
             $parsed['command'] = 'ast';
+        }
+        foreach ($scoped as $flag) {
+            self::assertScopedSwitch($flag, $parsed['command']);
         }
         self::extensionFlags($parsed);
 
@@ -484,6 +492,20 @@ HELP;
         }
 
         return self::switchOption($args, $i, $arg, $name, $equals, $parsed, !$negated);
+    }
+
+    /**
+     * @param string $name
+     * @param string $command
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function assertScopedSwitch(string $name, string $command): void
+    {
+        $allowed = str_ends_with($name, 'json') ? ['diagnostics', 'lint', 'fix'] : ['ast'];
+        if (!in_array($command, $allowed, true)) {
+            throw new OptionError('unknown flag --' . $name . ' for ' . $command);
+        }
     }
 
     /**
