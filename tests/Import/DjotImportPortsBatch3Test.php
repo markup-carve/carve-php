@@ -135,7 +135,8 @@ final class DjotImportPortsBatch3Test extends TestCase
     public function testTheTicketsListImportsWithTheClass(): void
     {
         $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ['from' => 'djot'])->source;
-        $this->assertSame("- a\n\n- b\n\n- {.c}\n  foo\n", $source);
+        // carve-php#6347: the unreferenced note definition is now kept, as carve-js writes it.
+        $this->assertSame("- a\n\n- b\n\n- {.c}\n  foo\n\n[^n]: %%\n", $source);
     }
 
     public function testACodeSpanPastTheDepthGuardKeepsItsBrackets(): void

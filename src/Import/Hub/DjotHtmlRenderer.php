@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\FootnoteRef;
@@ -84,12 +85,32 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderLink(Link $node): string
     {
+        $reference = $this->parser?->unresolvedReference($node);
+        if ($reference !== null) {
+            [$key, $collapsed] = $reference;
+            $node->setAttribute('data-carve-ref', $key);
+            if ($collapsed) {
+                $node->setAttribute('data-carve-ref-collapsed', '');
+            }
+        }
         $destination = $node->getDestination();
         if ($destination !== null && !$node->isAutolink()) {
             $node->setDestination(self::encodeDestination($destination));
         }
 
         return parent::renderLink($node);
+    }
+
+    protected function renderFootnote(Footnote $node): string
+    {
+        $result = parent::renderFootnote($node);
+        $context = $this->getRenderContext();
+        $label = $node->getLabel();
+        if (!isset($context->footnoteNumbers[$label])) {
+            $context->footnoteNumbers[$label] = ++$context->footnoteCounter;
+        }
+
+        return $result;
     }
 
     protected function renderImage(Image $node): string
@@ -100,7 +121,17 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return parent::renderImage($node);
         }
 
-        return '<img' . $this->renderAttributes($node) . ($this->xhtml ? ' />' : '>');
+        $reference = $this->parser->unresolvedReference($node);
+        if ($reference !== null) {
+            [$key, $collapsed] = $reference;
+            $node->setAttribute('data-carve-ref', $key);
+            if ($collapsed) {
+                $node->setAttribute('data-carve-ref-collapsed', '');
+            }
+        }
+
+        return '<img alt="' . $this->escapeAttribute($node->getAlt()) . '"' . $this->renderAttributesExcluding($node, ['alt'])
+            . ($this->xhtml ? ' />' : '>');
     }
 
     protected function sanitizeUrlBaseline(string $url): string

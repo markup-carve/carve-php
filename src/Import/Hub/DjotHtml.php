@@ -19,6 +19,7 @@ final class DjotHtml
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
         $html = $converter->convert(RejectedDjotComments::protect($input));
+        $sink->djotNotePositions = $parser->notePositions;
         if ($parser->attributedNotes !== []) {
             array_push($sink->losses, ...DjotNoteAttributes::losses($input, array_values($parser->attributedNotes)));
         }

@@ -171,6 +171,9 @@ final class HubImporter
         $lead = $sink->frontmatterFormat === null ? []
             : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
         $children = self::fillBodies($children, $format, $sink, $math);
+        if ($format === 'djot' && $sink->djotNotePositions !== []) {
+            $children = self::placeDjotNotes($children, $sink->djotNotePositions);
+        }
         $comments = $format === 'gfm' && str_contains($input, '<!--');
         $children = array_merge(
             $lead,
@@ -188,6 +191,105 @@ final class HubImporter
         }
 
         return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
+    }
+
+    /**
+     * @param array<mixed> $children
+     * @param array<array{key: string, before: int}> $positions
+     *
+     * @return array<mixed>
+     */
+    private static function placeDjotNotes(array $children, array $positions): array
+    {
+        [$byKey, $blocks] = self::djotNoteMap($children);
+        $ordered = array_values(array_filter(
+            $positions,
+            static fn (array $entry): bool => $entry['before'] <= $blocks && isset($byKey[$entry['key']]),
+        ));
+        if ($ordered === []) {
+            return $children;
+        }
+        $moving = array_fill_keys(array_column($ordered, 'key'), true);
+        $flowReferences = self::flowNoteReferences($children);
+        $flow = [];
+        $placed = 0;
+        $passed = 0;
+        foreach ($children as $node) {
+            $type = is_array($node) ? ($node['type'] ?? null) : null;
+            $key = is_array($node) ? ($node['key'] ?? null) : null;
+            if ($type === 'footnote' && is_string($key) && isset($flowReferences[$key]) && !isset($moving[$key])) {
+                $flow[] = $node;
+
+                continue;
+            }
+            while (isset($ordered[$placed]) && $ordered[$placed]['before'] <= $passed) {
+                $flow[] = $byKey[$ordered[$placed++]['key']];
+            }
+            if ($type === 'footnote' && is_string($key) && isset($moving[$key])) {
+                continue;
+            }
+            if ($type !== 'footnote') {
+                $passed++;
+            }
+            $flow[] = $node;
+        }
+        while (isset($ordered[$placed])) {
+            $flow[] = $byKey[$ordered[$placed++]['key']];
+        }
+
+        return $flow;
+    }
+
+    /**
+     * @param array<mixed> $children
+     *
+     * @return array{array<string, array<mixed>>, int}
+     */
+    private static function djotNoteMap(array $children): array
+    {
+        $byKey = [];
+        $blocks = 0;
+        foreach ($children as $node) {
+            if (is_array($node) && ($node['type'] ?? null) === 'footnote' && is_string($node['key'] ?? null)) {
+                $byKey[$node['key']] = $node;
+            } else {
+                $blocks++;
+            }
+        }
+
+        return [$byKey, $blocks];
+    }
+
+    /**
+     * A note referenced from the flow precedes unreferenced definitions at the end of that flow. A note first reached
+     * from an authored note follows that definition instead.
+     *
+     * @param array<mixed> $children
+     *
+     * @return array<string, true>
+     */
+    private static function flowNoteReferences(array $children): array
+    {
+        $pending = [];
+        foreach ($children as $node) {
+            if (is_array($node) && ($node['type'] ?? null) !== 'footnote') {
+                $pending[] = $node;
+            }
+        }
+        $found = [];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (($node['type'] ?? null) === 'footnote_ref' && is_string($node['key'] ?? null)) {
+                $found[$node['key']] = true;
+            }
+            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+                if (is_array($child)) {
+                    $pending[] = $child;
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

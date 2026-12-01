@@ -361,6 +361,8 @@ final class DjotInlineParser extends InlineParser
      * The library link with the brackets of `findBalancedBracketEnd()`: a reference label ends where djot.js ends it,
      * and `]{` before a brace delimiter closes a span, as in djot.js. A brace that starts an attribute block the
      * library refuses leaves the brackets text (djot.js 00eb258).
+     *
+     * @return array{node: \Djot\Node\Inline\InlineNode, pos: int}|array{unclosed_link: true, link_text: string, continue_pos: int}|null
      */
     protected function parseLink(string $text, int $pos): ?array
     {
@@ -369,6 +371,12 @@ final class DjotInlineParser extends InlineParser
         if ($end !== null && $next === '[') {
             $labelEnd = $this->bracketScanLabelEnds[$pos] ?? null;
             if ($labelEnd !== null) {
+                $label = substr($text, $end + 2, $labelEnd - $end - 2);
+                if ($label !== '' && trim($label) === '' && ($text[$labelEnd + 1] ?? '') !== '{') {
+                    // Carve reads a blank reference label as text. Keep its brackets as Djot source text, too.
+                    return ['node' => new Text(substr($text, $pos, $labelEnd - $pos + 1)), 'pos' => $labelEnd + 1];
+                }
+
                 return $this->referenceLink($text, $pos, $end, $labelEnd);
             }
         }
