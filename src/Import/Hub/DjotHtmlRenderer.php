@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
+use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
@@ -99,6 +100,18 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         return parent::renderLink($node);
+    }
+
+    /**
+     * carve#7214: a `)` delimiter is part of the list kind (C2-B-037, C2-H-031); `(1)` has none in Carve.
+     */
+    protected function renderList(ListBlock $node): string
+    {
+        if ($node->getListType() === ListBlock::TYPE_ORDERED && $node->getMarker() === ')') {
+            $node->setAttribute('data-delim', ')');
+        }
+
+        return parent::renderList($node);
     }
 
     protected function renderFootnote(Footnote $node): string
