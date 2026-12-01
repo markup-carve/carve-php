@@ -417,8 +417,79 @@ final class ListReader
 
             return [];
         }
+        if ($children[0]['type'] === 'definition_description') {
+            return $this->repairLeadingDescriptions($node, $children);
+        }
 
         return [['type' => 'definition_list', 'children' => $children] + Attrs::of($node)];
+    }
+
+    /**
+     * The original dd nodes after permitted div groups were flattened, for precise repair diagnostics.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param int $count
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $found
+     * @param bool $inGroup
+     */
+    private static function leadingDescriptions(array $nodes, int $count, array &$found, bool $inGroup = false): void
+    {
+        foreach ($nodes as $child) {
+            if (count($found) === $count) {
+                return;
+            }
+            if ($child->isElement('dd')) {
+                $found[] = $child;
+            } elseif ($child->isElement('div') && !$inGroup) {
+                self::leadingDescriptions($child->children, $count, $found, true);
+            }
+        }
+    }
+
+    /**
+     * An orphan has no native description-list entry. Its body precedes the remaining list as sibling blocks.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function repairLeadingDescriptions(HtmlNode $node, array $children): array
+    {
+        $firstTerm = null;
+        for ($index = 0, $length = count($children); $index < $length; $index++) {
+            if ($children[$index]['type'] === 'definition_term') {
+                $firstTerm = $index;
+
+                break;
+            }
+        }
+        $count = $firstTerm ?? count($children);
+        $origins = [];
+        self::leadingDescriptions($node->children, $count, $origins);
+        $blocks = [];
+        for ($index = 0; $index < $count; $index++) {
+            $entry = $children[$index];
+            $this->context->report($origins[$index] ?? $node, 'import-structure-repaired', 'Leading description without a term unwrapped');
+            $mapped = array_intersect_key($entry, array_flip(['attrs', 'lang', 'dir']));
+            if ($mapped === []) {
+                if (is_array($entry['children'] ?? null)) {
+                    foreach ($entry['children'] as $block) {
+                        if (is_array($block)) {
+                            $blocks[] = $block;
+                        }
+                    }
+                }
+            } else {
+                $blocks[] = ['type' => 'div', 'children' => $entry['children']] + $mapped;
+            }
+        }
+        if ($firstTerm !== null) {
+            $blocks[] = ['type' => 'definition_list', 'children' => array_slice($children, $firstTerm)];
+        }
+        $mapped = Attrs::of($node);
+
+        return $mapped === [] ? $blocks : [['type' => 'div', 'children' => $blocks] + $mapped];
     }
 
     /**

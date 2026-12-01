@@ -263,7 +263,7 @@ final class WriterClausesTest extends TestCase
                 '<table><thead><tr><th>H</th></tr><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>',
                 ['structure-unspellable'],
             ],
-            'C2-W-117 a description list without a term' => ['<dl><dt></dt><dd>d</dd></dl>', ['structure-unspellable']],
+            'C2-W-117 a description list without a term' => ['<dl><dt></dt><dd>d</dd></dl>', ['import-structure-repaired']],
         ];
     }
 

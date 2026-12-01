@@ -487,12 +487,50 @@ final class RoundTrip
                 );
             }
         }
+        // syntax-blocks-148: C2-M-069 drops an empty term, so the remaining first description is orphaned.
+        if ($type === 'definition_list' && ($node['children'][0]['type'] ?? null) === 'definition_description') {
+            return $this->orphanDescriptions($node);
+        }
         // C2-M-116 (carve#7157): an item or description left with no block holds an empty line comment.
         if (($type === 'list_item' || $type === 'definition_description') && ($node['children'] ?? null) === []) {
             $node['children'] = [['type' => 'comment', 'form' => 'line', 'value' => '']];
         }
 
         return [$this->fields($node)];
+    }
+
+    /**
+     * Project a list whose first term vanished by the same C2-M-036 repair as HTML import.
+     *
+     * @param array<mixed> $list
+     *
+     * @return array<mixed>
+     */
+    private function orphanDescriptions(array $list): array
+    {
+        $list = $this->fields($list);
+        $entries = $list['children'];
+        $firstTerm = 0;
+        $length = count($entries);
+        while ($firstTerm < $length && $entries[$firstTerm]['type'] === 'definition_description') {
+            $firstTerm++;
+        }
+        $blocks = [];
+        for ($index = 0; $index < $firstTerm; $index++) {
+            $entry = $entries[$index];
+            $mapped = array_intersect_key($entry, array_flip(['attrs', 'lang', 'dir']));
+            if ($mapped === []) {
+                array_push($blocks, ...$entry['children']);
+            } else {
+                $blocks[] = ['type' => 'div', 'children' => $entry['children']] + $mapped;
+            }
+        }
+        if ($firstTerm < $length) {
+            $blocks[] = ['type' => 'definition_list', 'children' => array_slice($entries, $firstTerm)];
+        }
+        $mapped = array_intersect_key($list, array_flip(['attrs', 'lang', 'dir']));
+
+        return $mapped === [] ? $blocks : [['type' => 'div', 'children' => $blocks] + $mapped];
     }
 
     /**
