@@ -8,6 +8,7 @@ use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\CommonMark\Parser\Inline\OpenBracketParser;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
+use League\CommonMark\Extension\Table\TableCell;
 use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
@@ -58,7 +59,12 @@ final class FootnoteRefParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         [$label] = $context->getSubMatches();
-        $definition = $this->labelsFor($context->getContainer())[GfmNotes::fold($label)] ?? null;
+        $labels = $this->labelsFor($context->getContainer());
+        $definition = $labels[GfmNotes::fold($label)] ?? null;
+        if ($definition === null && $context->getContainer() instanceof TableCell) {
+            // The cell reached inline parsing with `\|` decoded; a definition may spell the pipe escaped (carve#7255).
+            $definition = $labels[GfmNotes::fold(str_replace('|', '\\|', $label))] ?? null;
+        }
         if ($definition === null) {
             // A link definition the library read for the label keeps the library's reading.
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
