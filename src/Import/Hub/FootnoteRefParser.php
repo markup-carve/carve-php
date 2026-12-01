@@ -36,7 +36,10 @@ final class FootnoteRefParser implements InlineParserInterface
      */
     private ?Document $document = null;
 
-    public function __construct()
+    /**
+     * @param array<string, string> $externalLabels Folded labels of definitions in the containing document.
+     */
+    public function __construct(private readonly array $externalLabels = [])
     {
         $this->bracket = new OpenBracketParser();
         $this->labels = new WeakMap();
@@ -55,7 +58,7 @@ final class FootnoteRefParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         [$label] = $context->getSubMatches();
-        $definition = $this->definitions($context->getContainer())[GfmNotes::fold($label)] ?? null;
+        $definition = $this->labelsFor($context->getContainer())[GfmNotes::fold($label)] ?? null;
         if ($definition === null) {
             // A link definition the library read for the label keeps the library's reading.
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
@@ -69,19 +72,19 @@ final class FootnoteRefParser implements InlineParserInterface
     /**
      * @return array<string, string>
      */
-    private function definitions(Node $node): array
+    public function labelsFor(Node $node): array
     {
         while ($node->parent() !== null) {
             $node = $node->parent();
         }
         if (!$node instanceof Document) {
             if ($this->document === null) {
-                return [];
+                return $this->externalLabels;
             }
             $node = $this->document;
         }
         if (!isset($this->labels[$node])) {
-            $labels = [];
+            $labels = $this->externalLabels;
             $walker = $node->walker();
             while (($event = $walker->next()) !== null) {
                 $found = $event->getNode();

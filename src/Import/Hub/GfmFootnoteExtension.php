@@ -18,6 +18,13 @@ use League\Config\ConfigurationBuilderInterface;
  */
 final class GfmFootnoteExtension implements ConfigurableExtensionInterface
 {
+    /**
+     * @param array<string, string> $externalLabels Folded labels of definitions in the containing document.
+     */
+    public function __construct(private readonly array $externalLabels = [])
+    {
+    }
+
     public function configureSchema(ConfigurationBuilderInterface $builder): void
     {
         (new FootnoteExtension())->configureSchema($builder);
@@ -26,7 +33,7 @@ final class GfmFootnoteExtension implements ConfigurableExtensionInterface
     public function register(EnvironmentBuilderInterface $environment): void
     {
         $environment->addInlineParser(new FootnoteRefParser(), 51);
-        $environment->addEventListener(DocumentParsedEvent::class, [GfmNotes::class, 'onDocumentParsed'], 30);
+        $environment->addEventListener(DocumentParsedEvent::class, [new GfmNotes($this->externalLabels), 'onDocumentParsed'], 30);
         $environment->addEventListener(DocumentParsedEvent::class, [new NumberFootnotesListener(), 'onDocumentParsed'], 20);
     }
 }

@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+use League\CommonMark\Node\Block\Paragraph;
+use League\CommonMark\Parser\Block\AbstractBlockContinueParser;
+use League\CommonMark\Parser\Block\BlockContinue;
+use League\CommonMark\Parser\Block\BlockContinueParserInterface;
+use League\CommonMark\Parser\Block\BlockStart;
+use League\CommonMark\Parser\Block\BlockStartParserInterface;
+use League\CommonMark\Parser\Cursor;
+use League\CommonMark\Parser\MarkdownParserStateInterface;
+
+final class MarkdownDialectAttributeLineParser extends AbstractBlockContinueParser implements BlockStartParserInterface
+{
+    private MarkdownDialectAttributeLine $block;
+
+    public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
+    {
+        if (
+            $cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '{'
+            || $parserState->getActiveBlockParser()->getBlock() instanceof Paragraph
+        ) {
+            return BlockStart::none();
+        }
+        $payload = trim($cursor->getRemainder(), " \t\r\n");
+        if (
+            !str_starts_with($payload, '{') || !str_ends_with($payload, '}')
+            || MarkdownDialect::attributes($payload) === null || trim(substr($payload, 1, -1)) === ''
+        ) {
+            return BlockStart::none();
+        }
+        $cursor->advanceToEnd();
+        $parser = new self();
+        $parser->block = new MarkdownDialectAttributeLine($payload);
+
+        return BlockStart::of($parser)->at($cursor);
+    }
+
+    public function getBlock(): MarkdownDialectAttributeLine
+    {
+        return $this->block;
+    }
+
+    public function tryContinue(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): ?BlockContinue
+    {
+        return BlockContinue::none();
+    }
+}

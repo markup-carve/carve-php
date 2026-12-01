@@ -911,6 +911,8 @@ final class Carve
      * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the
      * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
+     * `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults
+     * to true for GFM and false for Markdown.
      *
      * @param string $input
      * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM;
@@ -936,6 +938,10 @@ final class Carve
             unset($options['preserveHeadingIds']);
         }
         if ($from === 'html') {
+            foreach (['fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
+                self::hubFlag($options, $name, 'html');
+            }
+
             return self::importHtml($input, $options);
         }
         if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
@@ -944,10 +950,26 @@ final class Carve
         self::refuseHtmlBudgets($options);
         $math = self::hubFlag($options, 'math', $from);
         $highlight = self::hubFlag($options, 'highlight', $from);
+        $fencedDivs = self::hubFlag($options, 'fencedDivs', $from);
+        $attributes = self::hubFlag($options, 'attributes', $from);
+        $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $from);
+        $abbreviations = array_key_exists('abbreviations', $options)
+            ? self::hubFlag($options, 'abbreviations', $from) : $from === 'gfm';
         $options = self::normalize($options);
         Options::from($options);
 
-        return HubImporter::import($input, $from, $options, math: $math, highlight: $highlight, headingIds: $headingIds);
+        return HubImporter::import(
+            $input,
+            $from,
+            $options,
+            math: $math,
+            highlight: $highlight,
+            headingIds: $headingIds,
+            fencedDivs: $fencedDivs,
+            attributes: $attributes,
+            inlineFootnotes: $inlineFootnotes,
+            abbreviations: $abbreviations,
+        );
     }
 
     /**
@@ -984,11 +1006,11 @@ final class Carve
             return false;
         }
         $value = $options[$name];
-        if ($from === 'djot') {
-            throw new OptionError('option ' . $name . ': Markdown or GFM only');
-        }
         if (!is_bool($value)) {
             throw new OptionError('option ' . $name . ': not a boolean');
+        }
+        if ($from !== 'markdown' && $from !== 'gfm') {
+            throw new OptionError('option ' . $name . ': Markdown or GFM only');
         }
         unset($options[$name]);
 
