@@ -5571,7 +5571,8 @@ final class Writer
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         if (
             $parsed === null || $layout === null || self::$inGroups || self::$lossTarget !== null
-            || count($tree) !== 3 || count($children) < 32 || strlen($parsed) < 4096
+            || array_diff(array_keys($tree), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []
+            || count($children) < 32 || strlen($parsed) < 4096
             || !self::plainGroups($tree, $options)
         ) {
             return null;
@@ -7393,6 +7394,12 @@ final class Writer
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
         SharedTree::deduplicate($tree);
+        // A parsed document of independent repeated groups can use their checked forms before the full writer's
+        // reference and repair setup. Its join is read back when it differs from the parsed source.
+        $repeated = self::canonicalRepeatedGroups($tree, $writeLayout, $options, $source);
+        if ($repeated !== null) {
+            return new WriteResult($repeated->source, $parseDiagnostics);
+        }
         self::$parsedSource = $source;
         try {
             $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
