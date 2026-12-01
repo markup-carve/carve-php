@@ -127,6 +127,7 @@ final class HubImporter
             gfmAbbreviationWords: $hasAbbreviations,
             markdownEdges: $format !== 'djot',
             commentEmptyTerms: true,
+            djotImageAlt: $sink->djotAltCarrier,
             assess: $sink->assessments === [] ? null : static function (
                 string $document,
                 array $diagnostics,

@@ -23,6 +23,8 @@ final class Sink
      */
     public ?string $djotSpaceMarker = null;
 
+    public ?string $djotAltCarrier = null;
+
     /**
      * @var array<array{format: string, value: string}>
      */

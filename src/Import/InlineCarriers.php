@@ -787,7 +787,10 @@ final class InlineCarriers
             $alt = $node->attr('alt');
             $omit = $long !== null ? ['src', 'alt'] : ['src', 'alt', 'longdesc'];
 
-            return self::spanOf(Attrs::of($node, $omit), $alt === null || $alt === '' ? [] : [['type' => 'text', 'value' => $alt]]);
+            return self::spanOf(
+                Attrs::of($node, $omit, context: $this->reader->context),
+                $alt === null || $alt === '' ? [] : [['type' => 'text', 'value' => $alt]],
+            );
         }
         $out = ['type' => 'image'];
         if ($src !== null) {
@@ -811,7 +814,7 @@ final class InlineCarriers
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
 
-        return [$out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'])];
+        return [$out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'], context: $this->reader->context)];
     }
 
     /**

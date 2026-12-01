@@ -75,9 +75,10 @@ final class HtmlImporter
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
-     * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
      *   reads the encoded document and its diagnostics (carve#7059).
+     * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
+     * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -97,6 +98,7 @@ final class HtmlImporter
         bool $markdownEdges = false,
         ?Closure $assess = null,
         bool $commentEmptyTerms = false,
+        ?string $djotImageAlt = null,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -142,6 +144,7 @@ final class HtmlImporter
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
         $context->commentEmptyTerms = $commentEmptyTerms;
+        $context->djotImageAlt = $djotImageAlt;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);

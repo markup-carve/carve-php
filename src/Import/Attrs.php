@@ -90,23 +90,10 @@ final class Attrs
         $styleAlign = $alignStyle ? self::alignOf($node->attr('style')) : null;
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
-            if ($name === 'align' && $styleAlign !== null) {
-                $context?->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
-
-                continue;
+            $entry = self::authoredEntry($node, $name, $value, $omit, $styleAlign, $alignStyle, $context);
+            if ($entry !== null) {
+                $entries[] = $entry;
             }
-            if (in_array($name, $omit, true) || $name === 'lang' || $name === 'dir' || self::isCarrier($name)) {
-                if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
-                    $context?->ignoredCarrier($node, $name, 'the element is no heading');
-                }
-
-                continue;
-            }
-            if (self::dropped($name, $value) !== null) {
-                continue;
-            }
-            $align = $name === 'style' && $alignStyle ? (self::ALIGN_STYLES[$value] ?? null) : null;
-            $entries[] = $align === null ? [$name, $value] : ['align', $align];
         }
         $out = [];
         $lang = $node->attr('lang');
@@ -123,6 +110,49 @@ final class Attrs
         }
 
         return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param string $name
+     * @param string $value
+     * @param array<string> $omit
+     * @param string|null $styleAlign
+     * @param bool $alignStyle
+     * @param \MarkupCarve\Carve\Import\ImportContext|null $context
+     *
+     * @return array{string, string}|null
+     */
+    private static function authoredEntry(
+        HtmlNode $node,
+        string $name,
+        string $value,
+        array $omit,
+        ?string $styleAlign,
+        bool $alignStyle,
+        ?ImportContext $context,
+    ): ?array {
+        if ($node->isElement('img') && $name === $context?->djotImageAlt) {
+            return ['alt', $value];
+        }
+        if ($name === 'align' && $styleAlign !== null) {
+            $context?->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
+
+            return null;
+        }
+        if (in_array($name, $omit, true) || $name === 'lang' || $name === 'dir' || self::isCarrier($name)) {
+            if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
+                $context?->ignoredCarrier($node, $name, 'the element is no heading');
+            }
+
+            return null;
+        }
+        if (self::dropped($name, $value) !== null) {
+            return null;
+        }
+        $align = $name === 'style' && $alignStyle ? (self::ALIGN_STYLES[$value] ?? null) : null;
+
+        return $align === null ? [$name, $value] : ['align', $align];
     }
 
     public static function alignOf(?string $style): ?string

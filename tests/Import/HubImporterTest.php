@@ -344,7 +344,7 @@ final class HubImporterTest extends TestCase
             'alone' => ["![a][r]\n", "![a][r]\n"],
             'in text' => ["x ![a][r] y\n", "x ![a][r] y\n"],
             'with attributes' => ["![a][r]{.c}\n", "![a][r]{.c}\n"],
-            'with its own src and alt' => ["![a][r]{src=foo alt=bar}\n", "![a][r]\n\n[r]: foo\n"],
+            'with its own src and alt' => ["![a][r]{src=foo alt=bar}\n", "![a][r]{alt=bar}\n\n[r]: foo\n"],
             'collapsed label' => ["![a][]\n", "![a][]\n"],
             'defined with an empty destination' => ["![a][b]\n\n[b]:\n", "![a]()\n"],
         ];
