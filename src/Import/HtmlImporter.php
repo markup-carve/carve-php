@@ -172,6 +172,7 @@ final class HtmlImporter
         $reader = new BlockReader(new InlineReader($context));
         $children = $root->children === [] ? [] : $reader->flow($root->children, $root, true);
         $children = array_merge($children, self::rebuilt($context, $children), $context->footnotes);
+        $children = Breaks::withoutSources($children, $context);
         if ($finish !== null) {
             $children = $finish($children);
         }

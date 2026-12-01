@@ -781,9 +781,11 @@ final class BlockReader
                 $lines[] = ['type' => 'line', 'children' => []];
             }
             $pieces = [[]];
+            $breaks = [];
             foreach ($stanza->children as $child) {
                 if ($child->isElement('br')) {
                     $pieces[] = [];
+                    $breaks[] = $child;
                 } else {
                     $pieces[count($pieces) - 1][] = $child;
                 }
@@ -796,7 +798,9 @@ final class BlockReader
             foreach ($pieces as $i => $piece) {
                 $children = $this->lineInline($piece, $stanza);
                 if ($i === $last ? $closing : self::needsHardBreak($children)) {
-                    $children[] = ['type' => 'hard_break'];
+                    $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
+                } elseif (isset($breaks[$i])) {
+                    Breaks::reportAttributes($breaks[$i], $this->context);
                 }
                 $lines[] = ['type' => 'line', 'children' => $children];
             }

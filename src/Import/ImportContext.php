@@ -94,6 +94,11 @@ final class ImportContext
     public ?HtmlNodeBudget $nodeBudget = null;
 
     /**
+     * Whether a hard break holds its `<br>` (`Breaks::SOURCE`).
+     */
+    public bool $breakSources = false;
+
+    /**
      * @param bool $rawHtml
      * @param array<string, string> $labels
      */

@@ -222,6 +222,22 @@ final class Inline
      */
     private array $bracedPaired = [];
 
+    /**
+     * C2-I-036: the atoms that are no host of an attribute block.
+     *
+     * @var array<string, true>
+     */
+    public const NO_HOSTS = [
+        'mention' => true,
+        'tag' => true,
+        'xref' => true,
+        'comment' => true,
+        'raw_inline' => true,
+        'smart_punctuation' => true,
+        'soft_break' => true,
+        'hard_break' => true,
+    ];
+
     public function __construct(private State $w)
     {
     }
@@ -2144,14 +2160,51 @@ final class Inline
         if ($out === null) {
             $this->w->lose($path, $type, null);
             $out = $this->children($node, $path, $c, $next, 'fallback');
-        } elseif (!in_array($type, ['soft_break', 'hard_break', 'comment', 'ruby'], true)) {
-            // C2-W-076: the attribute block is glued to its host. C2-I-040: a span takes the block with no part.
-            $block = BraceBlock::of($node, ['pipes' => $c->inCell]);
-            $out .= $type === 'span' && $block === '' ? '{}' : $block;
+        } else {
+            $out .= $this->attributeBlock($node, $type, $path, $c);
         }
         $this->moved($c, $out);
 
         return $this->w->repairTrace === null ? $out : $this->tracedNode($out, $path, $type);
+    }
+
+    /**
+     * C2-W-076: the attribute block glued to a host. C2-I-040: a span takes the block with no part. C2-I-036, C2-W-117:
+     * an atom that hosts no attribute block leaves its attributes out.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function attributeBlock(array $node, string $type, string $path, Context $c): string
+    {
+        if (isset(self::NO_HOSTS[$type])) {
+            self::loseAtomAttributes($this->w, $node, $path);
+
+            return '';
+        }
+        if ($type === 'ruby') {
+            return '';
+        }
+        $block = BraceBlock::of($node, ['pipes' => $c->inCell]);
+
+        return $type === 'span' && $block === '' ? '{}' : $block;
+    }
+
+    /**
+     * C2-W-117: reports the attributes of an atom in NO_HOSTS, which every path that writes the atom leaves out.
+     *
+     * @param \MarkupCarve\Carve\Writer\State $w
+     * @param array<mixed> $node
+     * @param string $path
+     */
+    public static function loseAtomAttributes(State $w, array $node, string $path): void
+    {
+        $field = isset($node['attrs']) ? 'attrs' : (isset($node['lang']) ? 'lang' : (isset($node['dir']) ? 'dir' : null));
+        if ($field !== null) {
+            $w->lose($path, self::str($node, 'type'), $field);
+        }
     }
 
     private function reportTrailingCr(string $path, int $next): void
