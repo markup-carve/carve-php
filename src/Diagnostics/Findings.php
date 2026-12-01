@@ -157,18 +157,32 @@ final class Findings
                 $stack[] = [$child, $path . '/children/' . $i];
             }
             foreach ($node->f as $key => $value) {
-                if ($value instanceof Node) {
-                    $stack[] = [$value, $path . '/' . $key];
-                } elseif (is_array($value) && $value !== [] && array_is_list($value)) {
-                    foreach ($value as $i => $item) {
-                        if ($item instanceof Node) {
-                            $stack[] = [$item, $path . '/' . $key . '/' . $i];
-                        }
-                    }
-                }
+                self::pushPathValues($value, $path . '/' . $key, $stack);
             }
         }
 
         return $paths;
+    }
+
+    /**
+     * @param mixed $value
+     * @param string $path
+     * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
+     */
+    private static function pushPathValues(mixed $value, string $path, array &$stack): void
+    {
+        if ($value instanceof Node) {
+            $stack[] = [$value, $path];
+
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $key => $item) {
+            if ($item instanceof Node || is_array($item)) {
+                self::pushPathValues($item, $path . '/' . $key, $stack);
+            }
+        }
     }
 }
