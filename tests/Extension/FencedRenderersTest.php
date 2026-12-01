@@ -151,6 +151,48 @@ final class FencedRenderersTest extends TestCase
         $this->assertSame(self::html($source, FencedRender::bundle('mermaid')), self::html($source, FencedRender::mermaid()));
     }
 
+    public function testQuotedFenceTitlesReachDiagramWrappers(): void
+    {
+        $source = "```mermaid \"Arch\"\ngraph TD; A-->B\n```";
+        $this->assertSame(
+            '<pre class="mermaid" title="Arch" role="img" aria-label="mermaid">graph TD; A-->B</pre>',
+            self::html($source, FencedRender::mermaid()),
+        );
+        $this->assertSame(
+            '<pre class="mermaid" data-n="1" TITLE="Mine &amp; yours" role="img" aria-label="mermaid">graph TD; A-->B</pre>',
+            self::html("{data-n=1 TITLE=\"Mine & yours\"}\n" . $source, FencedRender::mermaid()),
+        );
+        $this->assertSame(
+            '<pre class="d2" title="A &amp; B" role="img" aria-label="d2">a -> b</pre>',
+            self::html("```d2 \"A & B\"\na -> b\n```", FencedRender::d2()),
+        );
+        $this->assertSame(
+            '<div class="chart" title="Quarterly" role="img" aria-label="chart"><script type="application/json">{}</script></div>',
+            self::html("```chart \"Quarterly\"\n{}\n```", FencedRender::chart()),
+        );
+        $this->assertSame(
+            '<pre class="d2" title="Arch">a -> b</pre>',
+            self::html("```d2 \"Arch\"\na -> b\n```", FencedRender::bundle('d2', label: '')),
+        );
+        $this->assertSame(
+            '<pre class="mermaid" title="javascript:alert(1)" role="img" aria-label="mermaid">a</pre>',
+            self::html("```mermaid \"javascript:alert(1)\"\na\n```", FencedRender::mermaid()),
+        );
+    }
+
+    public function testQuotedFenceTitleInStaticFallbackAndBuildOutput(): void
+    {
+        $source = "```mermaid \"Arch\"\ngraph TD; A-->B\n```";
+        $this->assertSame(
+            "<pre title=\"Arch\"><code class=\"language-mermaid\">graph TD; A--&gt;B\n</code></pre>",
+            self::html($source, FencedRender::mermaid(), 'static'),
+        );
+        $this->assertSame(
+            '<div class="mermaid" title="Arch" role="img" aria-label="mermaid"><svg></svg></div>',
+            self::html($source, FencedRender::mermaid(build: static fn (): string => '<svg></svg>'), 'static'),
+        );
+    }
+
     public function testAnEmptyLanguageIsRefused(): void
     {
         $this->expectException(InvalidArgumentException::class);

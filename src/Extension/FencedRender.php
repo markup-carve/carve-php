@@ -61,7 +61,7 @@ final class FencedRender
         $label ??= $cssClass;
         $figure = static fn (string $html): string => $wrapInFigure
             ? '<figure class="' . RenderHost::escapeAttribute($figureClass) . '">' . $html . '</figure>' : $html;
-        $attributes = static fn (Node $node, RenderHost $host): string => $host->attributes(self::named($node, $cssClass, $label));
+        $attributes = static fn (Node $node, RenderHost $host): string => self::attributes($node, $host, $cssClass, $label);
         $render = static function (Node $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): string {
             $source = self::source($node);
             $body = $contentMode === 'json'
@@ -144,6 +144,25 @@ final class FencedRender
         }
 
         return NodeAttributes::with($node, [$cssClass], $pairs);
+    }
+
+    private static function attributes(Node $node, RenderHost $host, string $cssClass, string $label): string
+    {
+        $named = self::named($node, $cssClass, $label);
+        $source = $node->f['source'] ?? null;
+        $title = is_array($source) ? ($source['title'] ?? null) : null;
+        $authored = $node->f['attrs'] ?? null;
+        if (!is_string($title) || NodeAttributes::authored($authored instanceof Attrs ? $authored : null, 'title')) {
+            return $host->attributes($named);
+        }
+        // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
+        $attrs = $named->f['attrs'] ?? null;
+        if (!$attrs instanceof Attrs) {
+            return $host->attributes($named);
+        }
+        $attrs->pairs = [['title', ''], ...$attrs->pairs];
+
+        return str_replace(' title=""', ' title="' . RenderHost::escapeAttribute($title) . '"', $host->attributes($named));
     }
 
     /**
