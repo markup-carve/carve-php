@@ -25,8 +25,8 @@ final class PassTrace
     public array $checks = [];
 
     /**
-     * @var list<array{string, \MarkupCarve\Carve\Writer\Check\Node|null, bool}> Its parses: the source, the tree where
-     *     `parseChunk` keeps short ones, and whether the source was cacheable.
+     * @var list<array{string, bool, bool}> Its parses: the source, whether
+     *     `parseChunk` made a tree of it, and whether the source was cacheable.
      */
     public array $charges = [];
 

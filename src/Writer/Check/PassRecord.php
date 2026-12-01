@@ -10,7 +10,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 final class PassRecord
 {
     /**
-     * @var list<array{string, \MarkupCarve\Carve\Writer\Check\Node|null, bool}>|null Where its trials of `wholeTests`
+     * @var list<array{string, bool, bool}>|null Where its trials of `wholeTests`
      *     give no tree, the parses their tests make; null where one does. Taken once, when asked.
      */
     public ?array $whole = null;
