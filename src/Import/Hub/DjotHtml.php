@@ -33,7 +33,11 @@ final class DjotHtml
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
         // Checked here so a document that cannot need the class does not compile it.
-        $html = $converter->convert(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
+        $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
+        if (DjotWhitespaceLoss::mayLose($input)) {
+            array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
+        }
+        $html = $converter->render($document);
         $sink->djotNotePositions = $parser->notePositions;
         if (str_contains($input, '{') && str_contains($input, '[^')) {
             $losses = DjotNoteAttributes::losses($input, $parser->noteDefinitions, $parser->noteAttributesKept);
