@@ -2549,7 +2549,7 @@ final class Markdown
         $align = [];
         for ($at = 0; $at < $width; $at++) {
             $column = $columns[$at] ?? null;
-            $value = $column?->f['align'] ?? $column?->f['resolvedAlign'] ?? $fallback[$at] ?? '';
+            $value = $column?->f['resolvedAlign'] ?? $column?->f['align'] ?? $fallback[$at] ?? '';
             $align[] = self::ALIGN_ROW[is_string($value) ? $value : ''] ?? '---';
         }
 
