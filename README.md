@@ -89,7 +89,9 @@ for a page that writes its own title as `<h1>`. The shift runs before every docu
 heading levels (`tableOfContents`, `headingPermalinks`, `headingNumbers`) name the shifted levels. A level above 6 is
 written as `<div role="heading" aria-level="N">` and reported once as `heading-shift-above-6`; under `roundtrip` each
 heading carries `data-carve-source-level`, which the HTML importer reads back. `MarkdownExporter` takes `headingShift`
-too and writes a level above 6 as 6; the plain-text and ANSI exports refuse it.
+too and writes a level above 6 as 6; the plain-text and ANSI exports refuse it. `MarkdownExporter` also takes
+`roundtrip` (default false), which carries flattened colon-fence containers in `<!-- carve: ... -->` comments that GFM
+import reads back for admonitions.
 
 Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe tables). Import options: `from`
 (`html`, `markdown`, `gfm` or `djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
