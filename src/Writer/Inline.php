@@ -1440,6 +1440,7 @@ final class Inline
             unset($log);
         }
         $part = $this->node($node, $path . '/' . $at, $c, $after, $nodes[$at - 1] ?? null);
+        $this->loseLengtheningText($node, $type, $path, $at, $following);
         if ($redo !== null && str_starts_with($part, '{')) {
             $out = $this->replayBeforeBrace($nodes, $path, $at, $out, $redo);
         }
@@ -4525,6 +4526,55 @@ final class Inline
         $c->escapeFollowingPipeAt = $c->lineAfterSpanPipeText;
 
         return true;
+    }
+
+    /**
+     * C2-W-117: a tag or mention name that the following text lengthens takes that text's leading characters, so the
+     * text's value has no spelling either. A text the name takes whole is reported at its owner by the read-back.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param int $at
+     * @param mixed $following The node after the tag or mention.
+     *
+     * @return void
+     */
+    private function loseLengtheningText(array $node, string $type, string $path, int $at, mixed $following): void
+    {
+        $field = match ($type) {
+            'tag' => 'name',
+            'mention' => 'target',
+            default => null,
+        };
+        if ($field === null || !is_array($following) || ($following['type'] ?? null) !== 'text') {
+            return;
+        }
+        if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
+            return;
+        }
+        if (!self::nameTakesWhole(self::str($node, $field), self::str($following, 'value'))) {
+            $this->w->lose($path . '/' . ($at + 1), 'text', 'value');
+        }
+    }
+
+    /**
+     * C2-I-092: whether the name read from `$name` and the text glued behind it ends exactly at the end of the text.
+     */
+    private static function nameTakesWhole(string $name, string $value): bool
+    {
+        $t = $name . $value;
+        $n = strlen($t);
+        $j = 0;
+        while (($k = strspn($t, Tables::SIGIL_MENTION_CHARS, $j)) > 0) {
+            $j += $k;
+            if ($j + 1 >= $n || $t[$j] !== '.' || strspn($t[$j + 1], Tables::SIGIL_MENTION_CHARS) === 0) {
+                break;
+            }
+            $j++;
+        }
+
+        return $n > 0 && $j === $n && $t[$n - 1] !== '-' && $t[$n - 1] !== '.';
     }
 
     /**
