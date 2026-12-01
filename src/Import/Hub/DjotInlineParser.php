@@ -16,6 +16,7 @@ use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\InlineParser;
 use Djot\Parser\Utility\AttributeParser;
+use MarkupCarve\Carve\Inline\Scanner;
 use WeakMap;
 
 /**
@@ -676,8 +677,13 @@ final class DjotInlineParser extends InlineParser
             return null;
         }
         [$content, $email, $endPos] = $autolink;
-        $link = new Link(($email ? 'mailto:' : '') . $content);
+        // carve#7213: djot.js#162 prefixes `mailto:` to an address that already has a scheme.
+        $scheme = $email && preg_match('/\A[A-Za-z][A-Za-z0-9+.-]*:/', $content) === 1;
+        $link = new Link(($email && !$scheme ? 'mailto:' : '') . $content);
         $link->setAutolink(true);
+        if ($scheme && Scanner::isUrl($content)) {
+            $link->setAttribute('data-carve-autolink', '');
+        }
         $link->appendChild(new Text($content));
         if ($endPos < strlen($text) && $text[$endPos] === '{') {
             $endPos = $this->applyConsecutiveAttributes($link, $text, $endPos);

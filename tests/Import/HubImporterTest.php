@@ -189,16 +189,17 @@ final class HubImporterTest extends TestCase
 
     /**
      * djot.js 0.3.2 decides a Djot autolink: an email when the content matches `[^:]@`, else a URL when it matches
-     * `[a-zA-Z]:` (carve-php#5706, #5707). Outputs as carve-js next2 writes them.
+     * `[a-zA-Z]:` (carve-php#5706, #5707). An email with its own scheme keeps it, correcting djot.js#162 (carve#7213).
+     * Outputs as carve-js writes them.
      *
      * @return array<string, array{string, string}>
      */
     public static function djotAutolinkProvider(): array
     {
         return [
-            'scheme with an at sign' => ["a <mailto:a@b> b\n", "a [mailto:a@b](mailto:mailto:a@b) b\n"],
-            'url scheme with an at sign' => ["<http://x@y>\n", "[http://x@y](mailto:http://x@y)\n"],
-            'tel with an at sign' => ["<tel:a@b.c>\n", "[tel:a@b.c](mailto:tel:a@b.c)\n"],
+            'scheme with an at sign' => ["a <mailto:a@b> b\n", "a <mailto:a@b> b\n"],
+            'url scheme with an at sign' => ["<http://x@y>\n", "<http://x@y>\n"],
+            'tel with an at sign' => ["<tel:a@b.c>\n", "<tel:a@b.c>\n"],
             'email without a dot' => ["a <a@b> b\n", "a [a@b](mailto:a@b) b\n"],
             'email with a query' => ["<a@b?subject=x>\n", "[a@b?subject=x](mailto:a@b?subject=x)\n"],
             'colon right before the at sign' => ["<a:@b>\n", "[a:\\@b](a:@b)\n"],
@@ -286,7 +287,7 @@ final class HubImporterTest extends TestCase
             'tab after a bullet' => ["-\ta\n", "- a\n"],
             'tab after a task box' => ["- [ ]\ta\n", "- [ ] a\n"],
             'tab before a task box' => ["-\t[ ] a\n", "- \\[ ] a\n"],
-            'tab after an ordered marker' => ["1)\tb\n", ". b\n"],
+            'tab after an ordered marker' => ["1)\tb\n", "1) b\n"],
             'box text after an uppercase marker' => ["A. [x] y\n", "A.  \\[x] y\n"],
             'box text after a roman marker' => ["- a\n\nII. [ ] y\n", "- a\n\nII.  \\[ ] y\n"],
         ];
