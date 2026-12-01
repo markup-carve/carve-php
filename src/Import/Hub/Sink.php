@@ -19,6 +19,11 @@ final class Sink
     public string $frontmatter = '';
 
     /**
+     * The Markdown body whose line numbers the library reports, after removing frontmatter.
+     */
+    public string $markdownBody = '';
+
+    /**
      * The marker of `DjotCommentSpaces`, when the Djot input has a braced comment.
      */
     public ?string $djotSpaceMarker = null;

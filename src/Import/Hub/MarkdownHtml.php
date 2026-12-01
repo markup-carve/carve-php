@@ -22,6 +22,7 @@ use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
 use League\CommonMark\Parser\MarkdownParser;
+use League\CommonMark\Reference\ReferenceMapInterface;
 use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -48,18 +49,48 @@ final class MarkdownHtml
      */
     private const TASK_PRIORITY = 35;
 
-    public static function html(string $input, bool $gfm, Sink $sink, bool $math = false, bool $highlight = false): string
-    {
+    /**
+     * Convert Markdown with definitions shared from the containing document when this is nested dialect content.
+     *
+     * @phpstan-param array<string, string> $footnoteLabels
+     */
+    public static function html(
+        string $input,
+        bool $gfm,
+        Sink $sink,
+        bool $math = false,
+        bool $highlight = false,
+        bool $fencedDivs = false,
+        bool $attributes = false,
+        bool $inlineFootnotes = false,
+        bool $abbreviations = false,
+        ?ReferenceMapInterface $references = null,
+        array $footnoteLabels = [],
+    ): string {
         $original = $input;
         $input = self::frontmatter($input, $sink);
+        $sink->markdownBody = $input;
         $assessments = self::assessments($gfm, $original, $input, $sink);
-        if ($gfm) {
+        if ($gfm && $abbreviations) {
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
-        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight);
+        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight, $references, $footnoteLabels);
         $titles = TitleEscapes::protect($input, $probe);
-        $environment = self::environment($titles ?? $input, $gfm, $sink, $math, $highlight, $assessments);
+        $environment = self::environment(
+            $titles ?? $input,
+            $gfm,
+            $sink,
+            $math,
+            $highlight,
+            $assessments,
+            $fencedDivs,
+            $attributes,
+            $inlineFootnotes,
+            $abbreviations,
+            $references,
+            $footnoteLabels,
+        );
         if ($titles !== null) {
             $input = $titles;
             $environment->addEventListener(
@@ -70,17 +101,34 @@ final class MarkdownHtml
         }
         $html = self::convert($environment, $input, $assessments, $sink);
 
-        return $gfm ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+        return $abbreviations ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
     }
 
     /**
+     * @phpstan-param array<string, string> $footnoteLabels
+     *
      * @return array{\League\CommonMark\Node\Block\Document, \Closure(): string} The document, and a call that
      *   renders it with its raw content.
      */
-    private static function probe(string $input, bool $gfm, bool $math, bool $highlight): array
-    {
+    private static function probe(
+        string $input,
+        bool $gfm,
+        bool $math,
+        bool $highlight,
+        ?ReferenceMapInterface $references = null,
+        array $footnoteLabels = [],
+    ): array {
         $sink = new Sink();
-        $environment = self::environment($input, $gfm, $sink, $math, $highlight, null);
+        $environment = self::environment(
+            $input,
+            $gfm,
+            $sink,
+            $math,
+            $highlight,
+            null,
+            references: $references,
+            footnoteLabels: $footnoteLabels,
+        );
         $document = (new MarkdownParser($environment))->parse($input);
 
         return [
@@ -90,6 +138,11 @@ final class MarkdownHtml
         ];
     }
 
+    /**
+     * Build the converter with the outer document's reference and footnote definitions.
+     *
+     * @phpstan-param array<string, string> $footnoteLabels
+     */
     private static function environment(
         string $input,
         bool $gfm,
@@ -97,6 +150,12 @@ final class MarkdownHtml
         bool $math,
         bool $highlight,
         ?GfmAssessments $assessments,
+        bool $fencedDivs = false,
+        bool $attributes = false,
+        bool $inlineFootnotes = false,
+        bool $abbreviations = false,
+        ?ReferenceMapInterface $references = null,
+        array $footnoteLabels = [],
     ): Environment {
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;
         $environment = new Environment([
@@ -109,6 +168,9 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
+        self::addSharedReferences($environment, $references, $gfm);
+        $footnotes = new FootnoteRefParser($footnoteLabels);
+        self::addDialect($environment, $gfm, $math, $highlight, $fencedDivs, $attributes, $inlineFootnotes, $footnotes);
         $authored = $gfm && AuthoredDestinations::mayEncode($input);
         $links = new InlineLinkParser($authored, $gfm ? $input : null, $assessments);
         $environment->addInlineParser($links, self::PRIORITY);
@@ -116,10 +178,10 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
         if ($gfm && str_contains($input, ']:')) {
-            $references = new GfmReferences($sink, $input);
+            $gfmReferences = new GfmReferences($sink, $input);
             // Before the footnote numbering, which adds its own references to the map.
-            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsedEarly'], 21);
-            $environment->addEventListener(DocumentParsedEvent::class, [$references, 'onDocumentParsed'], -10);
+            $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
+            $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
         }
         if ($highlight) {
             $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
@@ -149,26 +211,25 @@ final class MarkdownHtml
             $environment->addExtension(new BudgetTableExtension($budget));
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
-            $environment->addExtension(new GfmFootnoteExtension());
+            $environment->addExtension(new GfmFootnoteExtension($footnoteLabels));
             // After the orphan pass and before the numbering.
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
-            $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
-            $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
-            if (str_contains($input, '*[')) {
-                $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
-            }
+            self::addAbbreviationParser($environment, $abbreviations);
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
             if (str_contains($input, '[!')) {
                 $environment->addEventListener(DocumentParsedEvent::class, [new AlertQuotes($input), 'onDocumentParsed']);
             }
-            $refs = new FootnoteRefParser();
-            $environment->addInlineParser($refs, self::PRIORITY);
-            $environment->addEventListener(DocumentPreParsedEvent::class, [$refs, 'onDocumentPreParsed']);
+            $environment->addInlineParser($footnotes, self::PRIORITY);
+            $environment->addEventListener(DocumentPreParsedEvent::class, [$footnotes, 'onDocumentPreParsed']);
             $footnotes = new FootnoteRenderer($sink);
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
         }
+        if (!$gfm) {
+            self::addAbbreviationParser($environment, $abbreviations);
+        }
+        self::addAbbreviationParagraphs($environment, $abbreviations, $input);
         $tags = null;
         if ($gfm && str_contains($input, '<')) {
             $tags = new GfmSemanticTags();
@@ -187,6 +248,74 @@ final class MarkdownHtml
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
         return $environment;
+    }
+
+    private static function addSharedReferences(
+        Environment $environment,
+        ?ReferenceMapInterface $references,
+        bool $gfm,
+    ): void {
+        if ($references === null) {
+            return;
+        }
+        $environment->addEventListener(
+            DocumentPreParsedEvent::class,
+            static function (DocumentPreParsedEvent $event) use ($references): void {
+                $map = $event->getDocument()->getReferenceMap();
+                foreach ($references as $reference) {
+                    if (!$map->contains($reference->getLabel())) {
+                        $map->add($reference);
+                    }
+                }
+            },
+            PHP_INT_MAX,
+        );
+        if ($gfm) {
+            $environment->addEventListener(DocumentParsedEvent::class, [GfmReferences::class, 'markNested'], -11);
+        }
+    }
+
+    private static function addDialect(
+        Environment $environment,
+        bool $gfm,
+        bool $math,
+        bool $highlight,
+        bool $fencedDivs,
+        bool $attributes,
+        bool $inlineFootnotes,
+        FootnoteRefParser $footnotes,
+    ): void {
+        if ($fencedDivs) {
+            $environment->addBlockStartParser(new MarkdownDialectFenceParser(), self::PRIORITY);
+            $environment->addRenderer(MarkdownDialectFence::class, new MarkdownDialectRenderer());
+        }
+        if ($attributes) {
+            $environment->addBlockStartParser(new MarkdownDialectAttributeLineParser(), self::PRIORITY);
+            $environment->addRenderer(MarkdownDialectAttributeLine::class, new MarkdownDialectRenderer());
+        }
+        if ($attributes || $inlineFootnotes) {
+            $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDialectParsed'], 26);
+            $environment->addInlineParser(
+                new MarkdownDialectInlineParser($gfm, $attributes, $inlineFootnotes, $math, $highlight, $footnotes),
+                self::PRIORITY,
+            );
+            $environment->addRenderer(MarkdownDialectInline::class, new MarkdownDialectRenderer());
+        }
+    }
+
+    private static function addAbbreviationParser(Environment $environment, bool $abbreviations): void
+    {
+        if ($abbreviations) {
+            $environment->addBlockStartParser(new GfmAbbreviationParser(), self::PRIORITY);
+            $environment->addRenderer(GfmAbbreviation::class, new GfmAbbreviationRenderer());
+        }
+    }
+
+    private static function addAbbreviationParagraphs(Environment $environment, bool $abbreviations, string $input): void
+    {
+        if ($abbreviations && str_contains($input, '*[')) {
+            $environment->addEventListener(DocumentParsedEvent::class, [GfmAbbreviationParagraphs::class, 'onDocumentParsed']);
+        }
     }
 
     /**

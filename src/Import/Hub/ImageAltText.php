@@ -10,6 +10,8 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
+use MarkupCarve\Carve\Import\HtmlNode;
+use MarkupCarve\Carve\Import\HtmlParser;
 
 /**
  * The alt text of an image as GFM import keeps it. carve#7052: a footnote call renders as a number the alt drops; the
@@ -18,6 +20,35 @@ use League\CommonMark\Node\Node;
  */
 final class ImageAltText
 {
+    public static function onDialectParsed(DocumentParsedEvent $event): void
+    {
+        $found = [];
+        foreach ($event->getDocument()->iterator() as $node) {
+            if ($node instanceof MarkdownDialectInline && self::inImage($node)) {
+                $found[] = $node;
+            }
+        }
+        foreach ($found as $node) {
+            $node->replaceWith(new Text(self::plainText(HtmlParser::parse($node->html))));
+        }
+    }
+
+    private static function plainText(HtmlNode $node): string
+    {
+        if ($node->isText()) {
+            return $node->name;
+        }
+        if ($node->has('data-carve-raw')) {
+            return '';
+        }
+        $text = '';
+        foreach ($node->children as $child) {
+            $text .= self::plainText($child);
+        }
+
+        return $text;
+    }
+
     public static function onDocumentParsed(DocumentParsedEvent $event): void
     {
         $found = [];

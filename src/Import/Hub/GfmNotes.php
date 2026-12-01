@@ -16,7 +16,14 @@ use League\CommonMark\Node\Inline\Text;
  */
 final class GfmNotes
 {
-    public static function onDocumentParsed(DocumentParsedEvent $event): void
+    /**
+     * @param array<string, string> $externalLabels Folded labels of definitions in the containing document.
+     */
+    public function __construct(private readonly array $externalLabels = [])
+    {
+    }
+
+    public function onDocumentParsed(DocumentParsedEvent $event): void
     {
         $document = $event->getDocument();
         $definitions = [];
@@ -36,7 +43,7 @@ final class GfmNotes
         }
         foreach ($refs as $ref) {
             $label = $ref->getReference()->getLabel();
-            if (!isset($definitions[self::fold($label)])) {
+            if (!isset($definitions[self::fold($label)]) && !isset($this->externalLabels[self::fold($label)])) {
                 $ref->replaceWith(new Text('[^' . $label . ']'));
             }
         }

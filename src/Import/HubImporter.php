@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
+use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -66,6 +67,10 @@ final class HubImporter
      * @param bool $math Enable dollar math for Markdown/GFM.
      * @param bool $highlight Enable the optional GFM highlight dialect.
      * @param array<string>|null $headingIds Markdown and GFM: the published id of each heading (carve#7116).
+     * @param bool|null $abbreviations
+     * @param bool $inlineFootnotes
+     * @param bool $attributes
+     * @param bool $fencedDivs
      *
      * @throws \MarkupCarve\Carve\OptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
@@ -80,6 +85,10 @@ final class HubImporter
         bool $math = false,
         bool $highlight = false,
         ?array $headingIds = null,
+        bool $fencedDivs = false,
+        bool $attributes = false,
+        bool $inlineFootnotes = false,
+        ?bool $abbreviations = null,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? 'generic') !== 'generic') {
@@ -95,14 +104,24 @@ final class HubImporter
         try {
             $html = $format === 'djot'
                 ? DjotHtml::html($input, $sink)
-                : MarkdownHtml::html($input, $format === 'gfm', $sink, $math, $highlight);
+                : MarkdownHtml::html(
+                    $input,
+                    $format === 'gfm',
+                    $sink,
+                    $math,
+                    $highlight,
+                    $fencedDivs,
+                    $attributes,
+                    $inlineFootnotes,
+                    $abbreviations ?? $format === 'gfm',
+                );
         } catch (Exception|Error $e) {
             throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
         }
-        if ($format === 'gfm') {
+        if ($format === 'gfm' && ($abbreviations ?? true)) {
             $html = GfmAbbreviations::tags($html);
         }
-        $hasAbbreviations = $format === 'gfm' && str_contains($html, 'data-carve-abbreviations');
+        $hasAbbreviations = ($abbreviations ?? $format === 'gfm') && str_contains($html, 'data-carve-abbreviations');
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
@@ -110,15 +129,30 @@ final class HubImporter
         return HtmlImporter::import(
             $html,
             $options,
-            prepare: static function (HtmlNode $root) use ($format): void {
+            prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink): void {
                 self::markTightLists($root);
+                if ($fencedDivs || $attributes) {
+                    MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
+                }
                 if ($format === 'gfm') {
                     self::looseTaskBoxes($root);
                     self::githubAlerts($root);
                 }
             },
-            finish: static function (array $children) use ($sink, $format, $math, $hasAbbreviations, $headingIds, $input, &$fixups): array {
-                return self::finishChildren($children, $sink, $format, $math, $hasAbbreviations, $headingIds, $input, $fixups);
+            finish: static function (array $children) use (
+                $sink,
+                $format,
+                $math,
+                $hasAbbreviations,
+                $headingIds,
+                $input,
+                &$fixups,
+                $inlineFootnotes,
+                $attributes,
+            ): array {
+                $finished = self::finishChildren($children, $sink, $format, $math, $hasAbbreviations, $headingIds, $input, $fixups);
+
+                return $inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished;
             },
             report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink): array {
                 return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));

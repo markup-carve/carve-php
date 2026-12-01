@@ -132,6 +132,7 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `convertWithReport($html)`, `convertWithFidelityReport($html)` | `Carve::importDocument($html)->diagnostics` |
 | `convertToAst($html)` | `Carve::importDocument($html)->document` |
 | `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown'])->source` (`'gfm'` for GitHub Markdown) |
+| `MarkdownToCarve` options `fencedDivs`, `attributes`, `inlineFootnotes`, `abbreviations` | Pass the same boolean options to `Carve::importDocument()` with `from` set to `markdown` or `gfm`. The first three default to false; `abbreviations` defaults to false for Markdown and true for GFM. |
 | `MarkdownToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($md, ['from' => 'gfm', 'preserveHeadingIds' => $ids])`: one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |

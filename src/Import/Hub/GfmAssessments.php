@@ -361,6 +361,10 @@ final class GfmAssessments
                 $plain = $type === 'codeText' || $type === 'strong' || $type === 'emphasis';
                 $this->add($type, $line + $breaks, $parent, $plain ? [] : $this->destination($child));
             }
+            if ($child instanceof MarkdownDialectInline) {
+                $this->dialectInlines($child, $line + $breaks, $parent);
+                $breaks += $child->sourceLines;
+            }
             if ($child instanceof Newline) {
                 $breaks++;
             } elseif ($child instanceof HtmlInline) {
@@ -371,6 +375,17 @@ final class GfmAssessments
                 $this->inlines($child, $line, $parent, $breaks);
             }
             $breaks += $this->consumed[$child] ?? 0;
+        }
+    }
+
+    private function dialectInlines(MarkdownDialectInline $node, int $line, ?int $parent): void
+    {
+        foreach ($node->assessments as $entry) {
+            if ($entry['parent'] === null) {
+                continue;
+            }
+            $extra = array_key_exists('url', $entry) ? ['url' => $entry['url']] : [];
+            $this->add($entry['type'], $line + $entry['line'] - 1, $parent, $extra);
         }
     }
 

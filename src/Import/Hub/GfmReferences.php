@@ -118,6 +118,30 @@ final class GfmReferences
     }
 
     /**
+     * Nested dialect content shares the document's definitions, but has no definition lines of its own. Preserve the
+     * reference carriers in that content without replacing the outer document's definition list.
+     */
+    public static function markNested(DocumentParsedEvent $event): void
+    {
+        $policy = Options::from([]);
+        foreach ($event->getDocument()->iterator() as $node) {
+            if (!$node instanceof Link && !$node instanceof Image) {
+                continue;
+            }
+            $reference = $node->data->get('reference', null);
+            if (!$reference instanceof ReferenceInterface || !UrlPolicy::passes($reference->getDestination(), $policy)) {
+                continue;
+            }
+            $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
+            $form = $node->data->get(self::FORM, 'full');
+            $node->data->set('attributes/data-carve-ref', $key);
+            if ($form === 'collapsed' || $form === 'shortcut') {
+                $node->data->set('attributes/data-carve-ref-' . $form, '');
+            }
+        }
+    }
+
+    /**
      * C2-W-056, C2-B-083: a definition needs a destination and a title on one line (carve#7153, carve-js#5899).
      *
      * @return array{type: string, key: string, namespace: string, href: string, tooltip?: string}|null
