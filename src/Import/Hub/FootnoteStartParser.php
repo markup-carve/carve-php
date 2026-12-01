@@ -18,7 +18,7 @@ final class FootnoteStartParser implements BlockStartParserInterface
 {
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
-        if ($cursor->isIndented() || $parserState->getLastMatchedBlockParser()->canHaveLazyContinuationLines()) {
+        if ($cursor->isIndented()) {
             return BlockStart::none();
         }
         if (preg_match('/^\[\^([^\s^\]]+)\]\:(?:\s|$)/u', ltrim($cursor->getRemainder(), " \t"), $match) !== 1) {
