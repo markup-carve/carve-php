@@ -277,14 +277,17 @@ final class Respell
         if ($first?->type !== 'text') {
             return false;
         }
+        $value = $first->value ?? '';
+        $equals = strspn($value, Tables::ATTR_KEY_REST);
+        if (($value[$equals] ?? '') !== '=') {
+            return false;
+        }
         $text = $c->w->spell->inlines($c->w, array_slice($es, $i), $c->flags);
         if (($text[0] ?? '') !== '{' || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
             return false;
         }
-        $value = $first->value ?? '';
-        $equals = strspn($value, Tables::ATTR_KEY_REST);
 
-        return ($value[$equals] ?? '') === '=' && Compare::escapeAt($c, $first, $equals);
+        return Compare::escapeAt($c, $first, $equals);
     }
 
     /**
@@ -363,8 +366,11 @@ final class Respell
      */
     private static function escapeTextNote(Check $c, array $es, int $i): bool
     {
+        $prior = $c->noteScan;
+        $from = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
+            && $prior['end'] <= $i && $prior['retracted'] === count($c->retracted) ? $prior['end'] : 0;
         $asked = false;
-        for ($j = 0; $j < $i; $j++) {
+        for ($j = $from; $j < $i; $j++) {
             $text = $es[$j];
             if ($text->type !== 'text') {
                 continue;
@@ -376,6 +382,12 @@ final class Respell
                 }
             }
         }
+        $c->noteScan = [
+            'head' => $es[0] ?? null,
+            'length' => count($es),
+            'end' => $i,
+            'retracted' => count($c->retracted),
+        ];
 
         return $asked;
     }
