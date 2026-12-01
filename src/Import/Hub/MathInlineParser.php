@@ -19,6 +19,13 @@ use WeakReference;
 final class MathInlineParser implements InlineParserInterface
 {
     /**
+     * The input lines before CommonMark removes paragraph continuation indent.
+     *
+     * @var array<string>
+     */
+    private array $sourceLines;
+
+    /**
      * @var \WeakReference<\League\CommonMark\Parser\Cursor>|null
      */
     private ?WeakReference $cursor = null;
@@ -29,6 +36,11 @@ final class MathInlineParser implements InlineParserInterface
      * @var array<int, array<int>>
      */
     private array $runs = [];
+
+    public function __construct(string $source)
+    {
+        $this->sourceLines = preg_split('/\r\n|\r|\n/', $source) ?: [];
+    }
 
     public function getMatchDefinition(): InlineParserMatch
     {
@@ -65,9 +77,88 @@ final class MathInlineParser implements InlineParserInterface
 
             return true;
         }
-        $inlineContext->getContainer()->appendChild(new Math($display ? self::displayValue($raw) : $raw, $display));
+        $value = $display ? self::displayValue($this->sourceFirstLine($raw, $text, $start, $inlineContext)) : $raw;
+        $inlineContext->getContainer()->appendChild(new Math($value, $display));
 
         return true;
+    }
+
+    /**
+     * CommonMark drops paragraph continuation indent before inline parsing. Restore the first math content line from
+     * the source, after the enclosing quote or list prefix, so displayValue sees the same edge spaces as micromark.
+     */
+    private function sourceFirstLine(string $raw, string $text, int $at, InlineParserContext $context): string
+    {
+        $firstBreak = strpos($raw, "\n");
+        $end = $firstBreak === false ? false : strpos($raw, "\n", $firstBreak + 1);
+        $blockLine = $context->getContainer()->getStartLine();
+        if ($firstBreak === false || $blockLine === null) {
+            return $raw;
+        }
+        $line = $blockLine - 1 + substr_count(substr($text, 0, $at), "\n");
+        $opener = $this->sourceLines[$line] ?? '';
+        $content = $this->sourceLines[$line + 1] ?? '';
+        $previousBreak = strrpos(substr($text, 0, $at), "\n");
+        $begin = $previousBreak === false ? 0 : $previousBreak + 1;
+        $visible = substr($text, $begin, $at + 2 + $firstBreak - $begin);
+        if (!str_ends_with($opener, $visible)) {
+            return $raw;
+        }
+        $removed = substr($opener, 0, strlen($opener) - strlen($visible));
+        $prefix = self::contentPrefix($removed, $content);
+        if (strlen($content) < $prefix) {
+            return $raw;
+        }
+        $source = substr($content, $prefix);
+        $parsed = $end === false ? substr($raw, $firstBreak + 1) : substr($raw, $firstBreak + 1, $end - $firstBreak - 1);
+        $leading = strspn($source, " \t");
+        if ($end === false) {
+            if (!str_starts_with(substr($source, $leading), $parsed . '$$')) {
+                return $raw;
+            }
+            $source = substr($source, 0, $leading + strlen($parsed));
+        } elseif (ltrim($source, " \t") !== ltrim($parsed, " \t")) {
+            return $raw;
+        }
+
+        return substr($raw, 0, $firstBreak + 1) . $source . ($end === false ? '' : substr($raw, $end));
+    }
+
+    /**
+     * Finds the structural quote or list prefix without counting extra opener indent as formula indent.
+     */
+    private static function contentPrefix(string $removed, string &$content): int
+    {
+        $prefix = trim($removed) === '' ? 0 : strlen($removed);
+        if (preg_match('/^(?:[ \t]*>[ \t]?)+[ \t]*$/', $removed) === 1) {
+            $prefix = strlen(rtrim($removed, " \t")) + (strpbrk(substr($removed, -1), " \t") !== false ? 1 : 0);
+        }
+        if (preg_match('/(?:^|[ \t])(?:[-+*]|[0-9]+[.)])[ \t]*$/', $removed) === 1) {
+            $initialSpaces = strspn($content, ' ');
+            if ($initialSpaces < $prefix && ($content[$initialSpaces] ?? '') === "\t") {
+                $content = self::expandIndent($content);
+            }
+            if (strspn($content, ' ') < $prefix) {
+                $prefix = 0;
+            }
+        }
+
+        return $prefix;
+    }
+
+    /**
+     * A list continuation tab uses CommonMark's four-column stop before the math value is read.
+     */
+    private static function expandIndent(string $line): string
+    {
+        $spaces = '';
+        $at = 0;
+        while (($line[$at] ?? '') === ' ' || ($line[$at] ?? '') === "\t") {
+            $spaces .= $line[$at] === ' ' ? ' ' : str_repeat(' ', 4 - strlen($spaces) % 4);
+            $at++;
+        }
+
+        return $spaces . substr($line, $at);
     }
 
     /**
