@@ -25,7 +25,7 @@ yourself:
 
 | Import format | Package |
 |---|---|
-| `markdown`, `gfm` | `composer require league/commonmark` |
+| `markdown`, `gfm` | `composer require league/commonmark:^2.10.9` |
 | `djot` | `composer require php-collective/djot` |
 
 Without it, `importDocument()` throws `ImportInputError` and `carve import` exits with `import-input-invalid`, both
