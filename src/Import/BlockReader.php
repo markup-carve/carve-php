@@ -911,7 +911,13 @@ final class BlockReader
         if ($code !== null && ($others > 0 || count($classes) > ($language === null ? 0 : 1))) {
             $this->context->report($code, 'import-attribute-dropped', 'Code element attributes other than language dropped');
         }
-        $value = $code === null ? $node->plain() : $code->plain();
+        $value = '';
+        foreach ($node->children as $child) {
+            $text = Elements::codeValue($child, $this->context);
+            if ($code === null || $child === $code) {
+                $value .= $text;
+            }
+        }
         $out = ['type' => 'code_block', 'value' => $value !== '' && !str_ends_with($value, "\n") ? $value . "\n" : $value];
         if ($language !== null && $language !== '') {
             $out['syntax'] = $language;
