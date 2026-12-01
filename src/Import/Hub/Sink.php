@@ -48,6 +48,11 @@ final class Sink
     public array $noteLabels = [];
 
     /**
+     * @var array<array{key: string, before: int}> The place of Djot notes among their source blocks.
+     */
+    public array $djotNotePositions = [];
+
+    /**
      * carve#7070: the GFM link reference definitions in source order; null where the input has none to read.
      *
      * @var array<array{type: string, key: string, namespace: string, href: string, tooltip?: string}>|null

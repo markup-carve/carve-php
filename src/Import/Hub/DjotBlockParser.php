@@ -44,6 +44,11 @@ final class DjotBlockParser extends BlockParser
      */
     public array $attributedNotes = [];
 
+    /**
+     * @var array<array{key: string, before: int}> The authored place of each top-level definition among Djot blocks.
+     */
+    public array $notePositions = [];
+
     private ?string $spaceMarker = null;
 
     /**
@@ -64,6 +69,7 @@ final class DjotBlockParser extends BlockParser
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
+        $this->notePositions = [];
     }
 
     /**
@@ -76,6 +82,14 @@ final class DjotBlockParser extends BlockParser
         $this->djotInline->attributeIds = new WeakMap();
         $document = parent::parse($input);
         $this->carried = null;
+        $positions = [];
+        foreach ($this->notes[$document] ?? [] as [$before, $note]) {
+            // A later definition replaces an earlier one in the library; only its final authored place survives.
+            $key = $note->getLabel();
+            unset($positions[$key]);
+            $positions[$key] = ['key' => $key, 'before' => $before];
+        }
+        $this->notePositions = array_values($positions);
         DjotNoteHeadingIds::apply($document, $this->notes, $this->djotInline->attributeIds);
         $this->notes = new WeakMap();
         foreach ($this->ownClasses as $node => $class) {
@@ -152,6 +166,22 @@ final class DjotBlockParser extends BlockParser
     public function hasUndefinedReference(Image $image): bool
     {
         return isset($this->labels[$image]) && $this->getReference($this->labels[$image]) === null;
+    }
+
+    /**
+     * The key and form of a reference the Djot library leaves without a destination. Its HTML needs the Carve
+     * reference carrier, or the HTML importer sees only the link's text.
+     *
+     * @return array{string, bool}|null
+     */
+    public function unresolvedReference(Link|Image $node): ?array
+    {
+        $key = $this->labels[$node] ?? null;
+        if ($key === null || $key === '' || $this->getReference($key) !== null) {
+            return null;
+        }
+
+        return [$key, $node->getReferenceLabel() === ''];
     }
 
     /**
@@ -321,6 +351,51 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * djot.js starts an empty term and a list in its description when a description marker holds only a list marker.
+     * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
+     * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     */
+    protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
+    {
+        $changed = false;
+        $end = $start;
+        while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
+            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $lines[$end]) === 1) {
+                $changed = true;
+            }
+            $end++;
+        }
+        if (!$changed) {
+            return parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap);
+        }
+        $view = [];
+        $map = [];
+        $origin = [];
+        for ($at = $start; $at < $end; $at++) {
+            $line = $lines[$at];
+            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $line, $match) === 1) {
+                foreach ([':', '', '  ' . $match[1]] as $replacement) {
+                    $view[] = $replacement;
+                    $map[] = $lineMap[$at] ?? $at;
+                    $origin[] = $at;
+                }
+            } else {
+                $view[] = $line;
+                $map[] = $lineMap[$at] ?? $at;
+                $origin[] = $at;
+            }
+        }
+        $consumed = parent::tryParseDjotDefinitionList($parent, $view, 0, $map);
+
+        return $consumed === null ? null : $origin[$consumed - 1] + 1 - $start;
     }
 
     /**

@@ -253,9 +253,9 @@ final class HubImporterTest extends TestCase
     {
         return [
             'label that never closes' => ["[a][[b]\n", "\\[a]\\[[b]\n"],
-            'label holding a link' => ["[a][b[c]](x) d]\n\n[b[c]](x) d]: /u\n", "a\n\n\\[b[c\\]](x) d]: /u\n"],
-            'label holding verbatim' => ["[a][b `]` c]\n\n[b `]` c]: /u\n", "a\n\n[b `]` c]: /u\n"],
-            'collapsed label with a bracket' => ["][r]][](x)\n\n[r]: y\n", "]r](x)\n"],
+            'label holding a link' => ["[a][b[c]](x) d]\n\n[b[c]](x) d]: /u\n", "[a][b[c]](x) d]\n\n\\[b[c\\]](x) d]: /u\n"],
+            'label holding verbatim' => ["[a][b `]` c]\n\n[b `]` c]: /u\n", "[a][b `]` c]\n\n[b `]` c]: /u\n"],
+            'collapsed label with a bracket' => ["][r]][](x)\n\n[r]: y\n", "][r\\]][](x)\n"],
             'collapsed label with an escape' => ["[a \\[b][]\n\n[a [b]: /u\n", "[a \\[b](/u)\n"],
             'span before a failed attribute' => ["[r]{=x}\n", "[r]{}{=x}\n"],
             'span before emphasis in braces' => ["[a]{_b_}\n", "[a]{}/b/\n"],
@@ -333,19 +333,19 @@ final class HubImporterTest extends TestCase
     }
 
     /**
-     * djot.js renders an image with an undefined reference as `<img>` with only its own attributes, which the HTML
-     * importer keeps as an image with no `src` (carve#6975). Sources as carve-js writes them.
+     * djot.js retains an image with an undefined reference as unresolved source (carve#6975).
+     * Sources as carve-js writes them.
      *
      * @return array<string, array{string, string}>
      */
     public static function djotUndefinedImageProvider(): array
     {
         return [
-            'alone' => ["![a][r]\n", "![]()\n"],
-            'in text' => ["x ![a][r] y\n", "x ![]() y\n"],
-            'with attributes' => ["![a][r]{.c}\n", "![](){.c}\n"],
-            'with its own src and alt' => ["![a][r]{src=foo alt=bar}\n", "![bar](foo)\n"],
-            'collapsed label' => ["![a][]\n", "![]()\n"],
+            'alone' => ["![a][r]\n", "![a][r]\n"],
+            'in text' => ["x ![a][r] y\n", "x ![a][r] y\n"],
+            'with attributes' => ["![a][r]{.c}\n", "![a][r]{.c}\n"],
+            'with its own src and alt' => ["![a][r]{src=foo alt=bar}\n", "![a][r]\n\n[r]: foo\n"],
+            'collapsed label' => ["![a][]\n", "![a][]\n"],
             'defined with an empty destination' => ["![a][b]\n\n[b]:\n", "![a]()\n"],
         ];
     }
