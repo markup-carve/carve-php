@@ -1631,6 +1631,19 @@ final class Writer
     {
         $parsed = self::$parsedSource;
         self::$parsedSource = null;
+
+        return self::canonicalRepeatedGroups($tree, $layout, $options, $parsed)
+            ?? self::writeCheckedOrdinary($tree, $layout, $options, $parsed);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     */
+    private static function writeCheckedOrdinary(array $tree, ?array $layout, array $options, ?string $parsed): WriteResult
+    {
         $risk = self::hasRoundRisk($tree);
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups]
             = self::firstWrite($tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null);
@@ -5258,6 +5271,175 @@ final class Writer
         }
 
         return true;
+    }
+
+    /**
+     * A parsed document of independent groups can keep their canonical forms without first writing the whole tree.
+     * Each distinct group is checked by the same alone writer used after the local write, and the join reads back.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     */
+    private static function canonicalRepeatedGroups(
+        array $tree,
+        ?array $layout,
+        array $options,
+        ?string $parsed,
+    ): ?WriteResult {
+        $input = self::canonicalGroupInputs($tree, $layout, $options, $parsed);
+        if ($input === null || $layout === null) {
+            return null;
+        }
+        [$children, $texts, $kinds] = $input;
+        $index = self::rootIndex($layout);
+        $verbatimIndex = self::$verbatimLayout === null ? null : self::rootIndex(self::$verbatimLayout);
+        $forms = [];
+        $joined = [];
+        $outerUndecided = self::$firstUndecided;
+        try {
+            foreach ($children as $at => $child) {
+                $subLayout = self::remapRange($layout, $index, $at, $at);
+                $verbatim = $verbatimIndex === null ? null
+                    : self::remapRange(self::$verbatimLayout, $verbatimIndex, $at, $at);
+                $key = hash('xxh128', serialize([
+                    $kinds[$at], self::groupFactsKey($subLayout), self::groupFactsKey($verbatim),
+                ]));
+                if (!array_key_exists($key, $forms)) {
+                    $sub = $tree;
+                    $sub['children'] = [$child];
+                    [, $captures] = self::recording(static fn (): array => self::localWrite($sub, $subLayout, $options, false), false);
+                    [$local, $ranges] = $captures[0] ?? ['', null];
+                    $text = $ranges === null || count($ranges) !== 1 ? null
+                        : substr($local, $ranges[0][2], $ranges[0][3] - $ranges[0][2]);
+                    $forms[$key] = $text === null ? null
+                        : self::aloneForm($sub, $subLayout, $options, $text, 0, true, [$texts[$at], $verbatim]);
+                }
+                if ($forms[$key] === null) {
+                    return null;
+                }
+                $joined[] = $forms[$key];
+            }
+        } finally {
+            self::$firstUndecided = $outerUndecided;
+        }
+        $candidate = implode("\n\n", $joined) . "\n";
+        if ($candidate === $parsed || self::readsBack($candidate, self::trimmedPrint($tree, $layout, $options), $options)) {
+            return new WriteResult($candidate, []);
+        }
+
+        return null;
+    }
+
+    /**
+     * Groups that the parsed source separates and repeats often enough to profit from an alone write.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     *
+     * @return array{array<int, mixed>, array<int, string>, array<int, string>}|null
+     */
+    private static function canonicalGroupInputs(array $tree, ?array $layout, array $options, ?string $parsed): ?array
+    {
+        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        if (
+            $parsed === null || $layout === null || self::$inGroups || self::$lossTarget !== null
+            || count($tree) !== 3 || count($children) < 32 || strlen($parsed) < 4096
+            || !self::plainGroups($tree, $options)
+        ) {
+            return null;
+        }
+        $source = $layout['source'] ?? null;
+        if (is_string($source) && ($layout['encoding'] ?? null) === 'base64') {
+            $source = base64_decode($source, true);
+        }
+        if ($source !== $parsed) {
+            return null;
+        }
+        $spans = self::separateSourceGroups($layout, count($children), $parsed);
+        if ($spans === null) {
+            return null;
+        }
+        $texts = [];
+        $kinds = [];
+        foreach ($children as $at => $child) {
+            $texts[$at] = substr($parsed, $spans[$at][0], $spans[$at][1] - $spans[$at][0]) . "\n";
+            $kinds[$at] = hash('xxh128', TreeEquality::fingerprint($child) . "\0" . $texts[$at]);
+        }
+
+        return count(array_unique($kinds)) * 2 > count($children) ? null : [$children, $texts, $kinds];
+    }
+
+    /**
+     * The sidecar facts that can change a group's bytes, without positions in the whole source. A group's own source
+     * bytes and tree are separate parts of the key.
+     *
+     * @param array<mixed>|null $layout
+     *
+     * @return array<string, array<mixed>>
+     */
+    private static function groupFactsKey(?array $layout): array
+    {
+        $used = array_fill_keys([
+            'bare', 'continuationLines', 'fenced', 'hardBreakOpener', 'headerRows', 'sourceFormat', 'wraps', 'rawRef',
+            'optionSpelling',
+        ], true);
+        $facts = [];
+        foreach (self::facts($layout) as $path => $entry) {
+            $facts[$path] = array_intersect_key($entry, $used);
+        }
+
+        return $facts;
+    }
+
+    /**
+     * The source spans of top-level blocks with one blank line between each pair. A block with a different boundary
+     * needs the whole-document writer to decide its group.
+     *
+     * @param array<mixed> $layout
+     * @param string $source
+     * @param int $count
+     *
+     * @return array<int, array{int, int}>|null
+     */
+    private static function separateSourceGroups(array $layout, int $count, string $source): ?array
+    {
+        $spans = [];
+        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+            if (
+                !is_array($entry) || !is_string($entry['path'] ?? null)
+                || preg_match('~^/children/(\d+)$~', $entry['path'], $match) !== 1
+            ) {
+                continue;
+            }
+            $at = (int)$match[1];
+            if (
+                $at >= $count || isset($spans[$at]) || !is_int($entry['startByte'] ?? null)
+                || !is_int($entry['endByte'] ?? null)
+            ) {
+                return null;
+            }
+            $spans[$at] = [$entry['startByte'], $entry['endByte']];
+        }
+        if (count($spans) !== $count) {
+            return null;
+        }
+        ksort($spans);
+        $end = 0;
+        foreach ($spans as $at => [$start, $stop]) {
+            if (
+                $start < $end || $stop < $start || $stop > strlen($source)
+                || substr($source, $end, $start - $end) !== ($at === 0 ? '' : "\n\n")
+            ) {
+                return null;
+            }
+            $end = $stop;
+        }
+
+        return strspn($source, "\n", $end) === strlen($source) - $end ? $spans : null;
     }
 
     /**
