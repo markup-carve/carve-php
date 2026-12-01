@@ -221,6 +221,8 @@ final class Carve
             $source = $input;
             self::checkRenderInput($source, $opts);
             [$doc, $findings, $facts] = self::parsed($source, $opts, true);
+            // carve#7241: the TOC placement budget measures authored title nodes with their positions.
+            $doc->layout['transformSource'] = $source;
         } else {
             [$doc, $source, $facts] = self::resolvedTree($input, $opts);
             $findings = new Findings();

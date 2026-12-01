@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -27,6 +29,18 @@ final class Toc
      * @var array<string, true>
      */
     private const WINDOW_KEYS = ['depth' => true, 'from' => true, 'to' => true];
+
+    /**
+     * carve#7241: the 0.1 output budget of repeated placements, a floor and a multiple of the input bytes.
+     *
+     * @var int
+     */
+    private const BUDGET_BYTES = 1_000_000;
+
+    /**
+     * @var int
+     */
+    private const BUDGET_FACTOR = 8;
 
     public static function clamp(?int $value, int $fallback = 1): int
     {
@@ -114,9 +128,9 @@ final class Toc
                 return $view;
             }
             NavTree::declare($view, self::PLACEMENT, ['title', 'body', 'list']);
-            $place = static fn (Node $node): ?array => $node->type === 'directive' && ($node->f['kind'] ?? null) === 'toc'
-                ? [self::place($node, $entries)] : null;
-            NavTree::rewrite($view, $place, false);
+            $source = $view->layout['transformSource'] ?? null;
+            $rewrite = self::placementRewrite($entries, $directives, self::budget($view, $directives), $source);
+            NavTree::rewrite($view, $rewrite, false, [], false);
 
             return $view;
         };
@@ -129,6 +143,98 @@ final class Toc
             buildTimeRenderer: self::renderPlacement(...),
             documentTransform: $run,
         );
+    }
+
+    /**
+     * The entry bytes all placements of `$view` may write. One placement cannot amplify its headings across the
+     * document; repeated ones need an independent upper bound because a supplied tree may claim any srcByteLength.
+     */
+    private static function budget(Node $view, int $directives): int
+    {
+        $srcBytes = is_int($view->f['srcByteLength'] ?? null) ? $view->f['srcByteLength'] : 0;
+        $sourceBytes = $directives === 1 || $srcBytes * self::BUDGET_FACTOR <= self::BUDGET_BYTES
+            ? $srcBytes : min($srcBytes, strlen(TreeEncoder::json($view, null)));
+
+        return max(self::BUDGET_BYTES, self::BUDGET_FACTOR * $sourceBytes);
+    }
+
+    /**
+     * @param array<array{level: int, id: string, text: array<\MarkupCarve\Carve\Node>}> $entries
+     * @param int $directives
+     * @param int $budget
+     * @param mixed $source
+     *
+     * @return \Closure(\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Node>): (array<\MarkupCarve\Carve\Node>|null)
+     */
+    private static function placementRewrite(array $entries, int $directives, int $budget, mixed $source): Closure
+    {
+        $positions = is_string($source) ? TreeEncoder::positions($source) : null;
+        $plans = [];
+        $openLevels = [];
+        $rewrite = static function (
+            Node $node,
+            array $ancestors,
+        ) use (
+            &$rewrite,
+            &$plans,
+            &$budget,
+            &$openLevels,
+            $entries,
+            $directives,
+            $positions,
+        ): ?array {
+            if ($node->type === 'heading' && count($ancestors) === 1) {
+                $level = $node->f['level'] ?? 1;
+                self::openLevel($openLevels, is_int($level) ? $level : 1);
+            }
+            if ($node->type !== 'directive' || ($node->f['kind'] ?? null) !== 'toc') {
+                return null;
+            }
+            // The authored body renders before this nav. Transform nested placements first, then charge this one.
+            $fallbackBody = array_map(Extensions::copy(...), $node->children ?? []);
+            NavTree::rewrite($node, $rewrite, false, $ancestors, false);
+            [$minLevel, $maxLevel] = self::window(NavTree::attrs($node));
+            $plan = $plans[$minLevel * 10 + $maxLevel] ??= self::plan($entries, $minLevel, $maxLevel, $directives > 1);
+            $cost = $plan['cost'] + 2 * (count($openLevels) + count($ancestors) - 1) * $plan['entries']
+                + self::authoredCost($node, $positions);
+            $included = $plan['list'] !== null && $cost <= $budget;
+            if ($included) {
+                $budget -= $cost;
+            }
+
+            return [self::place($node, $included ? $plan['list'] : null, $fallbackBody)];
+        };
+
+        return $rewrite;
+    }
+
+    /**
+     * @param array<int> $openLevels
+     * @param int $level
+     */
+    private static function openLevel(array &$openLevels, int $level): void
+    {
+        $top = count($openLevels) - 1;
+        while ($top >= 0 && $openLevels[$top] >= $level) {
+            array_pop($openLevels);
+            $top--;
+        }
+        $openLevels[] = $level;
+    }
+
+    /**
+     * The budget an authored directive's attributes, title and label take, measured as the directive spells them.
+     */
+    private static function authoredCost(Node $directive, ?TreeEncoder $positions): int
+    {
+        $attrs = NavTree::attrs($directive);
+        $title = $directive->f['title'] ?? null;
+        $label = $directive->f['groupLabel'] ?? null;
+        if ($attrs === null && !is_array($title) && $label === null) {
+            return 0;
+        }
+
+        return 6 * self::jsonLength([$attrs, $title, $label], $positions);
     }
 
     /**
@@ -222,26 +328,26 @@ final class Toc
 
     /**
      * @param \MarkupCarve\Carve\Node $directive
-     * @param array<array{level: int, id: string, text: array<\MarkupCarve\Carve\Node>}> $entries
+     * @param \MarkupCarve\Carve\Node|null $list The generated list, or null when there is none or the budget is spent.
+     * @param array<\MarkupCarve\Carve\Node> $fallbackBody
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function place(Node $directive, array $entries): Node
+    private static function place(Node $directive, ?Node $list, array $fallbackBody): Node
     {
         $attrs = NavTree::attrs($directive);
-        [$minLevel, $maxLevel] = self::window($attrs);
-        $inWindow = static fn (array $e): bool => $e['level'] >= $minLevel && $e['level'] <= $maxLevel;
-        $list = self::entryList(array_values(array_filter($entries, $inWindow)), false);
         $body = $directive->children ?? [];
         $title = is_array($directive->f['title'] ?? null) ? PlainText::nodes($directive->f['title']) : null;
         $fallback = [];
         if ($title !== null) {
             $fallback[] = new Node('paragraph', [new Node('strong', array_map(Extensions::copy(...), $title))]);
         }
-        array_push($fallback, ...array_map(Extensions::copy(...), $body));
+        array_push($fallback, ...$fallbackBody);
+        // Both the registered renderer and the renderer-free fallback read the same bounded list slot.
         if ($list !== null) {
-            $fallback[] = Extensions::copy($list);
+            $fallback[] = $list;
         }
+        $label = $directive->f['groupLabel'] ?? null;
         $slots = ['body' => $body, 'list' => $list === null ? [] : [$list]];
         if ($title !== null) {
             $slots['title'] = $title;
@@ -258,11 +364,110 @@ final class Toc
         $node->f['attrs'] = $own;
         $node->f['slots'] = $slots;
         $node->f['fallback'] = $fallback;
-        if (is_string($directive->f['groupLabel'] ?? null)) {
-            $node->f['props'] = ['label' => $directive->f['groupLabel']];
+        if (is_string($label)) {
+            $node->f['props'] = ['label' => $label];
         }
 
         return $node;
+    }
+
+    /**
+     * @param array<array{level: int, id: string, text: array<\MarkupCarve\Carve\Node>}> $entries
+     * @param bool $repeated
+     * @param int $maxLevel
+     * @param int $minLevel
+     *
+     * @return array{list: \MarkupCarve\Carve\Node|null, cost: int, entries: int}
+     */
+    private static function plan(array $entries, int $minLevel, int $maxLevel, bool $repeated): array
+    {
+        $selected = array_values(array_filter(
+            $entries,
+            static fn (array $e): bool => $e['level'] >= $minLevel && $e['level'] <= $maxLevel,
+        ));
+        $list = self::entryList($selected, false);
+        // Positions do not render in the generated list. Six times the JSON length covers HTML entity expansion.
+        $cost = $list === null || !$repeated ? 0 : self::simpleListCost($selected, $minLevel) ?? 6 * self::jsonLength($list) + 512;
+
+        return ['list' => $list, 'cost' => $cost, 'entries' => count($selected)];
+    }
+
+    /**
+     * @param array<array{level: int, id: string, text: array<\MarkupCarve\Carve\Node>}> $entries
+     * @param int $minLevel
+     */
+    private static function simpleListCost(array $entries, int $minLevel): ?int
+    {
+        $cost = 64;
+        $previous = 0;
+        foreach ($entries as $item) {
+            if (preg_match('/^[A-Za-z0-9_-]*$/', $item['id']) !== 1) {
+                return null;
+            }
+            $text = '';
+            foreach ($item['text'] as $inline) {
+                $value = $inline->f['value'] ?? null;
+                if (
+                    $inline->type !== 'text' || !is_string($value) || preg_match('/^[A-Za-z0-9 _]*$/', $value) !== 1
+                    || array_diff_key($inline->f, ['value' => true, 'segments' => true]) !== []
+                ) {
+                    return null;
+                }
+                $text .= $value;
+            }
+            // Link and item tags, one line break, and indentation at this heading's list level.
+            $cost += strlen($item['id']) + strlen($text) + 42 + 2 * ($item['level'] - $minLevel);
+            if ($previous !== 0 && $item['level'] > $previous) {
+                $cost += 30; // a nested list opens and closes
+            }
+            $previous = $item['level'];
+        }
+
+        return $cost;
+    }
+
+    /**
+     * The bytes of the JSON of `$value`, the measure of authored content in the placement budget. Without `$positions`
+     * it leaves out positions and segments; with them it keeps both, as the authored directive spells them.
+     *
+     * @param mixed $value
+     * @param \MarkupCarve\Carve\Json\TreeEncoder|null $positions
+     */
+    private static function jsonLength(mixed $value, ?TreeEncoder $positions = null): int
+    {
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+
+        return strlen((string)json_encode(self::plain($value, $positions !== null, $positions), $flags));
+    }
+
+    /**
+     * @param mixed $value
+     * @param bool $authored
+     * @param \MarkupCarve\Carve\Json\TreeEncoder|null $positions
+     */
+    private static function plain(mixed $value, bool $authored, ?TreeEncoder $positions): mixed
+    {
+        if ($value instanceof Node) {
+            $out = ['type' => $value->type];
+            foreach ($value->f as $key => $field) {
+                if ($key !== 'pos' && ($authored || $key !== 'segments')) {
+                    $out[$key] = self::plain($field, $authored, $positions);
+                }
+            }
+            if ($value->children !== null) {
+                $out['children'] = self::plain($value->children, $authored, $positions);
+            }
+            if ($positions !== null && $value->start >= 0 && $value->end >= $value->start && $value->file === null) {
+                $out['pos'] = $positions->position(($value->start << 32) | $value->end);
+            }
+
+            return $out;
+        }
+        if ($value instanceof Attrs) {
+            return array_filter(['id' => $value->id, 'classes' => $value->classes, 'keyValues' => $value->pairs]);
+        }
+
+        return is_array($value) ? array_map(static fn ($v) => self::plain($v, $authored, $positions), $value) : $value;
     }
 
     private static function navName(RenderHost $host, Node $node): string
