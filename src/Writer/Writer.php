@@ -149,6 +149,13 @@ final class Writer
     private static ?array $verbatimLayout = null;
 
     /**
+     * Whether the fallbacks after the rounds settle a lossy write of the tree being written (carve-js `settleLosses`).
+     *
+     * @var (\Closure(\MarkupCarve\Carve\Writer\WriteResult): bool)|null
+     */
+    private static ?Closure $lossSettles = null;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */
@@ -391,7 +398,15 @@ final class Writer
             $verbatim = self::verbatimTexts($tree, $layout, $options);
             $writeLayout = $verbatim === [] ? $layout : self::withoutRawRefs($layout);
             $outerVerbatim = self::$verbatimLayout;
+            $outerSettles = self::$lossSettles;
             self::$verbatimLayout = $verbatim === [] ? null : $layout;
+            self::$lossSettles = static fn (WriteResult $lossy): bool => self::settledAfterRounds(
+                $lossy,
+                $verbatim,
+                $tree,
+                $layout,
+                $options,
+            )->diagnostics === [];
             try {
                 $written = ReadbackRound::memoized(static fn (): WriteResult => Blocks::withLeadMemo(
                     static fn (): WriteResult => WriteMemo::scoped(
@@ -402,12 +417,9 @@ final class Writer
                 ));
             } finally {
                 self::$verbatimLayout = $outerVerbatim;
+                self::$lossSettles = $outerSettles;
             }
-            // The loss is judged after the verbatim texts are restored, so a refused rounds form may still read back.
-            if ($verbatim !== [] && ($written->diagnostics === [] || self::onlyRefused($written))) {
-                $written = self::withVerbatimReferences($written, $verbatim, $tree, $layout, $options);
-            }
-            $written = self::withAuthoredBlock($written, $tree, $layout, $options);
+            $written = self::settledAfterRounds($written, $verbatim, $tree, $layout, $options);
 
             $written = self::withAttributeValueLosses($written, $losses, $fallbackNodes);
             $written = self::withUnreadLosses($written, $tree, $layout, $options);
@@ -422,6 +434,30 @@ final class Writer
             self::$readPrints = $readPrints;
             self::$trimmedPrints = $trimmedPrints;
         }
+    }
+
+    /**
+     * The verbatim reference texts, then the authored blocks, for a write the rounds left lossy.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, array{string, bool}> $verbatim
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private static function settledAfterRounds(
+        WriteResult $written,
+        array $verbatim,
+        array $tree,
+        ?array $layout,
+        array $options,
+    ): WriteResult {
+        // The loss is judged after the verbatim texts are restored, so a refused rounds form may still read back.
+        if ($verbatim !== [] && ($written->diagnostics === [] || self::onlyRefused($written))) {
+            $written = self::withVerbatimReferences($written, $verbatim, $tree, $layout, $options);
+        }
+
+        return self::withAuthoredBlock($written, $tree, $layout, $options);
     }
 
     /**
@@ -5346,6 +5382,10 @@ final class Writer
             self::$firstUndecided = $outer;
         }
         if ($written->diagnostics === [] || !$undecided || self::$lossTarget !== null) {
+            return $written;
+        }
+        // A loss the fallbacks after the rounds settle needs no second check of the whole tree (carve-js `settleLosses`).
+        if (self::onlyRefused($written) && self::$lossSettles !== null && (self::$lossSettles)($written)) {
             return $written;
         }
 
