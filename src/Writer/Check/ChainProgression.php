@@ -67,9 +67,9 @@ final class ChainProgression
     }
 
     /**
-     * Where the last steps of `trail` repeat with a period of up to four, each step `period` steps after another
-     * shifted by the same number of later text nodes and characters over two whole periods, the escapes that continue
-     * that shift, in order, up to the first that is not the same unescaped character as the step it continues.
+     * Where the last steps of `trail` repeat with a period of up to four, each position in that period moves by the
+     * same text-node and character shift over two whole periods. Return the escapes that continue those shifts, in
+     * order, up to the first that is not the same unescaped character as the step it continues.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param self $order
@@ -89,9 +89,9 @@ final class ChainProgression
         }
         $steps = count($places);
         for ($period = 1; $period <= self::MAX_PERIOD && 3 * $period <= $steps; $period++) {
-            $shift = self::shiftOver($places, $period);
-            if ($shift !== null) {
-                return self::continued($w, $order, $places, $period, $shift);
+            $shifts = self::shiftOver($places, $period);
+            if ($shifts !== null) {
+                return self::continued($w, $order, $places, $period, $shifts);
             }
         }
 
@@ -102,24 +102,30 @@ final class ChainProgression
      * @param list<array{int, int}> $places
      * @param int $period
      *
-     * @return array{int, int}|null
+     * @return list<array{int, int}>|null
      */
     private static function shiftOver(array $places, int $period): ?array
     {
-        $last = count($places) - 1;
-        $texts = $places[$last][0] - $places[$last - $period][0];
-        $chars = $places[$last][1] - $places[$last - $period][1];
-        // Within one text node the rounds do not keep a fixed step: a run of brackets skips one near its end.
-        if ($texts <= 0) {
-            return null;
+        $start = count($places) - $period;
+        $shifts = [];
+        for ($slot = 0; $slot < $period; $slot++) {
+            $here = $places[$start + $slot];
+            $prior = $places[$start + $slot - $period];
+            $shift = [$here[0] - $prior[0], $here[1] - $prior[1]];
+            if ($shift[0] === 0 && $shift[1] === 0) {
+                return null;
+            }
+            $shifts[] = $shift;
         }
-        for ($k = count($places) - 2 * $period; $k < $last; $k++) {
-            if ($places[$k][0] - $places[$k - $period][0] !== $texts || $places[$k][1] - $places[$k - $period][1] !== $chars) {
+        for ($slot = 0; $slot < $period; $slot++) {
+            $here = $places[$start + $slot - $period];
+            $prior = $places[$start + $slot - 2 * $period];
+            if ($here[0] - $prior[0] !== $shifts[$slot][0] || $here[1] - $prior[1] !== $shifts[$slot][1]) {
                 return null;
             }
         }
 
-        return [$texts, $chars];
+        return $shifts;
     }
 
     /**
@@ -127,11 +133,11 @@ final class ChainProgression
      * @param self $order
      * @param list<array{int, int}> $places
      * @param int $period
-     * @param array{int, int} $shift
+     * @param list<array{int, int}> $shifts
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>|null
      */
-    private static function continued(WriterState $w, self $order, array $places, int $period, array $shift): ?array
+    private static function continued(WriterState $w, self $order, array $places, int $period, array $shifts): ?array
     {
         $next = [];
         $taken = [];
@@ -140,6 +146,7 @@ final class ChainProgression
         }
         for (;;) {
             [$index, $at] = $places[count($places) - $period];
+            $shift = $shifts[count($next) % $period];
             $node = $order->texts[$index + $shift[0]] ?? null;
             $offset = $at + $shift[1];
             if ($node === null || $offset < 0) {

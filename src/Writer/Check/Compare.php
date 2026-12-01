@@ -2764,10 +2764,27 @@ final class Compare
      */
     private static function writtenBreaks(Check $c, array $es, int $end): int
     {
-        $breaks = 0;
-        for ($k = 0; $k < $end; $k++) {
+        $prior = $c->breakPrefix;
+        $changed = $c->changes();
+        $current = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
+            && $prior['end'] <= $end && $prior['changes'] === $changed
+            && $prior['escapes'] === count($c->w->escapes) && $prior['forms'] === count($c->w->forms)
+            && $prior['flags'] === $c->flags ? $prior : null;
+        $breaks = $current['breaks'] ?? 0;
+        for ($k = $current['end'] ?? 0; $k < $end; $k++) {
             $breaks += substr_count($c->w->spell->inline($c->w, $es[$k], $c->flags), "\n");
         }
+
+        $c->breakPrefix = [
+            'head' => $es[0] ?? null,
+            'length' => count($es),
+            'end' => $end,
+            'breaks' => $breaks,
+            'changes' => $changed,
+            'escapes' => count($c->w->escapes),
+            'forms' => count($c->w->forms),
+            'flags' => $c->flags,
+        ];
 
         return $breaks;
     }

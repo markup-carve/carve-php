@@ -168,6 +168,21 @@ final class Check
 
     public bool $formsAround = false;
 
+    /**
+     * @var array{
+     *     head: \MarkupCarve\Carve\Writer\Check\Node|null, length: int, end: int, breaks: int,
+     *     changes: int, escapes: int, forms: int, flags: int
+     * }|null
+     */
+    public ?array $breakPrefix = null;
+
+    /**
+     * @var array{
+     *     head: \MarkupCarve\Carve\Writer\Check\Node|null, length: int, end: int, retracted: int
+     * }|null
+     */
+    public ?array $noteScan = null;
+
     public function __construct(public WriterState $w)
     {
     }
