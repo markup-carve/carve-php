@@ -1996,6 +1996,9 @@ final class Inline
     public static function first(array $node, Context $c): int
     {
         $type = self::str($node, 'type');
+        if ($type === 'ruby') {
+            return self::firstRuby($node, $c);
+        }
         $text = match ($type) {
             'text' => self::str($node, 'value'),
             'smart_punctuation' => self::str($node, 'source'),
@@ -2008,6 +2011,31 @@ final class Inline
         };
 
         return $text === '' ? -1 : Chars::at($text, 0);
+    }
+
+    /**
+     * A ruby has no opener in Carve. The text of its first base, or the first annotation parenthesis when that base
+     * is empty, is the right neighbor of the node before it.
+     *
+     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private static function firstRuby(array $node, Context $c): int
+    {
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
+            foreach (is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [] as $child) {
+                if (is_array($child)) {
+                    $first = self::first($child, $c);
+                    if ($first >= 0) {
+                        return $first;
+                    }
+                }
+            }
+
+            return 0x28;
+        }
+
+        return -1;
     }
 
     /**
@@ -2107,7 +2135,7 @@ final class Inline
             return $out;
         }
 
-        $out = $this->own($node, $type, $path, $c, $next);
+        $out = $this->own($node, $type, $path, $c, $next, $before);
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
             $this->loseEmptyContent($node, $path, $type);
@@ -2571,11 +2599,15 @@ final class Inline
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
+     * @param mixed $before
      *
      * @return string|null
      */
-    private function own(array $node, string $type, string $path, Context $c, int $next): ?string
+    private function own(array $node, string $type, string $path, Context $c, int $next, mixed $before): ?string
     {
+        if ($type === 'ruby') {
+            return $this->ruby($node, $path, $c, $before);
+        }
         if ($type === 'soft_break') {
             $c->runLog[] = new RunEntry($path, "\n", 1, [], '');
         }
@@ -2660,21 +2692,30 @@ final class Inline
      * @param array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param mixed $before
      *
      * @return string
      */
-    private function ruby(array $node, string $path, Context $c): string
+    private function ruby(array $node, string $path, Context $c, mixed $before): string
     {
         $this->w->lose($path, 'ruby', null);
         $out = '';
         [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
-        // Each base and annotation is written as content of its own, with no neighbor; a bracket around the ruby still
-        // reaches its text (C2-W-125).
+        // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
+        // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $c->inRuby = true;
         foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
             $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
             $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
             $c->last = 0;
+            if (
+                $k === 0 && is_array($before) && is_array($base[0] ?? null)
+                && self::str($before, 'type') === self::str($base[0], 'type')
+                && ($before['children'] ?? []) !== []
+                && isset(self::PAIRED[self::str($before, 'type')])
+            ) {
+                $c->last = ord(self::PAIRED[self::str($before, 'type')]);
+            }
             $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
             $c->last = 0;
             $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
@@ -2698,9 +2739,6 @@ final class Inline
     {
         if ($type === 'inline_extension') {
             return $this->extension($node, $path, $c, $next);
-        }
-        if ($type === 'ruby') {
-            return $this->ruby($node, $path, $c);
         }
 
         return $type === 'citation_group' ? $this->citations($node, $path) : null;
