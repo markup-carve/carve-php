@@ -137,6 +137,42 @@ final class ReferenceHrefLoss7218Test extends TestCase
         ], self::entries(Writer::writeWithDiagnostics($inactive)->diagnostics));
     }
 
+    public function testBodyNotePrecedesCaptionNoteForAHeadingReference(): void
+    {
+        $source = "[t][Hidden]\n\n> x [^b]\n^ cap [^a]\n\n[^a]: {#a}\n  = Hidden\n\n[^b]: {#b}\n  = Hidden\n";
+        $tree = self::tree($source);
+        self::assertSame('#b', self::firstLinkHref($tree));
+        $written = Writer::writeWithDiagnostics($tree);
+        self::assertSame($source, $written->source);
+        self::assertSame([], $written->diagnostics);
+
+        $tree['children'][0]['children'][0]['href'] = '#a';
+        self::assertSame([
+            ['field-unspellable', '/children/0/children/0/href'],
+        ], self::entries(Writer::writeWithDiagnostics($tree)->diagnostics));
+    }
+
+    public function testOneThousandBodyAndCaptionNoteMixesMatchReadback(): void
+    {
+        for ($variant = 0; $variant < 1000; $variant++) {
+            $label = 'Hidden' . $variant;
+            $body = (int)floor($variant / 4) % 2 === 0 ? 'b' : 'a';
+            $caption = $body === 'b' ? 'a' : 'b';
+            $host = match ($variant % 4) {
+                0 => "> x [^{$body}]\n^ cap [^{$caption}]",
+                1 => "> x [^{$body}]\n> y [^{$body}]\n^ cap [^{$caption}]",
+                2 => "| x [^{$body}] |\n^ cap [^{$caption}]",
+                default => "| x [^{$body}] |\n| y [^{$body}] |\n^ cap [^{$caption}]",
+            };
+            $source = "[t][{$label}]\n\n{$host}\n\n[^a]: {#a}\n  = {$label}\n[^b]: {#b}\n  = {$label}\n";
+            $tree = self::tree($source);
+            self::assertSame('#' . $body, self::firstLinkHref($tree), 'Variant ' . $variant);
+            $written = Writer::writeWithDiagnostics($tree);
+            self::assertSame([], $written->diagnostics, 'Variant ' . $variant);
+            self::assertSame(self::firstLinkHref($tree), self::firstLinkHref(self::tree($written->source)), 'Variant ' . $variant);
+        }
+    }
+
     public function testOneThousandHeadingAndNoteVariantsMatchReadback(): void
     {
         for ($variant = 0; $variant < 1000; $variant++) {
