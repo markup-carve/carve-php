@@ -13,6 +13,7 @@ use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
+use Djot\Node\Block\Paragraph;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -482,6 +483,8 @@ final class DjotBlockParser extends BlockParser
      * djot.js starts an empty term and a list in its description when a description marker holds only a list marker.
      * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
      * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
+     * A bare marker opens the item's blocks on the next line; the library would read an indented line there as more
+     * term text, so the view puts a blank line between them.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -493,7 +496,7 @@ final class DjotBlockParser extends BlockParser
         $changed = false;
         $end = $start;
         while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
-            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $lines[$end]) === 1) {
+            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $lines[$end]) === 1 || self::bareMarkerAbove($lines, $end)) {
                 $changed = true;
             }
             $end++;
@@ -512,6 +515,12 @@ final class DjotBlockParser extends BlockParser
                     $map[] = $lineMap[$at] ?? $at;
                     $origin[] = $at;
                 }
+            } elseif (self::bareMarkerAbove($lines, $at)) {
+                foreach ([':', ''] as $replacement) {
+                    $view[] = $replacement;
+                    $map[] = $lineMap[$at] ?? $at;
+                    $origin[] = $at;
+                }
             } else {
                 $view[] = $line;
                 $map[] = $lineMap[$at] ?? $at;
@@ -521,6 +530,16 @@ final class DjotBlockParser extends BlockParser
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $consumed === null ? null : $origin[$consumed - 1] + 1 - $start;
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $at
+     */
+    private static function bareMarkerAbove(array $lines, int $at): bool
+    {
+        return preg_match('/^:[ \t]*$/', $lines[$at]) === 1
+            && preg_match('/^[ \t]+\S/', $lines[$at + 1] ?? '') === 1;
     }
 
     /**
@@ -556,8 +575,33 @@ final class DjotBlockParser extends BlockParser
                 $list->appendChild($item);
             }
         }
+        self::paragraphTerms($split);
 
         return $consumed;
+    }
+
+    /**
+     * As in djot.js, the term is the first paragraph of the item: after a bare `:` and a blank line the library leaves
+     * the term empty and puts that paragraph in the description.
+     *
+     * @param array<\Djot\Node\Node> $items
+     */
+    private static function paragraphTerms(array $items): void
+    {
+        foreach ($items as $index => $term) {
+            $description = $items[$index + 1] ?? null;
+            if (!$term instanceof DefinitionTerm || $term->hasChildren() || !$description instanceof DefinitionDescription) {
+                continue;
+            }
+            $first = $description->getChildren()[0] ?? null;
+            if (!$first instanceof Paragraph) {
+                continue;
+            }
+            $description->removeChild($first);
+            foreach ($first->getChildren() as $child) {
+                $term->appendChild($child);
+            }
+        }
     }
 
     /**
