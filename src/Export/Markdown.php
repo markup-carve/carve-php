@@ -932,7 +932,14 @@ final class Markdown
                 // Escaped raw HTML is written unescaped for Markdown, so its underscores pair with literal ones (0.1).
                 $view .= self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
             } elseif ($node->children !== null) {
+                $flattened = self::flattenedInlines($node) !== null;
+                if (!$flattened) {
+                    $view .= '~';
+                }
                 self::underscoreView($node->children, $marks, $view);
+                if (!$flattened) {
+                    $view .= '~';
+                }
             } else {
                 // A generated inline may end in punctuation; its unknown edge counts as punctuation so marks cannot pair.
                 $view .= '~';
@@ -2470,7 +2477,7 @@ final class Markdown
      */
     private static function escapePipes(string $cell): string
     {
-        return (string)preg_replace_callback('/\\\\.|\|/s', static fn (array $m): string => $m[0] === '|' ? '\|' : $m[0], $cell);
+        return str_replace('|', '\\|', $cell);
     }
 
     /**
