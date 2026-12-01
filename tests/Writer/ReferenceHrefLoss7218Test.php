@@ -96,6 +96,103 @@ final class ReferenceHrefLoss7218Test extends TestCase
         self::assertSame([], $written->diagnostics);
     }
 
+    public function testUnusedFootnoteHeadingCannotKeepASuppliedHref(): void
+    {
+        $source = "[t][Hidden]\n\n[^n]: {#h}\n  = Hidden\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['children'][0]['href'] = '#h';
+
+        $written = Writer::writeWithDiagnostics($tree);
+        self::assertSame($source, $written->source);
+        self::assertSame([
+            ['field-unspellable', '/children/0/children/0/href'],
+        ], self::entries($written->diagnostics));
+        self::assertNull(self::firstLinkHref(self::tree($written->source)));
+        $this->expectException(CarveWriteError::class);
+        Writer::write($tree);
+    }
+
+    public function testBodyHeadingPrecedesAUsedFootnoteHeading(): void
+    {
+        $source = "[t][Hidden] [^n]\n\n[^n]: {#note}\n  = Hidden\n\n{#body}\n= Hidden\n";
+        $tree = self::tree($source);
+        self::assertSame('#body', self::firstLinkHref($tree));
+        self::assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
+        $tree['children'][0]['children'][0]['href'] = '#note';
+        self::assertSame([
+            ['field-unspellable', '/children/0/children/0/href'],
+        ], self::entries(Writer::writeWithDiagnostics($tree)->diagnostics));
+    }
+
+    public function testNestedUsedFootnoteHeadingIsVisibleOnlyWhenReached(): void
+    {
+        $active = self::tree("[t][Hidden] [^outer]\n\n[^outer]: [^inner]\n[^inner]: {#h}\n  = Hidden\n");
+        self::assertSame('#h', self::firstLinkHref($active));
+        self::assertSame([], Writer::writeWithDiagnostics($active)->diagnostics);
+
+        $inactive = self::tree("[t][Hidden]\n\n[^outer]: [^inner]\n[^inner]: {#h}\n  = Hidden\n");
+        $inactive['children'][0]['children'][0]['href'] = '#h';
+        self::assertSame([
+            ['field-unspellable', '/children/0/children/0/href'],
+        ], self::entries(Writer::writeWithDiagnostics($inactive)->diagnostics));
+    }
+
+    public function testOneThousandHeadingAndNoteVariantsMatchReadback(): void
+    {
+        for ($variant = 0; $variant < 1000; $variant++) {
+            $label = 'Hidden' . (int)(floor($variant / 10) % 20);
+            $id = 'note' . ($variant % 10);
+            $source = self::variantSource((int)floor($variant / 200), $label, $id);
+            $tree = self::tree($source);
+            $path = $variant < 800 ? '/children/0/children/0/href' : '/children/0/children/0/children/0/href';
+            if ($variant < 800) {
+                $link = &$tree['children'][0]['children'][0];
+            } else {
+                $link = &$tree['children'][0]['children'][0]['children'][0];
+            }
+            $link['href'] = $variant % 2 === 0 ? '#' . $id : '#other';
+            $written = Writer::writeWithDiagnostics($tree);
+            $readback = self::firstLinkHref(self::tree($written->source));
+            $loss = in_array(['field-unspellable', $path], self::entries($written->diagnostics), true);
+            self::assertSame($link['href'] !== $readback, $loss, 'Variant ' . $variant);
+            unset($link);
+        }
+    }
+
+    private static function variantSource(int $shape, string $label, string $id): string
+    {
+        $note = "[^n]: {#{$id}}\n  = {$label}\n";
+        $body = "\n{#body}\n= {$label}\n";
+
+        return match ($shape) {
+            0 => "[t][{$label}]\n\n" . $note,
+            1 => "[t][{$label}] [^n]\n\n" . $note,
+            2 => "[t][{$label}]\n\n" . $note . $body,
+            3 => "[t][{$label}] [^n]\n\n" . $note . $body,
+            default => "> [t][{$label}]\n\n" . $note,
+        };
+    }
+
+    /**
+     * @param array<mixed> $tree
+     */
+    private static function firstLinkHref(array $tree): ?string
+    {
+        if (($tree['type'] ?? null) === 'link') {
+            return is_string($tree['href'] ?? null) ? $tree['href'] : null;
+        }
+        foreach ($tree['children'] ?? [] as $child) {
+            if (is_array($child)) {
+                $href = self::firstLinkHref($child);
+                if ($href !== null) {
+                    return $href;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /**
      * @return array<string, mixed>
      */
