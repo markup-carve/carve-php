@@ -15,6 +15,12 @@ final class DjotHtml
     public static function html(string $input, Sink $sink): string
     {
         $sink->djotAltCarrier = self::imageAltCarrier($input);
+        $envelope = DjotFrontmatter::split($input);
+        if ($envelope !== null) {
+            $sink->frontmatterFormat = 'yaml';
+            $sink->frontmatter = $envelope['value'];
+            $input = $envelope['body'];
+        }
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
         $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
         $sink->djotNestedLinks = new DjotNestedLinks(
