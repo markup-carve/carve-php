@@ -245,4 +245,40 @@ final class Whitespace
 
         return $trimmed;
     }
+
+    /**
+     * C2-M-117: a line edge of a math value keeps only the whitespace a parse keeps there (C2-I-002).
+     */
+    public static function mathValue(string $value, HtmlNode $node, ImportContext $context): string
+    {
+        $lines = explode("\n", $value);
+        $last = count($lines) - 1;
+        foreach ($lines as $index => $line) {
+            $start = $index === 0 ? $line : ltrim($line, self::HORIZONTAL);
+            $lines[$index] = $index === $last ? $start : self::lineEnd($start);
+        }
+        $trimmed = implode("\n", $lines);
+        if ($trimmed !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace at a line edge of a math value removed');
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * C2-I-002, as the parser's line end: trailing spaces and tabs go, except a space behind an odd run of backslashes.
+     */
+    private static function lineEnd(string $line): string
+    {
+        $end = strlen(rtrim($line, self::HORIZONTAL));
+        if ($end === strlen($line) || $line[$end] !== ' ') {
+            return substr($line, 0, $end);
+        }
+        $first = $end;
+        while ($first > 0 && $line[$first - 1] === '\\') {
+            $first--;
+        }
+
+        return substr($line, 0, ($end - $first) % 2 === 1 ? $end + 1 : $end);
+    }
 }

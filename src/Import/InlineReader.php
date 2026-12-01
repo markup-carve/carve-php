@@ -427,7 +427,9 @@ final class InlineReader
         }
         $source ??= $node->attr('alttext');
         if ($source !== null) {
-            return [['type' => 'math', 'display' => $node->attr('display') === 'block', 'value' => $source]];
+            $value = Whitespace::mathValue($source, $node, $this->context);
+
+            return [['type' => 'math', 'display' => $node->attr('display') === 'block', 'value' => $value]];
         }
         $this->context->report($node, 'import-element-mapped', 'MathML without a TeX source read as its text');
 

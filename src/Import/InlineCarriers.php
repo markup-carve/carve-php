@@ -649,7 +649,9 @@ final class InlineCarriers
         }
         $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node), ['math', 'inline', 'display']), ['role']);
 
-        return [['type' => 'math', 'display' => $display === 'display', 'value' => substr($value, 2, -2)] + $mapped];
+        $value = Whitespace::mathValue(substr($value, 2, -2), $node, $this->context);
+
+        return [['type' => 'math', 'display' => $display === 'display', 'value' => $value] + $mapped];
     }
 
     /**

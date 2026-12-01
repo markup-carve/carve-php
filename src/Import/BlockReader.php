@@ -118,7 +118,9 @@ final class BlockReader
     public static function paragraph(array $children): array
     {
         $only = count($children) === 1 ? $children[0] : null;
-        if ($only !== null && $only['type'] === 'math' && $only['display']) {
+        // C2-B-198: a math block is one display math line, so a formula with a line break stays a plain paragraph.
+        $oneLine = is_string($only['value'] ?? null) && strpbrk($only['value'], "\n\r") === false;
+        if ($only !== null && $only['type'] === 'math' && $only['display'] && $oneLine) {
             return ['type' => 'paragraph', 'role' => 'math', 'children' => $children];
         }
 
