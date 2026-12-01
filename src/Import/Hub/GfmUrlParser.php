@@ -60,6 +60,7 @@ final class GfmUrlParser implements InlineParserInterface
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
         $href = str_starts_with($url, 'www.') ? 'http://' . $url : $url;
         $href = str_replace(['[', ']'], ['%5B', '%5D'], $href);
+        $href = preg_replace_callback('/[\x00-\x1f\x7f]/', static fn (array $m): string => rawurlencode($m[0]), $href) ?? $href;
         if ($context->getContainer() instanceof TableCell) {
             // The table's escaped pipe is a cell delimiter escape, not a literal backslash in the destination.
             $href = str_replace('|', '%7C', $href);
