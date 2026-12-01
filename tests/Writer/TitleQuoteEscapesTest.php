@@ -37,8 +37,18 @@ final class TitleQuoteEscapesTest extends TestCase
     public static function markupTitles(): array
     {
         return [
-            'link title' => ["::: note \"T\"\nb\n:::\n", '[l](/x "t")', "::: note \"[l](/x \\\"t\\\")\"\nb\n:::\n", 'structure-unspellable'],
-            'attribute value' => ["::: box \"T\"\nb\n:::\n", '[s]{k="v w"}', "::: box \"[s]{k=\\\"v w\\\"}\"\nb\n:::\n", 'structure-unspellable'],
+            'link title' => [
+                "::: note \"T\"\nb\n:::\n",
+                '[l](/x "t")',
+                "::: note \"[l](/x \\\"t\\\")\"\nb\n:::\n",
+                'structure-unspellable',
+            ],
+            'attribute value' => [
+                "::: box \"T\"\nb\n:::\n",
+                '[s]{k="v w"}',
+                "::: box \"[s]{k=\\\"v w\\\"}\"\nb\n:::\n",
+                'structure-unspellable',
+            ],
             'in a list item' => [
                 "- x\n\n  ::: tip \"T\"\n  b\n  :::\n",
                 '[l](/x "t")',
@@ -68,7 +78,12 @@ final class TitleQuoteEscapesTest extends TestCase
     public static function quotedCodeTitles(): array
     {
         return [
-            'code then text' => ["::: note \"T\"\nb\n:::\n", '`x"y` tail', "::: note \"`x\\\"y` tail\"\nb\n:::\n", '/children/0/title/0/value'],
+            'code then text' => [
+                "::: note \"T\"\nb\n:::\n",
+                '`x"y` tail',
+                "::: note \"`x\\\"y` tail\"\nb\n:::\n",
+                '/children/0/title/0/value',
+            ],
             'code then strong' => [
                 "::: note \"T\"\nb\n:::\n",
                 '`x"y` *s* tail',
@@ -130,10 +145,11 @@ final class TitleQuoteEscapesTest extends TestCase
      */
     private static function titled(string $source, string $title): array
     {
-        /** @var array<string, mixed> $tree */
+        /** @var array{children: array<mixed>} $tree */
         $tree = json_decode(Carve::toJson($source), true);
-        /** @var array<string, mixed> $paragraph */
-        $paragraph = json_decode(Carve::toJson($title . "\n"), true)['children'][0];
+        /** @var array{children: array<array{children: array<mixed>}>} $parsed */
+        $parsed = json_decode(Carve::toJson($title . "\n"), true);
+        $paragraph = $parsed['children'][0];
         $set = static function (array &$nodes) use (&$set, $paragraph): bool {
             foreach ($nodes as &$node) {
                 if (isset($node['title'])) {

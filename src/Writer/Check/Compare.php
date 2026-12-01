@@ -10,6 +10,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Blocks;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 
 /**
@@ -76,6 +77,13 @@ final class Compare
      * @var array<string, true>
      */
     private const VERBATIM = ['code' => true, 'literal_inline' => true, 'math' => true, 'raw_inline' => true];
+
+    /**
+     * C2-W-040: the containers whose title is quoted, so its markup quotes take a backslash.
+     *
+     * @var array<string, true>
+     */
+    private const QUOTED_TITLES = ['div' => true, 'admonition' => true, 'directive' => true];
 
     /**
      * @var array<string, true>
@@ -2306,7 +2314,7 @@ final class Compare
      */
     private static function extentDiffers(Check $c, Node $e, Node $a): bool
     {
-        $own = $c->w->spell->inlines($c->w, [$e], $c->flags);
+        $own = self::spelling($c, [$e]);
 
         return $a->start !== null && $a->end !== null && !str_contains($own, "\n") && $a->end - $a->start !== strlen($own);
     }
@@ -2326,7 +2334,7 @@ final class Compare
         if ($a->end === null || $a->start === null) {
             return true;
         }
-        $own = $c->w->spell->inlines($c->w, [$e], $c->flags);
+        $own = self::spelling($c, [$e]);
         // Container prefixes on later lines would stand between the offsets.
         if (str_contains($own, "\n")) {
             return true;
@@ -2351,7 +2359,7 @@ final class Compare
         if (!isset(self::VERBATIM[$e->type]) || $at->anchor !== $at->i) {
             return false;
         }
-        $own = $c->w->spell->inlines($c->w, [$e], $c->flags);
+        $own = self::spelling($c, [$e]);
         if (str_contains($own, "\n") || !self::spelledAt($c, $at->anchorByte, $own)) {
             return false;
         }
@@ -2442,7 +2450,7 @@ final class Compare
         $esCount = count($es);
         while ($taken->offset < $end && $at->i < $esCount && !$es[$at->i]->isBreak()) {
             $to = self::gluedEnd($es, $at->i);
-            $taken->spelled = $c->w->spell->inlines($c->w, array_slice($es, $at->i, $to - $at->i), $c->flags);
+            $taken->spelled = self::spelling($c, array_slice($es, $at->i, $to - $at->i));
             $taken->start = $taken->offset;
             $taken->offset += strlen($taken->spelled);
             for (; $at->i < $to; $at->i++) {
@@ -3200,6 +3208,33 @@ final class Compare
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $title
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     */
+    private static function compareTitle(Check $c, array $title, array $parsed, Node $e): void
+    {
+        $outer = $c->inTitle;
+        $c->inTitle = isset(self::QUOTED_TITLES[$e->type]);
+        self::compareInlines($c, $title, $parsed, $e);
+        $c->inTitle = $outer;
+    }
+
+    /**
+     * The bytes `$nodes` take in the written source.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private static function spelling(Check $c, array $nodes): string
+    {
+        $spelled = $c->w->spell->inlines($c->w, $nodes, $c->flags);
+
+        return $c->inTitle ? Blocks::titleQuotes($spelled) : $spelled;
+    }
+
+    /**
      * The block `e` has no block in the parse: the block above it took its lines.
      */
     private static function missingBlock(Check $c, Node $e): void
@@ -3247,7 +3282,7 @@ final class Compare
         $title = $e->slot('title');
         $parsedTitle = $a->slot('title');
         if ($title !== null) {
-            self::compareInlines($c, $title, $parsedTitle ?? [], $e);
+            self::compareTitle($c, $title, $parsedTitle ?? [], $e);
         } elseif ($parsedTitle !== null) {
             $c->losses[] = [$e, 'title'];
         }
