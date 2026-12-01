@@ -128,7 +128,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertSame("*[A]: ~word~ {$chars}\n\nA\n", $literal->source);
     }
 
-    public function testUnmatchedAbbrTagsRemainRawAndDecoratedAbbreviationKeepsItsClass(): void
+    public function testUnmatchedAbbrTagsRemainRawAndDecoratedAbbreviationKeepsItsTitleAndClass(): void
     {
         $closer = Carve::importDocument("x </abbr> y\n", ['from' => 'gfm']);
         self::assertStringContainsString('`</abbr>`{=html}', $closer->source);
@@ -136,7 +136,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
         self::assertStringContainsString('`<abbr title="foo">`{=html}', $opener->source);
 
         $decorated = Carve::importDocument("*[A]: a\n\n<abbr title=\"a\" class=\"x\">A</abbr>\n", ['from' => 'gfm']);
-        self::assertSame("*[A]: a\n\nA{.x}\n", $decorated->source);
+        self::assertSame("*[A]: a\n\n[A]{.x abbr=a}\n", $decorated->source);
         self::assertSame(['x'], $decorated->document['children'][1]['children'][0]['attrs']['classes']);
         self::assertSame([], ImportLosses::codes($decorated));
     }
