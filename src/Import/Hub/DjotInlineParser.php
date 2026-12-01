@@ -28,7 +28,12 @@ use WeakMap;
  */
 final class DjotInlineParser extends InlineParser
 {
-    private bool $doublePairOpen = false;
+    /**
+     * Plain double quote opener positions; forced openers have a separate Djot stack.
+     *
+     * @var \WeakMap<\Djot\Node\Node, array<int>>
+     */
+    private WeakMap $plainDoubleOpeners;
 
     /**
      * @var int Where attributes may start again: djot.js reparses the lines of a refused block attribute run without them.
@@ -47,6 +52,7 @@ final class DjotInlineParser extends InlineParser
     {
         parent::__construct($blockParser);
         $this->attributeIds = new WeakMap();
+        $this->plainDoubleOpeners = new WeakMap();
     }
 
     /**
@@ -65,7 +71,7 @@ final class DjotInlineParser extends InlineParser
         ?int $sourceColumn = null,
         bool $endsLine = true,
     ): void {
-        $this->doublePairOpen = false;
+        $this->plainDoubleOpeners = new WeakMap();
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
@@ -107,30 +113,20 @@ final class DjotInlineParser extends InlineParser
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
     {
         if ($quote === '"') {
-            if ($forced === null && ($this->doublePairOpen || self::hasFollowingQuote($text, $pos))) {
-                $forced = !$this->doublePairOpen;
-            }
-            if ($forced !== null) {
-                $this->doublePairOpen = $forced;
+            if ($forced === null) {
+                $openers = $this->plainDoubleOpeners[$parent] ?? [];
+                $last = end($openers);
+                if ($last !== false && $last !== $pos - 1) {
+                    array_pop($openers);
+                    $forced = false;
+                } else {
+                    $openers[] = $pos;
+                    $forced = true;
+                }
+                $this->plainDoubleOpeners[$parent] = $openers;
             }
         }
         parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
-    }
-
-    private static function hasFollowingQuote(string $text, int $pos): bool
-    {
-        while (($next = strpos($text, '"', $pos + 1)) !== false) {
-            $slashes = 0;
-            for ($at = $next - 1; $at > $pos && $text[$at] === '\\'; $at--) {
-                $slashes++;
-            }
-            if ($slashes % 2 === 0) {
-                return true;
-            }
-            $pos = $next;
-        }
-
-        return false;
     }
 
     /**
