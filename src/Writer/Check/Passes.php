@@ -410,6 +410,7 @@ final class Passes
             $limited = $round >= self::MAX_ROUNDS || $w->exhausted();
             if ($limited || isset($seen[$key])) {
                 // carve-js `refuseRepair`: the rounds repeat or run out, so the group's first block has no spelling.
+                $w->refused = true;
                 $w->lose($group[0], null);
 
                 if (!$chain->advance($w, $group, $recent, $seen, $round, $before, ChainStep::start($w), false)) {

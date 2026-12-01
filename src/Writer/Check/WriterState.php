@@ -95,6 +95,9 @@ final class WriterState
     // C2-W-005: the group is written below one blank line.
     public bool $blankFirst = false;
 
+    // carve-js `refuseRepair`: the rounds repeated or ran out, which a loss the compare found is not.
+    public bool $refused = false;
+
     public ?Check $lastCheck = null;
 
     // The switches of the pass (write-passes.ts): the whole-tree trial test and the closer kinds of C2-W-088.

@@ -1970,10 +1970,9 @@ final class Writer
         ] = $localRound;
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
-            [$repaired, $passesLost] = self::passesRepair($tree, $layout, $options);
-            if ($passesLost) {
-                // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
-                return self::unrepaired($tree, new WriteResult($repaired, []), $options);
+            $repaired = self::passesResult($tree, $layout, $options, $parsed);
+            if ($repaired instanceof WriteResult) {
+                return $repaired;
             }
             $unsettled = null;
         } else {
@@ -3127,7 +3126,7 @@ final class Writer
      * @param array{string, array<int, array{int, int, int, int, bool}>, array<int, true>}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      *
-     * @return array{string, bool}
+     * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
      */
     private static function passesRepair(
         array $tree,
@@ -3156,6 +3155,7 @@ final class Writer
         $at = 0;
         $written = false;
         $lost = false;
+        $refused = false;
         $layoutIndex = self::layoutIndex($layout);
         $verbatimIndex = self::layoutIndex(self::$verbatimLayout);
         $authored = $layout['source'] ?? null;
@@ -3196,13 +3196,39 @@ final class Writer
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
+            $refused = $refused || $w->refused || $w->exhausted();
             array_push($losses, ...$w->lossLog);
             $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
-        return [$joined . substr($bare, $at), $lost];
+        return [$joined . substr($bare, $at), $lost, $refused];
+    }
+
+    /**
+     * The source of the rounds, or their result where a group lost a node or field.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     */
+    private static function passesResult(array $tree, ?array $layout, array $options, ?string $parsed): WriteResult|string
+    {
+        $losses = [];
+        [$repaired, $lost, $refused] = self::passesRepair($tree, $layout, $options, $losses);
+        if (!$lost) {
+            return $repaired;
+        }
+        // C2-W-117: a node or field of a supplied tree that the compare of the rounds found unspellable is reported
+        // where it is. With an authored source the refusal below keeps the authored fallback.
+        if (!$refused && $parsed === null && !isset($layout['source']) && self::comparableShape($tree)) {
+            return new WriteResult($repaired, self::lossDiagnostics($losses));
+        }
+
+        // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
+        return self::unrepaired($tree, new WriteResult($repaired, []), $options);
     }
 
     /**

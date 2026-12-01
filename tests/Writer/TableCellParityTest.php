@@ -78,9 +78,56 @@ final class TableCellParityTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(Carve::parse("| a %% c |\n+ z |\n"));
 
-        self::assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame(
+            ['structure-unspellable', 'field-unspellable'],
+            array_map(static fn ($d): string => $d->code, $result->diagnostics),
+        );
         $this->expectException(CarveException::class);
         Carve::write(Carve::parse("| a %% c |\n+ z |\n"));
+    }
+
+    /**
+     * markup-carve/carve#7189: the comment absorbs the strong behind it, so its value and the strong are lost (C2-W-117),
+     * in path order (C2-W-158).
+     */
+    public function testLineCommentBeforeStrongInCellReportsValueAndNode(): void
+    {
+        $cell = [
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => [
+                [
+                    'type' => 'cell_paragraph',
+                    'children' => [
+                        ['type' => 'comment', 'form' => 'line', 'value' => ':: t'],
+                        ['type' => 'strong', 'children' => [['type' => 'text', 'value' => '%% c']]],
+                    ],
+                ],
+            ],
+        ];
+        $tree = [
+            'astVersion' => '2.0',
+            'type' => 'document',
+            'children' => [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'children' => [['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]]],
+                ],
+            ],
+        ];
+
+        $result = Carve::writeWithDiagnostics($tree);
+
+        $cellPath = '/children/0/children/0/children/0/children/0/children/0';
+        self::assertSame("| %% :: t{*%% c*} |\n", $result->source);
+        self::assertSame(
+            [
+                ['field-unspellable', $cellPath . '/children/0/value'],
+                ['structure-unspellable', $cellPath . '/children/1'],
+            ],
+            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+        );
     }
 
     private static function tree(string $source): string

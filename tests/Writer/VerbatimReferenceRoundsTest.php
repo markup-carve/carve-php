@@ -186,7 +186,11 @@ final class VerbatimReferenceRoundsTest extends TestCase
 
         $result = Writer::writeWithDiagnostics($tree);
 
-        $this->assertSame(['writer-refused'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        // As carve-js: the rounds report the keys they cannot spell instead of refusing the group.
+        $this->assertSame(
+            array_fill(0, 15, 'field-unspellable'),
+            array_map(static fn ($d): string => $d->code, $result->diagnostics),
+        );
     }
 
     /**
