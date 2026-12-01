@@ -112,7 +112,7 @@ final class Command
      */
     private const ENGINE_HELP_FLAGS = [
         'render' => ['to', 'xhtml', 'color', 'strip-authored-style'],
-        'import' => ['directory'],
+        'import' => ['directory', 'math', 'highlight'],
     ];
 
     /**
@@ -205,7 +205,7 @@ Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N,
   --allow-loss CODE, --max-render-losses N, --report-losses FILE
 Render, AST, lint and fmt: --extensions JSON (standard extension names),
   --extension-options JSON (their renderer options by name)
-AST: --from-ast, --positions, --no-positions
+AST: --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
@@ -213,6 +213,7 @@ Import: --from markdown|gfm|djot|html, --math --highlight (Markdown/GFM), --raw-
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
 Common file options: --output FILE (-o), --include-root DIR,
   --includes, --no-includes, --report-includes FILE
+Other command options: --option NAME=JSON (except import)
 
 HELP;
             fwrite($out, $help);
@@ -300,6 +301,9 @@ HELP;
         }
         foreach (self::ENGINE_HELP_FLAGS[$command] ?? [] as $flag) {
             $flags[] = '--' . $flag;
+        }
+        if ($command !== 'import') {
+            $flags[] = '--option NAME=JSON';
         }
         $flags = array_values(array_unique($flags));
         sort($flags);
@@ -471,6 +475,7 @@ HELP;
         if ($negated) {
             $name = substr($name, 3);
         }
+        self::assertFromAstScope($name, $negated, $parsed['command']);
         if (
             in_array($name, [
                 'mode', 'labels', 'social', 'symbols', 'raw-html', 'roundtrip', 'sections', 'smart-typography', 'source-lines', 'xhtml',
@@ -505,6 +510,16 @@ HELP;
         $allowed = str_ends_with($name, 'json') ? ['diagnostics', 'lint', 'fix'] : ['ast'];
         if (!in_array($command, $allowed, true)) {
             throw new OptionError('unknown flag --' . $name . ' for ' . $command);
+        }
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function assertFromAstScope(string $name, bool $negated, string $command): void
+    {
+        if ($name === 'from-ast' && !in_array($command, ['render', 'fmt'], true)) {
+            throw new OptionError('unknown flag --' . ($negated ? 'no-' : '') . $name . ' for ' . $command);
         }
     }
 

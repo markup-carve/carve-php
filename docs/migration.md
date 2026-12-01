@@ -211,7 +211,7 @@ A script that called `carve -w doc.crv` to see warnings now gets exit `2`; use `
 | `--ansi` | `carve render --to ansi` |
 | `--carve` | `carve fmt` |
 | `--json`, `--ast` | `carve ast` (also `--tree`); `render --json` is refused in 0.2 so a 0.1 AST call cannot silently render HTML |
-| `--from-json` | `--from-ast` (on `render`, `ast` and `fmt`) |
+| `--from-json` | `--from-ast` (on `render` and `fmt`); `ast` reads Carve source |
 | `-w`, `--warnings` | `render` prints its render losses on standard error without a flag; `carve diagnostics FILE` lists the parse diagnostics |
 | `--strict` | `--strict` stays: exit `1` when the render reports a diagnostic; `--strict-losses` also withholds the output on a loss |
 | `-s`, `--safe` | `--profile` (see `setSafeMode()` above) with `--no-includes`; raw HTML is off unless `--raw-html` |
