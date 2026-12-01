@@ -1,12 +1,15 @@
 {
     "name": "markup-carve/carve-php",
-    "description": "PHP parser for Carve, a lightweight markup language for documents and the web.",
+    "description": "PHP parser, HTML renderer, linter, formatter and importers for Carve, a lightweight markup language for documents and the web.",
     "type": "library",
     "license": "MIT",
     "keywords": [
         "carve",
         "markup",
         "parser",
+        "renderer",
+        "html",
+        "markdown",
         "djot"
     ],
     "homepage": "https://markup-carve.github.io/carve/",

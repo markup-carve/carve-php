@@ -9,7 +9,8 @@
 [![Software License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 
 carve-php parses and renders Carve in PHP. It implements Carve spec 0.2: parser, HTML renderer, linter, HTML importer
-and canonical writer. Read the [Carve documentation](https://markup-carve.github.io/carve/) for the language.
+and canonical writer. Read the [Carve 0.2 documentation](https://markup-carve.github.io/carve/0.2/) for the language, and try it in the
+[playground](https://markup-carve.github.io/carve/0.2/playground).
 
 PHP 8.2 or later. Import (HTML, Markdown, GFM, Djot) needs `ext-dom`; it uses `Dom\HTMLDocument` from PHP 8.4 on and `DOMDocument` before that.
 
@@ -55,10 +56,12 @@ Every error a call throws implements `CarveException`.
 | `render($sourceOrTree, $options)` | HTML of source, a `Node` or a decoded tree array |
 | `tryRenderHtmlStreaming($source, $sink, $options)` | `'complete'`; calls the sink once with the exact HTML of `render()` after a successful render |
 | `renderWithDiagnostics($sourceOrTree, $options)` | `RenderResult`: HTML and all diagnostics |
+| `renderWithDocumentTransforms($sourceOrTree, $transforms, $options)` | `RenderResult` after the `Extension\DocumentTransform` passes ran on a copy of the resolved tree |
 | `toHtml($source, $options)` | HTML |
 | `toJson($source, $options)` | the tree as AST JSON |
 | `encodeTree($tree)`, `encodeEnvelope($tree)` | the tree as JSON, bare or in its envelope |
 | `decodeTree($json, $options)`, `validateTree($tree, $options)` | the tree of AST JSON, or `TreeError` |
+| `migrateTree($tree, $options)` | a stored 1.x or draft tree as an AST 2.0 array, ready for `decodeTree()` |
 | `lint($source, $options)` | lint diagnostics |
 | `includeDependencies($sourceOrTree, $options)` | the files the includes of a document read |
 | `selectIncludeRegion($source, $name, $mode)` | `['ok' => true, 'start' => ..., 'end' => ...]`: the lines an include with `@region:name` selects from a file, in `carve` or `code` mode |
@@ -113,13 +116,16 @@ vendor/bin/carve [render] FILE...           HTML
 vendor/bin/carve ast FILE...                AST JSON (also --tree)
 vendor/bin/carve diagnostics FILE...        diagnostics
 vendor/bin/carve lint FILE...               lint findings
+vendor/bin/carve fix FILE...                apply the lint fixes (--write to replace the files)
 vendor/bin/carve fmt FILE...                canonical form (alias: format)
     --check  --diff  --write|-w  --normalize  --align-tables  --from-ast
+vendor/bin/carve flatten FILE...            the document with its includes expanded, as one source
+vendor/bin/carve migrate-ast FILE...        a stored 1.x AST JSON tree as AST 2.0 JSON
 vendor/bin/carve import --from=html|markdown|gfm|djot [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
 vendor/bin/carve import --from gfm --directory SRC --output DST
 ```
 
-Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
+`carve --help` lists every flag, and `carve COMMAND --help` those of one command. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
 `--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,
 `--option=NAME=JSON`. `render` also takes `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
 (repeatable) and `--max-render-losses N`. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
@@ -138,7 +144,7 @@ input error.
 
 ## Documentation
 
-- [Carve documentation](https://markup-carve.github.io/carve/)
+- [Carve 0.2 documentation](https://markup-carve.github.io/carve/0.2/)
 - [Library guide](docs/README.md)
 - [API reference](docs/api.md)
 - [ProseMirror / Tiptap bridge](docs/prosemirror.md)

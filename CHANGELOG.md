@@ -17,12 +17,35 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Improvements
 
 - `Extension\Name` is a string-backed enum of the extension configuration names the framework adapters accept, with `create()` building the extensions of a name from snake_case options. `Navigation::externalLinks()` takes `internalHosts`, whose links stay as written (#6184).
-- A resolved reference link or image carries its definition's `tooltip` in the tree, next to `href` or `src` (C2-A-115, markup-carve/carve#6973). HTML output is unchanged.
+- A resolved reference link or image carries its definition's `tooltip` in the tree, next to `href` or `src` (C2-A-115, markup-carve/carve#6973, #6205). HTML output is unchanged.
+- Markdown and GFM import keep dollar math literal unless `math` is on (`carve import --math`), as the 0.1 converter did (carve#7026, #6254, #6303).
+- A GFM import returns one `import-assessment` entry per source construct, as the 0.1 fidelity report did (carve#7059, #6289).
+- The Markdown, plain-text and ANSI exports take `profile` and `maxLosses`, and HTML import takes `maxDepth` again (#6255, #6284).
+- `carve migrate-ast` and `Carve::migrateTree()` follow the carve-js tree migration and write canonical JSON (#6181, #6186).
+- The command line matches carve-js on command flags, help, fix notes, import summaries and UTF-8 boundaries, and `render --from-ast` and `fmt --from-ast` check the required extensions of a tree (#6148, #6168, #6194, #6198).
+- The ProseMirror bridge reads stock Tiptap mentions, the 0.1 inline nodes and text directly in a table cell, refuses a mapping onto a reserved name, and `convertWithDiagnostics()` returns the writer diagnostics (#6220, #6260, #6288).
+- Custom smart-quote glyphs also apply to apostrophes, generated text and the exports, under every profile (#6274, #6276).
+- `carve fmt` and `Carve::write()` take less time on long documents: block groups are planned once, repair passes are bounded, and read-backs are looked up instead of rescanned (#6052, #6102, #6115, #6120, #6121, #6122, #6133, #6166, #6189, #6299, #6310, #6341).
 
 ### Fixes
 
 - `convert()` renders a list with a blank line before a nested list on the fast HTML path again, as fast as the tight shape; it had fallen back to the full parser (carve#6026).
 - A fence after a closed `+`-attached fence keeps its blank lines and the lines after them as payload; only the attached fence ends at a line that misses its host. Documents that hit this nested every later container and, on carve-bench `large.crv`, needed 149 MB and wrote 1.64 MB of HTML; now 69 MB and 650 KB (#5215).
+- The writer reads back what it writes in more places: escapes beside braces, pairs, rubies, code spans and link text, a written hard break, `+--` text, colon lines in a line block, include-shaped lines, wrapped attributed reference labels, and blocks below an attribute line (#6118, #6129, #6134, #6136, #6187, #6190, #6192, #6209, #6214, #6257, #6277, #6291, #6301, #6304, #6307, #6312, #6317, #6321, #6323, #6325, #6327, #6330, #6334, #6335).
+- Parsing and resolving: a block snippet use takes no attribute line, the inline depth cap is decided at scan time, an unclosed note keeps its depth, unclosed block spans end before trailing blank lines, columns after a leading BOM are counted right, and degraded smart punctuation keeps its source while smart typography is off (carve#6896, #6117, #6128, #6169, #6215, #6216, #6292, #6322).
+- `details` and the block spoiler use the title slot; an image without `src` stays an image; the img fence drops invalid XLink namespace declarations and `SvgSanitizer` removes foreign default-namespace children; supplied trees past the AST bounds are refused (#6165, #6203, #6206, #6210, #6212).
+- Includes: nested include selection and the block image role work as in 0.1, and a CSV region keeps whole records (#6253, #6259).
+- Extensions: both spoiler halves register under either catalog name, `colorSwatch` claims every `:color[value]`, an inline extension in a claimed fallback becomes its core span, and a transform whose fallback keeps a qualified extension node is refused (#6195, #6199, #6200, #6201).
+- Lint matches carve-js on includes, comment labels, fence titles and tabs, caption shapes, footnotes through snippet copies, Unicode whitespace, closing heading hashes, CRLF ranges, nested anonymous divs, comments behind escaped brackets, quote fences, duplicate footnotes, table continuation cells and platform tokens (carve#6905, carve#6907, #6131, #6135, #6138, #6139, #6151, #6164, #6167, #6193, #6202, #6211, #6268, #6272, #6282).
+- HTML import: complete byte ranges, foreign content, a bare `<picture>`, language and direction on empty inlines, endnotes without a list or nested in a section, NUL, task state, fallback span attributes, generated group names, published heading ids, flattened caption wrappers and multi-line math (#6161, #6170, #6204, #6213, #6247, #6248, #6250, #6261, #6263, #6273, #6279, #6283, #6286, #6311, #6342).
+- GFM and Markdown import: leading thematic breaks, heading tabs, table cell links with a backslash or pipe, tasks, abbreviations, frontmatter, strike flanks, alerts, footnote definitions and calls, reference forms and titles, and autolinks follow 0.1 and carve-js (#6173, #6256, #6258, #6262, #6266, #6269, #6280, #6281, #6295, #6296, #6298, #6306).
+- Djot import: unclosed code delimiters, comment spaces, reference definitions and labels, attribute groups, labeled fences, captions, footnotes and brackets before an incomplete attribute block; the parser call matches djot-php 0.1.36 (#6249, #6278, #6287, #6293, #6294, #6308, #6338).
+- Exports: the derived-text budget, Markdown spellings, slugs, autolinks, titles, alignment, list tables, mention and tag links, terminal hard breaks, mark runs and their flanking, underscores, resolved languages and snippet heading ids follow carve-js (#6156, #6264, #6265, #6267, #6285, #6290, #6302, #6313, #6314, #6329, #6336).
+- `carve render --strict` with a non-HTML target reports parse errors, and unreadable standard input is a clean error (#6185, #6251).
+
+### Internal
+
+- The 0.2 sources meet the complexity cap without suppressions; the spec pin moved (#6207, #6241, #6252).
 
 ## [0.1.17] - 2026-11-12
 
