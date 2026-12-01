@@ -1804,7 +1804,8 @@ final class Markdown
 
     private static function paragraphText(string $text): string
     {
-        $lines = explode("\n", $text);
+        $content = str_ends_with($text, "\n") ? rtrim($text, "\n") : $text;
+        $lines = explode("\n", $content);
         $last = count($lines) - 1;
         $out = [];
         foreach ($lines as $at => $line) {
