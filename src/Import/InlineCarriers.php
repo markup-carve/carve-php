@@ -831,10 +831,16 @@ final class InlineCarriers
             $alt = $node->attr('alt');
             $omit = $long !== null ? ['src', 'alt'] : ['src', 'alt', 'longdesc'];
 
-            return self::spanOf(
-                Attrs::of($node, $omit, context: $this->reader->context),
-                $alt === null || $alt === '' ? [] : [['type' => 'text', 'value' => $alt]],
-            );
+            // C2-M-015: fallback alt text is inline text, so its line feeds are soft breaks.
+            $children = $alt === null || $alt === '' ? [] : Whitespace::soft($alt, $node);
+            $carried = Attrs::of($node, $omit, context: $this->reader->context);
+            if ($carried !== []) {
+                $children = Whitespace::breaks($children, $node, $this->reader->context);
+            } else {
+                $node->deniedImage = true;
+            }
+
+            return self::spanOf($carried, $children);
         }
         $out = ['type' => 'image'];
         if ($src !== null) {

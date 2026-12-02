@@ -301,16 +301,18 @@ final class Whitespace
             if ($node->isText()) {
                 if (
                     $previous !== null && str_starts_with($node->name, "\n")
-                    && rtrim($previous->name, self::HORIZONTAL) !== $previous->name
+                    && rtrim(self::textOf($previous), self::HORIZONTAL) !== self::textOf($previous)
                 ) {
                     return $previous;
                 }
                 if (
-                    $previous !== null && str_ends_with($previous->name, "\n")
+                    $previous !== null && str_ends_with(self::textOf($previous), "\n")
                     && ltrim($node->name, self::HORIZONTAL) !== $node->name
                 ) {
                     return $node;
                 }
+                $previous = $node;
+            } elseif ($node->deniedImage) {
                 $previous = $node;
             } elseif (!isset($droppedNodes[$i])) {
                 $previous = null;
@@ -318,6 +320,14 @@ final class Whitespace
         }
 
         return null;
+    }
+
+    /**
+     * The text a node reads as: a text node's own, or the alt text a denied image falls back to.
+     */
+    private static function textOf(HtmlNode $node): string
+    {
+        return $node->deniedImage ? str_replace(["\r\n", "\r"], "\n", (string)$node->attr('alt')) : $node->name;
     }
 
     /**
@@ -428,13 +438,22 @@ final class Whitespace
     public static function edges(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes = null): array
     {
         $edge = $context->markdownEdges && !$node->isElement('td') && !$node->isElement('th') ? self::MARKDOWN_EDGE : self::EDGE;
-        $trimmedStart = self::trimStart($children, $edge);
+        $edgeChild = $children[0] ?? null;
+        $spans = $context->spanEdges;
+        $trimmedStart = self::trimStart($children, $edge, $spans);
+        if (!$trimmedStart) {
+            $edgeChild = $children[count($children) - 1] ?? null;
+        }
         $children = array_reverse($children);
         $dropped = [];
-        $trimmedEnd = self::trimEnd($children, $edge, $dropped);
+        $firstBreak = null;
+        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak, $spans);
         $children = array_reverse($children);
         if ($trimmedStart || $trimmedEnd) {
-            $source = self::edgeSource($sourceNodes ?? $node->children, !$trimmedStart, $context->rawHtml);
+            $nodes = $sourceNodes ?? $node->children;
+            $source = ($edgeChild['type'] ?? null) === 'span'
+                ? self::spanEdgeSource($nodes, $trimmedStart, $firstBreak)
+                : self::edgeSource($nodes, !$trimmedStart, $context->rawHtml);
             // Fostered table text can merge with preceding text. In an explicit block, the table owns an edge trim
             // of that tail; a trim at the text's leading edge still belongs to the text.
             if (
@@ -480,11 +499,83 @@ final class Whitespace
             if ($node->isElement('br') && $node->sourceStart >= 0) {
                 return $node;
             }
+            // C2-M-051: the alt text a denied image falls back to is owned by the image.
+            if ($node->deniedImage && $node->sourceStart >= 0 && self::ownsEdge($node)) {
+                return $node;
+            }
             if ($node->children !== []) {
                 $found = self::edgeSource($node->children, $last, $rawHtml);
                 if ($found !== null) {
                     return $found;
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A blank alt text after a `<br>` is folded into that break, which then owns the edge.
+     */
+    private static function ownsEdge(HtmlNode $image): bool
+    {
+        $alt = self::textOf($image);
+        if ($alt === '') {
+            return false;
+        }
+        if (trim($alt, self::EDGE) !== '') {
+            return true;
+        }
+        $siblings = $image->parent->children ?? [];
+        $at = array_search($image, $siblings, true);
+
+        return !is_int($at) || $at === 0 || !$siblings[$at - 1]->isElement('br');
+    }
+
+    /**
+     * An edge trimmed inside a span is reported at the break it removed last, else at the block's edge text.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param bool $leading
+     * @param array<string, mixed>|null $firstBreak The break the end trim removed first.
+     */
+    private static function spanEdgeSource(array $nodes, bool $leading, ?array $firstBreak): ?HtmlNode
+    {
+        $ordered = $leading ? $nodes : array_reverse($nodes);
+        $edgeNode = $ordered[0] ?? null;
+        if (!$leading && $firstBreak !== null && $edgeNode !== null && !$edgeNode->isElement('img')) {
+            $found = $firstBreak['type'] === 'hard_break'
+                ? ($firstBreak[Breaks::SOURCE] ?? self::lastDescendant($edgeNode, 'br'))
+                : self::lastDescendant($edgeNode, null);
+            if ($found instanceof HtmlNode) {
+                return $found;
+            }
+        }
+        foreach ($ordered as $candidate) {
+            if ($candidate->isText()) {
+                return $candidate->sourceStart >= 0 ? $candidate : null;
+            }
+        }
+
+        return $edgeNode !== null && $edgeNode->sourceStart >= 0 ? $edgeNode : null;
+    }
+
+    /**
+     * The last `<br>` (or, without a name, the last text holding a line feed) under a node.
+     */
+    private static function lastDescendant(HtmlNode $node, ?string $name): ?HtmlNode
+    {
+        for ($i = count($node->children) - 1; $i >= 0; $i--) {
+            $child = $node->children[$i];
+            $found = self::lastDescendant($child, $name);
+            if ($found !== null) {
+                return $found;
+            }
+            $match = $name === null
+                ? ($child->isText() || $child->deniedImage) && str_contains(self::textOf($child), "\n")
+                : $child->isElement($name);
+            if ($match && $child->sourceStart >= 0) {
+                return $child;
             }
         }
 
@@ -637,11 +728,15 @@ final class Whitespace
     /**
      * @param array<array<string, mixed>> $children
      * @param string $edge
+     * @param bool $spans
      */
-    private static function trimStart(array &$children, string $edge): bool
+    private static function trimStart(array &$children, string $edge, bool $spans = true): bool
     {
         $trimmed = false;
         while ($children !== []) {
+            if ($spans && $children[0]['type'] === 'span') {
+                return self::trimSpan($children[0], $edge, false) || $trimmed;
+            }
             $value = J::str($children[0], 'value');
             if ($children[0]['type'] === 'text' && ltrim($value, $edge) !== '') {
                 $children[0]['value'] = ltrim($value, $edge);
@@ -664,11 +759,24 @@ final class Whitespace
      * @param array<array<string, mixed>> $children
      * @param string $edge
      * @param array<array<string, mixed>> $dropped The hard breaks removed, last first.
+     * @param array<string, mixed>|null $firstBreak The first break removed, a soft or a hard one.
+     * @param bool $spans
      */
-    private static function trimEnd(array &$children, string $edge, array &$dropped): bool
-    {
+    private static function trimEnd(
+        array &$children,
+        string $edge,
+        array &$dropped,
+        ?array &$firstBreak = null,
+        bool $spans = true,
+    ): bool {
         $trimmed = false;
         while ($children !== []) {
+            if ($spans && $children[0]['type'] === 'span') {
+                return self::trimSpan($children[0], $edge, true, $dropped, $firstBreak) || $trimmed;
+            }
+            if ($firstBreak === null && in_array($children[0]['type'], ['soft_break', 'hard_break'], true)) {
+                $firstBreak = $children[0];
+            }
             $value = J::str($children[0], 'value');
             if ($children[0]['type'] === 'text' && rtrim($value, $edge) !== '') {
                 $children[0]['value'] = rtrim($value, $edge);
@@ -684,6 +792,37 @@ final class Whitespace
             array_shift($children);
             $trimmed = true;
         }
+
+        return $trimmed;
+    }
+
+    /**
+     * C2-M-018: the edge of a span at the edge of a block is the edge of the block.
+     *
+     * @param array<string, mixed> $span
+     * @param string $edge
+     * @param bool $end
+     * @param array<array<string, mixed>> $dropped
+     * @param array<string, mixed>|null $firstBreak
+     */
+    private static function trimSpan(
+        array &$span,
+        string $edge,
+        bool $end,
+        array &$dropped = [],
+        ?array &$firstBreak = null,
+    ): bool {
+        /** @var array<array<string, mixed>> $inner */
+        $inner = $span['children'] ?? [];
+        if (!$end) {
+            $trimmed = self::trimStart($inner, $edge);
+            $span['children'] = $inner;
+
+            return $trimmed;
+        }
+        $inner = array_reverse($inner);
+        $trimmed = self::trimEnd($inner, $edge, $dropped, $firstBreak);
+        $span['children'] = array_reverse($inner);
 
         return $trimmed;
     }

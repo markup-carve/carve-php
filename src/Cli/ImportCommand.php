@@ -227,6 +227,7 @@ final class ImportCommand
             $named = array_map(static fn (Diagnostic $d): string => $d->code . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);
+            self::writeDiagnostics($result, $display, $input, $err);
 
             return max(1, self::writeReport($result, $display, $input, $report, $err));
         }

@@ -176,6 +176,7 @@ final class HubImporter
             commentEmptyTerms: true,
             djotImageAlt: $sink->djotAltCarrier,
             sourceForms: true,
+            spanEdges: false,
             assess: $sink->assessments === [] ? null : static function (
                 string $document,
                 array $diagnostics,
