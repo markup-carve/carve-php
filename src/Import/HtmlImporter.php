@@ -171,11 +171,10 @@ final class HtmlImporter
         Templates::collect($root->children, $context);
         $reader = new BlockReader(new InlineReader($context));
         $children = $root->children === [] ? [] : $reader->flow($root->children, $root, true);
-        // The reference rebuild reads the tree, so the figure sources go first; definitions hold no figure.
-        $children = FigureGroups::repair($children, $context);
-        $context->footnotes = FigureGroups::repair($context->footnotes, $context);
+        // The reference rebuild reads the tree, so the hidden sources go first; definitions hold neither.
+        $children = Breaks::withoutSources(FigureGroups::repair($children, $context), $context);
+        $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
         $children = array_merge($children, self::rebuilt($context, $children), $context->footnotes);
-        $children = Breaks::withoutSources($children, $context);
         if ($finish !== null) {
             $children = $finish($children);
         }

@@ -139,6 +139,36 @@ final class FigureNesting7300Test extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, array<string>}>
+     */
+    public static function referenceRebuilds(): array
+    {
+        $ref = '<p><a href="#n" data-carve-ref="n">n</a></p><h1 id="n">n</h1>';
+        $tail = "\n\n[n][n]\n\n{#n}\n= n\n";
+
+        return [
+            'figure group' => ['<figure><p>x</p><p>y</p></figure>' . $ref, "::: figure\nx\n\ny\n:::" . $tail, []],
+            'repaired group' => [
+                '<figure><figure><p>x</p><figcaption>y</figcaption></figure><figcaption>z</figcaption></figure>' . $ref,
+                ":::: figure\n{.figure}\n:::\nx\n\ny\n:::\n::::\n^ z" . $tail,
+                ['import-structure-repaired'],
+            ],
+            'attributed break' => ['<p>a<br id="x">b</p>' . $ref, "a\\\nb" . $tail, ['field-unspellable']],
+        ];
+    }
+
+    /**
+     * @param string $html
+     * @param string $source
+     * @param array<string> $codes
+     */
+    #[DataProvider('referenceRebuilds')]
+    public function testReferenceRebuildReadsTreeWithoutHiddenSources(string $html, string $source, array $codes): void
+    {
+        self::assertSame([$source, $codes], self::imported($html));
+    }
+
+    /**
      * @return array{string, array<string>}
      */
     private static function imported(string $html): array
