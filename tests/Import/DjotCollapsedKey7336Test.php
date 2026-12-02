@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class DjotCollapsedKey7336Test extends TestCase
+{
+    public function testReportsTheOuterKeyLostBesideUnresolvedInnerLinks(): void
+    {
+        $result = Carve::importDocument("> [[b][k2] y][] and [z](u)\n", ['from' => 'djot']);
+        $losses = array_values(array_filter(
+            $result->diagnostics,
+            static fn ($d): bool => $d->code === 'field-unspellable',
+        ));
+        self::assertCount(1, $losses);
+        self::assertSame('render-loss', $losses[0]->channel);
+        self::assertSame('/children/0/children/0/children/0/key', $losses[0]->path);
+        self::assertTrue($result->hasRefusingLoss);
+    }
+}

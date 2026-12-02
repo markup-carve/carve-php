@@ -424,6 +424,9 @@ final class Writer
 
             $written = self::withAttributeValueLosses($written, $losses, $fallbackNodes);
             $written = self::withUnreadLosses($written, $tree, $layout, $options);
+            if (!self::$readsSupplied) {
+                $written = self::withReferenceKeyLosses($written, $tree, $options);
+            }
             $written = ReferenceHrefLosses::apply($tree, $written, $options);
 
             return count($written->diagnostics) < 2 ? $written
@@ -7650,10 +7653,141 @@ final class Writer
         $w = new State(self::facts(null), false, false);
         $expected = LineEndBlanks::trimmed($tree, self::tableFormats($layout, $options));
         self::unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
+        self::unreadReferenceKeys($expected, $read, '', $lost, $w);
 
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !self::readerAccepts($tree, $options) ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
+    }
+
+    /**
+     * C2-W-075: losing an inner node does not excuse a different key on its enclosing collapsed reference.
+     * The block comparison above deliberately skips fields below a structure loss, so compare these keys separately.
+     *
+     * @param array<mixed> $expected
+     * @param array<mixed>|null $read
+     * @param string $path
+     * @param array<string, bool> $lost
+     * @param \MarkupCarve\Carve\Writer\State $w
+     */
+    private static function unreadReferenceKeys(array $expected, ?array $read, string $path, array $lost, State $w): void
+    {
+        if ($read === null || ($expected['type'] ?? null) !== ($read['type'] ?? null)) {
+            return;
+        }
+        if (self::referenceKeyChanged($expected, $read) && !isset($lost[$path . '/key'])) {
+            $w->lose($path, 'link', 'key');
+        }
+        self::unreadReferenceChildren($expected, $read, $path, $lost, $w);
+        $caption = $expected['caption'] ?? null;
+        $readCaption = $read['caption'] ?? null;
+        if (is_array($caption)) {
+            self::unreadReferenceKeys(
+                $caption,
+                is_array($readCaption) ? $readCaption : null,
+                $path . '/caption',
+                $lost,
+                $w,
+            );
+        }
+    }
+
+    /**
+     * @param array<mixed> $expected
+     * @param array<mixed> $read
+     * @param string $path
+     * @param array<string, bool> $lost
+     * @param \MarkupCarve\Carve\Writer\State $w
+     */
+    private static function unreadReferenceChildren(array $expected, array $read, string $path, array $lost, State $w): void
+    {
+        $readChildren = is_array($read['children'] ?? null) ? $read['children'] : [];
+        $readAt = 0;
+        $previousText = false;
+        foreach (is_array($expected['children'] ?? null) ? $expected['children'] : [] as $at => $child) {
+            if (is_array($child)) {
+                $childPath = $path . '/children/' . $at;
+                if (self::unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
+                    continue;
+                }
+                $isText = ($child['type'] ?? null) === 'text';
+                if ($isText && $previousText) {
+                    continue;
+                }
+                $actual = $readChildren[$readAt++] ?? null;
+                self::unreadReferenceKeys($child, is_array($actual) ? $actual : null, $path . '/children/' . $at, $lost, $w);
+                $previousText = $isText;
+            }
+        }
+    }
+
+    /**
+     * A lost child shifts later read-back siblings. An empty text node with a lost value and a lost structure have no
+     * matching read-back node, so neither consumes an index in the key comparison.
+     *
+     * @param array<mixed> $child
+     * @param string $path
+     * @param array<string, bool> $lost
+     */
+    private static function unreadReferenceChildWasOmitted(array $child, string $path, array $lost): bool
+    {
+        return ($lost[$path] ?? false)
+            || (($child['type'] ?? null) === 'text' && ($child['value'] ?? null) === '' && isset($lost[$path . '/value']));
+    }
+
+    /**
+     * @param array<mixed> $expected
+     * @param array<mixed> $read
+     */
+    private static function referenceKeyChanged(array $expected, array $read): bool
+    {
+        return ($expected['type'] ?? null) === 'link'
+            && in_array($expected['refForm'] ?? null, ['collapsed', 'shortcut'], true)
+            && $expected['refForm'] === ($read['refForm'] ?? null)
+            && is_string($expected['key'] ?? null)
+            && $expected['key'] !== ($read['key'] ?? null);
+    }
+
+    /**
+     * The importer can skip the full supplied-tree readback. A collapsed key still needs the same check after writing.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, mixed> $tree
+     * @param array<string, mixed> $options
+     */
+    private static function withReferenceKeyLosses(WriteResult $written, array $tree, array $options): WriteResult
+    {
+        if (!self::hasCollapsedReference($tree)) {
+            return $written;
+        }
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $read = TreeEncoder::decodedForWriter(Carve::parse($written->source, $parseOptions));
+        $w = new State(self::facts(null), false, false);
+        $lost = [];
+        foreach ($written->diagnostics as $entry) {
+            $lost[(string)$entry->path] = true;
+        }
+        self::unreadReferenceKeys($tree, $read, '', $lost, $w);
+
+        return $w->losses === [] ? $written
+            : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function hasCollapsedReference(array $node): bool
+    {
+        if (($node['type'] ?? null) === 'link' && in_array($node['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
+            return true;
+        }
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && self::hasCollapsedReference($child)) {
+                return true;
+            }
+        }
+
+        return is_array($node['caption'] ?? null) && self::hasCollapsedReference($node['caption']);
     }
 
     /**
