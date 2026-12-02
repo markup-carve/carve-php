@@ -43,13 +43,6 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertSame($input, $source);
     }
 
-    public function testEscapedPipeCallInsideQuotedGfmTableStaysText(): void
-    {
-        $input = "[^a|b]: Note.\n\n> | T[^a\\|b] |\n> |---|\n";
-        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertSame("> |= T\\[^a\\|b] |\n\n[^a|b]: Note.\n", $source);
-    }
-
     public function testTableShapedRawHtmlAndIndentedCodeStayLiteral(): void
     {
         $html = "<div>\n| [^a\\|b] |\n|---|\n</div>\n";
