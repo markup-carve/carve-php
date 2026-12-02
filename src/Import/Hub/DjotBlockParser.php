@@ -682,6 +682,10 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        $rawBoundary = $this->markerLineRawBoundary($lines, $start, $lineMap);
+        if ($rawBoundary !== null) {
+            return $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
+        }
         $changed = false;
         $end = $start;
         while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
@@ -719,6 +723,89 @@ final class DjotBlockParser extends BlockParser
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $consumed === null ? null : $origin[$consumed - 1] + 1 - $start;
+    }
+
+    /**
+     * Parse the definition with a synthetic closer so its raw block is empty when ownership ends before the next
+     * physical line. The enclosing parser still sees that line and its following source lines.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     * @param int $boundary
+     */
+    private function parseRawDefinitionBeforeBoundary(
+        Node $parent,
+        array $lines,
+        int $start,
+        ?array $lineMap,
+        int $boundary,
+    ): ?int {
+        $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($lines[$start], 1)));
+        if ($opener === null) {
+            return null;
+        }
+        $view = array_slice($lines, $start, $boundary - $start);
+        $view[] = str_repeat('`', $opener['length']);
+        $map = array_slice($lineMap ?? array_keys($lines), $start, $boundary - $start);
+        $map[] = -1;
+        $consumed = parent::tryParseDjotDefinitionList($parent, $view, 0, $map);
+        if ($consumed === null) {
+            return null;
+        }
+        $this->oneTermPerItem($parent, $consumed);
+
+        return $boundary - $start;
+    }
+
+    /**
+     * A marker-line definition takes only lines indented past its authored `:` column. The library's normalized
+     * two-space test can otherwise pull an enclosing task's line into an open raw fence.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     */
+    private function markerLineRawBoundary(array $lines, int $start, ?array $lineMap): ?int
+    {
+        $line = $lines[$start];
+        if (preg_match('/^: +`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
+            return null;
+        }
+        $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($line, 1)));
+        if ($opener === null) {
+            return null;
+        }
+        $sourceIndex = $lineMap[$start] ?? $start;
+        $source = self::withoutQuotePrefixes($this->sourceLines[$sourceIndex] ?? '');
+        if (!str_ends_with($source, $line)) {
+            return null;
+        }
+        $column = strlen($source) - strlen($line);
+        for ($i = $start + 1, $count = count($lines); $i < $count; $i++) {
+            $at = $lineMap[$i] ?? $i;
+            $original = self::withoutQuotePrefixes($this->sourceLines[$at] ?? '');
+            if (
+                $original !== '' && !IndentationHelper::isBlankLine($original)
+                && IndentationHelper::getLeadingSpaces($original) <= $column
+            ) {
+                return $i;
+            }
+            if ($this->fencedBlockParser->isCodeFenceCloser($lines[$i], '`', $opener['length'])) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A quote prefix is a container marker, so its columns do not count as definition indentation.
+     */
+    private static function withoutQuotePrefixes(string $line): string
+    {
+        return preg_replace('/^(?:[ \t]*>[ \t]?)+/', '', $line) ?? $line;
     }
 
     /**

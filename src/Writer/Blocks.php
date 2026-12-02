@@ -146,17 +146,18 @@ final class Blocks
      * @param string $path Path of the list.
      * @param string $prefix
      * @param bool $tight
+     * @param string|null $tailPrefix The content column after a marker-line first block.
      *
      * @return void
      */
-    public function blocks(array $nodes, string $path, string $prefix, bool $tight = false): void
+    public function blocks(array $nodes, string $path, string $prefix, bool $tight = false, ?string $tailPrefix = null): void
     {
         $this->blockDepth++;
         if ($path === '/children') {
             $this->planIndents($nodes, $path);
         }
         try {
-            $this->siblings($nodes, $path, $prefix, $tight ? self::TIGHT_ITEM : self::BLOCKS);
+            $this->siblings($nodes, $path, $prefix, $tight ? self::TIGHT_ITEM : self::BLOCKS, $tailPrefix);
         } finally {
             $this->blockDepth--;
         }
@@ -167,10 +168,11 @@ final class Blocks
      * @param string $path
      * @param string $prefix
      * @param int $layout
+     * @param string|null $tailPrefix
      *
      * @return void
      */
-    private function siblings(array $nodes, string $path, string $prefix, int $layout): void
+    private function siblings(array $nodes, string $path, string $prefix, int $layout, ?string $tailPrefix = null): void
     {
         $before = null;
         // The last block that is no comment: comments do not keep two lists apart (C2-B-053).
@@ -179,6 +181,7 @@ final class Blocks
         $followingAt = 0;
         $reach = [null, 0];
         for ($at = 0; $at < $count; $at++) {
+            $prefix = self::laterBodyPrefix($before, $prefix, $tailPrefix);
             $node = $nodes[$at];
             if (!is_array($node)) {
                 continue;
@@ -246,6 +249,18 @@ final class Blocks
                 $list = $node;
             }
         }
+    }
+
+    /**
+     * The marker-line lead shifts the first block, while later siblings use the item's content column.
+     *
+     * @param array<mixed>|null $before
+     * @param string $prefix
+     * @param string|null $tailPrefix
+     */
+    private static function laterBodyPrefix(?array $before, string $prefix, ?string $tailPrefix): string
+    {
+        return $before !== null && $tailPrefix !== null ? $tailPrefix : $prefix;
     }
 
     /**
@@ -2231,7 +2246,14 @@ final class Blocks
         $priorOwner = $this->bodyOwner;
         $this->bodyOwner = ($node['type'] ?? '') === 'definition_description' ? 'description' : 'body';
         try {
-            $this->blocks($children, $path . '/children', $prefix . str_repeat(' ', $behind + $width), $tight);
+            $this->blocks(
+                $children,
+                $path . '/children',
+                $prefix . str_repeat(' ', $behind + $width),
+                $tight,
+                $behind === 0 || ($node['type'] ?? '') !== 'list_item' || !isset($node['task'])
+                    ? null : $prefix . str_repeat(' ', $width),
+            );
         } finally {
             $this->bodyOwner = $priorOwner;
         }
