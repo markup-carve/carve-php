@@ -649,13 +649,14 @@ final class Blocks
             $children = is_array($node['children'] ?? null) ? $node['children'] : [];
             $last = end($children);
 
-            return is_array($last) ? self::listEnd($last) : 'unknown';
+            return is_array($last) ? self::listEnd($last) : ($type === 'block_quote' ? 'closed' : 'unknown');
         }
         if ($type === 'paragraph') {
             return 'lazy';
         }
 
-        return in_array($type, ['code_block', 'raw_block', 'div', 'table', 'heading'], true) && !isset($node['caption'])
+        return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
+            && !isset($node['caption'])
             ? 'closed' : 'unknown';
     }
 
