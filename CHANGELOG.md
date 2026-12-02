@@ -55,6 +55,11 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 - Custom smart-quote glyphs also apply to apostrophes, generated text and the exports, under every profile (#6274, #6276).
 - `carve fmt` and `Carve::write()` take less time on long documents: block groups are planned once, repair passes are bounded, and read-backs are looked up instead of rescanned (#6052, #6102, #6115, #6120, #6121, #6122, #6133, #6166, #6189, #6299, #6310, #6341).
 
+### Known issues
+
+- `carve fmt` output, including where escapes go, can differ between engines and may change in any 0.2.x release; pin the exact version where CI runs `carve fmt --check` (markup-carve/carve#6579).
+- A task item without text gets an unnamed checkbox (markup-carve/carve#6928).
+
 ## [0.1.18] - 2026-11-21
 
 ### Fixes
