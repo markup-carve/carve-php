@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\DjotConverter;
+use Djot\Node\Block\ListItem;
+use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\Link;
+use Djot\Node\Node;
 
 /**
  * Djot to HTML with `php-collective/djot`; raw content of every format is carried as in Markdown.
@@ -39,6 +42,7 @@ final class DjotHtml
 
         // Checked here so a document that cannot need the class does not compile it.
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
+        self::stripTaskRawPadding($document);
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
@@ -51,6 +55,28 @@ final class DjotHtml
         }
 
         return $sentinel === null ? $html : self::restore($html, $sink, $sentinel);
+    }
+
+    /**
+     * The Djot library strips a two-column bullet from task continuations but leaves the checkbox's four columns
+     * in raw payloads. Each task ancestor contributes one such prefix; authored indentation beyond it remains.
+     */
+    private static function stripTaskRawPadding(Node $node, int $taskDepth = 0): void
+    {
+        if ($node instanceof ListItem && $node->isTask()) {
+            $taskDepth++;
+        }
+        if ($node instanceof RawBlock && $taskDepth > 0) {
+            $content = explode("\n", $node->getContent());
+            $padding = $taskDepth * 4;
+            $node->setContent(implode("\n", array_map(
+                static fn (string $line): string => substr($line, min(strspn($line, ' '), $padding)),
+                $content,
+            )));
+        }
+        foreach ($node->getChildren() as $child) {
+            self::stripTaskRawPadding($child, $taskDepth);
+        }
     }
 
     /**
