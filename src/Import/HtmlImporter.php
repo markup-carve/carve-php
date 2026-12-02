@@ -95,7 +95,6 @@ final class HtmlImporter
      *   reads the encoded document and its diagnostics (carve#7059).
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
-     * @param bool $preserveEmptyRootHeading Internal: keep a Djot root heading even when its HTML content is empty.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -116,7 +115,6 @@ final class HtmlImporter
         ?Closure $assess = null,
         bool $commentEmptyTerms = false,
         ?string $djotImageAlt = null,
-        bool $preserveEmptyRootHeading = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -163,7 +161,6 @@ final class HtmlImporter
         $context->markdownEdges = $markdownEdges;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
-        $context->preserveEmptyRootHeading = $preserveEmptyRootHeading;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
@@ -201,7 +198,7 @@ final class HtmlImporter
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
         $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document));
-        $source = self::sourceWithEmptyDjotHeading($written, $preserveEmptyRootHeading);
+        $source = $written->source;
         $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
@@ -229,24 +226,6 @@ final class HtmlImporter
         }
 
         return new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
-    }
-
-    private static function sourceWithEmptyDjotHeading(WriteResult $written, bool $preserveEmptyRootHeading): string
-    {
-        if (!$preserveEmptyRootHeading || $written->source !== '') {
-            return $written->source;
-        }
-        // An empty Djot root section leaves an empty document spelling after the writer reports its heading.
-        foreach ($written->diagnostics as $loss) {
-            if (
-                $loss->message === 'Carve source cannot spell a heading node here'
-                && preg_match('/\A\/children\/[0-9]+\z/', $loss->path ?? '') === 1
-            ) {
-                return "\n";
-            }
-        }
-
-        return $written->source;
     }
 
     /**

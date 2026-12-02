@@ -28,8 +28,6 @@ final class BlockReader
 
     private ImportContext $context;
 
-    private bool $rootHeading = false;
-
     public function __construct(InlineReader $inline)
     {
         $this->inline = $inline;
@@ -147,9 +145,6 @@ final class BlockReader
         if ($node->name === 'template' && $this->context->templates->offsetExists($node)) {
             return $this->context->templates[$node];
         }
-        if ($this->context->preserveEmptyRootHeading && in_array($node->name, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], true)) {
-            return $this->rootHeading($node);
-        }
         if ($node->name === 'section' && !$node->foreign) {
             return $this->section($node, true);
         }
@@ -160,21 +155,6 @@ final class BlockReader
         }
 
         return $this->block($node);
-    }
-
-    /**
-     * Run the usual carrier and element checks before deciding whether an empty Djot root heading stays in the tree.
-     *
-     * @return array<array<string, mixed>>
-     */
-    private function rootHeading(HtmlNode $node): array
-    {
-        $this->rootHeading = true;
-        try {
-            return $this->block($node);
-        } finally {
-            $this->rootHeading = false;
-        }
     }
 
     /**
@@ -346,7 +326,7 @@ final class BlockReader
      */
     public function withContent(array $block, HtmlNode $node): array
     {
-        if ($block['children'] !== [] || ($this->rootHeading && ($block['type'] ?? null) === 'heading')) {
+        if ($block['children'] !== []) {
             return [$block];
         }
         if (isset($block['attrs']) || isset($block['lang']) || isset($block['dir'])) {
