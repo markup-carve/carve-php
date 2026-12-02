@@ -6475,7 +6475,10 @@ final class Writer
         while (($node = array_pop($pending)) !== null) {
             $type = $node['type'] ?? null;
             if (
-                $type === 'inline_extension' || $type === 'block_extension' || is_array($node['data'] ?? null)
+                ($type === 'inline_extension' && (
+                    !is_string($node['name'] ?? null) || str_contains($node['name'], '.')
+                    || isset($node['source']) || isset($node['version']) || isset($node['fallback'])
+                )) || $type === 'block_extension' || is_array($node['data'] ?? null)
                 || isset($node['colspan']) || isset($node['rowspan'])
             ) {
                 return false;
