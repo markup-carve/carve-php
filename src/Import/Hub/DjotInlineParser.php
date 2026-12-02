@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\ContentNodeInterface;
+use Djot\Node\Inline\Delete;
+use Djot\Node\Inline\Emphasis;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\HardBreak;
+use Djot\Node\Inline\Highlight;
 use Djot\Node\Inline\Image;
+use Djot\Node\Inline\Insert;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
+use Djot\Node\Inline\Strong;
+use Djot\Node\Inline\Subscript;
+use Djot\Node\Inline\Superscript;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
@@ -151,6 +158,19 @@ final class DjotInlineParser extends InlineParser
      */
     private const BRACKET_SCAN_STOPS = '[]\\`<{_*^~+=-"\'';
 
+    /**
+     * @var array<string, class-string<\Djot\Node\Node>> The node of each braced span marker.
+     */
+    private const BRACED_NODES = [
+        '=' => Highlight::class,
+        '+' => Insert::class,
+        '-' => Delete::class,
+        '~' => Subscript::class,
+        '^' => Superscript::class,
+        '_' => Emphasis::class,
+        '*' => Strong::class,
+    ];
+
     private ?InlineParser $library = null;
 
     /**
@@ -181,11 +201,17 @@ final class DjotInlineParser extends InlineParser
      */
     private array $bracketScanLabelEnds = [];
 
+    /**
+     * @var array<int, int> The `X}` that closes the braced opener `{X` at each key, from the scan of the whole text.
+     */
+    private array $bracedScanEnds = [];
+
     protected function parseInlines(Node $parent, string $text, int $origin = 0): void
     {
         $outerText = $this->bracketScanText;
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
+        $outerBracedEnds = $this->bracedScanEnds;
         try {
             if ($this->imageDepth > 0 && !$this->flattening && $this->inlineDepth >= self::MAX_INLINE_DEPTH) {
                 $this->parseFlattened($parent, $text, $origin);
@@ -197,6 +223,7 @@ final class DjotInlineParser extends InlineParser
             $this->bracketScanText = $outerText;
             $this->bracketScanEnds = $outerEnds;
             $this->bracketScanLabelEnds = $outerLabelEnds;
+            $this->bracedScanEnds = $outerBracedEnds;
         }
     }
 
@@ -502,17 +529,50 @@ final class DjotInlineParser extends InlineParser
      */
     protected function findBalancedBracketEnd(string $text, int $open): ?int
     {
-        if ($text !== $this->bracketScanText) {
-            $this->bracketScanText = $text;
-            $this->bracketScanEnds = [];
-            $this->bracketScanLabelEnds = [];
-            $this->scanBrackets($text, null);
-        }
+        $this->scanText($text);
         if (array_key_exists($open, $this->bracketScanEnds)) {
             return $this->bracketScanEnds[$open];
         }
 
         return $this->scanBrackets($text, $open);
+    }
+
+    private function scanText(string $text): void
+    {
+        if ($text !== $this->bracketScanText) {
+            $this->bracketScanText = $text;
+            $this->bracketScanEnds = [];
+            $this->bracketScanLabelEnds = [];
+            $this->bracedScanEnds = [];
+            $this->scanBrackets($text, null);
+        }
+    }
+
+    /**
+     * The library closes `{X` at the first `X}` after it, so a span nested in one of its kind ended the outer span
+     * (carve-php#6489). djot.js closes it where its opener scan does, and an opener the scan dropped stays text.
+     *
+     * @return array{node: \Djot\Node\Node, pos: int}|null
+     */
+    protected function parseBracedInline(string $text, int $pos): ?array
+    {
+        $nodeClass = self::BRACED_NODES[$text[$pos + 1] ?? ''] ?? null;
+        if ($nodeClass === null) {
+            return parent::parseBracedInline($text, $pos);
+        }
+        $this->scanText($text);
+        $close = $this->bracedScanEnds[$pos] ?? null;
+        if ($close === null) {
+            return null;
+        }
+        $node = new $nodeClass();
+        $this->parseInlines($node, substr($text, $pos + 2, $close - $pos - 2), $this->textOrigin + $pos + 2);
+        $end = $close + 2;
+        if (($text[$end] ?? '') === '{' && !isset(self::BRACED_NODES[$text[$end + 1] ?? ''])) {
+            $end = $this->applyConsecutiveAttributes($node, $text, $end);
+        }
+
+        return ['node' => $node, 'pos' => $end];
     }
 
     /**
@@ -559,7 +619,7 @@ final class DjotInlineParser extends InlineParser
 
                 continue;
             }
-            $at = $this->matchDelimiter($text, $at, $openers, $byKind);
+            $at = $this->matchDelimiter($text, $at, $openers, $byKind, $own === null);
         }
         $this->dropOpeners($openers, $byKind, 0);
 
@@ -644,8 +704,9 @@ final class DjotInlineParser extends InlineParser
      * @param int $at
      * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
      * @param array<string, array<int, int>> $byKind
+     * @param bool $whole Whether the scan reads the whole text, so its braced closers are the ones djot.js matches.
      */
-    private function matchDelimiter(string $text, int $at, array &$openers, array &$byKind): int
+    private function matchDelimiter(string $text, int $at, array &$openers, array &$byKind, bool $whole): int
     {
         $char = $text[$at];
         $next = $text[$at + 1] ?? '';
@@ -664,6 +725,9 @@ final class DjotInlineParser extends InlineParser
             $kind = $braced ? '{' . $char : $char;
             $index = ($byKind[$kind] ?? []) === [] ? null : end($byKind[$kind]);
             if ($index !== null && $openers[$index][2] !== $at - 1) {
+                if ($braced && $whole) {
+                    $this->bracedScanEnds[$openers[$index][1]] = $at;
+                }
                 $this->dropOpeners($openers, $byKind, $index);
 
                 return $at + ($braced ? 2 : 1);
