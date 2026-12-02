@@ -651,7 +651,7 @@ final class Blocks
 
             return is_array($last) ? self::listEnd($last) : ($type === 'block_quote' ? 'closed' : 'unknown');
         }
-        if ($type === 'paragraph') {
+        if ($type === 'paragraph' || ($type === 'comment' && ($node['form'] ?? '') === 'line')) {
             return 'lazy';
         }
 
