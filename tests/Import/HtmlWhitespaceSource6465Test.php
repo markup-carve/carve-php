@@ -83,4 +83,21 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ]);
         self::assertStringNotContainsString('_htmlSource', json_encode($result->document));
     }
+
+    public function testShortTextBeforeSplitLineFeedOwnsItsTrailingSpaceLoss(): void
+    {
+        foreach (["<p>a <!--x-->\nb</p>", "<p>a <span></span>\nb</p>"] as $html) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            self::assertSame(['#text', 3, 5], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
 }

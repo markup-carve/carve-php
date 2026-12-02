@@ -107,7 +107,8 @@ final class Whitespace
             $changed = $removed || $changed;
         }
         if ($changed) {
-            $source = $changedSource ?? self::lineEndingText($sourceNodes ?? $node->children);
+            $sources = $sourceNodes ?? $node->children;
+            $source = $changedSource ?? self::textBeforeSplitLineFeed($sources) ?? self::lineEndingText($sources);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
         if ($hasSources) {
@@ -151,6 +152,32 @@ final class Whitespace
         }
 
         return $source->isText() ? $source : (self::lineEndingText($source->children) ?? $source);
+    }
+
+    /**
+     * A short text node may precede a line feed in another node after an empty inline element or dropped comment.
+     * The short text path is shared, so its source is recovered only when normalization actually removed its spaces.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function textBeforeSplitLineFeed(array $nodes): ?HtmlNode
+    {
+        $previous = null;
+        foreach ($nodes as $node) {
+            if ($node->isText()) {
+                if (
+                    $previous !== null && str_starts_with($node->name, "\n")
+                    && rtrim($previous->name, self::HORIZONTAL) !== $previous->name
+                ) {
+                    return $previous;
+                }
+                $previous = $node;
+            } elseif ($node->plain() !== '') {
+                $previous = null;
+            }
+        }
+
+        return null;
     }
 
     /**
