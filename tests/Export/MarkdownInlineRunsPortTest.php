@@ -131,6 +131,12 @@ final class MarkdownInlineRunsPortTest extends TestCase
         self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
     }
 
+    public function testInvisibleInlineBeforeLineBlockTextKeepsLeadingSpace(): void
+    {
+        $source = "::: |\n{%x%} y\n:::";
+        self::assertSame("\u{00A0}y\n", Carve::writeTo('markdown', Carve::parse($source)));
+    }
+
     public function testLineBlockNoBreakSpacesMatchTheHtmlRender(): void
     {
         $pads = [' ', '  ', "\t", " \t", '   '];
