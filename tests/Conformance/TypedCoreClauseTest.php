@@ -29,7 +29,9 @@ final class TypedCoreClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [];
+    private const KNOWN_FAIL = [
+        'CC-2708' => 'carve-rs#5176: a safe aria-label on the encoded SVG image, not ported to carve-php',
+    ];
 
     /**
      * The files of the running case, for the positions of an entry in an included file.

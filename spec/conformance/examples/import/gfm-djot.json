@@ -60,6 +60,65 @@
    "expected": {
     "carve": ":: Outer\n: body\n\n  :: Inner\n  : inner body\n"
    }
+  },
+  {
+   "id": "import-djot-formatted-collapsed-shadow-7298",
+   "importFormat": "djot",
+   "input": "# a\u0000\n\n[_a_�][]\n",
+   "options": {},
+   "expected": {
+    "carve": "= a�\n\n\\[/a/�]\\[]\n",
+    "diagnostics": [
+     {
+      "code": "structure-unspellable"
+     }
+    ],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-empty-heading-link-7304",
+   "importFormat": "djot",
+   "input": "# [][]",
+   "options": {},
+   "expected": {
+    "carve": "= [][]\n",
+    "diagnostics": [{ "code": "structure-unspellable" }],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-empty-heading-image-7304",
+   "importFormat": "djot",
+   "input": "# ![][]",
+   "options": {},
+   "expected": {
+    "carve": "= ![][]\n",
+    "diagnostics": [{ "code": "structure-unspellable" }],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-blank-heading-image-7304",
+   "importFormat": "djot",
+   "input": "# ![x][ ]",
+   "options": {},
+   "expected": {
+    "carve": "= ![x][ ]\n",
+    "diagnostics": [{ "code": "structure-unspellable" }],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-html-empty-heading-link-7316",
+   "importFormat": "html",
+   "input": "<h1><a href=\"\"></a></h1>",
+   "options": {},
+   "expected": {
+    "carve": "= []()\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   }
   }
  ]
 }
