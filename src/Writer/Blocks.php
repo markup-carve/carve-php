@@ -1670,7 +1670,7 @@ final class Blocks
         if (isset($node['short'])) {
             $this->w->lose($path, 'caption', 'short');
         }
-        $blocks = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $blocks = is_array($node['children']) ? $node['children'] : [];
         // C2-W-012: the content of two former blocks is kept apart by a space.
         if (count($blocks) !== 1) {
             $this->w->lose($path, 'caption', null);
