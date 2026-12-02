@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Generated\Tables;
 final class LineShapes
 {
     /**
+     * @var int The backtick runs a leaf label scan reads directly before it builds the run index.
+     */
+    private const NEAR_RUNS = 4;
+
+    /**
      * @param string $s
      * @param int $j
      * @param int $le
@@ -272,7 +277,7 @@ final class LineShapes
 
     /**
      * C2-B-238: `::name[label]`, optional glued attribute blocks and trailing spaces. The label's closing bracket is
-     * found by raw bracket counting, where an escaped bracket does not count.
+     * found by raw bracket counting, where an escaped bracket or one inside a code span does not count.
      *
      * @param string $s
      * @param int $j
@@ -323,6 +328,9 @@ final class LineShapes
     }
 
     /**
+     * C2-B-238: an escaped bracket and a bracket inside a matched code span on the line do not count. The next few
+     * runs find the usual closing run; the run index, which keeps a line with many runs linear, is built past them.
+     *
      * @param string $s
      * @param int $open
      * @param int $le
@@ -332,14 +340,30 @@ final class LineShapes
     private static function leafLabelEnd(string $s, int $open, int $le): int
     {
         $depth = 1;
+        $runs = null;
+        $cursors = [];
         for ($at = $open + 1; $at < $le; $at++) {
-            $at += strcspn($s, '\\[]', $at, $le - $at);
+            $at += strcspn($s, '\\[]`', $at, $le - $at);
             if ($at >= $le) {
                 return -1;
             }
             $ch = $s[$at];
             if ($ch === '\\') {
                 $at++;
+            } elseif ($ch === '`') {
+                $run = strspn($s, '`', $at, $le - $at);
+                $close = -2;
+                for ($next = $at + $run, $near = 0; $close === -2 && $near < self::NEAR_RUNS; $near++) {
+                    $next += strcspn($s, '`', $next, $le - $next);
+                    $length = $next < $le ? strspn($s, '`', $next, $le - $next) : 0;
+                    $close = $length === 0 ? -1 : ($length === $run ? $next : -2);
+                    $next += $length;
+                }
+                if ($close === -2) {
+                    $runs ??= self::backtickRuns($s, $at + $run, $le);
+                    $close = self::runCloser($runs[$run] ?? [], $cursors[$run], $at + $run);
+                }
+                $at = ($close < 0 ? $at + $run : $close + $run) - 1;
             } elseif ($ch === '[') {
                 $depth++;
             } elseif (--$depth === 0) {
@@ -348,6 +372,54 @@ final class LineShapes
         }
 
         return -1;
+    }
+
+    /**
+     * The first start in `$list` at or after `$from`, or -1. Calls for one list move forward from `$cursor`.
+     *
+     * @param-out int $cursor
+     *
+     * @param array<int> $list
+     * @param int|null $cursor
+     * @param int $from
+     *
+     * @return int
+     */
+    private static function runCloser(array $list, ?int &$cursor, int $from): int
+    {
+        $index = $cursor ?? 0;
+        $count = count($list);
+        while ($index < $count && $list[$index] < $from) {
+            $index++;
+        }
+        $cursor = $index;
+
+        return $index < $count ? $list[$index] : -1;
+    }
+
+    /**
+     * Start offsets of the backtick runs between `$pos` and `$le`, by run length.
+     *
+     * @param string $s
+     * @param int $pos
+     * @param int $le
+     *
+     * @return array<int, array<int>>
+     */
+    private static function backtickRuns(string $s, int $pos, int $le): array
+    {
+        $runs = [];
+        while ($pos < $le) {
+            $pos += strcspn($s, '`', $pos, $le - $pos);
+            if ($pos >= $le) {
+                break;
+            }
+            $length = strspn($s, '`', $pos, $le - $pos);
+            $runs[$length][] = $pos;
+            $pos += $length;
+        }
+
+        return $runs;
     }
 
     /**
