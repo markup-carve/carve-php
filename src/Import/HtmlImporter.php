@@ -233,8 +233,20 @@ final class HtmlImporter
 
     private static function sourceWithEmptyDjotHeading(WriteResult $written, bool $preserveEmptyRootHeading): string
     {
+        if (!$preserveEmptyRootHeading || $written->source !== '') {
+            return $written->source;
+        }
         // An empty Djot root section leaves an empty document spelling after the writer reports its heading.
-        return $preserveEmptyRootHeading && $written->source === '' ? "\n" : $written->source;
+        foreach ($written->diagnostics as $loss) {
+            if (
+                $loss->message === 'Carve source cannot spell a heading node here'
+                && preg_match('/\A\/children\/[0-9]+\z/', $loss->path ?? '') === 1
+            ) {
+                return "\n";
+            }
+        }
+
+        return $written->source;
     }
 
     /**

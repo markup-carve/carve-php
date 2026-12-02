@@ -31,6 +31,10 @@ final class DjotEmptyHeadingLossFollowTest extends TestCase
             ">\n",
             ['An unresolved Djot reference loses its link element.'],
         ];
+
+        yield 'empty document' => ['', "\n", []];
+        yield 'blank document' => ['   ', "\n", []];
+        yield 'reference definition only' => ['[x]: /u', "\n", []];
     }
 
     #[DataProvider('headings')]
