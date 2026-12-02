@@ -151,4 +151,22 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $entries[0]->endOffset,
         ]);
     }
+
+    public function testRetainedInlineElementBlocksSplitTextAttribution(): void
+    {
+        foreach (["<p>a <br>\nb c \nd</p>", "<p>a <img src=x>\nb c \nd</p>"] as $html) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            $start = strpos($html, "\nb c \nd");
+            self::assertSame(['#text', $start, $start + 7], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
 }

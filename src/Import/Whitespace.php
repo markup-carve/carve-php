@@ -232,7 +232,13 @@ final class Whitespace
                     return $previous;
                 }
                 $previous = $node;
-            } elseif ($node->plain() !== '') {
+            } elseif (
+                $node->isElement()
+                && (
+                    in_array($node->name, ['br', 'img', 'input', 'time', 'kbd', 'abbr'], true)
+                    || $node->attrs !== [] || $node->plain() !== ''
+                )
+            ) {
                 $previous = null;
             }
         }
