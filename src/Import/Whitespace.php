@@ -78,6 +78,29 @@ final class Whitespace
     }
 
     /**
+     * Carry the HTML owner across a join when an inline reader returned unsourced text.
+     *
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $source
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function withSource(array $children, HtmlNode $source): array
+    {
+        foreach ($children as $i => $child) {
+            if (
+                in_array($child['type'], ['text', 'soft_break'], true)
+                && !isset($child['_htmlSourceFirst'], $child['_htmlSourceLast'])
+            ) {
+                $children[$i]['_htmlSourceFirst'] = $source;
+                $children[$i]['_htmlSourceLast'] = $source;
+            }
+        }
+
+        return $children;
+    }
+
+    /**
      * C2-M-017: spaces and tabs around a line feed are removed, a run of line feeds is one soft break, and a line feed
      * directly before a `<br>` is layout (C2-H-195 row 5).
      *

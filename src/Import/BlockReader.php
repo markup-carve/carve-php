@@ -905,7 +905,7 @@ final class BlockReader
         $children = [];
         $dropped = [];
         foreach ($nodes as $i => $node) {
-            $part = $this->inline->inline($node);
+            $part = Whitespace::withSource($this->inline->inline($node), $node);
             if ($part === []) {
                 $dropped[$i] = true;
             }
