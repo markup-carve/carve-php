@@ -57,6 +57,11 @@ final class DjotBlockParser extends BlockParser
     public bool $noteAttributesKept = false;
 
     /**
+     * @var string An indented line of one attribute group, as the library reads one that ends a description.
+     */
+    private const ATTRIBUTE_LINE = '/^[ \t]+\{[^{}]+\}\s*$/';
+
+    /**
      * @var array<string> The label of each heading's implicit reference.
      */
     public array $headingLabels = [];
@@ -848,7 +853,11 @@ final class DjotBlockParser extends BlockParser
                 continue;
             }
             $at = array_shift($ends);
-            if ($at === null || $at < 1 || !IndentationHelper::isBlankLine($lines[$at - 1])) {
+            $top = $at;
+            while ($top !== null && $top > 0 && preg_match(self::ATTRIBUTE_LINE, $lines[$top - 1]) === 1) {
+                $top--;
+            }
+            if ($at === null || $top < 1 || !IndentationHelper::isBlankLine($lines[$top - 1])) {
                 continue;
             }
             foreach (array_keys($attributes) as $key) {
@@ -879,7 +888,7 @@ final class DjotBlockParser extends BlockParser
         for ($k = $start; $k <= $end; $k++) {
             $line = $lines[$k] ?? null;
             if ($k === $end || ($line !== null && str_starts_with($line, ':'))) {
-                if ($last !== null && preg_match('/^[ \t]+\{[^{}]+\}\s*$/', $lines[$last]) === 1) {
+                if ($last !== null && preg_match(self::ATTRIBUTE_LINE, $lines[$last]) === 1) {
                     $out[] = $last;
                 }
                 $last = null;

@@ -38,6 +38,11 @@ final class DjotBlockAttributes7402Test extends TestCase
                 ":: term\n: %%\n\nnext\n",
                 [[3, 10, 14]],
             ],
+            'two groups end a definition' => [
+                ": term\n\n  {.a}\n  {.b}\n\nnext\n",
+                ":: term\n: %%\n\nnext\n",
+                [[3, 10, 14], [4, 17, 21]],
+            ],
             'footnote body' => [
                 "x[^n]\n\n[^n]: y\n\n    {.a}\n\nnext\n",
                 "x[^n]\n\n[^n]: y\n\nnext\n",
