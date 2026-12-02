@@ -168,7 +168,7 @@ final class Whitespace
                 default => self::append($out, $child),
             };
             if ($removed && !$changed) {
-                $changedSource = self::changedSource($child, $before);
+                $changedSource = self::changedSource($child, $before, $sourceNodes ?? $node->children, $droppedNodes ?? []);
             }
             $changed = $removed || $changed;
         }
@@ -202,13 +202,16 @@ final class Whitespace
     /**
      * @param array<string, mixed> $child
      * @param array<string, mixed>|null $before
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $sourceNodes
+     * @param array<int, true> $droppedNodes
      */
-    private static function changedSource(array $child, ?array $before): ?HtmlNode
+    private static function changedSource(array $child, ?array $before, array $sourceNodes, array $droppedNodes): ?HtmlNode
     {
         if ($child['type'] === 'soft_break' && $before !== null && $before['type'] === 'text') {
             $value = J::str($before, 'value');
             if (rtrim($value, self::HORIZONTAL) !== $value) {
-                return self::inlineSource($before, false);
+                return self::inlineSource($before, false)
+                    ?? self::textBeforeSource($sourceNodes, $droppedNodes, $child['_htmlSourceFirst'] ?? null);
             }
         }
         if ($child['type'] === 'hard_break' && $before !== null && $before['type'] === 'soft_break') {
@@ -229,7 +232,36 @@ final class Whitespace
             return null;
         }
 
-        return $source->isText() ? $source : (self::plainTextSource($source->children) ?? $source);
+        if ($source->isText()) {
+            return $source;
+        }
+        $leaves = [];
+        self::collectTextLeaves($source->children, $leaves);
+
+        return self::plainTextSource($source->children) ?? ($first ? ($leaves[0] ?? $source) : ($leaves[count($leaves) - 1] ?? $source));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<int, true> $droppedNodes
+     * @param mixed $target
+     */
+    private static function textBeforeSource(array $nodes, array $droppedNodes, mixed $target): ?HtmlNode
+    {
+        $previous = null;
+        foreach ($nodes as $i => $node) {
+            if ($node === $target) {
+                return $previous !== null && rtrim($previous->name, self::HORIZONTAL) !== $previous->name
+                    ? $previous : null;
+            }
+            if ($node->isText()) {
+                $previous = $node;
+            } elseif (!isset($droppedNodes[$i])) {
+                $previous = null;
+            }
+        }
+
+        return null;
     }
 
     /**

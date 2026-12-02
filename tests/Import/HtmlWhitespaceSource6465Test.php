@@ -100,6 +100,38 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ]);
     }
 
+    public function testOrdinaryTextSpaceBeforeMathLineFeedOwnsLoss(): void
+    {
+        $html = "<p>a <math><mi>\nb</mi></math></p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 3, 5], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+    }
+
+    public function testMathTextSpaceAfterOrdinaryLineFeedOwnsLoss(): void
+    {
+        $html = "<p>a\n<math><mi> b</mi></math></p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 15, 17], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+    }
+
     public function testShortTextBeforeSplitLineFeedOwnsItsTrailingSpaceLoss(): void
     {
         foreach (["<p>a <!--x-->\nb</p>", "<p>a <span></span>\nb</p>"] as $html) {
