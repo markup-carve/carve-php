@@ -30,7 +30,7 @@ final class WriterTicket6729Test extends TestCase
         $result = Writer::formatWithDiagnostics($source);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
 
-        self::assertSame($refused ? ['field-unspellable'] : [], $codes);
+        self::assertSame($refused ? ['structure-unspellable', 'field-unspellable'] : [], $codes);
         self::assertStringContainsString('- c` d', $result->source);
     }
 }

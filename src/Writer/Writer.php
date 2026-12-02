@@ -7624,19 +7624,24 @@ final class Writer
         $lost = [];
         $below = [];
         $structure = false;
+        $multilineCode = false;
         foreach ($written->diagnostics as $entry) {
             if ($entry->code === 'writer-refused') {
                 return $written;
             }
             $at = (string)$entry->path;
             $structure = $structure || $entry->code === 'structure-unspellable';
+            if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
+                $node = self::nodeAt($tree, substr($at, 0, -6));
+                $multilineCode = $multilineCode || (($node['type'] ?? null) === 'code' && str_contains($node['value'] ?? '', "\n"));
+            }
             $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $below[$at] = true;
             }
             $below[''] = true;
         }
-        if (!$structure || !self::comparableShape($tree)) {
+        if ((!$structure && !$multilineCode) || !self::comparableShape($tree)) {
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -7644,7 +7649,7 @@ final class Writer
         unset($read['srcByteLength'], $read['stages']);
         $w = new State(self::facts(null), false, false);
         $expected = LineEndBlanks::trimmed($tree, self::tableFormats($layout, $options));
-        self::unreadBlocks($expected, $read, '', $lost, $below, $w);
+        self::unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
 
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !self::readerAccepts($tree, $options) ? $written
@@ -7658,9 +7663,17 @@ final class Writer
      * @param array<string, bool> $lost The loss paths, true for a lost node.
      * @param array<string, true> $below The loss paths and their ancestors.
      * @param \MarkupCarve\Carve\Writer\State $w
+     * @param bool $detectExtra Whether a multiline code field loss can have split its block.
      */
-    private static function unreadBlocks(array $expected, ?array $read, string $path, array $lost, array $below, State $w): void
-    {
+    private static function unreadBlocks(
+        array $expected,
+        ?array $read,
+        string $path,
+        array $lost,
+        array $below,
+        State $w,
+        bool $detectExtra,
+    ): void {
         if ($lost[$path] ?? false) {
             return;
         }
@@ -7689,7 +7702,14 @@ final class Writer
                 $w->lose($path, $type, $field);
             }
         }
-        self::unreadChildren($kept, $readChildren, $lost, $below, $w);
+        if ($detectExtra && count($readChildren) > count($kept)) {
+            // A lost field can split the containing block into additional blocks. The field report alone does not
+            // describe the resulting structural loss (C2-W-117).
+            $w->lose($path, $type, null);
+
+            return;
+        }
+        self::unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
     }
 
     /**
@@ -7739,8 +7759,9 @@ final class Writer
      * @param array<string, bool> $lost
      * @param array<string, true> $below
      * @param \MarkupCarve\Carve\Writer\State $w
+     * @param bool $detectExtra Whether a multiline code field loss can have split its block.
      */
-    private static function unreadChildren(array $kept, array $read, array $lost, array $below, State $w): void
+    private static function unreadChildren(array $kept, array $read, array $lost, array $below, State $w, bool $detectExtra): void
     {
         $paths = array_keys($kept);
         $children = array_values($kept);
@@ -7756,7 +7777,15 @@ final class Writer
         }
         for ($i = $head; $i < $n - $tail; $i++) {
             $readChild = $i < $m - $tail ? $read[$i] ?? null : null;
-            self::unreadBlocks($children[$i], is_array($readChild) ? $readChild : null, (string)$paths[$i], $lost, $below, $w);
+            self::unreadBlocks(
+                $children[$i],
+                is_array($readChild) ? $readChild : null,
+                (string)$paths[$i],
+                $lost,
+                $below,
+                $w,
+                $detectExtra,
+            );
         }
     }
 
