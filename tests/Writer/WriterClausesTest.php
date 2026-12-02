@@ -70,6 +70,16 @@ final class WriterClausesTest extends TestCase
             'C2-I-117 a plus glued behind a smart plus-minus' => ["x\\\\+-\\+\n", "x\\\\+-\\+\n"],
             'C2-W-099 a run of four hyphens on line 1 opens no frontmatter' => ["----\ntitle: x\n----\n", "----\ntitle: x\n----\n"],
             'C2-W-069 a bare strong takes its attribute block' => ["{*a*}{.c} and {/b/}{#d}\n", "*a*{.c} and /b/{#d}\n"],
+            'C2-W-069 a strong keeps its braced form before later lines' => [
+                "{*a *\"x\"*}\n~s~\n[r]: /i.png\n",
+                "{*a *\"x\"*}\n\\~s~\n[r]: /i.png\n",
+            ],
+            'C2-W-069 an emphasis mark before a smart quote stays braced' => [
+                "{/a /'x'/}\ntail\n", "{/a /'x'/}\ntail\n",
+            ],
+            'C2-W-069 a strong mark before an ellipsis stays braced' => [
+                "{*a *...*}\ntail\n", "{*a *...*}\ntail\n",
+            ],
             'C2-W-129 a table across a comment below a list' => [
                 "- a\n\n{footer-rows=0}\n%% c\n| a |\n",
                 "- a\n\n{footer-rows=0}\n%% c\n| a |\n",
