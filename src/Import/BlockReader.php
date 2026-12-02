@@ -103,7 +103,12 @@ final class BlockReader
         foreach ($run as $node) {
             array_push($inline, ...$this->inline->inline($node));
         }
-        $children = Whitespace::edges(Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context), $host, $this->context);
+        $children = Whitespace::edges(
+            Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context),
+            $host,
+            $this->context,
+            $run,
+        );
 
         if ($children === []) {
             return [];

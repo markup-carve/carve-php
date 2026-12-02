@@ -93,7 +93,8 @@ final class Whitespace
             } || $changed;
         }
         if ($changed) {
-            $context->report($node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+            $source = $node->sourceStart < 0 ? self::lineEndingText($node->children) : null;
+            $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
         return $out;
@@ -179,25 +180,143 @@ final class Whitespace
      * @param array<array<string, mixed>> $children
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
      *
      * @return array<array<string, mixed>>
      */
-    public static function edges(array $children, HtmlNode $node, ImportContext $context): array
+    public static function edges(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes = null): array
     {
         $edge = $context->markdownEdges && !$node->isElement('td') && !$node->isElement('th') ? self::MARKDOWN_EDGE : self::EDGE;
-        $trimmed = self::trimStart($children, $edge);
+        $trimmedStart = self::trimStart($children, $edge);
         $children = array_reverse($children);
         $dropped = [];
-        $trimmed = self::trimEnd($children, $edge, $dropped) || $trimmed;
+        $trimmedEnd = self::trimEnd($children, $edge, $dropped);
         $children = array_reverse($children);
-        if ($trimmed) {
-            $context->report($node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
+        if ($trimmedStart || $trimmedEnd) {
+            $source = self::edgeSource($sourceNodes ?? $node->children, !$trimmedStart, $context->rawHtml);
+            // Fostered table text can merge with preceding text. In an explicit block, the table owns an edge trim
+            // of that tail; a trim at the text's leading edge still belongs to the text.
+            if (
+                !$trimmedStart && $source?->isText() && $node->sourceStart >= 0
+            ) {
+                foreach ($node->children as $sibling) {
+                    if (
+                        $sibling->isElement('table') && $sibling->sourceStart > $source->sourceStart
+                        && $sibling->sourceStart < $source->sourceEnd
+                    ) {
+                        $source = $sibling;
+
+                        break;
+                    }
+                }
+            }
+            $context->report($source ?? $node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
             foreach ($dropped as $break) {
                 Breaks::reportDropped($break, $node, $context);
             }
         }
 
         return $children;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param bool $last
+     * @param bool $rawHtml
+     */
+    private static function edgeSource(array $nodes, bool $last, bool $rawHtml): ?HtmlNode
+    {
+        if ($last) {
+            $nodes = array_reverse($nodes);
+        }
+        foreach ($nodes as $node) {
+            if (!$rawHtml && Elements::isRaw($node) && $node->sourceStart >= 0) {
+                return $node;
+            }
+            if ($node->isText()) {
+                return $node->sourceStart >= 0 ? $node : null;
+            }
+            if ($node->isElement('br') && $node->sourceStart >= 0) {
+                return $node;
+            }
+            if ($node->children !== []) {
+                $found = self::edgeSource($node->children, $last, $rawHtml);
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function lineEndingText(array $nodes): ?HtmlNode
+    {
+        return self::textBeforeBreak($nodes) ?? self::changedLineEndingText($nodes) ?? self::lastLineEndingText($nodes);
+    }
+
+    /**
+     * C2-M-017 removes a line feed directly before a break, so the preceding text owns that change.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function textBeforeBreak(array $nodes): ?HtmlNode
+    {
+        for ($i = 0, $count = count($nodes); $i < $count; $i++) {
+            $node = $nodes[$i];
+            if (
+                $node->isText() && $node->sourceStart >= 0 && str_ends_with($node->name, "\n")
+                && isset($nodes[$i + 1]) && $nodes[$i + 1]->isElement('br')
+            ) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function changedLineEndingText(array $nodes): ?HtmlNode
+    {
+        for ($i = count($nodes) - 1; $i >= 0; $i--) {
+            $node = $nodes[$i];
+            $found = self::changedLineEndingText($node->children);
+            if ($found !== null) {
+                return $found;
+            }
+            if (
+                $node->isText() && $node->sourceStart >= 0
+                && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
+            ) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function lastLineEndingText(array $nodes): ?HtmlNode
+    {
+        for ($i = count($nodes) - 1; $i >= 0; $i--) {
+            $node = $nodes[$i];
+            $found = self::lastLineEndingText($node->children);
+            if ($found !== null) {
+                return $found;
+            }
+            if ($node->isText() && $node->sourceStart >= 0 && strpbrk($node->name, "\r\n") !== false) {
+                return $node;
+            }
+        }
+
+        return null;
     }
 
     /**
