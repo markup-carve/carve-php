@@ -19,6 +19,7 @@ use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
+use Djot\Parser\ReferenceDefinition;
 use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
 use Djot\Renderer\HeadingIdTracker;
@@ -269,6 +270,22 @@ final class DjotBlockParser extends BlockParser
     public function emptyReferenceSource(Link|Image $node): ?string
     {
         return $this->djotInline->emptyReferenceSources[$node] ?? null;
+    }
+
+    /**
+     * The Djot library tracks image alt text in a heading id, but omits it from the heading's implicit reference.
+     */
+    protected function extractHeadingReferences(Document $document): void
+    {
+        $tracker = new DjotHeadingIdTracker($this->headingIdTransformer);
+        $tracker->reserveExplicitIds($document);
+        $references = [];
+        $this->collectHeadingIds($document, $tracker, $references);
+        foreach ($references as $label => $url) {
+            if (!isset($this->references[$label])) {
+                $this->references[$label] = new ReferenceDefinition($url);
+            }
+        }
     }
 
     /**
