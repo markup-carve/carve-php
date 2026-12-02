@@ -114,6 +114,10 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         if ($this->parser?->hasUndefinedReference($node) === true) {
             $this->reportLoss('An unresolved Djot reference loses its link element.');
+            $suffix = $this->parser?->emptyReferenceSource($node);
+            if ($suffix !== null) {
+                return '[' . $this->renderChildren($node) . $this->escape($suffix);
+            }
         }
         $reference = $this->parser?->unresolvedReference($node);
         if ($reference !== null) {
@@ -167,8 +171,16 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return parent::renderImage($node);
         }
 
+        $suffix = $this->parser->emptyReferenceSource($node);
+        if ($suffix !== null) {
+            $this->reportLoss('An unresolved Djot image reference loses its image element.');
+
+            return '![' . $this->escape($node->getAlt()) . $this->escape($suffix);
+        }
         $reference = $this->parser->unresolvedReference($node);
-        $this->reportLoss('An unresolved Djot image reference loses its image element.');
+        if ($this->parser->referenceKey($node) !== '') {
+            $this->reportLoss('An unresolved Djot image reference loses its image element.');
+        }
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
             $node->setAttribute('data-carve-ref', $key);

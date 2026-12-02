@@ -49,10 +49,16 @@ final class DjotInlineParser extends InlineParser
      */
     public WeakMap $attributeIds;
 
+    /**
+     * @var \WeakMap<\Djot\Node\Inline\Link|\Djot\Node\Inline\Image, string> Authored suffix of empty-key references.
+     */
+    public WeakMap $emptyReferenceSources;
+
     public function __construct(BlockParser $blockParser)
     {
         parent::__construct($blockParser);
         $this->attributeIds = new WeakMap();
+        $this->emptyReferenceSources = new WeakMap();
         $this->plainDoubleOpeners = new WeakMap();
     }
 
@@ -265,7 +271,19 @@ final class DjotInlineParser extends InlineParser
         }
         $this->imageDepth++;
         try {
-            return parent::parseImage($text, $pos);
+            $result = parent::parseImage($text, $pos);
+            if (
+                $result !== null && $this->blockParser instanceof DjotBlockParser
+                && $this->blockParser->referenceKey($result['node']) === ''
+            ) {
+                $end = $this->findBalancedBracketEnd($text, $pos + 1);
+                $labelEnd = $this->bracketScanLabelEnds[$pos + 1] ?? null;
+                if ($end !== null && $labelEnd !== null && $result['pos'] === $labelEnd + 1) {
+                    $this->emptyReferenceSources[$result['node']] = substr($text, $end, $result['pos'] - $end);
+                }
+            }
+
+            return $result;
         } finally {
             $this->imageDepth--;
         }
@@ -403,12 +421,6 @@ final class DjotInlineParser extends InlineParser
         if ($end !== null && $next === '[') {
             $labelEnd = $this->bracketScanLabelEnds[$pos] ?? null;
             if ($labelEnd !== null) {
-                $label = substr($text, $end + 2, $labelEnd - $end - 2);
-                if ($label !== '' && trim($label) === '' && ($text[$labelEnd + 1] ?? '') !== '{') {
-                    // Carve reads a blank reference label as text. Keep its brackets as Djot source text, too.
-                    return ['node' => new Text(substr($text, $pos, $labelEnd - $pos + 1)), 'pos' => $labelEnd + 1];
-                }
-
                 return $this->referenceLink($text, $pos, $end, $labelEnd);
             }
         }
@@ -440,6 +452,9 @@ final class DjotInlineParser extends InlineParser
         $link->setReferenceLabel($label === '' ? '' : $ref);
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
         $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
+        if ($ref === '' && $endPos === $labelEnd + 1) {
+            $this->emptyReferenceSources[$link] = substr($text, $end, $endPos - $end);
+        }
         if ($this->blockParser->defersReferences()) {
             $this->blockParser->deferReference($link, $ref, $location['line'], $location['column']);
 

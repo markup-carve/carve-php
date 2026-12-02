@@ -29,7 +29,7 @@ final class DjotImport6347Test extends TestCase
         // carve#7232: the unresolved reference keeps its text and reports the lost element.
         yield 'collapsed link' => ['[a][]', "[a][]\n", ['structure-unspellable']];
         yield 'collapsed image' => ['![a *b*][]', "![a b][]\n", ['structure-unspellable']];
-        yield 'blank label' => ['[x][ ]', "[x][ ]\n"];
+        yield 'blank label' => ['[x][ ]', "[x][ ]\n", ['structure-unspellable']];
         yield 'empty term and bullet' => [': +', ":: %%\n: - %%\n"];
         yield 'empty term in a quote' => ['> : -', "> :: %%\n> : - %%\n"];
     }

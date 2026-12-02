@@ -32,6 +32,12 @@ final class DjotUnresolvedReferences7232Test extends TestCase
         yield 'note' => ["[^n]\n\n[^n]: [q][]", "[^n]\n\n[^n]: [q][]\n", [self::LINK_LOSS]];
         yield 'two links' => ['[a][] [b][]', "[a][] [b][]\n", [self::LINK_LOSS, self::LINK_LOSS]];
         yield 'resolved' => ["[a][]\n\n[a]: /u", "[a](/u)\n", []];
+        yield 'blank explicit label' => ['[x][ ]', "[x][ ]\n", [self::LINK_LOSS]];
+        yield 'empty link text and label' => ['[][]', "[][]\n", [self::LINK_LOSS]];
+        yield 'empty image alt and label' => ['![][]', "![][]\n", [self::IMAGE_LOSS]];
+        yield 'formatted blank link' => ['[*x*][ ]', "[*x*][ ]\n", [self::LINK_LOSS]];
+        yield 'formatted blank image' => ['![_x_][ ]', "![x][ ]\n", [self::IMAGE_LOSS]];
+        yield 'blank link attributes' => ['[x][ ]{.c}', "[x]{.c}\n", [self::LINK_LOSS]];
 
         // The Djot library reads NUL as U+FFFD; djot.js keeps the two apart, so neither reference resolves.
         yield 'NUL heading, link' => ["# a\0\n\n[a\u{FFFD}][]", "= a\u{FFFD}\n\n\\[a\u{FFFD}]\\[]\n", [self::LINK_LOSS]];
@@ -84,5 +90,13 @@ final class DjotUnresolvedReferences7232Test extends TestCase
             "<section id=\"a\u{FFFD}\">\n  <h1>a\u{FFFD}</h1>\n  <p>![a\u{FFFD}][]</p>\n</section>",
             Carve::render($result->source),
         );
+    }
+
+    public function testBlankImageReferenceWithAttributesReportsOnlyTheUnknownSource(): void
+    {
+        $result = Carve::importDocument('![][]{.c}', ['from' => 'djot']);
+
+        self::assertSame("![](){.c}\n", $result->source);
+        self::assertSame(['image-src-unknown'], $result->codes());
     }
 }
