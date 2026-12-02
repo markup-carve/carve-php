@@ -61,6 +61,20 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertStringContainsString('| [^a\\|b] |', $source);
     }
 
+    public function testQuotedFenceEndsBeforeTheFollowingTable(): void
+    {
+        $input = "[^a|b]: Note.\n\n> ```\n> code\n\n| T[^a\\|b] |\n|---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('|= T\\[^a\\|b] |', $source);
+    }
+
+    public function testEscapedBacktickDoesNotHideTheFollowingTableCall(): void
+    {
+        $input = "[^a|b]: Note.\n\n| \\`[^a\\|b]` |\n|---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('|= \\`\\[^a\\|b]\\` |', $source);
+    }
+
     public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
     {
         $source = Carve::importDocument("| a{title=\"`x|y`\"} |\n", ['from' => 'djot'])->source;

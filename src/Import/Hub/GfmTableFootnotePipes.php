@@ -60,7 +60,7 @@ final class GfmTableFootnotePipes
     private static function cell(string $line, array $definitions): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
-        $pattern = '/(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
+        $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
 
         return preg_replace_callback($pattern, static function (array $match) use ($definitions): string {
             if (($match[2] ?? '') === '' || isset($definitions[GfmNotes::fold($match[2])])) {
@@ -81,8 +81,14 @@ final class GfmTableFootnotePipes
         $definitions = [];
         $ignored = [];
         $fence = '';
+        $fenceQuoteDepth = 0;
         $raw = '';
         foreach ($lines as $index => $line) {
+            $quoteDepth = self::quoteDepth($line);
+            if ($fence !== '' && $quoteDepth < $fenceQuoteDepth) {
+                $fence = '';
+                $fenceQuoteDepth = 0;
+            }
             $content = self::containerContent($line);
             if ($raw !== '') {
                 $ignored[$index] = true;
@@ -96,8 +102,10 @@ final class GfmTableFootnotePipes
                 $ignored[$index] = true;
                 if ($fence === '') {
                     $fence = $match[1];
+                    $fenceQuoteDepth = $quoteDepth;
                 } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence)) {
                     $fence = '';
+                    $fenceQuoteDepth = 0;
                 }
 
                 continue;
@@ -127,6 +135,15 @@ final class GfmTableFootnotePipes
         }
 
         return [$definitions, $ignored];
+    }
+
+    private static function quoteDepth(string $line): int
+    {
+        if (preg_match('/^(?: {0,3}>[ \t]?)+/', $line, $match) !== 1) {
+            return 0;
+        }
+
+        return substr_count($match[0], '>');
     }
 
     private static function rawBlockEnd(string $content): string
