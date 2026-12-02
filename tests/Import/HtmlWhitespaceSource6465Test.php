@@ -293,4 +293,26 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ], $html);
         }
     }
+
+    public function testEmptyAttributedElementUsesItsActualImportResultAsBoundary(): void
+    {
+        foreach (
+            [
+                ["<p>a <em class=x></em>\nb</p>", 3, 5],
+                ["<p>a <span class=x></span>\nb c \nd</p>", 26, 33],
+            ] as [$html, $start, $end]
+        ) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            self::assertSame(['#text', $start, $end], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
 }

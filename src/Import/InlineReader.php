@@ -122,10 +122,16 @@ final class InlineReader
     public function children(HtmlNode $node, ?array $nodes = null): array
     {
         $out = [];
-        foreach ($nodes ?? $node->children as $child) {
-            array_push($out, ...$this->inline($child));
+        $sources = $nodes ?? $node->children;
+        $dropped = [];
+        foreach ($sources as $i => $child) {
+            $part = $this->inline($child);
+            if ($part === []) {
+                $dropped[$i] = true;
+            }
+            array_push($out, ...$part);
         }
-        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $nodes ?? $node->children);
+        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $sources, $dropped);
 
         return isset(self::EDGE[$node->name]) && !$node->foreign ? Whitespace::edges($out, $node, $this->context) : $out;
     }

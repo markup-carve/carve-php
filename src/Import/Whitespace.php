@@ -85,18 +85,24 @@ final class Whitespace
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes Source positions whose importer result was empty.
      *
      * @return array<array<string, mixed>>
      */
-    public static function breaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes = null): array
-    {
+    public static function breaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes = null,
+        ?array $droppedNodes = null,
+    ): array {
         foreach ($children as $child) {
             if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
-                return self::sourcedBreaks($children, $node, $context, $sourceNodes);
+                return self::sourcedBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
             }
         }
 
-        return self::plainBreaks($children, $node, $context, $sourceNodes);
+        return self::plainBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
     }
 
     /**
@@ -104,11 +110,17 @@ final class Whitespace
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes
      *
      * @return array<array<string, mixed>>
      */
-    private static function plainBreaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes): array
-    {
+    private static function plainBreaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes,
+        ?array $droppedNodes,
+    ): array {
         $out = [];
         $changed = false;
         foreach ($children as $child) {
@@ -121,7 +133,7 @@ final class Whitespace
         }
         if ($changed) {
             $sources = $sourceNodes ?? $node->children;
-            $source = self::firstLossSource($sources, $context->rawHtml);
+            $source = self::firstLossSource($sources, $droppedNodes ?? []);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
@@ -133,11 +145,17 @@ final class Whitespace
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes
      *
      * @return array<array<string, mixed>>
      */
-    private static function sourcedBreaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes): array
-    {
+    private static function sourcedBreaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes,
+        ?array $droppedNodes,
+    ): array {
         $out = [];
         $changed = false;
         $changedSource = null;
@@ -156,7 +174,7 @@ final class Whitespace
         }
         if ($changed) {
             $sources = $sourceNodes ?? $node->children;
-            $source = $changedSource ?? self::firstLossSource($sources, $context->rawHtml);
+            $source = $changedSource ?? self::firstLossSource($sources, $droppedNodes ?? []);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
@@ -219,12 +237,12 @@ final class Whitespace
      * The short text path is shared, so its source is recovered only when normalization actually removed its spaces.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
-     * @param bool $rawHtml
+     * @param array<int, true> $droppedNodes
      */
-    private static function textBeforeSplitLineFeed(array $nodes, bool $rawHtml): ?HtmlNode
+    private static function textBeforeSplitLineFeed(array $nodes, array $droppedNodes): ?HtmlNode
     {
         $previous = null;
-        foreach ($nodes as $node) {
+        foreach ($nodes as $i => $node) {
             if ($node->isText()) {
                 if (
                     $previous !== null && str_starts_with($node->name, "\n")
@@ -239,7 +257,7 @@ final class Whitespace
                     return $node;
                 }
                 $previous = $node;
-            } elseif (self::retainedInlineBoundary($node, $rawHtml)) {
+            } elseif (!isset($droppedNodes[$i])) {
                 $previous = null;
             }
         }
@@ -247,41 +265,15 @@ final class Whitespace
         return null;
     }
 
-    private static function retainedInlineBoundary(HtmlNode $node, bool $rawHtml): bool
-    {
-        if (Elements::isRaw($node)) {
-            return $rawHtml;
-        }
-        if (!$node->isElement()) {
-            return false;
-        }
-        if (Elements::treatment($node) === 'drop') {
-            return false;
-        }
-        if (
-            in_array($node->name, ['br', 'img', 'input', 'time', 'kbd', 'abbr'], true)
-            || $node->attrs !== [] || $node->plain() !== ''
-        ) {
-            return true;
-        }
-        foreach ($node->children as $child) {
-            if (self::retainedInlineBoundary($child, $rawHtml)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
-     * @param bool $rawHtml
+     * @param array<int, true> $droppedNodes
      */
-    private static function firstLossSource(array $nodes, bool $rawHtml): ?HtmlNode
+    private static function firstLossSource(array $nodes, array $droppedNodes): ?HtmlNode
     {
         $first = null;
         $candidates = [
-            self::textBeforeSplitLineFeed($nodes, $rawHtml),
+            self::textBeforeSplitLineFeed($nodes, $droppedNodes),
             self::textBeforeBreak($nodes),
             self::changedDirectLineEndingText($nodes),
         ];
@@ -544,7 +536,7 @@ final class Whitespace
     {
         $leaves = [];
         self::collectTextLeaves($nodes, $leaves);
-        $split = self::textBeforeSplitLineFeed($leaves, false);
+        $split = self::textBeforeSplitLineFeed($leaves, []);
         $within = self::changedLineEndingTextInOrder($nodes);
         if ($split !== null && $within !== null) {
             return $split->sourceStart < $within->sourceStart ? $split : $within;
