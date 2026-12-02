@@ -24,8 +24,7 @@ final class WriterClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [
-    ];
+    private const KNOWN_FAIL = [];
 
     /**
      * @var array<string>
