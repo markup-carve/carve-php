@@ -427,7 +427,7 @@ final class Markdown
      * runs escapes on its own.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param bool $lead The node is the line's first child.
+     * @param bool $lead No earlier inline has written content on this line.
      *
      * @return string
      */
@@ -647,7 +647,7 @@ final class Markdown
                     }
                     $type = $node->type;
                     if ($type === 'text') {
-                        $written = $this->verse ? $this->verseText($node, !$inside && $at === 0) : $this->inline($node);
+                        $written = $this->verse ? $this->verseText($node, !$inside && $out === '') : $this->inline($node);
                     } else {
                         $written = $this->inline($node);
                         if ($type === 'hard_break') {
