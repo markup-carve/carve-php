@@ -339,7 +339,7 @@ final class Blocks
             $paragraph = $nodes[$next];
             if (
                 $at === null || !is_array($node) || !is_array($paragraph)
-                || !self::indentedAbove($node, $paragraph, $path . '/' . $next)
+                || !$this->indentedAbove($node, $paragraph, $path . '/' . $next)
             ) {
                 continue;
             }
@@ -607,7 +607,7 @@ final class Blocks
                 && $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]) !== '' ? 1 : 0;
         }
 
-        if (self::directBelowContainer($before, $node, $path)) {
+        if ($this->directBelowContainer($before, $node, $path)) {
             return 0;
         }
 
@@ -625,12 +625,12 @@ final class Blocks
      *
      * @return bool
      */
-    private static function directBelowContainer(array $before, array $node, string $path): bool
+    private function directBelowContainer(array $before, array $node, string $path): bool
     {
         return in_array($before['type'] ?? '', ['list', 'footnote', 'definition_list'], true)
             && ($node['type'] ?? '') === 'paragraph'
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
-            && self::listEnd($before) === 'closed' && self::opensWithTypedLead($node);
+            && $this->listEnd($before) === 'closed' && self::opensWithTypedLead($node);
     }
 
     /**
@@ -643,38 +643,71 @@ final class Blocks
      *
      * @return bool
      */
-    private static function indentedAbove(array $before, array $node, string $path): bool
+    private function indentedAbove(array $before, array $node, string $path): bool
     {
         return in_array($before['type'] ?? '', ['list', 'definition_list'], true)
             && ($node['type'] ?? '') === 'paragraph'
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
-            && self::listEnd($before) === 'lazy' && self::opensWithTypedLead($node);
+            && $this->listEnd($before) === 'lazy' && self::opensWithTypedLead($node);
     }
 
     /**
      * How the block a list, footnote or description ends on treats a column-0 line directly below it: `lazy` where
-     * the line would continue it (C2-B-024), `closed` where the line closes it (C2-B-026), or `unknown`.
+     * the line would continue it (C2-B-024) or a blank line before its final comment lines still separates it
+     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown`. A caption is a label and takes
+     * no unindented line (C2-B-234).
      *
      * @param array<mixed> $node
      *
      * @return string
      */
-    private static function listEnd(array $node): string
+    private function listEnd(array $node): string
     {
         $type = $node['type'] ?? '';
         if (in_array($type, self::LIST_LIKE, true)) {
-            $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-            $last = end($children);
+            $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+            if ($children === []) {
+                return $type === 'block_quote' ? 'closed' : 'unknown';
+            }
 
-            return is_array($last) ? self::listEnd($last) : ($type === 'block_quote' ? 'closed' : 'unknown');
+            return $this->containerEnd($type, $children);
         }
         if ($type === 'paragraph' || ($type === 'comment' && ($node['form'] ?? '') === 'line')) {
             return 'lazy';
         }
 
         return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
-            && !self::hasCaption($node)
             ? 'closed' : 'unknown';
+    }
+
+    /**
+     * `listEnd()` of a container with these children: the last block that is no comment line decides, unless a blank
+     * line stands before or among the comment lines after it.
+     *
+     * @param string $type
+     * @param array<int, mixed> $children
+     *
+     * @return string
+     */
+    private function containerEnd(string $type, array $children): string
+    {
+        $last = count($children) - 1;
+        while ($last >= 0 && is_array($children[$last]) && self::isCommentLine($children[$last])) {
+            $last--;
+        }
+        if ($last < 0) {
+            return $type === 'list' ? 'lazy' : 'closed';
+        }
+        $count = count($children);
+        for ($next = $last + 1; $next < $count; $next++) {
+            $before = $children[$next - 1];
+            $comment = $children[$next];
+            if (is_array($before) && is_array($comment) && $this->commentBlankLines($before, $comment) > 0) {
+                return 'lazy';
+            }
+        }
+
+        return is_array($children[$last]) ? $this->listEnd($children[$last]) : 'unknown';
     }
 
     /**
@@ -725,6 +758,46 @@ final class Blocks
      */
     private function blankLinesBeforeComment(array $before, array $node, string $path): int
     {
+        if ($this->isReadIntoContainer($before, $node)) {
+            $this->w->lose($path, 'comment', null);
+        }
+
+        return $this->commentBlankLines($before, $node, isset($this->w->openFences[$path]));
+    }
+
+    /**
+     * C2-B-138: whether the comment `node` below `before` is read into the open container above, so it is lost.
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $node
+     *
+     * @return bool
+     */
+    private function isReadIntoContainer(array $before, array $node): bool
+    {
+        if (!self::isCommentLine($node) || self::isRegionMarker($node)) {
+            return false;
+        }
+        if ($this->isOpenContainer($before)) {
+            // C2-W-123 writes the final fence open when a comment follows it.
+            return $this->lastFence($before) === null;
+        }
+
+        // So is every later comment line of the run.
+        return self::isCommentLine($before) && $this->reaching !== null && $this->isOpenContainer($this->reaching);
+    }
+
+    /**
+     * C2-W-059: the blank lines before the comment `node`, which follows `before`, without reporting anything.
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $node
+     * @param bool $openFence Whether `node` is a fence written open (C2-W-123).
+     *
+     * @return int
+     */
+    private function commentBlankLines(array $before, array $node, bool $openFence = false): int
+    {
         if (($before['type'] ?? '') === 'code_block' && self::hasCaption($before) && ($node['form'] ?? '') === 'line') {
             return 0;
         }
@@ -734,24 +807,12 @@ final class Blocks
                 // the container ends with keeps its closer and one blank line (C2-W-034, C2-W-123).
                 return $this->takesLineBelow($before) || $this->lastFence($before) !== null ? 1 : 0;
             }
-            // C2-W-123 writes the final fence open when a comment follows it.
-            if ($this->lastFence($before) !== null) {
-                return 0;
-            }
-            // C2-B-138: an ordinary comment line stays in the open container.
-            $this->w->lose($path, 'comment', null);
 
-            return 1;
-        }
-        if (
-            self::isCommentLine($node) && self::isCommentLine($before) && $this->reaching !== null
-            && $this->isOpenContainer($this->reaching) && !self::isRegionMarker($node)
-        ) {
-            // C2-B-138: so does every later comment line of the run.
-            $this->w->lose($path, 'comment', null);
+            // C2-B-138: an ordinary comment line stays in the open container, unless it ends its final fence.
+            return $this->lastFence($before) !== null ? 0 : 1;
         }
 
-        return $this->takesLineBelow($before) || isset($this->w->openFences[$path]) ? 1 : 0;
+        return $this->takesLineBelow($before) || $openFence ? 1 : 0;
     }
 
     /**
@@ -1163,7 +1224,7 @@ final class Blocks
             return ' ' . $text;
         }
         // C2-W-154 needs the line directly below the container; across a comment line a blank line stands between.
-        if ($above === $this->belowSibling && self::directBelowContainer($above, $node, $path)) {
+        if ($above === $this->belowSibling && $this->directBelowContainer($above, $node, $path)) {
             return $text;
         }
         if (isset($this->spelledLeads[$path])) {
