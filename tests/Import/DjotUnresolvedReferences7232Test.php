@@ -65,6 +65,17 @@ final class DjotUnresolvedReferences7232Test extends TestCase
         }
     }
 
+    public function testInputHoldingEveryCandidateSentinelKeepsTheLibraryReading(): void
+    {
+        $private = '';
+        for ($code = 0xF000; $code <= 0xF8FF; $code++) {
+            $private .= mb_chr($code, 'UTF-8');
+        }
+        $result = Carve::importDocument("# a\0\n\n[a\u{FFFD}][] " . $private, ['from' => 'djot']);
+
+        self::assertStringStartsWith("= a\u{FFFD}\n\n[a\u{FFFD}](#a\u{FFFD}) ", $result->source);
+    }
+
     public function testImageSourceRendersAsText(): void
     {
         $result = Carve::importDocument("# a\0\n\n![a\u{FFFD}][]", ['from' => 'djot']);

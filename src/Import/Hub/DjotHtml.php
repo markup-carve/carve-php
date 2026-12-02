@@ -55,16 +55,19 @@ final class DjotHtml
 
     /**
      * A private-use character the input does not hold, from the top of the range: the library and the importers
-     * mark with the lowest ones. It is as long as U+FFFD in UTF-8, so offsets stay.
+     * mark with the lowest ones. It is as long as U+FFFD in UTF-8, so offsets stay. An input holding all of them
+     * keeps the library's reading.
      */
-    private static function sentinel(string $input): string
+    private static function sentinel(string $input): ?string
     {
-        for ($code = 0xF8FF;; $code--) {
+        for ($code = 0xF8FF; $code >= 0xF000; $code--) {
             $candidate = mb_chr($code, 'UTF-8');
             if (!str_contains($input, $candidate)) {
                 return $candidate;
             }
         }
+
+        return null;
     }
 
     private static function restore(string $html, Sink $sink, string $sentinel): string
