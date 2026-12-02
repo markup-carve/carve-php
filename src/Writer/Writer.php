@@ -1863,7 +1863,11 @@ final class Writer
         $noteSource = self::noteRoundSource($tree, $layout, $parsed);
         [$first, $depthCapSeen] = Text::captureDepthCap(
             static fn (): array => self::firstWrite(
-                $tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null,
+                $tree,
+                $layout,
+                $options,
+                $risk || self::plainGroups($tree, $options),
+                $parsed === null,
             ),
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
