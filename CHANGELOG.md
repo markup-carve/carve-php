@@ -9,10 +9,37 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same package (#5249).
+
 ### Breaking
 
-- Carve 0.2 replaces 0.1. The 0.2 engine moves to the package root: namespace `MarkupCarve\Carve2` becomes `MarkupCarve\Carve`, the entry class `Carve2` becomes `Carve`, and the program `carve2` becomes `carve`. See `docs/migration.md`.
-- The 0.1 engine is removed: `CarveConverter`, its parser, AST nodes, renderers (HTML, Markdown, plain text, ANSI, Carve), extensions, lint, Markdown, Djot and BBCode importers, ProseMirror bridge and the 0.1 `carve` commands. Markdown, plain text and ANSI output return as 0.2 writers.
+- Carve 0.2 replaces 0.1. The 0.2 engine moves to the package root: namespace `MarkupCarve\Carve2` becomes `MarkupCarve\Carve`, the entry class `Carve2` becomes `Carve`, and the program `carve2` becomes `carve`. See `docs/migration.md` (#5248).
+- The 0.1 engine is removed: `CarveConverter`, its parser, AST nodes, renderers (HTML, Markdown, plain text, ANSI, Carve), extensions, lint, Markdown, Djot and BBCode importers, ProseMirror bridge and the 0.1 `carve` commands. Markdown, plain text and ANSI output return as 0.2 writers (#5248, #5249).
+
+### Fixes
+
+- Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271).
+- Markdown and GFM import needs `league/commonmark` 2.10.10 or newer, which uses far less memory per inline candidate position and ends a GFM table at a row that starts another block, such as `> quote | text`. One paragraph of 100,000 `[` peaked at 107 MB on 2.10.7 and 41 MB on 2.10.11. Composer refuses older versions (#5615).
+- The writer reads back what it writes in more places: escapes beside braces, pairs, rubies, code spans and link text, a written hard break, `+--` text, colon lines in a line block, include-shaped lines, wrapped attributed reference labels, and blocks below an attribute line (#6118, #6129, #6134, #6136, #6187, #6190, #6192, #6209, #6214, #6257, #6277, #6291, #6301, #6304, #6307, #6312, #6317, #6321, #6323, #6325, #6327, #6330, #6334, #6335).
+- Parsing and resolving: a block snippet use takes no attribute line, the inline depth cap is decided at scan time, an unclosed note keeps its depth, unclosed block spans end before trailing blank lines, columns after a leading BOM are counted right, and degraded smart punctuation keeps its source while smart typography is off (carve#6896, #6117, #6128, #6169, #6215, #6216, #6292, #6322).
+- `details` and the block spoiler use the title slot; an image without `src` stays an image; the img fence drops invalid XLink namespace declarations and `SvgSanitizer` removes foreign default-namespace children; supplied trees past the AST bounds are refused (#6165, #6203, #6206, #6210, #6212).
+- Includes: nested include selection and the block image role work as in 0.1, and a CSV region keeps whole records (#6253, #6259).
+- Extensions: both spoiler halves register under either catalog name, `colorSwatch` claims every `:color[value]`, an inline extension in a claimed fallback becomes its core span, and a transform whose fallback keeps a qualified extension node is refused (#6195, #6199, #6200, #6201).
+- Lint matches carve-js on includes, comment labels, fence titles and tabs, caption shapes, footnotes through snippet copies, Unicode whitespace, closing heading hashes, CRLF ranges, nested anonymous divs, comments behind escaped brackets, quote fences, duplicate footnotes, table continuation cells and platform tokens (carve#6905, carve#6907, #6131, #6135, #6138, #6139, #6151, #6164, #6167, #6193, #6202, #6211, #6268, #6272, #6282).
+- HTML import: complete byte ranges, foreign content, a bare `<picture>`, language and direction on empty inlines, endnotes without a list or nested in a section, NUL, task state, fallback span attributes, generated group names, published heading ids, flattened caption wrappers and multi-line math (#6161, #6170, #6204, #6213, #6247, #6248, #6250, #6261, #6263, #6273, #6279, #6283, #6286, #6311, #6342).
+- GFM and Markdown import: leading thematic breaks, heading tabs, table cell links with a backslash or pipe, tasks, abbreviations, frontmatter, strike flanks, alerts, footnote definitions and calls, reference forms and titles, and autolinks follow 0.1 and carve-js (#6173, #6256, #6258, #6262, #6266, #6269, #6280, #6281, #6295, #6296, #6298, #6306).
+- Djot import: unclosed code delimiters, comment spaces, reference definitions and labels, attribute groups, labeled fences, captions, footnotes and brackets before an incomplete attribute block; the parser call matches djot-php 0.1.36 (#6249, #6278, #6287, #6293, #6294, #6308, #6338).
+- Exports: the derived-text budget, Markdown spellings, slugs, autolinks, titles, alignment, list tables, mention and tag links, terminal hard breaks, mark runs and their flanking, underscores, resolved languages and snippet heading ids follow carve-js (#6156, #6264, #6265, #6267, #6285, #6290, #6302, #6313, #6314, #6329, #6336).
+- `carve render --strict` with a non-HTML target reports parse errors, and unreadable standard input is a clean error (#6185, #6251).
+- HTML, GFM, Markdown and Djot import retain spellable references, endnotes, figures, tasks, source ranges, attributes and 0.1-compatible carriers (#6471, #6470, #6468, #6466, #6462, #6458, #6460, #6457, #6447, #6452, #6448, #6441, #6440, #6438, #6435, #6429, #6428, #6426, #6418, #6422, #6421, #6419, #6404, #6406, #6400, #6397, #6383, #6380, #6379, #6378, #6376, #6374, #6375, #6373, #6372, #6365, #6360, #6363, #6362, #6361, #6359, #6356, #6355, #6113, #6097).
+- Markdown and plain-text exports preserve block gaps, link titles, alignment, code payloads, quote boundaries and list-table losses (#6467, #6424, #6415, #6410, #6403, #6402, #6391, #6385, #6377, #6357).
+- The canonical writer preserves escapes, inline and table content, captions, marker choices and complete loss reports while reusing bounded repair work (#6473, #6469, #6459, #6454, #6453, #6444, #6434, #6433, #6414, #6412, #6369, #6367, #6366, #6364, #6358, #6354, #6112, #6109, #6107, #6104, #6101, #6098, #6094).
+- Migration and writer diagnostics identify the input path or value that lost information (#6413, #6411, #6381).
+- Rendering and parsing retain extension labels, table-of-contents budgets, source-owned references and complex nested constructs (#6461, #6451, #6439, #6431, #6427, #6423, #6420, #6405, #6382, #6352).
+- Command-line help and tree decoding reflect supported flags and declared extension data (#6353, #6111).
+- Table cells keep trailing carriage returns, image fences retain safe SVG attributes, cross-line pairs and diagram titles round-trip (#6474, #6456, #6443, #6437, #6386, #6108).
 
 ### Improvements
 
@@ -27,36 +54,14 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Custom smart-quote glyphs also apply to apostrophes, generated text and the exports, under every profile (#6274, #6276).
 - `carve fmt` and `Carve::write()` take less time on long documents: block groups are planned once, repair passes are bounded, and read-backs are looked up instead of rescanned (#6052, #6102, #6115, #6120, #6121, #6122, #6133, #6166, #6189, #6299, #6310, #6341).
 
+## [0.1.18] - 2026-11-21
+
 ### Fixes
 
-- Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271).
-- Markdown and GFM import needs `league/commonmark` 2.10.10 or newer, which uses far less memory per inline candidate position and ends a GFM table at a row that starts another block, such as `> quote | text`. One paragraph of 100,000 `[` peaked at 107 MB on 2.10.7 and 41 MB on 2.10.11. Composer refuses older versions (#5615).
+- HTML import and `carve fmt` write a `|` in table cell text with its backslash directly instead of searching for a shorter spelling. A table with pipes in many cells took seconds and grew faster than its row count; a 73-row table now converts in 0.6s instead of 6s. The written Carve drops escapes the search had left behind and renders the same (#5473).
+- On PHP 8.2 and 8.3, HTML import keeps a processing instruction whose text holds `--` or ends in `-` (`<?a--b>`) as a `{% ?a--b %}` comment, the way the HTML5 path reads it. It used to depend on libxml: 2.9 dropped it and 2.15 kept it (#5473).
 - `convert()` renders a list with a blank line before a nested list on the fast HTML path again, as fast as the tight shape; it had fallen back to the full parser (carve#6026).
 - A fence after a closed `+`-attached fence keeps its blank lines and the lines after them as payload; only the attached fence ends at a line that misses its host. Documents that hit this nested every later container and, on carve-bench `large.crv`, needed 149 MB and wrote 1.64 MB of HTML; now 69 MB and 650 KB (#5215).
-- The writer reads back what it writes in more places: escapes beside braces, pairs, rubies, code spans and link text, a written hard break, `+--` text, colon lines in a line block, include-shaped lines, wrapped attributed reference labels, and blocks below an attribute line (#6118, #6129, #6134, #6136, #6187, #6190, #6192, #6209, #6214, #6257, #6277, #6291, #6301, #6304, #6307, #6312, #6317, #6321, #6323, #6325, #6327, #6330, #6334, #6335).
-- Parsing and resolving: a block snippet use takes no attribute line, the inline depth cap is decided at scan time, an unclosed note keeps its depth, unclosed block spans end before trailing blank lines, columns after a leading BOM are counted right, and degraded smart punctuation keeps its source while smart typography is off (carve#6896, #6117, #6128, #6169, #6215, #6216, #6292, #6322).
-- `details` and the block spoiler use the title slot; an image without `src` stays an image; the img fence drops invalid XLink namespace declarations and `SvgSanitizer` removes foreign default-namespace children; supplied trees past the AST bounds are refused (#6165, #6203, #6206, #6210, #6212).
-- Includes: nested include selection and the block image role work as in 0.1, and a CSV region keeps whole records (#6253, #6259).
-- Extensions: both spoiler halves register under either catalog name, `colorSwatch` claims every `:color[value]`, an inline extension in a claimed fallback becomes its core span, and a transform whose fallback keeps a qualified extension node is refused (#6195, #6199, #6200, #6201).
-- Lint matches carve-js on includes, comment labels, fence titles and tabs, caption shapes, footnotes through snippet copies, Unicode whitespace, closing heading hashes, CRLF ranges, nested anonymous divs, comments behind escaped brackets, quote fences, duplicate footnotes, table continuation cells and platform tokens (carve#6905, carve#6907, #6131, #6135, #6138, #6139, #6151, #6164, #6167, #6193, #6202, #6211, #6268, #6272, #6282).
-- HTML import: complete byte ranges, foreign content, a bare `<picture>`, language and direction on empty inlines, endnotes without a list or nested in a section, NUL, task state, fallback span attributes, generated group names, published heading ids, flattened caption wrappers and multi-line math (#6161, #6170, #6204, #6213, #6247, #6248, #6250, #6261, #6263, #6273, #6279, #6283, #6286, #6311, #6342).
-- GFM and Markdown import: leading thematic breaks, heading tabs, table cell links with a backslash or pipe, tasks, abbreviations, frontmatter, strike flanks, alerts, footnote definitions and calls, reference forms and titles, and autolinks follow 0.1 and carve-js (#6173, #6256, #6258, #6262, #6266, #6269, #6280, #6281, #6295, #6296, #6298, #6306).
-- Djot import: unclosed code delimiters, comment spaces, reference definitions and labels, attribute groups, labeled fences, captions, footnotes and brackets before an incomplete attribute block; the parser call matches djot-php 0.1.36 (#6249, #6278, #6287, #6293, #6294, #6308, #6338).
-- Exports: the derived-text budget, Markdown spellings, slugs, autolinks, titles, alignment, list tables, mention and tag links, terminal hard breaks, mark runs and their flanking, underscores, resolved languages and snippet heading ids follow carve-js (#6156, #6264, #6265, #6267, #6285, #6290, #6302, #6313, #6314, #6329, #6336).
-- `carve render --strict` with a non-HTML target reports parse errors, and unreadable standard input is a clean error (#6185, #6251).
-
-- HTML, GFM, Markdown and Djot import retain spellable references, endnotes, figures, tasks, source ranges, attributes and 0.1-compatible carriers (#6471, #6470, #6468, #6466, #6462, #6458, #6460, #6457, #6447, #6452, #6448, #6441, #6440, #6438, #6435, #6429, #6428, #6426, #6418, #6422, #6421, #6419, #6404, #6406, #6400, #6397, #6383, #6380, #6379, #6378, #6376, #6374, #6375, #6373, #6372, #6365, #6360, #6363, #6362, #6361, #6359, #6356, #6355, #6113, #6097).
-- Markdown and plain-text exports preserve block gaps, link titles, alignment, code payloads, quote boundaries and list-table losses (#6467, #6424, #6415, #6410, #6403, #6402, #6391, #6385, #6377, #6357).
-- The canonical writer preserves escapes, inline and table content, captions, marker choices and complete loss reports while reusing bounded repair work (#6473, #6469, #6459, #6454, #6453, #6444, #6434, #6433, #6414, #6412, #6369, #6367, #6366, #6364, #6358, #6354, #6112, #6109, #6107, #6104, #6101, #6098, #6094).
-- Migration and writer diagnostics identify the input path or value that lost information (#6413, #6411, #6381).
-- Rendering and parsing retain extension labels, table-of-contents budgets, source-owned references and complex nested constructs (#6461, #6451, #6439, #6431, #6427, #6423, #6420, #6405, #6382, #6352).
-- Command-line help and tree decoding reflect supported flags and declared extension data (#6353, #6111).
-- Table cells keep trailing carriage returns, image fences retain safe SVG attributes, cross-line pairs and diagram titles round-trip (#6474, #6456, #6443, #6437, #6386, #6108).
-
-
-### Internal
-
-- The 0.2 sources meet the complexity cap without suppressions; the spec pin moved (#6207, #6241, #6252).
 
 ## [0.1.17] - 2026-11-12
 
