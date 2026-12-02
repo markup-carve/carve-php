@@ -4954,6 +4954,11 @@ final class Text
         if (!in_array($c->owner, ['body', 'description'], true)) {
             return -1;
         }
+        // C2-B-190: the writer depth omits the enclosing list frame; a marker at the body's content column would
+        // open a new list and item in the reader, which counts all three frames.
+        if ($c->blockDepth + 3 > Tables::BLOCK_DEPTH) {
+            return -1;
+        }
         if (Markers::quickReject($line, 0, strlen($line))) {
             return -1;
         }

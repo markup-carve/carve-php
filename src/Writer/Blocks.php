@@ -444,7 +444,7 @@ final class Blocks
      */
     private static function isRegionMarker(array $node): bool
     {
-        $marker = '/^#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
+        $marker = '/^[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
 
         return preg_match($marker, Inline::str($node, 'value')) === 1;
     }
@@ -649,13 +649,14 @@ final class Blocks
             $children = is_array($node['children'] ?? null) ? $node['children'] : [];
             $last = end($children);
 
-            return is_array($last) ? self::listEnd($last) : 'unknown';
+            return is_array($last) ? self::listEnd($last) : ($type === 'block_quote' ? 'closed' : 'unknown');
         }
-        if ($type === 'paragraph') {
+        if ($type === 'paragraph' || ($type === 'comment' && ($node['form'] ?? '') === 'line')) {
             return 'lazy';
         }
 
-        return in_array($type, ['code_block', 'raw_block', 'div', 'table', 'heading'], true) && !isset($node['caption'])
+        return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
+            && !isset($node['caption'])
             ? 'closed' : 'unknown';
     }
 
