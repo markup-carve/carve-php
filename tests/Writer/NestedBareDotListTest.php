@@ -65,6 +65,19 @@ final class NestedBareDotListTest extends TestCase
     }
 
     /**
+     * C2-W-044, C2-W-005: the escape procedure cannot keep a bare marker before ". ".
+     *
+     * @return void
+     */
+    public function testAListWithLeadingDotTextUsesDigits(): void
+    {
+        $this->assertSame("1. . . x\n", Writer::format(". \\. . x\n"));
+        $this->assertSame("- 1. . . x\n", Writer::format("- . \\. . x\n"));
+        $this->assertSame("1. a\n2. . . x\n", Writer::format(". a\n. \\. . x\n"));
+        $this->assertSame("1. . . x\n", Carve::importHtml('<ol><li>. . x</li></ol>')->source);
+    }
+
+    /**
      * The block types and the text, without positions or facts.
      *
      * @param array<mixed> $nodes
