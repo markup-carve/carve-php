@@ -84,9 +84,16 @@ final class DjotBlockParser extends BlockParser
     private int $blockLine = -1;
 
     /**
-     * @var array<array{key: string, before: int, line: int}> The place of each note a nested container defines.
+     * @var array<array{key: string, before?: int, parent?: string, line: int}> The place of each note a nested container defines.
      */
     private array $nestedNotes = [];
+
+    /**
+     * The definitions whose bodies the library is currently parsing, outermost first.
+     *
+     * @var array<string>
+     */
+    private array $noteStack = [];
 
     private ?Document $document = null;
 
@@ -138,6 +145,7 @@ final class DjotBlockParser extends BlockParser
         $this->blockGroups = [];
         $this->blockLine = -1;
         $this->nestedNotes = [];
+        $this->noteStack = [];
         $this->document = null;
         $this->headingLabels = [];
         $document = parent::parse($input);
@@ -179,8 +187,12 @@ final class DjotBlockParser extends BlockParser
         $positions = [];
         foreach ($placed as $entry) {
             // A later definition replaces an earlier one in the library; only its final authored place survives.
+            $before = $entry['before'] ?? ($positions[$entry['parent'] ?? '']['before'] ?? null);
+            if ($before === null) {
+                continue;
+            }
             unset($positions[$entry['key']]);
-            $positions[$entry['key']] = ['key' => $entry['key'], 'before' => $entry['before']];
+            $positions[$entry['key']] = ['key' => $entry['key'], 'before' => $before];
         }
         $this->nestedNotes = [];
 
@@ -598,6 +610,11 @@ final class DjotBlockParser extends BlockParser
         $groups = $parent !== null && $line === $this->blockLine ? $this->blockGroups : [];
         $attached = $this->pendingAttributes !== [];
         $before = $parent === null ? 0 : count($parent->getChildren());
+        $text = ltrim($lines[$start], " \t");
+        $isNote = str_starts_with($text, '[^') && preg_match('/^\[\^([^\]]+)\]:/', $text, $matches) === 1;
+        if ($isNote) {
+            $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
+        }
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
             $this->placeNote($parent, $before, $lines[$start], $line);
@@ -607,6 +624,9 @@ final class DjotBlockParser extends BlockParser
             $this->blockGroups = [];
             $this->blockLine = -1;
             $this->recordNote($lines[$start], $groups, $line, $attached);
+        }
+        if ($isNote) {
+            array_pop($this->noteStack);
         }
 
         return $consumed;
@@ -750,8 +770,11 @@ final class DjotBlockParser extends BlockParser
         $placed = $this->notes[$parent] ?? [];
         $placed[] = [$before, $note, $sourceLine];
         $this->notes[$parent] = $placed;
+        $owner = $this->noteStack[count($this->noteStack) - 2] ?? null;
         $top = $this->topBlockIndex($parent);
-        if ($top !== null && $sourceLine >= 0) {
+        if ($sourceLine >= 0 && $owner !== null) {
+            $this->nestedNotes[] = ['key' => $note->getLabel(), 'parent' => $owner, 'line' => $sourceLine];
+        } elseif ($top !== null && $sourceLine >= 0) {
             $this->nestedNotes[] = ['key' => $note->getLabel(), 'before' => $top + 1, 'line' => $sourceLine];
         }
     }
