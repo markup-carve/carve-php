@@ -92,7 +92,7 @@ final class Lists
     private static function startsWithDotSpace(array $node): bool
     {
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $item) {
-            if (!is_array($item)) {
+            if (!is_array($item) || is_array($item['task'] ?? null)) {
                 continue;
             }
             $first = $item['children'][0] ?? null;

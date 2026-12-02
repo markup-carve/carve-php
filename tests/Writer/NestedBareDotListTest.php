@@ -74,6 +74,7 @@ final class NestedBareDotListTest extends TestCase
         $this->assertSame("1. . . x\n", Writer::format(". \\. . x\n"));
         $this->assertSame("- 1. . . x\n", Writer::format("- . \\. . x\n"));
         $this->assertSame("1. a\n2. . . x\n", Writer::format(". a\n. \\. . x\n"));
+        $this->assertSame(". [ ] . . x\n", Writer::format(". [ ] \\. . x\n"));
         $this->assertSame("1. . . x\n", Carve::importHtml('<ol><li>. . x</li></ol>')->source);
     }
 
