@@ -1155,6 +1155,8 @@ final class BlockReader
                 return [['type' => 'paragraph', 'role' => 'image', 'children' => $image]];
             }
 
+            $image = Whitespace::edges(Whitespace::breaks(Whitespace::coalesce($image), $node, $this->context), $node, $this->context);
+
             return $image === [] ? [] : [self::paragraph($image)];
         }
         $children = Whitespace::edges($this->inline->inline($node), $node, $this->context);
