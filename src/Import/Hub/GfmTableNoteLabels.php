@@ -11,7 +11,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class GfmTableNoteLabels
 {
     /**
-     * @var array
+     * @var array<int, string>
      */
     private const HTML_BLOCK_TAGS = [
         'address', 'article', 'aside', 'blockquote', 'body', 'div', 'details', 'dl', 'fieldset', 'figcaption',

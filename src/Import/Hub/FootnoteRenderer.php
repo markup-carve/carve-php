@@ -19,7 +19,7 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 final class FootnoteRenderer implements NodeRendererInterface
 {
     /**
-     * @var array
+     * @var array<string, string>
      */
     private const URI_COMPONENT = ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*'];
 
