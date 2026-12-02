@@ -542,7 +542,7 @@ final class BlockReader
 
     /**
      * C2-M-061, C2-M-064: the notes of the footnote section; a section with a title, a label or blocks after it gives a
-     * `footnotes` directive at its place.
+     * `footnotes` directive at its place. Ordinary blocks around the note list stay at the section's place (carve#7327).
      *
      * @return array<array<string, mixed>>
      */
@@ -570,16 +570,36 @@ final class BlockReader
             $note = ['type' => 'footnote', 'key' => $key, 'namespace' => 'footnote'];
             $this->context->footnotes[] = $note + ['children' => $this->blocks($item)];
         }
+        $parts = $this->titled($node);
+        $index = (int)array_search($ordered, $parts['rest'], true);
+        $before = array_values(array_filter(
+            array_slice($parts['rest'], 0, $index),
+            static fn (HtmlNode $child): bool => !$child->isElement() || self::headingLevel($child) === null,
+        ));
+        // The renderer's rule immediately before the list is structural; any earlier rule is ordinary content.
+        $separator = count($before) - 1;
+        while ($separator >= 0 && $before[$separator]->isBlank()) {
+            $separator--;
+        }
+        if ($separator >= 0 && $before[$separator]->isElement('hr')) {
+            array_splice($before, $separator, 1);
+        }
 
-        return $this->notesDirective($node);
+        return array_merge(
+            $this->flow($before, $node),
+            $this->notesDirective($node, $parts),
+            $this->flow(array_slice($parts['rest'], $index + 1), $node),
+        );
     }
 
     /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param array{title?: array<array<string, mixed>>, groupLabel?: string, rest: array<\MarkupCarve\Carve\Import\HtmlNode>} $parts
+     *
      * @return array<array<string, mixed>>
      */
-    private function notesDirective(HtmlNode $node): array
+    private function notesDirective(HtmlNode $node, array $parts): array
     {
-        $parts = $this->titled($node);
         $behind = $this->placement($node);
         // C2-H-158, C2-M-082: only a top-level directive places the section, so a nested one moves to the end, reported.
         if ($behind === null) {

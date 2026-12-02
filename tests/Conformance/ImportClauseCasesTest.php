@@ -26,7 +26,9 @@ final class ImportClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const KNOWN_FAIL = [];
+    public const KNOWN_FAIL = [
+        'CC-2748' => 'carve#7316 carve-php line (carve-php#6448)',
+    ];
 
     /**
      * Cases the libxml fallback (PHP below 8.4) imports differently, as `ImportCorpusTest::LEGACY_DIFFERS`.
@@ -35,6 +37,7 @@ final class ImportClauseCasesTest extends TestCase
      */
     private const LEGACY_DIFFERS = [
         'CC-1446' => 'libxml adds no implied `<head>`, so nothing is reported as dropped',
+        'CC-2732' => 'libxml has no select scope, so the div end tag inside the open select closes the div',
     ];
 
     /**
