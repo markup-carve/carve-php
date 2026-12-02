@@ -793,19 +793,26 @@ final class Text
         return self::prefixLines($body, $this->style('│', self::FG_CYAN . self::DIM) . ' ');
     }
 
+    private function taskBox(string $task): string
+    {
+        return $task === 'x' || $task === 'X' ? $this->style('☑', self::FG_GREEN) : $this->style('☐', self::FG_BRIGHT_BLACK);
+    }
+
     private function itemMarker(bool $ordered, int $counter, ?string $task): string
     {
         if ($ordered) {
-            return $this->ansi ? $this->style($counter . '.', self::FG_YELLOW) : $counter . '.';
+            if (!$this->ansi) {
+                return $counter . '.';
+            }
+            $number = $this->style($counter . '.', self::FG_YELLOW);
+
+            return $task === null ? $number : $number . ' ' . $this->taskBox($task);
         }
         if (!$this->ansi) {
             return '-';
         }
-        if ($task === null) {
-            return $this->style('•', self::FG_CYAN);
-        }
 
-        return $task === 'x' || $task === 'X' ? $this->style('☑', self::FG_GREEN) : $this->style('☐', self::FG_BRIGHT_BLACK);
+        return $task === null ? $this->style('•', self::FG_CYAN) : $this->taskBox($task);
     }
 
     /**

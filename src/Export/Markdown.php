@@ -2590,9 +2590,7 @@ final class Markdown
             }
             $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
-            if (!$ordered) {
-                $prefix .= self::taskBox($item);
-            }
+            $prefix .= self::taskBox($item);
             $out .= self::withMarker($prefix, $this->itemContent($item->children ?? [], $tight), $pad);
         }
 
