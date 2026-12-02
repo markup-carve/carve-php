@@ -172,30 +172,59 @@ final class ReferenceForms
         if (($node['refForm'] ?? null) === 'shortcut' && !isset($defined[$key])) {
             return false;
         }
-        $label = self::plainLabel($node);
-        if ($label === null || preg_match('/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/uD', $label) !== 1) {
+        $image = ($node['type'] ?? null) === 'image';
+        $label = $image ? ($node['alt'] ?? null) : self::exactLabel($node['children'] ?? null);
+        if (!is_string($label) || ($image && !self::exactText($label))) {
             return null;
         }
 
-        return Chars::fold($label) === $key;
+        return $label === $key || Chars::fold($label) === $key;
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param mixed $children
      */
-    private static function plainLabel(array $node): ?string
+    private static function exactLabel(mixed $children): ?string
     {
-        $label = ($node['type'] ?? null) === 'image' ? ($node['alt'] ?? null) : null;
-        $children = $node['children'] ?? null;
-        if (
-            ($node['type'] ?? null) === 'link' && is_array($children) && count($children) === 1
-            && is_array($children[0] ?? null)
-        ) {
-            $text = $children[0];
-            $label = ($text['type'] ?? null) === 'text' ? ($text['value'] ?? null) : null;
+        if (!is_array($children) || count($children) !== 1 || !is_array($children[0] ?? null)) {
+            return null;
+        }
+        $child = $children[0];
+        if (($child['type'] ?? null) === 'text') {
+            $value = $child['value'] ?? null;
+
+            return is_string($value) && self::exactText($value) ? $value : null;
         }
 
-        return is_string($label) ? $label : null;
+        return self::exactWrapped($child);
+    }
+
+    /**
+     * @param array<string, mixed> $child
+     */
+    private static function exactWrapped(array $child): ?string
+    {
+        $mark = match ($child['type'] ?? null) {
+            'strong' => '*',
+            'emphasis' => '/',
+            default => null,
+        };
+        if ($mark === null || isset($child['attrs']) || isset($child['lang']) || isset($child['dir'])) {
+            return null;
+        }
+        $inner = $child['children'] ?? null;
+        if (!is_array($inner) || count($inner) !== 1 || !is_array($inner[0] ?? null)) {
+            return null;
+        }
+        $text = $inner[0];
+        $value = ($text['type'] ?? null) === 'text' ? ($text['value'] ?? null) : null;
+
+        return is_string($value) && self::exactText($value) ? $mark . $value . $mark : null;
+    }
+
+    private static function exactText(string $value): bool
+    {
+        return preg_match('/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/uD', $value) === 1;
     }
 
     /**
