@@ -211,7 +211,7 @@ final class Whitespace
             return null;
         }
 
-        return $source->isText() ? $source : (self::lineEndingText($source->children) ?? $source);
+        return $source->isText() ? $source : (self::changedLineEndingTextInOrder($source->children) ?? $source);
     }
 
     /**
@@ -232,18 +232,32 @@ final class Whitespace
                     return $previous;
                 }
                 $previous = $node;
-            } elseif (
-                $node->isElement()
-                && (
-                    in_array($node->name, ['br', 'img', 'input', 'time', 'kbd', 'abbr'], true)
-                    || $node->attrs !== [] || $node->plain() !== ''
-                )
-            ) {
+            } elseif (self::retainedInlineBoundary($node)) {
                 $previous = null;
             }
         }
 
         return null;
+    }
+
+    private static function retainedInlineBoundary(HtmlNode $node): bool
+    {
+        if (!$node->isElement()) {
+            return false;
+        }
+        if (
+            in_array($node->name, ['br', 'img', 'input', 'time', 'kbd', 'abbr'], true)
+            || $node->attrs !== [] || $node->plain() !== ''
+        ) {
+            return true;
+        }
+        foreach ($node->children as $child) {
+            if (self::retainedInlineBoundary($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -459,6 +473,29 @@ final class Whitespace
         }
         foreach ($nodes as $node) {
             $found = self::changedLineEndingText($node->children);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The plain text synthesized from a leaf element has not already normalized any descendant.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function changedLineEndingTextInOrder(array $nodes): ?HtmlNode
+    {
+        foreach ($nodes as $node) {
+            if (
+                $node->isText() && $node->sourceStart >= 0
+                && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
+            ) {
+                return $node;
+            }
+            $found = self::changedLineEndingTextInOrder($node->children);
             if ($found !== null) {
                 return $found;
             }

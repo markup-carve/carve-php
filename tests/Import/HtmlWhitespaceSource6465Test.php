@@ -169,4 +169,38 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ], $html);
         }
     }
+
+    public function testNestedRetainedBreakBlocksSplitTextAttribution(): void
+    {
+        $html = "<p>a <span><br></span>\nb c \nd</p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        $start = strpos($html, "\nb c \nd");
+        self::assertSame(['#text', $start, $start + 7], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+    }
+
+    public function testSynthesizedMathTextUsesFirstChangedDescendant(): void
+    {
+        $html = "<p><math><mi>a \nb</mi>c \nd</math></p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        $start = strpos($html, "a \nb");
+        self::assertSame(['#text', $start, $start + 4], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+    }
 }
