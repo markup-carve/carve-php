@@ -92,9 +92,15 @@ final class GfmTableFootnotePipes
             $content = self::containerContent($line);
             if ($raw !== '') {
                 $ignored[$index] = true;
-                if (($raw === 'blank' && trim($content) === '') || ($raw !== 'blank' && str_contains($content, $raw))) {
+                if (($raw === 'blank' && trim($content) === '') || ($raw !== 'blank' && stripos($content, $raw) !== false)) {
                     $raw = '';
                 }
+
+                continue;
+            }
+            $dequoted = preg_replace('/^(?: {0,3}>[ \t]?)+/', '', $line) ?? $line;
+            if (preg_match('/^( {4,}|\t)/', $dequoted) === 1) {
+                $ignored[$index] = true;
 
                 continue;
             }
@@ -115,15 +121,10 @@ final class GfmTableFootnotePipes
 
                 continue;
             }
-            if (preg_match('/^( {4,}|\t)/', $line) === 1) {
-                $ignored[$index] = true;
-
-                continue;
-            }
             $raw = self::rawBlockEnd($content);
             if ($raw !== '') {
                 $ignored[$index] = true;
-                if ($raw !== 'blank' && str_contains($content, $raw)) {
+                if ($raw !== 'blank' && stripos($content, $raw) !== false) {
                     $raw = '';
                 }
 
