@@ -351,6 +351,33 @@ final class Text
     private static ?array $nestedCap = null;
 
     /**
+     * Whether the current first local write reached the nested bracket depth cap.
+     */
+    private static bool $depthCapSeen = false;
+
+    /**
+     * Capture one local write's cap signal without letting a nested write replace its caller's signal.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $write
+     *
+     * @return array{T, bool}
+     */
+    public static function captureDepthCap(Closure $write): array
+    {
+        $outer = self::$depthCapSeen;
+        self::$depthCapSeen = false;
+        try {
+            $result = $write();
+
+            return [$result, self::$depthCapSeen];
+        } finally {
+            self::$depthCapSeen = $outer;
+        }
+    }
+
+    /**
      * `blockRead()` by line, at most `BLOCK_READS` of them.
      *
      * @var array<string, array{int, string}>
@@ -2164,6 +2191,7 @@ final class Text
             if (self::$nestedCap === null || self::$nestedCap[0] !== $flat) {
                 self::$nestedCap = [$flat, self::openDepth($flat) >= Tables::INLINE_DEPTH];
             }
+            self::$depthCapSeen = self::$depthCapSeen || self::$nestedCap[1];
             if (self::$conservative || self::$nestedCap[1]) {
                 return true;
             }
