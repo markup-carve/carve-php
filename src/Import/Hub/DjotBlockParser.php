@@ -21,6 +21,7 @@ use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
+use Djot\Renderer\HeadingIdTracker;
 use Djot\Util\StringUtil;
 use WeakMap;
 
@@ -53,6 +54,11 @@ final class DjotBlockParser extends BlockParser
      * Whether the last definition of some label kept attributes the library hands to it.
      */
     public bool $noteAttributesKept = false;
+
+    /**
+     * @var array<string> The label of each heading's implicit reference.
+     */
+    public array $headingLabels = [];
 
     /**
      * @var array<string, bool> Per label, whether its last definition had attributes attached.
@@ -131,6 +137,7 @@ final class DjotBlockParser extends BlockParser
         $this->blockLine = -1;
         $this->nestedNotes = [];
         $this->document = null;
+        $this->headingLabels = [];
         $document = parent::parse($input);
         $this->carried = null;
         $this->document = null;
@@ -242,12 +249,12 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * Whether the image names a reference the document does not define; djot.js renders it as `<img>` without `alt`
-     * and `src`.
+     * Whether the link or image names a reference the document does not define; djot.js renders such an image as
+     * `<img>` without `alt` and `src`.
      */
-    public function hasUndefinedReference(Image $image): bool
+    public function hasUndefinedReference(Link|Image $node): bool
     {
-        return isset($this->labels[$image]) && $this->getReference($this->labels[$image]) === null;
+        return isset($this->labels[$node]) && $this->getReference($this->labels[$node]) === null;
     }
 
     /**
@@ -256,6 +263,19 @@ final class DjotBlockParser extends BlockParser
     public function referenceKey(Link $node): ?string
     {
         return $this->labels[$node] ?? null;
+    }
+
+    /**
+     * @param \Djot\Node\Node $node
+     * @param \Djot\Renderer\HeadingIdTracker $tracker
+     * @param array<string, string> $out
+     */
+    protected function collectHeadingIds(Node $node, HeadingIdTracker $tracker, array &$out): void
+    {
+        parent::collectHeadingIds($node, $tracker, $out);
+        if ($node instanceof Document) {
+            $this->headingLabels = array_map('strval', array_keys($out));
+        }
     }
 
     /**

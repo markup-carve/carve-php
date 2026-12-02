@@ -21,6 +21,11 @@ final class DjotHtml
             $sink->frontmatter = $envelope['value'];
             $input = $envelope['body'];
         }
+        // djot.js keeps a NUL apart from an authored U+FFFD, while the library replaces the one by the other.
+        $sentinel = str_contains($input, "\0") && str_contains($input, "\u{FFFD}") ? self::sentinel($input) : null;
+        if ($sentinel !== null) {
+            $input = str_replace("\u{FFFD}", $sentinel, $input);
+        }
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
         $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
         $sink->djotNestedLinks = new DjotNestedLinks(
@@ -28,8 +33,8 @@ final class DjotHtml
             static fn (Link $node): bool => $parser->unresolvedReference($node) !== null,
             $parser->referenceKey(...),
         );
-        $renderer = (new DjotHtmlRenderer())->readReferencesOf($parser)->writeRawTo($sink)
-            ->nestLinksWith($sink->djotNestedLinks)->setSections(false);
+        $renderer = new DjotHtmlRenderer();
+        $renderer->readReferencesOf($parser)->writeRawTo($sink)->nestLinksWith($sink->djotNestedLinks)->setSections(false);
         $converter = new DjotConverter(parser: $parser, renderer: $renderer);
 
         // Checked here so a document that cannot need the class does not compile it.
@@ -37,6 +42,7 @@ final class DjotHtml
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
+        $renderer->shadowWith(new DjotShadowedReferences($parser->headingLabels, $sentinel));
         $html = $converter->render($document);
         $sink->djotNotePositions = $parser->notePositions;
         if (str_contains($input, '{') && str_contains($input, '[^')) {
@@ -44,7 +50,36 @@ final class DjotHtml
             array_push($sink->losses, ...$losses);
         }
 
-        return $html;
+        return $sentinel === null ? $html : self::restore($html, $sink, $sentinel);
+    }
+
+    /**
+     * A private-use character the input does not hold, from the top of the range: the library and the importers
+     * mark with the lowest ones. It is as long as U+FFFD in UTF-8, so offsets stay. An input holding all of them
+     * keeps the library's reading.
+     */
+    private static function sentinel(string $input): ?string
+    {
+        for ($code = 0xF8FF; $code >= 0xF000; $code--) {
+            $candidate = mb_chr($code, 'UTF-8');
+            if (!str_contains($input, $candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static function restore(string $html, Sink $sink, string $sentinel): string
+    {
+        foreach ($sink->raw as $index => $raw) {
+            $sink->raw[$index]['value'] = str_replace($sentinel, "\u{FFFD}", $raw['value']);
+        }
+        foreach ($sink->djotNotePositions as $index => $position) {
+            $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, "\u{FFFD}", $position['key']);
+        }
+
+        return str_replace($sentinel, "\u{FFFD}", $html);
     }
 
     private static function imageAltCarrier(string $input): string

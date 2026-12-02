@@ -14,6 +14,7 @@ use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * The library renderer without its URL blanking: the HTML importer's URL policy (C2-M-051) decides and reports every destination.
@@ -30,6 +31,8 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     private ?DjotNestedLinks $nestedLinks = null;
 
+    private ?DjotShadowedReferences $shadowed = null;
+
     public function readReferencesOf(DjotBlockParser $parser): self
     {
         $this->parser = $parser;
@@ -40,6 +43,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
     public function nestLinksWith(DjotNestedLinks $nestedLinks): self
     {
         $this->nestedLinks = $nestedLinks;
+
+        return $this;
+    }
+
+    public function shadowWith(DjotShadowedReferences $shadowed): self
+    {
+        $this->shadowed = $shadowed;
 
         return $this;
     }
@@ -102,9 +112,15 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     private function renderOwnLink(Link $node): string
     {
+        if ($this->parser?->hasUndefinedReference($node) === true) {
+            $this->reportLoss('An unresolved Djot reference loses its link element.');
+        }
         $reference = $this->parser?->unresolvedReference($node);
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
+            if ($this->shadowed?->shadows($key) === true) {
+                return '[' . $this->renderChildren($node) . $this->escape(DjotShadowedReferences::suffix($node));
+            }
             $node->setAttribute('data-carve-ref', $key);
             if ($collapsed) {
                 $node->setAttribute('data-carve-ref-collapsed', '');
@@ -152,6 +168,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         $reference = $this->parser->unresolvedReference($node);
+        $this->reportLoss('An unresolved Djot image reference loses its image element.');
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
             $node->setAttribute('data-carve-ref', $key);
@@ -162,6 +179,16 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
         return '<img alt="' . $this->escapeAttribute($node->getAlt()) . '"' . $this->renderAttributesExcluding($node, ['alt'])
             . ($this->xhtml ? ' />' : '>');
+    }
+
+    /**
+     * carve#7232: an unresolved Djot reference keeps its text but loses its element.
+     */
+    private function reportLoss(string $message): void
+    {
+        if ($this->sink !== null) {
+            $this->sink->losses[] = new Diagnostic('structure-unspellable', 'warning', 'render-loss', $message, foreignType: 'djot');
+        }
     }
 
     private function carryAuthoredAlt(Image $node): void

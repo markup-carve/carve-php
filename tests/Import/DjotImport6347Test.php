@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 final class DjotImport6347Test extends TestCase
 {
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{0: string, 1: string, 2?: array<string>}>
      */
     public static function preservedDjot(): iterable
     {
@@ -26,19 +26,25 @@ final class DjotImport6347Test extends TestCase
             "x[^a]\n\n[^a]: %%\n\n[^f]: two\n",
         ];
 
-        yield 'collapsed link' => ['[a][]', "[a][]\n"];
-        yield 'collapsed image' => ['![a *b*][]', "![a b][]\n"];
+        // carve#7232: the unresolved reference keeps its text and reports the lost element.
+        yield 'collapsed link' => ['[a][]', "[a][]\n", ['structure-unspellable']];
+        yield 'collapsed image' => ['![a *b*][]', "![a b][]\n", ['structure-unspellable']];
         yield 'blank label' => ['[x][ ]', "[x][ ]\n"];
         yield 'empty term and bullet' => [': +', ":: %%\n: - %%\n"];
         yield 'empty term in a quote' => ['> : -', "> :: %%\n> : - %%\n"];
     }
 
+    /**
+     * @param string $input
+     * @param string $expected
+     * @param array<string> $codes
+     */
     #[DataProvider('preservedDjot')]
-    public function testDjotImportKeepsTheReferenceContent(string $input, string $expected): void
+    public function testDjotImportKeepsTheReferenceContent(string $input, string $expected, array $codes = []): void
     {
         $result = Carve::importDocument($input, ['from' => 'djot']);
 
         self::assertSame($expected, $result->source);
-        self::assertSame([], $result->diagnostics);
+        self::assertSame($codes, $result->codes());
     }
 }
