@@ -27,7 +27,6 @@ final class ImportClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     public const KNOWN_FAIL = [
-        'CC-2766' => 'carve#7345 carve-php line (carve-php#6459)',
     ];
 
     /**

@@ -28,7 +28,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-2746' => 'carve#6608 carve-php line',
         'CC-2747' => 'carve#6608 carve-php line',
         'CC-2759' => 'carve#6714 carve-php line',
-        'CC-2767' => 'carve#7345 carve-php line (carve-php#6459)',
     ];
 
     /**
