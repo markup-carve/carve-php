@@ -1151,7 +1151,7 @@ final class BlockReader
     {
         if ($node->name === 'img') {
             $image = $this->inline->carriers->image($node);
-            if (count($image) === 1 && $image[0]['type'] === 'image') {
+            if (count($image) === 1 && $image[0]['type'] === 'image' && ($image[0]['refForm'] ?? null) !== 'shortcut') {
                 return [['type' => 'paragraph', 'role' => 'image', 'children' => $image]];
             }
 

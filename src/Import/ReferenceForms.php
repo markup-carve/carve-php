@@ -1,0 +1,335 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Writer\Writer;
+use Throwable;
+use UnexpectedValueException;
+
+/**
+ * C2-H-186: a form carrier is kept only when its written form reads back with its key.
+ */
+final class ReferenceForms
+{
+    /**
+     * Remove the importer's temporary carrier ids from a tree used by another reader.
+     *
+     * @param array<mixed> $values
+     */
+    public static function strip(array &$values): void
+    {
+        foreach ($values as &$value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            unset($value['_referenceFormCarrier']);
+            self::strip($value);
+        }
+        unset($value);
+    }
+
+    /**
+     * @param-out array<array<string, mixed>> $children
+     *
+     * @param array<array<string, mixed>> $children
+     * @param bool $sourceForms
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     */
+    public static function spell(array &$children, ImportContext $context, bool $sourceForms): void
+    {
+        if ($context->referenceForms === []) {
+            return;
+        }
+        if ($sourceForms) {
+            $clean = $children;
+            self::strip($clean);
+            $children = self::checkedBlocks($clean);
+
+            return;
+        }
+        $defined = [];
+        foreach ($children as $child) {
+            if (
+                ($child['type'] ?? null) === 'link_reference_definition'
+                && is_string($child['key'] ?? null)
+            ) {
+                $defined[$child['key']] = true;
+            }
+        }
+        $found = [];
+        self::collect($children, $found);
+        $spelled = self::statuses($found, $defined);
+        $fixed = [];
+        foreach ($found as $candidate) {
+            $id = $candidate['_referenceFormCarrier'] ?? null;
+            $form = $candidate['refForm'] ?? null;
+            if (!is_int($id) || !is_string($form) || !isset($context->referenceForms[$id]) || $spelled[$id]) {
+                continue;
+            }
+            $context->ignoredCarrier(
+                $context->referenceForms[$id],
+                'data-carve-ref-' . $form,
+                'the text does not spell the key as a ' . $form . ' reference',
+            );
+            $fixed[$id] = true;
+        }
+        $applied = $children;
+        self::apply($applied, $fixed);
+        $children = self::checkedBlocks($applied);
+    }
+
+    /**
+     * Preserve the tree's top-level node shape after its temporary fields have been removed.
+     *
+     * @param array<mixed> $values
+     *
+     * @throws \UnexpectedValueException
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function checkedBlocks(array $values): array
+    {
+        $blocks = [];
+        foreach ($values as $value) {
+            if (!is_array($value)) {
+                throw new UnexpectedValueException('A reference form changed a block into a scalar');
+            }
+            $block = [];
+            foreach ($value as $key => $field) {
+                if (!is_string($key)) {
+                    throw new UnexpectedValueException('A reference form changed a block field key');
+                }
+                $block[$key] = $field;
+            }
+            $blocks[] = $block;
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * @param array<array<mixed>> $found
+     * @param array<string, true> $defined
+     *
+     * @return array<int, bool>
+     */
+    private static function statuses(array $found, array $defined): array
+    {
+        $status = [];
+        $tested = [];
+        $ids = [];
+        foreach ($found as $candidate) {
+            $id = $candidate['_referenceFormCarrier'] ?? null;
+            if (!is_int($id)) {
+                continue;
+            }
+            $known = self::simpleSpelling($candidate, $defined);
+            if ($known === null) {
+                $tested[] = $candidate;
+                $ids[] = $id;
+            } else {
+                $status[$id] = $known;
+            }
+        }
+        foreach (self::readBack($tested, $defined) as $index => $spelled) {
+            $status[$ids[$index]] = $spelled;
+        }
+
+        return $status;
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param array<array<mixed>> $found
+     */
+    private static function collect(array $values, array &$found): void
+    {
+        foreach ($values as $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            if (isset($value['_referenceFormCarrier'])) {
+                $found[] = $value;
+            }
+            self::collect($value, $found);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param array<string, true> $defined
+     */
+    private static function simpleSpelling(array $node, array $defined): ?bool
+    {
+        $key = $node['key'] ?? null;
+        if (!is_string($key)) {
+            return null;
+        }
+        if (($node['refForm'] ?? null) === 'shortcut' && !isset($defined[$key])) {
+            return false;
+        }
+        $label = self::plainLabel($node);
+        if ($label === null || preg_match('/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/uD', $label) !== 1) {
+            return null;
+        }
+
+        return Chars::fold($label) === $key;
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     */
+    private static function plainLabel(array $node): ?string
+    {
+        $label = ($node['type'] ?? null) === 'image' ? ($node['alt'] ?? null) : null;
+        $children = $node['children'] ?? null;
+        if (
+            ($node['type'] ?? null) === 'link' && is_array($children) && count($children) === 1
+            && is_array($children[0] ?? null)
+        ) {
+            $text = $children[0];
+            $label = ($text['type'] ?? null) === 'text' ? ($text['value'] ?? null) : null;
+        }
+
+        return is_string($label) ? $label : null;
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     *
+     * @return array<string, mixed>
+     */
+    private static function probe(array $node): array
+    {
+        $common = ['key' => $node['key'], 'namespace' => 'link', 'refForm' => $node['refForm']];
+        if ($node['type'] === 'image') {
+            return ['type' => 'image'] + array_intersect_key($node, ['alt' => true]) + $common;
+        }
+
+        return ['type' => 'link', 'children' => $node['children']] + $common;
+    }
+
+    /**
+     * @param array<array<mixed>> $nodes
+     * @param array<string, true> $defined
+     *
+     * @return array<bool>
+     */
+    private static function readBack(array $nodes, array $defined): array
+    {
+        $spelled = [];
+        foreach (array_chunk($nodes, 16) as $batch) {
+            array_push($spelled, ...self::readBatch($batch, $defined));
+        }
+
+        return $spelled;
+    }
+
+    /**
+     * @param array<array<mixed>> $nodes
+     * @param array<string, true> $defined
+     *
+     * @return array<bool>
+     */
+    private static function readBatch(array $nodes, array $defined): array
+    {
+        try {
+            $blocks = [];
+            foreach ($nodes as $node) {
+                $blocks[] = [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => 'a '], self::probe($node),
+                    ],
+                ];
+            }
+            foreach (array_keys($defined) as $key) {
+                $blocks[] = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/'];
+            }
+            self::strip($blocks);
+            $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $blocks]);
+            $lost = self::losses($written->diagnostics);
+            $read = Carve::parse($written->source)->children ?? [];
+            if (count($read) !== count($blocks)) {
+                throw new UnexpectedValueException('Probe blocks merged');
+            }
+            $spelled = [];
+            foreach ($nodes as $index => $node) {
+                $inline = $read[$index]->children[1] ?? null;
+                $spelled[] = !isset($lost[$index]) && $read[$index]->type === 'paragraph'
+                    && $inline?->type === $node['type']
+                    && ($inline->f['key'] ?? null) === $node['key']
+                    && ($inline->f['refForm'] ?? null) === $node['refForm'];
+            }
+
+            return $spelled;
+        } catch (Throwable) {
+            if (count($nodes) === 1) {
+                return [false];
+            }
+            $spelled = [];
+            foreach ($nodes as $node) {
+                $spelled[] = self::readBack([$node], $defined)[0];
+            }
+
+            return $spelled;
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @throws \UnexpectedValueException
+     *
+     * @return array<int, true>
+     */
+    private static function losses(array $diagnostics): array
+    {
+        $lost = [];
+        foreach ($diagnostics as $entry) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', $entry->path ?? '', $match) !== 1) {
+                throw new UnexpectedValueException('Loss outside a probe');
+            }
+            $lost[(int)$match[1]] = true;
+        }
+
+        return $lost;
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param array<int, true> $fixed
+     */
+    private static function apply(array &$values, array $fixed): void
+    {
+        foreach ($values as &$value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            $id = $value['_referenceFormCarrier'] ?? null;
+            if (is_int($id)) {
+                unset($value['_referenceFormCarrier']);
+                if (isset($fixed[$id])) {
+                    $value['refForm'] = 'full';
+                }
+            }
+            $children = $value['children'] ?? null;
+            $only = ($value['type'] ?? null) === 'paragraph' && !isset($value['role'])
+                && is_array($children) && count($children) === 1 ? $children[0] : null;
+            $onlyId = is_array($only) ? ($only['_referenceFormCarrier'] ?? null) : null;
+            if (
+                is_array($only) && ($only['type'] ?? null) === 'image'
+                && ($only['refForm'] ?? null) === 'shortcut' && is_int($onlyId) && isset($fixed[$onlyId])
+            ) {
+                $value['role'] = 'image';
+            }
+            self::apply($value, $fixed);
+        }
+        unset($value);
+    }
+}
