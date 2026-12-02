@@ -24,7 +24,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         }
     }
 
-    public function testLineEndingLossOnTheElementCoversItsWholeSource(): void
+    public function testLineEndingLossNamesTheChangedTextNode(): void
     {
         $html = "<div> \n&amp;<p>after</p></div>";
         $entries = array_values(array_filter(
@@ -32,7 +32,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
-        self::assertSame(['div', 0, strlen($html)], [
+        self::assertSame(['#text', 5, 12], [
             $entries[0]->foreignType,
             $entries[0]->startOffset,
             $entries[0]->endOffset,
@@ -254,7 +254,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
-        self::assertSame(['em', 0, 13], [$entries[0]->foreignType, $entries[0]->startOffset, $entries[0]->endOffset]);
+        self::assertSame(['#text', 4, 8], [$entries[0]->foreignType, $entries[0]->startOffset, $entries[0]->endOffset]);
         self::assertSame(['#text', 13, 18], [$entries[1]->foreignType, $entries[1]->startOffset, $entries[1]->endOffset]);
     }
 
@@ -301,7 +301,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
-        self::assertSame(['em', 0, 15], [$entries[0]->foreignType, $entries[0]->startOffset, $entries[0]->endOffset]);
+        self::assertSame(['#text', 4, 6], [$entries[0]->foreignType, $entries[0]->startOffset, $entries[0]->endOffset]);
         self::assertSame(['#text', 15, 20], [$entries[1]->foreignType, $entries[1]->startOffset, $entries[1]->endOffset]);
     }
 

@@ -122,10 +122,16 @@ final class InlineReader
     public function children(HtmlNode $node, ?array $nodes = null): array
     {
         $out = [];
-        foreach ($nodes ?? $node->children as $child) {
-            array_push($out, ...$this->inline($child));
+        $sources = $nodes ?? $node->children;
+        $dropped = [];
+        foreach ($sources as $i => $child) {
+            $part = $this->inline($child);
+            if ($part === []) {
+                $dropped[$i] = true;
+            }
+            array_push($out, ...$part);
         }
-        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context);
+        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $sources, $dropped);
 
         return isset(self::EDGE[$node->name]) && !$node->foreign ? Whitespace::edges($out, $node, $this->context) : $out;
     }
@@ -433,7 +439,7 @@ final class InlineReader
         }
         $this->context->report($node, 'import-element-mapped', 'MathML without a TeX source read as its text');
 
-        return Whitespace::soft($node->plain());
+        return Whitespace::soft($node->plain(), $node);
     }
 
     /**
@@ -447,7 +453,11 @@ final class InlineReader
         $base = [];
         foreach ($node->children as $child) {
             if ($child->isElement('rt')) {
-                $pairs[] = ['type' => 'ruby_pair', 'base' => Whitespace::coalesce($base), 'annotation' => $this->children($child)];
+                $pairs[] = [
+                    'type' => 'ruby_pair',
+                    'base' => Whitespace::withoutSources(Whitespace::coalesce($base)),
+                    'annotation' => $this->children($child),
+                ];
                 $base = [];
             } elseif ($child->isElement('rb')) {
                 array_push($base, ...$this->children($child));
@@ -458,6 +468,8 @@ final class InlineReader
         if ($base !== []) {
             $this->context->report($node, 'import-structure-repaired', 'Ruby base without annotation read as text');
         }
+
+        $base = Whitespace::withoutSources($base);
 
         return $pairs === [] ? $base : array_merge([['type' => 'ruby', 'pairs' => $pairs] + Attrs::of($node)], $base);
     }

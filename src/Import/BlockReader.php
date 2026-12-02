@@ -100,11 +100,16 @@ final class BlockReader
             return $out;
         }
         $inline = [];
-        foreach ($run as $node) {
-            array_push($inline, ...$this->inline->inline($node));
+        $dropped = [];
+        foreach ($run as $i => $node) {
+            $part = $this->inline->inline($node);
+            if ($part === []) {
+                $dropped[$i] = true;
+            }
+            array_push($inline, ...$part);
         }
         $children = Whitespace::edges(
-            Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context),
+            Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context, $run, $dropped),
             $host,
             $this->context,
             $run,
@@ -898,8 +903,13 @@ final class BlockReader
     private function lineInline(array $nodes, HtmlNode $host): array
     {
         $children = [];
-        foreach ($nodes as $node) {
-            array_push($children, ...$this->inline->inline($node));
+        $dropped = [];
+        foreach ($nodes as $i => $node) {
+            $part = $this->inline->inline($node);
+            if ($part === []) {
+                $dropped[$i] = true;
+            }
+            array_push($children, ...$part);
         }
         $children = Whitespace::coalesce($children);
         if (($children[0]['type'] ?? null) === 'soft_break') {
@@ -908,7 +918,7 @@ final class BlockReader
         $lead = true;
         $children = self::verseSpaces($children, $lead);
 
-        return Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context);
+        return Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context, $nodes, $dropped);
     }
 
     /**

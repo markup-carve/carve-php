@@ -28,18 +28,20 @@ final class Whitespace
      * C2-M-015: each line feed is a `soft_break`; U+0000 is U+FFFD (C2-M-003).
      *
      * @param string $value
+     * @param \MarkupCarve\Carve\Import\HtmlNode|null $source
      *
      * @return array<array<string, mixed>>
      */
-    public static function soft(string $value): array
+    public static function soft(string $value, ?HtmlNode $source = null): array
     {
         $out = [];
+        $origin = $source === null ? [] : ['_htmlSourceFirst' => $source, '_htmlSourceLast' => $source];
         foreach (explode("\n", str_replace(["\r\n", "\r", "\0"], ["\n", "\n", "\u{FFFD}"], $value)) as $i => $part) {
             if ($i > 0) {
-                $out[] = ['type' => 'soft_break'];
+                $out[] = ['type' => 'soft_break'] + $origin;
             }
             if ($part !== '') {
-                $out[] = ['type' => 'text', 'value' => $part];
+                $out[] = ['type' => 'text', 'value' => $part] + $origin;
             }
         }
 
@@ -60,6 +62,11 @@ final class Whitespace
         foreach ($children as $child) {
             if ($child['type'] === 'text' && $last >= 0 && $out[$last]['type'] === 'text') {
                 $out[$last]['value'] = J::str($out[$last], 'value') . J::str($child, 'value');
+                if (isset($child['_htmlSourceLast'])) {
+                    $out[$last]['_htmlSourceLast'] = $child['_htmlSourceLast'];
+                } else {
+                    unset($out[$last]['_htmlSourceLast']);
+                }
 
                 continue;
             }
@@ -77,11 +84,43 @@ final class Whitespace
      * @param array<array<string, mixed>> $children
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes Source positions whose importer result was empty.
      *
      * @return array<array<string, mixed>>
      */
-    public static function breaks(array $children, HtmlNode $node, ImportContext $context): array
-    {
+    public static function breaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes = null,
+        ?array $droppedNodes = null,
+    ): array {
+        foreach ($children as $child) {
+            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
+                return self::sourcedBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
+            }
+        }
+
+        return self::plainBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function plainBreaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes,
+        ?array $droppedNodes,
+    ): array {
         $out = [];
         $changed = false;
         foreach ($children as $child) {
@@ -93,11 +132,190 @@ final class Whitespace
             } || $changed;
         }
         if ($changed) {
-            $source = $node->sourceStart < 0 ? self::lineEndingText($node->children) : null;
+            $sources = $sourceNodes ?? $node->children;
+            $source = self::firstLossSource($sources, $droppedNodes ?? []);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     * @param array<int, true>|null $droppedNodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function sourcedBreaks(
+        array $children,
+        HtmlNode $node,
+        ImportContext $context,
+        ?array $sourceNodes,
+        ?array $droppedNodes,
+    ): array {
+        $out = [];
+        $changed = false;
+        $changedSource = null;
+        foreach ($children as $child) {
+            $before = $out[count($out) - 1] ?? null;
+            $removed = match ($child['type']) {
+                'soft_break' => self::appendSoft($out, $child),
+                'hard_break' => self::appendHard($out, $child),
+                'text' => self::appendText($out, $child),
+                default => self::append($out, $child),
+            };
+            if ($removed && !$changed) {
+                $changedSource = self::changedSource($child, $before, $sourceNodes ?? $node->children, $droppedNodes ?? []);
+            }
+            $changed = $removed || $changed;
+        }
+        if ($changed) {
+            $sources = $sourceNodes ?? $node->children;
+            $source = $changedSource ?? self::firstLossSource($sources, $droppedNodes ?? []);
+            $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+        }
+
+        return self::withoutSources($out);
+    }
+
+    /**
+     * Source-node references are only an importer normalization aid, never tree fields.
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function withoutSources(array $children): array
+    {
+        foreach ($children as $i => $child) {
+            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
+                unset($children[$i]['_htmlSourceFirst'], $children[$i]['_htmlSourceLast']);
+            }
+        }
+
+        return $children;
+    }
+
+    /**
+     * @param array<string, mixed> $child
+     * @param array<string, mixed>|null $before
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $sourceNodes
+     * @param array<int, true> $droppedNodes
+     */
+    private static function changedSource(array $child, ?array $before, array $sourceNodes, array $droppedNodes): ?HtmlNode
+    {
+        if ($child['type'] === 'soft_break' && $before !== null && $before['type'] === 'text') {
+            $value = J::str($before, 'value');
+            if (rtrim($value, self::HORIZONTAL) !== $value) {
+                return self::inlineSource($before, false)
+                    ?? self::textBeforeSource($sourceNodes, $droppedNodes, $child['_htmlSourceFirst'] ?? null);
+            }
+        }
+        if ($child['type'] === 'hard_break' && $before !== null && $before['type'] === 'soft_break') {
+            return self::inlineSource($before, false);
+        }
+
+        return self::inlineSource($child, true);
+    }
+
+    /**
+     * @param array<string, mixed> $child
+     * @param bool $first
+     */
+    private static function inlineSource(array $child, bool $first): ?HtmlNode
+    {
+        $source = $child[$first ? '_htmlSourceFirst' : '_htmlSourceLast'] ?? null;
+        if (!$source instanceof HtmlNode) {
+            return null;
+        }
+
+        if ($source->isText()) {
+            return $source;
+        }
+        $leaves = [];
+        self::collectTextLeaves($source->children, $leaves);
+
+        return self::plainTextSource($source->children) ?? ($first ? ($leaves[0] ?? $source) : ($leaves[count($leaves) - 1] ?? $source));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<int, true> $droppedNodes
+     * @param mixed $target
+     */
+    private static function textBeforeSource(array $nodes, array $droppedNodes, mixed $target): ?HtmlNode
+    {
+        $previous = null;
+        foreach ($nodes as $i => $node) {
+            if ($node === $target) {
+                return $previous !== null && rtrim($previous->name, self::HORIZONTAL) !== $previous->name
+                    ? $previous : null;
+            }
+            if ($node->isText()) {
+                $previous = $node;
+            } elseif (!isset($droppedNodes[$i])) {
+                $previous = null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A short text node may precede a line feed in another node after an empty inline element or dropped comment.
+     * The short text path is shared, so its source is recovered only when normalization actually removed its spaces.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<int, true> $droppedNodes
+     */
+    private static function textBeforeSplitLineFeed(array $nodes, array $droppedNodes): ?HtmlNode
+    {
+        $previous = null;
+        foreach ($nodes as $i => $node) {
+            if ($node->isText()) {
+                if (
+                    $previous !== null && str_starts_with($node->name, "\n")
+                    && rtrim($previous->name, self::HORIZONTAL) !== $previous->name
+                ) {
+                    return $previous;
+                }
+                if (
+                    $previous !== null && str_ends_with($previous->name, "\n")
+                    && ltrim($node->name, self::HORIZONTAL) !== $node->name
+                ) {
+                    return $node;
+                }
+                $previous = $node;
+            } elseif (!isset($droppedNodes[$i])) {
+                $previous = null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<int, true> $droppedNodes
+     */
+    private static function firstLossSource(array $nodes, array $droppedNodes): ?HtmlNode
+    {
+        $first = null;
+        $candidates = [
+            self::textBeforeSplitLineFeed($nodes, $droppedNodes),
+            self::textBeforeBreak($nodes),
+            self::changedDirectLineEndingText($nodes),
+        ];
+        foreach ($candidates as $candidate) {
+            if ($candidate !== null && ($first === null || $candidate->sourceStart < $first->sourceStart)) {
+                $first = $candidate;
+            }
+        }
+
+        return $first ?? self::lineEndingText($nodes);
     }
 
     /**
@@ -255,7 +473,13 @@ final class Whitespace
      */
     private static function lineEndingText(array $nodes): ?HtmlNode
     {
-        return self::textBeforeBreak($nodes) ?? self::changedLineEndingText($nodes) ?? self::lastLineEndingText($nodes);
+        $beforeBreak = self::textBeforeBreak($nodes);
+        $changed = self::changedDirectLineEndingText($nodes);
+        if ($beforeBreak !== null && $changed !== null) {
+            return $beforeBreak->sourceStart < $changed->sourceStart ? $beforeBreak : $changed;
+        }
+
+        return $beforeBreak ?? $changed ?? self::changedLineEndingText($nodes) ?? self::lastLineEndingText($nodes);
     }
 
     /**
@@ -283,12 +507,26 @@ final class Whitespace
      */
     private static function changedLineEndingText(array $nodes): ?HtmlNode
     {
-        for ($i = count($nodes) - 1; $i >= 0; $i--) {
-            $node = $nodes[$i];
+        $direct = self::changedDirectLineEndingText($nodes);
+        if ($direct !== null) {
+            return $direct;
+        }
+        foreach ($nodes as $node) {
             $found = self::changedLineEndingText($node->children);
             if ($found !== null) {
                 return $found;
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function changedDirectLineEndingText(array $nodes): ?HtmlNode
+    {
+        foreach ($nodes as $node) {
             if (
                 $node->isText() && $node->sourceStart >= 0
                 && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
@@ -298,6 +536,60 @@ final class Whitespace
         }
 
         return null;
+    }
+
+    /**
+     * The plain text synthesized from a leaf element has not already normalized any descendant.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function changedLineEndingTextInOrder(array $nodes): ?HtmlNode
+    {
+        foreach ($nodes as $node) {
+            if (
+                $node->isText() && $node->sourceStart >= 0
+                && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
+            ) {
+                return $node;
+            }
+            $found = self::changedLineEndingTextInOrder($node->children);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function plainTextSource(array $nodes): ?HtmlNode
+    {
+        $leaves = [];
+        self::collectTextLeaves($nodes, $leaves);
+        $split = self::textBeforeSplitLineFeed($leaves, []);
+        $within = self::changedLineEndingTextInOrder($nodes);
+        if ($split !== null && $within !== null) {
+            return $split->sourceStart < $within->sourceStart ? $split : $within;
+        }
+
+        return $split ?? $within;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $leaves
+     */
+    private static function collectTextLeaves(array $nodes, array &$leaves): void
+    {
+        foreach ($nodes as $node) {
+            if ($node->isText()) {
+                $leaves[] = $node;
+            } else {
+                self::collectTextLeaves($node->children, $leaves);
+            }
+        }
     }
 
     /**
