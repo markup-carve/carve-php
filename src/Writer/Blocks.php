@@ -208,7 +208,7 @@ final class Blocks
                 $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
                 $written = count($this->w->lines);
                 $this->w->afterDescriptions = is_array($before) && ($before['type'] ?? '') === 'definition_list';
-                if (($node['type'] ?? '') === 'code_block' && isset($node['caption'])) {
+                if (($node['type'] ?? '') === 'code_block' && self::hasCaption($node)) {
                     $at = $this->captionedCode($nodes, $at, $path, $prefix);
                 } else {
                     $this->sibling($node, $path, $at, $prefix);
@@ -658,7 +658,7 @@ final class Blocks
         }
 
         return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
-            && !isset($node['caption'])
+            && !self::hasCaption($node)
             ? 'closed' : 'unknown';
     }
 
@@ -710,7 +710,7 @@ final class Blocks
      */
     private function blankLinesBeforeComment(array $before, array $node, string $path): int
     {
-        if (($before['type'] ?? '') === 'code_block' && isset($before['caption']) && ($node['form'] ?? '') === 'line') {
+        if (($before['type'] ?? '') === 'code_block' && self::hasCaption($before) && ($node['form'] ?? '') === 'line') {
             return 0;
         }
         if (self::isCommentLine($node) && $this->isOpenContainer($before)) {
@@ -749,7 +749,7 @@ final class Blocks
     private function takesLineBelow(array $node): bool
     {
         $type = $node['type'] ?? '';
-        if (in_array($type, ['paragraph', 'heading', 'definition_term', 'table'], true) || isset($node['caption'])) {
+        if (in_array($type, ['paragraph', 'heading', 'definition_term', 'table'], true) || self::hasCaption($node)) {
             return true;
         }
         if (!in_array($type, self::LAZY, true)) {
@@ -762,6 +762,20 @@ final class Blocks
         $last = end($children);
 
         return is_array($last) && $this->takesLineBelow($last);
+    }
+
+    /**
+     * Whether a caption has content that can produce a caption line.
+     *
+     * @param array<mixed> $node
+     *
+     * @return bool
+     */
+    private static function hasCaption(array $node): bool
+    {
+        $caption = $node['caption'] ?? null;
+
+        return is_array($caption) && is_array($caption['children'] ?? null) && $caption['children'] !== [];
     }
 
     /**
@@ -1648,10 +1662,15 @@ final class Blocks
         if (!is_array($node)) {
             return;
         }
+        if (($node['children'] ?? []) === []) {
+            $this->w->lose($path, 'caption', null);
+
+            return;
+        }
         if (isset($node['short'])) {
             $this->w->lose($path, 'caption', 'short');
         }
-        $blocks = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $blocks = is_array($node['children']) ? $node['children'] : [];
         // C2-W-012: the content of two former blocks is kept apart by a space.
         if (count($blocks) !== 1) {
             $this->w->lose($path, 'caption', null);
@@ -2642,7 +2661,7 @@ final class Blocks
         $count = count($children);
         $after = 0;
         while (
-            isset($node['caption']) && $after < $count && is_array($children[$count - 1 - $after])
+            self::hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
             && ($children[$count - 1 - $after]['type'] ?? '') === 'comment'
         ) {
             $after++;
