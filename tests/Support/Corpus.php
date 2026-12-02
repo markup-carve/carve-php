@@ -195,6 +195,26 @@ final class Corpus
         return array_map(self::withoutPositions(...), $value);
     }
 
+    /**
+     * `$actual` with a `pos` kept only on the nodes whose `$expected` counterpart names one (carve#7376).
+     */
+    public static function positionsAsExpected(mixed $expected, mixed $actual): mixed
+    {
+        if (!is_array($actual)) {
+            return $actual;
+        }
+        $expected = is_array($expected) ? $expected : [];
+        $out = [];
+        foreach ($actual as $key => $child) {
+            if ($key === 'pos' && !isset($expected['pos'])) {
+                continue;
+            }
+            $out[$key] = self::positionsAsExpected($expected[$key] ?? null, $child);
+        }
+
+        return $out;
+    }
+
     public static function hasPositions(mixed $value): bool
     {
         if (!is_array($value)) {
