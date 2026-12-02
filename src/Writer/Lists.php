@@ -92,29 +92,38 @@ final class Lists
     private static function startsWithDotSpace(array $node): bool
     {
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $item) {
-            if (!is_array($item) || is_array($item['task'] ?? null)) {
-                continue;
-            }
-            $first = $item['children'][0] ?? null;
-            if (!is_array($first) || ($first['type'] ?? null) !== 'paragraph') {
-                continue;
-            }
-            $text = '';
-            foreach (is_array($first['children'] ?? null) ? $first['children'] : [] as $inline) {
-                if (!is_array($inline) || ($inline['type'] ?? null) !== 'text') {
-                    break;
-                }
-                $text .= Inline::strOr($inline, 'value', '');
-                if (strlen($text) >= 2) {
-                    break;
-                }
-            }
-            if (str_starts_with($text, '. ')) {
+            if (is_array($item) && self::itemStartsWithDotSpace($item)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * @param array<mixed> $item
+     */
+    private static function itemStartsWithDotSpace(array $item): bool
+    {
+        if (is_array($item['task'] ?? null)) {
+            return false;
+        }
+        $first = $item['children'][0] ?? null;
+        if (!is_array($first) || ($first['type'] ?? null) !== 'paragraph') {
+            return false;
+        }
+        $text = '';
+        foreach (is_array($first['children'] ?? null) ? $first['children'] : [] as $inline) {
+            if (!is_array($inline) || ($inline['type'] ?? null) !== 'text') {
+                break;
+            }
+            $text .= Inline::strOr($inline, 'value', '');
+            if (strlen($text) >= 2) {
+                break;
+            }
+        }
+
+        return str_starts_with($text, '. ');
     }
 
     /**
