@@ -488,16 +488,16 @@ final class DjotBlockParser extends BlockParser
         ) ?? $lines[$start];
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
         $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
+        $region = $marker !== null && $this->tagsAttributeLines
+            ? $this->attributeLines->region($lines, $start, $end ?? count($lines), $marker)
+            : null;
+        $end = $region[0] ?? $end;
         if ($end === null) {
             return parent::tryParseList($parent, $lines, $start, $lineMap);
         }
-        // A view from `$start`, as slicing from 0 would copy every line above each such list.
-        $map = [];
-        for ($i = $start; $i < $end; $i++) {
-            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
-        }
+        [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
 
-        return parent::tryParseList($parent, array_slice($lines, $start, $end - $start), 0, $map);
+        return parent::tryParseList($parent, $view, 0, $map);
     }
 
     /**
@@ -526,6 +526,20 @@ final class DjotBlockParser extends BlockParser
         }
 
         return [DjotAttributeLines::tag($view, $tags), $map];
+    }
+
+    /**
+     * A tagged attribute line opens the item's blocks when the item has no text of its own.
+     *
+     * @param string $line
+     */
+    protected function isBlockElementStart(string $line): bool
+    {
+        if (str_ends_with($line, DjotAttributeLines::TAG)) {
+            return true;
+        }
+
+        return parent::isBlockElementStart($line);
     }
 
     /**
