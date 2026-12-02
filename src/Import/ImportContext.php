@@ -99,6 +99,11 @@ final class ImportContext
     public bool $breakSources = false;
 
     /**
+     * Whether the import made a figure group (`FigureGroups::SOURCE`).
+     */
+    public bool $figureGroups = false;
+
+    /**
      * @param bool $rawHtml
      * @param array<string, string> $labels
      */

@@ -997,16 +997,18 @@ final class BlockReader
         }
         $captionPart = $caption === null ? [] : ['caption' => $this->caption($caption)];
         if ($group) {
-            return ['type' => 'figure_group', 'children' => $children] + $captionPart
-                + Attrs::withoutClasses(Attrs::of($node), ['carve-figure-group']);
+            return FigureGroups::mark(['type' => 'figure_group', 'children' => $children] + $captionPart
+                + Attrs::withoutClasses(Attrs::of($node), ['carve-figure-group']), $node, $this->context);
         }
         $own = Attrs::withoutClasses(Attrs::of($node), $drop);
         $only = count($children) === 1 ? $children[0] : null;
         if ($only !== null && self::takesCaption($only, $caption !== null)) {
-            return $this->mergeFigureAttributes($node, array_merge($only, $captionPart), $own);
+            $collapsed = $this->mergeFigureAttributes($node, array_merge($only, $captionPart), $own);
+
+            return $collapsed['type'] === 'figure_group' ? FigureGroups::mark($collapsed, $node, $this->context) : $collapsed;
         }
 
-        return ['type' => 'figure_group', 'children' => $children] + $captionPart + $own;
+        return FigureGroups::mark(['type' => 'figure_group', 'children' => $children] + $captionPart + $own, $node, $this->context);
     }
 
     /**
@@ -1066,7 +1068,7 @@ final class BlockReader
     }
 
     /**
-     * C2-A-082: the blocks with a caption slot, which the figure's caption may fill.
+     * C2-M-043, C2-A-082: the blocks with a caption slot, which the figure's caption may fill; a figure group is one.
      *
      * @param array<string, mixed> $block
      * @param bool $captioned
@@ -1075,7 +1077,7 @@ final class BlockReader
      */
     private static function takesCaption(array $block, bool $captioned): bool
     {
-        $slot = in_array($block['type'], ['code_block', 'block_quote', 'table'], true)
+        $slot = in_array($block['type'], ['code_block', 'block_quote', 'table', 'figure_group'], true)
             || ($block['type'] === 'paragraph' && isset($block['role']));
 
         return $slot && (!$captioned || !isset($block['caption']));
