@@ -100,4 +100,39 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ], $html);
         }
     }
+
+    public function testCoalescedTextUsesTheLastActualSource(): void
+    {
+        foreach (
+            [
+                ["<p>a\nb<!--c--> c <!--d-->\nd</p>", 14],
+                ["<p>a\nb<span></span> c <span></span>\nd</p>", 19],
+            ] as [$html, $start]
+        ) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            self::assertSame(['#text', $start, $start + 3], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
+
+    public function testSourceReferencesNeverReachRubyOrCoalescedText(): void
+    {
+        foreach (
+            [
+                '<p>a<!--x-->' . str_repeat('b', 33) . '</p>',
+                '<ruby>' . str_repeat('a', 33) . " \nb<rt>r</rt></ruby>",
+            ] as $html
+        ) {
+            $result = Carve::importHtml($html);
+            self::assertStringNotContainsString('_htmlSource', json_encode($result->document), $html);
+        }
+    }
 }

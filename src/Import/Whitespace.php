@@ -64,6 +64,8 @@ final class Whitespace
                 $out[$last]['value'] = J::str($out[$last], 'value') . J::str($child, 'value');
                 if (isset($child['_htmlSourceLast'])) {
                     $out[$last]['_htmlSourceLast'] = $child['_htmlSourceLast'];
+                } else {
+                    unset($out[$last]['_htmlSourceLast']);
                 }
 
                 continue;
@@ -93,7 +95,7 @@ final class Whitespace
         $changedSource = null;
         $hasSources = false;
         foreach ($children as $child) {
-            $hasSources = isset($child['_htmlSourceFirst']) || $hasSources;
+            $hasSources = isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast']) || $hasSources;
             $before = $out[count($out) - 1] ?? null;
             $removed = match ($child['type']) {
                 'soft_break' => self::appendSoft($out, $child),
@@ -112,13 +114,28 @@ final class Whitespace
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
         if ($hasSources) {
-            foreach ($out as &$child) {
-                unset($child['_htmlSourceFirst'], $child['_htmlSourceLast']);
-            }
-            unset($child);
+            $out = self::withoutSources($out);
         }
 
         return $out;
+    }
+
+    /**
+     * Source-node references are only an importer normalization aid, never tree fields.
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function withoutSources(array $children): array
+    {
+        foreach ($children as $i => $child) {
+            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
+                unset($children[$i]['_htmlSourceFirst'], $children[$i]['_htmlSourceLast']);
+            }
+        }
+
+        return $children;
     }
 
     /**

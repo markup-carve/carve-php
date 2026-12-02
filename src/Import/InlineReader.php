@@ -447,7 +447,11 @@ final class InlineReader
         $base = [];
         foreach ($node->children as $child) {
             if ($child->isElement('rt')) {
-                $pairs[] = ['type' => 'ruby_pair', 'base' => Whitespace::coalesce($base), 'annotation' => $this->children($child)];
+                $pairs[] = [
+                    'type' => 'ruby_pair',
+                    'base' => Whitespace::withoutSources(Whitespace::coalesce($base)),
+                    'annotation' => $this->children($child),
+                ];
                 $base = [];
             } elseif ($child->isElement('rb')) {
                 array_push($base, ...$this->children($child));
@@ -458,6 +462,8 @@ final class InlineReader
         if ($base !== []) {
             $this->context->report($node, 'import-structure-repaired', 'Ruby base without annotation read as text');
         }
+
+        $base = Whitespace::withoutSources($base);
 
         return $pairs === [] ? $base : array_merge([['type' => 'ruby', 'pairs' => $pairs] + Attrs::of($node)], $base);
     }
