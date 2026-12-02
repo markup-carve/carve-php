@@ -62,6 +62,20 @@ final class EmptyCaption7345Test extends TestCase
         }
     }
 
+    public function testEmptyCaptionDoesNotChangeClosedListEnding(): void
+    {
+        $source = "- a\n\n  ```\n  x\n  ```\n---son\n";
+        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $path = ['children', 0, 'children', 0, 'children', 1];
+        $written = Carve::writeWithDiagnostics(self::withEmptyCaption($tree, $path));
+
+        self::assertSame($source, $written->source);
+        self::assertSame(
+            ['structure-unspellable /children/0/children/0/children/1/caption'],
+            self::losses($written->diagnostics),
+        );
+    }
+
     /**
      * @param array<mixed> $node
      * @param string $type

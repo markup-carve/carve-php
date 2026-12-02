@@ -658,7 +658,7 @@ final class Blocks
         }
 
         return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
-            && !isset($node['caption'])
+            && !self::hasCaption($node)
             ? 'closed' : 'unknown';
     }
 
