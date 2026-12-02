@@ -4268,7 +4268,7 @@ final class Inline
             };
         }
         // C2-I-067: a destination holds no whitespace, so the bracket pair reads back as text.
-        if (strpbrk($href, " \t\n\r") !== false) {
+        if (strpbrk($href, " \t\n") !== false) {
             $this->w->lose($path, self::str($node, 'type'), null);
         }
         $tooltip = $node['tooltip'] ?? null;
@@ -4384,7 +4384,7 @@ final class Inline
     {
         $type = $node['type'] ?? '';
         $href = $type === 'image' ? ($node['src'] ?? null) : ($type === 'link' ? ($node['href'] ?? null) : null);
-        if (!is_string($href) || is_string($node['key'] ?? null) || strpbrk($href, " \t\n\r") === false) {
+        if (!is_string($href) || is_string($node['key'] ?? null) || strpbrk($href, " \t\n") === false) {
             return null;
         }
 
