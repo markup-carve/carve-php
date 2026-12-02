@@ -330,6 +330,13 @@ final class Text
     public static bool $bareSigils = false;
 
     /**
+     * The last texts `bracedCloserFrom()` read per mark, each with its table.
+     *
+     * @var array<string, array<array{0: string, 1: string}>>
+     */
+    private static array $closerTables = [];
+
+    /**
      * The bracket plan of the last text inside another node, by its value.
      *
      * @var array{string, array<string, true>, array<int, bool>}|null
@@ -3549,7 +3556,7 @@ final class Text
             // C2-I-060: the mark of a bare brace with no closer behind it is that opener's, and pairs with nothing. With
             // a node behind the text, the brace may take a backslash, which frees its mark.
             $alone = $behind !== 0x7D && ($at > 1 || !$afterNode);
-            if ($alone && $at > 0 && $value[$at - 1] === '{' && !self::bracedCloserPairs(substr($value, $at + 2), $mark)) {
+            if ($alone && $at > 0 && $value[$at - 1] === '{' && !self::bracedCloserFrom($value, $at + 2, $mark)) {
                 continue;
             }
             $before = $at > 0 ? Chars::before($value, $at) : $edge;
@@ -3564,25 +3571,42 @@ final class Text
     }
 
     /**
-     * Whether `$tail`, the text behind a braced opener of `$mark`, holds a braced closer of that mark. An empty pair
-     * `{//}` in it holds its own closer and forms nothing (C2-I-043, C2-I-057), so its `/}` is no closer for the
-     * opener, and the mark of a later braced opener is no closer either (C2-I-055).
+     * Whether the text of `$value` from `$from` holds a braced closer of `$mark`. An empty pair `{//}` in it holds its own
+     * closer and forms nothing (C2-I-043, C2-I-057), so its `/}` is no closer for the opener, and the mark of a later
+     * braced opener is no closer either (C2-I-055).
      */
-    public static function bracedCloserPairs(string $tail, string $mark): bool
+    public static function bracedCloserFrom(string $value, int $from, string $mark): bool
     {
-        $n = strlen($tail);
-        for ($i = 0; $i < $n; $i++) {
-            if ($tail[$i] === '{' && ($tail[$i + 1] ?? '') === $mark) {
-                $i += substr($tail, $i + 2, 2) === $mark . '}' ? 3 : 1;
-
-                continue;
+        // One table per text: a scan per opener made a text of n braced openers cost n² (carve-php fuzz import-djot-slow).
+        // Two texts per mark: a run's own text and the later texts it reads after it.
+        $tables = self::$closerTables[$mark] ?? [];
+        foreach ($tables as [$text, $table]) {
+            if ($text === $value) {
+                return ($table[$from] ?? '0') === '1';
             }
-            if ($tail[$i] === $mark && ($tail[$i + 1] ?? '') === '}') {
-                return true;
+        }
+        $table = self::closerTable($value, $mark);
+        self::$closerTables[$mark] = [[$value, $table], ...array_slice($tables, 0, 1)];
+
+        return ($table[$from] ?? '0') === '1';
+    }
+
+    /**
+     * Per offset of `$value`, `1` where the scan of `bracedCloserFrom()` from there meets a closer, built from the end.
+     */
+    private static function closerTable(string $value, string $mark): string
+    {
+        $n = strlen($value);
+        $table = str_repeat('0', $n + 1);
+        for ($i = $n - 1; $i >= 0; $i--) {
+            if ($value[$i] === '{' && ($value[$i + 1] ?? '') === $mark) {
+                $table[$i] = $table[substr($value, $i + 2, 2) === $mark . '}' ? $i + 4 : $i + 2];
+            } else {
+                $table[$i] = $value[$i] === $mark && ($value[$i + 1] ?? '') === '}' ? '1' : $table[$i + 1];
             }
         }
 
-        return false;
+        return $table;
     }
 
     /**
