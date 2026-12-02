@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class ImportReadiness7379To7381Test extends TestCase
+{
+    public function testEscapedPipeInGfmTableCallStaysText(): void
+    {
+        $input = "Para[^a|b]\n[^a|b]: Note.\n\n| T[^a\\|b] |\n|---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertSame("Para[^a|b]\n\n|= T\\[^a\\|b] |\n\n[^a|b]: Note.\n", $source);
+    }
+
+    public function testEscapedPipeDefinitionStillResolvesInGfmTable(): void
+    {
+        $input = "Para[^a\\|b]\n[^a\\|b]: Note.\n\n| T[^a\\|b] |\n|---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('T[^a\\|b]', $source);
+    }
+
+    public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
+    {
+        $source = Carve::importDocument("| a{title=\"`x|y`\"} |\n", ['from' => 'djot'])->source;
+        self::assertSame("\\| [a]{title=\"`x|y`\"} |\n", $source);
+    }
+
+    public function testDjotDefinitionEndsBeforeTheListContinuation(): void
+    {
+        $source = Carve::importDocument("- [r]:/u_r`d\n  _tail\n\n[x][r]\n", ['from' => 'djot'])->source;
+        self::assertSame("- _tail\n\n[x](/u_r%60d)\n", $source);
+    }
+
+    public function testSingleCellWithoutQuotedPipeStaysATable(): void
+    {
+        $source = Carve::importDocument("| a |\n", ['from' => 'djot'])->source;
+        self::assertSame("| a |\n", $source);
+    }
+}
