@@ -45,6 +45,15 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Exports: the derived-text budget, Markdown spellings, slugs, autolinks, titles, alignment, list tables, mention and tag links, terminal hard breaks, mark runs and their flanking, underscores, resolved languages and snippet heading ids follow carve-js (#6156, #6264, #6265, #6267, #6285, #6290, #6302, #6313, #6314, #6329, #6336).
 - `carve render --strict` with a non-HTML target reports parse errors, and unreadable standard input is a clean error (#6185, #6251).
 
+- HTML, GFM, Markdown and Djot import retain spellable references, endnotes, figures, tasks, source ranges, attributes and 0.1-compatible carriers (#6471, #6470, #6468, #6466, #6462, #6458, #6460, #6457, #6447, #6452, #6448, #6441, #6440, #6438, #6435, #6429, #6428, #6426, #6418, #6422, #6421, #6419, #6404, #6406, #6400, #6397, #6383, #6380, #6379, #6378, #6376, #6374, #6375, #6373, #6372, #6365, #6360, #6363, #6362, #6361, #6359, #6356, #6355, #6113, #6097).
+- Markdown and plain-text exports preserve block gaps, link titles, alignment, code payloads, quote boundaries and list-table losses (#6467, #6424, #6415, #6410, #6403, #6402, #6391, #6385, #6377, #6357).
+- The canonical writer preserves escapes, inline and table content, captions, marker choices and complete loss reports while reusing bounded repair work (#6473, #6469, #6459, #6454, #6453, #6444, #6434, #6433, #6414, #6412, #6369, #6367, #6366, #6364, #6358, #6354, #6112, #6109, #6107, #6104, #6101, #6098, #6094).
+- Migration and writer diagnostics identify the input path or value that lost information (#6413, #6411, #6381).
+- Rendering and parsing retain extension labels, table-of-contents budgets, source-owned references and complex nested constructs (#6461, #6451, #6439, #6431, #6427, #6423, #6420, #6405, #6382, #6352).
+- Command-line help and tree decoding reflect supported flags and declared extension data (#6353, #6111).
+- Table cells keep trailing carriage returns, image fences retain safe SVG attributes, cross-line pairs and diagram titles round-trip (#6474, #6456, #6443, #6437, #6386, #6108).
+
+
 ### Internal
 
 - The 0.2 sources meet the complexity cap without suppressions; the spec pin moved (#6207, #6241, #6252).
