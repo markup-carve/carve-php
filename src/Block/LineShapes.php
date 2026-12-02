@@ -377,6 +377,8 @@ final class LineShapes
     /**
      * The first start in `$list` at or after `$from`, or -1. Calls for one list move forward from `$cursor`.
      *
+     * @param-out int $cursor
+     *
      * @param array<int> $list
      * @param int|null $cursor
      * @param int $from
