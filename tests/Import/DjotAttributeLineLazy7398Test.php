@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+// carve#7398: an attribute line below the marker column of the item that opened the paragraph opens a block in
+// djot.js, so an unindented line below it is no lazy text (carve-js main output).
+final class DjotAttributeLineLazy7398Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, string, array<array{string, int|null, string}>}>
+     */
+    public static function provider(): array
+    {
+        return [
+            'column-0 paragraph after an attribute line in a description' => [
+                ": t\n\n  - li\n  {k=v}\n\$\$\nm\n\$\$\n",
+                ":: t\n: - li\n\n\$\$\nm\n\$\$\n",
+                [
+                    ['import-attribute-dropped', 4, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+            'the same in a quote' => [
+                "> : t\n>\n>   - li\n>   {k=v}\n> \$\$\n> m\n> \$\$\n",
+                "> :: t\n> : - li\n>\n> \$\$\n> m\n> \$\$\n",
+                [
+                    ['import-attribute-dropped', 4, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+            'attribute line inside the item stays text' => [
+                ": t\n\n  - li\n   {k=v}\n\$\$\n",
+                ":: t\n: - li\n    \$\$\n",
+                [
+                    ['import-whitespace-normalized', null, 'Djot extra soft break removed'],
+                ],
+            ],
+            'column-0 paragraph after an attribute line in a nested item' => [
+                "- - li\n  {k=v}\n\$\$\n",
+                "- - li\n\n\$\$\n",
+                [
+                    ['import-attribute-dropped', 2, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+            'column-0 sibling item after an attribute line' => [
+                "- - li\n  {k=v}\n- b\n",
+                "- - li\n- b\n",
+                [
+                    ['import-attribute-dropped', 2, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $djot
+     * @param string $expected
+     * @param array<array{string, int|null, string}> $diagnostics
+     */
+    #[DataProvider('provider')]
+    public function testImport(string $djot, string $expected, array $diagnostics): void
+    {
+        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $this->assertSame($expected, $result->source);
+        $actual = array_map(
+            static fn ($entry): array => [$entry->code, $entry->sourceLine, $entry->message],
+            $result->diagnostics,
+        );
+        $this->assertSame($diagnostics, $actual);
+    }
+}

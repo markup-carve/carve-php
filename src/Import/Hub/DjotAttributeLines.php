@@ -24,6 +24,11 @@ final class DjotAttributeLines
     public const TAG = "\0";
 
     /**
+     * @var string Tags a line djot.js reads as text, which the library's lazy-line tracker then reads as text too.
+     */
+    private const TEXT_TAG = "\0\x01";
+
+    /**
      * @var string An indented line of one attribute group, as the library reads an item or description attribute line.
      */
     private const LINE = '/^[ \t]+\{[^{}]+\}\s*$/';
@@ -38,7 +43,8 @@ final class DjotAttributeLines
 
     /**
      * The end of the list or definition list region at `$start` and the tag of each of its attribute lines, or null
-     * when it has none.
+     * when it has none. djot.js ends the region at an unindented line below an attribute line it reads as a block
+     * (carve#7398); the library reads that line as lazy text.
      *
      * @param array<string> $lines
      * @param int $start
@@ -51,11 +57,13 @@ final class DjotAttributeLines
     {
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $tags = [];
+        $run = self::bareMarker($lines[$start]) ? $start + 1 : $start;
         $previous = null;
         for ($k = $start + 1; $k < $limit; $k++) {
             $line = $lines[$k];
-            if (IndentationHelper::isBlankLine($line)) {
-                $previous = 'blank';
+            if (IndentationHelper::isBlankLine($line) || self::bareMarker($line)) {
+                $run = $k + 1;
+                $previous = IndentationHelper::isBlankLine($line) ? 'blank' : null;
 
                 continue;
             }
@@ -65,7 +73,8 @@ final class DjotAttributeLines
             }
             $previous = null;
             if ($indent > $base && preg_match(self::LINE, $line) === 1) {
-                $tags[$k] = self::TAG;
+                $previous = $this->readsAsText($lines, $k, $run, $start) ? self::TEXT_TAG : self::TAG;
+                $tags[$k] = $previous;
             }
         }
 
@@ -95,7 +104,9 @@ final class DjotAttributeLines
     public static function untag(array $lines): array
     {
         foreach ($lines as $index => $line) {
-            if (str_ends_with($line, self::TAG)) {
+            if (str_ends_with($line, self::TEXT_TAG)) {
+                $lines[$index] = substr($line, 0, -2);
+            } elseif (str_ends_with($line, self::TAG)) {
                 $lines[$index] = substr($line, 0, -1);
             }
         }
@@ -105,12 +116,12 @@ final class DjotAttributeLines
 
     public static function untagText(string $text): string
     {
-        return str_contains($text, self::TAG) ? (preg_replace('/\x00(?=\n|\z)/', '', $text) ?? $text) : $text;
+        return str_contains($text, self::TAG) ? (preg_replace('/\x00\x01?(?=\n|\z)/', '', $text) ?? $text) : $text;
     }
 
     /**
      * Whether an unindented line ends the region, as the library ends a list or a definition list there: a marker of
-     * another list, a line after a blank line, or a line that opens a block.
+     * another list, a line after a blank line or a block attribute line, or a line that opens a block.
      *
      * @param string $text
      * @param string|null $previous
@@ -129,6 +140,85 @@ final class DjotAttributeLines
             }
         }
 
-        return $previous === 'blank' || ($this->opensBlock)($text);
+        return $previous === 'blank' || $previous === self::TAG || ($this->opensBlock)($text);
+    }
+
+    /**
+     * Whether djot.js reads the attribute line `$at` as text: a group it refuses, or a line that continues every
+     * container of the paragraph above it, so it is indented past the marker of the innermost one. `$run` is the
+     * first line of the non-blank run the line ends.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     * @param int $run
+     * @param int $start
+     */
+    private function readsAsText(array $lines, int $at, int $run, int $start): bool
+    {
+        if (!DjotAttributeOpener::closes([ltrim($lines[$at], " \t")])) {
+            return true;
+        }
+        if ($run >= $at) {
+            return false;
+        }
+        $marker = $this->paragraphMarker($lines, $run, $start);
+
+        return $marker !== null && IndentationHelper::getLeadingSpaces($lines[$at]) > $marker;
+    }
+
+    private static function bareMarker(string $line): bool
+    {
+        return preg_match('/^[ \t]*(?::|[-*+]|[0-9]+[.)])[ \t]*$/', $line) === 1;
+    }
+
+    /**
+     * The column of the innermost container marker of the paragraph line `$first` opens, or null when it opens none.
+     *
+     * @param array<string> $lines
+     * @param int $first
+     * @param int $start
+     */
+    private function paragraphMarker(array $lines, int $first, int $start): ?int
+    {
+        $line = $lines[$first];
+        $column = IndentationHelper::getLeadingSpaces($line);
+        $text = ltrim($line, " \t");
+        $marker = null;
+        while (true) {
+            $item = preg_match('/^:[ \t]+/', $text, $match) === 1 ? ['content' => substr($text, strlen($match[0]))]
+                : $this->listParser->parseListItemMarker($text);
+            $content = $item['content'] ?? '';
+            if (!is_string($content) || $content === '') {
+                break;
+            }
+            $marker = $column;
+            $column += strlen($text) - strlen($content);
+            $text = $content;
+        }
+        if ($text === '' || preg_match('/^[>{|#`~]/', $text) === 1 || ($this->opensBlock)($text)) {
+            return null;
+        }
+
+        return $marker ?? $this->containerMarker($lines, $first, $start, $column);
+    }
+
+    /**
+     * The marker column of the nearest line above `$first` that starts left of `$column`, the region's own marker
+     * when there is none.
+     *
+     * @param array<string> $lines
+     * @param int $first
+     * @param int $start
+     * @param int $column
+     */
+    private function containerMarker(array $lines, int $first, int $start, int $column): int
+    {
+        for ($k = $first - 1; $k > $start; $k--) {
+            if (!IndentationHelper::isBlankLine($lines[$k]) && IndentationHelper::getLeadingSpaces($lines[$k]) < $column) {
+                return IndentationHelper::getLeadingSpaces($lines[$k]);
+            }
+        }
+
+        return IndentationHelper::getLeadingSpaces($lines[$start]);
     }
 }
