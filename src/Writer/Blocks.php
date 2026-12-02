@@ -2239,8 +2239,11 @@ final class Blocks
         $behind = $this->leadIndent($prefix);
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-        // C2-B-067: a description list opened on the marker line takes its descriptions at its own column.
-        if (is_array($children[0] ?? null) && ($children[0]['type'] ?? null) === 'definition_list') {
+        // A footnote still takes its first description list behind its full marker-line lead.
+        if (
+            ($node['type'] ?? '') !== 'list_item' && is_array($children[0] ?? null)
+            && ($children[0]['type'] ?? null) === 'definition_list'
+        ) {
             $width = mb_strlen($mark, 'UTF-8');
         }
         $priorOwner = $this->bodyOwner;
@@ -2252,7 +2255,7 @@ final class Blocks
                 $prefix . str_repeat(' ', $behind + $width),
                 $tight,
                 $behind === 0 || ($node['type'] ?? '') !== 'list_item' || !isset($node['task'])
-                    ? null : $prefix . str_repeat(' ', $width),
+                    ? null : $prefix . str_repeat(' ', $behind + $width),
             );
         } finally {
             $this->bodyOwner = $priorOwner;
@@ -2388,7 +2391,8 @@ final class Blocks
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
         $this->untrackedDepth++;
         try {
-            $this->siblings($entries, $path . '/children', $prefix, self::ENTRIES);
+            // C2-B-067: entries opened behind a marker-line lead stand at that lead's column.
+            $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
         } finally {
             $this->untrackedDepth--;
         }

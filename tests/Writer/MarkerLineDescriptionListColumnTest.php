@@ -25,7 +25,7 @@ final class MarkerLineDescriptionListColumnTest extends TestCase
             'ordered task item' => ["1. [ ] :: Term\n          cont\n       : Desc.\n"],
             'item attributes' => ["-{.c} :: Term\n         cont\n      : Desc.\n"],
             'attributes and task box' => ["-{.c} [ ] :: Term\n             cont\n          : Desc.\n"],
-            'later block of the item' => ["- [ ] :: Term\n      : Desc.\n\n      Para.\n"],
+            'later block of the item' => ["- [ ] :: Term\n      : Desc.\n\n  Para.\n"],
             'second entry' => ["- [ ] :: T\n      : D\n      :: T2\n         cont\n      : D2\n"],
             'in a quote' => ["> - [ ] :: Term\n>          cont\n>       : Desc.\n"],
             'nested item' => ["- outer\n  - [ ] :: Term\n           cont\n        : Desc.\n"],
