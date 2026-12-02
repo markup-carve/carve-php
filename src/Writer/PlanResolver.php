@@ -1362,7 +1362,10 @@ final class PlanResolver
         $doubled = [];
         $ends = [];
         foreach ($leaf->codes as $at => $code) {
-            if ($code === 13 && (($leaf->codes[$at + 1] ?? null) === 10 || $at + 1 === count($leaf->codes))) {
+            if (
+                $code === 13 && (($leaf->codes[$at + 1] ?? null) === 10
+                || ($at + 1 === count($leaf->codes) && !$leaf->inCell))
+            ) {
                 $ends[] = $at;
             }
         }
@@ -1810,12 +1813,12 @@ final class PlanResolver
         bool $hasAbbreviations,
         bool $hasKeys,
     ): array {
+        $leaf->inCell = ($flags & 1) !== 0;
         $doubled = self::dropLineEndCrs($leaf);
         $escaped = array_fill(0, count($leaf->codes), 0);
         foreach ($doubled as $at) {
             $escaped[$at] = 1;
         }
-        $leaf->inCell = ($flags & 1) !== 0;
         $leaf->inTitle = $start === Plan::IN_TITLE;
         $leaf->inLine = ($place['line'] ?? false) === true;
         if ($hasAbbreviations) {
