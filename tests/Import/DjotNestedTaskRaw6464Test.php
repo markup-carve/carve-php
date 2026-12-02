@@ -41,4 +41,15 @@ final class DjotNestedTaskRaw6464Test extends TestCase
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
     }
+
+    public function testTaskAncestorPaddingIsRemovedOnlyOnce(): void
+    {
+        $input = "- [ ] - [x] ``` =html\n             x\n             ```\n";
+        $expected = "- [ ] - [x] ```=html\n             x\n            ```\n";
+
+        $result = Carve::importDocument($input, ['from' => 'djot']);
+
+        self::assertSame($expected, $result->source);
+        self::assertSame([], $result->codes());
+    }
 }

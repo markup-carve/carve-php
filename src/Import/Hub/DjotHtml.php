@@ -60,15 +60,14 @@ final class DjotHtml
     }
 
     /**
-     * The Djot library strips a two-column bullet from task continuations but leaves the checkbox's four columns
-     * in raw payloads. Each task ancestor contributes one such prefix; authored indentation beyond it remains.
+     * The Djot library strips a two-column bullet from task continuations but leaves the current checkbox's four
+     * columns in raw payloads. Earlier task markers have already been stripped by their list parsers.
      */
     private static function stripTaskRawPadding(
         Node $node,
         DjotBlockParser $parser,
         int $taskDepth = 0,
         bool $firstBlock = true,
-        bool $inDescription = false,
     ): void {
         if ($node instanceof ListItem && $node->isTask()) {
             $taskDepth++;
@@ -76,8 +75,7 @@ final class DjotHtml
         }
         if ($node instanceof RawBlock && $taskDepth > 0 && $firstBlock && $parser->rawOnFirstLine($node)) {
             $content = explode("\n", $node->getContent());
-            // The definition parser already removes the columns of its own marker and the surrounding list.
-            $padding = $inDescription ? 4 : $taskDepth * 4;
+            $padding = 4;
             $node->setContent(implode("\n", array_map(
                 static fn (string $line): string => substr($line, min(strspn($line, ' '), $padding)),
                 $content,
@@ -91,7 +89,6 @@ final class DjotHtml
                 $parser,
                 $taskDepth,
                 $firstBlock && ($index === 0 || $descriptionOfFirstTerm),
-                $inDescription || $child instanceof DefinitionDescription,
             );
         }
     }
