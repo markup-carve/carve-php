@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
+
 /**
  * Keep an escaped table pipe visible to inline footnote recognition. CommonMark's table parser strips the escape
- * before inline parsing, which would let a different, unescaped definition resolve the call.
+ * before inline parsing; the decoded call resolves only to a definition carve-js `gfmTableLabels` also finds.
  */
 final class GfmTableFootnotePipes
 {
@@ -17,6 +19,13 @@ final class GfmTableFootnotePipes
         }
         $lines = explode("\n", $input);
         [$definitions, $ignored] = self::sourceContext($lines);
+        $decoded = null;
+        $resolves = static function (string $label) use ($input, &$decoded): bool {
+            // A cell call whose decoded label names a definition resolves to it (carve#7386).
+            $decoded ??= GfmTableNoteLabels::of($input);
+
+            return isset($decoded[GfmNotes::fold(str_replace('\\|', '|', $label))]);
+        };
         $table = false;
         foreach ($lines as $index => $line) {
             if (isset($ignored[$index])) {
@@ -32,7 +41,7 @@ final class GfmTableFootnotePipes
                 $table = false;
             }
             if ($table && !self::separator($content)) {
-                $lines[$index] = self::cell($line, $definitions);
+                $lines[$index] = self::cell($line, $definitions, $resolves);
             }
         }
 
@@ -56,14 +65,16 @@ final class GfmTableFootnotePipes
     /**
      * @param string $line
      * @param array<string, bool> $definitions
+     * @param \Closure(string): bool $resolves
      */
-    private static function cell(string $line, array $definitions): string
+    private static function cell(string $line, array $definitions, Closure $resolves): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
         $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
 
-        return preg_replace_callback($pattern, static function (array $match) use ($definitions): string {
-            if (($match[2] ?? '') === '' || isset($definitions[GfmNotes::fold($match[2])])) {
+        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves): string {
+            $label = $match[2] ?? '';
+            if ($label === '' || isset($definitions[GfmNotes::fold($label)]) || $resolves($label)) {
                 return $match[0];
             }
 

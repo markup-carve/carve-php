@@ -70,7 +70,11 @@ final class FootnoteRefParser implements InlineParserInterface
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
-        $context->getContainer()->appendChild(new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition)));
+        $reference = new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition));
+        if ($context->getContainer() instanceof TableCell) {
+            $reference->data->set('cellLabel', $label);
+        }
+        $context->getContainer()->appendChild($reference);
 
         return true;
     }

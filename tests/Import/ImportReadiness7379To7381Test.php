@@ -9,11 +9,11 @@ use PHPUnit\Framework\TestCase;
 
 final class ImportReadiness7379To7381Test extends TestCase
 {
-    public function testEscapedPipeInGfmTableCallStaysText(): void
+    public function testEscapedPipeInGfmTableCallResolvesToTheDecodedDefinition(): void
     {
         $input = "Para[^a|b]\n[^a|b]: Note.\n\n| T[^a\\|b] |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertSame("Para[^a|b]\n\n|= T\\[^a\\|b] |\n\n[^a|b]: Note.\n", $source);
+        self::assertSame("Para[^a%7Cb]\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: Note.\n", $source);
     }
 
     public function testEscapedPipeDefinitionStillResolvesInGfmTable(): void
@@ -33,7 +33,7 @@ final class ImportReadiness7379To7381Test extends TestCase
     {
         $input = "[^a|b]: Note\n\n```\n[^a\\|b]: fake\n```\n\n| [^a\\|b] |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertStringContainsString('|= \\[^a\\|b] |', $source);
+        self::assertSame("```\n[^a\\|b]: fake\n```\n\n|= [^a%7Cb] |\n\n[^a%7Cb]: Note\n", $source);
     }
 
     public function testTableShapedLinesInsideGfmCodeFenceStayLiteral(): void
@@ -43,11 +43,11 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertSame($input, $source);
     }
 
-    public function testEscapedPipeCallInsideQuotedGfmTableStaysText(): void
+    public function testEscapedPipeCallInsideQuotedGfmTableResolves(): void
     {
         $input = "[^a|b]: Note.\n\n> | T[^a\\|b] |\n> |---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertSame("> |= T\\[^a\\|b] |\n\n[^a|b]: Note.\n", $source);
+        self::assertSame("> |= T[^a%7Cb] |\n\n[^a%7Cb]: Note.\n", $source);
     }
 
     public function testTableShapedRawHtmlAndIndentedCodeStayLiteral(): void
@@ -65,28 +65,28 @@ final class ImportReadiness7379To7381Test extends TestCase
     {
         $input = "[^a|b]: Note.\n\n> ```\n> code\n\n| T[^a\\|b] |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertStringContainsString('|= T\\[^a\\|b] |', $source);
+        self::assertStringContainsString('|= T[^a%7Cb] |', $source);
     }
 
     public function testEscapedBacktickDoesNotHideTheFollowingTableCall(): void
     {
         $input = "[^a|b]: Note.\n\n| \\`[^a\\|b]` |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertStringContainsString('|= \\`\\[^a\\|b]\\` |', $source);
+        self::assertStringContainsString('|= \\`[^a%7Cb]\\` |', $source);
     }
 
     public function testIndentedTicksDoNotOpenAFenceOverTheFollowingTable(): void
     {
         $input = "[^a|b]: Note.\n\n    ```\n\n| T[^a\\|b] |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertStringContainsString('|= T\\[^a\\|b] |', $source);
+        self::assertStringContainsString('|= T[^a%7Cb] |', $source);
     }
 
     public function testUppercaseRawHtmlCloserEndsBeforeTheFollowingTable(): void
     {
         $input = "[^a|b]: Note.\n\n<script>\nx\n</SCRIPT>\n\n| T[^a\\|b] |\n|---|\n";
         $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
-        self::assertStringContainsString('|= T\\[^a\\|b] |', $source);
+        self::assertStringContainsString('|= T[^a%7Cb] |', $source);
     }
 
     public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
