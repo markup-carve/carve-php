@@ -52,6 +52,18 @@ final class ReferenceFormReadback7358Test extends TestCase
                 '<p><a href="/u" data-carve-ref="*x*" data-carve-ref-collapsed><strong>x</strong></a></p>',
                 "[*x*][]\n\n[*x*]: /u\n", [],
             ],
+            'matching emphasis' => [
+                '<p><a href="/u" data-carve-ref="/a 1/" data-carve-ref-collapsed><em>a 1</em></a></p>',
+                "[/a 1/][]\n\n[/a 1/]: /u\n", [],
+            ],
+            'matching strong shortcut' => [
+                '<p><a href="/u" data-carve-ref="*a 1*" data-carve-ref-shortcut><strong>a 1</strong></a></p>',
+                "[*a 1*]\n\n[*a 1*]: /u\n", [],
+            ],
+            'mismatched wrapped key' => [
+                '<p><a href="/u" data-carve-ref="x" data-carve-ref-collapsed><strong>x</strong></a></p>',
+                "[*x*][x]\n\n[x]: /u\n", ['import-carrier-ignored'],
+            ],
             'matching plain label' => [
                 '<p><a data-carve-ref="x" data-carve-ref-collapsed>x</a></p>',
                 "[x][]\n", [],
