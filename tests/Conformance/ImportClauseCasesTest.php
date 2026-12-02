@@ -26,9 +26,7 @@ final class ImportClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const KNOWN_FAIL = [
-        'CC-2766' => 'carve#7345 carve-php line (carve-php#6459)',
-    ];
+    public const KNOWN_FAIL = [];
 
     /**
      * Cases the libxml fallback (PHP below 8.4) imports differently, as `ImportCorpusTest::LEGACY_DIFFERS`.
