@@ -43,6 +43,16 @@ final class DjotItemQuoteComment6497Test extends TestCase
                 "- > {% c\n  > > para\n",
                 [],
             ],
+            'comment closed by a brace' => [
+                "- > {% foo }\n  > para\n",
+                "- > para\n",
+                [],
+            ],
+            'bare comment opener closed by a brace' => [
+                "- > {%}\n  > para\n",
+                "- > para\n",
+                [],
+            ],
         ];
     }
 
