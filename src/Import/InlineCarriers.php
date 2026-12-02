@@ -813,7 +813,7 @@ final class InlineCarriers
             $out['tooltip'] = $node->attr('title');
         }
 
-        return [$out + Attrs::of($node, ['href', 'title'])];
+        return [$this->formed($out + Attrs::of($node, ['href', 'title']), $node)];
     }
 
     /**
@@ -858,7 +858,27 @@ final class InlineCarriers
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
 
-        return [$out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'], context: $this->reader->context)];
+        return [$this->formed($out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'], context: $this->reader->context), $node)];
+    }
+
+    /**
+     * The temporary id survives array copies until the completed tree is checked; it is removed before tree reading.
+     *
+     * @param array<string, mixed> $out
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array<string, mixed>
+     */
+    private function formed(array $out, HtmlNode $node): array
+    {
+        if (!in_array($out['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
+            return $out;
+        }
+        $id = count($this->context->referenceForms);
+        $this->context->referenceForms[$id] = $node;
+        $out['_referenceFormCarrier'] = $id;
+
+        return $out;
     }
 
     /**

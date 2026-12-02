@@ -95,6 +95,7 @@ final class HtmlImporter
      *   reads the encoded document and its diagnostics (carve#7059).
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
+     * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -115,6 +116,7 @@ final class HtmlImporter
         ?Closure $assess = null,
         bool $commentEmptyTerms = false,
         ?string $djotImageAlt = null,
+        bool $sourceForms = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -175,6 +177,7 @@ final class HtmlImporter
         $children = Breaks::withoutSources(FigureGroups::repair($children, $context), $context);
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
         $children = array_merge($children, self::rebuilt($context, $children), $context->footnotes);
+        ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
             $children = $finish($children);
         }
@@ -691,6 +694,9 @@ final class HtmlImporter
         }
         $others = array_values(array_filter($all, static fn (array $d): bool => !isset($context->anchorKeys[J::str($d, 'key')])));
         $probe = array_merge($children, $others, $context->footnotes);
+        if ($context->referenceForms !== []) {
+            ReferenceForms::strip($probe);
+        }
         $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
         Resolver::resolve($probe, null, Options::from([]));
         $found = [];
