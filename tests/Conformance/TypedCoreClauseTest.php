@@ -31,9 +31,6 @@ final class TypedCoreClauseTest extends TestCase
      */
     private const KNOWN_FAIL = [
         'CC-2708' => 'carve-rs#5176: a safe aria-label on the encoded SVG image, not ported to carve-php',
-        'CC-2727' => 'C2-B-238 (carve#7303): brackets inside a code span in a leaf label, not ported to carve-php',
-        'CC-2728' => 'C2-B-238 (carve#7303): brackets inside a code span in a leaf label, not ported to carve-php',
-        'CC-2729' => 'C2-B-238 (carve#7303): brackets inside a code span in a leaf label, not ported to carve-php',
     ];
 
     /**
