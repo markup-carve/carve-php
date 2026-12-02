@@ -104,7 +104,7 @@ final class BlockReader
             array_push($inline, ...$this->inline->inline($node));
         }
         $children = Whitespace::edges(
-            Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context),
+            Whitespace::breaks(Whitespace::coalesce($inline), $host, $this->context, $run),
             $host,
             $this->context,
             $run,
@@ -908,7 +908,7 @@ final class BlockReader
         $lead = true;
         $children = self::verseSpaces($children, $lead);
 
-        return Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context);
+        return Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context, $nodes);
     }
 
     /**

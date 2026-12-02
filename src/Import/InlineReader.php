@@ -125,7 +125,7 @@ final class InlineReader
         foreach ($nodes ?? $node->children as $child) {
             array_push($out, ...$this->inline($child));
         }
-        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context);
+        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $nodes ?? $node->children);
 
         return isset(self::EDGE[$node->name]) && !$node->foreign ? Whitespace::edges($out, $node, $this->context) : $out;
     }

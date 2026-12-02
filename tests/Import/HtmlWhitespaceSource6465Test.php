@@ -25,4 +25,44 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ], $html);
         }
     }
+
+    public function testFirstChangedTextOwnsTheReportWhenSiblingsAlsoChange(): void
+    {
+        foreach ([["<p>a \nb <em>x</em> c \nd</p>", 8], ["<p>a \nb<br>c \nd</p>", 7]] as [$html, $end]) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            self::assertSame(['#text', 3, $end], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
+
+    public function testSeparatedRunsChooseTheirOwnChangedText(): void
+    {
+        foreach (
+            [
+                ["<div>a \nb<p>x \ny</p></div>", [[5, 9], [12, 16]]],
+                ["<div>a \nb<p>x</p>c \nd</div>", [[5, 9], [17, 21]]],
+            ] as [$html, $expected]
+        ) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertSame($expected, array_map(
+                static fn ($entry): array => [$entry->startOffset, $entry->endOffset],
+                $entries,
+            ), $html);
+            foreach ($entries as $entry) {
+                self::assertSame('#text', $entry->foreignType, $html);
+            }
+        }
+    }
 }

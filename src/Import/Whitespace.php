@@ -77,10 +77,11 @@ final class Whitespace
      * @param array<array<string, mixed>> $children
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
      *
      * @return array<array<string, mixed>>
      */
-    public static function breaks(array $children, HtmlNode $node, ImportContext $context): array
+    public static function breaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes = null): array
     {
         $out = [];
         $changed = false;
@@ -93,7 +94,7 @@ final class Whitespace
             } || $changed;
         }
         if ($changed) {
-            $source = self::lineEndingText($node->children);
+            $source = self::lineEndingText($sourceNodes ?? $node->children);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
@@ -255,7 +256,13 @@ final class Whitespace
      */
     private static function lineEndingText(array $nodes): ?HtmlNode
     {
-        return self::textBeforeBreak($nodes) ?? self::changedLineEndingText($nodes) ?? self::lastLineEndingText($nodes);
+        $beforeBreak = self::textBeforeBreak($nodes);
+        $changed = self::changedLineEndingText($nodes);
+        if ($beforeBreak !== null && $changed !== null) {
+            return $beforeBreak->sourceStart < $changed->sourceStart ? $beforeBreak : $changed;
+        }
+
+        return $beforeBreak ?? $changed ?? self::lastLineEndingText($nodes);
     }
 
     /**
@@ -283,17 +290,18 @@ final class Whitespace
      */
     private static function changedLineEndingText(array $nodes): ?HtmlNode
     {
-        for ($i = count($nodes) - 1; $i >= 0; $i--) {
-            $node = $nodes[$i];
-            $found = self::changedLineEndingText($node->children);
-            if ($found !== null) {
-                return $found;
-            }
+        foreach ($nodes as $node) {
             if (
                 $node->isText() && $node->sourceStart >= 0
                 && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
             ) {
                 return $node;
+            }
+        }
+        foreach ($nodes as $node) {
+            $found = self::changedLineEndingText($node->children);
+            if ($found !== null) {
+                return $found;
             }
         }
 
