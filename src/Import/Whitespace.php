@@ -167,7 +167,7 @@ final class Whitespace
                 'text' => self::appendText($out, $child),
                 default => self::append($out, $child),
             };
-            if ($removed && $changedSource === null) {
+            if ($removed && !$changed) {
                 $changedSource = self::changedSource($child, $before);
             }
             $changed = $removed || $changed;
