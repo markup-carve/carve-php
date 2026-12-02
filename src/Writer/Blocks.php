@@ -444,7 +444,7 @@ final class Blocks
      */
     private static function isRegionMarker(array $node): bool
     {
-        $marker = '/^#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
+        $marker = '/^[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
 
         return preg_match($marker, Inline::str($node, 'value')) === 1;
     }
