@@ -183,7 +183,8 @@ final class RejectedDjotComments
     {
         if (
             !isset($lines[$at + 1])
-            || preg_match('/\A[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+>[ \t]+\{%/', $lines[$at]) !== 1
+            // A comment closed on its own line leaves the quote markers below it alone.
+            || preg_match('/\A[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+>[ \t]+\{%[^}]*\z/', $lines[$at]) !== 1
             || preg_match('/\A([ \t]+>[ \t]?)(.*)\z/', $lines[$at + 1], $match) !== 1
         ) {
             return;
