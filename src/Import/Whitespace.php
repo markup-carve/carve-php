@@ -90,12 +90,58 @@ final class Whitespace
      */
     public static function breaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes = null): array
     {
+        foreach ($children as $child) {
+            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
+                return self::sourcedBreaks($children, $node, $context, $sourceNodes);
+            }
+        }
+
+        return self::plainBreaks($children, $node, $context, $sourceNodes);
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function plainBreaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes): array
+    {
+        $out = [];
+        $changed = false;
+        foreach ($children as $child) {
+            $changed = match ($child['type']) {
+                'soft_break' => self::appendSoft($out, $child),
+                'hard_break' => self::appendHard($out, $child),
+                'text' => self::appendText($out, $child),
+                default => self::append($out, $child),
+            } || $changed;
+        }
+        if ($changed) {
+            $sources = $sourceNodes ?? $node->children;
+            $source = self::firstLossSource($sources);
+            $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function sourcedBreaks(array $children, HtmlNode $node, ImportContext $context, ?array $sourceNodes): array
+    {
         $out = [];
         $changed = false;
         $changedSource = null;
-        $hasSources = false;
         foreach ($children as $child) {
-            $hasSources = isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast']) || $hasSources;
             $before = $out[count($out) - 1] ?? null;
             $removed = match ($child['type']) {
                 'soft_break' => self::appendSoft($out, $child),
@@ -110,14 +156,11 @@ final class Whitespace
         }
         if ($changed) {
             $sources = $sourceNodes ?? $node->children;
-            $source = $changedSource ?? self::textBeforeSplitLineFeed($sources) ?? self::lineEndingText($sources);
+            $source = $changedSource ?? self::firstLossSource($sources);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
-        if ($hasSources) {
-            $out = self::withoutSources($out);
-        }
 
-        return $out;
+        return self::withoutSources($out);
     }
 
     /**
@@ -195,6 +238,20 @@ final class Whitespace
         }
 
         return null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function firstLossSource(array $nodes): ?HtmlNode
+    {
+        $split = self::textBeforeSplitLineFeed($nodes);
+        $within = self::lineEndingText($nodes);
+        if ($split !== null && $within !== null) {
+            return $split->sourceStart < $within->sourceStart ? $split : $within;
+        }
+
+        return $split ?? $within;
     }
 
     /**
