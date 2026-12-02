@@ -1479,8 +1479,12 @@ final class Inline
         [$from, $length, $text] = $redo;
         // The replay revisits the same first-line lookahead with the next node now known. A group write and a traced
         // write keep their trace, so the replayed text leaves its escapes to the rounds as the first write did.
-        if (!GroupWrite::active() && $text->writerState?->repairTrace === null) {
-            $text->writerState = null;
+        if ($text->writerState !== null && $text->writerState->repairTrace === null) {
+            if (GroupWrite::active()) {
+                GroupWrite::diverge();
+            } else {
+                $text->writerState = null;
+            }
         }
         $again = $this->node((array)$nodes[$at - 1], $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
 

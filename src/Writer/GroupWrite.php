@@ -23,6 +23,11 @@ final class GroupWrite
      */
     private static ?array $spelled = null;
 
+    /**
+     * Whether the write since `start()` reached a place where a write outside a group spells otherwise.
+     */
+    private static bool $diverged = false;
+
     public static function active(): bool
     {
         return self::$paths !== null;
@@ -31,6 +36,23 @@ final class GroupWrite
     public static function start(): void
     {
         self::$paths = [];
+        self::$diverged = false;
+    }
+
+    /**
+     * Notes that the write took the group write's own branch at a place where a write outside a group can differ.
+     */
+    public static function diverge(): void
+    {
+        self::$diverged = true;
+    }
+
+    /**
+     * Whether the last group write took no branch of its own, so a write outside a group spells the same.
+     */
+    public static function diverged(): bool
+    {
+        return self::$diverged;
     }
 
     public static function note(string $path): void

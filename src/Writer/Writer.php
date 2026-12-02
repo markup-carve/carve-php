@@ -2020,7 +2020,7 @@ final class Writer
         ] = $localRound;
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
-            $repaired = self::passesResult($tree, $layout, $options, $parsed);
+            $repaired = self::passesResult($tree, $layout, $options, $parsed, $removed, $plainBare);
             if ($repaired instanceof WriteResult) {
                 return $repaired;
             }
@@ -2196,6 +2196,10 @@ final class Writer
             $wanted = self::trimmedPrint($tree, $layout, $options);
             if (self::readsBack($bare, $wanted, $options)) {
                 return new WriteResult(self::prunedNoteCarets($bare, $wanted, $options, $parsed), []);
+            }
+            if ($plainBare !== null) {
+                // The rounds start from this bare form and read it again.
+                ReadbackRound::pin($bare);
             }
         }
 
@@ -3175,7 +3179,7 @@ final class Writer
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses Takes the losses of each group.
      * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, mixed>}|null $local The local write of a tree
      *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
-     * @param array{string, array<int, array{int, int, int, int, bool}>, array<int, true>}|null $form A source with its
+     * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      *
      * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
@@ -3273,11 +3277,25 @@ final class Writer
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
+     * @param array<string, array<int>> $removed The trailing blanks the compare trimmed from the tree.
+     * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      */
-    private static function passesResult(array $tree, ?array $layout, array $options, ?string $parsed): WriteResult|string
-    {
+    private static function passesResult(
+        array $tree,
+        ?array $layout,
+        array $options,
+        ?string $parsed,
+        array $removed = [],
+        ?array $plainBare = null,
+    ): WriteResult|string {
         $losses = [];
-        [$repaired, $lost, $refused] = self::passesRepair($tree, $layout, $options, $losses);
+        $form = null;
+        if ($plainBare !== null && $removed === []) {
+            // The bare form `localBareCandidate()` wrote for this tree, which the rounds would write again.
+            [$bare, $ranges, self::$bareRepaired] = $plainBare;
+            $form = [$bare, $ranges, null];
+        }
+        [$repaired, $lost, $refused] = self::passesRepair($tree, $layout, $options, $losses, null, $form);
         if (!$lost) {
             return $repaired;
         }
@@ -7026,6 +7044,7 @@ final class Writer
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
+     * @param array{string, bool}|null $known The bare source of these inputs and the repair flag its write left.
      *
      * @return array{
      *     source: string,
@@ -7037,9 +7056,13 @@ final class Writer
      *     nodeTypes?: list<string>
      * }
      */
-    public static function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes): array
+    public static function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes, ?array $known = null): array
     {
-        $bare = self::bareSource($tree, $layout, $options, $escapes);
+        if ($known !== null) {
+            [$bare, self::$bareRepaired] = $known;
+        } else {
+            $bare = self::bareSource($tree, $layout, $options, $escapes);
+        }
         do {
             $marker = "\x01" . bin2hex(random_bytes(6)) . "\x03";
         } while (str_contains($bare, $marker));
@@ -7059,13 +7082,23 @@ final class Writer
      */
     public static function bareSource(array $tree, ?array $layout, array $options, array $escapes): string
     {
-        $write = static function () use ($tree, $layout, $options, $escapes): array {
+        $active = GroupWrite::active();
+        $write = static function () use ($tree, $layout, $options, $escapes, $active): array {
             $trace = new RepairTrace($escapes, false);
+            $source = self::writeInternal($tree, $layout, $options, $trace)->source;
 
-            return [self::writeInternal($tree, $layout, $options, $trace)->source, $trace->repaired];
+            return [$active ? [$source, GroupWrite::diverged()] : $source, $trace->repaired];
         };
+        $written = self::remembered('bare', [$tree, $layout, $options, $escapes], $write);
+        if (!is_array($written)) {
+            return $written;
+        }
+        // A kept group write takes its branches again.
+        if ($written[1]) {
+            GroupWrite::diverge();
+        }
 
-        return self::remembered('bare', [$tree, $layout, $options, $escapes], $write);
+        return $written[0];
     }
 
     /**

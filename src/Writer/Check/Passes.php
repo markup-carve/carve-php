@@ -827,6 +827,7 @@ final class Passes
         $w->lines = $trial->lines;
         $w->starts = $trial->starts;
         $w->groupCandidate = $trial->groupCandidate;
+        $w->groupBare = $trial->groupBare;
         $w->rollBackLosses($reported);
 
         return true;

@@ -73,6 +73,7 @@ final class TreeGroupWriter implements GroupWriter
     public function write(WriterState $w, array $group): void
     {
         $w->groupCandidate = null;
+        $w->groupBare = null;
         self::loseWritten($w, $group);
         self::escapeBacktickKinds($w, $group);
         self::placeEscapes($w, $group);
@@ -93,7 +94,7 @@ final class TreeGroupWriter implements GroupWriter
         GroupWrite::start();
         try {
             $candidate = $plain ? null : Writer::rangeCandidate($tree, $layout, $this->options, $escapes);
-            $source = $candidate['source'] ?? Writer::bareSource($tree, $layout, $this->options, $escapes);
+            $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout);
         } finally {
             $glued = GroupWrite::take();
         }
@@ -120,6 +121,27 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * The bare write of a lone paragraph group, kept for `marked()` where it took no branch of a group write.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param array<string, mixed> $tree
+     * @param array<string, array<int, true>> $escapes
+     * @param array<int, int> $map
+     * @param array<mixed>|null $layout
+     */
+    private function bare(WriterState $w, array $tree, array $escapes, array $map, ?array $layout): string
+    {
+        $state = Text::writeState();
+        $source = Writer::bareSource($tree, $layout, $this->options, $escapes);
+        $flag = Writer::repairFlag();
+        if ($flag !== null && !GroupWrite::diverged()) {
+            $w->groupBare = [$this, $tree, $escapes, $map, $state, $source, $flag];
+        }
+
+        return $source;
+    }
+
+    /**
      * The marked spelling of a group, requested only when an inline comparison stopped before all parsed constructs.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
@@ -137,8 +159,11 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
+        $bare = $w->groupBare;
+        $known = $bare !== null && $bare[0] === $this && $bare[1] === $tree && $bare[2] === $escapes && $bare[3] === $map
+            && $bare[4] === Text::writeState() ? [$bare[5], $bare[6]] : null;
 
-        return Writer::rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes);
+        return Writer::rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
     }
 
     /**
