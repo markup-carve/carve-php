@@ -74,6 +74,41 @@ final class DjotAttributeLineLazy7398Test extends TestCase
                     ['import-attribute-dropped', 3, 'Block attributes have no following block in their container; dropped.'],
                 ],
             ],
+            'attribute line one column in, in a div in an item' => [
+                "- ::: w\n  a\n {.a}\nx\n",
+                "- ::: w\n  a\n  x\n  :::\n",
+                [
+                    ['import-whitespace-normalized', null, 'Djot extra soft break removed'],
+                ],
+            ],
+            'attribute line in a div in an item' => [
+                "- ::: w\n  a\n  {.a}\nx\n",
+                "- ::: w\n  a\n  x\n  :::\n",
+                [
+                    ['import-whitespace-normalized', null, 'Djot extra soft break removed'],
+                ],
+            ],
+            'attribute line after a closed div in an item' => [
+                "- ::: w\n  a\n  :::\n  {.a}\nx\n",
+                "- ::: w\n  a\n  :::\n\nx\n",
+                [
+                    ['import-attribute-dropped', 4, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+            'attribute line after a code block in an item' => [
+                "- ```\n  c\n  ```\n  {.a}\nx\n",
+                "- ```\n  c\n  ```\n\nx\n",
+                [
+                    ['import-attribute-dropped', 4, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
+            'attribute line in a description below a nested list, then a heading' => [
+                ": a\n\n  - b\n  {.a}\n# h\n",
+                ":: a\n: - b\n\n= h\n",
+                [
+                    ['import-attribute-dropped', 4, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
         ];
     }
 

@@ -57,7 +57,7 @@ final class DjotAttributeLines
     {
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $tags = [];
-        $run = self::bareMarker($lines[$start]) ? $start + 1 : $start;
+        $run = self::bareMarker($lines[$start]) || $this->fenceLine($lines[$start], true) ? $start + 1 : $start;
         $previous = null;
         for ($k = $start + 1; $k < $limit; $k++) {
             $line = $lines[$k];
@@ -83,6 +83,7 @@ final class DjotAttributeLines
                 $previous = $this->readsAsText($lines, $k, $run, $start) ? self::TEXT_TAG : self::TAG;
                 $tags[$k] = $previous;
             }
+            $run = $this->fenceLine($line, $k === $run) ? $k + 1 : $run;
         }
 
         return $tags === [] ? null : [$limit, $tags];
@@ -173,6 +174,24 @@ final class DjotAttributeLines
         return $marker !== null && IndentationHelper::getLeadingSpaces($lines[$at]) > $marker;
     }
 
+    /**
+     * Whether the line opens a div or code fence, which holds no paragraph of its own, or closes one. A fence opens
+     * only on the first line of a run; below paragraph text it is text.
+     */
+    private function fenceLine(string $line, bool $first): bool
+    {
+        $text = ltrim($line, " \t");
+        if (preg_match('/^(?::{3,}|`{3,}|~{3,})[ \t]*$/', $text) === 1) {
+            return true;
+        }
+        if (!$first) {
+            return false;
+        }
+        [, $text] = $this->afterMarkers($line);
+
+        return preg_match('/^(?::{3,}|`{3,}|~{3,})/', $text) === 1;
+    }
+
     private static function bareMarker(string $line): bool
     {
         return preg_match('/^[ \t]*(?::|[-*+]|[0-9]+[.)])[ \t]*$/', $line) === 1;
@@ -187,7 +206,22 @@ final class DjotAttributeLines
      */
     private function paragraphMarker(array $lines, int $first, int $start): ?int
     {
-        $line = $lines[$first];
+        [$marker, $text, $column] = $this->afterMarkers($lines[$first]);
+        if ($text === '' || preg_match('/^[>{|#`~]/', $text) === 1 || ($this->opensBlock)($text)) {
+            return null;
+        }
+
+        return $marker ?? $this->containerMarker($lines, $first, $start, $column);
+    }
+
+    /**
+     * The column of the line's innermost list or description marker (null without one), the text after its markers,
+     * and that text's column.
+     *
+     * @return array{int|null, string, int}
+     */
+    private function afterMarkers(string $line): array
+    {
         $column = IndentationHelper::getLeadingSpaces($line);
         $text = ltrim($line, " \t");
         $marker = null;
@@ -202,11 +236,8 @@ final class DjotAttributeLines
             $column += strlen($text) - strlen($content);
             $text = $content;
         }
-        if ($text === '' || preg_match('/^[>{|#`~]/', $text) === 1 || ($this->opensBlock)($text)) {
-            return null;
-        }
 
-        return $marker ?? $this->containerMarker($lines, $first, $start, $column);
+        return [$marker, $text, $column];
     }
 
     /**
