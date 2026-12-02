@@ -45,4 +45,15 @@ final class DjotEmptyHeadingLossFollowTest extends TestCase
         self::assertSame($source, $result->source);
         self::assertSame($messages, array_map(static fn ($d): string => $d->message, $result->diagnostics));
     }
+
+    public function testHeadingKeepsCarrierDiagnostics(): void
+    {
+        $result = Carve::importDocument("{data-carve-snippet=bad}\n# hi", ['from' => 'djot']);
+
+        self::assertSame("= hi\n", $result->source);
+        self::assertSame(
+            ['Carrier data-carve-snippet ignored: a block use is read only from a paragraph'],
+            array_map(static fn ($d): string => $d->message, $result->diagnostics),
+        );
+    }
 }
