@@ -2253,6 +2253,16 @@ final class Text
     {
         $out = [];
         $open = [];
+        $labelSizes = [];
+        foreach ($labels as $label => $_) {
+            $labelSizes[strlen($label)] = true;
+        }
+        // A folded key has the non-whitespace bytes and one byte per internal whitespace run. Keep the two counts
+        // at each closer so a nested candidate need not copy and fold every enclosing substring.
+        $closerCounts = [];
+        $nonspace = 0;
+        $spaceRuns = 0;
+        $nextIsSpace = false;
         $node = PHP_INT_MAX;
         $holder = PHP_INT_MAX;
         $first = PHP_INT_MAX;
@@ -2263,17 +2273,13 @@ final class Text
             if ($ch === "\0") {
                 $node = $k;
                 $bareToNode = true;
-                if (!isset($sealed[$k])) {
-                    $holder = $k;
-                }
+                $holder = self::holderAt($sealed, $k, $holder);
             } elseif ($ch === ']') {
                 $open[] = $k;
                 $first = $k;
                 $bareToNode = false;
-            } elseif (
-                $ch === '[' && $open === [] && $bareToNode && isset($caseFive[$node]) && $labels === []
-                && ($flat[$k + 1] ?? '') !== '^' && self::plainOpener($flat, $k)
-            ) {
+                self::recordCloser($closerCounts, $labelSizes, $k, $nonspace, $spaceRuns);
+            } elseif ($ch === '[' && self::caseFiveOpener($flat, $k, $open, $bareToNode, $node, $caseFive, $labels)) {
                 $out[$k] = true;
                 self::$caseFive = true;
             } elseif ($ch === '[') {
@@ -2283,14 +2289,118 @@ final class Text
                 $caret = ($flat[$k + 1] ?? '') === '^' || (($flat[$k + 1] ?? '') === "\0" && ($nodeFirst[$k + 1] ?? -1) === 0x5E);
                 $close = $caret ? $first : $pair;
                 // A footnote label ends at the first `]` written, a node's own closing bracket too.
-                $out[$k] = self::forms($flat, $k, $close, $close === PHP_INT_MAX && !$caret ? $holder : $node, $labels, $nodeFirst);
-                if (!$out[$k] && $open !== []) {
+                $size = self::foldedSize($flat, $k, $close, $nonspace, $spaceRuns, $closerCounts);
+                $out[$k] = self::forms(
+                    $flat,
+                    $k,
+                    $close,
+                    $close === PHP_INT_MAX && !$caret ? $holder : $node,
+                    $labels,
+                    $labelSizes,
+                    $size,
+                    $nodeFirst,
+                );
+                if (!$out[$k]) {
                     array_pop($open);
                 }
+            }
+            if ($labelSizes !== []) {
+                self::countFoldedByte($ch, $nonspace, $spaceRuns, $nextIsSpace);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<int, true> $sealed
+     * @param int $at
+     * @param int $holder
+     *
+     * @return int
+     */
+    private static function holderAt(array $sealed, int $at, int $holder): int
+    {
+        return isset($sealed[$at]) ? $holder : $at;
+    }
+
+    /**
+     * @param string $flat
+     * @param int $at
+     * @param array<int, int> $open
+     * @param bool $bareToNode
+     * @param int $node
+     * @param array<int, true> $caseFive
+     * @param array<string, true> $labels
+     *
+     * @return bool
+     */
+    private static function caseFiveOpener(
+        string $flat,
+        int $at,
+        array $open,
+        bool $bareToNode,
+        int $node,
+        array $caseFive,
+        array $labels,
+    ): bool {
+        return $open === [] && $bareToNode && isset($caseFive[$node]) && $labels === []
+            && ($flat[$at + 1] ?? '') !== '^' && self::plainOpener($flat, $at);
+    }
+
+    /**
+     * @param array<int, array{int, int}> $closerCounts
+     * @param array<int, true> $labelSizes
+     * @param int $at
+     * @param int $nonspace
+     * @param int $runs
+     *
+     * @return void
+     */
+    private static function recordCloser(array &$closerCounts, array $labelSizes, int $at, int $nonspace, int $runs): void
+    {
+        if ($labelSizes !== []) {
+            $closerCounts[$at] = [$nonspace, $runs];
+        }
+    }
+
+    /**
+     * The byte length after C2-I-079 folding, without making the candidate substring.
+     *
+     * @param string $flat
+     * @param int $open
+     * @param int $close
+     * @param int $nonspace
+     * @param int $runs
+     * @param array<int, array{int, int}> $closerCounts
+     *
+     * @return int
+     */
+    private static function foldedSize(string $flat, int $open, int $close, int $nonspace, int $runs, array $closerCounts): int
+    {
+        if ($close === PHP_INT_MAX || $closerCounts === []) {
+            return -1;
+        }
+        $atClose = $closerCounts[$close];
+        $bytes = $nonspace - $atClose[0] - 1;
+        $spaces = $runs - $atClose[1];
+        $spaces -= in_array($flat[$open + 1] ?? '', [' ', "\t", "\n"], true) ? 1 : 0;
+        $spaces -= in_array($flat[$close - 1] ?? '', [' ', "\t", "\n"], true) ? 1 : 0;
+
+        return $bytes + max(0, $spaces);
+    }
+
+    private static function countFoldedByte(string $ch, int &$nonspace, int &$runs, bool &$nextIsSpace): void
+    {
+        $space = $ch === ' ' || $ch === "\t" || $ch === "\n";
+        if ($space) {
+            if (!$nextIsSpace) {
+                $runs++;
+            }
+        } else {
+            $nonspace++;
+        }
+        $nextIsSpace = $space;
     }
 
     /**
@@ -2383,12 +2493,22 @@ final class Text
      * @param int $close
      * @param int $node
      * @param array<string, true> $labels
+     * @param array<int, true> $labelSizes
+     * @param int $size Folded byte length of the candidate, or -1 without a closer.
      * @param array<int, int> $nodeFirst
      *
      * @return bool
      */
-    private static function forms(string $flat, int $at, int $close, int $node, array $labels, array $nodeFirst): bool
-    {
+    private static function forms(
+        string $flat,
+        int $at,
+        int $close,
+        int $node,
+        array $labels,
+        array $labelSizes,
+        int $size,
+        array $nodeFirst,
+    ): bool {
         if ($close === PHP_INT_MAX) {
             // The written form of a node behind the bracket may hold its pair.
             return $node !== PHP_INT_MAX && self::undecided();
@@ -2397,12 +2517,11 @@ final class Text
         if ($node < $close || ($tail !== '' && str_contains("([{\0", $tail))) {
             return self::undecided();
         }
-        $label = substr($flat, $at + 1, $close - $at - 1);
-        if (str_starts_with($label, '^') || ($at > 0 && $flat[$at - 1] === '^')) {
+        if (($flat[$at + 1] ?? '') === '^' || ($at > 0 && $flat[$at - 1] === '^')) {
             return self::undecided();
         }
 
-        return isset($labels[Chars::fold($label)]);
+        return isset($labelSizes[$size]) && isset($labels[Chars::fold(substr($flat, $at + 1, $close - $at - 1))]);
     }
 
     /**
