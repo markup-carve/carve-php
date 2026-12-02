@@ -21,7 +21,13 @@ final class Profile
      *
      * @var array<string, true>
      */
-    private const INLINE_BLOCKS = ['paragraph' => true, 'definition_term' => true, 'cell_paragraph' => true, 'line' => true];
+    private const INLINE_BLOCKS = [
+        'paragraph' => true,
+        'definition_term' => true,
+        'cell_paragraph' => true,
+        'line' => true,
+        'leaf_extension' => true,
+    ];
 
     /**
      * Blocks whose plain text is their title, then their blocks.
@@ -390,9 +396,26 @@ final class Profile
             'autolink' => PlainText::str($f['text'] ?? $f['href'] ?? ''),
             'code', 'literal_inline', 'math', 'raw_inline' => $this->leafValue($f),
             'xref' => $this->xrefText($node),
-            'inline_extension' => $this->childrenText(PlainText::nodes($f['fallback'] ?? [])),
+            'inline_extension' => $this->childrenText($this->extensionView($node)),
             default => $this->childrenText($node->children ?? []),
         };
+    }
+
+    /**
+     * C2-X-032, C2-H-165: a qualified inline extension degrades to the text of its fallback.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    private function extensionView(Node $node): array
+    {
+        $fallback = $node->f['fallback'] ?? null;
+        if (str_contains(PlainText::str($node->f['name'] ?? ''), '.') && is_array($fallback)) {
+            return PlainText::nodes($fallback);
+        }
+
+        return $node->children ?? [];
     }
 
     /**
@@ -556,7 +579,9 @@ final class Profile
         if (isset(self::TITLED_BLOCKS[$type])) {
             $title = $node->f['title'] ?? null;
 
-            return trim((is_array($title) ? PlainText::written(PlainText::nodes($title)) : '') . ' ' . $this->joined($kids));
+            $parts = [is_array($title) ? PlainText::written(PlainText::nodes($title)) : '', $this->joined($kids)];
+
+            return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
         }
 
         return match ($type) {
@@ -596,6 +621,8 @@ final class Profile
                 $out .= '[img: ' . PlainText::str($node->f['alt'] ?? '') . ']';
             } elseif (in_array($node->type, ['raw_inline', 'xref', 'symbol'], true)) {
                 $out .= $this->inlineText($node);
+            } elseif ($node->type === 'inline_extension') {
+                $out .= $this->blockInlineText($this->extensionView($node));
             } elseif ($node->children !== null && PlainText::usesChildren($node->type)) {
                 $out .= $this->blockInlineText($node->children);
             } else {
