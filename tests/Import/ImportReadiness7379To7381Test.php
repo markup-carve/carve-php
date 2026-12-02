@@ -23,6 +23,19 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertStringContainsString('T[^a\\|b]', $source);
     }
 
+    public function testGfmCodeSpanInTableDoesNotReceiveTheFootnoteProtection(): void
+    {
+        $source = Carve::importDocument("| `[^a\\|b]` |\n|---|\n", ['from' => 'gfm'])->source;
+        self::assertSame("|= `[^a|b]` |\n", $source);
+    }
+
+    public function testDefinitionInsideGfmCodeFenceDoesNotActivateTheCall(): void
+    {
+        $input = "[^a|b]: Note\n\n```\n[^a\\|b]: fake\n```\n\n| [^a\\|b] |\n|---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('|= \\[^a\\|b] |', $source);
+    }
+
     public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
     {
         $source = Carve::importDocument("| a{title=\"`x|y`\"} |\n", ['from' => 'djot'])->source;

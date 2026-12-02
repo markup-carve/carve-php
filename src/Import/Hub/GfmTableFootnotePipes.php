@@ -16,6 +16,7 @@ final class GfmTableFootnotePipes
             return $input;
         }
         $lines = explode("\n", $input);
+        $definitions = self::escapedDefinitions($lines);
         $table = false;
         foreach ($lines as $index => $line) {
             if (self::separator($lines[$index + 1] ?? '') && str_contains($line, '|')) {
@@ -24,7 +25,7 @@ final class GfmTableFootnotePipes
                 $table = false;
             }
             if ($table && !self::separator($line)) {
-                $lines[$index] = self::cell($line, $input);
+                $lines[$index] = self::cell($line, $definitions);
             }
         }
 
@@ -37,15 +38,48 @@ final class GfmTableFootnotePipes
             && preg_match('/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/', $line) === 1;
     }
 
-    private static function cell(string $line, string $input): string
+    /**
+     * @param string $line
+     * @param array<string, bool> $definitions
+     */
+    private static function cell(string $line, array $definitions): string
     {
-        return preg_replace_callback('/\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/', static function (array $match) use ($input): string {
-            $definition = '/^[ \t]*\[\^' . preg_quote($match[1], '/') . '\]:/m';
-            if (preg_match($definition, $input) === 1) {
+        // Consume complete code spans first; their bracket text must remain literal.
+        $pattern = '/(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
+
+        return preg_replace_callback($pattern, static function (array $match) use ($definitions): string {
+            if (($match[2] ?? '') === '' || isset($definitions[GfmNotes::fold($match[2])])) {
                 return $match[0];
             }
 
-            return '[^' . str_replace('\\|', '&#124;', $match[1]) . ']';
+            return '[^' . str_replace('\\|', '&#124;', $match[2]) . ']';
         }, $line) ?? $line;
+    }
+
+    /**
+     * @param array<string> $lines
+     *
+     * @return array<string, bool>
+     */
+    private static function escapedDefinitions(array $lines): array
+    {
+        $definitions = [];
+        $fence = '';
+        foreach ($lines as $line) {
+            if (preg_match('/^ {0,3}(`{3,}|~{3,})/', $line, $match) === 1) {
+                if ($fence === '') {
+                    $fence = $match[1];
+                } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence)) {
+                    $fence = '';
+                }
+
+                continue;
+            }
+            if ($fence === '' && preg_match('/^ {0,3}\[\^([^\]]*\\\\\|[^\]]*)\]:/', $line, $match) === 1) {
+                $definitions[GfmNotes::fold($match[1])] = true;
+            }
+        }
+
+        return $definitions;
     }
 }
