@@ -16,9 +16,14 @@ final class GfmTableFootnotePipes
             return $input;
         }
         $lines = explode("\n", $input);
-        $definitions = self::escapedDefinitions($lines);
+        [$definitions, $fenced] = self::sourceContext($lines);
         $table = false;
         foreach ($lines as $index => $line) {
+            if (isset($fenced[$index])) {
+                $table = false;
+
+                continue;
+            }
             if (self::separator($lines[$index + 1] ?? '') && str_contains($line, '|')) {
                 $table = true;
             } elseif ($table && !str_contains($line, '|')) {
@@ -59,14 +64,16 @@ final class GfmTableFootnotePipes
     /**
      * @param array<string> $lines
      *
-     * @return array<string, bool>
+     * @return array{array<string, bool>, array<int, bool>}
      */
-    private static function escapedDefinitions(array $lines): array
+    private static function sourceContext(array $lines): array
     {
         $definitions = [];
+        $fenced = [];
         $fence = '';
-        foreach ($lines as $line) {
+        foreach ($lines as $index => $line) {
             if (preg_match('/^ {0,3}(`{3,}|~{3,})/', $line, $match) === 1) {
+                $fenced[$index] = true;
                 if ($fence === '') {
                     $fence = $match[1];
                 } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence)) {
@@ -75,11 +82,16 @@ final class GfmTableFootnotePipes
 
                 continue;
             }
-            if ($fence === '' && preg_match('/^ {0,3}\[\^([^\]]*\\\\\|[^\]]*)\]:/', $line, $match) === 1) {
+            if ($fence !== '') {
+                $fenced[$index] = true;
+
+                continue;
+            }
+            if (preg_match('/^ {0,3}\[\^([^\]]*\\\\\|[^\]]*)\]:/', $line, $match) === 1) {
                 $definitions[GfmNotes::fold($match[1])] = true;
             }
         }
 
-        return $definitions;
+        return [$definitions, $fenced];
     }
 }

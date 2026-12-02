@@ -36,6 +36,13 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertStringContainsString('|= \\[^a\\|b] |', $source);
     }
 
+    public function testTableShapedLinesInsideGfmCodeFenceStayLiteral(): void
+    {
+        $input = "```\n| [^a\\|b] |\n|---|\n```\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertSame($input, $source);
+    }
+
     public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
     {
         $source = Carve::importDocument("| a{title=\"`x|y`\"} |\n", ['from' => 'djot'])->source;
