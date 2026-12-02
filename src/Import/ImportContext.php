@@ -86,6 +86,11 @@ final class ImportContext
      */
     public bool $commentEmptyTerms = false;
 
+    /**
+     * Djot.js wraps a root heading in a section, so an empty one reaches the writer and reports its loss.
+     */
+    public bool $preserveEmptyRootHeading = false;
+
     public ?string $djotImageAlt = null;
 
     /**

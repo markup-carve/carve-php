@@ -175,6 +175,7 @@ final class HubImporter
             markdownEdges: $format !== 'djot',
             commentEmptyTerms: true,
             djotImageAlt: $sink->djotAltCarrier,
+            preserveEmptyRootHeading: $format === 'djot',
             assess: $sink->assessments === [] ? null : static function (
                 string $document,
                 array $diagnostics,

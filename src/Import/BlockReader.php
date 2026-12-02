@@ -145,6 +145,9 @@ final class BlockReader
         if ($node->name === 'template' && $this->context->templates->offsetExists($node)) {
             return $this->context->templates[$node];
         }
+        if ($this->context->preserveEmptyRootHeading && in_array($node->name, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], true)) {
+            return [$this->heading($node, (int)$node->name[1])];
+        }
         if ($node->name === 'section' && !$node->foreign) {
             return $this->section($node, true);
         }
