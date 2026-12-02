@@ -51,10 +51,11 @@ final class DjotHtml
         $renderer->shadowWith(new DjotShadowedReferences($parser->headingLabels, $sentinel));
         $html = $converter->render($document);
         $sink->djotNotePositions = $parser->notePositions;
-        if (str_contains($input, '{') && str_contains($input, '[^')) {
-            $losses = DjotNoteAttributes::losses($input, $parser->noteDefinitions, $parser->noteAttributesKept);
-            array_push($sink->losses, ...$losses);
-        }
+        $noteLosses = str_contains($input, '{') && str_contains($input, '[^')
+            ? DjotNoteAttributes::losses($input, $parser->noteDefinitions, $parser->noteAttributesKept)
+            : [];
+        array_push($sink->losses, ...$noteLosses);
+        array_push($sink->losses, ...DjotBlockAttributes::losses($input, $parser->droppedAttributeGroups(), $noteLosses));
 
         return $sentinel === null ? $html : self::restore($html, $sink, $sentinel);
     }
