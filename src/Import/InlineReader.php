@@ -144,7 +144,7 @@ final class InlineReader
                 return $node->name === '' ? [] : [$this->texts[$node->name] ??= ['type' => 'text', 'value' => $node->name]];
             }
 
-            return Whitespace::soft($node->name, $node);
+            return Whitespace::soft($node->name);
         }
         if ($node->isComment()) {
             return $this->raw($node);
