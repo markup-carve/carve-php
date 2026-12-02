@@ -778,14 +778,14 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
         $sourceIndex = $lineMap[$start] ?? $start;
-        $source = $this->sourceLines[$sourceIndex] ?? '';
+        $source = self::withoutQuotePrefixes($this->sourceLines[$sourceIndex] ?? '');
         if (!str_ends_with($source, $line)) {
             return null;
         }
         $column = strlen($source) - strlen($line);
         for ($i = $start + 1, $count = count($lines); $i < $count; $i++) {
             $at = $lineMap[$i] ?? $i;
-            $original = $this->sourceLines[$at] ?? '';
+            $original = self::withoutQuotePrefixes($this->sourceLines[$at] ?? '');
             if (
                 $original !== '' && !IndentationHelper::isBlankLine($original)
                 && IndentationHelper::getLeadingSpaces($original) <= $column
@@ -798,6 +798,14 @@ final class DjotBlockParser extends BlockParser
         }
 
         return null;
+    }
+
+    /**
+     * A quote prefix is a container marker, so its columns do not count as definition indentation.
+     */
+    private static function withoutQuotePrefixes(string $line): string
+    {
+        return preg_replace('/^(?:[ \t]*>[ \t]?)+/', '', $line) ?? $line;
     }
 
     /**
