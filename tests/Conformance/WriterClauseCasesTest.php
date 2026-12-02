@@ -27,7 +27,6 @@ final class WriterClauseCasesTest extends TestCase
     private const KNOWN_FAIL = [
         'CC-2746' => 'carve#6608 carve-php line',
         'CC-2747' => 'carve#6608 carve-php line',
-        'CC-2759' => 'carve#6714 carve-php line',
     ];
 
     /**

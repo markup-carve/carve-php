@@ -2145,7 +2145,7 @@ final class Inline
             }
             // C2-W-016: a CR at the end of a line is part of the line ending.
             if (str_ends_with($out, "\r")) {
-                $this->reportTrailingCr($path, $next);
+                $this->reportTrailingCr($path, $next, $c->inCell);
             }
             $this->moved($c, $out);
 
@@ -2207,9 +2207,10 @@ final class Inline
         }
     }
 
-    private function reportTrailingCr(string $path, int $next): void
+    private function reportTrailingCr(string $path, int $next, bool $inCell): void
     {
-        if ($next === 10 || $next === -1) {
+        // A pipe cell has a closing space and pipe after its last inline unit.
+        if ($next === 10 || ($next === -1 && !$inCell)) {
             $this->w->lose($path, 'text', 'value');
         }
     }
