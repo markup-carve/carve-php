@@ -3373,6 +3373,12 @@ final class Inline
     {
         $next = !$bareBreaks && is_int($k) ? $nodes[$k + 1] ?? null : null;
 
+        // A smart punctuation node writes its source character directly beside the preceding text. Treat that
+        // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
+        if (is_array($next) && ($next['type'] ?? null) === 'smart_punctuation' && is_string($next['source'] ?? null)) {
+            return Chars::at($next['source'], 0);
+        }
+
         return is_array($next) && ($next['type'] ?? null) === 'hard_break' ? 0x5C : 0x20;
     }
 
