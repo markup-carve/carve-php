@@ -1861,10 +1861,12 @@ final class Writer
     {
         $risk = self::hasRoundRisk($tree);
         $noteSource = self::noteRoundSource($tree, $layout, $parsed);
-        Text::resetDepthCapSeen();
-        [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups]
-            = self::firstWrite($tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null);
-        $depthCapSeen = Text::depthCapSeen();
+        [$first, $depthCapSeen] = Text::captureDepthCap(
+            static fn (): array => self::firstWrite(
+                $tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null,
+            ),
+        );
+        [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
         $localOwn = self::$localOwn;
         $cellTicks = self::$cellTicks;
         // C2-I-060: a brace glued before the opener of a node takes the node's mark, so the bare form never reads back,

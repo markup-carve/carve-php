@@ -355,14 +355,26 @@ final class Text
      */
     private static bool $depthCapSeen = false;
 
-    public static function resetDepthCapSeen(): void
+    /**
+     * Capture one local write's cap signal without letting a nested write replace its caller's signal.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $write
+     *
+     * @return array{T, bool}
+     */
+    public static function captureDepthCap(Closure $write): array
     {
+        $outer = self::$depthCapSeen;
         self::$depthCapSeen = false;
-    }
+        try {
+            $result = $write();
 
-    public static function depthCapSeen(): bool
-    {
-        return self::$depthCapSeen;
+            return [$result, self::$depthCapSeen];
+        } finally {
+            self::$depthCapSeen = $outer;
+        }
     }
 
     /**
