@@ -14,6 +14,7 @@ use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
+use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -109,6 +110,13 @@ final class DjotBlockParser extends BlockParser
      */
     private WeakMap $notes;
 
+    /**
+     * Raw blocks opened on the first line of their parsed host, before the task marker's extra columns are stripped.
+     *
+     * @var \WeakMap<\Djot\Node\Block\RawBlock, bool>
+     */
+    private WeakMap $rawOnFirstLine;
+
     private DjotInlineParser $djotInline;
 
     /**
@@ -127,6 +135,7 @@ final class DjotBlockParser extends BlockParser
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
+        $this->rawOnFirstLine = new WeakMap();
         $this->notePositions = [];
     }
 
@@ -137,6 +146,7 @@ final class DjotBlockParser extends BlockParser
     public function parse(string $input): Document
     {
         $this->notes = new WeakMap();
+        $this->rawOnFirstLine = new WeakMap();
         $this->djotInline->attributeIds = new WeakMap();
         $this->djotInline->emptyReferenceSources = new WeakMap();
         $this->noteDefinitions = [];
@@ -166,6 +176,32 @@ final class DjotBlockParser extends BlockParser
         $this->loosenListsAfterClosedDivs($document);
 
         return $document;
+    }
+
+    /**
+     * Remember which raw blocks open on their host's first line. Later raw blocks keep their authored indentation.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
+    {
+        $consumed = parent::tryParseRawBlock($parent, $lines, $start);
+        if ($consumed !== null && $start === 0) {
+            $children = $parent->getChildren();
+            $raw = end($children);
+            if ($raw instanceof RawBlock) {
+                $this->rawOnFirstLine[$raw] = true;
+            }
+        }
+
+        return $consumed;
+    }
+
+    public function rawOnFirstLine(RawBlock $raw): bool
+    {
+        return isset($this->rawOnFirstLine[$raw]);
     }
 
     /**

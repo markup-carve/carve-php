@@ -42,7 +42,7 @@ final class DjotHtml
 
         // Checked here so a document that cannot need the class does not compile it.
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
-        self::stripTaskRawPadding($document);
+        self::stripTaskRawPadding($document, $parser);
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
@@ -61,12 +61,12 @@ final class DjotHtml
      * The Djot library strips a two-column bullet from task continuations but leaves the checkbox's four columns
      * in raw payloads. Each task ancestor contributes one such prefix; authored indentation beyond it remains.
      */
-    private static function stripTaskRawPadding(Node $node, int $taskDepth = 0): void
+    private static function stripTaskRawPadding(Node $node, DjotBlockParser $parser, int $taskDepth = 0): void
     {
         if ($node instanceof ListItem && $node->isTask()) {
             $taskDepth++;
         }
-        if ($node instanceof RawBlock && $taskDepth > 0) {
+        if ($node instanceof RawBlock && $taskDepth > 0 && $parser->rawOnFirstLine($node)) {
             $content = explode("\n", $node->getContent());
             $padding = $taskDepth * 4;
             $node->setContent(implode("\n", array_map(
@@ -75,7 +75,7 @@ final class DjotHtml
             )));
         }
         foreach ($node->getChildren() as $child) {
-            self::stripTaskRawPadding($child, $taskDepth);
+            self::stripTaskRawPadding($child, $parser, $taskDepth);
         }
     }
 
