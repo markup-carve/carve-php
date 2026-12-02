@@ -3236,12 +3236,20 @@ final class Writer
             $lost = $lost || $w->lost !== [];
             $refused = $refused || $w->refused() || $w->exhausted();
             array_push($losses, ...$w->lossLog);
-            $joined .= substr($bare, $at, $start - $at) . implode("\n", $w->lines);
+            $between = substr($bare, $at, $start - $at);
+            $form = implode("\n", $w->lines);
+            // A standalone group can need a line-one guard that the document's existing gap already supplies.
+            $joined .= $between . self::groupFormAfterGap($form, $between);
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
         return [$joined . substr($bare, $at), $lost, $refused];
+    }
+
+    private static function groupFormAfterGap(string $form, string $between): string
+    {
+        return str_ends_with($between, "\n") && str_starts_with($form, "\n") ? substr($form, 1) : $form;
     }
 
     /**
