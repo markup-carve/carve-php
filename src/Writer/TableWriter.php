@@ -329,9 +329,13 @@ final class TableWriter
      */
     private static function headEndsAboveFoot(array $groups): bool
     {
+        $headIsMarked = true;
         foreach ($groups as [$type, $rows]) {
+            if ($type === 'table_head' && self::leadingHeaderRows($rows, true) !== count($rows)) {
+                $headIsMarked = false;
+            }
             if ($type === 'table_foot') {
-                return $rows !== [] && self::leadingHeaderRows([$rows[0]]) === 1;
+                return $headIsMarked && $rows !== [] && self::leadingHeaderRows([$rows[0]]) === 1;
             }
         }
 
