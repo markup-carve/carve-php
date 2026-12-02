@@ -122,6 +122,8 @@ final class Blocks
 
     private int $fenceRun = 0;
 
+    private int $figureGroupDepth = 0;
+
     /**
      * @var array<string, int>
      */
@@ -2618,6 +2620,9 @@ final class Blocks
      */
     private function figureGroup(array $node, string $path, string $prefix): void
     {
+        if ($this->figureGroupDepth > 0) {
+            $this->w->lose($path, 'figure_group', null);
+        }
         $this->attributeLine($node, $path, $prefix);
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $count = count($children);
@@ -2629,7 +2634,14 @@ final class Blocks
             $after++;
         }
         $inside = array_slice($children, 0, $count - $after);
-        $this->fenced($node, $path, $prefix, ' figure', true, fn () => $this->blocks($inside, $path . '/children', $prefix));
+        $this->fenced($node, $path, $prefix, ' figure', true, function () use ($inside, $path, $prefix): void {
+            $this->figureGroupDepth++;
+            try {
+                $this->blocks($inside, $path . '/children', $prefix);
+            } finally {
+                $this->figureGroupDepth--;
+            }
+        });
         for ($at = $count - $after; $at < $count; $at++) {
             if (is_array($children[$at])) {
                 $this->comment($children[$at], $path . '/children/' . $at, $prefix);
