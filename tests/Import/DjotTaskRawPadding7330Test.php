@@ -32,6 +32,17 @@ final class DjotTaskRawPadding7330Test extends TestCase
         self::assertSame([], $result->codes());
     }
 
+    public function testRawPayloadBehindTaskQuote(): void
+    {
+        $input = "- [x] > ``` =html\n  >       <b>x</b>\n  > ```\n";
+        $expected = "- [x] > ```=html\n  >   <b>x</b>\n  > ```\n";
+
+        $result = Carve::importDocument($input, ['from' => 'djot']);
+
+        self::assertSame($expected, $result->source);
+        self::assertSame([], $result->codes());
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */
@@ -41,9 +52,15 @@ final class DjotTaskRawPadding7330Test extends TestCase
             "- [x] task\n\n  ``` =html\n    <b>x</b>\n  ```\n",
             "- [x] task\n\n  ```=html\n    <b>x</b>\n  ```\n",
         ];
+
         yield 'four authored spaces' => [
             "- [x] task\n\n  ``` =html\n      <b>x</b>\n  ```\n",
             "- [x] task\n\n  ```=html\n      <b>x</b>\n  ```\n",
+        ];
+
+        yield 'later description with authored spaces' => [
+            "- [ ] task\n\n  : ``` =html\n      <b>x</b>\n      ```\n",
+            "- [ ] task\n\n  :: %%\n  : ```=html\n      <b>x</b>\n    ```\n",
         ];
     }
 

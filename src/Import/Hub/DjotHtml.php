@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\DjotConverter;
+use Djot\Node\Block\DefinitionDescription;
+use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\Link;
@@ -61,12 +63,17 @@ final class DjotHtml
      * The Djot library strips a two-column bullet from task continuations but leaves the checkbox's four columns
      * in raw payloads. Each task ancestor contributes one such prefix; authored indentation beyond it remains.
      */
-    private static function stripTaskRawPadding(Node $node, DjotBlockParser $parser, int $taskDepth = 0): void
-    {
+    private static function stripTaskRawPadding(
+        Node $node,
+        DjotBlockParser $parser,
+        int $taskDepth = 0,
+        bool $firstBlock = true,
+    ): void {
         if ($node instanceof ListItem && $node->isTask()) {
             $taskDepth++;
+            $firstBlock = true;
         }
-        if ($node instanceof RawBlock && $taskDepth > 0 && $parser->rawOnFirstLine($node)) {
+        if ($node instanceof RawBlock && $taskDepth > 0 && $firstBlock && $parser->rawOnFirstLine($node)) {
             $content = explode("\n", $node->getContent());
             $padding = $taskDepth * 4;
             $node->setContent(implode("\n", array_map(
@@ -74,8 +81,10 @@ final class DjotHtml
                 $content,
             )));
         }
-        foreach ($node->getChildren() as $child) {
-            self::stripTaskRawPadding($child, $parser, $taskDepth);
+        foreach ($node->getChildren() as $index => $child) {
+            $descriptionOfFirstTerm = $node instanceof DefinitionList
+                && $index === 1 && $child instanceof DefinitionDescription;
+            self::stripTaskRawPadding($child, $parser, $taskDepth, $firstBlock && ($index === 0 || $descriptionOfFirstTerm));
         }
     }
 
