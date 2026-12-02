@@ -3152,34 +3152,45 @@ final class Inline
      * @param int $at
      * @param int $run
      * @param string $mark
+     * @param string|false|null $later The open text of the nodes behind `$nodes[$k]`, read once per text; false until then.
      */
-    private static function braceKeepsMark(array $nodes, string|int $k, string $value, int $at, int $run, string $mark): bool
-    {
+    private static function braceKeepsMark(
+        array $nodes,
+        string|int $k,
+        string $value,
+        int $at,
+        int $run,
+        string $mark,
+        string|false|null &$later,
+    ): bool {
         if ($nodes === []) {
             return false;
         }
         if ($run === 2 && $at > 0 && $value[$at - 1] === '{' && ($value[$at + 2] ?? '') === '}') {
             return true;
         }
-        $later = $k === array_key_last($nodes) ? '' : self::laterOpenText(array_slice($nodes, (int)$k + 1), $mark);
+        if ($later === false) {
+            $later = $k === array_key_last($nodes) ? '' : self::laterOpenText(array_slice($nodes, (int)$k + 1), $mark);
+        }
         if ($later === null) {
             return false;
         }
 
-        return self::bareBraceTakes($value . ($later === '' ? '' : "\0" . $later), $at, $run, $mark);
+        return self::bareBraceTakes($value, $at, $run, $mark, $later);
     }
 
     /**
      * Whether the run of `$run` marks at `$at` belongs to a bare brace before it that no later closer gives a backslash:
      * one mark is that opener's (C2-I-060), and in `{**}` the second closes it holding nothing (C2-I-043).
      */
-    private static function bareBraceTakes(string $value, int $at, int $run, string $mark): bool
+    private static function bareBraceTakes(string $value, int $at, int $run, string $mark, string $later): bool
     {
         if ($at === 0 || $value[$at - 1] !== '{' || $run > 2 || ($run === 2 && ($value[$at + 2] ?? '') !== '}')) {
             return false;
         }
 
-        return !Text::bracedCloserPairs(substr($value, $at + $run), $mark);
+        // No pair of the scan spans the end of `$value`, so the later texts are read from their own start.
+        return !Text::bracedCloserFrom($value, $at + $run, $mark) && ($later === '' || !Text::bracedCloserFrom($later, 0, $mark));
     }
 
     /**
@@ -3244,6 +3255,7 @@ final class Inline
             if ($type === 'text') {
                 $value = self::str($node, 'value');
                 $n = strlen($value);
+                $later = false;
                 for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                     $run = strspn($value, $mark, $at);
                     if ($run > 1 && ($at === 0 || $value[$at - 1] !== '{')) {
@@ -3251,7 +3263,7 @@ final class Inline
 
                         continue;
                     }
-                    if (self::braceKeepsMark($nodes, $k, $value, $at, $run, $mark)) {
+                    if (self::braceKeepsMark($nodes, $k, $value, $at, $run, $mark, $later)) {
                         $at += $run - 1;
 
                         continue;
