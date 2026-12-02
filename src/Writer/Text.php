@@ -4775,6 +4775,15 @@ final class Text
     private static function firstLine(string $line, Context $c): int
     {
         $ch = $line[0];
+        // C2-B-190: a marker opens both a list and its first item. The local line parse below starts at depth zero,
+        // so it cannot decide whether those two containers fit around this paragraph.
+        if (
+            $c->blockDepth + $c->untrackedDepth + 2 > Tables::BLOCK_DEPTH
+            && !Markers::quickReject($line, 0, strlen($line))
+            && Markers::read($line, 0, strlen($line)) !== null
+        ) {
+            return -1;
+        }
         // C2-B-046: behind the marker of an item, a box shape would read as its task box.
         if ($c->boxLead && preg_match('/^\[(.)\] [ \t]*[^ \t]/', $line, $m) === 1 && isset(Tables::TASK_MARKS[$m[1]])) {
             return 0;
@@ -4956,7 +4965,7 @@ final class Text
         }
         // C2-B-190: the writer depth omits the enclosing list frame; a marker at the body's content column would
         // open a new list and item in the reader, which counts all three frames.
-        if ($c->blockDepth + 3 > Tables::BLOCK_DEPTH) {
+        if ($c->blockDepth + $c->untrackedDepth + 2 > Tables::BLOCK_DEPTH) {
             return -1;
         }
         if (Markers::quickReject($line, 0, strlen($line))) {

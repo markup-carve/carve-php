@@ -118,6 +118,8 @@ final class Blocks
 
     private int $blockDepth = 0;
 
+    private int $untrackedDepth = 0;
+
     private int $fencedAncestors = 0;
 
     private int $fenceRun = 0;
@@ -1073,6 +1075,7 @@ final class Blocks
         $c->counts = Inline::counts($nodes);
         $c->lineStart = $lineStart;
         $c->blockDepth = $this->blockDepth - 1;
+        $c->untrackedDepth = $this->untrackedDepth;
         $c->hasFencedAncestor = $this->fencedAncestors > 0;
         $c->fenceRun = $this->fenceRun;
         $c->inQuote = str_contains($prefix, '>');
@@ -2280,13 +2283,18 @@ final class Blocks
         if (!$tight && count($items) === 1) {
             $this->w->lose($path, 'list', 'spacing');
         }
-        foreach ($items as $at => $item) {
-            if ($at > 0 && !$tight) {
-                $this->w->emit($prefix, '');
+        $this->untrackedDepth++;
+        try {
+            foreach ($items as $at => $item) {
+                if ($at > 0 && !$tight) {
+                    $this->w->emit($prefix, '');
+                }
+                if (is_array($item)) {
+                    $this->listItem($item, $path . '/children/' . $at, $prefix, $markers[$at] ?? '-', $tight);
+                }
             }
-            if (is_array($item)) {
-                $this->listItem($item, $path . '/children/' . $at, $prefix, $markers[$at] ?? '-', $tight);
-            }
+        } finally {
+            $this->untrackedDepth--;
         }
     }
 
@@ -2337,7 +2345,12 @@ final class Blocks
             $this->w->lose($path, 'definition_list', null);
         }
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
-        $this->siblings($entries, $path . '/children', $prefix, self::ENTRIES);
+        $this->untrackedDepth++;
+        try {
+            $this->siblings($entries, $path . '/children', $prefix, self::ENTRIES);
+        } finally {
+            $this->untrackedDepth--;
+        }
     }
 
     /**
