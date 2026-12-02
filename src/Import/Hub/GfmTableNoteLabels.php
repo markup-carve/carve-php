@@ -50,16 +50,24 @@ final class GfmTableNoteLabels
         }
         $marker = '';
         $length = 0;
+        $fenceDepth = 0;
         foreach ($lines as &$line) {
+            // Unlike carve-js, a fence ends with its quote and an indented run opens none, as cmark-gfm reads them.
+            $depth = self::quoteDepth($line['text']);
+            if ($depth < $fenceDepth) {
+                $marker = '';
+            }
+            $indented = preg_match('/^ {4}/', self::quoteContent($line['text'])) === 1;
             $text = self::tableLine($line['text']);
-            $run = preg_match('/^(`{3,}|~{3,})/', $text, $match) ? $match[1] : null;
-            $line['code'] = $marker !== '' || $run !== null || preg_match('/^ {4}/', self::quoteContent($line['text']));
+            $run = !$indented && preg_match('/^(`{3,}|~{3,})/', $text, $match) ? $match[1] : null;
+            $line['code'] = $marker !== '' || $run !== null || $indented;
             if ($run === null) {
                 continue;
             }
             if ($marker === '') {
                 $marker = $run[0];
                 $length = strlen($run);
+                $fenceDepth = $depth;
             } elseif ($run[0] === $marker && strlen($run) >= $length && trim(substr($text, strlen($run))) === '') {
                 $marker = '';
             }

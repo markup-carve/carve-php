@@ -47,6 +47,14 @@ final class GfmTableNoteLabels7386Test extends TestCase
                 "H\n===\n[^a|b]: Note.\n\n| [^a\\|b] |\n|---|\n",
                 "= H\n\n|= [^a%7Cb] |\n\n[^a%7Cb]: Note.\n",
             ],
+            'definition after a quoted fence the quote ends' => [
+                "> ```\n> x\n\n[^a|b]: Note.\n\n| T[^a\\|b] |\n|---|\n",
+                "> ```\n> x\n> ```\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: Note.\n",
+            ],
+            'definition after indented ticks' => [
+                "    ```\n\n[^a|b]: Note.\n\n| T[^a\\|b] |\n|---|\n",
+                "````\n```\n````\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: Note.\n",
+            ],
         ];
     }
 
