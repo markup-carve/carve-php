@@ -68,6 +68,7 @@ final class DjotHtml
         DjotBlockParser $parser,
         int $taskDepth = 0,
         bool $firstBlock = true,
+        bool $inDescription = false,
     ): void {
         if ($node instanceof ListItem && $node->isTask()) {
             $taskDepth++;
@@ -75,7 +76,8 @@ final class DjotHtml
         }
         if ($node instanceof RawBlock && $taskDepth > 0 && $firstBlock && $parser->rawOnFirstLine($node)) {
             $content = explode("\n", $node->getContent());
-            $padding = $taskDepth * 4;
+            // The definition parser already removes the columns of its own marker and the surrounding list.
+            $padding = $inDescription ? 4 : $taskDepth * 4;
             $node->setContent(implode("\n", array_map(
                 static fn (string $line): string => substr($line, min(strspn($line, ' '), $padding)),
                 $content,
@@ -84,7 +86,13 @@ final class DjotHtml
         foreach ($node->getChildren() as $index => $child) {
             $descriptionOfFirstTerm = $node instanceof DefinitionList
                 && $index === 1 && $child instanceof DefinitionDescription;
-            self::stripTaskRawPadding($child, $parser, $taskDepth, $firstBlock && ($index === 0 || $descriptionOfFirstTerm));
+            self::stripTaskRawPadding(
+                $child,
+                $parser,
+                $taskDepth,
+                $firstBlock && ($index === 0 || $descriptionOfFirstTerm),
+                $inDescription || $child instanceof DefinitionDescription,
+            );
         }
     }
 
