@@ -68,7 +68,6 @@ final class InlineReader
         'subscript' => true,
         'superscript' => true,
         'span' => true,
-        'link' => true,
     ];
 
     /**
@@ -258,7 +257,8 @@ final class InlineReader
     }
 
     /**
-     * C2-M-069: an inline node that needs content and has none is dropped, except a span with attributes.
+     * C2-M-069: an inline node that needs content and has none is dropped. An attributed span and a link with a
+     * destination have empty source spellings, so neither needs content.
      * With `$valuesOnly`, only the value inlines are checked.
      *
      * @param array<array<string, mixed>> $nodes
