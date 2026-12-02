@@ -38,6 +38,13 @@ final class FootnoteRefParser implements InlineParserInterface
     private ?Document $document = null;
 
     /**
+     * @var array<string, true>|null
+     */
+    private ?array $cellLabels = null;
+
+    private string $source = '';
+
+    /**
      * @param array<string, string> $externalLabels Folded labels of definitions in the containing document.
      */
     public function __construct(private readonly array $externalLabels = [])
@@ -49,6 +56,8 @@ final class FootnoteRefParser implements InlineParserInterface
     public function onDocumentPreParsed(DocumentPreParsedEvent $event): void
     {
         $this->document = $event->getDocument();
+        $this->source = $event->getMarkdown()->getContent();
+        $this->cellLabels = null;
     }
 
     public function getMatchDefinition(): InlineParserMatch
@@ -61,18 +70,39 @@ final class FootnoteRefParser implements InlineParserInterface
         [$label] = $context->getSubMatches();
         $labels = $this->labelsFor($context->getContainer());
         $definition = $labels[GfmNotes::fold($label)] ?? null;
-        if ($definition === null && $context->getContainer() instanceof TableCell) {
-            // The cell reached inline parsing with `\|` decoded; a definition may spell the pipe escaped (carve#7255).
-            $definition = $labels[GfmNotes::fold(str_replace('|', '\\|', $label))] ?? null;
+        if ($context->getContainer() instanceof TableCell) {
+            $definition = $this->cellDefinition($label, $labels, $definition);
         }
         if ($definition === null) {
             // A link definition the library read for the label keeps the library's reading.
             return !$context->getReferenceMap()->contains('^' . $label) && $this->bracket->parse($context);
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
-        $context->getContainer()->appendChild(new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition)));
+        $reference = new FootnoteRef(new Reference($definition, '#fn:' . $definition, $definition));
+        if ($context->getContainer() instanceof TableCell) {
+            $reference->data->set('cellLabel', $label);
+        }
+        $context->getContainer()->appendChild($reference);
 
         return true;
+    }
+
+    /**
+     * The cell reached inline parsing with `\|` decoded. A definition spelled with `\|` matches as written
+     * (carve#7255); one spelled with `|` only when it does not interrupt a paragraph (carve#7379).
+     *
+     * @param string $label
+     * @param array<string, string> $labels
+     * @param string|null $definition
+     */
+    private function cellDefinition(string $label, array $labels, ?string $definition): ?string
+    {
+        if ($definition !== null && $this->document !== null && str_contains($label, '|') && !str_contains($label, '\\|')) {
+            $this->cellLabels ??= GfmTableNoteLabels::of($this->source);
+            $definition = isset($this->cellLabels[GfmNotes::fold($label)]) ? $definition : null;
+        }
+
+        return $definition ?? $labels[GfmNotes::fold(str_replace('|', '\\|', $label))] ?? null;
     }
 
     /**
