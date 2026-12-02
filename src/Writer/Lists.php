@@ -108,7 +108,8 @@ final class Lists
         if (is_array($item['task'] ?? null)) {
             return false;
         }
-        $first = $item['children'][0] ?? null;
+        $children = is_array($item['children'] ?? null) ? $item['children'] : [];
+        $first = $children[0] ?? null;
         if (!is_array($first) || ($first['type'] ?? null) !== 'paragraph') {
             return false;
         }
