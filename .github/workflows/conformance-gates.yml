@@ -19,6 +19,6 @@ permissions:
 
 jobs:
   gates:
-    uses: markup-carve/carve/.github/workflows/engine-gates.yml@main
+    uses: markup-carve/carve/.github/workflows/engine-gates.yml@ci/engine-gates-pr-body
     with:
       engine: php
