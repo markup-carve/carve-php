@@ -203,4 +203,94 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $entries[0]->endOffset,
         ]);
     }
+
+    public function testLaterBreakLossIgnoresEarlierNormalizedInlineElement(): void
+    {
+        $html = "<p><em>a \nb</em>c\n<br></p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(2, $entries);
+        self::assertSame(['#text', 16, 18], [
+            $entries[1]->foreignType,
+            $entries[1]->startOffset,
+            $entries[1]->endOffset,
+        ]);
+    }
+
+    public function testSynthesizedMathTextChoosesTheSpaceBeforeASplitLineFeed(): void
+    {
+        $html = "<p><math><mi>a </mi><mi>\nb</mi></math></p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        $start = strpos($html, 'a ');
+        self::assertSame(['#text', $start, $start + 2], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+    }
+
+    public function testLaterSplitLossIgnoresEarlierNormalizedInlineElement(): void
+    {
+        $html = "<p><em>a \nb</em>c <!--x-->\nd</p>";
+        $entries = array_values(array_filter(
+            Carve::importHtml($html)->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(2, $entries);
+        $start = strpos($html, 'c ');
+        self::assertSame(['#text', $start, $start + 2], [
+            $entries[1]->foreignType,
+            $entries[1]->startOffset,
+            $entries[1]->endOffset,
+        ]);
+    }
+
+    public function testRawContentBoundaryFollowsTheImportOption(): void
+    {
+        foreach (
+            [
+                ["<p>a <!--x-->\nb c \nd</p>", true, 13, 20],
+                ["<p>a <script>x</script>\nb</p>", false, 3, 5],
+            ] as [$html, $rawHtml, $start, $end]
+        ) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html, ['rawHtml' => $rawHtml])->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            self::assertSame(['#text', $start, $end], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
+
+    public function testSpaceAfterSplitLineFeedNamesTheLaterTextNode(): void
+    {
+        foreach (["<p>a\n<!--x--> b</p>", "<p><math><mi>a\n</mi><mi> b</mi></math></p>"] as $html) {
+            $entries = array_values(array_filter(
+                Carve::importHtml($html)->diagnostics,
+                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                    && $diagnostic->message === 'HTML whitespace around a line ending removed',
+            ));
+            self::assertCount(1, $entries, $html);
+            $start = strpos($html, ' b');
+            self::assertSame(['#text', $start, $start + 2], [
+                $entries[0]->foreignType,
+                $entries[0]->startOffset,
+                $entries[0]->endOffset,
+            ], $html);
+        }
+    }
 }
