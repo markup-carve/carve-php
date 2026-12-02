@@ -13,30 +13,35 @@ use PHPUnit\Framework\TestCase;
 final class NestedFigureGroup6432Test extends TestCase
 {
     /**
-     * @return iterable<string, array{string, string}>
+     * carve#7300 (C2-M-118): the importer repairs a nested group into a div, so the writer never sees one.
+     *
+     * @return iterable<string, array{string, string, string}>
      */
     public static function htmlCases(): iterable
     {
         yield 'direct' => [
             '<figure><figure><p>x</p><figcaption>Inner</figcaption></figure><figcaption>Outer</figcaption></figure>',
-            '/children/0/children/0',
+            ":::: figure\n{.figure}\n:::\nx\n\nInner\n:::\n::::\n^ Outer\n",
+            '<stdin>:1:9: warning import-structure-repaired',
         ];
 
         yield 'through a container' => [
             '<figure class="carve-figure-group"><div><figure><p>x</p><figcaption>Inner</figcaption></figure></div></figure>',
-            '/children/0/children/0/children/0',
+            "::::: figure\n::::\n{.figure}\n:::\nx\n\nInner\n:::\n::::\n:::::\n",
+            '<stdin>:1:41: warning import-structure-repaired',
         ];
     }
 
     #[DataProvider('htmlCases')]
-    public function testHtmlImportReportsTheInnerGroup(string $html, string $path): void
+    public function testHtmlImportRepairsTheInnerGroup(string $html, string $source, string $report): void
     {
         $result = Carve::importHtml($html);
-        self::assertContains(['structure-unspellable', $path], self::losses($result->diagnostics));
+        self::assertSame([], self::losses($result->diagnostics));
+        self::assertSame($source, $result->source);
         [$status, $out, $err] = self::call(['import', '--from', 'html', '-'], $html);
-        self::assertSame(1, $status);
-        self::assertSame('', $out);
-        self::assertStringContainsString('structure-unspellable at ' . $path, $err);
+        self::assertSame(0, $status);
+        self::assertSame($source, $out);
+        self::assertStringContainsString($report, $err);
     }
 
     public function testFmtFromAstReportsTheInnerGroupAndRefuses(): void
