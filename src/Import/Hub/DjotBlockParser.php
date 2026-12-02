@@ -401,6 +401,9 @@ final class DjotBlockParser extends BlockParser
 
     private static function quotedAttributeHidesOnlyCellSeparator(string $line): bool
     {
+        if (!str_contains($line, '`') || !str_contains($line, '"')) {
+            return false;
+        }
         $count = 0;
         $quotedPipe = false;
         $quoted = false;
