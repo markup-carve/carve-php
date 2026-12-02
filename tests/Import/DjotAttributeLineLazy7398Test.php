@@ -53,6 +53,27 @@ final class DjotAttributeLineLazy7398Test extends TestCase
                     ['import-attribute-dropped', 2, 'Block attributes have no following block in their container; dropped.'],
                 ],
             ],
+            'attribute line in a sibling after a quote item' => [
+                "- > q\n- b\n {.a}\nx\n",
+                "- > q\n- b\n  x\n",
+                [
+                    ['import-whitespace-normalized', null, 'Djot extra soft break removed'],
+                ],
+            ],
+            'attribute line in an ordered sibling after a quote item' => [
+                "1. > q\n2. b\n   {.a}\nx\n",
+                ". > q\n. b\n  x\n",
+                [
+                    ['import-whitespace-normalized', null, 'Djot extra soft break removed'],
+                ],
+            ],
+            'block attribute line in a sibling after a quote item' => [
+                "- > q\n- - b\n  {.a}\nx\n",
+                "- > q\n- - b\n\nx\n",
+                [
+                    ['import-attribute-dropped', 3, 'Block attributes have no following block in their container; dropped.'],
+                ],
+            ],
         ];
     }
 

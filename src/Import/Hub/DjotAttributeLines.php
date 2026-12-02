@@ -68,8 +68,15 @@ final class DjotAttributeLines
                 continue;
             }
             $indent = IndentationHelper::getLeadingSpaces($line);
-            if ($indent <= $base && $this->endsAt(ltrim($line, " \t"), $previous, $marker)) {
-                return $tags === [] ? null : [$k, $tags];
+            if ($indent <= $base) {
+                $text = ltrim($line, " \t");
+                if ($this->endsAt($text, $previous, $marker)) {
+                    return $tags === [] ? null : [$k, $tags];
+                }
+                // A sibling item opens a paragraph of its own.
+                if ($marker === null ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null) {
+                    $run = $k;
+                }
             }
             $previous = null;
             if ($indent > $base && preg_match(self::LINE, $line) === 1) {
