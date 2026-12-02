@@ -20,7 +20,7 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 
 ### Fixes
 
-- Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271).
+- Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271, #6425).
 - Markdown and GFM import needs `league/commonmark` 2.10.10 or newer, which uses far less memory per inline candidate position and ends a GFM table at a row that starts another block, such as `> quote | text`. One paragraph of 100,000 `[` peaked at 107 MB on 2.10.7 and 41 MB on 2.10.11. Composer refuses older versions (#5615).
 - The writer reads back what it writes in more places: escapes beside braces, pairs, rubies, code spans and link text, a written hard break, `+--` text, colon lines in a line block, include-shaped lines, wrapped attributed reference labels, and blocks below an attribute line (#6118, #6129, #6134, #6136, #6187, #6190, #6192, #6209, #6214, #6257, #6277, #6291, #6301, #6304, #6307, #6312, #6317, #6321, #6323, #6325, #6327, #6330, #6334, #6335).
 - Parsing and resolving: a block snippet use takes no attribute line, the inline depth cap is decided at scan time, an unclosed note keeps its depth, unclosed block spans end before trailing blank lines, columns after a leading BOM are counted right, and degraded smart punctuation keeps its source while smart typography is off (carve#6896, #6117, #6128, #6169, #6215, #6216, #6292, #6322).
@@ -36,6 +36,7 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 - HTML, GFM, Markdown and Djot import retain spellable references, endnotes, figures, tasks, source ranges, attributes and 0.1-compatible carriers (#6471, #6470, #6468, #6466, #6462, #6458, #6460, #6457, #6447, #6452, #6448, #6441, #6440, #6438, #6435, #6429, #6428, #6426, #6418, #6422, #6421, #6419, #6404, #6406, #6400, #6397, #6383, #6380, #6379, #6378, #6376, #6374, #6375, #6373, #6372, #6365, #6360, #6363, #6362, #6361, #6359, #6356, #6355, #6113, #6097).
 - Markdown and plain-text exports preserve block gaps, link titles, alignment, code payloads, quote boundaries and list-table losses (#6467, #6424, #6415, #6410, #6403, #6402, #6391, #6385, #6377, #6357).
 - The canonical writer preserves escapes, inline and table content, captions, marker choices and complete loss reports while reusing bounded repair work (#6473, #6469, #6459, #6454, #6453, #6444, #6434, #6433, #6414, #6412, #6369, #6367, #6366, #6364, #6358, #6354, #6112, #6109, #6107, #6104, #6101, #6098, #6094).
+- `carve fmt` writes a block after a task item's term at the item column, so it reads back in the item (carve#6608, #6472).
 - Migration and writer diagnostics identify the input path or value that lost information (#6413, #6411, #6381).
 - Rendering and parsing retain extension labels, table-of-contents budgets, source-owned references and complex nested constructs (#6461, #6451, #6439, #6431, #6427, #6423, #6420, #6405, #6382, #6352).
 - Command-line help and tree decoding reflect supported flags and declared extension data (#6353, #6111).
