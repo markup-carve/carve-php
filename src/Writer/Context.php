@@ -30,6 +30,11 @@ final class Context
      */
     public int $blockDepth = 0;
 
+    /**
+     * List and definition-list frames omitted by the writer's block recursion depth.
+     */
+    public int $untrackedDepth = 0;
+
     public bool $hasFencedAncestor = false;
 
     /**
