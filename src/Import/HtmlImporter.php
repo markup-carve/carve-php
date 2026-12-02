@@ -178,6 +178,7 @@ final class HtmlImporter
         if ($finish !== null) {
             $children = $finish($children);
         }
+        $children = self::fillEmptyNotes($children);
         $texts = [];
         self::shareTexts($children, $texts);
         unset($texts);
@@ -226,6 +227,33 @@ final class HtmlImporter
         }
 
         return new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+    }
+
+    /**
+     * C2-M-063: a note left without a block, including a backlink-only note, holds the paragraph of `[^1]: {%%}`.
+     * Run this after the hub finishes so source formats may supply their own empty-note spelling.
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    private static function fillEmptyNotes(array $children): array
+    {
+        foreach ($children as &$node) {
+            if (($node['type'] ?? null) === 'footnote' && ($node['children'] ?? null) === []) {
+                $node['children'] = [
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'comment', 'form' => 'braced', 'value' => ''],
+                        ],
+                    ],
+                ];
+            }
+        }
+        unset($node);
+
+        return $children;
     }
 
     /**
