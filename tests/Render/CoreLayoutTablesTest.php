@@ -30,10 +30,17 @@ final class CoreLayoutTablesTest extends TestCase
                 "|= A |\n| a\\|b |\n",
                 "|= A |\n| caf\u{00E9} |\n",
                 "|= A |\n| x |\n+ more |\n",
+                "| = A |\n| x |\n",
             ] as $source
         ) {
             self::assertNull(CoreLayout::render($source));
         }
+    }
+
+    public function testSpaceAfterHeaderMarkerIsTrimmed(): void
+    {
+        $source = "|=  A |\n| x |\n";
+        self::assertSame(Carve::render($source, ['strictLosses' => false]), CoreLayout::render($source));
     }
 
     public function testGeneratedSimpleTablesMatchTheFullPipeline(): void

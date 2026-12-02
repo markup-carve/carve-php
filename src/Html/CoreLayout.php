@@ -210,13 +210,15 @@ final class CoreLayout
 
     private static function simpleCell(string $raw, bool $header): ?string
     {
-        $text = trim($raw, ' ');
         if ($header) {
-            if (!str_starts_with($text, '= ')) {
+            if (!str_starts_with($raw, '= ')) {
                 return null;
             }
-            $text = substr($text, 2);
-        } elseif (str_starts_with($text, '=')) {
+            $text = trim(substr($raw, 1), ' ');
+        } else {
+            $text = trim($raw, ' ');
+        }
+        if (!$header && str_starts_with($text, '=')) {
             return null;
         }
         $len = strlen($text);
