@@ -48,6 +48,11 @@ final class ReadbackRound
     private const MEMO_BYTES = 65536;
 
     /**
+     * @var array{string, array<string, mixed>}|null A read-back `pin()` keeps past the memo's budget.
+     */
+    private static ?array $pinned = null;
+
+    /**
      * @var int
      */
     private const KEPT_SOURCE_BYTES = 4096;
@@ -127,6 +132,10 @@ final class ReadbackRound
         if ($known !== null) {
             return $known;
         }
+        $unscoped = self::unscopedRead($source, $options, $scope);
+        if ($unscoped !== null) {
+            return $unscoped;
+        }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
 
         $parsed = self::parse($source, $parseOptions, $scope);
@@ -140,6 +149,63 @@ final class ReadbackRound
         }
 
         return $tree;
+    }
+
+    /**
+     * The kept read-back of `source` without a scope, for a read in an empty scope: that scope only takes the place of
+     * the link keys and abbreviations the source defines, so a source that defines none reads the same in it.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<mixed>|null $scope
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function unscopedRead(string $source, array $options, ?array $scope): ?array
+    {
+        if (
+            $scope === null || self::$memo === null || isset($options['extensions'])
+            || ($scope['linkKeys'] ?? []) !== [] || ($scope['abbreviations'] ?? []) !== []
+        ) {
+            return null;
+        }
+        $tree = self::known($source) ?? (self::$pinned !== null && self::$pinned[0] === $source ? self::$pinned[1] : null);
+
+        return $tree !== null && !self::definesScope($tree) ? $tree : null;
+    }
+
+    /**
+     * Keeps the memo's read-back of `source` for a later read in an empty scope, which the memo may have dropped by then.
+     */
+    public static function pin(string $source): void
+    {
+        $tree = self::$memo !== null && strlen($source) <= self::MEMO_BYTES ? self::known($source) : null;
+        if ($tree !== null) {
+            self::$pinned = [$source, $tree];
+        }
+    }
+
+    /**
+     * Whether a read-back holds a link reference definition or an abbreviation definition.
+     *
+     * @param array<string, mixed> $tree
+     */
+    private static function definesScope(array $tree): bool
+    {
+        $pending = [$tree];
+        while (($node = array_pop($pending)) !== null) {
+            $type = $node['type'] ?? null;
+            if ($type === 'link_reference_definition' || $type === 'abbreviation_def') {
+                return true;
+            }
+            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+                if (is_array($child)) {
+                    $pending[] = $child;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -284,6 +350,7 @@ final class ReadbackRound
         $outerLong = self::$memoLong;
         $outerKept = self::$keptTrees;
         $outerBytes = self::$keptBytes;
+        $outerPinned = self::$pinned;
         if ($outer === null) {
             Text::forgetBlockReads();
             Inline::forgetCollapsedReads();
@@ -292,6 +359,7 @@ final class ReadbackRound
             self::$memo = [];
             self::$memoBytes = 0;
             self::$memoLong = null;
+            self::$pinned = null;
         }
         self::$keptTrees ??= [];
         try {
@@ -302,6 +370,7 @@ final class ReadbackRound
             self::$memoLong = $outerLong;
             self::$keptTrees = $outerKept;
             self::$keptBytes = $outerBytes;
+            self::$pinned = $outerPinned;
         }
     }
 

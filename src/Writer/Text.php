@@ -2596,13 +2596,26 @@ final class Text
             || self::brace($value, $i, $c, $after, $markEscaped);
     }
 
+    /**
+     * carve-js places no such backslash while it writes; the rounds of a group write decide it.
+     */
+    private static function braceOutsideFlat(string $value, int $i, Context $c): bool
+    {
+        if (GroupWrite::active()) {
+            GroupWrite::diverge();
+
+            return false;
+        }
+
+        return self::braceInSpan($value, $i, $c);
+    }
+
     private static function brace(string $value, int $i, Context $c, int $after, bool $markEscaped): bool
     {
         $flat = (string)$c->flat;
         $at = $c->here + $i;
         if ($c->here < 0) {
-            // carve-js places no such backslash while it writes; the rounds of a group write decide it.
-            return !GroupWrite::active() && self::braceInSpan($value, $i, $c);
+            return self::braceOutsideFlat($value, $i, $c);
         }
         if (($flat[$at] ?? '') !== '{') {
             return true;
