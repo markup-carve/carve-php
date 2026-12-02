@@ -693,9 +693,12 @@ final class InlineCarriers
     /**
      * C2-H-186: the key and form of a reference; a malformed or contradicted carrier is not read.
      *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param array<array<string, mixed>>|string|null $label
+     *
      * @return array{key: string, refForm: string}|null
      */
-    private function reference(HtmlNode $node): ?array
+    private function reference(HtmlNode $node, array|string|null $label): ?array
     {
         $key = $node->attr('data-carve-ref');
         $collapsed = $node->has('data-carve-ref-collapsed');
@@ -720,7 +723,48 @@ final class InlineCarriers
         }
         $form = $collapsed && !$shortcut ? 'collapsed' : ($shortcut && !$collapsed ? 'shortcut' : 'full');
 
-        return ['key' => $key, 'refForm' => $form];
+        return ['key' => $key, 'refForm' => $this->spelledForm($node, $form, $label)];
+    }
+
+    /**
+     * C2-H-186: the form carrier of a reference whose text has no spelling as its label is ignored.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param string $form
+     * @param array<array<string, mixed>>|string|null $label
+     */
+    private function spelledForm(HtmlNode $node, string $form, array|string|null $label): string
+    {
+        if ($form === 'full' || !self::blankLabel($label)) {
+            return $form;
+        }
+        $this->context->ignoredCarrier($node, 'data-carve-ref-' . $form, 'an empty text spells no ' . $form . ' reference');
+
+        return 'full';
+    }
+
+    /**
+     * C2-I-072, C2-I-079: a text that folds to an empty key spells no collapsed or shortcut label.
+     *
+     * @param array<array<string, mixed>>|string|null $label
+     */
+    private static function blankLabel(array|string|null $label): bool
+    {
+        if (!is_array($label)) {
+            return strspn($label ?? '', " \t\n") === strlen($label ?? '');
+        }
+        foreach ($label as $child) {
+            $type = $child['type'] ?? null;
+            if ($type === 'soft_break') {
+                continue;
+            }
+            $value = $child['value'] ?? null;
+            if ($type !== 'text' || !is_string($value) || strspn($value, " \t\n") !== strlen($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -753,7 +797,7 @@ final class InlineCarriers
     public function link(HtmlNode $node, array $children): array
     {
         $href = $this->safe($node, $node->attr('href'));
-        $ref = $this->reference($node);
+        $ref = $this->reference($node, $children);
         // C2-M-051: a link that falls back to a span keeps its `title` as an attribute of the span.
         if ($href === null && $ref === null) {
             return self::spanOf(Attrs::of($node, ['href']), $children);
@@ -781,7 +825,7 @@ final class InlineCarriers
     {
         $src = $this->safe($node, $node->attr('src'));
         $long = $this->safe($node, $node->attr('longdesc'));
-        $ref = $this->reference($node);
+        $ref = $this->reference($node, $node->attr('alt'));
         // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
         if ($node->attr('src') !== null && $src === null && $ref === null) {
             $alt = $node->attr('alt');
