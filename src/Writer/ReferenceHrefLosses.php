@@ -286,7 +286,10 @@ final class ReferenceHrefLosses
         return $keys;
     }
 
-    private static function headingKey(string $key): string
+    /**
+     * C2-I-084: the heading text a reference key names.
+     */
+    public static function headingKey(string $key): string
     {
         $nodes = InlineRunner::parse($key, [0, strlen($key)], new InlineContext());
 

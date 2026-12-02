@@ -46,7 +46,8 @@ final class DjotImageAlt7205Test extends TestCase
         $result = Carve::importDocument($input, ['from' => 'djot']);
 
         self::assertSame($expected, $result->source);
-        self::assertSame([], $result->diagnostics);
+        // carve#7232: an unresolved reference loses its image element.
+        self::assertSame(preg_match('/\]\[(missing)?\]/', $input) === 1 ? ['structure-unspellable'] : [], $result->codes());
     }
 
     public function testKeepsLabelAndAuthoredAltAsSeparateImageFields(): void
