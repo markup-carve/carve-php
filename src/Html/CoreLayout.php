@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Resolve\Slug;
 
 /**
  * Direct HTML for a conservative core subset: plain ATX headings with their sections, paragraphs, one-paragraph block
- * quotes, fenced code, a lone `---` paragraph, reference definitions, and tight `-` bullet lists with one nested level;
+ * quotes, fenced code, simple pipe tables, a lone `---` paragraph, reference definitions, and tight `-` bullet lists with one nested level;
  * inline text holds letters, digits, single spaces, `.`, `,`, `*strong*`, `/emphasis/`, code spans and links. No tree
  * is built. Any document outside the subset returns null and takes the full pipeline, which must render the subset
  * byte-identically.
@@ -21,6 +21,13 @@ final class CoreLayout
      * @var string
      */
     private const SOURCE_BYTES = "\n abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-*`/[]():#>";
+
+    /**
+     * The conservative table subset has no escapes, attributes, spans, or continuation rows.
+     *
+     * @var string
+     */
+    private const TABLE_BYTES = "\n | abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,=*`/";
 
     /**
      * A fence body may hold any printable ASCII byte.
@@ -117,6 +124,9 @@ final class CoreLayout
     public static function render(string $source): ?string
     {
         $len = strlen($source);
+        if ($len > 0 && $source[0] === '|') {
+            return self::simpleTable($source);
+        }
         $fenced = str_contains($source, '```');
         if ($len === 0 || strspn($source, $fenced ? self::FENCED_SOURCE_BYTES : self::SOURCE_BYTES) !== $len) {
             return null;
@@ -134,6 +144,96 @@ final class CoreLayout
         }
 
         return (new self($source, $defs, $fenced))->blocks();
+    }
+
+    /**
+     * A complete native pipe table with ordinary head and body cells. Unsupported table features
+     * fall through to the tree pipeline, including spans, attributes, captions, and nested blocks.
+     *
+     * @return string|null
+     */
+    private static function simpleTable(string $source): ?string
+    {
+        $len = strlen($source);
+        if (!str_ends_with($source, "\n") || strspn($source, self::TABLE_BYTES) !== $len) {
+            return null;
+        }
+        $lines = explode("\n", $source);
+        array_pop($lines);
+        if (count($lines) < 2) {
+            return null;
+        }
+        $head = self::simpleRow($lines[0], true);
+        if ($head === null) {
+            return null;
+        }
+        $width = count($head);
+        $out = ['<table>', '  <thead>', '    <tr>' . implode('', $head) . '</tr>', '  </thead>', '  <tbody>'];
+        foreach (array_slice($lines, 1) as $line) {
+            $cells = self::simpleRow($line, false);
+            if ($cells === null || count($cells) !== $width) {
+                return null;
+            }
+            $out[] = '    <tr>' . implode('', $cells) . '</tr>';
+        }
+        $out[] = '  </tbody>';
+        $out[] = '</table>';
+
+        return implode("\n", $out);
+    }
+
+    /**
+     * @return array<string>|null
+     */
+    private static function simpleRow(string $line, bool $header): ?array
+    {
+        if (!str_starts_with($line, '|') || !str_ends_with($line, '|')) {
+            return null;
+        }
+        $parts = explode('|', $line);
+        if (count($parts) < 3 || $parts[0] !== '' || $parts[count($parts) - 1] !== '') {
+            return null;
+        }
+        $out = [];
+        $tag = $header ? 'th scope="col"' : 'td';
+        $close = $header ? '</th>' : '</td>';
+        for ($i = 1, $last = count($parts) - 1; $i < $last; $i++) {
+            $html = self::simpleCell($parts[$i], $header);
+            if ($html === null) {
+                return null;
+            }
+            $out[] = '<' . $tag . '>' . $html . $close;
+        }
+
+        return $out;
+    }
+
+    private static function simpleCell(string $raw, bool $header): ?string
+    {
+        if ($header) {
+            if (!str_starts_with($raw, '= ')) {
+                return null;
+            }
+            $text = trim(substr($raw, 1), ' ');
+        } else {
+            $text = trim($raw, ' ');
+        }
+        if (!$header && str_starts_with($text, '=')) {
+            return null;
+        }
+        $len = strlen($text);
+        if ($len === 0 || str_contains($text, '  ') || str_contains($text, '..')) {
+            return null;
+        }
+        if (strspn($text, self::TEXT_BYTES) === $len) {
+            return $text;
+        }
+        if (!str_contains('`*/', $text[0])) {
+            return null;
+        }
+        $span = self::span($text, 0);
+
+        return $span !== null && $span[1] === $len - 1 ? $span[0] : null;
     }
 
     /**

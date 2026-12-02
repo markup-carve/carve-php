@@ -249,6 +249,15 @@ final class InlineRunner
         if (($mode & Scanner::CELL) !== 0 && count($spans) > 2) {
             return self::cellFragments($s, $spans, $ctx, $depth, $mode);
         }
+        if (
+            ($mode & Scanner::CELL) !== 0 && $depth === 0 && count($spans) === 2 && $ctx->abbreviations === []
+            && isset($s[$spans[0]]) && str_contains('`*/', $s[$spans[0]])
+        ) {
+            $single = self::singleToken($s, $spans[0], $spans[1]);
+            if ($single !== null) {
+                return [$single];
+            }
+        }
         if (count($spans) === 2 && $ctx->abbreviations === []) {
             $start = $spans[0];
             $length = max(0, $spans[1] - $start);
@@ -288,6 +297,52 @@ final class InlineRunner
         $nodes = (new Finisher($scanner, $ctx))->build($items, -1, true);
 
         return $nodes;
+    }
+
+    /**
+     * A whole leaf containing one unambiguous inline token needs no scanner, token list, or finisher.
+     * All other leaves retain the regular parsing path, including typography and nested constructs.
+     *
+     * @param string $s
+     * @param int $start
+     * @param int $end
+     *
+     * @return \MarkupCarve\Carve\Node|null
+     */
+    private static function singleToken(string $s, int $start, int $end): ?Node
+    {
+        $length = $end - $start;
+        if ($length < 3) {
+            return null;
+        }
+        $mark = $s[$start];
+        if ($mark !== $s[$end - 1]) {
+            return null;
+        }
+        if ($mark === '`') {
+            $value = substr($s, $start + 1, $length - 2);
+            if ($value === '' || strcspn($value, "`\r\n") !== strlen($value)) {
+                return null;
+            }
+            $node = Node::at('code', $start, $end);
+            $node->f['value'] = $value;
+
+            return $node;
+        }
+        if ($mark !== '*' && $mark !== '/') {
+            return null;
+        }
+        $inner = substr($s, $start + 1, $length - 2);
+        if (!ctype_alnum($inner[0]) || !ctype_alnum($inner[-1])) {
+            return null;
+        }
+        if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
+            return null;
+        }
+        $node = Node::at($mark === '*' ? 'strong' : 'emphasis', $start, $end);
+        $node->children = [Node::text($inner, $start + 1, $end - 1)];
+
+        return $node;
     }
 
     /**
