@@ -379,7 +379,59 @@ final class DjotBlockParser extends BlockParser
             $lines[$start] = $match[1] . ' ' . $match[2];
         }
 
-        return parent::tryParseReferenceDefinition($lines, $start);
+        // Djot destinations end at their source line. The library otherwise joins an indented list paragraph to it.
+        return parent::tryParseReferenceDefinition([$lines[$start]], 0);
+    }
+
+    /**
+     * A pipe in a quoted attribute value does not delimit a Djot table cell.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseTable(Node $parent, array $lines, int $start): ?int
+    {
+        if (self::quotedAttributeHidesOnlyCellSeparator($lines[$start])) {
+            return null;
+        }
+
+        return parent::tryParseTable($parent, $lines, $start);
+    }
+
+    private static function quotedAttributeHidesOnlyCellSeparator(string $line): bool
+    {
+        if (!str_contains($line, '`') || !str_contains($line, '"')) {
+            return false;
+        }
+        $count = 0;
+        $quotedPipe = false;
+        $quoted = false;
+        $code = false;
+        $attribute = false;
+        $escaped = false;
+        foreach (str_split($line) as $char) {
+            if ($escaped) {
+                $escaped = false;
+            } elseif ($char === '\\') {
+                $escaped = true;
+            } elseif ($attribute && $char === '"') {
+                $quoted = !$quoted;
+                $code = false;
+            } elseif ($quoted && $char === '`') {
+                $code = !$code;
+            } elseif (!$quoted && $char === '{') {
+                $attribute = true;
+            } elseif (!$quoted && $char === '}') {
+                $attribute = false;
+            } elseif ($quoted && $code && $char === '|') {
+                $quotedPipe = true;
+            } elseif ($char === '|') {
+                $count++;
+            }
+        }
+
+        return $quotedPipe && $count < 3;
     }
 
     /**
@@ -411,6 +463,13 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        // Djot permits a destination glued to the colon. Do this after recognizing a list opener so code and raw
+        // blocks retain their literal source, but before the library decides whether its marker line is a paragraph.
+        $lines[$start] = preg_replace(
+            '/\A([ \t]*(?:[-*+]|\d+[.)]) [ \t]*\[[^\]\r\n]+\]:)(?=\S)/',
+            '$1 ',
+            $lines[$start],
+        ) ?? $lines[$start];
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
         $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
         if ($end === null) {

@@ -75,6 +75,9 @@ final class MarkdownHtml
             $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
         }
         $input = self::protectDefinitionFollowers($input);
+        if ($gfm) {
+            $input = GfmTableFootnotePipes::protect($input);
+        }
         $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight, $references, $footnoteLabels);
         $titles = TitleEscapes::protect($input, $probe);
         $environment = self::environment(
