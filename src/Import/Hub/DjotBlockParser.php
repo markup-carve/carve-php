@@ -281,6 +281,8 @@ final class DjotBlockParser extends BlockParser
         parent::collectHeadingIds($node, $tracker, $out);
         if ($node instanceof Document) {
             $this->headingLabels = array_map('strval', array_keys($out));
+            // carve#7304: a heading without plain text defines no reference for an empty key.
+            unset($out['']);
         }
     }
 
