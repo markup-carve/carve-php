@@ -128,6 +128,11 @@ final class BlockReader
     public static function paragraph(array $children): array
     {
         $only = count($children) === 1 ? $children[0] : null;
+        // C2-M-013: transparent inline carriers can leave one image in a flow paragraph.
+        // A shortcut reference cannot spell the image role (C2-B-197).
+        if ($only !== null && $only['type'] === 'image' && ($only['refForm'] ?? null) !== 'shortcut') {
+            return ['type' => 'paragraph', 'role' => 'image', 'children' => $children];
+        }
         // C2-B-198: a math block is one display math line, so a formula with a line break stays a plain paragraph.
         $oneLine = is_string($only['value'] ?? null) && strpbrk($only['value'], "\n\r") === false;
         if ($only !== null && $only['type'] === 'math' && $only['display'] && $oneLine) {
@@ -349,11 +354,8 @@ final class BlockReader
     private function paragraphElement(HtmlNode $node): array
     {
         $children = $this->inline->children($node);
-        $only = count($children) === 1 ? $children[0] : null;
-        $base = $only !== null && $only['type'] === 'image' && ($only['refForm'] ?? null) !== 'shortcut'
-            ? ['type' => 'paragraph', 'role' => 'image', 'children' => $children] : self::paragraph($children);
 
-        return $base + Attrs::of($node, [], true, $this->context);
+        return self::paragraph($children) + Attrs::of($node, [], true, $this->context);
     }
 
     /**
