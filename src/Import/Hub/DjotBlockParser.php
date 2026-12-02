@@ -130,6 +130,7 @@ final class DjotBlockParser extends BlockParser
     {
         $this->notes = new WeakMap();
         $this->djotInline->attributeIds = new WeakMap();
+        $this->djotInline->emptyReferenceSources = new WeakMap();
         $this->noteDefinitions = [];
         $this->attachedNotes = [];
         $this->attributeGroups = [];
@@ -260,9 +261,14 @@ final class DjotBlockParser extends BlockParser
     /**
      * The reference key of a reference link, or null for an inline link.
      */
-    public function referenceKey(Link $node): ?string
+    public function referenceKey(Link|Image $node): ?string
     {
         return $this->labels[$node] ?? null;
+    }
+
+    public function emptyReferenceSource(Link|Image $node): ?string
+    {
+        return $this->djotInline->emptyReferenceSources[$node] ?? null;
     }
 
     /**
