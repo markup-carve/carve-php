@@ -41,7 +41,18 @@ final class ImportClauseCasesTest extends TestCase
     /**
      * @var array<string>
      */
-    private const DIAGNOSTIC_FIELDS = ['code', 'severity', 'channel', 'path', 'line', 'column'];
+    private const DIAGNOSTIC_FIELDS = [
+        'code',
+        'severity',
+        'channel',
+        'path',
+        'line',
+        'column',
+        'endLine',
+        'endColumn',
+        'foreignType',
+        'range',
+    ];
 
     /**
      * @return array<string, array{0: array<string, mixed>}>
@@ -242,7 +253,14 @@ final class ImportClauseCasesTest extends TestCase
     private static function entryMatches(array $entry, Diagnostic $diagnostic, string $html): bool
     {
         $lines = explode("\n", substr($html, 0, max(0, $diagnostic->startOffset)));
-        $at = ['line' => count($lines), 'column' => mb_strlen($lines[count($lines) - 1]) + 1];
+        $ends = explode("\n", substr($html, 0, max(0, $diagnostic->endOffset)));
+        $at = [
+            'line' => count($lines),
+            'column' => mb_strlen($lines[count($lines) - 1]) + 1,
+            'endLine' => count($ends),
+            'endColumn' => mb_strlen($ends[count($ends) - 1]) + 1,
+            'range' => ['startOffset' => $diagnostic->startOffset, 'endOffset' => $diagnostic->endOffset],
+        ];
         foreach ($entry as $field => $value) {
             $actual = $at[$field] ?? $diagnostic->{$field};
             if ($actual !== $value) {

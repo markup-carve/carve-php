@@ -12,7 +12,6 @@ use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
-use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
@@ -56,6 +55,11 @@ final class DjotBlockParser extends BlockParser
      * Whether the last definition of some label kept attributes the library hands to it.
      */
     public bool $noteAttributesKept = false;
+
+    /**
+     * @var string An indented line of one attribute group, as the library reads one that ends a description.
+     */
+    private const ATTRIBUTE_LINE = '/^[ \t]+\{[^{}]+\}\s*$/';
 
     /**
      * @var array<string> The label of each heading's implicit reference.
@@ -158,8 +162,9 @@ final class DjotBlockParser extends BlockParser
         $this->noteStack = [];
         $this->document = null;
         $this->headingLabels = [];
+        $this->groupFrames = [];
+        $this->droppedGroups = [];
         $document = parent::parse($input);
-        $this->carried = null;
         $this->document = null;
         $this->notePositions = $this->positions($document);
         $this->noteAttributesKept = $this->keptAttributes();
@@ -537,27 +542,124 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseBlockAttributes(array $lines, int $start): ?int
     {
-        $carried = $this->takeCarried($lines, $start);
-        $passed = $carried !== null && $carried[2] && DjotNoteAttributes::commentOnly(trim($lines[$start]));
-        if ($carried !== null && !$passed) {
-            [$this->pendingAttributes, $this->pendingAttributeSourceLines] = $carried;
-        }
+        $this->settleGroups(false);
+        $this->groupSets = false;
         $consumed = $this->readBlockAttributes($lines, $start);
         $this->trackAttributeGroups($lines, $start, $consumed);
-        // A released group passes a comment-only group to the block after it (carve-js#6045).
-        if ($passed) {
-            $this->carried = [$carried[0], $carried[1], $this->sourceIndex($start + ($consumed ?? 1) - 1), true];
-
-            return $consumed;
-        }
         $continues = $start > 0 && $lines[$start - 1] === '' && $this->sourceIndex($start - 1) < 0
             && $this->continuesParagraph($this->sourceIndex($start));
-        if ($consumed !== null && $start + $consumed === count($lines) && !$continues) {
-            $end = $this->sourceIndex($start + $consumed - 1);
-            $this->carried = [$this->pendingAttributes, $this->pendingAttributeSourceLines, $end, false];
+        if ($consumed !== null && !$continues) {
+            $this->recordGroup($lines[$start], $this->sourceIndex($start));
         }
 
         return $consumed;
+    }
+
+    /**
+     * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
+     * text of a paragraph the line before opened.
+     */
+    private function continuesParagraph(int $line): bool
+    {
+        $text = ltrim($this->sourceLines[$line - 1] ?? '', " \t");
+
+        return $line > 0 && $text !== ''
+            && preg_match('/^(?:[-+*:#|{`~>]|[0-9]+[.)]|[a-zA-Z]+[.)][ \t]|\([0-9a-zA-Z]+\))/', $text) !== 1;
+    }
+
+    /**
+     * carve#7402: a block attribute group applies only to the next block in its own container. Per open body, the
+     * one-based line and byte column of each group read since the last block took them, and whether it sets anything.
+     *
+     * @var array<array<array{int, int, bool}>>
+     */
+    private array $groupFrames = [];
+
+    /**
+     * @var array<string, array{int, int}> The line and column of each dropped group that set an attribute, by position.
+     */
+    private array $droppedGroups = [];
+
+    private bool $groupSets = false;
+
+    /**
+     * The `{` line and column of each dropped group that set a class, id or key, in source order.
+     *
+     * @return array<array{int, int}>
+     */
+    public function droppedAttributeGroups(): array
+    {
+        $out = array_values($this->droppedGroups);
+        usort($out, static fn (array $a, array $b): int => $a <=> $b);
+
+        return $out;
+    }
+
+    protected function parseAttributeString(string $attrStr): void
+    {
+        $probe = [];
+        AttributeParser::parseAndMergeInto($probe, $attrStr);
+        $this->groupSets = $this->groupSets || $probe !== [];
+        parent::parseAttributeString($attrStr);
+    }
+
+    /**
+     * Ends the groups of the innermost body: a block took them when the library still holds attributes, otherwise a
+     * blank line dropped them. At the end of the body they are dropped.
+     */
+    private function settleGroups(bool $taken): void
+    {
+        $top = array_key_last($this->groupFrames);
+        if ($top === null || $this->groupFrames[$top] === []) {
+            return;
+        }
+        if ($taken && $this->pendingAttributes !== []) {
+            $this->groupFrames[$top] = [];
+
+            return;
+        }
+        if (!$taken && $this->pendingAttributes !== []) {
+            return;
+        }
+        $this->dropGroups($this->groupFrames[$top]);
+        $this->groupFrames[$top] = [];
+    }
+
+    /**
+     * @param array<array{int, int, bool}> $groups
+     */
+    private function dropGroups(array $groups): void
+    {
+        foreach ($groups as [$line, $column, $sets]) {
+            if ($sets) {
+                $this->droppedGroups[$line . ':' . $column] = [$line, $column];
+            }
+        }
+    }
+
+    private function recordGroup(string $line, int $sourceIndex): void
+    {
+        $top = array_key_last($this->groupFrames);
+        $position = $this->groupPosition($line, $sourceIndex);
+        if ($top !== null && $position !== null) {
+            $this->groupFrames[$top][] = [...$position, $this->groupSets];
+        }
+    }
+
+    /**
+     * The one-based source line and byte column of the `{` of the group `$line` of the current body starts.
+     *
+     * @return array{int, int}|null
+     */
+    private function groupPosition(string $line, int $sourceIndex): ?array
+    {
+        if ($sourceIndex < 0) {
+            return null;
+        }
+        $source = $this->sourceLines[$sourceIndex] ?? '';
+        $column = str_ends_with($source, $line) ? strlen($source) - strlen($line) + strspn($line, " \t") : strpos($source, '{');
+
+        return [$sourceIndex + 1, $column === false ? 0 : $column];
     }
 
     /**
@@ -587,20 +689,11 @@ final class DjotBlockParser extends BlockParser
         if (str_starts_with($text, '{%') && DjotNoteAttributes::commentOnly(rtrim($text))) {
             return;
         }
+        $this->settleGroups(true);
         $this->blockGroups = $this->attributeGroups;
         $this->blockLine = $this->sourceIndex($start);
         $this->attributeGroups = [];
     }
-
-    /**
-     * djot.js passes attributes that end a container body, a div before its closing fence included, to the next block
-     * unless a blank line comes first (0.1, carve#7127); the library drops them at the end of the body. The next block
-     * is the next item when the list goes on.
-     *
-     * @var array{array<string, string>, array<string>, int, bool}|null The attributes, their source lines, the source line they
-     *   end on, and whether a div closer released them.
-     */
-    private ?array $carried = null;
 
     /**
      * @var array<array<int>|null> The line map of each open container body.
@@ -619,66 +712,13 @@ final class DjotBlockParser extends BlockParser
             $this->document = $parent;
         }
         $this->lineMaps[] = $lineMap;
+        $this->groupFrames[] = [];
         try {
-            $carried = $parent instanceof ListItem && $lines !== [] ? $this->takeCarried($lines, 0) : null;
-            foreach ($carried[0] ?? [] as $key => $value) {
-                $parent->setAttribute($key, $value);
-            }
             parent::parseBlocks($parent, $lines, $indent, $lineMap);
         } finally {
             array_pop($this->lineMaps);
+            $this->dropGroups(array_pop($this->groupFrames));
         }
-    }
-
-    /**
-     * The carried attributes when no blank line, `>` markers aside, separates them from line `$start` of the body.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     *
-     * @return array{array<string, string>, array<string>, bool}|null The attributes, their source lines and whether a div
-     *   closer released them.
-     */
-    private function takeCarried(array $lines, int $start): ?array
-    {
-        $carried = $this->carried;
-        $this->carried = null;
-        if ($carried === null) {
-            return null;
-        }
-        $at = $this->sourceIndex($start);
-        $released = $carried[3];
-        if ($released) {
-            $blank = false;
-        } elseif ($at < 0 || $carried[2] < 0) {
-            $blank = $start > 0 && IndentationHelper::isBlankLine($lines[$start - 1]);
-        } else {
-            $blank = false;
-            for ($i = $carried[2] + 1; $i < $at && !$blank; $i++) {
-                $line = trim($this->sourceLines[$i] ?? '', " \t>");
-                // A div fence closer releases the group to the next block, past blank lines (carve-js#6045).
-                if (strlen($line) >= 3 && strspn($line, ':') === strlen($line)) {
-                    $released = true;
-
-                    break;
-                }
-                $blank = $line === '';
-            }
-        }
-
-        return $blank ? null : [$carried[0], $carried[1], $released];
-    }
-
-    /**
-     * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
-     * text of a paragraph the line before opened.
-     */
-    private function continuesParagraph(int $line): bool
-    {
-        $text = ltrim($this->sourceLines[$line - 1] ?? '', " \t");
-
-        return $line > 0 && $text !== ''
-            && preg_match('/^(?:[-+*:#|{`~>]|[0-9]+[.)]|[a-zA-Z]+[.)][ \t]|\([0-9a-zA-Z]+\))/', $text) !== 1;
     }
 
     /**
@@ -754,7 +794,9 @@ final class DjotBlockParser extends BlockParser
             $end++;
         }
         if (!$changed) {
-            return $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
+            $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
+
+            return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
         }
         $view = [];
         $map = [];
@@ -781,7 +823,84 @@ final class DjotBlockParser extends BlockParser
         }
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
-        return $consumed === null ? null : $origin[$consumed - 1] + 1 - $start;
+        return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * carve#7402: the library gives an attribute line that ends a description to the description; djot.js reads it as
+     * a block attribute group with no block after it in the description, so it is dropped. A line right below content
+     * is left to the library.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     */
+    private function dropDescriptionAttributes(Node $parent, array $lines, int $start, ?int $consumed): ?int
+    {
+        if ($consumed === null) {
+            return null;
+        }
+        $children = $parent->getChildren();
+        $list = $children[array_key_last($children)] ?? null;
+        if (!$list instanceof DefinitionList) {
+            return $consumed;
+        }
+        $ends = $this->descriptionAttributeLines($lines, $start, $start + $consumed);
+        foreach ($list->getChildren() as $item) {
+            $attributes = array_diff_key($item->getAttributes(), ['data-source-line' => true]);
+            if (!$item instanceof DefinitionDescription || $attributes === []) {
+                continue;
+            }
+            $at = array_shift($ends);
+            $top = $at;
+            while ($top !== null && $top > 0 && preg_match(self::ATTRIBUTE_LINE, $lines[$top - 1]) === 1) {
+                $top--;
+            }
+            if ($at === null || $top < 1 || !IndentationHelper::isBlankLine($lines[$top - 1])) {
+                continue;
+            }
+            foreach (array_keys($attributes) as $key) {
+                $item->removeAttribute($key);
+            }
+            $position = $this->groupPosition(ltrim($lines[$at], " \t"), $this->sourceIndex($at));
+            if ($position !== null) {
+                $this->dropGroups([[...$position, true]]);
+            }
+        }
+
+        return $consumed;
+    }
+
+    /**
+     * The last line of each item between `$start` and `$end` when it is an indented attribute line, in order.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $end
+     *
+     * @return array<int>
+     */
+    private function descriptionAttributeLines(array $lines, int $start, int $end): array
+    {
+        $out = [];
+        $last = null;
+        for ($k = $start; $k <= $end; $k++) {
+            $line = $lines[$k] ?? null;
+            if ($k === $end || ($line !== null && str_starts_with($line, ':'))) {
+                if ($last !== null && preg_match(self::ATTRIBUTE_LINE, $lines[$last]) === 1) {
+                    $out[] = $last;
+                }
+                $last = null;
+
+                continue;
+            }
+            if ($line !== null && !IndentationHelper::isBlankLine($line)) {
+                $last = $k;
+            }
+        }
+
+        return $out;
     }
 
     /**

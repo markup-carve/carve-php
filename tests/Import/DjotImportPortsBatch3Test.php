@@ -107,16 +107,18 @@ final class DjotImportPortsBatch3Test extends TestCase
     }
 
     /**
+     * carve#7402: the `{.c}` that opens the note body is dropped at the note end, so the item keeps no class.
+     *
      * @return array<string, array{string, string}>
      */
     public static function invisibleLeads(): array
     {
         return [
-            'the ticket' => ["- r[^n]\n\n- [^n]: {.c}\n  foo\n", '<li><p class="c">foo</p></li>'],
-            'a third item' => ["- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", '<li><p class="c">foo</p></li>'],
-            'an ordered list' => ["1. r[^n]\n\n2. [^n]: {.c}\n   foo\n", '<li><p class="c">foo</p></li>'],
-            'the invisible lead first' => ["- [^n]: {.c}\n  foo\n\n- r[^n]\n", '<li><p class="c">foo</p></li>'],
-            'after a paragraph' => ["p\n\n- r\n\n- [^n]: {.c}\n  foo\n\n[^n]: x\n", '<li><p class="c">foo</p></li>'],
+            'the ticket' => ["- r[^n]\n\n- [^n]: {.c}\n  foo\n", '<li><p>foo</p></li>'],
+            'a third item' => ["- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", '<li><p>foo</p></li>'],
+            'an ordered list' => ["1. r[^n]\n\n2. [^n]: {.c}\n   foo\n", '<li><p>foo</p></li>'],
+            'the invisible lead first' => ["- [^n]: {.c}\n  foo\n\n- r[^n]\n", '<li><p>foo</p></li>'],
+            'after a paragraph' => ["p\n\n- r\n\n- [^n]: {.c}\n  foo\n\n[^n]: x\n", '<li><p>foo</p></li>'],
         ];
     }
 
@@ -135,8 +137,9 @@ final class DjotImportPortsBatch3Test extends TestCase
     public function testTheTicketsListImportsWithTheClass(): void
     {
         $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ['from' => 'djot'])->source;
-        // carve-php#6347: the unreferenced note definition is now kept, as carve-js writes it.
-        $this->assertSame("- a\n\n- b\n\n- {.c}\n  foo\n\n[^n]: %%\n", $source);
+        // carve-php#6347: the unreferenced note definition is now kept, as carve-js writes it; carve#7402 drops the
+        // `{.c}` at the note end.
+        $this->assertSame("- a\n\n- b\n\n- foo\n\n[^n]: %%\n", $source);
     }
 
     public function testACodeSpanPastTheDepthGuardKeepsItsBrackets(): void

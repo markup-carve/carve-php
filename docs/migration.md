@@ -148,6 +148,11 @@ blocks as math, pass `['from' => 'gfm', 'math' => true]` (or use `'markdown'`). 
 Djot import reports each attribute block of a footnote definition, which Carve cannot hold, as `import-attribute-dropped`
 with the byte range of the attribute line in the Djot source, where 0.1 reported `djot-footnote-definition-attributes-dropped`.
 
+A Djot block attribute group applies only to the next block in its own container (carve#7402). djot.js 0.3.2 carries
+a group left at the end of a div, quote, list item, definition or footnote to the next block outside; the importer
+drops it instead and reports `import-attribute-dropped` with `foreignType` `block_attributes`, ranged from the `{` to
+the end of its line. A group a blank line or the end of the input leaves without a block is reported the same way.
+
 ## Tree
 
 | 0.1 | 0.2 |

@@ -148,7 +148,7 @@ final class TypedCoreClauseTest extends TestCase
      */
     private static function compared(mixed $expected, mixed $actual): mixed
     {
-        return Corpus::hasPositions($expected) ? $actual : Corpus::withoutPositions($actual);
+        return Corpus::hasPositions($expected) ? Corpus::positionsAsExpected($expected, $actual) : Corpus::withoutPositions($actual);
     }
 
     /**
