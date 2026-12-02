@@ -144,7 +144,7 @@ final class InlineReader
                 return $node->name === '' ? [] : [$this->texts[$node->name] ??= ['type' => 'text', 'value' => $node->name]];
             }
 
-            return Whitespace::soft($node->name);
+            return Whitespace::soft($node->name, $node);
         }
         if ($node->isComment()) {
             return $this->raw($node);
@@ -433,7 +433,7 @@ final class InlineReader
         }
         $this->context->report($node, 'import-element-mapped', 'MathML without a TeX source read as its text');
 
-        return Whitespace::soft($node->plain());
+        return Whitespace::soft($node->plain(), $node);
     }
 
     /**

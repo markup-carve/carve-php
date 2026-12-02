@@ -28,18 +28,20 @@ final class Whitespace
      * C2-M-015: each line feed is a `soft_break`; U+0000 is U+FFFD (C2-M-003).
      *
      * @param string $value
+     * @param \MarkupCarve\Carve\Import\HtmlNode|null $source
      *
      * @return array<array<string, mixed>>
      */
-    public static function soft(string $value): array
+    public static function soft(string $value, ?HtmlNode $source = null): array
     {
         $out = [];
+        $origin = $source === null ? [] : ['_htmlSourceFirst' => $source, '_htmlSourceLast' => $source];
         foreach (explode("\n", str_replace(["\r\n", "\r", "\0"], ["\n", "\n", "\u{FFFD}"], $value)) as $i => $part) {
             if ($i > 0) {
-                $out[] = ['type' => 'soft_break'];
+                $out[] = ['type' => 'soft_break'] + $origin;
             }
             if ($part !== '') {
-                $out[] = ['type' => 'text', 'value' => $part];
+                $out[] = ['type' => 'text', 'value' => $part] + $origin;
             }
         }
 
@@ -60,6 +62,9 @@ final class Whitespace
         foreach ($children as $child) {
             if ($child['type'] === 'text' && $last >= 0 && $out[$last]['type'] === 'text') {
                 $out[$last]['value'] = J::str($out[$last], 'value') . J::str($child, 'value');
+                if (isset($child['_htmlSourceLast'])) {
+                    $out[$last]['_htmlSourceLast'] = $child['_htmlSourceLast'];
+                }
 
                 continue;
             }
@@ -85,20 +90,67 @@ final class Whitespace
     {
         $out = [];
         $changed = false;
+        $changedSource = null;
+        $hasSources = false;
         foreach ($children as $child) {
-            $changed = match ($child['type']) {
+            $hasSources = isset($child['_htmlSourceFirst']) || $hasSources;
+            $before = $out[count($out) - 1] ?? null;
+            $removed = match ($child['type']) {
                 'soft_break' => self::appendSoft($out, $child),
                 'hard_break' => self::appendHard($out, $child),
                 'text' => self::appendText($out, $child),
                 default => self::append($out, $child),
-            } || $changed;
+            };
+            if ($removed && $changedSource === null) {
+                $changedSource = self::changedSource($child, $before);
+            }
+            $changed = $removed || $changed;
         }
         if ($changed) {
-            $source = self::lineEndingText($sourceNodes ?? $node->children);
+            $source = $changedSource ?? self::lineEndingText($sourceNodes ?? $node->children);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+        }
+        if ($hasSources) {
+            foreach ($out as &$child) {
+                unset($child['_htmlSourceFirst'], $child['_htmlSourceLast']);
+            }
+            unset($child);
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $child
+     * @param array<string, mixed>|null $before
+     */
+    private static function changedSource(array $child, ?array $before): ?HtmlNode
+    {
+        if ($child['type'] === 'soft_break' && $before !== null && $before['type'] === 'text') {
+            $value = J::str($before, 'value');
+            if (rtrim($value, self::HORIZONTAL) !== $value) {
+                return self::inlineSource($before, false);
+            }
+        }
+        if ($child['type'] === 'hard_break' && $before !== null && $before['type'] === 'soft_break') {
+            return self::inlineSource($before, false);
+        }
+
+        return self::inlineSource($child, true);
+    }
+
+    /**
+     * @param array<string, mixed> $child
+     * @param bool $first
+     */
+    private static function inlineSource(array $child, bool $first): ?HtmlNode
+    {
+        $source = $child[$first ? '_htmlSourceFirst' : '_htmlSourceLast'] ?? null;
+        if (!$source instanceof HtmlNode) {
+            return null;
+        }
+
+        return $source->isText() ? $source : (self::lineEndingText($source->children) ?? $source);
     }
 
     /**

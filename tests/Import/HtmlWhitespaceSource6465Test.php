@@ -65,4 +65,22 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             }
         }
     }
+
+    public function testPreservedCodeDoesNotOwnLaterMathTextLoss(): void
+    {
+        $html = "<p><code>a \nb</code><math><mi>c \nd</mi></math></p>";
+        $result = Carve::importHtml($html);
+        $entries = array_values(array_filter(
+            $result->diagnostics,
+            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                && $diagnostic->message === 'HTML whitespace around a line ending removed',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 30, 34], [
+            $entries[0]->foreignType,
+            $entries[0]->startOffset,
+            $entries[0]->endOffset,
+        ]);
+        self::assertStringNotContainsString('_htmlSource', json_encode($result->document));
+    }
 }
