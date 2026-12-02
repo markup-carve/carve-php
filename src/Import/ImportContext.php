@@ -118,8 +118,7 @@ final class ImportContext
     public function report(HtmlNode $node, string $code, string $message): void
     {
         $severity = ImportTables::CODES[$code] ?? 'warning';
-        $start = $code === 'import-whitespace-normalized' && $node->contentStart >= 0
-            ? $node->contentStart : $node->sourceStart;
+        $start = $node->sourceStart;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,

@@ -7,9 +7,21 @@ namespace MarkupCarve\Carve\Import;
 /**
  * Source ranges for imported HTML nodes. DOM's HTML5 parser does not expose source offsets, so explicit tokens are
  * matched to the copied nodes by tag and occurrence. Implied nodes have no range.
+ *
+ * @phpstan-type TextIndex array{
+ *     byText: array<string, array{ranges: list<array{int, int}>, next: int}>,
+ *     all: array{ranges: list<array{int, int, string}>, next: int}
+ * }
  */
 final class SourceLocations
 {
+    /**
+     * Tags may contain quoted greater-than signs, which do not close the token.
+     *
+     * @var string
+     */
+    private const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+
     /**
      * HTML void elements have no closing token.
      *
@@ -47,7 +59,7 @@ final class SourceLocations
         $inputEnd = strlen($html);
         $raw = null;
         $at = 0;
-        while (preg_match('/<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z][^>]*>/is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
+        while (preg_match('~' . self::MARKUP_TOKEN . '~is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
             [$source, $offset] = $match[0];
             $at = $offset + strlen($source);
             if (self::consumesRaw($raw, $source)) {
@@ -85,6 +97,294 @@ final class SourceLocations
         $positions = [];
         self::assignNodes($root->children, $positions, $tokens);
         self::bound($root->children, strlen($html));
+        $textIndex = null;
+        self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
+    }
+
+    /**
+     * Text nodes occupy the source between their neighboring markup tokens. The decoded text length cannot give that
+     * range because a character reference may occupy several input bytes (C2-M-081).
+     *
+     * @phpstan-param TextIndex|null $textIndex
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param int $start
+     * @param int $end
+     * @param string $html
+     * @param array<mixed>|null $textIndex
+     */
+    private static function assignTextRanges(array $nodes, int $start, int $end, string $html, ?array &$textIndex): int
+    {
+        $cursor = $start;
+        foreach ($nodes as $index => $node) {
+            if ($node->isText()) {
+                $next = $end;
+                for ($following = $index + 1, $count = count($nodes); $following < $count; $following++) {
+                    if ($nodes[$following]->sourceStart >= 0) {
+                        $next = min($next, $nodes[$following]->sourceStart);
+
+                        break;
+                    }
+                }
+                if ($node->isBlank() && $node->parent?->isElement('head') && $node->parent->sourceStart < 0) {
+                    $next = self::headWhitespaceEnd($html, $cursor, $next, $node->name);
+                }
+                $beforeTable = isset($nodes[$index + 1]) && $nodes[$index + 1]->isElement('table');
+                $markup = strpos($html, '<', $cursor);
+                $needsCheck = $beforeTable || ($markup !== false && $markup < $next);
+                $unmatched = $needsCheck
+                    && self::sourceTextValue(substr($html, $cursor, max(0, $next - $cursor))) !== $node->name;
+                $range = ($next <= $cursor || $unmatched) && $node->name !== ''
+                    ? self::relocatedTextRange($html, $node->name, $cursor, $textIndex) : null;
+                $node->sourceStart = $range[0] ?? $cursor;
+                $node->sourceEnd = $range[1] ?? max($cursor, $next);
+                $cursor = $node->sourceEnd;
+
+                continue;
+            }
+            if ($node->sourceStart >= 0) {
+                $cursor = max($cursor, $node->sourceEnd);
+            }
+            $innerStart = $node->contentStart >= 0 ? $node->contentStart : $cursor;
+            $innerEnd = $node->sourceCloseStart >= 0 ? $node->sourceCloseStart : $end;
+            $childEnd = self::assignTextRanges($node->children, $innerStart, max($innerStart, $innerEnd), $html, $textIndex);
+            $contentEnd = self::assignTextRanges($node->content ?? [], $innerStart, max($innerStart, $innerEnd), $html, $textIndex);
+            if ($node->sourceStart < 0) {
+                $cursor = max($cursor, $childEnd, $contentEnd);
+            }
+        }
+
+        return $cursor;
+    }
+
+    private static function headWhitespaceEnd(string $html, int $start, int $limit, string $value): int
+    {
+        $decoded = '';
+        $at = $start;
+        $length = strlen($value);
+        $seen = 0;
+        while ($at < $limit && $seen < $length) {
+            $char = $html[$at++];
+            if ($char === "\r") {
+                if ($at < $limit && $html[$at] === "\n") {
+                    $at++;
+                }
+                $char = "\n";
+            }
+            if (strpbrk($char, " \t\n\f") === false) {
+                break;
+            }
+            $decoded .= $char;
+            $seen++;
+        }
+
+        return $decoded === $value ? $at : $limit;
+    }
+
+    /**
+     * The HTML parser can foster a table's text before the table in DOM order. Find that text's token in input order.
+     * This fallback is used only when DOM sibling positions give an empty or reversed source interval.
+     *
+     * @phpstan-param TextIndex|null $textIndex
+     *
+     * @param-out TextIndex $textIndex
+     *
+     * @param string $html
+     * @param string $text
+     * @param int $after
+     * @param array<mixed>|null $textIndex
+     *
+     * @return array{int, int}|null
+     */
+    private static function relocatedTextRange(string $html, string $text, int $after, ?array &$textIndex): ?array
+    {
+        $textIndex ??= self::textTokenIndex($html);
+        if (isset($textIndex['byText'][$text])) {
+            $entry = &$textIndex['byText'][$text];
+            while (isset($entry['ranges'][$entry['next']])) {
+                [$at, $end] = $entry['ranges'][$entry['next']++];
+                if ($at >= $after) {
+                    return [$at, $end];
+                }
+            }
+        }
+
+        return self::mergedTextRange($text, $after, $textIndex['all']);
+    }
+
+    /**
+     * @return TextIndex
+     */
+    private static function textTokenIndex(string $html): array
+    {
+        $groups = [];
+        $all = [];
+        $stack = [];
+        // A bare `<` is text, including `< b` in a fostered run; only complete markup tokens change the stack.
+        preg_match_all('~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is', $html, $matches, PREG_OFFSET_CAPTURE);
+        foreach ($matches[0] as $at => [$token]) {
+            if ($matches[1][$at][1] >= 0) {
+                self::textTagStack($token, $stack);
+
+                continue;
+            }
+            if (self::rawTextTag($stack) !== null || !self::fosterableText($stack)) {
+                continue;
+            }
+            $at = $matches[2][$at][1];
+            $decoded = self::sourceTextValue($token);
+            $groups[$decoded][] = [$at, $at + strlen($token)];
+            $all[] = [$at, $at + strlen($token), $decoded];
+        }
+        $byText = [];
+        foreach ($groups as $value => $ranges) {
+            $byText[$value] = ['ranges' => $ranges, 'next' => 0];
+        }
+
+        return ['byText' => $byText, 'all' => ['ranges' => $all, 'next' => 0]];
+    }
+
+    private static function sourceTextValue(string $raw): string
+    {
+        $normalized = str_replace(["\r\n", "\r", "\0"], ["\n", "\n", "\u{FFFD}"], $raw);
+
+        // The HTML parser, unlike html_entity_decode, also accepts semicolonless character references.
+        return str_contains($normalized, '&') ? HtmlParser::parse($normalized)->plain() : $normalized;
+    }
+
+    /**
+     * A table can move only its own text out. Content of a cell, caption, script or other child stays there; a nested
+     * table inside a cell can still move its own text.
+     *
+     * @param array<string> $stack
+     */
+    private static function fosterableText(array $stack): bool
+    {
+        for ($i = count($stack) - 1; $i >= 0; $i--) {
+            if ($stack[$i] !== 'table') {
+                continue;
+            }
+            foreach (array_slice($stack, $i + 1) as $inside) {
+                if (!in_array($inside, ['tbody', 'thead', 'tfoot', 'tr'], true)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return true;
+    }
+
+    /**
+     * Track elements whose text stays inside a table instead of being foster-parented before it.
+     *
+     * @param string $token
+     * @param array<string> $stack
+     */
+    private static function textTagStack(string $token, array &$stack): void
+    {
+        $raw = self::rawTextTag($stack);
+        if ($raw !== null) {
+            if ($raw !== 'plaintext' && preg_match('~^</' . preg_quote($raw, '~') . '(?=[\s/>])~i', $token) === 1) {
+                array_pop($stack);
+            }
+
+            return;
+        }
+        if (preg_match('~^</\s*([A-Za-z][A-Za-z0-9:-]*)~', $token, $name) === 1) {
+            $tag = strtolower($name[1]);
+            for ($i = count($stack) - 1; $i >= 0; $i--) {
+                if ($stack[$i] === $tag) {
+                    $stack = array_slice($stack, 0, $i);
+
+                    break;
+                }
+            }
+
+            return;
+        }
+        if (preg_match('~^<([A-Za-z][A-Za-z0-9:-]*)~', $token, $name) !== 1) {
+            return;
+        }
+        $tag = strtolower($name[1]);
+        self::implicitTableClose($tag, $stack);
+        $foreign = $tag === 'svg' || $tag === 'math' || in_array('svg', $stack, true) || in_array('math', $stack, true);
+        $selfClosed = $foreign && preg_match('~/\s*>$~', $token) === 1;
+        if (!isset(self::VOID[$tag]) && !$selfClosed) {
+            $stack[] = $tag;
+        }
+    }
+
+    /**
+     * @param array<string> $stack
+     */
+    private static function rawTextTag(array $stack): ?string
+    {
+        $last = $stack === [] ? null : $stack[array_key_last($stack)];
+
+        return in_array($last, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
+            ? $last : null;
+    }
+
+    /**
+     * Table row and cell openers implicitly close an earlier row or cell before the new content starts.
+     *
+     * @param string $tag
+     * @param array<string> $stack
+     */
+    private static function implicitTableClose(string $tag, array &$stack): void
+    {
+        if (!in_array($tag, ['tr', 'td', 'th', 'tbody', 'thead', 'tfoot'], true)) {
+            return;
+        }
+        $table = array_search('table', array_reverse($stack, true), true);
+        if ($table === false) {
+            return;
+        }
+        for ($i = count($stack) - 1; $i > $table; $i--) {
+            if (
+                in_array($tag, ['tbody', 'thead', 'tfoot'], true)
+                || ($tag === 'tr' && $stack[$i] === 'tr')
+                || (in_array($tag, ['td', 'th'], true) && in_array($stack[$i], ['td', 'th'], true))
+            ) {
+                $stack = array_slice($stack, 0, $i);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Foster parenting can combine text from several positions inside one table into one DOM text node. The parser
+     * keeps their text in source order, so match successive text pieces while skipping unrelated element content.
+     *
+     * @param string $text
+     * @param int $after
+     * @param array{ranges: list<array{int, int, string}>, next: int} $entry
+     *
+     * @return array{int, int}|null
+     */
+    private static function mergedTextRange(string $text, int $after, array &$entry): ?array
+    {
+        $start = null;
+        $end = null;
+        $rest = $text;
+        foreach ($entry['ranges'] as $index => [$at, $finish, $part]) {
+            if ($index < $entry['next'] || $at < $after || $part === '' || !str_starts_with($rest, $part)) {
+                continue;
+            }
+            $start ??= $at;
+            $end = $finish;
+            $rest = substr($rest, strlen($part));
+            if ($rest === '') {
+                $entry['next'] = $index + 1;
+
+                return [$start, $end];
+            }
+        }
+
+        return null;
     }
 
     /**
