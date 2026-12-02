@@ -351,6 +351,21 @@ final class Text
     private static ?array $nestedCap = null;
 
     /**
+     * Whether the current first local write reached the nested bracket depth cap.
+     */
+    private static bool $depthCapSeen = false;
+
+    public static function resetDepthCapSeen(): void
+    {
+        self::$depthCapSeen = false;
+    }
+
+    public static function depthCapSeen(): bool
+    {
+        return self::$depthCapSeen;
+    }
+
+    /**
      * `blockRead()` by line, at most `BLOCK_READS` of them.
      *
      * @var array<string, array{int, string}>
@@ -2164,6 +2179,7 @@ final class Text
             if (self::$nestedCap === null || self::$nestedCap[0] !== $flat) {
                 self::$nestedCap = [$flat, self::openDepth($flat) >= Tables::INLINE_DEPTH];
             }
+            self::$depthCapSeen = self::$depthCapSeen || self::$nestedCap[1];
             if (self::$conservative || self::$nestedCap[1]) {
                 return true;
             }

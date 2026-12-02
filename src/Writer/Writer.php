@@ -1861,8 +1861,10 @@ final class Writer
     {
         $risk = self::hasRoundRisk($tree);
         $noteSource = self::noteRoundSource($tree, $layout, $parsed);
+        Text::resetDepthCapSeen();
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups]
             = self::firstWrite($tree, $layout, $options, $risk || self::plainGroups($tree, $options), $parsed === null);
+        $depthCapSeen = Text::depthCapSeen();
         $localOwn = self::$localOwn;
         $cellTicks = self::$cellTicks;
         // C2-I-060: a brace glued before the opener of a node takes the node's mark, so the bare form never reads back,
@@ -1942,6 +1944,7 @@ final class Writer
             $risk,
             $undecided,
             $unsettledByKind,
+            $depthCapSeen,
         );
         if ($settled !== null) {
             return $settled;
@@ -2492,6 +2495,7 @@ final class Writer
      * @param bool $undecided
      * @param bool $risk
      * @param string|null $parsed
+     * @param bool $depthCapSeen
      */
     private static function checkedEarlySettlement(
         array $tree,
@@ -2503,6 +2507,7 @@ final class Writer
         bool $risk,
         bool $undecided,
         bool $unsettledByKind,
+        bool $depthCapSeen,
     ): ?WriteResult {
         // `writeChecked()` tried the groups alone before the kind check where the tree has round risk or the plan is
         // undecided.
@@ -2514,7 +2519,7 @@ final class Writer
         if ($settled !== null) {
             return $settled;
         }
-        if ($parsed !== null && $risk && !$undecided && $result->diagnostics === []) {
+        if ($parsed !== null && $risk && !$undecided && !$depthCapSeen && $result->diagnostics === []) {
             $planned = self::planCandidate($tree, $layout, $options);
             if ($planned !== null) {
                 return $planned;
