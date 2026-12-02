@@ -22,3 +22,4 @@ jobs:
     uses: markup-carve/carve/.github/workflows/engine-gates.yml@ci/engine-gates-pr-body
     with:
       engine: php
+      carve-ref: ci/engine-gates-pr-body
