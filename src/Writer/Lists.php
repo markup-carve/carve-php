@@ -47,12 +47,13 @@ final class Lists
             return self::letters($style, $delimiter, $start, $count);
         }
 
-        return self::decimal($w, $path, $delimiter, $start, $count);
+        return self::decimal($node, $w, $path, $delimiter, $start, $count);
     }
 
     /**
      * C2-W-044: a decimal list, with the bare dot or with written numbers.
      *
+     * @param array<mixed> $node
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param string $path
      * @param string $delimiter
@@ -61,7 +62,7 @@ final class Lists
      *
      * @return array{0: array<string>, 1: string|null}
      */
-    private static function decimal(State $w, string $path, string $delimiter, int $start, int $count): array
+    private static function decimal(array $node, State $w, string $path, string $delimiter, int $start, int $count): array
     {
         if ($start > self::MAX_DECIMAL || $start < 0) {
             // C2-W-044, C2-B-219: neither a marker nor a start attribute holds it.
@@ -70,7 +71,8 @@ final class Lists
         }
         // C2-L-030, C2-L-031: the bare dot for a decimal list with the period, unless the sidecar records numbers.
         $behindBareDot = $w->bareDotLead !== null && $w->bareDotLead === $w->lead;
-        $bare = $delimiter === '.' && !$behindBareDot && $w->fact($path, 'bare') !== false;
+        $bare = $delimiter === '.' && !$behindBareDot && $w->fact($path, 'bare') !== false
+            && !self::startsWithDotSpace($node);
         if ($bare) {
             return [array_fill(0, $count, '.'), $start === 1 ? null : (string)$start];
         }
@@ -80,6 +82,49 @@ final class Lists
         }
 
         return [$markers, null];
+    }
+
+    /**
+     * C2-W-044: a bare marker cannot precede text opening with ". " without an unplaced escape.
+     *
+     * @param array<mixed> $node
+     */
+    private static function startsWithDotSpace(array $node): bool
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $item) {
+            if (is_array($item) && self::itemStartsWithDotSpace($item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $item
+     */
+    private static function itemStartsWithDotSpace(array $item): bool
+    {
+        if (is_array($item['task'] ?? null)) {
+            return false;
+        }
+        $children = is_array($item['children'] ?? null) ? $item['children'] : [];
+        $first = $children[0] ?? null;
+        if (!is_array($first) || ($first['type'] ?? null) !== 'paragraph') {
+            return false;
+        }
+        $text = '';
+        foreach (is_array($first['children'] ?? null) ? $first['children'] : [] as $inline) {
+            if (!is_array($inline) || ($inline['type'] ?? null) !== 'text') {
+                break;
+            }
+            $text .= Inline::strOr($inline, 'value', '');
+            if (strlen($text) >= 2) {
+                break;
+            }
+        }
+
+        return str_starts_with($text, '. ');
     }
 
     /**
