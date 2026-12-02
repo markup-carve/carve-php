@@ -850,7 +850,7 @@ final class BlockReader
             }
             $last = count($pieces) - 1;
             foreach ($pieces as $i => $piece) {
-                $children = $this->lineInline($piece, $stanza);
+                $children = $this->lineInline($piece, $stanza, $i === $last && !$closing);
                 if ($i === $last ? $closing : self::needsHardBreak($children)) {
                     $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
                 } elseif (isset($breaks[$i])) {
@@ -897,10 +897,11 @@ final class BlockReader
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
+     * @param bool $stanzaEnd
      *
      * @return array<array<string, mixed>>
      */
-    private function lineInline(array $nodes, HtmlNode $host): array
+    private function lineInline(array $nodes, HtmlNode $host, bool $stanzaEnd = false): array
     {
         $children = [];
         $dropped = [];
@@ -912,13 +913,57 @@ final class BlockReader
             array_push($children, ...$part);
         }
         $children = Whitespace::coalesce($children);
+        // Counted before C2-M-111 reads no-break spaces as spaces, which stay content.
+        $end = $children[count($children) - 1] ?? null;
+        $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
         if (($children[0]['type'] ?? null) === 'soft_break') {
             array_shift($children);
         }
         $lead = true;
         $children = self::verseSpaces($children, $lead);
+        $line = Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context, $nodes, $dropped);
+        if ($tail === 0) {
+            return $line;
+        }
+        $source = $end['_htmlSourceLast'] ?? null;
 
-        return Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context, $nodes, $dropped);
+        return $this->trimStanzaEnd($line, $tail, $source instanceof HtmlNode ? $source : ($nodes[count($nodes) - 1] ?? $host));
+    }
+
+    private static function trailingHorizontal(string $value): int
+    {
+        return strlen($value) - strlen(rtrim($value, " \t"));
+    }
+
+    /**
+     * C2-M-018, C2-M-020: the `$tail` spaces and tabs at the end of a line-block stanza go, reported at the text that
+     * held them. A line block keeps U+000C and span edges.
+     *
+     * @param array<array<string, mixed>> $line
+     * @param int $tail
+     * @param \MarkupCarve\Carve\Import\HtmlNode $source
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function trimStanzaEnd(array $line, int $tail, HtmlNode $source): array
+    {
+        $index = count($line) - 1;
+        if ($index < 0 || $line[$index]['type'] !== 'text') {
+            return $line;
+        }
+        $value = J::str($line[$index], 'value');
+        $count = min($tail, self::trailingHorizontal($value));
+        if ($count === 0) {
+            return $line;
+        }
+        if ($count === strlen($value)) {
+            array_pop($line);
+        } else {
+            $line[$index]['value'] = substr($value, 0, -$count);
+        }
+        $this->context->report($source, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
+
+        return $line;
     }
 
     /**
