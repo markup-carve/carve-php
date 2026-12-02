@@ -2251,7 +2251,8 @@ final class Blocks
                 $path . '/children',
                 $prefix . str_repeat(' ', $behind + $width),
                 $tight,
-                $behind === 0 ? null : $prefix . str_repeat(' ', $width),
+                $behind === 0 || ($node['type'] ?? '') !== 'list_item' || !isset($node['task'])
+                    ? null : $prefix . str_repeat(' ', $width),
             );
         } finally {
             $this->bodyOwner = $priorOwner;
