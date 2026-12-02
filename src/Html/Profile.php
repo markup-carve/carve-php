@@ -621,7 +621,7 @@ final class Profile
                 $out .= '[img: ' . PlainText::str($node->f['alt'] ?? '') . ']';
             } elseif (in_array($node->type, ['raw_inline', 'xref', 'symbol'], true)) {
                 $out .= $this->inlineText($node);
-            } elseif ($node->type === 'inline_extension') {
+            } elseif ($node->type === 'inline_extension' && ($node->f['name'] ?? null) !== 'index') {
                 $out .= $this->blockInlineText($this->extensionView($node));
             } elseif ($node->children !== null && PlainText::usesChildren($node->type)) {
                 $out .= $this->blockInlineText($node->children);

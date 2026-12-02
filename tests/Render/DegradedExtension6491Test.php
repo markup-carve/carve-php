@@ -52,4 +52,12 @@ final class DegradedExtension6491Test extends TestCase
 
         $this->assertSame('<p>&gt; [img: a]</p>', $result->html);
     }
+
+    public function testIndexExtensionGivesNoTextInABlockDegradedAsAWhole(): void
+    {
+        // C2-H-165 uses the C2-H-143 text there, and C2-H-143 gives an `index` extension nothing.
+        $result = Carve::renderWithDiagnostics("::: note\n:badge[:index[s] t]\n:::\n", ['profile' => 'minimal']);
+
+        $this->assertSame('<p> t</p>', $result->html);
+    }
 }
