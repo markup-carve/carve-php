@@ -24,12 +24,14 @@ final class GfmTableFootnotePipes
 
                 continue;
             }
-            if (self::separator($lines[$index + 1] ?? '') && str_contains($line, '|')) {
+            $content = self::containerContent($line);
+            $next = self::containerContent($lines[$index + 1] ?? '');
+            if (self::separator($next) && str_contains($content, '|')) {
                 $table = true;
-            } elseif ($table && !str_contains($line, '|')) {
+            } elseif ($table && !str_contains($content, '|')) {
                 $table = false;
             }
-            if ($table && !self::separator($line)) {
+            if ($table && !self::separator($content)) {
                 $lines[$index] = self::cell($line, $definitions);
             }
         }
