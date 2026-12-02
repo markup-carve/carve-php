@@ -105685,6 +105685,355 @@
     "diagnosticsComplete": true
    },
    "from": []
+  },
+  {
+  "id": "CC-2755",
+  "clauses": [
+   "C2-M-012",
+   "C2-M-016",
+   "C2-M-018",
+   "C2-M-029"
+  ],
+  "why": "C2-M-012: A run that holds only whitespace gives nothing. C2-M-016: Whitespace here is the ASCII whitespace of the HTML Standard: space, tab, line feed, form feed and carriage return. C2-M-018: A no-break space is no whitespace and stays. C2-M-029: A `<div>` is a `div`, unless C2-M-024 or the table \"Conventions\" makes it something else.",
+  "summary": "carve#7243: a bare no-break space entity is a paragraph in a div",
+  "kind": "import",
+  "html": "<div>&nbsp;</div>",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "div",
+     "children": [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "text",
+         "value": " "
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "carve": ":::\n \n:::\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+  "id": "CC-2756",
+  "clauses": [
+   "C2-M-012",
+   "C2-M-016",
+   "C2-M-018",
+   "C2-M-029"
+  ],
+  "why": "C2-M-012: A run that holds only whitespace gives nothing. C2-M-016: Whitespace here is the ASCII whitespace of the HTML Standard: space, tab, line feed, form feed and carriage return. C2-M-018: A no-break space is no whitespace and stays. C2-M-029: A `<div>` is a `div`, unless C2-M-024 or the table \"Conventions\" makes it something else.",
+  "summary": "carve#7243: a bare narrow no-break space is a paragraph in a div",
+  "kind": "import",
+  "html": "<div> </div>",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "div",
+     "children": [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "text",
+         "value": " "
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "carve": ":::\n \n:::\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+  "id": "CC-2757",
+  "clauses": [
+   "C2-M-012",
+   "C2-M-016",
+   "C2-M-029"
+  ],
+  "why": "C2-M-012: A run that holds only whitespace gives nothing. C2-M-016: Whitespace here is the ASCII whitespace of the HTML Standard: space, tab, line feed, form feed and carriage return. C2-M-029: A `<div>` is a `div`, unless C2-M-024 or the table \"Conventions\" makes it something else.",
+  "summary": "carve#7243: a bare ideographic space is a paragraph in a div",
+  "kind": "import",
+  "html": "<div>　</div>",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "div",
+     "children": [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "text",
+         "value": "　"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "carve": ":::\n　\n:::\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+  "id": "CC-2758",
+  "clauses": [
+   "C2-M-012",
+   "C2-M-016",
+   "C2-M-029"
+  ],
+  "why": "C2-M-012: A run that holds only whitespace gives nothing. C2-M-016: Whitespace here is the ASCII whitespace of the HTML Standard: space, tab, line feed, form feed and carriage return. C2-M-029: A `<div>` is a `div`, unless C2-M-024 or the table \"Conventions\" makes it something else.",
+  "summary": "carve#7243: an ASCII-space-only bare run gives no paragraph",
+  "kind": "import",
+  "html": "<div> </div>",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "div",
+     "children": []
+    }
+   ],
+   "carve": ":::\n\n:::\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+   "id": "CC-2759",
+   "clauses": ["C2-B-010", "C2-W-062", "C2-W-117"],
+   "why": "C2-B-010: A line ends at LF, a CR directly before that LF is not part of the line, and a lone CR is not a line end. C2-W-062: A cell is written as its prefix glued to the opening pipe, one space, its content and one space before the next pipe. C2-W-117: For every node, field and value of a supplied tree that no clause of this document writes in a form that reads back to the same value, the writer writes the nearest form it can spell, or leaves the node or field out, and reports the loss",
+   "summary": "a lone CR at the end of a pipe cell stays inside the row line without a loss (carve#6714)",
+   "kind": "write",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [{
+     "type": "table",
+     "columns": [{"type": "table_column"}],
+     "children": [{"type": "table_body", "children": [{"type": "table_row", "children": [{
+      "type": "table_cell", "header": false,
+      "children": [{"type": "cell_paragraph", "children": [{"type": "text", "value": "b\r"}]}]
+     }]}]}]
+    }]
+   },
+   "options": {},
+   "expected": {"carve": "| b\r |\n", "diagnostics": [], "diagnosticsComplete": true},
+   "from": []
+  },
+  {
+    "id": "CC-2763",
+    "clauses": [
+      "C2-B-238",
+      "C2-W-160",
+      "C2-W-088"
+    ],
+    "why": "C2-B-238: The label is inline content on that line: a bracket pair inside it nests as in an inline extension, and a bracket that a backslash escapes or that stands inside a code span does not count.",
+    "summary": "a text backtick before a code span in a leaf label keeps its escape (carve-js#6076)",
+    "kind": "write",
+    "tree": {
+      "type": "document",
+      "astVersion": "2.0",
+      "children": [
+        {
+          "type": "leaf_extension",
+          "name": "a",
+          "children": [
+            {
+              "type": "text",
+              "value": "`"
+            },
+            {
+              "type": "code",
+              "value": "]"
+            }
+          ]
+        }
+      ]
+    },
+    "options": {},
+    "expected": {
+      "carve": "::a[\\``]`]\n",
+      "diagnostics": [],
+      "diagnosticsComplete": true
+    },
+    "from": []
+  },
+  {
+  "id": "CC-2764",
+  "clauses": [
+   "C2-W-011",
+   "C2-W-117",
+   "C2-W-158"
+  ],
+  "why": "C2-W-011: A Carve writer reports every supplied node or field that source cannot spell with `structure-unspellable` or `field-unspellable`, naming its JSON path (C2-A-175). C2-W-117: No such loss is silent. C2-W-158: The writer lists its entries on a supplied tree in document order of their paths",
+  "summary": "two unspellable HTML links in one paragraph have separate ordered writer losses (carve#7342)",
+  "kind": "import",
+  "html": "<p><a href=\"x y\"> </a><a href=\"x y\"> </a></p>",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "children": [
+        {
+         "type": "text",
+         "value": " "
+        }
+       ],
+       "href": "x y"
+      },
+      {
+       "type": "link",
+       "children": [
+        {
+         "type": "text",
+         "value": " "
+        }
+       ],
+       "href": "x y"
+      }
+     ]
+    }
+   ],
+   "carve": "[ ](x y)[ ](x y)\n",
+   "diagnostics": [
+    {
+     "code": "structure-unspellable",
+     "path": "/children/0/children/0"
+    },
+    {
+     "code": "structure-unspellable",
+     "path": "/children/0/children/1"
+    }
+   ],
+   "diagnosticsComplete": true,
+   "diagnosticsOrdered": true
+  },
+  "from": []
+ },
+  {
+   "id": "CC-2765",
+   "clauses": ["C2-M-050", "C2-M-013"],
+   "why": "C2-M-050: `<a>` without an `href` is its content C2-M-013: A run that holds only `<img>` elements, whitespace and comments gives one image paragraph per `<img>`",
+   "summary": "carve#7343: a transparent anchor around a list image imports without writer loss",
+   "kind": "import",
+   "html": "<ul><li><a><img src=\"i.png\" alt=\"a\"></a></li></ul>",
+   "options": {},
+   "expected": {
+    "children": [{"type": "list", "marker": {"kind": "bullet", "char": "-"}, "spacing": "tight", "children": [
+     {"type": "list_item", "children": [{"type": "paragraph", "role": "image", "children": [
+      {"type": "image", "src": "i.png", "alt": "a"}
+     ]}]}
+    ]}],
+    "carve": "- ![a](i.png)\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2766",
+   "clauses": ["C2-B-146", "C2-W-117", "C2-W-015", "C2-W-011"],
+   "why": "C2-B-146: A line of `^`, one or more spaces and content is a caption line by its shape. C2-W-117: the writer writes the nearest form it can spell, or leaves the node or field out, and reports the loss C2-W-015: A paragraph promoted to a block image is written as its source spelling, the image alone on its line. C2-W-011: a decorative image, `decorative: true` and no `alt` (C2-A-115), which is written with empty brackets and not reported",
+   "summary": "carve#7345: imported empty figure caption is omitted without losing the image role",
+   "kind": "import",
+   "html": "<figure><img src=\"i.png\" alt=\"\"><figcaption><a></a></figcaption></figure>",
+   "options": {},
+   "expected": {
+    "children": [{"type": "paragraph", "role": "image", "children": [{"type": "image", "src": "i.png", "decorative": true}], "caption": {"type": "caption", "children": []}}],
+    "carve": "![](i.png)\n",
+    "diagnostics": [{"code": "structure-unspellable", "path": "/children/0/caption"}],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2767",
+   "clauses": ["C2-B-146", "C2-W-117"],
+   "why": "C2-B-146: A line of `^`, one or more spaces and content is a caption line by its shape. C2-W-117: the writer writes the nearest form it can spell, or leaves the node or field out, and reports the loss",
+   "summary": "carve#7345: an empty code caption is omitted with one caption loss",
+   "kind": "write",
+   "tree": {"type": "document", "astVersion": "2.0", "children": [{"type": "code_block", "value": "x\n", "caption": {"type": "caption", "children": []}}]},
+   "options": {},
+   "expected": {
+    "carve": "```\nx\n```\n",
+    "diagnostics": [{"code": "structure-unspellable", "path": "/children/0/caption"}],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2772",
+   "clauses": ["C2-M-029", "C2-M-061", "C2-M-068", "C2-M-082"],
+   "why": "C2-M-029: `<hr>` is a `thematic_break`. C2-M-061: A heading element among the children of the section before that `<ol>`, the label other renderers write for their notes, gives no node and is dropped without a report. C2-M-068: The importer returns a tree that the 0.2 reader accepts and that the writer can spell wherever the HTML holds a fact Carve can hold. C2-M-082: Every fact of the input that the tree does not hold, and every change of a fact, is reported, except where a clause says the drop is not reported.",
+   "summary": "an hr before a discarded endnotes heading remains a thematic break",
+   "kind": "import",
+   "html": "<p>Ref<a role=\"doc-noteref\" href=\"#fn1\">1</a></p><section role=\"doc-endnotes\"><hr><h2>Notes</h2><ol><li id=\"fn1\"><p>Note</p></li></ol></section>",
+   "options": {},
+   "expected": {
+    "children": [
+     {"type": "paragraph", "children": [
+      {"type": "text", "value": "Ref"},
+      {"type": "footnote_ref", "key": "1", "namespace": "footnote"}
+     ]},
+     {"type": "thematic_break"},
+     {"type": "footnote", "key": "1", "namespace": "footnote", "children": [
+      {"type": "paragraph", "children": [{"type": "text", "value": "Note"}]}
+     ]}
+    ],
+    "carve": "Ref[^1]\n\n***\n\n[^1]: Note\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2777",
+   "clauses": ["C2-H-089", "C2-M-029", "C2-M-061", "C2-M-068"],
+   "why": "C2-H-089: then `<hr>`, then `<ol>` with one `<li id=\"fnN\">` per note in number order C2-M-029: All three take their attributes. C2-M-061: A heading element among the children of the section before that `<ol>`, the label other renderers write for their notes, gives no node and is dropped without a report. C2-M-068: The importer returns a tree that the 0.2 reader accepts and that the writer can spell wherever the HTML holds a fact Carve can hold.",
+   "summary": "an attributed hr next to an endnotes list is authored, not the generated separator",
+   "kind": "import",
+   "html": "<p>Ref<a role=\"doc-noteref\" href=\"#fn1\">1</a></p><section role=\"doc-endnotes\"><h2>Notes</h2><hr class=\"rule\"><ol><li id=\"fn1\"><p>Note</p></li></ol></section>",
+   "options": {},
+   "expected": {
+    "children": [
+     {"type": "paragraph", "children": [
+      {"type": "text", "value": "Ref"},
+      {"type": "footnote_ref", "key": "1", "namespace": "footnote"}
+     ]},
+     {"type": "thematic_break", "attrs": {"classes": ["rule"]}},
+     {"type": "footnote", "key": "1", "namespace": "footnote", "children": [
+      {"type": "paragraph", "children": [{"type": "text", "value": "Note"}]}
+     ]}
+    ],
+    "carve": "Ref[^1]\n\n{.rule}\n***\n\n[^1]: Note\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
   }
  ]
 }

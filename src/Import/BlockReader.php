@@ -579,21 +579,23 @@ final class BlockReader
         }
         $parts = $this->titled($node);
         $index = (int)array_search($ordered, $parts['rest'], true);
-        $before = array_values(array_filter(
-            array_slice($parts['rest'], 0, $index),
-            static fn (HtmlNode $child): bool => !$child->isElement() || self::headingLevel($child) === null,
-        ));
-        // The renderer's rule immediately before the list is structural; any earlier rule is ordinary content.
+        $before = array_slice($parts['rest'], 0, $index);
+        // The renderer's rule immediately before the list is structural. Check the original order before discarding
+        // pre-list headings, so a break separated from the list by a heading remains ordinary content.
         $separator = count($before) - 1;
         while ($separator >= 0 && $before[$separator]->isBlank()) {
             $separator--;
         }
-        if ($separator >= 0 && $before[$separator]->isElement('hr')) {
+        if ($separator >= 0 && $before[$separator]->isElement('hr') && $before[$separator]->attrs === []) {
             array_splice($before, $separator, 1);
         }
+        $visible = array_values(array_filter(
+            $before,
+            static fn (HtmlNode $child): bool => !$child->isElement() || self::headingLevel($child) === null,
+        ));
 
         return array_merge(
-            $this->flow($before, $node),
+            $this->flow($visible, $node),
             $this->notesDirective($node, $parts),
             $this->flow(array_slice($parts['rest'], $index + 1), $node),
         );
