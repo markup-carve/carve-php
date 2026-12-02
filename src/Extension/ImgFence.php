@@ -181,7 +181,9 @@ final class ImgFence
                 continue;
             }
             if (
-                !isset(self::ATTRIBUTES[$attribute->name]) || $attribute->namespaceURI !== null
+                (!isset(self::ATTRIBUTES[$attribute->name])
+                    && !str_starts_with($attribute->name, 'aria-')
+                    && !str_starts_with($attribute->name, 'data-')) || $attribute->namespaceURI !== null
                 || preg_match('/(?:url\s*\(|(?:https?|data|javascript):)/i', $attribute->value) === 1
             ) {
                 $element->removeAttributeNode($attribute);
