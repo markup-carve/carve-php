@@ -43,6 +43,24 @@ final class ImportReadiness7379To7381Test extends TestCase
         self::assertSame($input, $source);
     }
 
+    public function testEscapedPipeCallInsideQuotedGfmTableStaysText(): void
+    {
+        $input = "[^a|b]: Note.\n\n> | T[^a\\|b] |\n> |---|\n";
+        $source = Carve::importDocument($input, ['from' => 'gfm'])->source;
+        self::assertSame("> |= T\\[^a\\|b] |\n\n[^a|b]: Note.\n", $source);
+    }
+
+    public function testTableShapedRawHtmlAndIndentedCodeStayLiteral(): void
+    {
+        $html = "<div>\n| [^a\\|b] |\n|---|\n</div>\n";
+        $source = Carve::importDocument($html, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('| [^a\\|b] |', $source);
+
+        $code = "    | [^a\\|b] |\n    |---|\n";
+        $source = Carve::importDocument($code, ['from' => 'gfm'])->source;
+        self::assertStringContainsString('| [^a\\|b] |', $source);
+    }
+
     public function testQuotedAttributePipeDoesNotMakeADjotTable(): void
     {
         $source = Carve::importDocument("| a{title=\"`x|y`\"} |\n", ['from' => 'djot'])->source;

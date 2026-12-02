@@ -16,20 +16,22 @@ final class GfmTableFootnotePipes
             return $input;
         }
         $lines = explode("\n", $input);
-        [$definitions, $fenced] = self::sourceContext($lines);
+        [$definitions, $ignored] = self::sourceContext($lines);
         $table = false;
         foreach ($lines as $index => $line) {
-            if (isset($fenced[$index])) {
+            if (isset($ignored[$index])) {
                 $table = false;
 
                 continue;
             }
-            if (self::separator($lines[$index + 1] ?? '') && str_contains($line, '|')) {
+            $content = self::containerContent($line);
+            $next = self::containerContent($lines[$index + 1] ?? '');
+            if (self::separator($next) && str_contains($content, '|')) {
                 $table = true;
-            } elseif ($table && !str_contains($line, '|')) {
+            } elseif ($table && !str_contains($content, '|')) {
                 $table = false;
             }
-            if ($table && !self::separator($line)) {
+            if ($table && !self::separator($content)) {
                 $lines[$index] = self::cell($line, $definitions);
             }
         }
@@ -41,6 +43,14 @@ final class GfmTableFootnotePipes
     {
         return str_contains($line, '|')
             && preg_match('/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/', $line) === 1;
+    }
+
+    private static function containerContent(string $line): string
+    {
+        $line = preg_replace('/^(?: {0,3}>[ \t]?)+/', '', $line) ?? $line;
+        $line = ltrim($line, " \t");
+
+        return preg_replace('/^(?:[-*+]|\d+[.)])[ \t]+(?=\|)/', '', $line) ?? $line;
     }
 
     /**
@@ -69,11 +79,21 @@ final class GfmTableFootnotePipes
     private static function sourceContext(array $lines): array
     {
         $definitions = [];
-        $fenced = [];
+        $ignored = [];
         $fence = '';
+        $raw = '';
         foreach ($lines as $index => $line) {
-            if (preg_match('/^ {0,3}(`{3,}|~{3,})/', $line, $match) === 1) {
-                $fenced[$index] = true;
+            $content = self::containerContent($line);
+            if ($raw !== '') {
+                $ignored[$index] = true;
+                if (($raw === 'blank' && trim($content) === '') || ($raw !== 'blank' && str_contains($content, $raw))) {
+                    $raw = '';
+                }
+
+                continue;
+            }
+            if (preg_match('/^(`{3,}|~{3,})/', $content, $match) === 1) {
+                $ignored[$index] = true;
                 if ($fence === '') {
                     $fence = $match[1];
                 } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence)) {
@@ -83,15 +103,46 @@ final class GfmTableFootnotePipes
                 continue;
             }
             if ($fence !== '') {
-                $fenced[$index] = true;
+                $ignored[$index] = true;
 
                 continue;
             }
-            if (preg_match('/^ {0,3}\[\^([^\]]*\\\\\|[^\]]*)\]:/', $line, $match) === 1) {
+            if (preg_match('/^( {4,}|\t)/', $line) === 1) {
+                $ignored[$index] = true;
+
+                continue;
+            }
+            $raw = self::rawBlockEnd($content);
+            if ($raw !== '') {
+                $ignored[$index] = true;
+                if ($raw !== 'blank' && str_contains($content, $raw)) {
+                    $raw = '';
+                }
+
+                continue;
+            }
+            if (preg_match('/^\[\^([^\]]*\\\\\|[^\]]*)\]:/', $content, $match) === 1) {
                 $definitions[GfmNotes::fold($match[1])] = true;
             }
         }
 
-        return [$definitions, $fenced];
+        return [$definitions, $ignored];
+    }
+
+    private static function rawBlockEnd(string $content): string
+    {
+        if (str_starts_with($content, '<!--')) {
+            return '-->';
+        }
+        if (preg_match('/^<(script|pre|style|textarea)(?:[ \t>])/i', $content, $match) === 1) {
+            return '</' . strtolower($match[1]) . '>';
+        }
+        $blockTag = '/^<\/?(?:address|article|aside|blockquote|body|div|footer|form|h[1-6]'
+            . '|head|header|html|main|nav|ol|section|table|ul)(?:[ \t>\/])/i';
+        if (preg_match($blockTag, $content) === 1) {
+            return 'blank';
+        }
+
+        return '';
     }
 }
