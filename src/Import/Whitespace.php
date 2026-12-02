@@ -93,7 +93,7 @@ final class Whitespace
             } || $changed;
         }
         if ($changed) {
-            $source = $node->sourceStart < 0 ? self::lineEndingText($node->children) : null;
+            $source = self::lineEndingText($node->children);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
