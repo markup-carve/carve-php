@@ -387,6 +387,11 @@ final class CoreLayout
         return $at >= $this->n || $this->lines[$at] === '';
     }
 
+    private static function thematicBreak(string $line): bool
+    {
+        return strlen($line) >= 3 && strspn($line, '*') === strlen($line);
+    }
+
     /**
      * @param int $i
      * @param string $pad
@@ -395,8 +400,17 @@ final class CoreLayout
      */
     private function paragraph(int $i, string $pad): int
     {
+        if (self::thematicBreak($this->lines[$i])) {
+            $this->out[] = $pad . '<hr>';
+
+            return $i + 1;
+        }
         $parts = [];
         while ($i < $this->n && $this->lines[$i] !== '') {
+            // C2-B-200: a thematic break interrupts the paragraph.
+            if ($parts !== [] && self::thematicBreak($this->lines[$i])) {
+                break;
+            }
             $html = $this->inline($this->lines[$i]);
             if ($html === null) {
                 return -1;

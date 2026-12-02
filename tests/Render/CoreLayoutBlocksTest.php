@@ -90,6 +90,32 @@ final class CoreLayoutBlocksTest extends TestCase
     /**
      * @return array<string, array{0: string}>
      */
+    public static function thematicBreakProvider(): array
+    {
+        return [
+            'between paragraphs' => ["before\n\n***\n\nafter"],
+            'between heading sections' => ["# A\n\n***\n\n## B"],
+            'immediately after paragraph' => ["before\n***\nafter"],
+            'at start' => ["***\n\nafter"],
+            'at end' => ["before\n\n***"],
+            'four stars' => ["before\n\n****\n\nafter"],
+            'after list' => ["- item\n\n***\n\nafter"],
+            'before list' => ["***\n\n- item"],
+            'two breaks' => ["***\n***"],
+        ];
+    }
+
+    #[DataProvider('thematicBreakProvider')]
+    public function testThematicBreakMatchesFullPipeline(string $source): void
+    {
+        $html = CoreLayout::render($source);
+        self::assertNotNull($html);
+        self::assertSame(Carve::render($source, ['strictLosses' => false]), $html);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
     public static function fallbackProvider(): array
     {
         return [
@@ -125,6 +151,8 @@ final class CoreLayoutBlocksTest extends TestCase
             'unclosed emphasis' => ['a /b'],
             'link then word' => ['a [b](https://b.org)c'],
             'second list after blank' => ["- a\n\n---"],
+            'break inside quote' => ["> quote\n> ***"],
+            'break inside list item' => ["- item\n  ***"],
             'blank before second nested list' => ["- a\n  - b\n\n  - c"],
         ];
     }
