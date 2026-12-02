@@ -109,6 +109,7 @@ final class Whitespace
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<\MarkupCarve\Carve\Import\HtmlNode>|null $sourceNodes
      * @param array<int, true>|null $droppedNodes Source positions whose importer result was empty.
+     * @param bool $keepSources
      *
      * @return array<array<string, mixed>>
      */
@@ -118,10 +119,13 @@ final class Whitespace
         ImportContext $context,
         ?array $sourceNodes = null,
         ?array $droppedNodes = null,
+        bool $keepSources = false,
     ): array {
         foreach ($children as $child) {
             if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
-                return self::sourcedBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
+                $out = self::sourcedBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
+
+                return $keepSources ? $out : self::withoutSources($out);
             }
         }
 
@@ -201,7 +205,7 @@ final class Whitespace
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
-        return self::withoutSources($out);
+        return $out;
     }
 
     /**
@@ -242,6 +246,17 @@ final class Whitespace
         }
 
         return self::inlineSource($child, true);
+    }
+
+    /**
+     * The text node an inline child was read from: its first or its last.
+     *
+     * @param array<string, mixed> $child
+     * @param bool $first
+     */
+    public static function sourceOf(array $child, bool $first): ?HtmlNode
+    {
+        return self::inlineSource($child, $first);
     }
 
     /**
