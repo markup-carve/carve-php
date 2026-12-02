@@ -47,6 +47,11 @@ final class HtmlNode
      */
     public ?bool $noteSection = null;
 
+    /**
+     * C2-M-051: an `<img>` whose `src` was denied and that keeps no attribute stands for its bare alt text.
+     */
+    public bool $deniedImage = false;
+
     public int $sourceStart = -1;
 
     public int $sourceEnd = -1;

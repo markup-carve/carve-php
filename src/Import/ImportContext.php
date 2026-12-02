@@ -87,6 +87,12 @@ final class ImportContext
     public bool $markdownEdges = false;
 
     /**
+     * Whether a block edge trim reaches into a span at the edge. A Djot or Markdown span keeps its edge whitespace, as
+     * in 0.1.
+     */
+    public bool $spanEdges = true;
+
+    /**
      * A source format through the hub: an empty term keeps an empty line comment, as an empty item does (C2-A-186).
      */
     public bool $commentEmptyTerms = false;
