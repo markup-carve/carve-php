@@ -45,6 +45,16 @@ final class HtmlSpanEdges7454Test extends TestCase
         $this->assertSame("[a]{title=t}\n", $djot->source);
     }
 
+    public function testBreakAtASpanEdgeStaysAsInEmphasis(): void
+    {
+        foreach (['a<br>', "\na", "a\n"] as $text) {
+            $span = Carve::importHtml("<p><span class=\"c\">$text</span></p>");
+            $em = Carve::importHtml("<p><em>$text</em></p>");
+            $this->assertSame(strtr($em->source, ['{/' => '[', '/}' => ']{.c}']), $span->source);
+            $this->assertSame($em->codes(), $span->codes());
+        }
+    }
+
     public function testRenderedSpanSourcesReadBack(): void
     {
         $inner = [' a', 'a ', ' a ', '  a  ', ' a b ', ' 1 ', ' `c` ', ' [ d ]{.e} ', ' /e/ ', '[a ](/u)'];
