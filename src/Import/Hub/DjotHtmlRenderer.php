@@ -89,7 +89,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if (!$node->getParent() instanceof Document) {
             return '<' . $tag . $this->renderAttributesExcluding($node, []) . '>' . $content . "\n";
         }
-        $attributes = $node->getAttributes();
+        $attributes = $this->foldAttributeNames($node->getAttributes());
         // djot.js knows the lowercase name only; an empty id in any case is none to the HTML importer.
         if ((string)($attributes['id'] ?? '') !== '' && count($attributes) > 1) {
             return '<section' . $this->renderAttributesExcluding($node, []) . '><' . $tag . '>' . $content . "</section>\n";
