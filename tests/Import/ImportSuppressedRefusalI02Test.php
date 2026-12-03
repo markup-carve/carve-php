@@ -35,7 +35,8 @@ final class ImportSuppressedRefusalI02Test extends TestCase
 
     public function testSuppressedWriterLossStillRefusesSource(): void
     {
-        $html = str_repeat('<!--x-->', 101) . '<!doctype html><html lang="en" dir="ltr"><body><p>x</p></body></html>';
+        $html = str_repeat('<!--x-->', 101) . '<!doctype html><html lang="en" dir="ltr"><body>'
+            . '<table><tr><th>A</th><th scope="row">B</th></tr><tr><td>1</td><td>2</td></tr></table></body></html>';
         [$status, $out, $err] = self::cli(['--report-losses', '-'], $html);
         self::assertSame(1, $status);
         self::assertSame('', $out);
@@ -50,7 +51,7 @@ final class ImportSuppressedRefusalI02Test extends TestCase
             self::fail('The CLI did not write a diagnostics report');
         }
         self::assertCount(100, $report['files'][0]['diagnostics']);
-        self::assertSame(4, $report['files'][0]['suppressed']);
+        self::assertSame(5, $report['files'][0]['suppressed']);
     }
 
     public function testHubFilteredLossDoesNotCauseStrictFailure(): void

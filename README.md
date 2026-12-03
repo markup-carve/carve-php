@@ -142,7 +142,7 @@ An unknown name, or options for an extension the list does not name, is a usage 
 `-` reads standard input.
 
 Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss; `2` a usage or
-input error.
+input error. `import` reports the `lang` or `dir` of a whole HTML page as a write loss, but still writes the source.
 
 ## Documentation
 

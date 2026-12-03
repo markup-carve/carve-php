@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use WeakMap;
 
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
@@ -31,6 +32,11 @@ final class HtmlImporter
      * @var int
      */
     private const FREED = 4 * 1024 * 1024;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, bool>|null
+     */
+    private static ?WeakMap $refusals = null;
 
     /**
      * The input bytes up to which the writer reads a titled import back. A larger import keeps the local write: a parse
@@ -234,7 +240,40 @@ final class HtmlImporter
             $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
-        return new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+        $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+
+        return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
+    }
+
+    private static function withRefusal(ImportResult $result, bool $refuses): ImportResult
+    {
+        self::$refusals ??= new WeakMap();
+        self::$refusals[$result] = $refuses;
+
+        return $result;
+    }
+
+    /**
+     * Whether a loss refuses the source-only command line (C2-T-034), including one past the loss cap.
+     */
+    public static function refusesSource(ImportResult $result): bool
+    {
+        return self::$refusals[$result] ?? false;
+    }
+
+    /**
+     * C2-T-034: the writer losses without the `lang` and `dir` of the document node, which never refuse an import.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public static function sourceRefusals(array $diagnostics): array
+    {
+        return array_values(array_filter(
+            Writer::refusing($diagnostics),
+            static fn (Diagnostic $d): bool => $d->code !== 'field-unspellable' || !in_array($d->path, ['/lang', '/dir'], true),
+        ));
     }
 
     /**

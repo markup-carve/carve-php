@@ -11,14 +11,13 @@ use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\Writer\Writer;
 use RuntimeException;
 
 /**
  * `carve import --from=html [--raw-html] [FILE]`, as the `import` command of the carve-js 0.2 command line: the canonical
  * source on standard output, each diagnostic as `carve[CODE]: MESSAGE` on standard error. Exit 0, 1 when the writer
- * reports a loss, 2 on usage or input errors (C2-M-006, C2-W-101). Unlike the library, the command line does not read
- * the imported tree back (carve-php#5965).
+ * reports a refusing loss (C2-T-034), 2 on usage or input errors (C2-M-006, C2-W-101). Unlike the library, the command
+ * line does not read the imported tree back (carve-php#5965).
  * Markdown, GFM and Djot go through the HTML hub; `--raw-html` applies to HTML only.
  */
 /**
@@ -217,14 +216,14 @@ final class ImportCommand
         $out,
         $err,
     ): int {
-        $losses = array_filter($result->diagnostics, static fn (Diagnostic $d): bool => isset(Writer::REFUSING_CODES[$d->code]));
+        $losses = HtmlImporter::sourceRefusals($result->diagnostics);
         if (($options['strictLosses'] ?? false) && $result->hasUnallowedLoss) {
             self::fail($err, 'render-loss', $display . ': import reported a loss', 1);
             self::writeDiagnostics($result, $display, $input, $err);
 
             return max(1, self::writeReport($result, $display, $input, $report, $err));
         }
-        if ($losses !== [] || $result->hasRefusingLoss) {
+        if ($losses !== [] || HtmlImporter::refusesSource($result)) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);
