@@ -153,6 +153,9 @@ a group left at the end of a div, quote, list item, definition or footnote to th
 drops it instead and reports `import-attribute-dropped` with `foreignType` `block_attributes`, ranged from the `{` to
 the end of its line. A group a blank line or the end of the input leaves without a block is reported the same way.
 
+Spaces and tabs after the destination of a Djot link definition are dropped (carve#7495). djot.js 0.3.2 reads such a
+line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
+
 ## Tree
 
 | 0.1 | 0.2 |

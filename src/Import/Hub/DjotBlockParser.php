@@ -64,7 +64,7 @@ final class DjotBlockParser extends BlockParser
     /**
      * @var string A description marker line that holds only a list marker or a reference definition.
      */
-    private const BLOCK_MARKER_LINE = '/^: +(?|([-*+]|[0-9]+[.)]) *|(\[(?!\^)[^\]]*\]:[ \t]*[^ \t]*))$/';
+    private const BLOCK_MARKER_LINE = '/^: +(?|([-*+]|[0-9]+[.)]) *|(\[(?!\^)[^\]]*\]:[ \t]*+[^ \t]*+)[ \t]*+)$/';
 
     /**
      * @var array<string> The label of each heading's implicit reference.
@@ -391,21 +391,22 @@ final class DjotBlockParser extends BlockParser
     /**
      * djot.js reads `[label]:url` without a space as a reference definition; the library needs the space. The
      * destination goes on with each line that holds one word starting past the column of the definition's `[`. djot.js
-     * compares source columns, which the library no longer has for a definition on a list marker line.
+     * compares source columns, which the library no longer has for a definition on a list marker line. Spaces and tabs
+     * that end a line are dropped, where djot.js 0.3.2 reads the line as text (carve#7495).
      *
      * @param array<string> $lines
      * @param int $start
      */
     protected function tryParseReferenceDefinition(array $lines, int $start): ?int
     {
-        if (preg_match('/\A[ \t]*(\[[^\]]*\]:)[ \t]*([^ \t]*)\z/', $lines[$start], $match) !== 1) {
+        if (preg_match('/\A[ \t]*(\[[^\]]*\]:)[ \t]*+([^ \t]*+)[ \t]*+\z/', $lines[$start], $match) !== 1) {
             return parent::tryParseReferenceDefinition([$lines[$start]], 0);
         }
         $destination = $match[2];
         $column = (int)strpos($this->sourceLines[$this->sourceIndex($start)] ?? '', $match[1]);
         $end = $start + 1;
-        while (isset($lines[$end]) && preg_match('/\A[ \t]*([^ \t]+)\z/', $lines[$end], $word) === 1) {
-            $source = $this->sourceLines[$this->sourceIndex($end)] ?? '';
+        while (isset($lines[$end]) && preg_match('/\A[ \t]*+([^ \t]++)[ \t]*+\z/', $lines[$end], $word) === 1) {
+            $source = rtrim($this->sourceLines[$this->sourceIndex($end)] ?? '', " \t");
             if (strlen($source) - strlen($word[1]) <= $column) {
                 break;
             }
