@@ -269,7 +269,7 @@ final class TableReader
     private function build(HtmlNode $node, bool $inHead, int $headRows): array
     {
         $rows = [];
-        $rowCount = $this->context->nodeBudget === null ? 0 : count(array_filter(
+        $rowCount = count(array_filter(
             $node->elements(),
             static fn (HtmlNode $child): bool => $child->name === 'tr',
         ));
@@ -285,9 +285,10 @@ final class TableReader
             $rowIndex = count($rows);
             $rowHead = $inHead || $rowIndex < $headRows;
             $rowsLeft = $rowIndex < $headRows ? $headRows - $rowIndex : $rowCount - $rowIndex;
+            $htmlRowsLeft = $rowCount - $rowIndex;
             foreach ($child->elements() as $entry) {
                 if ($entry->name === 'th' || $entry->name === 'td') {
-                    $cells[] = $this->cell($entry, $rowHead, $rowsLeft);
+                    $cells[] = $this->cell($entry, $rowHead, $rowsLeft, $htmlRowsLeft);
                 } else {
                     $this->context->report($entry, 'import-structure-repaired', 'Non-cell child in HTML row');
                 }
@@ -333,7 +334,7 @@ final class TableReader
      *
      * @return array<string, mixed>
      */
-    private function cell(HtmlNode $node, bool $inHead, int $rowsLeft): array
+    private function cell(HtmlNode $node, bool $inHead, int $rowsLeft, int $htmlRowsLeft): array
     {
         $this->context->nodeBudget?->chargeCell($node, $rowsLeft);
         $blocks = false;
@@ -353,8 +354,12 @@ final class TableReader
         }
         $rowspan = min(self::htmlInteger($node->attr('rowspan')) ?? 1, 65_534);
         if ($rowspan === 0) {
-            $this->context->report($node, 'import-structure-repaired', 'HTML rowspan=0 gives no span');
-        } elseif ($rowspan > 1) {
+            if ($htmlRowsLeft > $rowsLeft) {
+                $this->context->report($node, 'import-structure-repaired', 'HTML rowspan=0 clamped at the inferred head');
+            }
+            $rowspan = $rowsLeft;
+        }
+        if ($rowspan > 1) {
             $out['rowspan'] = $rowspan;
         }
 
