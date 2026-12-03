@@ -46,6 +46,14 @@ final class ExtensionFlagsTest extends TestCase
         self::assertCount(count($ids), $seen);
     }
 
+    public function testTextExportsTakeTheCitationExtension(): void
+    {
+        foreach (['markdown', 'plain', 'ansi'] as $target) {
+            $arguments = ['render', '--to', $target, '--extensions', '["carve.cite"]', 'a.crv'];
+            self::assertSame([0, "a b\n", ''], self::runCommand($arguments, ":cite[a] b\n"), $target);
+        }
+    }
+
     /**
      * @return array<string, array{0: array<string>}>
      */
