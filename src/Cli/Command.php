@@ -157,6 +157,13 @@ final class Command
     private const SHORT_FLAGS = ['-o' => 'output', '-w' => 'write', '-x' => 'xhtml'];
 
     /**
+     * Flags refused with a wording of their own.
+     *
+     * @var array<string, string>
+     */
+    private const SCOPE_MESSAGES = ['--check' => 'unknown option --check', '--upgrade' => '--upgrade is for lint'];
+
+    /**
      * @param array<string> $args
      * @param resource $in
      * @param resource $out
@@ -517,7 +524,7 @@ HELP;
         $flags = [...self::commandFlags($command), 'option'];
         foreach ($given as $arg) {
             if (!in_array(self::flagName($arg)[0], $flags, true)) {
-                throw new OptionError('unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
+                throw new OptionError(self::SCOPE_MESSAGES[$arg] ?? 'unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
             }
         }
     }

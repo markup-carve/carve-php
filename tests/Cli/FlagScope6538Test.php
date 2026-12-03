@@ -78,10 +78,10 @@ final class FlagScope6538Test extends TestCase
     #[DataProvider('unlisted')]
     public function testAFlagTheCommandDoesNotListIsRefused(string $table, array $args, string $flag): void
     {
-        self::assertSame(
-            [2, '', 'carve[usage]: unknown flag ' . $flag . ' for ' . $table . "\n"],
-            self::callCli([...$args, 'missing.crv']),
-        );
+        [$status, $stdout, $stderr] = self::callCli([...$args, 'missing.crv']);
+        self::assertSame([2, ''], [$status, $stdout]);
+        $messages = ['--check' => 'unknown option --check', '--upgrade' => '--upgrade is for lint'];
+        self::assertSame('carve[usage]: ' . ($messages[$flag] ?? 'unknown flag ' . $flag . ' for ' . $table) . "\n", $stderr);
     }
 
     public function testTheTicketsReproduction(): void
