@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\Check\Compare;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -75,7 +76,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
         $tree = Carve::parse($source);
         $written = Carve::writeWithDiagnostics($tree);
         $this->assertSame([], $written->diagnostics, $source);
-        $this->assertSame([], Carve::diffTree($tree, Carve::parse($written->source)), $source);
+        $this->assertTrue(Compare::treesEqual($tree, Carve::parse($written->source)), $source);
         $this->assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)), $source);
     }
 }
