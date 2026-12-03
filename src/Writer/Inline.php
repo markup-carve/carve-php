@@ -4319,8 +4319,6 @@ final class Inline
     }
 
     /**
-     * C2-I-076, C2-I-079: a backslash at the end of a label would take its closing bracket; a space behind it folds away.
-     *
      * @param string $key
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param bool $pipes Whether a pipe in a cell takes its backslash (C2-W-098, C2-B-224).
@@ -4333,7 +4331,19 @@ final class Inline
             $key = str_replace('|', '\\|', $key);
         }
 
-        return str_ends_with($key, '\\') ? $key . ' ' : $key;
+        return self::definitionLabel($key);
+    }
+
+    /**
+     * C2-I-076, C2-I-079: a backslash at the end of a label would take its closing bracket; a space behind it folds away.
+     *
+     * @param string $key
+     *
+     * @return string
+     */
+    public static function definitionLabel(string $key): string
+    {
+        return self::backslashesBefore($key, strlen($key)) % 2 === 1 ? $key . ' ' : $key;
     }
 
     /**
