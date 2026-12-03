@@ -82,8 +82,10 @@ final class ImageAltWrapped7516Test extends TestCase
     // carve#7523: the writer does not escape the marker, so the loss is reported, not written as a nested list.
     public function testAListMarkerInAnItemIsReported(): void
     {
-        $result = HtmlImporter::import("<ul><li><img src=\"/o\" alt=\"a\n- b\"></li><li>x</li></ul>");
+        $html = "<ul><li><img src=\"/o\" alt=\"a\n- b\"></li><li>x</li></ul>";
 
-        $this->assertContains('structure-unspellable', $result->codes());
+        $this->assertContains('structure-unspellable', HtmlImporter::import($html)->codes());
+        $large = $html . str_repeat("<p>Some text.</p>\n", 4000);
+        $this->assertContains('structure-unspellable', HtmlImporter::import($large)->codes());
     }
 }

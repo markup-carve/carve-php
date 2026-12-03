@@ -603,11 +603,11 @@ final class HtmlImporter
      */
     private static function readsBack(string $html, array $document, ImportContext $context): bool
     {
-        if (strlen($html) > self::READ_BACK_BYTES) {
-            return false;
-        }
         if ($context->altMarker) {
             return true;
+        }
+        if (strlen($html) > self::READ_BACK_BYTES) {
+            return false;
         }
         /** @var array<array<string, mixed>> $pending */
         $pending = [$document];

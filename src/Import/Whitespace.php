@@ -888,12 +888,27 @@ final class Whitespace
             return $value;
         }
         $alt = preg_match('/[ \t\r]\n|\n[ \t\n]/', $value) === 1 ? self::withoutLineEdges($value) : $value;
-        $context->altMarker = $context->altMarker || preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1;
+        $context->altMarker = $context->altMarker
+            || (preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1 && self::inItem($node));
         if ($alt !== $value) {
             $context->report($node, 'import-whitespace-normalized', 'Whitespace around a line ending of an alt text removed');
         }
 
         return $alt;
+    }
+
+    /**
+     * Whether the node stands where source nests it in a list item or a description, as a cell of a list table does.
+     */
+    private static function inItem(HtmlNode $node): bool
+    {
+        for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
+            if (in_array($parent->name, ['li', 'dd', 'td', 'th'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function withoutLineEdges(string $value): string
