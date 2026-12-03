@@ -24,6 +24,9 @@ final class DjotDefinitionNextLine6523Test extends TestCase
         yield 'past the marker line column' => ["[a][]\n\n- [a]:\n   /u\n  t\n", "[a](/u)\n\n- t\n"];
         yield 'at the marker line column' => ["[a][]\n\n- [a]: /u\n  t\n", "[a](/u)\n\n- t\n"];
         yield 'at the marker line column, glued' => ["[a][]\n\n- [a]:/u\n  t\n", "[a](/u)\n\n- t\n"];
+        yield 'on a description marker line' => ["[a][]\n\n: [a]:\n    /u\n\n  d\n", "[a](/u)\n\n:: d\n: %%\n"];
+        yield 'glued on a task marker line' => ["[a][]\n\n- [ ] [a]:/u\n  t\n", "[a](/u)\n\n- [ ] t\n"];
+        yield 'glued on a letter marker line' => ["[a][]\n\na. [a]:/u\n   t\n", "[a](/u)\n\na. t\n"];
         yield 'two words' => ["[a][]\n\n[a]: /u\n  b c\n", "[a](/u)\n\nb c\n"];
         yield 'an unindented word' => ["[a][]\n\n[a]: /u\nb\n", "[a](/u)\n\nb\n"];
     }

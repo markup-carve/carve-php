@@ -62,6 +62,11 @@ final class DjotBlockParser extends BlockParser
     private const ATTRIBUTE_LINE = '/^[ \t]+\{[^{}]+\}\s*$/';
 
     /**
+     * @var string A description marker line that holds only a list marker or a reference definition.
+     */
+    private const BLOCK_MARKER_LINE = '/^: +(?|([-*+]|[0-9]+[.)]) *|(\[(?!\^)[^\]]*\]:[ \t]*[^ \t]*))$/';
+
+    /**
      * @var array<string> The label of each heading's implicit reference.
      */
     public array $headingLabels = [];
@@ -494,7 +499,7 @@ final class DjotBlockParser extends BlockParser
         // Djot permits a destination glued to the colon. Do this after recognizing a list opener so code and raw
         // blocks retain their literal source, but before the library decides whether its marker line is a paragraph.
         $lines[$start] = preg_replace(
-            '/\A([ \t]*(?:[-*+]|\d+[.)]) [ \t]*\[[^\]\r\n]+\]:)(?=\S)/',
+            '/\A([ \t]*(?:[-*+](?: \[[ xX]\])?|\(?(?:\d+|[A-Za-z]+)[.)]) [ \t]*\[[^\]\r\n]+\]:)(?=\S)/',
             '$1 ',
             $lines[$start],
         ) ?? $lines[$start];
@@ -833,7 +838,8 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * djot.js starts an empty term and a list in its description when a description marker holds only a list marker.
+     * djot.js starts an empty term and a list in its description when a description marker holds only a list marker,
+     * and an empty term when it holds a reference definition.
      * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
      * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
      * A bare marker opens the item's blocks on the next line; the library would read an indented line there as more
@@ -871,7 +877,7 @@ final class DjotBlockParser extends BlockParser
         $changed = false;
         $end = $start;
         while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
-            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $lines[$end]) === 1 || self::bareMarkerAbove($lines, $end)) {
+            if (preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1 || self::bareMarkerAbove($lines, $end)) {
                 $changed = true;
             }
             $end++;
@@ -886,7 +892,7 @@ final class DjotBlockParser extends BlockParser
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
             $line = $lines[$at];
-            if (preg_match('/^: +([-*+]|[0-9]+[.)]) *$/', $line, $match) === 1) {
+            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
