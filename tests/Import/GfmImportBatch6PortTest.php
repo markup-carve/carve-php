@@ -79,33 +79,55 @@ final class GfmImportBatch6PortTest extends TestCase
         }
     }
 
-    // Port of 0.1.14 carve-rs tests/a_task_box_is_read_only_where_the_extension_reaches.rs (carve#7080).
+    // Port of 0.1.14 carve-rs tests/a_task_box_is_read_only_where_the_extension_reaches.rs (carve#7080), with the
+    // container scope ruled out by carve-js#6112 (carve#7418): a box is read on a list item in any container.
 
-    public function testATaskBoxIsReadOnlyWhereTheExtensionReaches(): void
+    public function testATaskBoxIsReadOnAListItemInAnyContainer(): void
     {
+        $boxes = [
+            "> - [ ] foo\n" => "> - [ ] foo\n",
+            "> - [x] foo\n" => "> - [x] foo\n",
+            "- - [ ] foo\n" => "- - [ ] foo\n",
+            "- - [x] foo\n" => "- - [x] foo\n",
+            "> - a\n>   - [ ] foo\n" => "> - a\n>   - [ ] foo\n",
+            "1. - [ ] foo\n" => ". - [ ] foo\n",
+            "> 1. [x] foo\n" => "> . [x] foo\n",
+            "- > - [x] foo\n" => "- > - [x] foo\n",
+            "-\n  [x] foo\n" => "- [x] foo\n",
+            "> - [x] a\n> - [ ] b\n" => "> - [x] a\n> - [ ] b\n",
+            "- > 1. [x] a\n" => "- > . [x] a\n",
+        ];
+        foreach ($boxes as $input => $source) {
+            $this->assertSame($source, $this->gfm($input), $input);
+            $this->assertStringContainsString(self::BOX, $this->html($input), $input);
+        }
         $text = [
-            "> - [ ] foo\n" => "> - \\[ ] foo\n",
-            "> - [x] foo\n" => "> - \\[x] foo\n",
-            "- - [ ] foo\n" => "- - \\[ ] foo\n",
-            "> - a\n>   - [ ] foo\n" => "> - a\n>   - \\[ ] foo\n",
-            "1. - [ ] foo\n" => ". - \\[ ] foo\n",
             "- [ ]\n  foo\n" => "- [ ]\n  foo\n",
-            "-\n  [ ] foo\n" => "- \\[ ] foo\n",
+            "> - [ ]\n>   foo\n" => "> - [ ]\n>   foo\n",
+            "> - [\t] foo\n" => "> - [\t] foo\n",
+            "- a\n\n  [x] foo\n" => "- a\n\n  [x] foo\n",
         ];
         foreach ($text as $input => $source) {
             $this->assertSame($source, $this->gfm($input), $input);
             $this->assertStringNotContainsString(self::BOX, $this->html($input), $input);
         }
-        $this->assertSame("<blockquote>\n  <ul>\n    <li>[ ] foo</li>\n  </ul>\n</blockquote>", $this->html("> - [ ] foo\n"));
-        $boxes = ["- [ ] foo\n", "   - [ ] foo\n", "- a\n  - [ ] foo\n", "- - a\n    - [ ] foo\n", "1. a\n   - [ ] foo\n", "- [ ]\tfoo\n"];
-        foreach ($boxes as $input) {
-            $this->assertStringContainsString(self::BOX . ' disabled aria-label="foo">', $this->html($input), $input);
-        }
-        $leads = ['> - ', '> > - ', '- - ', '1. - ', '- - - ', '- > - ', '* + ', '>  - '];
-        for ($i = 0; $i < 500; $i++) {
+        $this->assertSame(
+            "<blockquote>\n  <ul class=\"task-list\">\n    <li data-task-state=\"x\" class=\"task\" style=\"list-style: none\">"
+            . "<input type=\"checkbox\" checked disabled aria-label=\"foo\"> foo</li>\n  </ul>\n</blockquote>",
+            $this->html("> - [x] foo\n"),
+        );
+        $leads = ['> - ', '> > - ', '- - ', '1. - ', '- - - ', '- > - ', '* + ', '>  - ', '> 1. ', '- > 1) ', '- '];
+        for ($i = 0; $i < 550; $i++) {
+            $lead = $leads[$i % 11];
             $state = [' ', 'x', 'X'][$i % 3];
-            $this->assertStringNotContainsString(self::BOX, $this->html($leads[$i % 8] . '[' . $state . '] w' . $i . "\n"));
-            $this->assertStringContainsString(self::BOX, $this->html(str_repeat(' ', $i % 4) . '- [' . $state . '] w' . $i . "\n"));
+            $checked = $state === ' ' ? '' : ' checked';
+            $this->assertStringContainsString(
+                self::BOX . $checked . ' disabled aria-label="w' . $i . '">',
+                $this->html($lead . '[' . $state . '] w' . $i . "\n"),
+            );
+            $this->assertStringContainsString(self::BOX, $this->html($lead . '[' . $state . "]\tw" . $i . "\n"));
+            $this->assertStringNotContainsString(self::BOX, $this->html($lead . '[' . $state . ']w' . $i . "\n"));
+            $this->assertStringNotContainsString(self::BOX, $this->html($lead . "[\t] w" . $i . "\n"));
         }
     }
 
