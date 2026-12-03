@@ -254,19 +254,23 @@ final class InlineReader
     private function lineCopies(array $item, array $parts, HtmlNode $node): array
     {
         $out = [];
-        $copies = 0;
+        $cost = null;
         foreach ($parts as ['children' => $children, 'end' => $end]) {
             if ($children !== []) {
-                $out[] = $this->lineCopy($item, $children, $copies === 0);
-                $copies++;
+                $first = $cost === null;
+                $cost ??= CopyBudget::cost($item);
+                if ($first || $this->context->copyBudget->draw($cost, $node, $this->context)) {
+                    $out[] = $this->lineCopy($item, $children, $first);
+                } else {
+                    array_push($out, ...$children);
+                }
             }
             if ($end !== null) {
                 $out[] = $end;
             }
         }
-        $this->context->nodeBudget?->chargeCopies($copies - 1);
 
-        return $copies > 0 ? $out : [...$this->nonEmpty([['children' => []] + $item], $node), ...$out];
+        return $cost !== null ? $out : [...$this->nonEmpty([['children' => []] + $item], $node), ...$out];
     }
 
     /**

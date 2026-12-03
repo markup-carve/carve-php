@@ -70,10 +70,9 @@ final class HtmlNodeBudget
         }
     }
 
-    public function chargeCopies(int $copies): void
+    public function chargeCopy(): void
     {
-        $this->count += max(0, $copies);
-        if ($this->count > $this->maximum) {
+        if (++$this->count > $this->maximum) {
             throw new ImportLimitError();
         }
     }

@@ -96,6 +96,7 @@ final class HtmlImporter
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
+     * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -117,6 +118,7 @@ final class HtmlImporter
         bool $commentEmptyTerms = false,
         ?string $djotImageAlt = null,
         bool $sourceForms = false,
+        ?string $sourceText = null,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -157,7 +159,7 @@ final class HtmlImporter
         if ($prepare !== null) {
             $prepare($root);
         }
-        $context = new ImportContext($opts->rawHtml, $opts->labels);
+        $context = new ImportContext($opts->rawHtml, $opts->labels, CopyBudget::for($html, $sourceText));
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;

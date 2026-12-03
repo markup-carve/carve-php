@@ -116,8 +116,9 @@ final class ImportContext
     /**
      * @param bool $rawHtml
      * @param array<string, string> $labels
+     * @param \MarkupCarve\Carve\Import\CopyBudget $copyBudget
      */
-    public function __construct(public readonly bool $rawHtml, public readonly array $labels = [])
+    public function __construct(public readonly bool $rawHtml, public readonly array $labels, public CopyBudget $copyBudget)
     {
         $this->templates = new SplObjectStorage();
     }

@@ -33,7 +33,7 @@ final class Expander
     /**
      * @var int
      */
-    private const NODE_COST = 32;
+    public const NODE_COST = 32;
 
     /**
      * The inline nodes that render as exactly one element whose attributes the renderer writes.
@@ -142,9 +142,6 @@ final class Expander
      */
     public static function budgetOf(Node $doc): int
     {
-        if (isset(self::$testLimits['derivedTextBytes'])) {
-            return self::$testLimits['derivedTextBytes'];
-        }
         $length = $doc->f['srcByteLength'] ?? 0;
         $length = is_int($length) ? max(0, $length) : 0;
         $jsonLength = $doc->layout['jsonByteLength'] ?? null;
@@ -152,7 +149,19 @@ final class Expander
             $length = min($length, $jsonLength);
         }
 
-        return max(1000000, min($length, intdiv(PHP_INT_MAX, 8)) * 8);
+        return self::budgetFor($length);
+    }
+
+    /**
+     * C2-H-201: the derived-text budget for a source of `$bytes` bytes.
+     *
+     * @param int $bytes
+     *
+     * @return int
+     */
+    public static function budgetFor(int $bytes): int
+    {
+        return self::$testLimits['derivedTextBytes'] ?? max(1000000, min($bytes, intdiv(PHP_INT_MAX, 8)) * 8);
     }
 
     /**
