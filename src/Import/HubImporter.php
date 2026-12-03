@@ -400,6 +400,7 @@ final class HubImporter
     /**
      * Both libraries write a tight list's paragraphs bare and a loose list's in `<p>`; the HTML alone reads an item of
      * several blocks as loose (C2-M-033), so each list without an item paragraph gets `data-carve-tight`.
+     * A tight Djot list has the mark already, since its attributed paragraphs are written in `<p>`.
      */
     private static function markTightLists(HtmlNode $root): void
     {
@@ -411,7 +412,7 @@ final class HubImporter
                     $pending[] = $child;
                 }
             }
-            if (!$node->isElement('ul') && !$node->isElement('ol')) {
+            if ((!$node->isElement('ul') && !$node->isElement('ol')) || $node->has('data-carve-tight')) {
                 continue;
             }
             $loose = false;

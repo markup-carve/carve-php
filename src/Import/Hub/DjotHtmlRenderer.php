@@ -140,11 +140,15 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     /**
      * carve#7214: a `)` delimiter is part of the list kind (C2-B-037, C2-H-031); `(1)` has none in Carve.
+     * carve#7472: a tight list carries its spacing, since its attributed paragraphs are written in `<p>`.
      */
     protected function renderList(ListBlock $node): string
     {
         if ($node->getListType() === ListBlock::TYPE_ORDERED && $node->getMarker() === ')') {
             $node->setAttribute('data-delim', ')');
+        }
+        if ($node->isTight()) {
+            $node->setAttribute('data-carve-tight', '');
         }
 
         return parent::renderList($node);
