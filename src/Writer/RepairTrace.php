@@ -120,12 +120,9 @@ final class RepairTrace
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
-            if ($char === '\\' && !$asked) {
-                $after = $at + 1 < $bodyLength ? ord($value[$at + 1]) : ($bodyLength < strlen($value) ? 10 : $next);
-                if ($after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after)))) {
-                    $out .= '\\';
-                    $escaped[$at] = true;
-                }
+            if ($char === '\\' && !$asked && self::doubled($value, $at, $bodyLength, $next)) {
+                $out .= '\\';
+                $escaped[$at] = true;
             }
             if ($this->mark && $this->punctuation && Text::isPunct($char)) {
                 $id = count($this->text);
@@ -140,6 +137,35 @@ final class RepairTrace
         }
 
         return $out . substr($value, $bodyLength);
+    }
+
+    /**
+     * The offsets of `$value` where `bareText()` writes a backslash no round asked for.
+     *
+     * @return array<int, true>
+     */
+    public static function ownSpelling(string $value, int $next, bool $inCell): array
+    {
+        $own = [];
+        $bodyLength = strlen(rtrim($value, "\r\n"));
+        $marks = $inCell ? '\\|' : '\\';
+        for ($at = strcspn($value, $marks); $at < $bodyLength; $at += 1 + strcspn($value, $marks, $at + 1)) {
+            if ($value[$at] === '|' || self::doubled($value, $at, $bodyLength, $next)) {
+                $own[$at] = true;
+            }
+        }
+
+        return $own;
+    }
+
+    /**
+     * Whether the literal backslash at `$at` is written as two (C2-W-097).
+     */
+    private static function doubled(string $value, int $at, int $bodyLength, int $next): bool
+    {
+        $after = $at + 1 < $bodyLength ? ord($value[$at + 1]) : ($bodyLength < strlen($value) ? 10 : $next);
+
+        return $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after)));
     }
 
     public function inlineNode(string $source, string $path, string $type): string

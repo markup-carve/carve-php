@@ -1361,6 +1361,7 @@ final class Blocks
                 $text = $this->inline->content($children, $path . '/children', $c, -1);
                 $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove);
             }
+            $this->recordLead($text, $protected, $children, $path, $idAbove);
             $text = $protected;
         }
         $text = self::endContent($text, $children, $c);
@@ -1374,6 +1375,34 @@ final class Blocks
         $this->w->emitLines($prefix, $indent, $text);
 
         return $text;
+    }
+
+    /**
+     * Records for `Writer::bareRepeats()` whether a write without escapes protects the lead as the local write did: the
+     * backslash of its first text is one the lead takes in either form.
+     *
+     * @param string $text
+     * @param string $protected
+     * @param array<mixed> $children
+     * @param string $path
+     * @param bool $idAbove
+     */
+    private function recordLead(string $text, string $protected, array $children, string $path, bool $idAbove): void
+    {
+        if ($protected !== $text) {
+            Text::$unrecorded = true;
+        }
+        $first = $path . '/children/0';
+        if (
+            !Text::$suppliedTree || Text::$unrecorded || !isset(Text::$recorded[$first][0])
+            || isset(Text::$recordedOwn[$first][0]) || !str_starts_with($text, '\\')
+        ) {
+            return;
+        }
+        $bare = substr($text, 1);
+        if (FirstLine::lead($bare, $children, $this->w->lead, $path, false, $idAbove) === $text) {
+            Text::$recordedSpelling[$first][0] = true;
+        }
     }
 
     /**

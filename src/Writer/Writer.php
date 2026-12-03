@@ -131,9 +131,9 @@ final class Writer
 
     /**
      * `trimmedPrint()` of the last trees of the outer write, newest first: the steps after the rounds compare with the
-     * print the rounds compared with. Null outside `writeWithDiagnostics()`.
+     * print the rounds compared with, and whether nothing was trimmed. Null outside `writeWithDiagnostics()`.
      *
-     * @var array<int, array{array<string, mixed>, array<string, mixed>, string}>|null
+     * @var array<int, array{array<string, mixed>, array<string, mixed>, string, bool}>|null
      */
     private static ?array $trimmedPrints = null;
 
@@ -215,6 +215,13 @@ final class Writer
      * `Text::$closesFence` of the last local write.
      */
     private static bool $localClosesFence = false;
+
+    /**
+     * `Text::$recordedSpelling` of the last local write, null where `Text::$unrecorded` was set.
+     *
+     * @var array<string, array<int, true>>|null
+     */
+    private static ?array $localSpelling = null;
 
     /**
      * Whether the last `bareSource()` placed a backslash of C2-W-125 itself.
@@ -1878,6 +1885,7 @@ final class Writer
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
         $localOwn = self::$localOwn;
+        $localSpelling = self::$localSpelling;
         $cellTicks = self::$cellTicks;
         // C2-I-060: a brace glued before the opener of a node takes the node's mark, so the bare form never reads back,
         // and its backslash gives no kind (C2-W-088). A local write whose only escapes are such braces needs no kind
@@ -1969,7 +1977,7 @@ final class Writer
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
         if ($unchecked && self::readsBackUnread($tree, $parsed, $result, $options)) {
-            $procedure = $parsed === null
+            $procedure = $parsed === null && !self::bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? self::suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
 
             return $procedure ?? self::uncheckedPruned($result, $parsed, $tree, $layout, $options);
@@ -4585,6 +4593,45 @@ final class Writer
     }
 
     /**
+     * Whether the bare form `suppliedProcedure()` writes first spells the document as the local write did, so that the
+     * local write stands: every backslash of the local write is one the bare form is written with.
+     *
+     * @param array<string, mixed> $tree
+     * @param array<string, array<int, true>> $localEscapes
+     * @param array<string, array<int, true>> $localOwn
+     * @param array<string, array<int, true>> $pairEscapes
+     * @param array<string, array<int, true>>|null $localSpelling
+     * @param bool $pairsOnly
+     */
+    private static function bareRepeats(
+        array $tree,
+        array $localEscapes,
+        array $localOwn,
+        array $pairEscapes,
+        ?array $localSpelling,
+        bool $pairsOnly,
+    ): bool {
+        // A recorded or group write is read by its caller, so it is always made.
+        if ($localSpelling === null || self::$captured !== null || GroupWrite::active()) {
+            return false;
+        }
+        foreach ($localEscapes as $path => $offsets) {
+            $placed = ($localOwn[$path] ?? []) + ($localSpelling[$path] ?? []) + ($pairEscapes[$path] ?? []);
+            if (array_diff_key($offsets, $placed) !== []) {
+                return false;
+            }
+        }
+        // `$pairsOnly` compared what the pair rules ask of the text without escapes with the escapes of the local write.
+        $repeats = $pairEscapes === [] || ($pairsOnly && $localOwn === [])
+            || Text::treePairOpeners($tree, $localOwn) == $pairEscapes;
+        if ($repeats) {
+            self::$bareRepaired = false;
+        }
+
+        return $repeats;
+    }
+
+    /**
      * Whether a local write the heuristics call safe is taken without the rounds: it equals the source the tree was
      * parsed from, below that source's leading empty lines too, the tree has no ASCII punctuation in its strings, or the
      * tree is supplied, holds no brace or pair mark that may pair with the bare spelling of a span, and reads back as
@@ -6166,9 +6213,11 @@ final class Writer
             }
         }
         $removed = [];
-        $print = TreeEquality::fingerprint(LineEndBlanks::trimmed($tree, $formats, $removed));
+        $trimmed = LineEndBlanks::trimmed($tree, $formats, $removed);
+        $print = TreeEquality::fingerprint($trimmed);
         if (self::$trimmedPrints !== null) {
-            self::$trimmedPrints = [[$tree, $formats, $print], ...array_slice(self::$trimmedPrints, 0, self::TRIMMED_PRINTS - 1)];
+            $entry = [$tree, $formats, $print, $trimmed === $tree];
+            self::$trimmedPrints = [$entry, ...array_slice(self::$trimmedPrints, 0, self::TRIMMED_PRINTS - 1)];
         }
 
         return $print;
@@ -6561,7 +6610,7 @@ final class Writer
     private static function readsBackAsTree(array $tree, string $source, array $options): bool
     {
         $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
-        if (!isset($options['extensions']) && self::plainParagraph($children, $source)) {
+        if (!isset($options['extensions']) && (self::plainParagraph($children, $source) || self::hasReadBack($tree, $source, $options))) {
             return true;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -6570,6 +6619,29 @@ final class Writer
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);
+    }
+
+    /**
+     * Whether `readsBack()` compared this source with the print of `$tree` already. A read-back of a round spells table
+     * cells in its own form, and a tree that lost line-end blanks was not compared as supplied.
+     *
+     * @param array<string, mixed> $tree
+     * @param string $source
+     * @param array<string, mixed> $options
+     */
+    private static function hasReadBack(array $tree, string $source, array $options): bool
+    {
+        $read = self::$readPrints[$source] ?? null;
+        if ($read === null || $read[2] || isset($options['scope'])) {
+            return false;
+        }
+        foreach (self::$trimmedPrints ?? [] as [$known, , $print, $whole]) {
+            if ($whole && $print === $read[0] && $known === $tree) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -6656,6 +6728,8 @@ final class Writer
         Text::$recordedDecided = [];
         Text::$recordedPairs = [];
         Text::$recordedOwn = [];
+        Text::$recordedSpelling = [];
+        Text::$unrecorded = false;
         Text::$undecided = false;
         Text::$caseFive = false;
         Text::$gluedElsewhere = false;
@@ -6672,6 +6746,7 @@ final class Writer
             self::$localCaseFive = Text::$caseFive;
             self::$localGluedElsewhere = Text::$gluedElsewhere;
             self::$localClosesFence = Text::$closesFence;
+            self::$localSpelling = Text::spelling();
 
             return [$result, Text::$recorded ?? [], Text::$undecided, Text::$recordedDecided, Text::$recordedPairs];
         } finally {
@@ -6679,6 +6754,8 @@ final class Writer
             Text::$recordedDecided = [];
             Text::$recordedPairs = [];
             Text::$recordedOwn = [];
+            Text::$recordedSpelling = [];
+            Text::$unrecorded = false;
             Text::$undecided = false;
             Text::$caseFive = false;
             Text::$gluedElsewhere = false;

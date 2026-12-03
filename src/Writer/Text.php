@@ -28,7 +28,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
  *
  * @phpstan-type WriteState array{
  *     array<string, array<int, true>>|null, array<string, array<int, true>>, array<string, array<int, true>>,
- *     array<string, true>|null, array<string, array<int, true>>, int, bool, bool, bool, bool, bool, bool, bool, bool, bool
+ *     array<string, true>|null, array<string, array<int, true>>, int, bool, bool, bool, bool, bool, bool, bool, bool, bool,
+ *     array<string, array<int, true>>, bool
  * }
  */
 final class Text
@@ -252,6 +253,20 @@ final class Text
     public static array $recordedOwn = [];
 
     /**
+     * While `$recorded` is set, the escapes of each text path that a write without escapes places too
+     * (`RepairTrace::ownSpelling()`).
+     *
+     * @var array<string, array<int, true>>
+     */
+    public static array $recordedSpelling = [];
+
+    /**
+     * While `$recorded` is set: a backslash was written that the records above do not hold, so a traced write with the
+     * recorded escapes may spell the document otherwise.
+     */
+    public static bool $unrecorded = false;
+
+    /**
      * How many backtick rounds escaped every potential opener of the kind; a leaf reads it to know its form took them.
      */
     public static int $tickKindRounds = 0;
@@ -424,6 +439,7 @@ final class Text
             self::$recorded, self::$recordedDecided, self::$recordedPairs, self::$captionTexts, self::$recordedOwn,
             self::$tickKindRounds, self::$undecided, self::$caseFive, self::$gluedElsewhere, self::$closesFence,
             self::$cellTicks, self::$cellKinds, self::$conservative, self::$suppliedTree, self::$bareSigils,
+            self::$recordedSpelling, self::$unrecorded,
         ];
     }
 
@@ -438,7 +454,18 @@ final class Text
             self::$recorded, self::$recordedDecided, self::$recordedPairs, self::$captionTexts, self::$recordedOwn,
             self::$tickKindRounds, self::$undecided, self::$caseFive, self::$gluedElsewhere, self::$closesFence,
             self::$cellTicks, self::$cellKinds, self::$conservative, self::$suppliedTree, self::$bareSigils,
+            self::$recordedSpelling, self::$unrecorded,
         ] = $state;
+    }
+
+    /**
+     * `$recordedSpelling`, null where the records do not hold every backslash of the write.
+     *
+     * @return array<string, array<int, true>>|null
+     */
+    public static function spelling(): ?array
+    {
+        return self::$unrecorded ? null : self::$recordedSpelling;
     }
 
     public static function isPunct(string $c): bool
@@ -476,6 +503,7 @@ final class Text
             $escaped = array_filter($c->escapedAt);
             $decided = array_diff_key($escaped, $c->gluedBraces);
             $own = $c->ownAt;
+            self::recordSpelling($value, $c, $next, $escaped);
             if ($c->fragmentFrom > 0) {
                 // A later fragment of a continued cell adds its escapes, at their offsets in the text node.
                 $escaped = (self::$recorded[$c->textPath] ?? []) + self::shifted($escaped, $c->fragmentFrom);
@@ -497,6 +525,32 @@ final class Text
         }
 
         return $out;
+    }
+
+    /**
+     * @param string $value
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param array<int, bool> $escaped
+     */
+    private static function recordSpelling(string $value, Context $c, int $next, array $escaped): void
+    {
+        unset(self::$recordedSpelling[$c->textPath]);
+        if ($c->fragmentFrom > 0) {
+            // The fragments of a continued cell are written apart, each with its own last character.
+            self::$unrecorded = true;
+
+            return;
+        }
+        if ($escaped === [] && !str_contains($value, '\\')) {
+            return;
+        }
+        $spelling = RepairTrace::ownSpelling($value, $next, $c->inCell);
+        if ($spelling === []) {
+            return;
+        }
+        self::$recordedSpelling[$c->textPath] = $spelling;
+        self::$unrecorded = self::$unrecorded || array_diff_key($spelling, $escaped) !== [];
     }
 
     /**
