@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Import\Hub\GfmDefinitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
+use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
 
@@ -412,12 +413,14 @@ final class HubImporter
                     $pending[] = $child;
                 }
             }
+            unset($node->attrs[NoteParagraphs::TIGHT]);
             if ((!$node->isElement('ul') && !$node->isElement('ol')) || $node->has('data-carve-tight')) {
                 continue;
             }
             $loose = false;
             foreach ($node->children as $item) {
-                if ($item->isElement('li') && $item->firstElement('p') !== null) {
+                $paragraph = $item->isElement('li') ? $item->firstElement('p') : null;
+                if ($paragraph !== null && !$paragraph->has(NoteParagraphs::TIGHT)) {
                     $loose = true;
 
                     break;
