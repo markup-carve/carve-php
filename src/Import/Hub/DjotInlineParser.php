@@ -101,7 +101,7 @@ final class DjotInlineParser extends InlineParser
     ): void {
         $this->plainDoubleOpeners = new WeakMap();
         $text = DjotAttributeLines::untagText($text);
-        $this->hasNotes = str_contains($text, '[^');
+        $this->scansSpans = str_contains($text, '[^') || strpbrk($text, '"\'') !== false;
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         $this->parsedText = $text;
@@ -265,7 +265,7 @@ final class DjotInlineParser extends InlineParser
 
     private ?InlineParser $library = null;
 
-    private bool $hasNotes = false;
+    private bool $scansSpans = false;
 
     /**
      * The unmatched single-backtick code node has no Carve code spelling. Preserve its delimiter as text.
@@ -347,7 +347,7 @@ final class DjotInlineParser extends InlineParser
         if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
             $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
         }
-        $read = preg_match('/\G\{(?:\s*[0-9:]|[^{}]*#[\w:-]*+[^\s}\w:-])/', $text, offset: $pos) === 1
+        $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
@@ -362,6 +362,17 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $read;
+    }
+
+    private function hasOddKeys(string $text, int $pos): bool
+    {
+        if (preg_match('/\G\{(?:\s*([0-9:])|[^{}]*#[\w:-]*+[^\s}\w:-])/', $text, $match, 0, $pos) !== 1) {
+            return false;
+        }
+        $end = isset($match[1]) ? null : $this->findAttributeEnd($text, $pos);
+        $group = $end === null ? '' : substr($text, $pos + 1, $end - $pos - 1);
+
+        return isset($match[1]) || DjotAttributeOpener::spellIds($group) !== $group;
     }
 
     /**
@@ -738,7 +749,8 @@ final class DjotInlineParser extends InlineParser
     }
 
     /**
-     * The library closes a span at a delimiter inside a footnote reference (`x^2[^1]`).
+     * The library closes a span at a delimiter inside a footnote reference (`x^2[^1]`), and keeps a span that a quote
+     * pair closes around (`'a _b' c_`).
      *
      * @param string $text
      * @param int $pos
@@ -749,7 +761,7 @@ final class DjotInlineParser extends InlineParser
      */
     protected function parseDelimited(string $text, int $pos, string $delimiter, string $nodeClass): ?array
     {
-        if (!$this->hasNotes) {
+        if (!$this->scansSpans) {
             return parent::parseDelimited($text, $pos, $delimiter, $nodeClass);
         }
         $this->scanText($text);
