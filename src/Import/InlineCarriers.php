@@ -522,10 +522,13 @@ final class InlineCarriers
         }
         $context = $this->context;
         [$diagnostics, $anchorKeys, $definitions] = [$context->diagnostics, $context->anchorKeys, $context->definitions];
+        $copyBudget = $context->copyBudget;
+        $context->copyBudget = clone $copyBudget;
         $this->reader->skip = $empty;
         $kept = $this->reader->inline($read) !== [];
         $this->reader->skip = null;
         [$context->diagnostics, $context->anchorKeys, $context->definitions] = [$diagnostics, $anchorKeys, $definitions];
+        $context->copyBudget = $copyBudget;
 
         return $kept;
     }
