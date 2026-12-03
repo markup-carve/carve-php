@@ -733,15 +733,11 @@ final class InlineCarriers
         if ($key === null && !$collapsed && !$shortcut) {
             return null;
         }
-        $fault = match (true) {
-            $key === null => [$collapsed ? 'data-carve-ref-collapsed' : 'data-carve-ref-shortcut', 'there is no reference key'],
-            $key === '' || Chars::fold($key) !== $key => ['data-carve-ref', 'the key is not folded'],
-            count(self::linkForms($node)) > 1 => ['data-carve-ref', 'the link has one form'],
-            ReferenceKeys::unspelled($node, $key) => ['data-carve-ref', ReferenceKeys::UNSPELLABLE],
-            default => null,
-        };
-        if ($fault !== null) {
-            $this->context->ignoredCarrier($node, $fault[0], $fault[1]);
+        $fault = $this->referenceFault($node, $key, $collapsed);
+        if ($fault !== null || $key === null) {
+            if ($fault !== null) {
+                $this->context->ignoredCarrier($node, $fault[0], $fault[1]);
+            }
 
             return null;
         }
@@ -752,6 +748,33 @@ final class InlineCarriers
         $form = $collapsed && !$shortcut ? 'collapsed' : ($shortcut && !$collapsed ? 'shortcut' : 'full');
 
         return ['key' => $key, 'refForm' => $this->spelledForm($node, $form, $label)];
+    }
+
+    /**
+     * Why the reference carriers of an element are not read; null when they are well formed.
+     *
+     * @return array{string, string}|null
+     */
+    private function referenceFault(HtmlNode $node, ?string $key, bool $collapsed): ?array
+    {
+        return match (true) {
+            $key === null => [$collapsed ? 'data-carve-ref-collapsed' : 'data-carve-ref-shortcut', 'there is no reference key'],
+            $key === '' || Chars::fold($key) !== $key => ['data-carve-ref', 'the key is not folded'],
+            count(self::linkForms($node)) > 1 => ['data-carve-ref', 'the link has one form'],
+            ReferenceKeys::unspelled($node, $key) => ['data-carve-ref', ReferenceKeys::UNSPELLABLE],
+            $this->definesNothing($node, $key) => ['data-carve-ref', 'a definition needs a destination'],
+            default => null,
+        };
+    }
+
+    /**
+     * C2-B-083: the first element of a key gives its definition (C2-H-191), and no definition has an empty destination.
+     */
+    private function definesNothing(HtmlNode $node, string $key): bool
+    {
+        $url = $node->attr($node->name === 'img' ? 'src' : 'href');
+
+        return $url !== null && !isset($this->context->definitions[$key]) && Destinations::spelled($url) === '';
     }
 
     /**
@@ -815,6 +838,24 @@ final class InlineCarriers
     }
 
     /**
+     * C2-H-192: a later element of a key resolves through the definition, so its own destination is not read.
+     *
+     * @param array<string, mixed> $out
+     * @param string $key
+     * @param string $field
+     *
+     * @return array<string, mixed>
+     */
+    private function resolved(array $out, string $key, string $field): array
+    {
+        if (isset($out[$field])) {
+            $out[$field] = J::str($this->context->definitions[$key], 'href');
+        }
+
+        return $out;
+    }
+
+    /**
      * C2-M-050: `<a>` with an `href` is a link; without one, or with a denied one, it is its content (C2-W-011).
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
@@ -837,7 +878,7 @@ final class InlineCarriers
         }
         if ($ref !== null) {
             $this->define($ref['key'], $out['href'] ?? null, $node);
-            $out += ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
+            $out = $this->resolved($out, $ref['key'], 'href') + ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
         } elseif ($node->attr('title') !== null) {
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
@@ -872,7 +913,7 @@ final class InlineCarriers
         }
         if ($ref !== null) {
             $this->define($ref['key'], $src, $node);
-            $out += ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
+            $out = $this->resolved($out, $ref['key'], 'src') + ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
         } elseif ($node->attr('title') !== null) {
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
