@@ -853,6 +853,8 @@ final class InlineCarriers
             $carried = Attrs::of($node, $omit, context: $this->reader->context);
             if ($carried !== []) {
                 $children = Whitespace::breaks($children, $node, $this->reader->context);
+                $carried[Breaks::FALLBACK] = true;
+                $this->reader->context->breakSources = true;
             } else {
                 $node->deniedImage = true;
             }

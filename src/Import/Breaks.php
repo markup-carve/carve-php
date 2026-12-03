@@ -18,6 +18,13 @@ final class Breaks
     public const SOURCE = "\0br";
 
     /**
+     * Marks the span a denied image falls back to, whose alt text is trimmed at a block edge; removed by `strip()` too.
+     *
+     * @var string
+     */
+    public const FALLBACK = "\0fallback";
+
+    /**
      * @return array<string, mixed>
      */
     public static function of(HtmlNode $node, ImportContext $context): array
@@ -90,8 +97,8 @@ final class Breaks
     private static function strip(array &$nodes): bool
     {
         $changed = false;
-        if (isset($nodes[self::SOURCE])) {
-            unset($nodes[self::SOURCE]);
+        if (isset($nodes[self::SOURCE]) || isset($nodes[self::FALLBACK])) {
+            unset($nodes[self::SOURCE], $nodes[self::FALLBACK]);
             $changed = true;
         }
         foreach ($nodes as $key => $value) {
