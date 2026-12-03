@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -15,6 +16,58 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 final class ExtensionSource
 {
+    /**
+     * Words that no inline construct reads, so their spelling is canonical.
+     *
+     * @var string
+     */
+    private const PLAIN_TITLE = '/^[\p{L}\p{N}]+[,.:?!]?(?: [\p{L}\p{N}]+[,.:?!]?)*$/Du';
+
+    public static function isPlainTitle(string $title): bool
+    {
+        return preg_match(self::PLAIN_TITLE, $title) === 1;
+    }
+
+    /**
+     * The title between the quotes and the body of one written `::: "..."` div.
+     *
+     * @param string $written
+     *
+     * @return array{string, string}
+     */
+    public static function divParts(string $written): array
+    {
+        $run = strspn($written, ':');
+        $end = (int)strpos($written, "\n");
+        $body = substr($written, $end + 1, -$run - 1);
+
+        return [substr($written, $run + 2, $end - $run - 3), $body === "\n" ? '' : $body];
+    }
+
+    /**
+     * C2-B-120: the title part of the opener of a source form: inline content of a div, recorded as it stands between
+     * the quotes, and text of a fence. Null where no opener reads the recorded title whole.
+     *
+     * @param string $form
+     * @param mixed $title
+     *
+     * @return string|null
+     */
+    public static function titlePart(string $form, mixed $title): ?string
+    {
+        if (!is_string($title)) {
+            return '';
+        }
+        if ($form !== 'div') {
+            return ' ' . BraceBlock::quoted($title);
+        }
+        $opener = '::: "' . $title . '"';
+        $end = strlen($opener);
+        $read = str_contains($title, "\n") ? null : LineShapes::div($opener, 0, $end);
+
+        return $read?->title === [5, $end - 1] ? substr($opener, 3) : null;
+    }
+
     /**
      * @param array<mixed> $node
      * @param string $text The opener, `source.body` and the closer, or `:name[body]`.
@@ -60,11 +113,11 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = Inline::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $probe = self::withDefinitions($text, $keys);
+        $probe = self::withDefinitions($text, $keys) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
-        if ($claimed === null || !self::isClaimed($claimed, $form, Inline::str($source, 'name'), Inline::str($source, 'body'), $keys)) {
+        if ($claimed === null || !self::isClaimed($claimed, $source, $keys)) {
             return false;
         }
         if ($extensions === []) {
@@ -79,26 +132,47 @@ final class ExtensionSource
 
     /**
      * @param array<mixed> $node
-     * @param string $form
-     * @param string $name
-     * @param string $body
+     * @param array<mixed> $source
      * @param array<string, true> $keys
      *
      * @return bool
      */
-    private static function isClaimed(array $node, string $form, string $name, string $body, array $keys): bool
+    private static function isClaimed(array $node, array $source, array $keys): bool
     {
+        $name = Inline::str($source, 'name');
+        $body = Inline::str($source, 'body');
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
 
-        return match ($form) {
+        return match (Inline::str($source, 'form')) {
             'fence' => ($node['type'] ?? '') === 'code_block' && ($node['syntax'] ?? '') === $name && ($node['value'] ?? '') === $body,
-            'div' => self::divName($node) === $name && Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body,
+            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, Inline::str($source, 'title'), $body, $keys),
             'inline' => ($node['type'] ?? '') === 'inline_extension' && ($node['name'] ?? '') === $name
                 && self::inlineBody($name, $children) === $body,
             'leaf' => ($node['type'] ?? '') === 'leaf_extension' && ($node['name'] ?? '') === $name
                 && self::leafBody($name, $children) === $body,
             default => false,
         };
+    }
+
+    /**
+     * C2-X-026: whether the writer gives the recorded title and body of a div back unchanged.
+     *
+     * @param array<mixed> $node
+     * @param string $title
+     * @param string $body
+     * @param array<string, true> $keys
+     *
+     * @return bool
+     */
+    private static function isCanonicalDiv(array $node, string $title, string $body, array $keys): bool
+    {
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if ($title === '' || self::isPlainTitle($title)) {
+            return Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body;
+        }
+        $core = ['type' => 'div', 'title' => $node['title'] ?? [], 'children' => $children];
+
+        return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys])) === [$title, $body];
     }
 
     /**
@@ -198,6 +272,28 @@ final class ExtensionSource
     }
 
     /**
+     * The definitions of the terms that are words of this source form.
+     *
+     * @param string $text
+     * @param array<string, string> $abbreviations
+     *
+     * @return string
+     */
+    private static function abbreviationsOf(string $text, array $abbreviations): string
+    {
+        if ($abbreviations === []) {
+            return '';
+        }
+        preg_match_all('/[A-Za-z0-9]+/', $text, $words);
+        $definitions = "\n";
+        foreach (array_intersect_key($abbreviations, array_flip($words[0])) as $key => $expansion) {
+            $definitions .= "\n*[" . $key . ']: ' . $expansion . "\n";
+        }
+
+        return $definitions;
+    }
+
+    /**
      * @param array<mixed> $tree
      *
      * @return array<mixed>|null
@@ -208,7 +304,8 @@ final class ExtensionSource
 
         $content = array_values(array_filter(
             $children,
-            static fn ($node): bool => !is_array($node) || ($node['type'] ?? '') !== 'link_reference_definition',
+            static fn ($node): bool => !is_array($node)
+                || !in_array($node['type'] ?? '', ['link_reference_definition', 'abbreviation_def'], true),
         ));
 
         return count($content) === 1 && is_array($content[0]) ? $content[0] : null;

@@ -23,7 +23,7 @@ final class ExtensionSourceTest extends TestCase
     {
         return [
             'C2-X-027 colon-run div' => [['form' => 'div', 'name' => 'foo', 'body' => "a\n"], "::: foo\na\n:::\n", []],
-            'C2-X-027 empty div body' => [['form' => 'div', 'name' => 'foo', 'body' => ''], "::: foo\n:::\n", []],
+            'C2-X-027 empty div body' => [['form' => 'div', 'name' => 'foo', 'body' => ''], "::: foo\n\n:::\n", []],
             'C2-X-027 admonition name' => [['form' => 'div', 'name' => 'note', 'body' => "a\n"], "::: note\na\n:::\n", []],
             'C2-X-027 longer run than a div inside' => [
                 ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"A\"\nB\n:::\n"],
