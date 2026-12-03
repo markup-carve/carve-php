@@ -844,43 +844,71 @@ final class BlockReader
                     $pieces[count($pieces) - 1][] = $child;
                 }
             }
-            $closing = count($pieces) > 1 && self::blank($pieces[count($pieces) - 1]);
-            if ($closing) {
-                array_pop($pieces);
-            }
-            $last = count($pieces) - 1;
-            foreach ($pieces as $i => $piece) {
-                $parts = $this->lineInline($piece, $stanza, $i === 0, $i === $last && !$closing);
-                $children = array_pop($parts);
-                foreach ($parts as $part) {
-                    $lines[] = ['type' => 'line', 'children' => $part];
-                }
-                if ($i === $last ? $closing : self::needsHardBreak($children)) {
-                    $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
-                } elseif (isset($breaks[$i])) {
-                    Breaks::reportAttributes($breaks[$i], $this->context);
-                }
-                $lines[] = ['type' => 'line', 'children' => $children];
-            }
+            array_push($lines, ...$this->stanzaLines($stanza, $pieces, $breaks));
         }
 
         return ['type' => 'line_block', 'children' => $lines] + Attrs::withoutClasses(Attrs::of($node), ['line-block']);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param \MarkupCarve\Carve\Import\HtmlNode $stanza
+     * @param array<array<\MarkupCarve\Carve\Import\HtmlNode>> $pieces The content before, between and after the `<br>`s.
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $breaks
      *
-     * @return bool
+     * @return array<array<string, mixed>>
      */
-    private static function blank(array $nodes): bool
+    private function stanzaLines(HtmlNode $stanza, array $pieces, array $breaks): array
     {
-        foreach ($nodes as $node) {
-            if (!$node->isBlank()) {
-                return false;
+        $lines = [];
+        $end = count($pieces) - 1;
+        $tail = null;
+        foreach ($pieces as $i => $piece) {
+            if ($i === $end && $tail === []) {
+                break;
             }
+            $parts = $this->lineInline($piece, $stanza, $i === 0, $i === $end, $i === $end ? $tail : null);
+            $children = array_pop($parts);
+            foreach ($parts as $part) {
+                $lines[] = ['type' => 'line', 'children' => $part];
+            }
+            $deferred = [];
+            if ($i === $end - 1) {
+                // carve#6785, carve#7412: a `<br>` followed only by what imports to nothing is the last hard break.
+                $mark = count($this->context->diagnostics);
+                $tail = $this->importedTail($pieces[$end]);
+                $deferred = array_splice($this->context->diagnostics, $mark);
+            }
+            if ($i === $end - 1 && $tail === [] || $i < $end && self::needsHardBreak($children)) {
+                $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
+            } elseif (isset($breaks[$i])) {
+                Breaks::reportAttributes($breaks[$i], $this->context);
+            }
+            // The tail reports after its `<br>`, in document order.
+            array_push($this->context->diagnostics, ...$deferred);
+            $lines[] = ['type' => 'line', 'children' => $children];
         }
 
-        return true;
+        return $lines;
+    }
+
+    /**
+     * The import of each node after a stanza's last `<br>`, or `[]` when it is only whitespace and nodes that import
+     * to nothing (C2-M-066); those still report their drop.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     *
+     * @return array<int, array<array<string, mixed>>>
+     */
+    private function importedTail(array $nodes): array
+    {
+        $parts = [];
+        $empty = true;
+        foreach ($nodes as $i => $node) {
+            $parts[$i] = $this->inline->inline($node);
+            $empty = $empty && ($parts[$i] === [] || $node->isBlank());
+        }
+
+        return $empty ? [] : $parts;
     }
 
     /**
@@ -907,12 +935,13 @@ final class BlockReader
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param bool $stanzaStart
      * @param bool $stanzaEnd
+     * @param array<int, array<array<string, mixed>>>|null $imported The nodes' import, when it has been read already.
      *
      * @return non-empty-array<array<array<string, mixed>>>
      */
-    private function lineInline(array $nodes, HtmlNode $host, bool $stanzaStart, bool $stanzaEnd): array
+    private function lineInline(array $nodes, HtmlNode $host, bool $stanzaStart, bool $stanzaEnd, ?array $imported = null): array
     {
-        [$children, $dropped] = $this->sourcedInline($nodes);
+        [$children, $dropped] = $this->sourcedInline($nodes, $imported);
         // Counted before C2-M-111 reads no-break spaces as spaces, which stay content.
         $end = $children[count($children) - 1] ?? null;
         $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
@@ -955,15 +984,16 @@ final class BlockReader
      * The inline content of `$nodes` with the HTML node of each part, and the positions whose result was empty.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<int, array<array<string, mixed>>>|null $imported
      *
      * @return array{array<array<string, mixed>>, array<int, true>}
      */
-    private function sourcedInline(array $nodes): array
+    private function sourcedInline(array $nodes, ?array $imported): array
     {
         $children = [];
         $dropped = [];
         foreach ($nodes as $i => $node) {
-            $part = Whitespace::withSource($this->inline->inline($node), $node);
+            $part = Whitespace::withSource($imported[$i] ?? $this->inline->inline($node), $node);
             if ($part === []) {
                 $dropped[$i] = true;
             }
