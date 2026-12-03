@@ -48,12 +48,6 @@ final class HtmlNode
     public ?bool $noteSection = null;
 
     /**
-     * carve#7561: on an element of a bridged format, whether its renderer wrote it as note markup. The footnote roles,
-     * classes and data attributes of any other element are the author's. Null where the hub settled nothing.
-     */
-    public ?bool $noteMarkup = null;
-
-    /**
      * C2-M-051: an `<img>` whose `src` was denied and that keeps no attribute stands for its bare alt text.
      */
     public bool $deniedImage = false;

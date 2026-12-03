@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Inline\Chars;
+use WeakMap;
 
 /**
  * The footnote section (C2-M-061 to C2-M-064, C2-H-089, C2-H-194): its notes are recorded before the references to
@@ -12,9 +13,33 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class Notes
 {
+    /**
+     * carve#7561: elements of a bridged format, by whether its renderer wrote them as note markup. The footnote roles,
+     * classes and data attributes of any other element are the author's. A property would cost every HTML node memory.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>|null
+     */
+    private static ?WeakMap $generated = null;
+
+    public static function settle(HtmlNode $node, bool $note): void
+    {
+        self::$generated ??= new WeakMap();
+        self::$generated[$node] = $note;
+    }
+
+    public static function isSettled(HtmlNode $node): bool
+    {
+        return self::$generated !== null && isset(self::$generated[$node]);
+    }
+
+    public static function isAuthored(HtmlNode $node): bool
+    {
+        return self::$generated !== null && (self::$generated[$node] ?? true) === false;
+    }
+
     public static function hasMarker(HtmlNode $node): bool
     {
-        return $node->noteMarkup !== false && $node->isElement('section')
+        return $node->isElement('section') && !self::isAuthored($node)
             && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
     }
 
@@ -35,7 +60,10 @@ final class Notes
         $pending = $root->elements();
         while ($pending !== []) {
             $node = array_pop($pending);
-            $node->noteMarkup = self::isDjotMarkup($node);
+            // Only these elements are read as note markup.
+            if ($node->name === 'a' || $node->name === 'sup' || $node->name === 'section') {
+                self::settle($node, self::isDjotMarkup($node));
+            }
             foreach ($node->children as $child) {
                 if ($child->isElement()) {
                     $pending[] = $child;
@@ -93,8 +121,8 @@ final class Notes
     {
         $href = $node->attr('href');
         if (
-            !$node->isElement('a') || $node->noteMarkup === false || $node->attr('role') !== 'doc-noteref'
-            || $href === null || !str_starts_with($href, '#')
+            !$node->isElement('a') || $href === null || !str_starts_with($href, '#')
+            || $node->attr('role') !== 'doc-noteref' || self::isAuthored($node)
         ) {
             return;
         }

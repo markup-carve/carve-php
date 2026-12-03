@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Import\Notes;
 use Throwable;
 
 /**
@@ -491,7 +492,7 @@ final class MarkdownDialect
         $call = $node->isElement('a') && $node->has('data-footnote-ref');
         // carve#7561: the attributes of a list never make an element note markup. The only section is that of the notes.
         if ($names === []) {
-            $node->noteMarkup = $call || $node->isElement('section');
+            Notes::settle($node, $call || $node->isElement('section'));
         }
         foreach ($attrs as $name => $value) {
             $key = $call && $name === 'id' ? self::ID : $name;
