@@ -578,6 +578,23 @@ final class Expander
         }
         $n = ++$this->admitted;
         $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
+        self::markOrigin($copy, $wrapper, $include);
+        $holder = $wrapper ?? $single;
+        if ($this->roundtrip && $holder !== null) {
+            $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
+        }
+        array_splice($list, $at, 1, $wrapper === null ? $copy : [$wrapper]);
+
+        return $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $copy
+     * @param \MarkupCarve\Carve\Node|null $wrapper
+     * @param \MarkupCarve\Carve\Node|null $include
+     */
+    private static function markOrigin(array $copy, ?Node $wrapper, ?Node $include): void
+    {
         // A copy resolves in the definition's file even when its use stands in another include.
         // Keep the occurrence id on the include as well so a document-transform copy retains it.
         $scope = $include === null ? 0 : ($include->layout['includeScopeId'] ??= spl_object_id($include));
@@ -588,13 +605,6 @@ final class Expander
                 $node->layout['snippetOriginScope'] = $scope;
             }
         }
-        $holder = $wrapper ?? $single;
-        if ($this->roundtrip && $holder !== null) {
-            $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
-        }
-        array_splice($list, $at, 1, $wrapper === null ? $copy : [$wrapper]);
-
-        return $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
     }
 
     /**
