@@ -195,16 +195,24 @@ final class Extensions
      */
     private function replaceIn(Node $node): void
     {
+        if ($node->type === 'text') {
+            return;
+        }
+        if (isset($node->f['title'])) {
+            $node->f['title'] = $this->replaceValue($node->f['title']);
+        }
         if ($node->children !== null) {
             foreach ($node->children as $i => $child) {
                 $node->children[$i] = $this->replace($child, null);
             }
         }
         foreach ($node->f as $key => $value) {
-            if ($key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+            if ($key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
                 continue;
             }
-            $node->f[$key] = $this->replaceValue($value);
+            if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
+                $node->f[$key] = $this->replaceValue($value);
+            }
         }
         $slots = $node->f['slots'] ?? null;
         if (!is_array($slots) || !in_array($node->type, ['block_extension', 'inline_extension'], true)) {
@@ -563,18 +571,26 @@ final class Extensions
      */
     private function used(Node $node, array &$used): void
     {
+        if ($node->type === 'text') {
+            return;
+        }
         $name = $node->f['name'] ?? null;
         if (is_string($name) && str_contains($name, '.') && is_string($node->f['version'] ?? null)) {
             $used[$name] = $node->f['version'];
+        }
+        if (isset($node->f['title'])) {
+            $this->usedValue($node->f['title'], $used);
         }
         foreach ($node->children ?? [] as $child) {
             $this->used($child, $used);
         }
         foreach ($node->f as $key => $value) {
-            if ($key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+            if ($key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
                 continue;
             }
-            $this->usedValue($value, $used);
+            if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
+                $this->usedValue($value, $used);
+            }
         }
         foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
             foreach (PlainText::nodes($list) as $child) {

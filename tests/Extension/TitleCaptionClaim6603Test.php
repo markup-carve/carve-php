@@ -30,4 +30,14 @@ HTML;
         self::assertSame(4, substr_count($json, '"name":"carve.spoiler"'));
         self::assertSame($expected, Carve::render(Carve::decodeTree($json, $options), $options));
     }
+
+    public function testClaimsInTableAndCodeCaptions(): void
+    {
+        $source = "|= Name |\n| :spoiler[cell] |\n^ Caption :spoiler[table]\n\n```txt\ncode\n```\n^ Caption :spoiler[code]\n";
+        $html = Carve::render($source, ['extensions' => [Spoiler::bundle()]]);
+
+        self::assertStringContainsString('<caption>Caption <span class="spoiler">table</span></caption>', $html);
+        self::assertStringContainsString('<td><span class="spoiler">cell</span></td>', $html);
+        self::assertStringContainsString('<figcaption>Caption <span class="spoiler">code</span></figcaption>', $html);
+    }
 }
