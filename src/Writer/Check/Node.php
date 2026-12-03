@@ -339,6 +339,8 @@ final class Node
         for ($at = strpos($source, "\n"); $at !== false; $at = strpos($source, "\n", $at + 1)) {
             $starts[] = $at + 1;
         }
+        // The last offset measured, with its line and column: a column counts from there, not from the line start.
+        [$last, $line, $column] = [0, 0, 1];
         $pending = [$this];
         while (($node = array_pop($pending)) !== null) {
             if ($node->start !== null) {
@@ -352,13 +354,28 @@ final class Node
                         $high = $middle - 1;
                     }
                 }
+                if ($low !== $line) {
+                    [$last, $line, $column] = [$starts[$low], $low, 1];
+                }
+                $column += self::characters($source, $last, $node->start);
+                $last = $node->start;
                 $node->line = $low + 1;
-                $node->column = 1 + (int)mb_strlen(substr($source, $starts[$low], $node->start - $starts[$low]), 'UTF-8');
+                $node->column = $column;
             }
             foreach ($node->slotLists() as $list) {
                 array_push($pending, ...$list);
             }
         }
+    }
+
+    /**
+     * The characters from `$from` to `$to`, negative where `$to` is first.
+     */
+    private static function characters(string $source, int $from, int $to): int
+    {
+        return $to < $from
+            ? -(int)mb_strlen(substr($source, $to, $from - $to), 'UTF-8')
+            : (int)mb_strlen(substr($source, $from, $to - $from), 'UTF-8');
     }
 
     /**
