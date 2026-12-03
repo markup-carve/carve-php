@@ -2202,7 +2202,7 @@ final class Compare
             return self::escapeAt($c, $next, 0);
         }
         // C2-I-015, C2-I-090: a backtick behind a closing run, a name character behind a mention or a tag.
-        if ($next !== null && self::readsOn($e, $next) && self::differingField($c, $e, $a) !== null) {
+        if ($next !== null && self::readsOn($e, $next, $a) && self::differingField($c, $e, $a) !== null) {
             if (!self::escapeAt($c, $next, 0)) {
                 return false;
             }
@@ -2221,12 +2221,17 @@ final class Compare
     }
 
     /**
-     * Whether the text `next` can read on into the end of the spelling of `node`: a closing backtick run, or a name.
+     * Whether the text `next` can read on into the end of the spelling of `node`: a closing backtick run, a name, or a
+     * link tail or label behind a shortcut reference (C2-I-069, C2-I-072), which `read` then is no longer.
      */
-    private static function readsOn(Node $node, Node $next): bool
+    private static function readsOn(Node $node, Node $next, Node $read): bool
     {
         if ($node->field('attrs') !== null) {
             return false;
+        }
+        if ($node->type === 'link' || $node->type === 'image') {
+            return $node->field('refForm') === 'shortcut' && $read->field('refForm') !== 'shortcut'
+                && strspn($next->value ?? '', '([', 0, 1) === 1;
         }
         if ($node->type === 'mention' || $node->type === 'tag') {
             return true;
