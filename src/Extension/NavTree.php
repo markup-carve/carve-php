@@ -329,23 +329,48 @@ final class NavTree
      */
     public static function headingReferences(Node $view): array
     {
+        $definitions = [];
         $links = [];
-        self::visit($view, static function (Node $node) use (&$links): void {
-            // A reference a definition resolved keeps that definition, from its own file (C2-I-081, C2-N-054).
-            if ($node->type !== 'link' || $node->linkDefinition !== null) {
-                return;
+        self::visit($view, static function (Node $node, array $ancestors) use (&$definitions, &$links): void {
+            if ($node->type === 'link_reference_definition') {
+                $parent = $ancestors[count($ancestors) - 1];
+                $file = $parent->type === 'include' ? PlainText::str($parent->f['file'] ?? '') : '';
+                $definitions[$file][PlainText::str($node->f['key'] ?? '')] = true;
             }
             $href = $node->f['href'] ?? null;
             $data = $node->f['data'] ?? null;
             if (
-                is_string($href) && str_starts_with($href, '#')
+                $node->type === 'link' && is_string($href) && str_starts_with($href, '#')
                 && (isset($node->f['key']) || is_array($data) && in_array(self::HEADING_REFERENCE, $data, true))
             ) {
                 $links[] = $node;
             }
         }, true);
 
-        return $links;
+        return array_values(array_filter(
+            $links,
+            static fn (Node $link): bool => !isset($link->f['key']) || !self::isDefined($link, $definitions),
+        ));
+    }
+
+    /**
+     * Whether a link definition decides the reference: one of its own file, else of a file further out (C2-N-054).
+     *
+     * @param \MarkupCarve\Carve\Node $link
+     * @param array<array<true>> $definitions The keys by file, `''` for the document.
+     *
+     * @return bool
+     */
+    private static function isDefined(Node $link, array $definitions): bool
+    {
+        $key = PlainText::str($link->f['key']);
+        foreach ($link->includeChain as $file) {
+            if (isset($definitions[$file][$key])) {
+                return true;
+            }
+        }
+
+        return isset($definitions[''][$key]);
     }
 
     /**

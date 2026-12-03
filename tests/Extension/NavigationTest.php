@@ -466,6 +466,21 @@ final class NavigationTest extends TestCase
         $this->assertStringContainsString('<p><a href="#Foo" class="heading-ref">Foo</a></p>', $html);
     }
 
+    public function testDefinitionAnEarlierTransformAddsDecidesTheReference(): void
+    {
+        $add = new ExtensionDefinition('test.define', '1', documentTransform: static function (Node $view): Node {
+            $definition = new Node('link_reference_definition');
+            $definition->f = ['key' => 'Foo', 'namespace' => 'link', 'href' => '#other'];
+            $view->children[] = $definition;
+
+            return $view;
+        });
+        $this->assertStringContainsString(
+            '<p>See <a href="#other">Foo</a>.</p>',
+            self::html("= Foo\n\nSee [Foo][].\n", $add, Navigation::headingNumbers()),
+        );
+    }
+
     public function testExternalLinks(): void
     {
         $this->assertSame(
