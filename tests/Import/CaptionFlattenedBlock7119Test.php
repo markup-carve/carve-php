@@ -52,7 +52,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p><p>y</p></div></figcaption></figure>';
         $result = Carve::importHtml($html);
-        self::assertSame("![x](i)\n^ xy\n", $result->source);
+        self::assertSame("![x](i)\n^ x y\n", $result->source);
         self::assertSame(
             [
                 '/children/0/caption/children/0',
@@ -83,7 +83,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
         $prefix = '<figure><img src=i alt=x><figcaption><div><p>x!</p>';
         $suffix = '</div></figcaption></figure>';
         $cases = [
-            ['<h1>y</h1>', "![x](i)\n^ x!y\n", [0, 1, 2]],
+            ['<h1>y</h1>', "![x](i)\n^ x! y\n", [0, 1, 2]],
             ['<pre>y</pre>', "![x](i)\n^ x!\n", [0, 2]],
         ];
         foreach ($cases as [$block, $source, $losses]) {
@@ -109,7 +109,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
             ['type' => 'autolink', 'href' => 'https://a.test'],
         ];
         $result = Carve::writeWithDiagnostics($tree);
-        self::assertSame("![x](i)\n^ x<https://a.test>\n", $result->source);
+        self::assertSame("![x](i)\n^ x <https://a.test>\n", $result->source);
         self::assertSame(
             [
                 '/children/0/caption/children/0',

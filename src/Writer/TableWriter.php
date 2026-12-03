@@ -1726,6 +1726,7 @@ final class TableWriter
             $c->tickedTitles = $this->tickedTitles;
             $c->cellKind = $kind;
             $c->blockLines = false;
+            $c->ofBlocks = is_array($block) && Inline::holdsBlocks($block);
             $c->counts = Inline::counts($inlines);
             $outer = $this->w->takeSmartRun();
             $part = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
@@ -1739,7 +1740,7 @@ final class TableWriter
             $parts[] = $part;
         }
 
-        return implode(' ', $parts);
+        return Inline::joinBlocks($parts);
     }
 
     /**

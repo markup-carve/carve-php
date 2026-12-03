@@ -1759,6 +1759,7 @@ final class Blocks
             $outerTexts = Text::$captionTexts;
             Text::$captionTexts = self::captionTexts($inlines, $path . '/children/' . $at . '/children');
             $firstLoss = count($this->w->losses);
+            $c->ofBlocks = is_array($block) && Inline::holdsBlocks($block);
             try {
                 $part = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
             } finally {
@@ -1780,7 +1781,7 @@ final class Blocks
             $parts[] = $part;
         }
         $this->w->lead = ($this->w->lead ?? $prefix) . '^ ';
-        $this->w->emitLines($prefix, '  ', implode(' ', $parts));
+        $this->w->emitLines($prefix, '  ', Inline::joinBlocks($parts));
     }
 
     /**
