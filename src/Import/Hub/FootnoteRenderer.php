@@ -38,10 +38,11 @@ final class FootnoteRenderer implements NodeRendererInterface
     {
         if ($node instanceof FootnoteRef) {
             $reference = $node->getReference();
-            $id = self::id(explode('__', $reference->getLabel())[0]);
-            $suffix = str_contains($reference->getLabel(), '__') ? '-' . explode('__', $reference->getLabel())[1] : '';
+            $label = $reference->getLabel();
+            $id = self::id($label);
+            $call = $node->data->get('call', 1);
+            $suffix = is_int($call) && $call > 1 ? '-' . $call : '';
             $cellLabel = $node->data->get('cellLabel', null);
-            $label = explode('__', $reference->getLabel())[0];
             if (is_string($cellLabel) && str_contains($label, '|') && !str_contains($label, '\\|')) {
                 // carve-js keys the note by the cell's label, percent-encoded as encodeURIComponent does.
                 $this->cellKeys[self::key($label)] = true;
