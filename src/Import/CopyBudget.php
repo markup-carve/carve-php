@@ -12,13 +12,15 @@ use MarkupCarve\Carve\Snippet\Expander;
  */
 final class CopyBudget
 {
-    private int $left;
+    /**
+     * Null until the first draw, so an import without copies does not load the expander.
+     */
+    private ?int $left = null;
 
     private bool $reported = false;
 
-    private function __construct(int $sourceBytes)
+    private function __construct(private readonly int $sourceBytes)
     {
-        $this->left = Expander::budgetFor($sourceBytes);
     }
 
     /**
@@ -34,6 +36,7 @@ final class CopyBudget
      */
     public function draw(int $cost, HtmlNode $node, ImportContext $context): bool
     {
+        $this->left ??= Expander::budgetFor($this->sourceBytes);
         if ($cost <= $this->left) {
             $this->left -= $cost;
             $context->nodeBudget?->chargeCopy();
