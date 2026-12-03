@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
@@ -86,6 +87,77 @@ final class ReferenceForms
         $applied = $children;
         self::apply($applied, $fixed);
         $children = self::checkedBlocks($applied);
+    }
+
+    /**
+     * The collapsed and shortcut references among the nodes whose written form does not read back with its key.
+     *
+     * @param array<string, array<mixed>> $nodes
+     *
+     * @return array<string, true> The keys of those nodes.
+     */
+    public static function unspelled(array $nodes): array
+    {
+        $unspelled = self::unreadableKeys($nodes);
+        // Only the definitions of a batch are written with it, so the read-back stays linear.
+        foreach (array_chunk(array_diff_key($nodes, $unspelled), 16, true) as $batch) {
+            $defined = array_fill_keys(array_filter(array_column($batch, 'key'), is_string(...)), true);
+            foreach (array_combine(array_keys($batch), self::readBack(array_values($batch), $defined)) as $id => $spelled) {
+                if (!$spelled) {
+                    $unspelled[$id] = true;
+                }
+            }
+        }
+
+        return $unspelled;
+    }
+
+    /**
+     * The references whose key, read as a label, gives another text. No written label can fold to such a key, and reading
+     * it back would start the writer's repair, which costs about twenty times as much.
+     *
+     * @param array<string, array<mixed>> $nodes
+     *
+     * @return array<string, true>
+     */
+    private static function unreadableKeys(array $nodes): array
+    {
+        $source = '';
+        foreach ($nodes as $node) {
+            $source .= ($node['type'] === 'image' ? 'a ![' : 'a [') . (is_string($node['key']) ? $node['key'] : '') . "](/)\n\n";
+        }
+        $blocks = $nodes === [] ? [] : Carve::parse($source)->children ?? [];
+        if (count($blocks) !== count($nodes)) {
+            return [];
+        }
+        $unreadable = [];
+        foreach (array_combine(array_keys($nodes), $blocks) as $id => $block) {
+            $text = self::authoredText($nodes[$id]);
+            $read = $block->children[1] ?? null;
+            if ($text === null || $read === null || $read->type !== $nodes[$id]['type'] || self::readText($read) !== $text) {
+                $unreadable[$id] = true;
+            }
+        }
+
+        return $unreadable;
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function authoredText(array $node): ?string
+    {
+        $child = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
+        $text = is_array($child) ? $child['value'] ?? null : $node['alt'] ?? null;
+
+        return is_string($text) ? Chars::fold($text) : null;
+    }
+
+    private static function readText(Node $node): ?string
+    {
+        $text = $node->type === 'image' ? $node->f['alt'] ?? null : $node->children[0]->f['value'] ?? null;
+
+        return is_string($text) && count($node->children ?? []) < 2 ? Chars::fold($text) : null;
     }
 
     /**

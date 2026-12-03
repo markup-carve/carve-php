@@ -485,6 +485,9 @@ row of the specification's
   `xref` in Carve, and imports as `[a \</\#x\]> b](u)` in 0.2. The link renders the same.
 - **Trailing spaces and blank lines** (C2-I-002). GFM `hello ` and `hello` followed by two line feeds both import as
   `hello` and one line feed. The HTML is unchanged.
+- **A caret label with a space is a link** (GFM spec, ruling on markup-carve/carve#7445). GFM footnote labels hold no
+  space, so `[^my ref]: https://example.com` defines a link. 0.1 imported a footnote; 0.2 writes each reference as an
+  inline link, `[\^my ref](https://example.com)`.
 - **A line break inside `<...>` ends the link** (GFM spec, ruling on markup-carve/carve#7059). The GFM link destination
   rule forbids a line break even inside angle brackets. 0.1 imported this as a link to `a\%0Ab`; 0.2 leaves it as text
   and renders `<p>[a](&lt;a<br>` followed by `b&gt;)</p>`:
