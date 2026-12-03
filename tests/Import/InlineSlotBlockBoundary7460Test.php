@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HtmlParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -71,13 +72,9 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
         return [
             ['<dl><dt><p>A</p><p>B</p></dt><dd>x</dd></dl>', ":: [A]{} [B]{}\n: x\n"],
             ['<h2>T<div>A</div>U</h2>', "== T [A]{} U\n"],
-            ['<h2><p>A</p> <p>B</p></h2>', "== [A]{} [B]{}\n"],
             ['<h2>T<hr>U</h2>', "== T U\n"],
-            ['<h2>T<br><p>B</p></h2>', "== T\\\n   [B]{}\n"],
-            ['<h2><table><tr><td>A</td><td>B</td></tr></table></h2>', "== [[[[A]{} [B]{}]{}]{}]{}\n"],
             ['<a href=u><div>A</div><div>B</div></a>', "[[A]{} [B]{}](u)\n"],
             ['<a href=u>A<div> B</div></a>', "[A[ B]{}](u)\n"],
-            ['<h2><em>A </em><p>B</p></h2>', "== {/A /}[B]{}\n"],
             ['<p>foo<meta itemprop=x>bar</p>', "foobar\n"],
             ['<p>a<b>b</b>c</p>', "a{*b*}c\n"],
         ];
@@ -86,6 +83,28 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
     #[DataProvider('folded')]
     public function testImporterSeparatesFoldedBlocks(string $html, string $source): void
     {
+        self::assertSame($source, Carve::importHtml($html)->source);
+    }
+
+    /**
+     * @return array<array{string, string}>
+     */
+    public static function foldedInHeading(): array
+    {
+        return [
+            ['<h2><p>A</p> <p>B</p></h2>', "== [A]{} [B]{}\n"],
+            ['<h2>T<br><p>B</p></h2>', "== T\\\n   [B]{}\n"],
+            ['<h2><table><tr><td>A</td><td>B</td></tr></table></h2>', "== [[[[A]{} [B]{}]{}]{}]{}\n"],
+            ['<h2><em>A </em><p>B</p></h2>', "== {/A /}[B]{}\n"],
+        ];
+    }
+
+    #[DataProvider('foldedInHeading')]
+    public function testImporterSeparatesFoldedBlocksInHeading(string $html, string $source): void
+    {
+        if (!HtmlParser::html5()) {
+            self::markTestSkipped('The libxml parser closes a heading before a paragraph or a table');
+        }
         self::assertSame($source, Carve::importHtml($html)->source);
     }
 }
