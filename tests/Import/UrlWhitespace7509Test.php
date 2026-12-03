@@ -97,10 +97,10 @@ final class UrlWhitespace7509Test extends TestCase
         $this->assertContains(self::HINT, HtmlImporter::import($html)->codes());
     }
 
-    public function testAMarkdownTitleKeepsItsLineBreakInTheTree(): void
+    public function testAMarkdownTitleReportsItsLineBreak(): void
     {
         $codes = HubImporter::import("[t](/o \"a\nb\")\n", 'markdown')->codes();
-        $this->assertNotContains(self::HINT, $codes);
+        $this->assertContains(self::HINT, $codes);
     }
 
     public function testReadsBackAsTheImportedTree(): void

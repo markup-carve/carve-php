@@ -73,7 +73,7 @@ final class TableReader
         if ($captions !== []) {
             $out['caption'] = $this->blocks->caption($captions[0]);
         }
-        $out += Attrs::of($node);
+        $out += Attrs::of($node, $this->context);
         if ($this->context->listTable && ListTableImport::wants($out)) {
             return ListTableImport::convert($out, $node, $this->context);
         }
@@ -105,7 +105,7 @@ final class TableReader
                 continue;
             }
             if ($group === $lead) {
-                $entries = $this->split($group, ['type' => 'table_body'] + Attrs::of($group));
+                $entries = $this->split($group, ['type' => 'table_body'] + Attrs::of($group, $this->context));
                 if ($group->name !== 'tbody') {
                     $this->context->report($group, 'import-structure-repaired', 'Further table head or foot read as a body');
                 }
@@ -116,7 +116,7 @@ final class TableReader
 
                 continue;
             }
-            $entry = ['type' => $type, 'children' => $this->rows($group, $type === 'table_head')] + Attrs::of($group);
+            $entry = ['type' => $type, 'children' => $this->rows($group, $type === 'table_head')] + Attrs::of($group, $this->context);
             if ($type === 'table_head' && $head === null) {
                 $head = $entry;
             } elseif ($type === 'table_foot' && $foot === null) {
@@ -293,7 +293,7 @@ final class TableReader
                     $this->context->report($entry, 'import-structure-repaired', 'Non-cell child in HTML row');
                 }
             }
-            $rows[] = ['type' => 'table_row', 'children' => $cells] + Attrs::of($child);
+            $rows[] = ['type' => 'table_row', 'children' => $cells] + Attrs::of($child, $this->context);
         }
 
         return $rows;
@@ -399,7 +399,7 @@ final class TableReader
         }
         $omit = ['colspan', 'rowspan', 'scope', 'align', 'valign'];
 
-        return $out + Attrs::of($node, $styleAlign !== null || $styleValign !== null ? [...$omit, 'style'] : $omit);
+        return $out + Attrs::of($node, $this->context, $styleAlign !== null || $styleValign !== null ? [...$omit, 'style'] : $omit);
     }
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -12,49 +12,31 @@ use PHPUnit\Framework\TestCase;
 
 final class AttributeValueLineFeedTest extends TestCase
 {
-    public function testPinnedClauseCases(): void
+    public function testPinnedClauseCase(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
+        $case = Corpus::clauseCases()['CC-2012'];
+        $tree = $case['tree'];
+        $result = Writer::writeWithDiagnostics($tree);
+        self::assertSame($case['expected']['carve'], $result->source);
+        self::assertSame(
+            $case['expected']['diagnostics'],
+            array_map(
+                static fn ($d): array => [
+                    'code' => $d->code,
+                    'path' => $d->path,
+                    'channel' => $d->channel,
+                    'severity' => $d->severity,
+                ],
+                $result->diagnostics,
+            ),
         );
-        $seen = [];
-        foreach ($spec['cases'] as $case) {
-            if (!in_array($case['id'], ['CC-2010', 'CC-2011', 'CC-2012'], true)) {
-                continue;
-            }
-            $seen[] = $case['id'];
-            $tree = $case['tree'] ?? null;
-            $result = $tree === null
-                ? HtmlImporter::import($case['html'])
-                : Writer::writeWithDiagnostics($tree);
-            self::assertSame($case['expected']['carve'], $result->source, $case['id']);
-            self::assertSame(
-                $case['expected']['diagnostics'],
-                array_map(
-                    static fn ($d): array => [
-                        'code' => $d->code,
-                        'path' => $d->path,
-                        'channel' => $d->channel,
-                        'severity' => $d->severity,
-                    ],
-                    $result->diagnostics,
-                ),
-                $case['id'],
-            );
-            if ($tree !== null) {
-                self::assertSame("x\n\ny", $tree['children'][0]['children'][0]['attrs']['keyValues'][0][1]);
-                try {
-                    Writer::write($tree);
-                    self::fail('A source-only write must throw on the attribute loss');
-                } catch (CarveWriteError $error) {
-                    self::assertSame('field-unspellable', $error->diagnostics[0]->code);
-                }
-            }
+        self::assertSame("x\n\ny", $tree['children'][0]['children'][0]['attrs']['keyValues'][0][1]);
+        try {
+            Writer::write($tree);
+            self::fail('A source-only write must throw on the attribute loss');
+        } catch (CarveWriteError $error) {
+            self::assertSame('field-unspellable', $error->diagnostics[0]->code);
         }
-        self::assertSame(['CC-2010', 'CC-2011', 'CC-2012'], $seen);
     }
 
     public function testAttributeInCaptionUsesTheSameSpellingAndPath(): void

@@ -294,7 +294,7 @@ final class BlockReader
         }
         $this->context->report($node, 'import-element-mapped', 'HTML ' . $node->name . ' read as a div');
 
-        return [['type' => 'div', 'children' => $this->divChildren($node)] + Attrs::of($node)];
+        return [['type' => 'div', 'children' => $this->divChildren($node)] + Attrs::of($node, $this->context)];
     }
 
     /**
@@ -323,8 +323,8 @@ final class BlockReader
         return match ($node->name) {
             'p' => $this->withContent($this->paragraphElement($node), $node),
             'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent($this->heading($node, (int)$node->name[1]), $node),
-            'hr' => [['type' => 'thematic_break'] + Attrs::of($node)],
-            'blockquote' => [['type' => 'block_quote', 'children' => $this->blocks($node)] + Attrs::of($node)],
+            'hr' => [['type' => 'thematic_break'] + Attrs::of($node, $this->context)],
+            'blockquote' => [['type' => 'block_quote', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)],
             'section' => $this->section($node, false),
             'aside' => $this->admonition($node),
             default => null,
@@ -360,7 +360,7 @@ final class BlockReader
     {
         $children = $this->inline->children($node);
 
-        return self::paragraph($children) + Attrs::of($node, [], true, $this->context);
+        return self::paragraph($children) + Attrs::of($node, $this->context, [], true);
     }
 
     /**
@@ -378,7 +378,7 @@ final class BlockReader
         $omit = $level > 6 ? ['id', 'role', 'aria-level'] : ['id'];
         $omit[] = 'data-carve-source-level';
         $level = $this->sourceLevel($node, $level);
-        $mapped = Attrs::of($node, $omit, true, $this->context);
+        $mapped = Attrs::of($node, $this->context, $omit, true);
         if ($authored !== null) {
             $mapped['attrs'] = ['id' => $authored] + J::attrs($mapped);
         }
@@ -423,7 +423,7 @@ final class BlockReader
             $this->context->ignoredCarrier($node, 'data-carve-explicit-id', 'an id is authored or generated, not both');
             $this->context->ignoredCarrier($node, 'data-carve-generated-id', 'an id is authored or generated, not both');
 
-            return [$id];
+            return [$this->authoredId($node, $id)];
         }
         if (($explicit || $generated) && ($id === null || $id === '')) {
             $name = $explicit ? 'data-carve-explicit-id' : 'data-carve-generated-id';
@@ -432,7 +432,12 @@ final class BlockReader
             return [null];
         }
 
-        return [$generated ? null : $id];
+        return [$generated ? null : $this->authoredId($node, $id)];
+    }
+
+    private function authoredId(HtmlNode $node, ?string $id): ?string
+    {
+        return $id === null ? null : Attrs::oneLine($node, 'id', $id, $this->context);
     }
 
     public static function headingLevel(HtmlNode $node): ?int
@@ -471,7 +476,7 @@ final class BlockReader
             }
             $this->context->report($node, 'import-element-mapped', 'HTML section without a heading read as a div');
 
-            return [['type' => 'div', 'children' => $this->blocks($node)] + Attrs::of($node)];
+            return [['type' => 'div', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)];
         }
         [$first, $level, $at] = $opening;
         $this->sectionAttributes($node);
@@ -510,7 +515,7 @@ final class BlockReader
     private function ordinaryMarkedSection(HtmlNode $node, bool $top): array
     {
         $omit = $node->attr('role') === 'doc-endnotes' ? ['role'] : [];
-        $mapped = Attrs::withoutClasses(Attrs::of($node, $omit, false, $this->context), ['footnotes']);
+        $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, $omit), ['footnotes']);
         if ($mapped !== []) {
             return [['type' => 'div', 'children' => $this->blocks($node)] + $mapped];
         }
@@ -720,7 +725,7 @@ final class BlockReader
         unset($parts['rest']);
         $generated = $this->context->labels['admonition' . ucfirst($kind)] ?? null;
         $omit = $node->attr('aria-label') === $generated ? ['aria-label', 'aria-labelledby'] : ['aria-labelledby'];
-        $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node), ['admonition', $kind]), $omit);
+        $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node, $this->context), ['admonition', $kind]), $omit);
 
         return [['type' => 'admonition', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)] + $mapped];
     }
@@ -746,7 +751,7 @@ final class BlockReader
         $first = $node->classes()[0] ?? '';
         if (str_starts_with($first, 'ext-') && LineShapes::isLeafName(substr($first, 4)) && self::onlyInlineContent($node)) {
             return ['type' => 'leaf_extension', 'name' => substr($first, 4), 'children' => $this->inline->children($node)]
-                + Attrs::withoutClasses(Attrs::of($node, [], false, $this->context), [$first]);
+                + Attrs::withoutClasses(Attrs::of($node, $this->context), [$first]);
         }
         if ($node->has('data-carve-div') && count($node->attrs) > 1) {
             $this->context->ignoredCarrier($node, 'data-carve-div', 'the div carries other attributes');
@@ -754,7 +759,7 @@ final class BlockReader
         $parts = $this->titled($node);
         $rest = $parts['rest'];
         unset($parts['rest']);
-        $mapped = $this->withoutGeneratedName(Attrs::of($node, [], true, $this->context));
+        $mapped = $this->withoutGeneratedName(Attrs::of($node, $this->context, [], true));
         $kind = J::classes(J::attrs($mapped))[0] ?? '';
         if ((Tables::DIV_NAME_KINDS[$kind] ?? null) === 'directive') {
             return ['type' => 'directive', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)]
@@ -849,7 +854,7 @@ final class BlockReader
         }
         $this->context->splitLines = false;
 
-        return ['type' => 'line_block', 'children' => $lines] + Attrs::withoutClasses(Attrs::of($node), ['line-block']);
+        return ['type' => 'line_block', 'children' => $lines] + Attrs::withoutClasses(Attrs::of($node, $this->context), ['line-block']);
     }
 
     /**
@@ -881,7 +886,7 @@ final class BlockReader
                 $deferred = array_splice($this->context->diagnostics, $mark);
             }
             if ($i === $end - 1 && $tail === [] || $i < $end && self::needsHardBreak($children)) {
-                $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
+                $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], $this->context);
             } elseif (isset($breaks[$i])) {
                 Breaks::reportAttributes($breaks[$i], $this->context);
             }
@@ -1249,14 +1254,14 @@ final class BlockReader
         }
         $title = $node->attr('title');
         if ($title !== null) {
-            $out['title'] = [['type' => 'text', 'value' => $title]];
+            $out['title'] = [['type' => 'text', 'value' => Attrs::oneLine($node, 'title', $title, $this->context)]];
         }
         $label = $this->codeLabel($node, $code);
         if ($label !== null) {
             $out['groupLabel'] = $label;
         }
 
-        return $out + Attrs::of($node, $title === null ? [] : ['title']);
+        return $out + Attrs::of($node, $this->context, $title === null ? [] : ['title']);
     }
 
     private function codeLabel(HtmlNode $node, ?HtmlNode $code): ?string
@@ -1299,9 +1304,9 @@ final class BlockReader
         $captionPart = $caption === null ? [] : ['caption' => $this->caption($caption)];
         if ($group) {
             return FigureGroups::mark(['type' => 'figure_group', 'children' => $children] + $captionPart
-                + Attrs::withoutClasses(Attrs::of($node), ['carve-figure-group']), $node, $this->context);
+                + Attrs::withoutClasses(Attrs::of($node, $this->context), ['carve-figure-group']), $node, $this->context);
         }
-        $own = Attrs::withoutClasses(Attrs::of($node), $drop);
+        $own = Attrs::withoutClasses(Attrs::of($node, $this->context), $drop);
         $only = count($children) === 1 ? $children[0] : null;
         if ($only !== null && self::takesCaption($only, $caption !== null)) {
             $collapsed = $this->mergeFigureAttributes($node, array_merge($only, $captionPart), $own);
@@ -1403,7 +1408,7 @@ final class BlockReader
      */
     public function caption(HtmlNode $node): array
     {
-        return ['type' => 'caption', 'children' => $this->blocks($node)] + Attrs::of($node);
+        return ['type' => 'caption', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context);
     }
 
     /**

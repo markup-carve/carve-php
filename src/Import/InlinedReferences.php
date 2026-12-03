@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Options;
-
 /**
  * C2-H-185: the references of a finished tree whose carrier is ignored after all, since no source spells their key.
  */
@@ -72,9 +69,7 @@ final class InlinedReferences
         foreach ($inlined as $element) {
             if (!isset($reported[spl_object_id($element)])) {
                 $context->ignoredCarrier($element, 'data-carve-ref', ReferenceKeys::UNSPELLABLE);
-                if ($element->name === 'img' || UrlPolicy::passes($element->attr('href') ?? 'javascript:', Options::from([]))) {
-                    Destinations::title($element, $context);
-                }
+                Destinations::title($element, $context);
             }
             $reported[spl_object_id($element)] = true;
         }
@@ -208,12 +203,12 @@ final class InlinedReferences
         if (is_string($node[$field] ?? null)) {
             $node[$field] = Destinations::spelled($element->attr($field) ?? $node[$field]);
         }
-        $title = $element->attr('title');
+        $title = Destinations::title($element, $context);
         if ($title === null) {
             return $node;
         }
         if ($node['type'] === 'image' || isset($node['href'])) {
-            $node['tooltip'] = Destinations::title($element, $context);
+            $node['tooltip'] = $title;
 
             return $node;
         }

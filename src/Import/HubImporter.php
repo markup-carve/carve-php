@@ -169,8 +169,8 @@ final class HubImporter
 
                 return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
             },
-            report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink): array {
-                return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
+            report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
+                return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
             },
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
@@ -186,10 +186,11 @@ final class HubImporter
                 &$fixups,
                 &$assessments,
                 $sink,
+                $format,
             ): void {
                 $assessments = GfmAssessmentFinish::finish(
                     $sink->assessments,
-                    array_merge(self::withoutHtmlRanges($diagnostics), $fixups),
+                    array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
                     $document,
                 );
             },
@@ -782,14 +783,17 @@ final class HubImporter
      * intermediate HTML.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param string $format
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function withoutHtmlRanges(array $diagnostics): array
+    private static function withoutHtmlRanges(array $diagnostics, string $format): array
     {
+        // Djot itself reads a line break in an attribute value as a space.
+        $authored = $format !== 'djot';
         $out = [];
         foreach ($diagnostics as $d) {
-            if ($d->code === 'import-whitespace-normalized') {
+            if ($d->code === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {
                 continue;
             }
             $out[] = $d->startOffset < 0 || !str_starts_with($d->code, 'import-') ? $d

@@ -22,6 +22,13 @@ final class Attrs
     ];
 
     /**
+     * Starts the whitespace report on an attribute value, which a source format authors as a title.
+     *
+     * @var string
+     */
+    public const VALUE_REPORT = 'Line break in the attribute ';
+
+    /**
      * @var array<string, true>
      */
     private const DIRS = ['ltr' => true, 'rtl' => true, 'auto' => true];
@@ -78,13 +85,13 @@ final class Attrs
      * drops. With `alignStyle`, an exact alignment declaration is the key `align` (C2-M-075).
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<string> $omit
      * @param bool $alignStyle
-     * @param \MarkupCarve\Carve\Import\ImportContext|null $context
      *
      * @return array<string, mixed> The fields `attrs`, `lang` and `dir` of the node.
      */
-    public static function of(HtmlNode $node, array $omit = [], bool $alignStyle = false, ?ImportContext $context = null): array
+    public static function of(HtmlNode $node, ImportContext $context, array $omit = [], bool $alignStyle = false): array
     {
         $entries = [];
         $styleAlign = $alignStyle ? self::alignOf($node->attr('style')) : null;
@@ -119,7 +126,7 @@ final class Attrs
      * @param array<string> $omit
      * @param string|null $styleAlign
      * @param bool $alignStyle
-     * @param \MarkupCarve\Carve\Import\ImportContext|null $context
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
      * @return array{string, string}|null
      */
@@ -130,19 +137,19 @@ final class Attrs
         array $omit,
         ?string $styleAlign,
         bool $alignStyle,
-        ?ImportContext $context,
+        ImportContext $context,
     ): ?array {
-        if ($node->isElement('img') && $name === $context?->djotImageAlt) {
+        if ($node->isElement('img') && $name === $context->djotImageAlt) {
             return ['alt', $value];
         }
         if ($name === 'align' && $styleAlign !== null) {
-            $context?->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
+            $context->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
 
             return null;
         }
         if (in_array($name, $omit, true) || $name === 'lang' || $name === 'dir' || self::isCarrier($name)) {
             if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
-                $context?->ignoredCarrier($node, $name, 'the element is no heading');
+                $context->ignoredCarrier($node, $name, 'the element is no heading');
             }
 
             return null;
@@ -152,7 +159,28 @@ final class Attrs
         }
         $align = $name === 'style' && $alignStyle ? (self::ALIGN_STYLES[$value] ?? null) : null;
 
-        return $align === null ? [$name, $value] : ['align', $align];
+        if ($align !== null) {
+            return ['align', $align];
+        }
+
+        return [$name, $name === 'class' ? $value : self::oneLine($node, $name, $value, $context)];
+    }
+
+    /**
+     * C2-M-052: an attribute block and a link tail stand on one line, so each line break in a value is read as a space.
+     */
+    public static function oneLine(HtmlNode $node, string $name, string $value, ImportContext $context): string
+    {
+        if (strpbrk($value, "\n\r") === false) {
+            return $value;
+        }
+        $id = spl_object_id($node);
+        if (!isset($context->joinedValues[$id][$name])) {
+            $context->report($node, 'import-whitespace-normalized', self::VALUE_REPORT . $name . ' read as a space');
+            $context->joinedValues[$id][$name] = $node;
+        }
+
+        return str_replace(["\r\n", "\r", "\n"], ' ', $value);
     }
 
     public static function alignOf(?string $style): ?string
