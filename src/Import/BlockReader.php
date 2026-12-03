@@ -964,11 +964,7 @@ final class BlockReader
         if ($stanzaEnd) {
             $this->dropEdgeBreak($content, true, $host);
         }
-        $lines = [];
-        foreach (self::splitLines(Whitespace::withoutSources($content)) as $line) {
-            $lead = true;
-            $lines[] = self::verseSpaces(Whitespace::coalesce($line), $lead);
-        }
+        $lines = self::verseLines(Whitespace::withoutSources($content));
         if ($tail === 0) {
             return $lines;
         }
@@ -1001,6 +997,29 @@ final class BlockReader
         }
 
         return [Whitespace::coalesce($children), $dropped];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     *
+     * @return non-empty-array<array<array<string, mixed>>>
+     */
+    private static function verseLines(array $children): array
+    {
+        $parts = self::splitLines($children);
+        $last = count($parts) - 1;
+        $lines = [];
+        foreach ($parts as $i => $part) {
+            $lead = true;
+            $line = self::verseSpaces(Whitespace::coalesce($part), $lead);
+            // carve#7424, C2-H-195 row 17: a line feed ends the line as a `<br>` does, so a line ending in spaces keeps the break.
+            if ($i < $last && $line !== [] && self::needsHardBreak($line)) {
+                $line[] = ['type' => 'hard_break'];
+            }
+            $lines[] = $line;
+        }
+
+        return $lines;
     }
 
     /**
