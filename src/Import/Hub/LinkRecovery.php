@@ -174,8 +174,7 @@ final class LinkRecovery
         if (str_starts_with($authored, '<')) {
             $authored = substr($authored, 1, -1);
         }
-        // As AuthoredDestinations keeps a recognized destination: unescaped, never percent-encoded again.
-        $destination = str_replace([' ', "\t"], ['%20', '%09'], RegexHelper::unescape($authored));
+        $destination = AuthoredDestinations::spelled($authored);
         $cursor->advanceToNextNonSpaceOrNewline();
         $title = '';
         if (preg_match(RegexHelper::REGEX_WHITESPACE_CHAR, (string)$cursor->peek(-1)) === 1) {

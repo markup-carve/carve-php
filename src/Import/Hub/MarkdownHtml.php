@@ -173,15 +173,20 @@ final class MarkdownHtml
         $environment->addExtension(new CommonMarkCoreExtension());
         self::addSharedReferences($environment, $references);
         $footnotes = new FootnoteRefParser($footnoteLabels);
-        self::addDialect($environment, $gfm, $math, $highlight, $fencedDivs, $attributes, $inlineFootnotes, $footnotes);
-        $authored = $gfm && AuthoredDestinations::mayEncode($input);
-        $links = new InlineLinkParser($authored, $gfm ? $input : null, $assessments);
-        $environment->addInlineParser($links, self::PRIORITY);
-        if ($authored) {
-            $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
-        }
-        if (str_contains($input, ']:')) {
-            $gfmReferences = new GfmReferences($sink, $input);
+        $gfmReferences = str_contains($input, ']:') ? new GfmReferences($sink, $input) : null;
+        self::addDialect(
+            $environment,
+            $gfm,
+            $math,
+            $highlight,
+            $fencedDivs,
+            $attributes,
+            $inlineFootnotes,
+            $footnotes,
+            $gfmReferences,
+        );
+        $environment->addInlineParser(new InlineLinkParser($gfm, $assessments, $gfmReferences), self::PRIORITY);
+        if ($gfmReferences !== null) {
             // Before the footnote numbering, which adds its own references to the map.
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
@@ -198,8 +203,6 @@ final class MarkdownHtml
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
-        // Above the library's autolink parser, below the one that decodes references.
-        $environment->addInlineParser(new GfmAutolinkParser(), 51);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -294,6 +297,7 @@ final class MarkdownHtml
         bool $attributes,
         bool $inlineFootnotes,
         FootnoteRefParser $footnotes,
+        ?GfmReferences $references,
     ): void {
         if ($fencedDivs) {
             $environment->addBlockStartParser(new MarkdownDialectFenceParser(), self::PRIORITY);
@@ -306,7 +310,7 @@ final class MarkdownHtml
         if ($attributes || $inlineFootnotes) {
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDialectParsed'], 26);
             $environment->addInlineParser(
-                new MarkdownDialectInlineParser($gfm, $attributes, $inlineFootnotes, $math, $highlight, $footnotes),
+                new MarkdownDialectInlineParser($gfm, $attributes, $inlineFootnotes, $math, $highlight, $footnotes, $references),
                 self::PRIORITY,
             );
             $environment->addRenderer(MarkdownDialectInline::class, new MarkdownDialectRenderer());

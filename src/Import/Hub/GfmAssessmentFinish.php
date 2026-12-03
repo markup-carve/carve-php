@@ -321,9 +321,11 @@ final class GfmAssessmentFinish
         }
         $failures = [];
         foreach ($expected as $group => $count) {
-            $actual = $group === 'admonition-host'
-                ? $census->count('block_quote') + $census->count('div') + $census->count('admonition')
-                : $census->count($group);
+            $actual = match ($group) {
+                'admonition-host' => $census->count('block_quote') + $census->count('div') + $census->count('admonition'),
+                'link' => $census->count('link') + $census->count('autolink'),
+                default => $census->count($group),
+            };
             if ($actual !== $count) {
                 $failures[$group] = true;
             }
