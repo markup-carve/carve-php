@@ -79,9 +79,13 @@ final class WriterDefinitionLabel7496Test extends TestCase
         $this->assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)), $source);
     }
 
-    private static function tree(string $source): mixed
+    /**
+     * @return array<mixed>
+     */
+    private static function tree(string $source): array
     {
         $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($tree);
         unset($tree['srcByteLength']);
 
         return $tree;
