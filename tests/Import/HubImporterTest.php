@@ -410,7 +410,11 @@ final class HubImporterTest extends TestCase
     public function testBracesAnEmphasisAroundALinkWhoseTailReadsAsText(): void
     {
         $result = Carve::importDocument('<p><em><a href="/u(r)l x">txt</a></em></p>');
-        $this->assertSame("{/[txt](/u(r)l x)/}\n", $result->source);
+        // carve#7509: an import spells the space, so the writer gets that destination in a supplied tree.
+        $this->assertSame("/[txt](/u(r)l%20x)/\n", $result->source);
+        $supplied = $result->document;
+        $supplied['children'][0]['children'][0]['children'][0]['href'] = '/u(r)l x';
+        $this->assertSame("{/[txt](/u(r)l x)/}\n", Carve::writeWithDiagnostics($supplied)->source);
     }
 
     /**

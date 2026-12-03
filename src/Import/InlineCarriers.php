@@ -322,6 +322,11 @@ final class InlineCarriers
 
             return null;
         }
+        if (Destinations::holdsWhitespace($href)) {
+            $this->context->ignoredCarrier($node, 'data-carve-autolink', 'an autolink holds no whitespace');
+
+            return null;
+        }
         $label = $node->plain();
         $out = ['type' => 'autolink', 'href' => $href];
         if ($label !== $href) {
@@ -522,12 +527,14 @@ final class InlineCarriers
         }
         $context = $this->context;
         [$diagnostics, $anchorKeys, $definitions] = [$context->diagnostics, $context->anchorKeys, $context->definitions];
+        $joinedTitles = $context->joinedTitles;
         $copyBudget = $context->copyBudget;
         $context->copyBudget = clone $copyBudget;
         $this->reader->skip = $empty;
         $kept = $this->reader->inline($read) !== [];
         $this->reader->skip = null;
         [$context->diagnostics, $context->anchorKeys, $context->definitions] = [$diagnostics, $anchorKeys, $definitions];
+        $context->joinedTitles = $joinedTitles;
         $context->copyBudget = $copyBudget;
 
         return $kept;
@@ -703,7 +710,7 @@ final class InlineCarriers
         }
         $this->policy ??= Options::from([]);
         if (UrlPolicy::passes($url, $this->policy)) {
-            return $url;
+            return Destinations::spelled($url);
         }
         $this->context->report($node, 'import-destination-denied', 'Denied URL scheme in ' . $node->name);
 
@@ -800,7 +807,7 @@ final class InlineCarriers
             $this->context->anchorKeys[$key] = true;
         }
         $definition = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => $href];
-        $tooltip = $node->attr('title');
+        $tooltip = Destinations::title($node, $this->context);
         if ($tooltip !== null) {
             $definition['tooltip'] = $tooltip;
         }
@@ -825,13 +832,14 @@ final class InlineCarriers
         }
         $out = ['type' => 'link', 'children' => $children];
         if ($href !== null) {
-            $out['href'] = $href;
+            // C2-H-198: a heading id can hold whitespace, so `#ID` stays as written until the lookup of its key.
+            $out['href'] = $ref !== null && str_starts_with((string)$node->attr('href'), '#') ? (string)$node->attr('href') : $href;
         }
         if ($ref !== null) {
-            $this->define($ref['key'], $href, $node);
+            $this->define($ref['key'], $out['href'] ?? null, $node);
             $out += ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
         } elseif ($node->attr('title') !== null) {
-            $out['tooltip'] = $node->attr('title');
+            $out['tooltip'] = Destinations::title($node, $this->context);
         }
 
         return [$this->formed($out + Attrs::of($node, ['href', 'title']), $node)];
@@ -866,7 +874,7 @@ final class InlineCarriers
             $this->define($ref['key'], $src, $node);
             $out += ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
         } elseif ($node->attr('title') !== null) {
-            $out['tooltip'] = $node->attr('title');
+            $out['tooltip'] = Destinations::title($node, $this->context);
         }
         if ($long !== null) {
             $link = ['type' => 'link', 'href' => $long, 'children' => [['type' => 'text', 'value' => $long]]];

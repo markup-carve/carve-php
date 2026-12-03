@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Options;
+
 /**
  * C2-H-185: the references of a finished tree whose carrier is ignored after all, since no source spells their key.
  */
@@ -69,6 +72,9 @@ final class InlinedReferences
         foreach ($inlined as $element) {
             if (!isset($reported[spl_object_id($element)])) {
                 $context->ignoredCarrier($element, 'data-carve-ref', ReferenceKeys::UNSPELLABLE);
+                if ($element->name === 'img' || UrlPolicy::passes($element->attr('href') ?? 'javascript:', Options::from([]))) {
+                    Destinations::title($element, $context);
+                }
             }
             $reported[spl_object_id($element)] = true;
         }
@@ -97,7 +103,7 @@ final class InlinedReferences
             }
             $element = self::elementOf($value, $inlined);
             if ($element !== null) {
-                $value = self::inlined($value, $element);
+                $value = self::inlined($value, $element, $context);
                 $content = self::withoutDestination($value, $element, $context);
                 if ($content !== null) {
                     $unwrapped[$index] = $content;
@@ -190,18 +196,22 @@ final class InlinedReferences
      *
      * @param array<mixed> $node
      * @param \MarkupCarve\Carve\Import\HtmlNode $element
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
      * @return array<mixed>
      */
-    private static function inlined(array $node, HtmlNode $element): array
+    private static function inlined(array $node, HtmlNode $element, ImportContext $context): array
     {
         unset($node['_referenceFormCarrier'], $node['key'], $node['namespace'], $node['refForm']);
+        if ($node['type'] === 'link' && is_string($node['href'] ?? null)) {
+            $node['href'] = Destinations::spelled($node['href']);
+        }
         $title = $element->attr('title');
         if ($title === null) {
             return $node;
         }
         if ($node['type'] === 'image' || isset($node['href'])) {
-            $node['tooltip'] = $title;
+            $node['tooltip'] = Destinations::title($element, $context);
 
             return $node;
         }

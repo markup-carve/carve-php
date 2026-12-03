@@ -89,6 +89,18 @@ final class ImportContext
     public bool $markdownEdges = false;
 
     /**
+     * A Markdown or Djot title keeps its line breaks in the tree.
+     */
+    public bool $titleLines = false;
+
+    /**
+     * The elements whose joined title is reported, by object id.
+     *
+     * @var array<int, \MarkupCarve\Carve\Import\HtmlNode>
+     */
+    public array $joinedTitles = [];
+
+    /**
      * A source format through the hub: an empty term keeps an empty line comment, as an empty item does (C2-A-186).
      */
     public bool $commentEmptyTerms = false;
