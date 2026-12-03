@@ -8,6 +8,7 @@ use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\RawBlock;
+use Djot\Node\Document;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -72,13 +73,27 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
         // Carve generates its own section ids, so only an authored id is written.
         if ($node instanceof Heading) {
-            $level = $node->getLevel();
-
-            return '<h' . $level . $this->renderAttributesExcluding($node, []) . '>' . $this->renderChildren($node)
-                . '</h' . $level . ">\n";
+            return $this->renderAuthoredHeading($node);
         }
 
         return parent::renderNode($node);
+    }
+
+    /**
+     * C2-M-027, carve#7542: djot.js moves the attributes of a top-level heading with an authored id to its section.
+     */
+    private function renderAuthoredHeading(Heading $node): string
+    {
+        $tag = 'h' . $node->getLevel();
+        $content = $this->renderChildren($node) . '</' . $tag . '>';
+        $id = (string)$node->getAttribute('id');
+        $topLevel = $node->getParent() instanceof Document;
+        // An empty id is no authored id there.
+        $attributes = $this->renderAttributesExcluding($node, $topLevel && $id === '' ? ['id'] : []);
+
+        return $topLevel && $id !== '' && count($node->getAttributes()) > 1
+            ? '<section' . $attributes . '><' . $tag . '>' . $content . "</section>\n"
+            : '<' . $tag . $attributes . '>' . $content . "\n";
     }
 
     /**
@@ -230,6 +245,18 @@ final class DjotHtmlRenderer extends HtmlRenderer
             $mapped[$key === 'alt' ? $carrier : $key] = $value;
         }
         $node->setAttributes($mapped);
+    }
+
+    /**
+     * The HTML importer drops event handlers and reports them, as it does for HTML input.
+     *
+     * @param array<string, string> $attrs
+     *
+     * @return array<string, string>
+     */
+    protected function sanitizeAttributes(array $attrs): array
+    {
+        return $attrs;
     }
 
     protected function sanitizeUrlBaseline(string $url): string
