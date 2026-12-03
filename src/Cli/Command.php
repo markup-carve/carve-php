@@ -708,8 +708,12 @@ HELP;
         $renderers = [];
         foreach ($names as $i => $name) {
             if ($name === Citations::CITE) {
-                // C2-X-058: the citation renderer needs the bundle's references directive and its transform.
-                $parsed['options']['extensions'][$i] = Citations::bundle(self::citeMode($byName[$name] ?? []));
+                $bundle = Citations::bundle(self::citeMode($byName[$name] ?? []));
+                // C2-X-058: the citation renderer needs the bundle's references directive and its transform. A text
+                // export has no renderer and reads names only.
+                if (($parsed['values']['to'] ?? 'html') === 'html') {
+                    $parsed['options']['extensions'][$i] = $bundle;
+                }
             } elseif (($byName[$name] ?? []) !== []) {
                 $renderers[$name] = ['standard' => $byName[$name]];
             }
