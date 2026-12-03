@@ -191,6 +191,7 @@ final class HtmlImporter
         unset($texts);
         // The DOM is done with. Its parent links are cycles, so it is collected before the tree is decoded.
         unset($root, $reader, $child);
+        $context->joinedValues = [];
         gc_collect_cycles();
         HeapPages::release(self::FREED);
         $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
