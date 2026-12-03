@@ -78,6 +78,25 @@ final class GfmAssessmentsTest extends TestCase
                     ['markdown-atx-heading', 4, 'preserved', 'info'],
                 ],
             ],
+            'ATX heading in a footnote' => [
+                "[^x]: # H\n", [
+                    ['markdown-gfm-footnote-definition', 1, 'preserved', 'info'],
+                    ['markdown-atx-heading', 1, 'preserved', 'info'],
+                ],
+            ],
+            'ATX heading in a quote in a list item' => [
+                "- > # H\n", [
+                    ['markdown-list-unordered', 1, 'preserved', 'info'],
+                    ['markdown-block-quote', 1, 'preserved', 'info'],
+                    ['markdown-atx-heading', 1, 'preserved', 'info'],
+                ],
+            ],
+            'setext heading in a footnote' => [
+                "[^x]: H\n    ===\n", [
+                    ['markdown-gfm-footnote-definition', 1, 'preserved', 'info'],
+                    ['markdown-setext-heading', 1, 'preserved', 'info'],
+                ],
+            ],
             'code span closing on the next line beside runs of other lengths' => [
                 "`x ``\n` *z* ``\n", [
                     ['markdown-paragraph', 1, 'degraded', 'warning'],
