@@ -347,7 +347,7 @@ final class DjotInlineParser extends InlineParser
         if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
             $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
         }
-        $read = preg_match('/\G\{(?:\s*[0-9:]|[^{}]*#[\w:-]*+[^\s}\w:-])/', $text, offset: $pos) === 1
+        $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
@@ -362,6 +362,17 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $read;
+    }
+
+    private function hasOddKeys(string $text, int $pos): bool
+    {
+        if (preg_match('/\G\{(?:\s*([0-9:])|[^{}]*#[\w:-]*+[^\s}\w:-])/', $text, $match, 0, $pos) !== 1) {
+            return false;
+        }
+        $end = isset($match[1]) ? null : $this->findAttributeEnd($text, $pos);
+        $group = $end === null ? '' : substr($text, $pos + 1, $end - $pos - 1);
+
+        return isset($match[1]) || DjotAttributeOpener::spellIds($group) !== $group;
     }
 
     /**

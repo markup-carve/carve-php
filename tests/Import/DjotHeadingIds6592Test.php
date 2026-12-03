@@ -33,6 +33,8 @@ final class DjotHeadingIds6592Test extends TestCase
             ['import-attribute-dropped'],
         ];
 
+        yield 'behind a comment with a quote' => ["{% \" % #it's}\n# T\n", "{id=\"it's\"}\n= T\n", []];
+        yield 'in a comment behind a word' => ["w{% x #ü} x\n", "w x\n", []];
         yield 'in a quote' => ["> {#ü}\n> # T\n", "> {id=\"ü\"}\n> = T\n", []];
         yield 'in a footnote' => ["[^1]\n\n[^1]: {#ü}\n     # T\n", "[^1]\n\n[^1]: {id=\"ü\"}\n  = T\n", []];
         yield 'referenced' => ["[T][]\n\n{#ü}\n# T\n", "[T](#ü)\n\n{id=\"ü\"}\n= T\n", []];
