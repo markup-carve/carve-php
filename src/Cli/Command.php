@@ -445,6 +445,7 @@ HELP;
             $i = self::option($args, $i, $parsed);
         }
         if ($parsed['values']['tree'] ?? false) {
+            self::assertFlagScope(['--tree'], $parsed['command']);
             $parsed['command'] = 'ast';
         }
         self::assertFlagScope($given, $parsed['command']);

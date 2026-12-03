@@ -104,6 +104,21 @@ final class FlagScope6538Test extends TestCase
         self::assertSame(0, self::callCli(['render', '-x', '-'])[0]);
     }
 
+    public function testTreeIsAFlagOfItsOwnCommands(): void
+    {
+        foreach (['diagnostics', 'flatten', 'fmt', 'migrate-ast'] as $command) {
+            self::assertSame(
+                [2, '', 'carve[usage]: unknown flag --tree for ' . $command . "\n"],
+                self::callCli([$command, '--tree', 'missing.crv']),
+            );
+        }
+        self::assertSame(self::callCli(['ast', '-']), self::callCli(['render', '--tree', '-']));
+        self::assertSame(
+            [2, '', "carve[usage]: unknown flag --mode for ast\n"],
+            self::callCli(['--mode', 'static', '--tree', 'missing.crv']),
+        );
+    }
+
     public function testFixIsLintWithFixOn(): void
     {
         $fix = self::callCli(['fix', '-']);
