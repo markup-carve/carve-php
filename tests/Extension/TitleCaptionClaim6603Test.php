@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Extension;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Spoiler;
+use PHPUnit\Framework\TestCase;
+
+final class TitleCaptionClaim6603Test extends TestCase
+{
+    public function testClaimsInlineExtensionsInTitlesAndCaptions(): void
+    {
+        $source = "::: note \"Title :spoiler[a]\"\nBody :spoiler[b]\n:::\n\n![i](a.png)\n^ Caption :spoiler[c]\n";
+        $expected = <<<'HTML'
+<aside class="admonition note" aria-labelledby="adm-1">
+  <p class="admonition-title" id="adm-1">Title <span class="spoiler">a</span></p>
+  <p>Body <span class="spoiler">b</span></p>
+</aside>
+<figure>
+  <img src="a.png" alt="i">
+  <figcaption>Caption <span class="spoiler">c</span></figcaption>
+</figure>
+HTML;
+        $options = ['extensions' => [Spoiler::bundle()]];
+
+        self::assertSame($expected, Carve::render($source, $options));
+        $json = Carve::toJson($source, $options);
+        self::assertSame(4, substr_count($json, '"name":"carve.spoiler"'));
+        self::assertSame($expected, Carve::render(Carve::decodeTree($json, $options), $options));
+    }
+}

@@ -55,7 +55,7 @@ final class Resolver
     public array $linkDefs = [];
 
     /**
-     * @var array<string, array<string, \MarkupCarve\Carve\Node>>
+     * @var array<int, array<string, \MarkupCarve\Carve\Node>>
      */
     private array $includeLinkDefs = [];
 
@@ -65,7 +65,7 @@ final class Resolver
     public array $footnoteDefs = [];
 
     /**
-     * @var array<string, array<string, \MarkupCarve\Carve\Node>>
+     * @var array<int, array<string, \MarkupCarve\Carve\Node>>
      */
     private array $includeFootnoteDefs = [];
 
@@ -75,9 +75,23 @@ final class Resolver
     private array $abbrDefs = [];
 
     /**
-     * @var array<string, array<string, \MarkupCarve\Carve\Node>>
+     * @var array<int, array<string, \MarkupCarve\Carve\Node>>
      */
     private array $includeAbbrDefs = [];
+
+    /**
+     * The expanded include occurrence containing each node, indexed by object id.
+     *
+     * @var array<int, int>
+     */
+    private array $nodeScope = [];
+
+    /**
+     * The enclosing include occurrence for each expanded include, or zero for the document.
+     *
+     * @var array<int, int>
+     */
+    private array $scopeParent = [];
 
     /**
      * Notes in number order: a footnote definition or an inline footnote.
@@ -369,7 +383,7 @@ final class Resolver
                 );
             }
         }
-        if ($this->doc->includeSources !== []) {
+        if ($this->doc->includeSources !== [] || $this->source === null) {
             $this->collectIncludedDefinitions();
         }
     }
@@ -410,21 +424,25 @@ final class Resolver
     }
 
     /**
-     * C2-N-053, C2-N-055: the definitions of each included file, first one per key and file.
+     * C2-N-053, C2-N-055: each expansion is a separate definition scope, even when two includes read one file.
      *
      * @return void
      */
     private function collectIncludedDefinitions(): void
     {
-        $stack = array_reverse($this->doc->children ?? []);
+        $stack = [[$this->doc, 0]];
         while ($stack !== []) {
-            $node = array_pop($stack);
+            [$node, $scope] = array_pop($stack);
+            $this->nodeScope[spl_object_id($node)] = $scope;
             $file = $node->f['file'] ?? null;
             if ($node->type === 'include' && $node->children !== null && is_string($file)) {
-                $this->collectIncludedDefinition($node->children, $file);
+                $inside = spl_object_id($node);
+                $this->scopeParent[$inside] = $scope;
+                $this->collectIncludedDefinition($node->children, $inside, $file);
+                $scope = $inside;
             }
-            foreach (array_reverse($node->children ?? []) as $child) {
-                $stack[] = $child;
+            foreach (array_reverse(Walk::kids($node)) as $child) {
+                $stack[] = [$child, $scope];
             }
         }
     }
@@ -433,11 +451,12 @@ final class Resolver
      * C2-B-085 within one expansion: each include is a parse of its own, so a file included twice repeats no definition.
      *
      * @param array<\MarkupCarve\Carve\Node> $children
+     * @param int $scope
      * @param string $file
      *
      * @return void
      */
-    private function collectIncludedDefinition(array $children, string $file): void
+    private function collectIncludedDefinition(array $children, int $scope, string $file): void
     {
         $seen = [];
         foreach ($children as $child) {
@@ -453,9 +472,9 @@ final class Resolver
             }
             $seen[$child->type][$key] = true;
             match ($child->type) {
-                'link_reference_definition' => $this->includeLinkDefs[$file][$key] ??= $child,
-                'footnote' => $this->includeFootnoteDefs[$file][$key] ??= $child,
-                default => $this->includeAbbrDefs[$file][$key] ??= $child,
+                'link_reference_definition' => $this->includeLinkDefs[$scope][$key] ??= $child,
+                'footnote' => $this->includeFootnoteDefs[$scope][$key] ??= $child,
+                default => $this->includeAbbrDefs[$scope][$key] ??= $child,
             };
         }
     }
@@ -1126,10 +1145,12 @@ final class Resolver
             'abbr' => $this->includeAbbrDefs,
             default => $this->includeFootnoteDefs,
         };
-        foreach ($node->includeChain as $file) {
-            if (isset($map[$file][$key])) {
-                return $map[$file][$key];
+        $scope = $this->nodeScope[spl_object_id($node)] ?? 0;
+        while ($scope !== 0) {
+            if (isset($map[$scope][$key])) {
+                return $map[$scope][$key];
             }
+            $scope = $this->scopeParent[$scope] ?? 0;
         }
 
         return match ($kind) {

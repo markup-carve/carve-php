@@ -200,6 +200,12 @@ final class Extensions
                 $node->children[$i] = $this->replace($child, null);
             }
         }
+        foreach ($node->f as $key => $value) {
+            if ($key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+                continue;
+            }
+            $node->f[$key] = $this->replaceValue($value);
+        }
         $slots = $node->f['slots'] ?? null;
         if (!is_array($slots) || !in_array($node->type, ['block_extension', 'inline_extension'], true)) {
             return;
@@ -213,6 +219,20 @@ final class Extensions
             }
         }
         $node->f['slots'] = $out;
+    }
+
+    private function replaceValue(mixed $value): mixed
+    {
+        if ($value instanceof Node) {
+            return $this->replace($value, null);
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->replaceValue($item);
+            }
+        }
+
+        return $value;
     }
 
     /**
@@ -550,9 +570,30 @@ final class Extensions
         foreach ($node->children ?? [] as $child) {
             $this->used($child, $used);
         }
+        foreach ($node->f as $key => $value) {
+            if ($key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+                continue;
+            }
+            $this->usedValue($value, $used);
+        }
         foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
             foreach (PlainText::nodes($list) as $child) {
                 $this->used($child, $used);
+            }
+        }
+    }
+
+    /**
+     * @param mixed $value
+     * @param array<string, string> $used
+     */
+    private function usedValue(mixed $value, array &$used): void
+    {
+        if ($value instanceof Node) {
+            $this->used($value, $used);
+        } elseif (is_array($value)) {
+            foreach ($value as $item) {
+                $this->usedValue($item, $used);
             }
         }
     }
