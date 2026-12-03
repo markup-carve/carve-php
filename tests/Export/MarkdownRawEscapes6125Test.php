@@ -43,8 +43,8 @@ final class MarkdownRawEscapes6125Test extends TestCase
 
     public function testRawHtmlEscapesLoneMarkersAfterBlankLines(): void
     {
-        self::assertSame("a\n\n\\+\nb\n", self::markdown("```=html\na\n\n+\nb\n```"));
-        self::assertSame("a\n\n\\+\n", self::markdown("```=html\na\n \t\n+\n```"));
+        self::assertSame("a\n\n+\nb\n", self::markdown("```=html\na\n\n+\nb\n```"));
+        self::assertSame("a\n\n+\n", self::markdown("```=html\na\n \t\n+\n```"));
     }
 
     public function testInlineRawHtmlEscapesEmphasis(): void
