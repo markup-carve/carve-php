@@ -368,6 +368,19 @@ final class Markdown
         return str_replace('\\&', '&', self::escapeText(self::escapeHtml($text)));
     }
 
+    private static function underscorePairingView(string $text): string
+    {
+        $view = '';
+        $backslashes = 0;
+        for ($at = 0, $length = strlen($text); $at < $length; $at++) {
+            $char = $text[$at];
+            $view .= $char === '_' && $backslashes % 2 === 1 ? '~' : $char;
+            $backslashes = $char === '\\' ? $backslashes + 1 : 0;
+        }
+
+        return $view;
+    }
+
     private static function escapeAttribute(string $text): string
     {
         return str_replace('"', '&quot;', self::escapeHtml($text));
@@ -963,7 +976,7 @@ final class Markdown
             } elseif ($node->type === 'comment') {
                 continue;
             } elseif ($node->type === 'raw_inline' && ($node->f['format'] ?? null) === 'html') {
-                $view .= str_replace('\\_', '~', self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
+                $view .= self::underscorePairingView(self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
             } elseif ($node->children !== null) {
                 $flattened = self::flattenedInlines($node) !== null;
                 if (!$flattened) {

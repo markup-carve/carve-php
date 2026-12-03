@@ -51,6 +51,13 @@ final class MarkdownRawEscapes6125Test extends TestCase
     {
         self::assertSame("a \\*x\\* b\n", self::markdown('a `*x*`{=html} b'));
         self::assertSame("a \\_x\\_ b\n", self::markdown('a `_x_`{=html} b'));
+        $source = 'a `\\_x`{=html} b_';
+        $markdown = self::markdown($source);
+        self::assertSame('a \\\\_x b\\_' . "\n", $markdown);
+        self::assertSame(
+            Carve::render($source),
+            Carve::render(Carve::importDocument($markdown, ['from' => 'gfm'])->source),
+        );
     }
 
     public function testRawHtmlBlockInsideTaskItem(): void
