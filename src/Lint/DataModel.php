@@ -145,7 +145,9 @@ final class DataModel
         'xref' => 'plainEmpty',
         'raw_inline' => 'plainEmpty',
         'comment' => 'plainEmpty',
+        'critic_comment' => 'plainEmpty',
         'citation_group' => 'plainEmpty',
+        'inline_extension' => 'plainInlineExtension',
     ];
 
     public const INLINE_PARENTS = Node::INLINE_PARENTS;
@@ -892,7 +894,7 @@ final class DataModel
      *
      * @return string
      */
-    private static function plain(mixed $nodes): string
+    public static function plain(mixed $nodes): string
     {
         $out = '';
         foreach (is_array($nodes) ? $nodes : [] as $node) {
@@ -993,6 +995,14 @@ final class DataModel
     private static function plainEmpty(array $node): string
     {
         return '';
+    }
+
+    /**
+     * @phpstan-param array<mixed> $node
+     */
+    private static function plainInlineExtension(array $node): string
+    {
+        return ($node['name'] ?? null) === 'index' ? '' : self::plain($node['children'] ?? []);
     }
 
     /**

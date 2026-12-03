@@ -604,6 +604,26 @@ final class NodeRulesBTest extends TestCase
         $this->assertSame([], $this->findings($near, $expected[0], $options));
     }
 
+    public function testNonDescriptiveLinkText(): void
+    {
+        $options = ['rules' => ['non-descriptive-link-text' => 'on']];
+        $cases = [
+            '[here](x){aria-label="Install docs"}' => 0,
+            '[here](x){ARIA-LABEL="Install docs"}' => 0,
+            '[click /here/](y)' => 1,
+            '[Read  *More*](y)' => 1,
+            '[here](x){aria-label="here"}' => 1,
+            '[here](x){aria-label=""}' => 1,
+            '[here][missing]' => 0,
+            '[here ![i](a.png)](x)' => 0,
+            '[/here ![i](a.png)/](x)' => 0,
+            '[:index[here]](y)' => 0,
+        ];
+        foreach ($cases as $source => $count) {
+            self::assertCount($count, $this->findings($source, 'non-descriptive-link-text', $options), $source);
+        }
+    }
+
     public function testTableColumnOverlapUsesTheMatchingAxis(): void
     {
         $source = "{valigns=\"top,bottom\" aligns=\"left,right\"}\n|= A |={?^} B |\n| a | b |";
