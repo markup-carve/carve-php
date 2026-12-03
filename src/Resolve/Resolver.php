@@ -440,8 +440,7 @@ final class Resolver
             $this->nodeScope[spl_object_id($node)] = $scope;
             $file = $node->f['file'] ?? null;
             if ($node->type === 'include' && $node->children !== null && is_string($file)) {
-                $stored = $node->layout['includeScopeId'] ?? null;
-                $inside = is_int($stored) ? $stored : spl_object_id($node);
+                $inside = spl_object_id($node);
                 $this->scopeParent[$inside] = $scope;
                 $this->collectIncludedDefinition($node->children, $inside, $file);
                 $scope = $inside;

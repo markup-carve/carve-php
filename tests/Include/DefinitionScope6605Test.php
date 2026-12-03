@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
 final class DefinitionScope6605Test extends TestCase
@@ -83,5 +86,32 @@ HTML;
 
         self::assertSame($expected, Carve::render($source, $options));
         self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::toJson($source, $options))));
+    }
+
+    public function testTransformCopyOfIncludedSnippetKeepsSeparateFootnotes(): void
+    {
+        $files = ['n.crv' => "{\$s}: [x][k]\n\n[k]: /k\n\nx[^n]\n\n[^n]: Note.\n"];
+        $options = [
+            'includes' => static fn (array $request): array => [
+                'text' => $files[$request['path']],
+                'id' => $request['path'],
+            ],
+        ];
+        $transform = new DocumentTransform('copy include', static function (Node $view): Node {
+            foreach ($view->children ?? [] as $child) {
+                if ($child->type === 'include') {
+                    $view->children[] = Extensions::copy($child);
+
+                    break;
+                }
+            }
+
+            return $view;
+        });
+        $result = Carve::renderWithDocumentTransforms("{{ n.crv }}\n\n{{ \$s }}\n", [$transform], $options);
+
+        self::assertSame([], $result->codes());
+        self::assertSame(2, substr_count($result->html, 'role="doc-noteref"'));
+        self::assertSame(1, substr_count($result->html, 'href="/k"'));
     }
 }

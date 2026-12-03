@@ -596,8 +596,8 @@ final class Expander
     private static function markOrigin(array $copy, ?Node $wrapper, ?Node $include): void
     {
         // A copy resolves in the definition's file even when its use stands in another include.
-        // Keep the occurrence id on the include as well so a document-transform copy retains it.
-        $scope = $include === null ? 0 : ($include->layout['includeScopeId'] ??= spl_object_id($include));
+        // A tree copy remaps this id to its copied include; each include occurrence stays distinct.
+        $scope = $include === null ? 0 : spl_object_id($include);
         if ($wrapper !== null) {
             $wrapper->layout['snippetOriginScope'] = $scope;
         } else {

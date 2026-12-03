@@ -88,12 +88,40 @@ final class Extensions
      */
     public static function copy(Node $node): Node
     {
+        $ids = [];
+        $origins = [];
+        $out = self::copyNode($node, $ids, $origins);
+        foreach ($origins as $copy) {
+            $origin = $copy->layout['snippetOriginScope'];
+            if (is_int($origin) && isset($ids[$origin])) {
+                $copy->layout['snippetOriginScope'] = $ids[$origin];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<int, int> $ids
+     * @param array<\MarkupCarve\Carve\Node> $origins
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    private static function copyNode(Node $node, array &$ids, array &$origins): Node
+    {
         $out = clone $node;
+        $ids[spl_object_id($node)] = spl_object_id($out);
+        if (is_int($out->layout['snippetOriginScope'] ?? null)) {
+            $origins[] = $out;
+        }
         if ($node->children !== null) {
-            $out->children = array_map(self::copy(...), $node->children);
+            foreach ($node->children as $i => $child) {
+                $out->children[$i] = self::copyNode($child, $ids, $origins);
+            }
         }
         foreach ($node->f as $key => $value) {
-            $out->f[$key] = self::copyValue($value);
+            $out->f[$key] = self::copyValue($value, $ids, $origins);
         }
 
         return $out;
@@ -171,16 +199,25 @@ final class Extensions
         return !is_object($a) && $a === $b;
     }
 
-    private static function copyValue(mixed $value): mixed
+    /**
+     * @param mixed $value
+     * @param array<int, int> $ids
+     * @param array<\MarkupCarve\Carve\Node> $origins
+     *
+     * @return mixed
+     */
+    private static function copyValue(mixed $value, array &$ids, array &$origins): mixed
     {
         if ($value instanceof Node) {
-            return self::copy($value);
+            return self::copyNode($value, $ids, $origins);
         }
         if ($value instanceof Attrs) {
             return clone $value;
         }
         if (is_array($value)) {
-            return array_map(self::copyValue(...), $value);
+            foreach ($value as $key => $item) {
+                $value[$key] = self::copyValue($item, $ids, $origins);
+            }
         }
 
         return $value;
