@@ -57,6 +57,7 @@ final class MarkdownRawEscapes6125Test extends TestCase
     public function testLonePlusAsFirstListItemContentKeepsFrozenOutput(): void
     {
         self::assertSame("- a\n  - +\n", self::markdown("- a\n  - ``` =html\n   +\n\n"));
+        self::assertSame("- \\+\n", self::markdown("- \\+\n"));
     }
 
     public function testInlineRawHtmlEscapesEmphasis(): void

@@ -2633,17 +2633,18 @@ final class Markdown
      * @param string $marker
      * @param string $content
      * @param int $pad
+     * @param bool $rawFirst
      *
      * @return string
      */
-    private static function withMarker(string $marker, string $content, int $pad): string
+    private static function withMarker(string $marker, string $content, int $pad, bool $rawFirst = false): string
     {
         $lines = explode("\n", rtrim($content, "\n"));
         $indent = str_repeat(' ', $pad);
         $out = [];
         foreach ($lines as $at => $line) {
             // Keep the 0.1 spelling of a lone plus as the first content of a list item.
-            if ($at === 0 && $line === '\\+') {
+            if ($rawFirst && $at === 0 && $line === '\\+') {
                 $line = '+';
             }
             $out[] = $at === 0 ? self::trimEndSpace($marker . $line) : ($line === '' ? '' : $indent . $line);
@@ -2670,7 +2671,13 @@ final class Markdown
             $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
             $prefix .= self::taskBox($item);
-            $out .= self::withMarker($prefix, $this->itemContent($item->children ?? [], $tight), $pad);
+            $children = $item->children ?? [];
+            $out .= self::withMarker(
+                $prefix,
+                $this->itemContent($children, $tight),
+                $pad,
+                ($children[0]->type ?? null) === 'raw_block',
+            );
         }
 
         return $out . "\n";
