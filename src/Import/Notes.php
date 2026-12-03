@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Inline\Chars;
+use WeakMap;
 
 /**
  * The footnote section (C2-M-061 to C2-M-064, C2-H-089, C2-H-194): its notes are recorded before the references to
@@ -12,9 +13,34 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class Notes
 {
+    /**
+     * carve#7561: elements of a bridged format, by whether its renderer wrote them as note markup. The footnote roles,
+     * classes and data attributes of any other element are the author's. A property would cost every HTML node memory.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>|null
+     */
+    private static ?WeakMap $generated = null;
+
+    public static function settle(HtmlNode $node, bool $note): void
+    {
+        self::$generated ??= new WeakMap();
+        self::$generated[$node] = $note;
+    }
+
+    public static function isSettled(HtmlNode $node): bool
+    {
+        return self::$generated !== null && isset(self::$generated[$node]);
+    }
+
+    public static function isAuthored(HtmlNode $node): bool
+    {
+        return self::$generated !== null && (self::$generated[$node] ?? true) === false;
+    }
+
     public static function hasMarker(HtmlNode $node): bool
     {
-        return $node->isElement('section') && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
+        return $node->isElement('section') && !self::isAuthored($node)
+            && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
     }
 
     public static function isSection(HtmlNode $node): bool
@@ -23,9 +49,41 @@ final class Notes
             return $node->noteSection;
         }
 
-        return $node->noteSection = $node->isElement('section')
-            && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true))
-            && $node->firstElement('ol') !== null;
+        return $node->noteSection = self::hasMarker($node) && $node->firstElement('ol') !== null;
+    }
+
+    /**
+     * carve#7561: tell the note markup of a Djot render from the elements that only carry such attributes.
+     */
+    public static function settleDjot(HtmlNode $root): void
+    {
+        $pending = $root->elements();
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            // Only these elements are read as note markup.
+            if ($node->name === 'a' || $node->name === 'sup' || $node->name === 'section') {
+                self::settle($node, self::isDjotMarkup($node));
+            }
+            foreach ($node->children as $child) {
+                if ($child->isElement()) {
+                    $pending[] = $child;
+                }
+            }
+        }
+    }
+
+    /**
+     * `DjotHtmlRenderer` opens a note reference with its id and its label, where a link opens with its destination, and
+     * the note section with a rule, where every other section opens with its heading.
+     */
+    private static function isDjotMarkup(HtmlNode $node): bool
+    {
+        if ($node->name === 'section') {
+            return ($node->elements()[0] ?? null)?->name === 'hr';
+        }
+
+        return $node->name === 'a'
+            && array_slice(array_keys($node->attrs), 0, 4) === ['id', 'href', 'role', 'data-carve-footnote-label'];
     }
 
     /**
@@ -62,7 +120,10 @@ final class Notes
     private static function recordReference(HtmlNode $node, array &$referenced): void
     {
         $href = $node->attr('href');
-        if (!$node->isElement('a') || $href === null || !str_starts_with($href, '#') || $node->attr('role') !== 'doc-noteref') {
+        if (
+            !$node->isElement('a') || $href === null || !str_starts_with($href, '#')
+            || $node->attr('role') !== 'doc-noteref' || self::isAuthored($node)
+        ) {
             return;
         }
         $referenced[substr($href, 1)][] = $node->attr('data-carve-footnote-label');

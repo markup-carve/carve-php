@@ -475,7 +475,13 @@ final class DjotInlineParser extends InlineParser
 
     protected function parseFootnoteRef(string $text, int $pos): ?array
     {
-        return self::noteRefEnd($text, $pos) === null ? null : parent::parseFootnoteRef($text, $pos);
+        $result = self::noteRefEnd($text, $pos) === null ? null : parent::parseFootnoteRef($text, $pos);
+        if ($result !== null) {
+            // The library drops the attributes of a reference (carve#7561).
+            $result['pos'] = $this->applyConsecutiveAttributes($result['node'], $text, $result['pos']);
+        }
+
+        return $result;
     }
 
     /**
