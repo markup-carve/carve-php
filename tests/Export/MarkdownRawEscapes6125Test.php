@@ -37,7 +37,7 @@ final class MarkdownRawEscapes6125Test extends TestCase
 
     public function testRawHtmlEscapesRulesPipesAndEmphasis(): void
     {
-        self::assertSame("\\*\\*\\*\n\\| a |\n\\*x\\*\n", self::markdown("```=html\n***\n| a |\n*x*\n```"));
+        self::assertSame("\\*\\*\\*\n| a |\n\\*x\\*\n", self::markdown("```=html\n***\n| a |\n*x*\n```"));
         self::assertSame("a | b\n---\\|---\n", self::markdown("```=html\na | b\n---|---\n```"));
     }
 

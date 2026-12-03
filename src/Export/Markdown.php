@@ -1807,13 +1807,12 @@ final class Markdown
         }
         $text = (string)preg_replace(
             [
-                '/^\|/u',
                 $first ? '/^([-+])(?=[ \t]|$)/u' : '/^([-+])(?=[ \t]+\S)/u',
                 '/^(\d{1,9})([.)])(?=[ \t]|$)/u',
                 '/^>/u',
                 '/^(#{1,6})(?=[ \t]|$)/u',
             ],
-            ['\\\\|', '\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1'],
+            ['\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1'],
             $text,
             1,
         );
@@ -1862,6 +1861,9 @@ final class Markdown
         $out = [];
         foreach ($lines as $at => $line) {
             $written = self::protectLine($line, $at === 0);
+            if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
+                $written = '\\' . $written;
+            }
             if ($at > 0 && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $lines[$at - 1])) {
                 $pipe = strpos($written, '|');
                 $written = $pipe === false ? '\\' . $written : substr_replace($written, '\\|', $pipe, 1);
