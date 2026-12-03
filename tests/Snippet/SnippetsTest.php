@@ -433,6 +433,10 @@ final class SnippetsTest extends TestCase
             "<template data-carve-snippets>{\$v}: 1</template>\n<p data-carve-snippet=\"1:block:\$v\" data-source-line=\"3\">1</p>",
             Carve::render("{\$v}: 1\n\n{{ \$v }}\n", $lines + ['roundtrip' => true]),
         );
+        $this->assertSame(
+            '<p class="k" data-carve-snippet="1:block:$v" data-source-line="3">1</p>',
+            explode("\n", Carve::render("{\$v data-source-line=\"99\" .k}: 1\n\n{{ \$v }}\n", $lines + ['roundtrip' => true]))[1],
+        );
         // The line counts in the file of the use, not in the include that defines the snippet.
         $includes = self::files(['a.crv' => "\n\n\n\n\n{\$v}: X\n\n{{ \$v }}\n"]);
         $this->assertSame(

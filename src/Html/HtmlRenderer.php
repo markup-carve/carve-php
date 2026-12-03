@@ -1332,13 +1332,18 @@ final class HtmlRenderer
      */
     private function paragraphAttrs(Node $node, string $carrier): string
     {
+        $attrs = $this->attrs($node, [], [], [], [], ['align' => true]);
         if ($carrier === '') {
-            return $this->attrs($node, [], [], [], [], ['align' => true]);
+            return $attrs;
         }
+        // The written line is the last attribute and has already replaced an authored one.
         $line = $this->line($node);
+        $tail = $line === null ? '' : ' data-source-line="' . $line . '"';
+        if ($tail === '' || !str_ends_with($attrs, $tail)) {
+            return $attrs . $carrier;
+        }
 
-        return $this->attrs($node, [], [], [], [], ['align' => true], false) . $carrier
-            . ($line === null ? '' : ' data-source-line="' . $line . '"');
+        return substr($attrs, 0, -strlen($tail)) . $carrier . $tail;
     }
 
     private function imageParagraph(Node $image, Node $node, int $depth): string
