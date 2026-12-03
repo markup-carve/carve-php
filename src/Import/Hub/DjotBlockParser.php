@@ -128,6 +128,14 @@ final class DjotBlockParser extends BlockParser
      */
     private Closure $opensBlock;
 
+    private DjotAttributeLines $attributeLines;
+
+    /**
+     * Whether attribute lines are tagged for the list and definition parsers: an input holding NUL keeps the library
+     * reading.
+     */
+    private bool $tagsAttributeLines = false;
+
     public function __construct()
     {
         parent::__construct();
@@ -136,6 +144,7 @@ final class DjotBlockParser extends BlockParser
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = new DjotListParser($this->opensBlock);
+        $this->attributeLines = new DjotAttributeLines($this->listParser, $this->opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -164,6 +173,8 @@ final class DjotBlockParser extends BlockParser
         $this->headingLabels = [];
         $this->groupFrames = [];
         $this->droppedGroups = [];
+        $this->tagsAttributeLines = !str_contains($input, DjotAttributeLines::TAG);
+        $this->djotInline->untagsAttributeLines = $this->tagsAttributeLines;
         $document = parent::parse($input);
         $this->document = null;
         $this->notePositions = $this->positions($document);
@@ -477,16 +488,58 @@ final class DjotBlockParser extends BlockParser
         ) ?? $lines[$start];
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
         $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
+        $region = $marker !== null && $this->tagsAttributeLines
+            ? $this->attributeLines->region($lines, $start, $end ?? count($lines), $marker)
+            : null;
+        $end = $region[0] ?? $end;
         if ($end === null) {
             return parent::tryParseList($parent, $lines, $start, $lineMap);
         }
-        // A view from `$start`, as slicing from 0 would copy every line above each such list.
+        [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
+
+        return parent::tryParseList($parent, $view, 0, $map);
+    }
+
+    /**
+     * Lines `$start` to `$end` with their line map and the given attribute lines tagged. A view from `$start`, as
+     * slicing from 0 would copy every line above each such block.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $end
+     * @param array<int, int>|null $lineMap
+     * @param array<int, string> $tagged The tag of each attribute line, by index into `$lines`.
+     *
+     * @return array{array<string>, array<int>}
+     */
+    private function view(array $lines, int $start, int $end, ?array $lineMap, array $tagged): array
+    {
         $map = [];
         for ($i = $start; $i < $end; $i++) {
             $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
         }
+        $view = array_slice($lines, $start, $end - $start);
 
-        return parent::tryParseList($parent, array_slice($lines, $start, $end - $start), 0, $map);
+        $tags = [];
+        foreach ($tagged as $at => $tag) {
+            $tags[$at - $start] = $tag;
+        }
+
+        return [DjotAttributeLines::tag($view, $tags), $map];
+    }
+
+    /**
+     * A tagged attribute line opens the item's blocks when the item has no text of its own.
+     *
+     * @param string $line
+     */
+    protected function isBlockElementStart(string $line): bool
+    {
+        if (str_ends_with($line, DjotAttributeLines::TAG)) {
+            return true;
+        }
+
+        return parent::isBlockElementStart($line);
     }
 
     /**
@@ -714,7 +767,7 @@ final class DjotBlockParser extends BlockParser
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         try {
-            parent::parseBlocks($parent, $lines, $indent, $lineMap);
+            parent::parseBlocks($parent, $this->tagsAttributeLines ? DjotAttributeLines::untag($lines) : $lines, $indent, $lineMap);
         } finally {
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
@@ -785,6 +838,24 @@ final class DjotBlockParser extends BlockParser
         if ($rawBoundary !== null) {
             return $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
         }
+        $region = $this->tagsAttributeLines ? $this->attributeLines->region($lines, $start, count($lines), null) : null;
+        if ($region !== null) {
+            [$view, $map] = $this->view($lines, $start, $region[0], $lineMap, $region[1]);
+
+            return $this->tryParseDjotDefinitionListAt($parent, $view, 0, $map);
+        }
+
+        return $this->tryParseDjotDefinitionListAt($parent, $lines, $start, $lineMap);
+    }
+
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     */
+    private function tryParseDjotDefinitionListAt(Node $parent, array $lines, int $start, ?array $lineMap): ?int
+    {
         $changed = false;
         $end = $start;
         while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {

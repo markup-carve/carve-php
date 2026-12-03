@@ -61,6 +61,11 @@ final class DjotInlineParser extends InlineParser
      */
     public WeakMap $emptyReferenceSources;
 
+    /**
+     * Whether a line ending in `DjotAttributeLines::TAG` is a tagged attribute line.
+     */
+    public bool $untagsAttributeLines = false;
+
     public function __construct(BlockParser $blockParser)
     {
         parent::__construct($blockParser);
@@ -86,6 +91,9 @@ final class DjotInlineParser extends InlineParser
         bool $endsLine = true,
     ): void {
         $this->plainDoubleOpeners = new WeakMap();
+        if ($this->untagsAttributeLines) {
+            $text = DjotAttributeLines::untagText($text);
+        }
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
