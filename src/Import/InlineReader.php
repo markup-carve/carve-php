@@ -131,7 +131,11 @@ final class InlineReader
             }
             array_push($out, ...$part);
         }
-        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $sources, $dropped);
+        $split = $this->context->splitLines;
+        $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $sources, $dropped, keepSources: $split);
+        if ($split) {
+            $out = Whitespace::onlyBreakSources($out);
+        }
 
         return isset(self::EDGE[$node->name]) && !$node->foreign ? Whitespace::edges($out, $node, $this->context) : $out;
     }
@@ -150,7 +154,7 @@ final class InlineReader
                 return $node->name === '' ? [] : [$this->texts[$node->name] ??= ['type' => 'text', 'value' => $node->name]];
             }
 
-            return Whitespace::soft($node->name);
+            return Whitespace::soft($node->name, $this->context->splitLines ? $node : null);
         }
         if ($node->isComment()) {
             return $this->raw($node);
@@ -570,7 +574,7 @@ final class InlineReader
                 $pairs[] = [
                     'type' => 'ruby_pair',
                     'base' => Whitespace::withoutSources(Whitespace::coalesce($base)),
-                    'annotation' => $this->children($child),
+                    'annotation' => Whitespace::withoutSources($this->children($child)),
                 ];
                 $base = [];
             } elseif ($child->isElement('rb')) {

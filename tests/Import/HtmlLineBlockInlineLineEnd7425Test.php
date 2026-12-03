@@ -63,6 +63,15 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
         self::assertSame("::: |\n[a][b]\n[b][]\n:::\n\n[b]: /u\n", $result->source);
     }
 
+    public function testReportsARemovedLineFeedAtItsOwnText(): void
+    {
+        $html = self::stanza("<em>\n<u>b</u>\nc</em>");
+        $result = Carve::importHtml($html);
+
+        self::assertSame("::: |\n/{_b_}/\n/c/\n:::\n", $result->source);
+        self::assertSame([strpos($html, "\n")], array_column($result->diagnostics, 'startOffset'));
+    }
+
     public function testLeavesElementsOutsideAStanzaWhole(): void
     {
         $html = self::stanza("<em>a\nb</em>") . "<p><em>a\nb</em></p>";
