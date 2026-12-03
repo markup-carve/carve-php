@@ -2492,11 +2492,36 @@ final class Blocks
             if (!is_array($child)) {
                 continue;
             }
+            if (($child['type'] ?? '') === 'block_extension') {
+                $longest = max($longest, self::extensionRun($child));
+
+                continue;
+            }
             $below = $this->runsBelow($child, $path . '/children/' . $at);
             $longest = max($longest, $this->hasColonRun($child, $path . '/children/' . $at) ? max(3, $below + 1) : $below);
         }
 
         return $this->longestRunByPath[$path] = $longest;
+    }
+
+    /**
+     * The colon run of the source form of an extension node, or 0 where that form has none.
+     *
+     * @param array<mixed> $node
+     *
+     * @return int
+     */
+    private static function extensionRun(array $node): int
+    {
+        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        if (
+            ($source['form'] ?? '') !== 'div' || !is_string($source['body'] ?? null)
+            || ExtensionSource::titlePart('div', $source['title'] ?? null) === null
+        ) {
+            return 0;
+        }
+
+        return strlen(self::sourceRun('div', self::sourceLines('div', $source['body'])));
     }
 
     /**
@@ -3022,15 +3047,16 @@ final class Blocks
 
             return;
         }
-        $lines = explode("\n", $source['body']);
-        if (end($lines) === '') {
-            array_pop($lines);
+        $title = ExtensionSource::titlePart($form, $source['title'] ?? null);
+        if ($title === null) {
+            $this->childrenOnly($node, $path, $prefix);
+
+            return;
         }
-        $mark = $form === 'div' ? ':' : '`';
-        $run = str_repeat($mark, max(3, self::longestBareRun($lines, $mark) + 1));
-        $title = is_string($source['title'] ?? null) ? ' ' . BraceBlock::quoted($source['title']) : '';
+        $lines = self::sourceLines($form, $source['body']);
+        $run = self::sourceRun($form, $lines);
         $label = is_string($source['groupLabel'] ?? null) ? ' [' . $source['groupLabel'] . ']' : '';
-        $opener = $run . ($mark === ':' ? ' ' : '') . $name . $title . $label;
+        $opener = $run . ($form === 'div' ? ' ' : '') . $name . $title . $label;
         $text = implode("\n", array_merge([$opener], $lines, [$run])) . "\n";
         // C2-X-023, C2-X-049
         if (!ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
@@ -3042,6 +3068,37 @@ final class Blocks
         $this->w->emit($prefix, $opener);
         $this->verbatim($lines, $prefix);
         $this->w->emit($prefix, $run);
+    }
+
+    /**
+     * The lines between the opener and the closer of a source form. The writer gives an empty div a blank line.
+     *
+     * @param string $form
+     * @param string $body
+     *
+     * @return array<string>
+     */
+    private static function sourceLines(string $form, string $body): array
+    {
+        $lines = explode("\n", $body);
+        if (end($lines) === '') {
+            array_pop($lines);
+        }
+
+        return $form === 'div' && $lines === [] ? [''] : $lines;
+    }
+
+    /**
+     * @param string $form
+     * @param array<string> $lines
+     *
+     * @return string
+     */
+    private static function sourceRun(string $form, array $lines): string
+    {
+        $mark = $form === 'div' ? ':' : '`';
+
+        return str_repeat($mark, max(3, self::longestBareRun($lines, $mark) + 1));
     }
 
     /**

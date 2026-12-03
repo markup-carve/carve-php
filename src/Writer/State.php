@@ -128,7 +128,7 @@ final class State
     public array $losses = [];
 
     /**
-     * @var array<string, true> C2-I-098: the keys the document defines as abbreviations.
+     * @var array<string, string> C2-I-098: the expansion of each key the document defines as an abbreviation.
      */
     public array $abbreviations = [];
 

@@ -7672,7 +7672,7 @@ final class Writer
                 continue;
             }
             if (($node['type'] ?? '') === 'abbreviation_def' && is_string($node['key'] ?? null)) {
-                $w->abbreviations[$node['key']] = true;
+                $w->abbreviations[$node['key']] ??= Inline::str($node, 'expansion');
             }
             if (($node['type'] ?? '') === 'link_reference_definition' && is_string($node['key'] ?? null)) {
                 $w->labels[$node['key']] = true;

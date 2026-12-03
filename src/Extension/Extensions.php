@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Writer\ExtensionSource;
 
 /**
  * C2-X-005: the pass that claims core nodes after the core parse and replaces each with the node its transform gives.
@@ -323,7 +324,7 @@ final class Extensions
         }
         $source = match ($matcher['form']) {
             'div' => $this->divSource($node, $name),
-            'fence' => self::titled(['form' => 'fence', 'name' => $name, 'body' => PlainText::str($node->f['value'] ?? '')], $node),
+            'fence' => $this->fenceSource($node, $name),
             'leaf' => ['form' => 'leaf', 'name' => $name, 'body' => $this->leafBody($node, $name)],
             default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
         };
@@ -384,7 +385,7 @@ final class Extensions
     }
 
     /**
-     * C2-X-024, C2-X-026: the source record of a div: its name, the canonical spelling of its blocks, its title and label.
+     * C2-X-024, C2-X-026: the source record of a div: its name, the canonical spelling of its blocks and title, and its label.
      *
      * @param \MarkupCarve\Carve\Node $div
      * @param string $name
@@ -393,26 +394,74 @@ final class Extensions
      */
     public function divSource(Node $div, string $name): array
     {
-        return self::titled(['form' => 'div', 'name' => $name, 'body' => ($this->body)($div)], $div);
+        $title = $div->f['title'] ?? null;
+        $text = is_array($title) ? self::plainTitle($title) : null;
+        if (!is_array($title) || $text !== null) {
+            return self::described(['form' => 'div', 'name' => $name, 'body' => ($this->body)($div)], $text, $div);
+        }
+        $core = new Node('div', $div->children ?? []);
+        $core->f['title'] = $title;
+        $holder = new Node('div', [$core]);
+        $holder->file = $div->file;
+        [$spelled, $body] = ExtensionSource::divParts(($this->body)($holder));
+
+        return self::described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $div);
+    }
+
+    /**
+     * C2-X-024: the title of a fence is text.
+     *
+     * @param \MarkupCarve\Carve\Node $fence
+     * @param string $name
+     *
+     * @return array<string, string>
+     */
+    private function fenceSource(Node $fence, string $name): array
+    {
+        $title = $fence->f['title'] ?? null;
+
+        return self::described(
+            ['form' => 'fence', 'name' => $name, 'body' => PlainText::str($fence->f['value'] ?? '')],
+            is_array($title) ? PlainText::of(PlainText::nodes($title)) : null,
+            $fence,
+        );
     }
 
     /**
      * @param array<string, string> $source
+     * @param string|null $title
      * @param \MarkupCarve\Carve\Node $node
      *
      * @return array<string, string>
      */
-    private static function titled(array $source, Node $node): array
+    private static function described(array $source, ?string $title, Node $node): array
     {
-        $title = $node->f['title'] ?? null;
-        if (is_array($title)) {
-            $source['title'] = PlainText::of(PlainText::nodes($title));
+        if ($title !== null) {
+            $source['title'] = $title;
         }
         if (is_string($node->f['groupLabel'] ?? null)) {
             $source['groupLabel'] = $node->f['groupLabel'];
         }
 
         return $source;
+    }
+
+    /**
+     * A title whose text is its spelling, or null.
+     *
+     * @param array<mixed> $title
+     *
+     * @return string|null
+     */
+    private static function plainTitle(array $title): ?string
+    {
+        $first = $title[0] ?? null;
+        if ($title === []) {
+            return '';
+        }
+        $text = count($title) === 1 && $first instanceof Node && $first->type === 'text' ? PlainText::str($first->f['value'] ?? '') : '';
+
+        return ExtensionSource::isPlainTitle($text) ? $text : null;
     }
 
     /**
