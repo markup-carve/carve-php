@@ -92,6 +92,11 @@ final class Context
     public bool $inCell = false;
 
     /**
+     * The next list written holds the blocks of a former block, not inline nodes (C2-W-012).
+     */
+    public bool $ofBlocks = false;
+
+    /**
      * In the pairs of a ruby, whose text the pair rules of lint do not read (C2-A-175, C2-W-146).
      */
     public bool $inRuby = false;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Import\Hub\DjotHtmlRenderer;
 use MarkupCarve\Carve\Inline\Chars;
 use SplObjectStorage;
 use WeakMap;
@@ -84,6 +85,11 @@ final class InlineReader
     ];
 
     /**
+     * @var array<string, true>
+     */
+    private const TABLE_PARTS = ['thead' => true, 'tbody' => true, 'tfoot' => true, 'tr' => true, 'td' => true, 'th' => true];
+
+    /**
      * @var array<string>
      */
     private const TEX = ['application/x-tex', 'text/x-tex', 'LaTeX'];
@@ -121,16 +127,9 @@ final class InlineReader
      */
     public function children(HtmlNode $node, ?array $nodes = null): array
     {
-        $out = [];
         $sources = $nodes ?? $node->children;
         $dropped = [];
-        foreach ($sources as $i => $child) {
-            $part = $this->inline($child);
-            if ($part === []) {
-                $dropped[$i] = true;
-            }
-            array_push($out, ...$part);
-        }
+        $out = $this->separated($sources, $dropped);
         $split = $this->context->splitLines;
         $out = Whitespace::breaks(Whitespace::coalesce($out), $node, $this->context, $sources, $dropped, keepSources: $split);
         if ($split) {
@@ -138,6 +137,76 @@ final class InlineReader
         }
 
         return isset(self::EDGE[$node->name]) && !$node->foreign ? Whitespace::edges($out, $node, $this->context) : $out;
+    }
+
+    /**
+     * C2-M-014: the inline content of `$nodes`, where a space keeps a block element apart from the content beside it.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param array<true> $dropped Set to the positions that give no content.
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function separated(array $nodes, array &$dropped): array
+    {
+        $out = [];
+        $boundary = false;
+        foreach ($nodes as $i => $child) {
+            $part = $this->inline($child);
+            $block = $child->isElement() && self::separates($child);
+            $boundary = $boundary || $block;
+            if ($part === []) {
+                $dropped[$i] = true;
+
+                continue;
+            }
+            if ($boundary && $out !== [] && !self::isSpacing($out[count($out) - 1], true) && !self::isSpacing($part[0], false)) {
+                $out[] = ['type' => 'text', 'value' => ' '];
+            }
+            array_push($out, ...$part);
+            $boundary = $block;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether an element starts and ends lines of its own; a dropped element such as `<meta>` shows nothing.
+     */
+    private static function separates(HtmlNode $node): bool
+    {
+        return isset(self::TABLE_PARTS[$node->name]) || (Elements::isBlock($node) && Elements::treatment($node) !== 'drop');
+    }
+
+    /**
+     * Whether `$item` starts or ends with whitespace or a break, its own or that of the content at its edge.
+     *
+     * @param array<string, mixed> $item
+     * @param bool $end
+     */
+    private static function isSpacing(array $item, bool $end): bool
+    {
+        while (isset($item['children']) && $item['type'] !== 'inline_footnote' && $item['type'] !== 'citation_group') {
+            // Read in place: J::nodes() would copy the whole list at every edge.
+            $children = $item['children'];
+            $edge = is_array($children) ? $children[$end ? count($children) - 1 : 0] ?? null : null;
+            if (!is_array($edge)) {
+                return false;
+            }
+            /** @var array<string, mixed> $item */
+            $item = $edge;
+        }
+        if ($item['type'] !== 'text') {
+            return $item['type'] === 'soft_break' || $item['type'] === 'hard_break';
+        }
+        $value = J::str($item, 'value');
+        $byte = $value === '' ? 0 : ord($value[$end ? -1 : 0]);
+        if ($byte < 0x80) {
+            return $byte === 0x20 || ($byte >= 0x09 && $byte <= 0x0D);
+        }
+        $char = $end ? mb_substr($value, -1, 1, 'UTF-8') : mb_substr($value, 0, 1, 'UTF-8');
+
+        return preg_match('/^[' . DjotHtmlRenderer::JS_SPACE . ']$/Du', $char) === 1;
     }
 
     /**

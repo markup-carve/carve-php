@@ -698,6 +698,9 @@ final class Inline
             self::flatten($nodes, $path, $c);
         }
         $this->markCaseEightLinks($nodes, $path);
+        if ($c->ofBlocks) {
+            return $this->blockContent($nodes, $path, $c, $next);
+        }
         $out = '';
         $count = count($nodes);
         $visible = $c->lineStart ? -1 : $c->last;
@@ -759,6 +762,71 @@ final class Inline
             $hyphens = self::contentAfterNode($node, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
         }
         $this->finishContentOnce($nodes, $parts, $out, $path, $c);
+
+        return $out;
+    }
+
+    /**
+     * Whether `$node` is a block whose children are blocks, rows or items.
+     *
+     * @param array<mixed> $node
+     */
+    public static function holdsBlocks(array $node): bool
+    {
+        return !isset(Node::INLINE_PARENTS[self::str($node, 'type')]);
+    }
+
+    /**
+     * C2-W-012: the contents of former blocks with a space between them. A part that ends a line needs none.
+     *
+     * @param array<string> $parts
+     */
+    public static function joinBlocks(array $parts): string
+    {
+        $out = '';
+        foreach ($parts as $part) {
+            if ($part !== '') {
+                $out .= $out === '' || $out[-1] === "\n" ? $part : ' ' . $part;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The blocks `$nodes` in a slot of inline content. A line comment would take the block behind it, so it is left out.
+     *
+     * @param array<mixed> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function blockContent(array $nodes, string $path, Context $c, int $next): string
+    {
+        $c->ofBlocks = false;
+        $parts = [];
+        $last = array_key_last($nodes);
+        foreach ($nodes as $at => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            $type = self::str($node, 'type');
+            if ($type === 'comment' && ($node['form'] ?? '') !== 'braced') {
+                $this->w->lose($path . '/' . $at, $type, null);
+
+                continue;
+            }
+            $part = $this->node($node, $path . '/' . $at, $c, $at === $last ? $next : 0x20, null);
+            if ($part === '') {
+                continue;
+            }
+            $parts[] = $part;
+            if ($part[-1] !== "\n") {
+                $c->last = 0x20;
+            }
+        }
+        $out = self::joinBlocks($parts);
+        $this->moved($c, $out);
 
         return $out;
     }
@@ -2163,6 +2231,7 @@ final class Inline
         }
         if ($out === null) {
             $this->w->lose($path, $type, null);
+            $c->ofBlocks = !is_array($node['fallback'] ?? null) && self::holdsBlocks($node);
             $out = $this->children($node, $path, $c, $next, 'fallback');
         } else {
             $out .= $this->attributeBlock($node, $type, $path, $c);
