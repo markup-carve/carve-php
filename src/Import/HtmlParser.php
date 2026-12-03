@@ -215,7 +215,7 @@ final class HtmlParser
         $previous = libxml_use_internal_errors(true);
         try {
             if ($document) {
-                $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_PARSEHUGE);
+                $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_HTML_NODEFDTD | LIBXML_PARSEHUGE);
             } else {
                 // No end tag: an unclosed raw text element, comment or attribute would read it as its content.
                 $wrapped = '<?xml encoding="UTF-8"><' . self::LEGACY_ROOT . '>' . $html;

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Import\HtmlImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -85,6 +86,16 @@ final class ImportDocumentLang7545Test extends TestCase
     public function testTheLibraryStillCallsItARefusingLoss(): void
     {
         self::assertTrue(Carve::importHtml('<html lang="de"><body><p>y</p></body></html>')->hasRefusingLoss);
+    }
+
+    public function testTheLibxmlParserReportsOnlyADoctypeOfTheInput(): void
+    {
+        $page = '<html lang="de"><body><p>y</p></body></html>';
+        self::assertSame(['field-unspellable'], HtmlImporter::import($page, legacyParser: true)->codes());
+        self::assertSame(
+            ['import-element-dropped', 'field-unspellable'],
+            HtmlImporter::import('<!doctype html>' . $page, legacyParser: true)->codes(),
+        );
     }
 
     /**
