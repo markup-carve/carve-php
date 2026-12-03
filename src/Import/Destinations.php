@@ -32,21 +32,13 @@ final class Destinations
     }
 
     /**
-     * A link tail stands on one line (C2-I-069), so each line break in a title is read as a space.
+     * The title of a link or an image, which stands on one line (C2-I-069).
      */
     public static function title(HtmlNode $node, ImportContext $context): ?string
     {
         $title = $node->attr('title');
-        if ($title === null || $context->titleLines || strpbrk($title, "\n\r") === false) {
-            return $title;
-        }
-        $id = spl_object_id($node);
-        if (!isset($context->joinedTitles[$id])) {
-            $context->report($node, 'import-whitespace-normalized', 'Line break in a title read as a space');
-            $context->joinedTitles[$id] = $node;
-        }
 
-        return str_replace(["\r\n", "\r", "\n"], ' ', $title);
+        return $title === null ? null : Attrs::oneLine($node, 'title', $title, $context);
     }
 
     /**

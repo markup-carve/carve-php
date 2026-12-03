@@ -32,7 +32,7 @@ final class Breaks
         if ($node->attrs === []) {
             return ['type' => 'hard_break'];
         }
-        $break = ['type' => 'hard_break'] + Attrs::of($node, context: $context);
+        $break = ['type' => 'hard_break'] + Attrs::of($node, $context);
         if (count($break) > 1) {
             $break[self::SOURCE] = $node;
             $context->breakSources = true;

@@ -403,7 +403,7 @@ final class HubImporterTest extends TestCase
 
         $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ['from' => 'markdown']);
         $this->assertSame("[foo](/url \" title line1 line2 \")\n", $markdown->source);
-        $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $markdown->diagnostics));
+        $this->assertSame(['import-whitespace-normalized'], array_map(static fn ($d): string => $d->code, $markdown->diagnostics));
         $this->assertSame('<p><a href="/url" title=" title line1 line2 ">foo</a></p>', Carve::toHtml($markdown->source));
     }
 

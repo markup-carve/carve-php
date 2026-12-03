@@ -188,7 +188,7 @@ final class InlineCarriers
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }
-        $mapped = Attrs::of($node, $omit);
+        $mapped = Attrs::of($node, $this->context, $omit);
         if ($note !== null && $note['inline'] && $label === null) {
             return [['type' => 'inline_footnote', 'children' => $this->noteInline($note['item'])] + $mapped];
         }
@@ -333,7 +333,7 @@ final class InlineCarriers
             $out['text'] = $label;
         }
 
-        return [$out + Attrs::of($node, ['href'])];
+        return [$out + Attrs::of($node, $this->context, ['href'])];
     }
 
     /**
@@ -351,7 +351,7 @@ final class InlineCarriers
             return null;
         }
 
-        return [['type' => 'xref', 'key' => $key, 'namespace' => 'heading', 'href' => $href] + Attrs::of($node, ['href'])];
+        return [['type' => 'xref', 'key' => $key, 'namespace' => 'heading', 'href' => $href] + Attrs::of($node, $this->context, ['href'])];
     }
 
     /**
@@ -406,7 +406,7 @@ final class InlineCarriers
             return $this->mathSpan($node, $classes[1]);
         }
         if ($first === 'critic-comment') {
-            $mapped = Attrs::withoutClasses(Attrs::of($node), [$first]);
+            $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context), [$first]);
 
             return [['type' => 'critic_comment', 'value' => $node->plain()] + Attrs::renamedKeys($mapped, self::COMMENT_KEYS)];
         }
@@ -422,7 +422,7 @@ final class InlineCarriers
         if (preg_match('/\Aext-([A-Za-z_][A-Za-z0-9_-]*)\z/D', $first, $match) === 1) {
             return [
                 ['type' => 'inline_extension', 'name' => $match[1], 'children' => $this->reader->children($node)]
-                + Attrs::withoutClasses(Attrs::of($node), [$first]),
+                + Attrs::withoutClasses(Attrs::of($node, $this->context), [$first]),
             ];
         }
 
@@ -462,7 +462,7 @@ final class InlineCarriers
         if ($end !== null && $this->rangeHolds($last + 1, $order[$end][0])) {
             $this->context->report($node, 'import-structure-repaired', 'Ranged comment read as a point: its range is lost');
         }
-        $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node), ['comment-start']), ['data-comment-id']);
+        $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, ['data-comment-id']), ['comment-start']);
 
         return [['type' => 'critic_comment', 'value' => $value] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS)];
     }
@@ -527,14 +527,15 @@ final class InlineCarriers
         }
         $context = $this->context;
         [$diagnostics, $anchorKeys, $definitions] = [$context->diagnostics, $context->anchorKeys, $context->definitions];
-        $joinedTitles = $context->joinedTitles;
+        $joinedValues = $context->joinedValues;
+        [$context->diagnostics, $context->joinedValues] = [[], []];
         $copyBudget = $context->copyBudget;
         $context->copyBudget = clone $copyBudget;
         $this->reader->skip = $empty;
         $kept = $this->reader->inline($read) !== [];
         $this->reader->skip = null;
         [$context->diagnostics, $context->anchorKeys, $context->definitions] = [$diagnostics, $anchorKeys, $definitions];
-        $context->joinedTitles = $joinedTitles;
+        $context->joinedValues = $joinedValues;
         $context->copyBudget = $copyBudget;
 
         return $kept;
@@ -674,7 +675,7 @@ final class InlineCarriers
         if (strlen($value) < 4 || !str_starts_with($value, $open) || !str_ends_with($value, $close)) {
             return null;
         }
-        $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node), ['math', 'inline', 'display']), ['role']);
+        $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node, $this->context), ['math', 'inline', 'display']), ['role']);
 
         $value = Whitespace::mathValue(substr($value, 2, -2), $node, $this->context);
 
@@ -692,7 +693,7 @@ final class InlineCarriers
         if (count($strong) !== 1 || $strong[0]->name !== 'strong' || !str_starts_with($name, $sigil) || strlen($name) === 1) {
             return null;
         }
-        $mapped = Attrs::withoutClasses(Attrs::of($node), [$kind]);
+        $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context), [$kind]);
 
         return [
             $kind === 'tag' ? ['type' => 'tag', 'name' => substr($name, 1)] + $mapped
@@ -869,7 +870,7 @@ final class InlineCarriers
         $ref = $this->reference($node, $children);
         // C2-M-051: a link that falls back to a span keeps its `title` as an attribute of the span.
         if ($href === null && $ref === null) {
-            return self::spanOf(Attrs::of($node, ['href']), $children);
+            return self::spanOf(Attrs::of($node, $this->context, ['href']), $children);
         }
         $out = ['type' => 'link', 'children' => $children];
         if ($href !== null) {
@@ -883,7 +884,7 @@ final class InlineCarriers
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
 
-        return [$this->formed($out + Attrs::of($node, ['href', 'title']), $node)];
+        return [$this->formed($out + Attrs::of($node, $this->context, ['href', 'title']), $node)];
     }
 
     /**
@@ -922,7 +923,7 @@ final class InlineCarriers
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
 
-        return [$this->formed($out + Attrs::of($node, ['src', 'alt', 'title', 'longdesc'], context: $this->reader->context), $node)];
+        return [$this->formed($out + Attrs::of($node, $this->context, ['src', 'alt', 'title', 'longdesc']), $node)];
     }
 
     /**
@@ -935,7 +936,7 @@ final class InlineCarriers
         $alt = $node->attr('alt');
         // C2-M-015: fallback alt text is inline text, so its line feeds are soft breaks.
         $children = $alt === null || $alt === '' ? [] : Whitespace::soft($alt, $node);
-        $carried = Attrs::of($node, $longAllowed ? ['src', 'alt'] : ['src', 'alt', 'longdesc'], context: $context);
+        $carried = Attrs::of($node, $context, $longAllowed ? ['src', 'alt'] : ['src', 'alt', 'longdesc']);
         if ($carried !== []) {
             $children = Whitespace::breaks($children, $node, $context);
             $carried[Breaks::FALLBACK] = true;

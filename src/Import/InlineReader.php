@@ -388,7 +388,7 @@ final class InlineReader
         $children = $this->children($node);
         $type = self::FORMATS[$node->name] ?? null;
         if ($type !== null) {
-            $mapped = Attrs::of($node);
+            $mapped = Attrs::of($node, $this->context);
             if ($type === 'insert' || $type === 'delete') {
                 $mapped = Attrs::renamedKeys($mapped, ['data-author' => 'author']);
             }
@@ -400,7 +400,7 @@ final class InlineReader
             'a' => $this->nonEmpty($this->carriers->link($node, $children), $node),
             'abbr' => $this->abbreviation($node, $children),
             'time', 'kbd' => [$this->semanticSpan($node, $children)],
-            default => $this->nonEmpty([['type' => 'span', 'children' => $children] + Attrs::of($node)], $node),
+            default => $this->nonEmpty([['type' => 'span', 'children' => $children] + Attrs::of($node, $this->context)], $node),
         };
     }
 
@@ -433,7 +433,7 @@ final class InlineReader
         }
         $this->context->report($node, 'import-element-mapped', 'HTML ' . $node->name . ' read as a span');
 
-        return $this->nonEmpty([['type' => 'span', 'children' => $this->children($node)] + Attrs::of($node)], $node);
+        return $this->nonEmpty([['type' => 'span', 'children' => $this->children($node)] + Attrs::of($node, $this->context)], $node);
     }
 
     /**
@@ -448,7 +448,7 @@ final class InlineReader
             'img' => $this->carriers->image($node),
             'math' => $this->math($node),
             'ruby' => $this->ruby($node),
-            'code' => [['type' => 'code', 'value' => Elements::codeValue($node, $this->context)] + Attrs::of($node)],
+            'code' => [['type' => 'code', 'value' => Elements::codeValue($node, $this->context)] + Attrs::of($node, $this->context)],
             default => null,
         };
     }
@@ -511,7 +511,7 @@ final class InlineReader
         ) {
             $abbreviation = ['type' => 'abbreviation', 'key' => $key, 'namespace' => 'abbr', 'expansion' => $expansion];
 
-            return [$abbreviation + Attrs::of($node, ['title'])];
+            return [$abbreviation + Attrs::of($node, $this->context, ['title'])];
         }
         if (
             $definition !== null && count($children) === 1 && ($children[0]['type'] ?? null) === 'text'
@@ -593,8 +593,8 @@ final class InlineReader
     private function semanticSpan(HtmlNode $node, array $children): array
     {
         $target = ['abbr' => 'title', 'time' => 'datetime'][$node->name] ?? null;
-        $value = $target === null ? '' : ($node->attr($target) ?? '');
-        $mapped = Attrs::of($node, $target === null ? [] : [$target]);
+        $value = $target === null ? '' : Attrs::oneLine($node, $target, $node->attr($target) ?? '', $this->context);
+        $mapped = Attrs::of($node, $this->context, $target === null ? [] : [$target]);
         $attrs = J::attrs($mapped);
         // C2-M-047: an authored attribute named like the built key keeps its place in upper case.
         $pairs = array_map(
@@ -662,6 +662,6 @@ final class InlineReader
 
         $base = Whitespace::withoutSources($base);
 
-        return $pairs === [] ? $base : array_merge([['type' => 'ruby', 'pairs' => $pairs] + Attrs::of($node)], $base);
+        return $pairs === [] ? $base : array_merge([['type' => 'ruby', 'pairs' => $pairs] + Attrs::of($node, $this->context)], $base);
     }
 }

@@ -83,7 +83,7 @@ final class ImporterPortBatch6Test extends TestCase
 
         $this->assertStringEndsWith('<p><a href="/u" title="' . $title . '">foo</a></p>', Carve::render($result->tree));
         $this->assertSame($source, $result->source);
-        $this->assertContains('field-unspellable', $result->codes());
+        $this->assertContains('import-whitespace-normalized', $result->codes());
     }
 
     /**
@@ -92,13 +92,13 @@ final class ImporterPortBatch6Test extends TestCase
     public static function continuedTitleProvider(): array
     {
         return [
-            'review 9' => ['gfm', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
-            'markdown' => ['markdown', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
-            'double quotes' => ['gfm', "[foo]: /u \"a\\\"\nb\"\n\n[foo]\n", "a&quot;\nb", "[foo](/u \"a\\\" b\")\n"],
-            'parentheses' => ['gfm', "[foo]: /u (a\\)\nb)\n\n[foo]\n", "a)\nb", "[foo](/u \"a) b\")\n"],
-            'title on its own line' => ['gfm', "[foo]: /u\n'a\\'\nb'\n\n[foo]\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
-            'in a quote' => ['gfm', "> [foo]: /u 'a\\'\n> b'\n\n[foo]\n", "a&apos;\nb", ">\n\n[foo](/u \"a' b\")\n"],
-            'crlf' => ['gfm', "[foo]: /u 'a\\'\r\nb'\r\n\r\n[foo]\r\n", "a&apos;\nb", "[foo](/u \"a' b\")\n"],
+            'review 9' => ['gfm', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", 'a&apos; b', "[foo](/u \"a' b\")\n"],
+            'markdown' => ['markdown', "[foo]: /u 'a\\'\nb'\n\n[foo]\n", 'a&apos; b', "[foo](/u \"a' b\")\n"],
+            'double quotes' => ['gfm', "[foo]: /u \"a\\\"\nb\"\n\n[foo]\n", 'a&quot; b', "[foo](/u \"a\\\" b\")\n"],
+            'parentheses' => ['gfm', "[foo]: /u (a\\)\nb)\n\n[foo]\n", 'a) b', "[foo](/u \"a) b\")\n"],
+            'title on its own line' => ['gfm', "[foo]: /u\n'a\\'\nb'\n\n[foo]\n", 'a&apos; b', "[foo](/u \"a' b\")\n"],
+            'in a quote' => ['gfm', "> [foo]: /u 'a\\'\n> b'\n\n[foo]\n", 'a&apos; b', ">\n\n[foo](/u \"a' b\")\n"],
+            'crlf' => ['gfm', "[foo]: /u 'a\\'\r\nb'\r\n\r\n[foo]\r\n", 'a&apos; b', "[foo](/u \"a' b\")\n"],
         ];
     }
 

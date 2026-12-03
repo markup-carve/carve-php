@@ -27,6 +27,8 @@ final class ImportClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     public const KNOWN_FAIL = [
+        'CC-2010' => 'carve#7519: the ruling reports the import hint; the spec case follows after the pin',
+        'CC-2011' => 'carve#7519: the ruling reports the import hint; the spec case follows after the pin',
         'CC-2764' => 'carve#7509: the import spells the destination; the spec case has another input after the pin',
     ];
 
