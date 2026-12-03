@@ -634,13 +634,18 @@ final class TableWriter
             $this->w->emit($prefix, $attributeLine);
         }
         $this->keepsBodyKey = self::keepsBodyKey($node) && !self::bodyKeysUnspellable($node);
+        $outerTicks = Text::enterTable();
         $lines = $this->lines($node, $path);
+        $openTicks = Text::leaveTable($outerTicks);
         $written = [];
         foreach ($this->w->alignTables ? self::aligned($lines) : $lines as $line) {
             $written[] = is_array($line) ? self::joined($line) : $line;
             $this->w->emit($prefix, end($written));
         }
-        $this->loseUnreadGroup($node, $path, $attributeLine, $written);
+        // A backtick left to the rounds can still move a row to another group; the rounds report what stays lost.
+        if (!$openTicks) {
+            $this->loseUnreadGroup($node, $path, $attributeLine, $written);
+        }
     }
 
     /**

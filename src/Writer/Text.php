@@ -314,6 +314,28 @@ final class Text
     }
 
     /**
+     * Starts the record of a table's cell backticks; returns the record of the tables before it.
+     */
+    public static function enterTable(): bool
+    {
+        $outer = self::$cellTicks;
+        self::$cellTicks = false;
+
+        return $outer;
+    }
+
+    /**
+     * Ends the record of a table: whether it left a cell backtick to the rounds. The record of all tables goes on.
+     */
+    public static function leaveTable(bool $outer): bool
+    {
+        $table = self::$cellTicks;
+        self::$cellTicks = $outer || $table;
+
+        return $table;
+    }
+
+    /**
      * While set, the bracket plan takes the backslash wherever it cannot decide, the form the writer falls back to
      * where the read-back rounds stop.
      */

@@ -3278,6 +3278,82 @@ final class Compare
         return false;
     }
 
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $table
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function tableRows(Node $table): array
+    {
+        $rows = [];
+        foreach ($table->children() as $group) {
+            if ($group->type === 'comment') {
+                continue;
+            }
+            foreach ($group->children() as $row) {
+                if ($row->type === 'table_row') {
+                    $rows[] = $row;
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    private static function sameGroups(Node $e, Node $a): bool
+    {
+        $groups = $e->children();
+        $parsed = $a->children();
+        if (count($groups) !== count($parsed)) {
+            return false;
+        }
+        foreach ($groups as $at => $group) {
+            $other = $parsed[$at];
+            if ($group->type !== $other->type || count($group->children()) !== count($other->children())) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * C2-B-169, C2-B-178: a text backtick can split a header row at a pipe of a code span, which takes the row out of
+     * the head. Its cells then ask for the escape. False, with nothing asked for, where they ask for none.
+     */
+    private static function compareRegrouped(Check $c, Node $e, Node $a): bool
+    {
+        if (self::sameGroups($e, $a)) {
+            return false;
+        }
+        $before = $c->changes();
+        $losses = count($c->losses);
+        $misaligned = $c->misaligned;
+        $parsed = self::tableRows($a);
+        foreach (array_slice(self::tableRows($e), 0, count($parsed)) as $at => $row) {
+            self::compareBlock($c, $row, $parsed[$at]);
+        }
+        if ($c->changes() > $before) {
+            return true;
+        }
+        array_splice($c->losses, $losses);
+        $c->misaligned = $misaligned;
+
+        return false;
+    }
+
+    private static function compareChildren(Check $c, Node $e, Node $a, bool $absorbed): void
+    {
+        // C2-N-081: the children of an include are a result of its expansion, which the source does not hold.
+        if ($e->type === 'include') {
+            return;
+        }
+        if ($e->type === 'table' && self::compareRegrouped($c, $e, $a)) {
+            return;
+        }
+        self::compareBlocks($c, $e->children(), $a->children(), $e, $absorbed);
+    }
+
     private static function compareSlots(Check $c, Node $e, Node $a): void
     {
         $title = $e->slot('title');
@@ -3336,9 +3412,8 @@ final class Compare
                 Unheld::report($c, $a);
             }
             $c->stopNode = $outerStop ?? $c->stopNode;
-        } elseif ($e->type !== 'include') {
-            // C2-N-081: the children of an include are a result of its expansion, which the source does not hold.
-            self::compareBlocks($c, $e->children(), $a->children(), $e, $absorbed);
+        } else {
+            self::compareChildren($c, $e, $a, $absorbed);
         }
         self::compareSlots($c, $e, $a);
         $c->spanMarks = $marks;
