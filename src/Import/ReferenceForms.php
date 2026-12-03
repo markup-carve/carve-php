@@ -63,8 +63,10 @@ final class ReferenceForms
         }
         $found = [];
         self::collect($children, $found);
+        $found = array_filter($found, static fn (array $node): bool => ($node['refForm'] ?? null) !== 'full');
         $spelled = self::statuses($found, $defined);
         $fixed = [];
+        $inlined = [];
         // A reference split at the line ends of a stanza is one element.
         $reported = [];
         foreach ($found as $candidate) {
@@ -74,6 +76,11 @@ final class ReferenceForms
                 continue;
             }
             $element = $context->referenceForms[$id];
+            if (ReferenceKeys::unspellable(J::str($candidate, 'key'))) {
+                $inlined[$id] = $element;
+
+                continue;
+            }
             if (!isset($reported[spl_object_id($element)])) {
                 $context->ignoredCarrier(
                     $element,
@@ -85,6 +92,7 @@ final class ReferenceForms
             $fixed[$id] = true;
         }
         $applied = $children;
+        InlinedReferences::apply($applied, $inlined, $context);
         self::apply($applied, $fixed);
         $children = self::checkedBlocks($applied);
     }
@@ -169,7 +177,7 @@ final class ReferenceForms
      *
      * @return array<array<string, mixed>>
      */
-    private static function checkedBlocks(array $values): array
+    public static function checkedBlocks(array $values): array
     {
         $blocks = [];
         foreach ($values as $value) {
@@ -224,7 +232,7 @@ final class ReferenceForms
      * @param array<mixed> $values
      * @param array<array<mixed>> $found
      */
-    private static function collect(array $values, array &$found): void
+    public static function collect(array $values, array &$found): void
     {
         foreach ($values as $value) {
             if (!is_array($value)) {

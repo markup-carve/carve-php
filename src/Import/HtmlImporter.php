@@ -178,7 +178,8 @@ final class HtmlImporter
         // The reference rebuild reads the tree, so the hidden sources go first; definitions hold neither.
         $children = Breaks::withoutSources(FigureGroups::repair($children, $context), $context);
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
-        $children = array_merge($children, self::rebuilt($context, $children), $context->footnotes);
+        $definitions = InlinedReferences::bracketKeys($children, self::rebuilt($context, $children), $context);
+        $children = array_merge($children, $definitions, $context->footnotes);
         ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
             $children = $finish($children);

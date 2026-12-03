@@ -730,6 +730,7 @@ final class InlineCarriers
             $key === null => [$collapsed ? 'data-carve-ref-collapsed' : 'data-carve-ref-shortcut', 'there is no reference key'],
             $key === '' || Chars::fold($key) !== $key => ['data-carve-ref', 'the key is not folded'],
             count(self::linkForms($node)) > 1 => ['data-carve-ref', 'the link has one form'],
+            ReferenceKeys::unspelled($node, $key) => ['data-carve-ref', ReferenceKeys::UNSPELLABLE],
             default => null,
         };
         if ($fault !== null) {
@@ -848,21 +849,7 @@ final class InlineCarriers
         $ref = $this->reference($node, $node->attr('alt'));
         // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
         if ($node->attr('src') !== null && $src === null && $ref === null) {
-            $alt = $node->attr('alt');
-            $omit = $long !== null ? ['src', 'alt'] : ['src', 'alt', 'longdesc'];
-
-            // C2-M-015: fallback alt text is inline text, so its line feeds are soft breaks.
-            $children = $alt === null || $alt === '' ? [] : Whitespace::soft($alt, $node);
-            $carried = Attrs::of($node, $omit, context: $this->reader->context);
-            if ($carried !== []) {
-                $children = Whitespace::breaks($children, $node, $this->reader->context);
-                $carried[Breaks::FALLBACK] = true;
-                $this->reader->context->breakSources = true;
-            } else {
-                $node->deniedImage = true;
-            }
-
-            return self::spanOf($carried, $children);
+            return self::deniedImage($node, $long !== null, $this->reader->context);
         }
         $out = ['type' => 'image'];
         if ($src !== null) {
@@ -890,6 +877,28 @@ final class InlineCarriers
     }
 
     /**
+     * C2-M-051: the alternative text of a denied image; its span keeps the `title` and an allowed `longdesc`.
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function deniedImage(HtmlNode $node, bool $longAllowed, ImportContext $context): array
+    {
+        $alt = $node->attr('alt');
+        // C2-M-015: fallback alt text is inline text, so its line feeds are soft breaks.
+        $children = $alt === null || $alt === '' ? [] : Whitespace::soft($alt, $node);
+        $carried = Attrs::of($node, $longAllowed ? ['src', 'alt'] : ['src', 'alt', 'longdesc'], context: $context);
+        if ($carried !== []) {
+            $children = Whitespace::breaks($children, $node, $context);
+            $carried[Breaks::FALLBACK] = true;
+            $context->breakSources = true;
+        } else {
+            $node->deniedImage = true;
+        }
+
+        return self::spanOf($carried, $children);
+    }
+
+    /**
      * The temporary id survives array copies until the completed tree is checked; it is removed before tree reading.
      *
      * @param array<string, mixed> $out
@@ -899,7 +908,8 @@ final class InlineCarriers
      */
     private function formed(array $out, HtmlNode $node): array
     {
-        if (!in_array($out['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
+        $form = $out['refForm'] ?? null;
+        if ($form === null || ($form === 'full' && !ReferenceKeys::undefinable(J::str($out, 'key')))) {
             return $out;
         }
         $id = count($this->context->referenceForms);
@@ -917,7 +927,7 @@ final class InlineCarriers
      *
      * @return array<array<string, mixed>>
      */
-    private static function spanOf(array $carried, array $children): array
+    public static function spanOf(array $carried, array $children): array
     {
         return $carried === [] ? $children : [['type' => 'span', 'children' => $children] + $carried];
     }
