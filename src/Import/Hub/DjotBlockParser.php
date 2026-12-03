@@ -384,19 +384,31 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * djot.js reads `[label]:url` without a space as a reference definition; the library needs the space.
+     * djot.js reads `[label]:url` without a space as a reference definition; the library needs the space. The
+     * destination goes on with each line that holds one word starting past the column of the definition's `[`. djot.js
+     * compares source columns, which the library no longer has for a definition on a list marker line.
      *
      * @param array<string> $lines
      * @param int $start
      */
     protected function tryParseReferenceDefinition(array $lines, int $start): ?int
     {
-        if (preg_match('/\A([ \t]*\[[^\]]*\]:)([^ \t]+)\z/', $lines[$start], $match) === 1) {
-            $lines[$start] = $match[1] . ' ' . $match[2];
+        if (preg_match('/\A[ \t]*(\[[^\]]*\]:)[ \t]*([^ \t]*)\z/', $lines[$start], $match) !== 1) {
+            return parent::tryParseReferenceDefinition([$lines[$start]], 0);
+        }
+        $destination = $match[2];
+        $column = (int)strpos($this->sourceLines[$this->sourceIndex($start)] ?? '', $match[1]);
+        $end = $start + 1;
+        while (isset($lines[$end]) && preg_match('/\A[ \t]*([^ \t]+)\z/', $lines[$end], $word) === 1) {
+            $source = $this->sourceLines[$this->sourceIndex($end)] ?? '';
+            if (strlen($source) - strlen($word[1]) <= $column) {
+                break;
+            }
+            $destination .= $word[1];
+            $end++;
         }
 
-        // Djot destinations end at their source line. The library otherwise joins an indented list paragraph to it.
-        return parent::tryParseReferenceDefinition([$lines[$start]], 0);
+        return parent::tryParseReferenceDefinition([$match[1] . ' ' . $destination], 0) === null ? null : $end - $start;
     }
 
     /**
