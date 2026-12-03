@@ -22,15 +22,15 @@ final class DirectiveParser extends AbstractBlockContinueParser implements Block
     /**
      * @var string
      */
-    private const OPENER = '/\G[ \t]*(:{3,})([A-Za-z][A-Za-z0-9_-]*)'
+    private const OPENER = '/\G[ \t]*(:{3,})([^\s\p{P}\p{S}](?:[^\s\p{P}\p{S}]|[-_])*+(?<![-_]))'
         . '(?:\[((?:[^\[\]\\\\\n]|\\\\.|\[(?:[^\[\]\\\\\n]|\\\\.)*\])*)\])?'
-        . '(?:\{([^{}\n]*)\})?[ \t]*$/';
+        . '(?:\{([^{}\n]*)\})?[ \t]*$/u';
 
     /**
      * @var string
      */
     private const ATTRIBUTE = '/\G[ \t]*(?:#([^\s#.="\'{}]+)|\.([^\s#.="\'{}]+)'
-        . '|([A-Za-z_:][\w.:-]*)(?:=(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`{}]+)))?)/';
+        . '|((?:[^\s\p{P}\p{S}]|[-_])(?:[^\s\p{P}\p{S}]|[-_.:])*+)(?:=(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`{}]+)))?)/u';
 
     private ?Directive $block = null;
 
