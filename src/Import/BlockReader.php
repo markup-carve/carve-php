@@ -830,6 +830,7 @@ final class BlockReader
     private function lineBlock(HtmlNode $node): array
     {
         $lines = [];
+        $this->context->splitLines = true;
         foreach ($node->elements() as $stanza) {
             if ($lines !== []) {
                 $lines[] = ['type' => 'line', 'children' => []];
@@ -846,6 +847,7 @@ final class BlockReader
             }
             array_push($lines, ...$this->stanzaLines($stanza, $pieces, $breaks));
         }
+        $this->context->splitLines = false;
 
         return ['type' => 'line_block', 'children' => $lines] + Attrs::withoutClasses(Attrs::of($node), ['line-block']);
     }
@@ -964,7 +966,7 @@ final class BlockReader
         if ($stanzaEnd) {
             $this->dropEdgeBreak($content, true, $host);
         }
-        $lines = self::verseLines(Whitespace::withoutSources($content));
+        $lines = $this->verseLines(Whitespace::withoutSources($content), $stanzaEnd, $host);
         if ($tail === 0) {
             return $lines;
         }
@@ -1001,44 +1003,52 @@ final class BlockReader
 
     /**
      * @param array<array<string, mixed>> $children
+     * @param bool $stanzaEnd
+     * @param \MarkupCarve\Carve\Import\HtmlNode $host
      *
      * @return non-empty-array<array<array<string, mixed>>>
      */
-    private static function verseLines(array $children): array
+    private function verseLines(array $children, bool $stanzaEnd, HtmlNode $host): array
     {
-        $parts = self::splitLines($children);
-        $last = count($parts) - 1;
+        // carve#6785: a `<br>` at the end of an inline element that ends the stanza is the hard break of the last line.
+        $final = $stanzaEnd && ($children[count($children) - 1]['type'] ?? null) === 'hard_break' ? array_pop($children) : null;
         $lines = [];
-        foreach ($parts as $i => $part) {
+        foreach (InlineReader::partsAtBreaks($children) as ['children' => $part, 'end' => $end]) {
             $lead = true;
             $line = self::verseSpaces(Whitespace::coalesce($part), $lead);
-            // carve#7424, C2-H-195 row 17: a line feed ends the line as a `<br>` does, so a line ending in spaces keeps the break.
-            if ($i < $last && $line !== [] && self::needsHardBreak($line)) {
-                $line[] = ['type' => 'hard_break'];
-            }
-            $lines[] = $line;
+            $lines[] = $end === null ? $line : $this->endLine($line, $end, $host);
+        }
+        if ($final !== null) {
+            $lines[count($lines) - 1][] = $final;
         }
 
         return $lines;
     }
 
     /**
-     * @param array<array<string, mixed>> $children
+     * carve#7424, C2-H-195 row 17: a line that ends in spaces keeps the break of its line feed or `<br>`, and so does an
+     * empty one its `<br>`.
      *
-     * @return non-empty-array<array<array<string, mixed>>>
+     * @param array<array<string, mixed>> $line
+     * @param array<string, mixed> $end
+     * @param \MarkupCarve\Carve\Import\HtmlNode $host
+     *
+     * @return array<array<string, mixed>>
      */
-    private static function splitLines(array $children): array
+    private function endLine(array $line, array $end, HtmlNode $host): array
     {
-        $lines = [[]];
-        foreach ($children as $child) {
-            if ($child['type'] === 'soft_break') {
-                $lines[] = [];
-            } else {
-                $lines[count($lines) - 1][] = $child;
+        $needed = self::needsHardBreak($line);
+        if ($end['type'] === 'soft_break') {
+            if ($line !== [] && $needed) {
+                $line[] = ['type' => 'hard_break'];
             }
+        } elseif ($needed) {
+            $line[] = $end;
+        } else {
+            Breaks::reportDropped($end, $host, $this->context);
         }
 
-        return $lines;
+        return $line;
     }
 
     /**

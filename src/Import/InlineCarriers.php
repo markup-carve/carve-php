@@ -190,12 +190,29 @@ final class InlineCarriers
         }
         $mapped = Attrs::of($node, $omit);
         if ($note !== null && $note['inline'] && $label === null) {
-            $first = $note['item']->firstElement('p');
-
-            return [['type' => 'inline_footnote', 'children' => $first === null ? [] : $this->reader->children($first)] + $mapped];
+            return [['type' => 'inline_footnote', 'children' => $this->noteInline($note['item'])] + $mapped];
         }
 
         return [['type' => 'footnote_ref', 'key' => $this->noteKey($node, $label, $note, $href), 'namespace' => 'footnote'] + $mapped];
+    }
+
+    /**
+     * C2-H-090: the body of an inline footnote is one paragraph, with lines of its own also in a line block.
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function noteInline(HtmlNode $item): array
+    {
+        $first = $item->firstElement('p');
+        if ($first === null) {
+            return [];
+        }
+        $splitLines = $this->context->splitLines;
+        $this->context->splitLines = false;
+        $children = $this->reader->children($first);
+        $this->context->splitLines = $splitLines;
+
+        return $children;
     }
 
     /**

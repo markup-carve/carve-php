@@ -105,6 +105,11 @@ final class ImportContext
     public ?HtmlNodeBudget $nodeBudget = null;
 
     /**
+     * A stanza of a line block is read: a line end inside an inline element splits the element (carve#7425).
+     */
+    public bool $splitLines = false;
+
+    /**
      * Whether a hard break holds its `<br>` (`Breaks::SOURCE`).
      */
     public bool $breakSources = false;

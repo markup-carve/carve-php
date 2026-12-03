@@ -227,6 +227,24 @@ final class Whitespace
     }
 
     /**
+     * A soft break that leaves its inline element at a line end of a stanza is reported at its own text (carve#7425).
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function onlyBreakSources(array $children): array
+    {
+        foreach ($children as $i => $child) {
+            if ($child['type'] !== 'soft_break') {
+                unset($children[$i]['_htmlSourceFirst'], $children[$i]['_htmlSourceLast']);
+            }
+        }
+
+        return $children;
+    }
+
+    /**
      * @param array<string, mixed> $child
      * @param array<string, mixed>|null $before
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $sourceNodes

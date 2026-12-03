@@ -64,17 +64,23 @@ final class ReferenceForms
         self::collect($children, $found);
         $spelled = self::statuses($found, $defined);
         $fixed = [];
+        // A reference split at the line ends of a stanza is one element.
+        $reported = [];
         foreach ($found as $candidate) {
             $id = $candidate['_referenceFormCarrier'] ?? null;
             $form = $candidate['refForm'] ?? null;
             if (!is_int($id) || !is_string($form) || !isset($context->referenceForms[$id]) || $spelled[$id]) {
                 continue;
             }
-            $context->ignoredCarrier(
-                $context->referenceForms[$id],
-                'data-carve-ref-' . $form,
-                'the text does not spell the key as a ' . $form . ' reference',
-            );
+            $element = $context->referenceForms[$id];
+            if (!isset($reported[spl_object_id($element)])) {
+                $context->ignoredCarrier(
+                    $element,
+                    'data-carve-ref-' . $form,
+                    'the text does not spell the key as a ' . $form . ' reference',
+                );
+            }
+            $reported[spl_object_id($element)] = true;
             $fixed[$id] = true;
         }
         $applied = $children;
