@@ -12,10 +12,12 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\Table\TableCell;
 use League\CommonMark\Node\Block\AbstractBlock;
+use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Normalizer\TextNormalizer;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Util\UrlEncoder;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Options;
 
@@ -61,14 +63,20 @@ final class GfmReferences
 
     private int $block = 0;
 
+    /**
+     * The references written inline whose definition has an explicit `""` title.
+     *
+     * @var array<int, true>
+     */
+    private array $emptyTitles = [];
+
     private string $source;
 
     /**
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param string $source
-     * @param bool $gfm False reads CommonMark, whose `[^x]:` definition would read back as a Carve note (carve#7258).
      */
-    public function __construct(private Sink $sink, string $source, private bool $gfm = true)
+    public function __construct(private Sink $sink, string $source)
     {
         $this->normalizer = new TextNormalizer();
         // One line ending, so the scan's lines are the parser's.
@@ -94,7 +102,11 @@ final class GfmReferences
         $policy = Options::from([]);
         foreach ($this->references as $reference) {
             $definition = $this->definition($reference);
-            if ($definition === null || (!$this->gfm && str_starts_with($definition['key'], '^'))) {
+            if (!self::spellable($definition['key'], $definition['href'], $definition['tooltip'] ?? '')) {
+                if (($definition['tooltip'] ?? null) === '') {
+                    $this->emptyTitles[spl_object_id($reference)] = true;
+                }
+
                 continue;
             }
             // A denied destination is no link; its reference is read as its content.
@@ -104,9 +116,17 @@ final class GfmReferences
             }
         }
         $this->sink->definitions = $definitions;
-        if ($keys === []) {
-            return;
+        if ($keys !== [] || $this->emptyTitles !== []) {
+            $this->mark($document, $keys);
         }
+    }
+
+    /**
+     * @param \League\CommonMark\Node\Block\Document $document
+     * @param array<int, string> $keys
+     */
+    private function mark(Document $document, array $keys): void
+    {
         // A cell reference whose key holds a pipe is written inline, as 0.1 wrote it (carve#7422).
         $inCell = false;
         foreach ($document->iterator() as $node) {
@@ -117,7 +137,11 @@ final class GfmReferences
                 continue;
             }
             $reference = $node->data->get('reference', null);
-            $key = $reference instanceof ReferenceInterface ? $keys[spl_object_id($reference)] ?? null : null;
+            $id = $reference instanceof ReferenceInterface ? spl_object_id($reference) : 0;
+            if (isset($this->emptyTitles[$id])) {
+                $node->data->set('attributes/title', '');
+            }
+            $key = $keys[$id] ?? null;
             if ($key === null || ($inCell && str_contains($key, '|'))) {
                 continue;
             }
@@ -133,7 +157,7 @@ final class GfmReferences
      * Nested dialect content shares the document's definitions, but has no definition lines of its own. Preserve the
      * reference carriers in that content without replacing the outer document's definition list.
      */
-    public static function markNested(DocumentParsedEvent $event, bool $gfm = true): void
+    public static function markNested(DocumentParsedEvent $event): void
     {
         $policy = Options::from([]);
         $inCell = false;
@@ -149,7 +173,7 @@ final class GfmReferences
                 continue;
             }
             $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
-            if ((!$gfm && str_starts_with($key, '^')) || ($inCell && str_contains($key, '|'))) {
+            if (!self::spellable($key, $reference->getDestination(), $reference->getTitle()) || ($inCell && str_contains($key, '|'))) {
                 continue;
             }
             $form = $node->data->get(self::FORM, 'full');
@@ -161,18 +185,22 @@ final class GfmReferences
     }
 
     /**
-     * C2-W-056, C2-B-083: a definition needs a destination and a title on one line (carve#7153, carve-js#5899).
-     *
-     * @return array{type: string, key: string, namespace: string, href: string, tooltip?: string}|null
+     * C2-W-056, C2-B-083, C2-I-078: a definition needs a destination, a title on one line and a label that starts with
+     * neither `^` nor `@`. A reference to another one stays inline (carve#7153, carve-js#5899, carve#7445).
      */
-    private function definition(ReferenceInterface $reference): ?array
+    private static function spellable(string $key, string $href, string $title): bool
+    {
+        return $href !== '' && !in_array($key[0] ?? '', ['^', '@'], true) && strpbrk($title, "\r\n") === false;
+    }
+
+    /**
+     * @return array{type: string, key: string, namespace: string, href: string, tooltip?: string}
+     */
+    private function definition(ReferenceInterface $reference): array
     {
         [$authored, $emptyTitle] = $this->authored($reference);
         $href = str_replace([' ', "\t"], ['%20', '%09'], $authored ?? $reference->getDestination());
         $title = $reference->getTitle();
-        if ($href === '' || preg_match('/[\r\n]/', $title) === 1) {
-            return null;
-        }
         $definition = [
             'type' => 'link_reference_definition',
             'key' => self::spellableKey(Chars::fold(self::decoded($reference->getLabel()))),
@@ -319,8 +347,8 @@ final class GfmReferences
 
     /**
      * The imported references: a shortcut that reads as an alert marker is collapsed, and a collapsed or shortcut
-     * reference whose text no longer folds to its key is written in full (carve-js#5894, carve#7150). The definitions
-     * are the source's, in source order.
+     * reference whose written text no longer folds to its key is written in full (carve-js#5894, carve#7150,
+     * carve#7458). The definitions are the source's, in source order.
      *
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
@@ -337,15 +365,62 @@ final class GfmReferences
             static fn ($node): bool => !is_array($node) || ($node['type'] ?? null) !== 'link_reference_definition',
         ));
 
-        return array_merge(self::forms($children), $sink->definitions);
+        $tested = [];
+        $children = self::forms($children, $tested);
+        $full = ReferenceForms::unspelled($tested);
+
+        return array_merge($full === [] ? $children : self::writeInFull($children, $full), $sink->definitions);
+    }
+
+    /**
+     * What the written form of a collapsed or shortcut reference depends on.
+     *
+     * @param array<mixed> $node
+     */
+    private static function spelling(array $node): string
+    {
+        return serialize([$node['type'] ?? null, $node['refForm'] ?? null, $node['key'] ?? null, self::text($node)]);
+    }
+
+    /**
+     * Written without an escape, as `PR #12` and `v1.0.0`, so this text needs no read-back.
+     */
+    private static function bareText(string $text): bool
+    {
+        return preg_match('/^(?:[\p{L}\p{N}_]|[ .-](?![ .-])|#\d++(?![\p{L}\p{N}_.-]))++$/uD', $text) === 1;
     }
 
     /**
      * @param array<mixed> $nodes
+     * @param array<string, true> $full By {@see self::spelling()}.
      *
      * @return array<mixed>
      */
-    private static function forms(array $nodes): array
+    private static function writeInFull(array $nodes, array $full): array
+    {
+        foreach ($nodes as $i => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (isset($node['refForm'], $full[self::spelling($node)])) {
+                $node['refForm'] = 'full';
+            }
+            if (is_array($node['children'] ?? null)) {
+                $node['children'] = self::writeInFull($node['children'], $full);
+            }
+            $nodes[$i] = $node;
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array<string, array<mixed>> $tested The references whose spelling has to be read back.
+     *
+     * @return array<mixed>
+     */
+    private static function forms(array $nodes, array &$tested): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node)) {
@@ -353,9 +428,12 @@ final class GfmReferences
             }
             if (in_array($node['type'] ?? null, ['link', 'image'], true) && is_string($node['key'] ?? null)) {
                 $node['refForm'] = self::form($node);
+                if ($node['refForm'] !== 'full' && !self::bareText(self::text($node) ?? '')) {
+                    $tested[self::spelling($node)] = $node;
+                }
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::forms($node['children']);
+                $node['children'] = self::forms($node['children'], $tested);
             }
             $nodes[$i] = $node;
         }

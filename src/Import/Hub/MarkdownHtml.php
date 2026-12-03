@@ -171,7 +171,7 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        self::addSharedReferences($environment, $references, $gfm);
+        self::addSharedReferences($environment, $references);
         $footnotes = new FootnoteRefParser($footnoteLabels);
         self::addDialect($environment, $gfm, $math, $highlight, $fencedDivs, $attributes, $inlineFootnotes, $footnotes);
         $authored = $gfm && AuthoredDestinations::mayEncode($input);
@@ -181,7 +181,7 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [new AuthoredDestinations($input, $links), 'restore']);
         }
         if (str_contains($input, ']:')) {
-            $gfmReferences = new GfmReferences($sink, $input, $gfm);
+            $gfmReferences = new GfmReferences($sink, $input);
             // Before the footnote numbering, which adds its own references to the map.
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
@@ -262,7 +262,6 @@ final class MarkdownHtml
     private static function addSharedReferences(
         Environment $environment,
         ?ReferenceMapInterface $references,
-        bool $gfm,
     ): void {
         if ($references === null) {
             return;
@@ -281,7 +280,7 @@ final class MarkdownHtml
         );
         $environment->addEventListener(
             DocumentParsedEvent::class,
-            static fn (DocumentParsedEvent $event) => GfmReferences::markNested($event, $gfm),
+            GfmReferences::markNested(...),
             -11,
         );
     }
