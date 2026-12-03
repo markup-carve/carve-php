@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -56,9 +57,9 @@ final class DjotShadowedReferences
     /**
      * The reference brackets and attributes after the label, as Djot wrote them.
      */
-    public static function suffix(Link $node): string
+    public static function suffix(Link|Image $node, ?string $label = null): string
     {
-        $suffix = '][' . $node->getReferenceLabel() . ']';
+        $suffix = '][' . ($label ?? $node->getReferenceLabel()) . ']';
         $attributes = $node->getAttributes();
         if ($attributes === []) {
             return $suffix;

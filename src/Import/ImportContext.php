@@ -68,7 +68,9 @@ final class ImportContext
     public array $anchorKeys = [];
 
     /**
-     * @var array<int, \MarkupCarve\Carve\Import\HtmlNode> HTML elements whose reference form needs read-back.
+     * The elements whose reference form needs read-back or whose key fits no definition label.
+     *
+     * @var array<int, \MarkupCarve\Carve\Import\HtmlNode>
      */
     public array $referenceForms = [];
 

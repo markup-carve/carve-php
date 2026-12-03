@@ -15,6 +15,7 @@ use Djot\Node\Inline\RawInline;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\ReferenceKeys;
 
 /**
  * The library renderer without its URL blanking: the HTML importer's URL policy (C2-M-051) decides and reports every destination.
@@ -125,6 +126,10 @@ final class DjotHtmlRenderer extends HtmlRenderer
             if ($this->shadowed?->shadows($key) === true) {
                 return '[' . $this->renderChildren($node) . $this->escape(DjotShadowedReferences::suffix($node));
             }
+            if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
+                return '[' . $this->renderChildren($node)
+                    . $this->escape(DjotShadowedReferences::suffix($node, $collapsed ? '' : $key));
+            }
             $node->setAttribute('data-carve-ref', $key);
             if ($collapsed) {
                 $node->setAttribute('data-carve-ref-collapsed', '');
@@ -187,6 +192,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
+            if (!$collapsed && ReferenceKeys::unspellable($key)) {
+                return '![' . $this->escape($node->getAlt()) . $this->escape(DjotShadowedReferences::suffix($node, $key));
+            }
             $node->setAttribute('data-carve-ref', $key);
             if ($collapsed) {
                 $node->setAttribute('data-carve-ref-collapsed', '');
