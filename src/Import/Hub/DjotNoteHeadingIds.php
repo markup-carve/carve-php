@@ -7,15 +7,6 @@ namespace MarkupCarve\Carve\Import\Hub;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Document;
-use Djot\Node\Inline\Code;
-use Djot\Node\Inline\EscapedText;
-use Djot\Node\Inline\FootnoteRef;
-use Djot\Node\Inline\HardBreak;
-use Djot\Node\Inline\Image;
-use Djot\Node\Inline\Math;
-use Djot\Node\Inline\RawInline;
-use Djot\Node\Inline\SoftBreak;
-use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use WeakMap;
 
@@ -33,20 +24,6 @@ final class DjotNoteHeadingIds
     private const SEPARATORS = '/[\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?' . DjotHtmlRenderer::JS_SPACE . ']+/u';
 
     /**
-     * The library bakes smart punctuation into text; djot.js reads the source of a dash or ellipsis, nothing of a quote
-     * pair and `'` of a lone closing single quote. Typographic characters authored as such read the same way.
-     *
-     * @var array<string, string>
-     */
-    private const SMART = [
-        "\u{201C}" => '',
-        "\u{201D}" => '',
-        "\u{2013}" => '--',
-        "\u{2014}" => '---',
-        "\u{2026}" => '...',
-    ];
-
-    /**
      * @var array<string, true>
      */
     private array $identifiers = [];
@@ -56,28 +33,26 @@ final class DjotNoteHeadingIds
      */
     private array $suffixes = [];
 
-    private int $openSingles = 0;
-
     /**
      * @param \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> $notes Each note by the container
      *   it is defined in and the number of blocks before it.
-     * @param \WeakMap<\Djot\Node\Node, array<string>> $inlineIds
+     * @param \MarkupCarve\Carve\Import\Hub\DjotInlineParser $inlineParser
      */
-    private function __construct(private WeakMap $notes, private WeakMap $inlineIds)
+    private function __construct(private WeakMap $notes, private DjotInlineParser $inlineParser)
     {
     }
 
     /**
      * @param \Djot\Node\Document $document
      * @param \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> $notes
-     * @param \WeakMap<\Djot\Node\Node, array<string>> $inlineIds The ids of the inline attribute sets read in each container.
+     * @param \MarkupCarve\Carve\Import\Hub\DjotInlineParser $inlineParser
      */
-    public static function apply(Document $document, WeakMap $notes, WeakMap $inlineIds): void
+    public static function apply(Document $document, WeakMap $notes, DjotInlineParser $inlineParser): void
     {
         if (count($notes) === 0) {
             return;
         }
-        (new self($notes, $inlineIds))->visit($document, false);
+        (new self($notes, $inlineParser))->visit($document, false);
     }
 
     private function visit(Node $node, bool $inNote): void
@@ -86,7 +61,7 @@ final class DjotNoteHeadingIds
         if (is_string($id) && $id !== '') {
             $this->identifiers[$id] = true;
         }
-        foreach ($this->inlineIds[$node] ?? [] as $inlineId) {
+        foreach ($this->inlineParser->attributeIds[$node] ?? [] as $inlineId) {
             $this->identifiers[$inlineId] = true;
         }
         $placed = $this->notes[$node] ?? [];
@@ -100,8 +75,7 @@ final class DjotNoteHeadingIds
         }
         $this->visitNotes($placed, $at, PHP_INT_MAX);
         if ($node instanceof Heading && !is_string($id)) {
-            $this->openSingles = 0;
-            $unique = $this->unique($this->text($node));
+            $unique = $this->unique($this->inlineParser->headingKey($node));
             if ($inNote) {
                 $node->setAttribute('id', $unique);
             }
@@ -140,48 +114,5 @@ final class DjotNoteHeadingIds
         $this->identifiers[$ident] = true;
 
         return $ident;
-    }
-
-    private function singleQuotes(string $text): string
-    {
-        return preg_replace_callback('/[\x{2018}\x{2019}]/u', function (array $quote): string {
-            if ($quote[0] === "\u{2018}") {
-                $this->openSingles++;
-
-                return '';
-            }
-            if ($this->openSingles > 0) {
-                $this->openSingles--;
-
-                return '';
-            }
-
-            return "'";
-        }, $text) ?? $text;
-    }
-
-    /**
-     * djot.js `getStringContent`.
-     */
-    private function text(Node $node): string
-    {
-        $text = match (true) {
-            $node instanceof Text => $this->singleQuotes(strtr($node->getContent(), self::SMART)),
-            $node instanceof EscapedText => $node->getContent(),
-            $node instanceof Code, $node instanceof Math, $node instanceof RawInline => $node->getContent(),
-            $node instanceof FootnoteRef => $node->getLabel(),
-            $node instanceof SoftBreak, $node instanceof HardBreak => "\n",
-            $node instanceof Image => $node->getAlt(),
-            default => null,
-        };
-        if ($text !== null) {
-            return $text;
-        }
-        $out = '';
-        foreach ($node->getChildren() as $child) {
-            $out .= $this->text($child);
-        }
-
-        return $out;
     }
 }

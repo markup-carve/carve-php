@@ -173,12 +173,13 @@ final class DjotBlockParser extends BlockParser
         $this->headingLabels = [];
         $this->groupFrames = [];
         $this->droppedGroups = [];
+        $this->noteIdsApplied = false;
         $document = parent::parse($input);
         $this->document = null;
+        $this->applyNoteIds($document);
         $this->notePositions = $this->positions($document);
         $this->noteAttributesKept = $this->keptAttributes();
         $this->attachedNotes = [];
-        DjotNoteHeadingIds::apply($document, $this->notes, $this->djotInline->attributeIds);
         $this->notes = new WeakMap();
         foreach ($this->ownClasses as $node => $class) {
             $node->setAttribute('class', $class);
@@ -335,11 +336,12 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * The Djot library tracks image alt text in a heading id, but omits it from the heading's implicit reference.
+     * The library with the heading labels of `DjotHeadingIdTracker`.
      */
     protected function extractHeadingReferences(Document $document): void
     {
-        $tracker = new DjotHeadingIdTracker($this->headingIdTransformer);
+        $this->applyNoteIds($document);
+        $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer);
         $tracker->reserveExplicitIds($document);
         $references = [];
         $this->collectHeadingIds($document, $tracker, $references);
@@ -347,6 +349,20 @@ final class DjotBlockParser extends BlockParser
             if (!isset($this->references[$label])) {
                 $this->references[$label] = new ReferenceDefinition($url);
             }
+        }
+    }
+
+    private bool $noteIdsApplied = false;
+
+    /**
+     * Before references resolve, as one to a heading in a note links to the id given here; a document without
+     * references gets them after the parse.
+     */
+    private function applyNoteIds(Document $document): void
+    {
+        if (!$this->noteIdsApplied) {
+            $this->noteIdsApplied = true;
+            DjotNoteHeadingIds::apply($document, $this->notes, $this->djotInline);
         }
     }
 
@@ -624,17 +640,20 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * The library reads a block group only when its first key starts with a letter. Behind an empty comment it reads
-     * any key.
+     * The library reads a block group only when its first key starts with a letter and its ids are ASCII. Behind an
+     * empty comment it reads any key.
      *
      * @param array<string> $run
      */
     private function readOddKeys(array $run): ?int
     {
-        if (preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) !== 1 || !DjotAttributeOpener::closes($run)) {
+        $group = implode(' ', $run);
+        $spelled = DjotAttributeOpener::spellIds($group);
+        $odd = $spelled !== $group || preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) === 1;
+        if (!$odd || !DjotAttributeOpener::closes($run)) {
             return null;
         }
-        if (parent::tryParseBlockAttributes(['{%%' . substr(implode(' ', $run), 1)], 0) === null) {
+        if (parent::tryParseBlockAttributes(['{%%' . substr($spelled, 1)], 0) === null) {
             return null;
         }
         array_pop($this->pendingAttributeSourceLines);
@@ -1272,7 +1291,10 @@ final class DjotBlockParser extends BlockParser
     {
         $this->refusedRun = null;
         $line = $lines[$start];
-        if (!str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1 || AttributeParser::findEnd($line) !== null) {
+        if (
+            !str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1
+            || AttributeParser::findEnd($line) !== null || DjotAttributeOpener::quotedIdEnd($line, 0) !== null
+        ) {
             return $this->readOddKeys([$line]) ?? parent::tryParseBlockAttributes($lines, $start);
         }
         $count = count($lines);

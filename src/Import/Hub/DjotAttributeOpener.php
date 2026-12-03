@@ -11,15 +11,45 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class DjotAttributeOpener
 {
     /**
-     * @var string A whole run in the djot.js attribute grammar, closed by its last character.
+     * @var string A run in the djot.js attribute grammar.
      */
-    private const RUN = '/\A\{(?:\s+|#[^\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?\s]*+(?=[\s}])|\.[\w:-]*+(?=[\s}])'
-        . '|[\w:-]++=(?:[\w:-]++(?=[\s}])|"(?:[^"\\\\]|\\\\.)*+")|%[^%}]*+(?:%|(?=\})))*+\}\z/s';
+    private const RUN = '\{(?:\s+|#[^\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?\s]*+(?=[\s}])|\.[\w:-]*+(?=[\s}])'
+        . '|[\w:-]++=(?:[\w:-]++(?=[\s}])|"(?:[^"\\\\]|\\\\.)*+")|%[^%}]*+(?:%|(?=\})))*+\}';
 
     /**
      * @var string The bytes besides white space that end an id.
      */
     private const NOT_ID = '][~!@#$%^&*(){}`,.<>\\|=+/?';
+
+    /**
+     * @var string An id, outside quoted values and comments.
+     */
+    private const ID = '/(?:"(?:[^"\\\\]|\\\\.)*+"|\\\\.|%[^%}]*+%?)(*SKIP)(*FAIL)|(?<![^\s{%])#([^\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?'
+        . DjotHtmlRenderer::JS_SPACE . ']++)(?=[\s}]|\z)/su';
+
+    /**
+     * The attributes with each `#id` the library refuses as `id="..."`: it reads ASCII ids only (carve-php#6592).
+     */
+    public static function spellIds(string $attributes): string
+    {
+        if (!str_contains($attributes, '#')) {
+            return $attributes;
+        }
+
+        return preg_replace_callback(self::ID, static fn (array $match): string => preg_match('/\A[\w:-]+\z/', $match[1]) === 1
+            ? $match[0]
+            : 'id="' . str_replace('"', '\\"', $match[1]) . '"', $attributes) ?? $attributes;
+    }
+
+    /**
+     * Where the run at `$at` ends when an id of it holds a quote, which the library reads as the start of a value.
+     */
+    public static function quotedIdEnd(string $text, int $at): ?int
+    {
+        return preg_match('/\G\{(?=[^{}]*?#[^\s{}"\']*["\'])/', $text, offset: $at) === 1
+            && preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) === 1
+            ? $at + strlen($run[0]) - 1 : null;
+    }
 
     public static function opens(string $line): bool
     {
@@ -37,7 +67,7 @@ final class DjotAttributeOpener
      */
     public static function closes(array $lines): bool
     {
-        return preg_match(self::RUN, rtrim(implode("\n", $lines))) === 1;
+        return preg_match('/\A' . self::RUN . '\z/s', rtrim(implode("\n", $lines))) === 1;
     }
 
     /**

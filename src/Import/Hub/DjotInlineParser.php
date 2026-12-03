@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Block\Heading;
 use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
@@ -61,6 +62,8 @@ final class DjotInlineParser extends InlineParser
      */
     public WeakMap $emptyReferenceSources;
 
+    private DjotReferenceText $referenceText;
+
     /**
      * @var string
      */
@@ -77,6 +80,7 @@ final class DjotInlineParser extends InlineParser
         $this->attributeIds = new WeakMap();
         $this->emptyReferenceSources = new WeakMap();
         $this->plainDoubleOpeners = new WeakMap();
+        $this->referenceText = new DjotReferenceText();
     }
 
     /**
@@ -100,7 +104,64 @@ final class DjotInlineParser extends InlineParser
         $this->hasNotes = str_contains($text, '[^');
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
+        $this->parsedText = $text;
+        $this->pairedQuotes = null;
+        $this->keyDepth = $parent instanceof Heading ? 1 : 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
+        if ($parent instanceof Heading) {
+            $this->referenceText->keep($parent, $text);
+        }
+    }
+
+    private string $parsedText = '';
+
+    /**
+     * @var array<int, true>|null The offsets of the delimiters djot.js pairs in the parsed text.
+     */
+    private ?array $pairedQuotes = null;
+
+    private bool $recordsQuotes = false;
+
+    /**
+     * @var int Above 0 inside content whose text is a reference key.
+     */
+    private int $keyDepth = 0;
+
+    /**
+     * The text of a heading's implicit reference.
+     */
+    public function headingKey(Heading $heading): string
+    {
+        return $this->referenceText->kept($heading);
+    }
+
+    protected function resolveAbbreviationSegments(Node $parent): void
+    {
+        // This joins the quote nodes with the text around them.
+        if ($parent instanceof Heading) {
+            $this->referenceText->keep($parent, $this->parsedText);
+        }
+        parent::resolveAbbreviationSegments($parent);
+    }
+
+    private function recordPair(int $open, int $close): void
+    {
+        if ($this->recordsQuotes) {
+            $this->pairedQuotes[$open] = true;
+            $this->pairedQuotes[$close] = true;
+        }
+    }
+
+    private function pairsQuote(int $offset): bool
+    {
+        if ($this->pairedQuotes === null) {
+            $outer = [$this->bracketScanText, $this->bracketScanEnds, $this->bracketScanLabelEnds, $this->delimiterScanEnds];
+            $this->bracketScanText = null;
+            $this->scanText($this->parsedText);
+            [$this->bracketScanText, $this->bracketScanEnds, $this->bracketScanLabelEnds, $this->delimiterScanEnds] = $outer;
+        }
+
+        return isset($this->pairedQuotes[$offset]);
     }
 
     private function refusedRunEnd(string $text): int
@@ -135,7 +196,7 @@ final class DjotInlineParser extends InlineParser
     protected function applyAttributesToNode(Node $node, string $attrStr): void
     {
         $group = new Span();
-        parent::applyAttributesToNode($group, $attrStr);
+        parent::applyAttributesToNode($group, DjotAttributeOpener::spellIds($attrStr));
         foreach ($group->getAttributes() as $key => $value) {
             $earlier = $key === 'class' ? (string)$node->getAttribute('class') : '';
             $node->setAttribute(self::attributeKey($key), $earlier !== '' ? $earlier . ' ' . $value : $value);
@@ -168,6 +229,10 @@ final class DjotInlineParser extends InlineParser
             }
         }
         parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
+        if ($this->keyDepth > 0) {
+            $children = $parent->getChildren();
+            $this->referenceText->set($children[array_key_last($children)], $this->pairsQuote($this->textOrigin + $pos) ? '' : $quote);
+        }
     }
 
     /**
@@ -275,19 +340,20 @@ final class DjotInlineParser extends InlineParser
         }
         if (!$simple) {
             $end = $this->findAttributeEnd($text, $pos);
-            if ($end !== null && !$this->djotAttributes(substr($text, $pos + 1, $end - $pos - 1))) {
+            if ($end !== null && !$this->djotAttributes(DjotAttributeOpener::spellIds(substr($text, $pos + 1, $end - $pos - 1)))) {
                 return null;
             }
         }
         if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
             $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
         }
-        $read = preg_match('/\G\{\s*[0-9:]/', $text, offset: $pos) === 1
+        $read = preg_match('/\G\{(?:\s*[0-9:]|[^{}]*#[\w:-]*+[^\s}\w:-])/', $text, offset: $pos) === 1
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {
-            $id = AttributeParser::parse($this->removeAttributeComments(trim(substr($text, $pos + 1, $end - $pos - 1))))['id'] ?? null;
+            $group = DjotAttributeOpener::spellIds(trim(substr($text, $pos + 1, $end - $pos - 1)));
+            $id = AttributeParser::parse($this->removeAttributeComments($group))['id'] ?? null;
             if (is_string($id) && $id !== '') {
                 $ids = $this->attributeIds[$parent] ?? [];
                 $ids[] = $id;
@@ -299,8 +365,8 @@ final class DjotInlineParser extends InlineParser
     }
 
     /**
-     * The library reads a group behind a word only when its first key starts with a letter, so it reads
-     * `WORD_GROUP` in its place and the word then takes the group itself.
+     * The library reads a group behind a word only when its first key starts with a letter and its ids are ASCII, so
+     * it reads `WORD_GROUP` in its place and the word then takes the group itself.
      *
      * @return array{textBuffer: string, pos: int}|null
      */
@@ -337,7 +403,11 @@ final class DjotInlineParser extends InlineParser
     protected function findAttributeEnd(string $text, int $pos): ?int
     {
         // Not the library's scan, which would drop the ends it found in the text around the group.
-        return $text === self::WORD_GROUP && $pos === 0 ? strlen($text) - 1 : parent::findAttributeEnd($text, $pos);
+        if ($text === self::WORD_GROUP && $pos === 0) {
+            return strlen($text) - 1;
+        }
+
+        return DjotAttributeOpener::quotedIdEnd($text, $pos) ?? parent::findAttributeEnd($text, $pos);
     }
 
     protected function isValidAttrPayload(string $attrStr): bool
@@ -346,6 +416,7 @@ final class DjotInlineParser extends InlineParser
         if (str_starts_with($attrStr, '_') || str_starts_with($attrStr, '-')) {
             return false;
         }
+        $attrStr = DjotAttributeOpener::spellIds($attrStr);
 
         return $this->djotAttributes($attrStr) && parent::isValidAttrPayload($attrStr);
     }
@@ -368,6 +439,11 @@ final class DjotInlineParser extends InlineParser
 
     private int $imageDepth = 0;
 
+    /**
+     * @var string What the alt text read last adds to a reference key.
+     */
+    private string $altKey = '';
+
     protected function parseImage(string $text, int $pos): ?array
     {
         // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
@@ -377,6 +453,9 @@ final class DjotInlineParser extends InlineParser
         $this->imageDepth++;
         try {
             $result = parent::parseImage($text, $pos);
+            if ($result !== null && $this->keyDepth > 0) {
+                $this->referenceText->set($result['node'], $this->altKey);
+            }
             if (
                 $result !== null && $this->blockParser instanceof DjotBlockParser
                 && $this->blockParser->referenceKey($result['node']) === ''
@@ -551,8 +630,10 @@ final class DjotInlineParser extends InlineParser
         $linkText = substr($text, $pos + 1, $end - $pos - 1);
         $label = substr($text, $end + 2, $labelEnd - $end - 2);
         $link = new Link();
+        $this->keyDepth += $label === '' ? 1 : 0;
         $this->parseInlines($link, $linkText, $this->textOrigin + $pos + 1);
-        $ref = $label === '' ? $this->extractText($link) : self::unescapeLabel($label);
+        $this->keyDepth -= $label === '' ? 1 : 0;
+        $ref = $label === '' ? $this->referenceText->of($link, $linkText, !str_contains($linkText, '][')) : self::unescapeLabel($label);
         $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
         $link->setReferenceLabel($label === '' ? '' : $ref);
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
@@ -622,7 +703,10 @@ final class DjotInlineParser extends InlineParser
             $this->bracketScanEnds = [];
             $this->bracketScanLabelEnds = [];
             $this->delimiterScanEnds = [];
+            $this->recordsQuotes = $this->pairedQuotes === null && $text === $this->parsedText;
+            $this->pairedQuotes = $this->recordsQuotes ? [] : $this->pairedQuotes;
             $this->scanBrackets($text, null);
+            $this->recordsQuotes = false;
         }
     }
 
@@ -835,6 +919,7 @@ final class DjotInlineParser extends InlineParser
             if ($index !== null && $openers[$index][2] !== $at - 1) {
                 if ($whole) {
                     $this->delimiterScanEnds[$openers[$index][1]] = $at;
+                    $this->recordPair($openers[$index][2], $at);
                 }
                 $this->dropOpeners($openers, $byKind, $index);
 
@@ -929,6 +1014,15 @@ final class DjotInlineParser extends InlineParser
      */
     protected function extractText(Node $node): string
     {
+        if ($this->keyDepth > 0) {
+            $this->altKey = $this->referenceText->of($node, $this->parsedText, false);
+        }
+
+        return self::altText($node);
+    }
+
+    private static function altText(Node $node): string
+    {
         $text = '';
         foreach ($node->getChildren() as $child) {
             $text .= match (true) {
@@ -936,7 +1030,7 @@ final class DjotInlineParser extends InlineParser
                 $child instanceof FootnoteRef => $child->getLabel(),
                 $child instanceof Image => $child->getAlt(),
                 $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
-                default => $this->extractText($child),
+                default => self::altText($child),
             };
         }
 
