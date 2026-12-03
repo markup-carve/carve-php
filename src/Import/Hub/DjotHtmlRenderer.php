@@ -245,7 +245,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return $html;
         }
 
-        return substr_replace($html, ' data-carve-footnote-label="' . $this->escapeAttribute($node->getLabel()) . '"', $end, 0);
+        $label = $this->escapeAttribute(NoteKeys::djot($node->getLabel()));
+
+        return substr_replace($html, ' data-carve-footnote-label="' . $label . '"', $end, 0);
     }
 
     protected function renderFootnotesSection(): string
@@ -265,7 +267,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
                 return $match[0];
             }
 
-            $escaped = htmlspecialchars((string)$label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escaped = htmlspecialchars(NoteKeys::djot((string)$label), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
             return $match[0] . ' data-carve-footnote-label="' . $escaped . '"';
         }, $html) ?? $html;
