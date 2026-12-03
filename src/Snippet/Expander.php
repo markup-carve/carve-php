@@ -578,6 +578,16 @@ final class Expander
         }
         $n = ++$this->admitted;
         $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
+        // A copy resolves in the definition's file even when its use stands in another include.
+        // Keep the occurrence id on the include as well so a document-transform copy retains it.
+        $scope = $include === null ? 0 : ($include->layout['includeScopeId'] ??= spl_object_id($include));
+        if ($wrapper !== null) {
+            $wrapper->layout['snippetOriginScope'] = $scope;
+        } else {
+            foreach ($copy as $node) {
+                $node->layout['snippetOriginScope'] = $scope;
+            }
+        }
         $holder = $wrapper ?? $single;
         if ($this->roundtrip && $holder !== null) {
             $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];

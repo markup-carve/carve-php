@@ -433,10 +433,15 @@ final class Resolver
         $stack = [[$this->doc, 0]];
         while ($stack !== []) {
             [$node, $scope] = array_pop($stack);
+            $origin = $node->layout['snippetOriginScope'] ?? null;
+            if (is_int($origin)) {
+                $scope = $origin;
+            }
             $this->nodeScope[spl_object_id($node)] = $scope;
             $file = $node->f['file'] ?? null;
             if ($node->type === 'include' && $node->children !== null && is_string($file)) {
-                $inside = spl_object_id($node);
+                $stored = $node->layout['includeScopeId'] ?? null;
+                $inside = is_int($stored) ? $stored : spl_object_id($node);
                 $this->scopeParent[$inside] = $scope;
                 $this->collectIncludedDefinition($node->children, $inside, $file);
                 $scope = $inside;
