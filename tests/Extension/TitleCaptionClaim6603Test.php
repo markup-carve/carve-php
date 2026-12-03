@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Spoiler;
 use PHPUnit\Framework\TestCase;
 
@@ -39,5 +40,32 @@ HTML;
         self::assertStringContainsString('<caption>Caption <span class="spoiler">table</span></caption>', $html);
         self::assertStringContainsString('<td><span class="spoiler">cell</span></td>', $html);
         self::assertStringContainsString('<figcaption>Caption <span class="spoiler">code</span></figcaption>', $html);
+    }
+
+    public function testClaimsCopiedIncludeCaptionOnlyOnce(): void
+    {
+        $files = ['c.txt' => "code\n", 'c.csv' => "A,B\n1,2\n"];
+        $resolver = static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']];
+        foreach (
+            [
+                "{{ c.txt @code:txt }}\n^ Caption :ping[x]\n",
+                "{table}\n{{ c.csv @code:csv }}\n^ Caption :ping[y]\n",
+            ] as $source
+        ) {
+            $calls = 0;
+            $extension = new ExtensionDefinition(
+                'test.ping',
+                '1',
+                matcher: ['form' => 'inline', 'name' => 'ping'],
+                transform: static function () use (&$calls): null {
+                    $calls++;
+
+                    return null;
+                },
+            );
+
+            Carve::render($source, ['includes' => $resolver, 'extensions' => [$extension]]);
+            self::assertSame(1, $calls, $source);
+        }
     }
 }

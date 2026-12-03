@@ -207,7 +207,7 @@ final class Extensions
             }
         }
         foreach ($node->f as $key => $value) {
-            if ($key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+            if (self::skipsField($node, $key)) {
                 continue;
             }
             if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
@@ -241,6 +241,12 @@ final class Extensions
         }
 
         return $value;
+    }
+
+    private static function skipsField(Node $node, string $key): bool
+    {
+        return $key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])
+            || $key === 'caption' && $node->type === 'include' && $node->children !== null;
     }
 
     /**
@@ -585,7 +591,7 @@ final class Extensions
             $this->used($child, $used);
         }
         foreach ($node->f as $key => $value) {
-            if ($key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])) {
+            if (self::skipsField($node, $key)) {
                 continue;
             }
             if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
