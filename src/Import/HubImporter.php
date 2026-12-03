@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Import\Hub\GfmDefinitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
+use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
@@ -166,7 +167,7 @@ final class HubImporter
                 GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
                 GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
 
-                return $inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished;
+                return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
             },
             report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink): array {
                 return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics));
@@ -272,7 +273,11 @@ final class HubImporter
             $children = GfmComments::attachToLists(GfmComments::splitLines($children));
         }
         if ($format === 'gfm') {
-            $children = GfmReferences::restore(self::noteLabels($children, $sink->noteLabels), $sink);
+            if ($sink->noteLabels !== []) {
+                // carve#7172: each note and reference takes its definition's label as written, not the lower-cased id.
+                NoteKeys::rename($children, $sink->noteLabels);
+            }
+            $children = GfmReferences::restore($children, $sink);
             $children = HeadingFragmentFixup::apply($children, $fixups);
         } elseif ($format === 'markdown') {
             $children = GfmReferences::restore($children, $sink);
@@ -559,35 +564,6 @@ final class HubImporter
         }
 
         return $result;
-    }
-
-    /**
-     * carve#7172: each GFM note and reference takes its definition's label as written, not the lower-cased id.
-     *
-     * @param array<mixed> $nodes
-     * @param array<string, string> $labels
-     *
-     * @return array<mixed>
-     */
-    private static function noteLabels(array $nodes, array $labels): array
-    {
-        if ($labels === []) {
-            return $nodes;
-        }
-        foreach ($nodes as $i => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
-            if (in_array($node['type'] ?? null, ['footnote', 'footnote_ref'], true) && is_string($node['key'] ?? null)) {
-                $node['key'] = $labels[$node['key']] ?? $node['key'];
-            }
-            if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::noteLabels($node['children'], $labels);
-            }
-            $nodes[$i] = $node;
-        }
-
-        return $nodes;
     }
 
     /**

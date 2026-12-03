@@ -249,7 +249,7 @@ final class DjotBlockParser extends BlockParser
                 continue;
             }
             unset($positions[$entry['key']]);
-            $positions[$entry['key']] = ['key' => $entry['key'], 'before' => $before];
+            $positions[$entry['key']] = ['key' => NoteKeys::djot($entry['key']), 'before' => $before];
         }
         $this->nestedNotes = [];
 

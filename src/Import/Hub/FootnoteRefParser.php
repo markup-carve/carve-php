@@ -53,7 +53,7 @@ final class FootnoteRefParser implements InlineParserInterface
 
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::regex('\[\^([^\s\]]++)(?:\]|(*SKIP)(*FAIL))');
+        return InlineParserMatch::regex('\[\^([^ \t\r\n\]]++)(?:\]|(*SKIP)(*FAIL))');
     }
 
     public function parse(InlineParserContext $context): bool
