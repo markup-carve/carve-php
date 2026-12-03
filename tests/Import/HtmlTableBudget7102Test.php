@@ -111,6 +111,18 @@ final class HtmlTableBudget7102Test extends TestCase
         self::assertArrayNotHasKey('rowspan', $head);
     }
 
+    public function testRowspanZeroChargesTheRemainingRows(): void
+    {
+        $html = '<table><tr><td rowspan="0">x</td></tr><tr><td>y</td></tr></table>';
+        try {
+            Carve::importHtml($html, ['maxNodes' => 8]);
+            self::fail('The covered row slot was not charged');
+        } catch (ImportLimitError) {
+        }
+        $result = Carve::importHtml($html, ['maxNodes' => 9]);
+        self::assertSame("| x |\n| ^ | y |\n", $result->source);
+    }
+
     public function testInlineOnlyAndFigurePaths(): void
     {
         $ignored = [

@@ -246,11 +246,11 @@ final class ImportClausesTest extends TestCase
     {
         $result = HtmlImporter::import('<table><tr><td rowspan="0">a</td><td rowspan="3">b</td></tr><tr><td>c</td></tr></table>');
         $row = $result->document['children'][0]['children'][0]['children'][0]['children'];
-        $this->assertArrayNotHasKey('rowspan', $row[0]);
+        $this->assertSame(2, $row[0]['rowspan']);
         $this->assertSame(2, $row[1]['rowspan']);
         // C2-W-145: the clamped row span is written with its mark.
-        $this->assertSame(['import-structure-repaired', 'import-structure-repaired'], $result->codes());
-        $this->assertSame("| a | b |\n| c | ^ |\n", $result->source);
+        $this->assertSame(['import-structure-repaired'], $result->codes());
+        $this->assertSame("| a | b |\n| ^ | ^ | c |\n", $result->source);
     }
 
     public function testC2M040ColumnAlignmentInATableWithoutHead(): void

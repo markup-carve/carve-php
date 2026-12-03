@@ -62,7 +62,8 @@ final class HtmlNodeBudget
     public function chargeCell(HtmlNode $node, int $rowsLeft): void
     {
         $columns = min(TableReader::htmlInteger($node->attr('colspan')) ?? 1, 1_000);
-        $rows = min(TableReader::htmlInteger($node->attr('rowspan')) ?? 1, 65_534, $rowsLeft);
+        $rowspan = TableReader::htmlInteger($node->attr('rowspan')) ?? 1;
+        $rows = $rowspan === 0 ? $rowsLeft : min($rowspan, 65_534, $rowsLeft);
         $this->count += max(1, $columns) * max(1, $rows) - 1;
         if ($this->count > $this->maximum) {
             throw new ImportLimitError();
