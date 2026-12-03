@@ -163,6 +163,7 @@ final class HtmlImporter
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
+        $context->titleLines = $sourceForms;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
         $context->nodeBudget = $nodeBudget;
@@ -178,7 +179,8 @@ final class HtmlImporter
         // The reference rebuild reads the tree, so the hidden sources go first; definitions hold neither.
         $children = Breaks::withoutSources(FigureGroups::repair($children, $context), $context);
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
-        $definitions = InlinedReferences::bracketKeys($children, self::rebuilt($context, $children), $context);
+        $definitions = self::rebuilt($context, $children);
+        $definitions = InlinedReferences::bracketKeys($children, $definitions, $context);
         $children = array_merge($children, $definitions, $context->footnotes);
         ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
@@ -684,12 +686,14 @@ final class HtmlImporter
      * C2-H-191, C2-H-198: the rebuilt definitions; none for a key whose first `<a>` links `#ID` where the heading lookup
      * of the key finds that heading in the imported tree, which is resolved without those definitions to see.
      *
+     * @param-out array<array<string, mixed>> $children
+     *
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<array<string, mixed>> $children
      *
      * @return array<array<string, mixed>>
      */
-    private static function rebuilt(ImportContext $context, array $children): array
+    private static function rebuilt(ImportContext $context, array &$children): array
     {
         $all = array_values($context->definitions);
         if ($context->anchorKeys === []) {
@@ -715,8 +719,10 @@ final class HtmlImporter
             }
         }
 
-        return array_values(array_filter($all, static fn (array $d): bool => !isset($context->anchorKeys[J::str($d, 'key')])
+        $kept = array_values(array_filter($all, static fn (array $d): bool => !isset($context->anchorKeys[J::str($d, 'key')])
             || ($found[J::str($d, 'key')] ?? null) !== $d['href']));
+
+        return Destinations::spellAnchors($children, $kept, $context);
     }
 
     /**
