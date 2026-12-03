@@ -38,7 +38,6 @@ final class ImportClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const LEGACY_DIFFERS = [
-        'CC-1446' => 'libxml adds no implied `<head>`, so nothing is reported as dropped',
         'CC-2732' => 'libxml has no select scope, so the div end tag inside the open select closes the div',
     ];
 
