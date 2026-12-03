@@ -1746,42 +1746,23 @@ final class Blocks
         if (isset($node['short'])) {
             $this->w->lose($path, 'caption', 'short');
         }
-        $blocks = is_array($node['children']) ? $node['children'] : [];
-        // C2-W-012: the content of two former blocks is kept apart by a space.
-        if (count($blocks) !== 1) {
-            $this->w->lose($path, 'caption', null);
+        $block = is_array($node['children']) ? $node['children'][0] ?? null : null;
+        $inlines = is_array($block) && is_array($block['children'] ?? null) ? $block['children'] : [];
+        $c = $this->context($inlines, false);
+        $outer = $this->w->takeSmartRun();
+        $outerTexts = Text::$captionTexts;
+        Text::$captionTexts = self::captionTexts($inlines, $path . '/children/0/children');
+        try {
+            $content = $this->inline->content($inlines, $path . '/children/0/children', $c, -1);
+        } finally {
+            Text::$captionTexts = $outerTexts;
         }
-        $parts = [];
-        foreach ($blocks as $at => $block) {
-            $inlines = is_array($block) && is_array($block['children'] ?? null) ? $block['children'] : [];
-            $c = $this->context($inlines, false);
-            $outer = $this->w->takeSmartRun();
-            $outerTexts = Text::$captionTexts;
-            Text::$captionTexts = self::captionTexts($inlines, $path . '/children/' . $at . '/children');
-            $firstLoss = count($this->w->losses);
-            $c->ofBlocks = is_array($block) && Inline::holdsBlocks($block);
-            try {
-                $part = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
-            } finally {
-                Text::$captionTexts = $outerTexts;
-            }
-            if (is_array($block) && ($block['type'] ?? null) !== 'paragraph') {
-                $this->w->coverFlattenedBlock(
-                    $path . '/children/' . $at,
-                    $block,
-                    count($blocks) === 1 && trim($part) !== '',
-                    $part,
-                    $firstLoss,
-                );
-            }
-            if ($this->w->takeSmartRun()) {
-                SmartReadBack::leafReadBack($this->w, $inlines, $part, $path . '/children/' . $at, 'caption');
-            }
-            $this->w->smartRun = $outer;
-            $parts[] = $part;
+        if ($this->w->takeSmartRun()) {
+            SmartReadBack::leafReadBack($this->w, $inlines, $content, $path . '/children/0', 'caption');
         }
+        $this->w->smartRun = $outer;
         $this->w->lead = ($this->w->lead ?? $prefix) . '^ ';
-        $this->w->emitLines($prefix, '  ', Inline::joinBlocks($parts));
+        $this->w->emitLines($prefix, '  ', $content);
     }
 
     /**

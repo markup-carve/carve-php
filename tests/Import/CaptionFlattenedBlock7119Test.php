@@ -84,7 +84,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
         $suffix = '</div></figcaption></figure>';
         $cases = [
             ['<h1>y</h1>', "![x](i)\n^ x! y\n", [0, 1, 2]],
-            ['<pre>y</pre>', "![x](i)\n^ x!\n", [0, 2]],
+            ['<pre>y</pre>', "![x](i)\n^ x! y\n", [0, 1, 2]],
         ];
         foreach ($cases as [$block, $source, $losses]) {
             $result = Carve::importHtml($prefix . $block . $suffix);

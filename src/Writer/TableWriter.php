@@ -1700,14 +1700,10 @@ final class TableWriter
         if (($cell['valign'] ?? null) === 'baseline') {
             $this->w->lose($path, 'table_cell', 'valign');
         }
-        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
-        if (count($blocks) > 1 || (is_array($blocks[0] ?? null) && ($blocks[0]['type'] ?? '') !== 'cell_paragraph')) {
-            $this->w->lose($path, 'table_cell', null);
-        }
     }
 
     /**
-     * C2-W-012: the blocks of a cell as one line of inline content.
+     * The content of a cell, whose only block is a cell paragraph (`FlatSlots`).
      *
      * @param array<mixed> $blocks
      * @param string $path
@@ -1717,30 +1713,29 @@ final class TableWriter
      */
     private function content(array $blocks, string $path, bool $kind): string
     {
-        $parts = [];
-        foreach ($blocks as $at => $block) {
-            $inlines = is_array($block) && is_array($block['children'] ?? null) ? $block['children'] : [];
-            $c = new Context();
-            $c->writerState = $this->w;
-            $c->inCell = true;
-            $c->tickedTitles = $this->tickedTitles;
-            $c->cellKind = $kind;
-            $c->blockLines = false;
-            $c->ofBlocks = is_array($block) && Inline::holdsBlocks($block);
-            $c->counts = Inline::counts($inlines);
-            $outer = $this->w->takeSmartRun();
-            $part = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
-            if (Inline::endsInLoneEmptyText($inlines)) {
-                $this->w->lose($path . '/children/' . $at, 'cell_paragraph', null);
-            }
-            if ($this->w->takeSmartRun()) {
-                SmartReadBack::leafReadBack($this->w, $inlines, $part, $path . '/children/' . $at, 'cell');
-            }
-            $this->w->smartRun = $outer;
-            $parts[] = $part;
+        $block = $blocks[0] ?? null;
+        if (!is_array($block)) {
+            return '';
         }
+        $inlines = is_array($block['children'] ?? null) ? $block['children'] : [];
+        $c = new Context();
+        $c->writerState = $this->w;
+        $c->inCell = true;
+        $c->tickedTitles = $this->tickedTitles;
+        $c->cellKind = $kind;
+        $c->blockLines = false;
+        $c->counts = Inline::counts($inlines);
+        $outer = $this->w->takeSmartRun();
+        $content = $this->inline->content($inlines, $path . '/children/0/children', $c, -1);
+        if (Inline::endsInLoneEmptyText($inlines)) {
+            $this->w->lose($path . '/children/0', 'cell_paragraph', null);
+        }
+        if ($this->w->takeSmartRun()) {
+            SmartReadBack::leafReadBack($this->w, $inlines, $content, $path . '/children/0', 'cell');
+        }
+        $this->w->smartRun = $outer;
 
-        return Inline::joinBlocks($parts);
+        return $content;
     }
 
     /**
