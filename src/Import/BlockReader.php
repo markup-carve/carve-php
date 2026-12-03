@@ -944,13 +944,8 @@ final class BlockReader
     private function lineInline(array $nodes, HtmlNode $host, bool $stanzaStart, bool $stanzaEnd, ?array $imported = null): array
     {
         [$children, $dropped] = $this->sourcedInline($nodes, $imported);
-        // Counted before C2-M-111 reads no-break spaces as spaces, which stay content.
-        $end = $children[count($children) - 1] ?? null;
-        $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
-        // C2-H-043: a render writes `<br>` and a line feed, and C2-M-017 removes the spaces and tabs after it.
-        if (!$stanzaStart && ($children[0]['type'] ?? null) === 'soft_break') {
-            array_shift($children);
-            $this->trimLineStart($children, $host);
+        if (!$stanzaStart) {
+            $this->dropRenderBreak($children, $host);
         }
         // C2-M-017: a line feed directly before a `<br>` is removed with the break, in the same report.
         if (!$stanzaEnd) {
@@ -966,6 +961,10 @@ final class BlockReader
         if ($stanzaEnd) {
             $this->dropEdgeBreak($content, true, $host);
         }
+        // Counted after the line endings, which own the spaces around them (carve#7423), and before C2-M-111 reads
+        // no-break spaces as spaces, which stay content.
+        $end = $content[count($content) - 1] ?? null;
+        $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
         $lines = $this->verseLines(Whitespace::withoutSources($content), $stanzaEnd, $host);
         if ($tail === 0) {
             return $lines;
@@ -1077,30 +1076,75 @@ final class BlockReader
     }
 
     /**
-     * C2-M-017, C2-M-020: the spaces and tabs after the line feed that starts a line-block line.
+     * C2-H-043: a render writes `<br>` and one line feed, which is removed silently. Further line feeds and the spaces
+     * and tabs around them are removed by C2-M-017 and reported once (carve#7431).
      *
      * @param array<array<string, mixed>> $children
      * @param \MarkupCarve\Carve\Import\HtmlNode $fallback
      *
      * @return void
      */
-    private function trimLineStart(array &$children, HtmlNode $fallback): void
+    private function dropRenderBreak(array &$children, HtmlNode $fallback): void
+    {
+        $last = self::lastLeadingBreak($children);
+        if ($last === -1) {
+            return;
+        }
+        $run = array_splice($children, 0, $last + 1);
+        $trimmed = self::trimLineStart($children);
+        $changed = count($run) > 1 ? $run[0] : $trimmed;
+        if ($changed === null) {
+            return;
+        }
+        $source = Whitespace::sourceOf($changed, true) ?? $fallback;
+        $this->context->report($source, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+    }
+
+    /**
+     * The last soft break of the soft breaks, spaces and tabs that start the children, or -1.
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return int
+     */
+    private static function lastLeadingBreak(array $children): int
+    {
+        $last = -1;
+        foreach ($children as $i => $child) {
+            if ($child['type'] === 'soft_break') {
+                $last = $i;
+            } elseif ($child['type'] !== 'text' || ltrim(J::str($child, 'value'), " \t") !== '') {
+                break;
+            }
+        }
+
+        return $last;
+    }
+
+    /**
+     * The text at the start of the children, when it loses spaces or tabs.
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function trimLineStart(array &$children): ?array
     {
         $first = $children[0] ?? null;
         if ($first === null || $first['type'] !== 'text') {
-            return;
+            return null;
         }
         $value = ltrim(J::str($first, 'value'), " \t");
         if ($value === $first['value']) {
-            return;
+            return null;
         }
         if ($value === '') {
             array_shift($children);
         } else {
             $children[0]['value'] = $value;
         }
-        $source = Whitespace::sourceOf($first, true) ?? $fallback;
-        $this->context->report($source, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
+
+        return $first;
     }
 
     private static function trailingHorizontal(string $value): int
