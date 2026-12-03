@@ -206,7 +206,7 @@ final class HtmlImporter
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document));
+        $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
         $source = $written->source;
         $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
         unset($written);
@@ -594,14 +594,18 @@ final class HtmlImporter
 
     /**
      * Whether the writer reads the import back, as carve-js does for every write: only where a quoted container title
-     * can spell a quote or a backslash, since the other importer trees read back as written and a read-back costs a
-     * parse.
+     * can spell a quote or a backslash, or a line of an alt text opens a list item, since the other importer trees read
+     * back as written and a read-back costs a parse.
      *
      * @param string $html
      * @param array<string, mixed> $document
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
      */
-    private static function readsBack(string $html, array $document): bool
+    private static function readsBack(string $html, array $document, ImportContext $context): bool
     {
+        if ($context->altMarker) {
+            return true;
+        }
         if (strlen($html) > self::READ_BACK_BYTES) {
             return false;
         }

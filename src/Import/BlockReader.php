@@ -124,6 +124,26 @@ final class BlockReader
     }
 
     /**
+     * C2-B-197: a block image is one line, so neither a shortcut reference nor an image whose alt text wraps is one.
+     *
+     * @param array<array<string, mixed>> $children
+     */
+    private static function isBlockImage(array $children): bool
+    {
+        $only = count($children) === 1 ? $children[0] : null;
+
+        return $only !== null && $only['type'] === 'image' && ($only['refForm'] ?? null) !== 'shortcut' && !self::altWraps($only);
+    }
+
+    /**
+     * @param array<string, mixed> $image
+     */
+    private static function altWraps(array $image): bool
+    {
+        return is_string($image['alt'] ?? null) && str_contains($image['alt'], "\n");
+    }
+
+    /**
      * C2-M-023, C2-A-184: a paragraph of one display formula has the role `math`.
      *
      * @param array<array<string, mixed>> $children
@@ -134,8 +154,7 @@ final class BlockReader
     {
         $only = count($children) === 1 ? $children[0] : null;
         // C2-M-013: transparent inline carriers can leave one image in a flow paragraph.
-        // A shortcut reference cannot spell the image role (C2-B-197).
-        if ($only !== null && $only['type'] === 'image' && ($only['refForm'] ?? null) !== 'shortcut') {
+        if (self::isBlockImage($children)) {
             return ['type' => 'paragraph', 'role' => 'image', 'children' => $children];
         }
         // C2-B-198: a math block is one display math line, so a formula with a line break stays a plain paragraph.
@@ -1307,6 +1326,9 @@ final class BlockReader
                 + Attrs::withoutClasses(Attrs::of($node, $this->context), ['carve-figure-group']), $node, $this->context);
         }
         $own = Attrs::withoutClasses(Attrs::of($node, $this->context), $drop);
+        if ($caption !== null) {
+            $children = $this->joinCaptionedAlt($children, $node);
+        }
         $only = count($children) === 1 ? $children[0] : null;
         if ($only !== null && self::takesCaption($only, $caption !== null)) {
             $collapsed = $this->mergeFigureAttributes($node, array_merge($only, $captionPart), $own);
@@ -1315,6 +1337,43 @@ final class BlockReader
         }
 
         return FigureGroups::mark(['type' => 'figure_group', 'children' => $children] + $captionPart + $own, $node, $this->context);
+    }
+
+    /**
+     * The image of a paragraph that only its wrapped alt text keeps from being a block image (C2-B-197).
+     *
+     * @param array<string, mixed> $block
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function wrappedImage(array $block): ?array
+    {
+        $children = $block['type'] === 'paragraph' ? J::nodes($block) : [];
+        $only = count($children) === 1 ? $children[0] : null;
+        if ($only === null || $only['type'] !== 'image' || ($only['refForm'] ?? null) === 'shortcut') {
+            return null;
+        }
+
+        return self::altWraps($only) ? $only : null;
+    }
+
+    /**
+     * C2-M-043: only a block image takes a caption, so the alt text of a captioned image stands on one line.
+     *
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function joinCaptionedAlt(array $children, HtmlNode $node): array
+    {
+        $image = count($children) === 1 ? self::wrappedImage($children[0]) : null;
+        if ($image === null) {
+            return $children;
+        }
+        $this->context->report($node, 'import-whitespace-normalized', 'Line break in the alt text of a captioned image read as a space');
+
+        return [array_merge($children[0], ['role' => 'image', 'children' => [Whitespace::joinAltLines($image)]])];
     }
 
     /**
@@ -1383,6 +1442,9 @@ final class BlockReader
      */
     private static function takesCaption(array $block, bool $captioned): bool
     {
+        if (!$captioned && self::wrappedImage($block) !== null) {
+            return true;
+        }
         $slot = in_array($block['type'], ['code_block', 'block_quote', 'table', 'figure_group'], true)
             || ($block['type'] === 'paragraph' && isset($block['role']));
 
@@ -1418,7 +1480,7 @@ final class BlockReader
     {
         if ($node->name === 'img') {
             $image = $this->inline->carriers->image($node);
-            if (count($image) === 1 && $image[0]['type'] === 'image' && ($image[0]['refForm'] ?? null) !== 'shortcut') {
+            if (self::isBlockImage($image)) {
                 return [['type' => 'paragraph', 'role' => 'image', 'children' => $image]];
             }
 

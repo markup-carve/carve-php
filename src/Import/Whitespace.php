@@ -871,18 +871,90 @@ final class Whitespace
      */
     public static function mathValue(string $value, HtmlNode $node, ImportContext $context): string
     {
+        $trimmed = implode("\n", self::lineEdges($value));
+        if ($trimmed !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace at a line edge of a math value removed');
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * C2-M-050: an alt text is inline content of its paragraph, so it holds no blank line and no space at a line edge.
+     */
+    public static function altLines(string $value, HtmlNode $node, ImportContext $context): string
+    {
+        if (!str_contains($value, "\n")) {
+            return $value;
+        }
+        $alt = preg_match('/[ \t\r]\n|\n[ \t\n]/', $value) === 1 ? self::withoutLineEdges($value) : $value;
+        $context->altMarker = $context->altMarker
+            || (preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1 && self::inItem($node));
+        if ($alt !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace around a line ending of an alt text removed');
+        }
+
+        return $alt;
+    }
+
+    /**
+     * Whether the node stands where source nests it in a list item or a description, as a cell of a list table does.
+     */
+    private static function inItem(HtmlNode $node): bool
+    {
+        for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
+            if (in_array($parent->name, ['li', 'dd', 'td', 'th'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function withoutLineEdges(string $value): string
+    {
+        $lines = self::lineEdges(str_replace("\r\n", "\n", $value));
+        $last = count($lines) - 1;
+        foreach ($lines as $index => $line) {
+            if ($line === '' && $index !== 0 && $index !== $last) {
+                unset($lines[$index]);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The image with its alt text on one line.
+     *
+     * @param array<string, mixed> $image
+     *
+     * @return array<string, mixed>
+     */
+    public static function joinAltLines(array $image): array
+    {
+        if (is_string($image['alt'] ?? null)) {
+            $image['alt'] = str_replace("\n", ' ', $image['alt']);
+        }
+
+        return $image;
+    }
+
+    /**
+     * The lines of `value` without the spaces and tabs that a parse removes at their edges (C2-I-002).
+     *
+     * @return array<int, string>
+     */
+    private static function lineEdges(string $value): array
+    {
         $lines = explode("\n", $value);
         $last = count($lines) - 1;
         foreach ($lines as $index => $line) {
             $start = $index === 0 ? $line : ltrim($line, self::HORIZONTAL);
             $lines[$index] = $index === $last ? $start : self::lineEnd($start);
         }
-        $trimmed = implode("\n", $lines);
-        if ($trimmed !== $value) {
-            $context->report($node, 'import-whitespace-normalized', 'Whitespace at a line edge of a math value removed');
-        }
 
-        return $trimmed;
+        return $lines;
     }
 
     /**

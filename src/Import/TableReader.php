@@ -482,6 +482,9 @@ final class TableReader
             if ($child['type'] === 'soft_break' || $child['type'] === 'hard_break') {
                 $nodes[$i] = ['type' => 'text', 'value' => ' '];
                 $changed = true;
+            } elseif ($child['type'] === 'image') {
+                $nodes[$i] = Whitespace::joinAltLines($child);
+                $changed = $changed || $nodes[$i] !== $child;
             } elseif ($child['type'] === 'ruby') {
                 $pairs = J::nodes($child, 'pairs');
                 foreach ($pairs as $p => $pair) {

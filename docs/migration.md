@@ -448,6 +448,9 @@ row of the specification's
 - **MathML** (C2-M-049, C2-M-050). Presentation MathML imports all its text: `<mfrac><mn>1</mn><mn>2</mn></mfrac>`
   imports as `12` with `import-element-mapped`, where 0.1 dropped it. A MathML node next to an image imports both;
   0.1 treated the image as the formula's fallback and kept one. Preprocess the HTML to keep the 0.1 behavior.
+- **Line breaks in an alt text** (C2-M-043, C2-M-050). An alt text keeps its line breaks, without indentation and blank
+  lines. 0.1 kept the spaces. In a figure with a caption, where 0.1 kept the line break, it is now one space, because only
+  an image on one line takes a caption. Each change is reported with `import-whitespace-normalized`.
 - **A caret in a table cell is escaped** (C2-B-172, C2-B-174). An attributed caret cell imported as `|{#x} ^ |` in 0.1
   and imports as `|{#x} \^ |` in 0.2, because an unescaped caret joins cells even after an attribute prefix. The cell
   renders the same.
