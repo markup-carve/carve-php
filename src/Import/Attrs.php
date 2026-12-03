@@ -48,6 +48,24 @@ final class Attrs
     }
 
     /**
+     * C2-I-030: the values `{:tag}` spells. Any other `lang` is an ordinary key (C2-M-052).
+     */
+    private static function isLanguageTag(string $value): bool
+    {
+        return preg_match('/^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$/D', $value) === 1;
+    }
+
+    /**
+     * Whether the fields of `of()` hold a `lang`, as the field or as a key.
+     *
+     * @param array<string, mixed> $mapped
+     */
+    public static function hasLanguage(array $mapped): bool
+    {
+        return isset($mapped['lang']) || in_array('lang', array_column(J::pairs(J::attrs($mapped)), 0), true);
+    }
+
+    /**
      * C2-M-052, C2-M-054: why an attribute is dropped wherever it stands, or null for one the tree can keep.
      */
     public static function dropped(string $name, string $value): ?string
@@ -104,7 +122,7 @@ final class Attrs
         }
         $out = [];
         $lang = $node->attr('lang');
-        if ($lang !== null) {
+        if ($lang !== null && self::isLanguageTag($lang)) {
             $out['lang'] = $lang;
         }
         $dir = self::dir($node->attr('dir'));
@@ -147,7 +165,8 @@ final class Attrs
 
             return null;
         }
-        if (in_array($name, $omit, true) || $name === 'lang' || $name === 'dir' || self::isCarrier($name)) {
+        $isField = $name === 'dir' || ($name === 'lang' && self::isLanguageTag($value));
+        if (in_array($name, $omit, true) || $isField || self::isCarrier($name)) {
             if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
                 $context->ignoredCarrier($node, $name, 'the element is no heading');
             }
