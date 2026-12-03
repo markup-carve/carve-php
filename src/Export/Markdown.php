@@ -1820,7 +1820,7 @@ final class Markdown
         }
         $text = (string)preg_replace(
             [
-                '/^([-+])(?=[ \t]+\S)/u',
+                $first ? '/^([-+])(?=[ \t]|$)/u' : '/^([-+])(?=[ \t]+\S)/u',
                 '/^(\d{1,9})([.)])(?=[ \t]|$)/u',
                 '/^>/u',
                 '/^(#{1,6})(?=[ \t]|$)/u',
@@ -1868,12 +1868,15 @@ final class Markdown
      *
      * @return list<string>
      */
-    private static function protectLines(string $text): array
+    private static function protectLines(string $text, bool $raw = false): array
     {
         $lines = explode("\n", $text);
         $out = [];
         foreach ($lines as $at => $line) {
             $written = self::protectLine($line, $at === 0);
+            if ($raw && trim($line) === '+') {
+                $written = '+';
+            }
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
@@ -1894,7 +1897,7 @@ final class Markdown
             return $text;
         }
 
-        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part)), $parts));
+        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part, true)), $parts));
     }
 
     private static function paragraphText(string $text): string

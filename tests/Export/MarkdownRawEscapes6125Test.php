@@ -47,6 +47,12 @@ final class MarkdownRawEscapes6125Test extends TestCase
         self::assertSame("a\n\n+\n", self::markdown("```=html\na\n \t\n+\n```"));
     }
 
+    public function testLiteralLoneListMarkersInParagraphsStayEscaped(): void
+    {
+        self::assertSame("\\+\n", self::markdown("\\+\n"));
+        self::assertSame("\\-\n", self::markdown("\\-\n"));
+    }
+
     public function testInlineRawHtmlEscapesEmphasis(): void
     {
         self::assertSame("a \\*x\\* b\n", self::markdown('a `*x*`{=html} b'));
