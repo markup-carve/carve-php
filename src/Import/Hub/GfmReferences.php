@@ -379,7 +379,7 @@ final class GfmReferences
      */
     private static function spelling(array $node): string
     {
-        return json_encode([$node['type'] ?? null, $node['refForm'] ?? null, $node['key'] ?? null, self::text($node)], JSON_THROW_ON_ERROR);
+        return serialize([$node['type'] ?? null, $node['refForm'] ?? null, $node['key'] ?? null, self::text($node)]);
     }
 
     /**
