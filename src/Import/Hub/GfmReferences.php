@@ -43,6 +43,13 @@ final class GfmReferences
     private const ALERT = '/^!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)$/';
 
     /**
+     * C2-I-078, C2-I-077: a reference label starts with neither `^` nor `@` and holds no line comment, also not in code.
+     *
+     * @var string
+     */
+    private const UNSPELLABLE_LABEL = '/^[@^]|(?: |\xC2\xA0)%%/';
+
+    /**
      * The link definitions, before the footnote numbering adds its own references to the map.
      *
      * @var array<\League\CommonMark\Reference\ReferenceInterface>
@@ -224,12 +231,12 @@ final class GfmReferences
     }
 
     /**
-     * C2-W-056, C2-B-083, C2-I-078: a definition needs a destination, a title on one line and a label that starts with
-     * neither `^` nor `@`. A reference to another one stays inline (carve#7153, carve-js#5899, carve#7445).
+     * C2-W-056, C2-B-083: a definition needs a destination, a title on one line and a label that a reference can hold.
+     * A reference to another one stays inline (carve#7153, carve-js#5899, carve#7445, carve#7479).
      */
     private static function spellable(string $key, string $href, string $title): bool
     {
-        return $href !== '' && !in_array($key[0] ?? '', ['^', '@'], true) && strpbrk($title, "\r\n") === false;
+        return $href !== '' && preg_match(self::UNSPELLABLE_LABEL, $key) !== 1 && strpbrk($title, "\r\n") === false;
     }
 
     /**
