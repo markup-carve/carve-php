@@ -187,16 +187,23 @@ final class InlineReader
     private static function isSpacing(array $item, bool $end): bool
     {
         while (isset($item['children']) && $item['type'] !== 'inline_footnote' && $item['type'] !== 'citation_group') {
-            $children = J::nodes($item);
-            if ($children === []) {
+            // Read in place: J::nodes() would copy the whole list at every edge.
+            $children = $item['children'];
+            $edge = is_array($children) ? $children[$end ? count($children) - 1 : 0] ?? null : null;
+            if (!is_array($edge)) {
                 return false;
             }
-            $item = $children[$end ? count($children) - 1 : 0];
+            /** @var array<string, mixed> $item */
+            $item = $edge;
         }
         if ($item['type'] !== 'text') {
             return $item['type'] === 'soft_break' || $item['type'] === 'hard_break';
         }
         $value = J::str($item, 'value');
+        $byte = $value === '' ? 0 : ord($value[$end ? -1 : 0]);
+        if ($byte < 0x80) {
+            return $byte === 0x20 || ($byte >= 0x09 && $byte <= 0x0D);
+        }
         $char = $end ? mb_substr($value, -1, 1, 'UTF-8') : mb_substr($value, 0, 1, 'UTF-8');
 
         return preg_match('/^[' . DjotHtmlRenderer::JS_SPACE . ']$/Du', $char) === 1;
