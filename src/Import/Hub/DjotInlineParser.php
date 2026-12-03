@@ -101,7 +101,7 @@ final class DjotInlineParser extends InlineParser
     ): void {
         $this->plainDoubleOpeners = new WeakMap();
         $text = DjotAttributeLines::untagText($text);
-        $this->hasNotes = str_contains($text, '[^');
+        $this->scansSpans = str_contains($text, '[^') || strpbrk($text, '"\'') !== false;
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         $this->parsedText = $text;
@@ -265,7 +265,7 @@ final class DjotInlineParser extends InlineParser
 
     private ?InlineParser $library = null;
 
-    private bool $hasNotes = false;
+    private bool $scansSpans = false;
 
     /**
      * The unmatched single-backtick code node has no Carve code spelling. Preserve its delimiter as text.
@@ -738,7 +738,8 @@ final class DjotInlineParser extends InlineParser
     }
 
     /**
-     * The library closes a span at a delimiter inside a footnote reference (`x^2[^1]`).
+     * The library closes a span at a delimiter inside a footnote reference (`x^2[^1]`), and keeps a span that a quote
+     * pair closes around (`'a _b' c_`).
      *
      * @param string $text
      * @param int $pos
@@ -749,7 +750,7 @@ final class DjotInlineParser extends InlineParser
      */
     protected function parseDelimited(string $text, int $pos, string $delimiter, string $nodeClass): ?array
     {
-        if (!$this->hasNotes) {
+        if (!$this->scansSpans) {
             return parent::parseDelimited($text, $pos, $delimiter, $nodeClass);
         }
         $this->scanText($text);

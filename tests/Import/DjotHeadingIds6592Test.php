@@ -27,6 +27,12 @@ final class DjotHeadingIds6592Test extends TestCase
         yield 'an id with a double quote' => ["{#a\"b}\n# T\n", "{id=\"a\\\"b\"}\n= T\n", []];
         yield 'over two lines' => ["{.c\n #ü}\n# T\n", "{id=\"ü\"}\n= T\n", ['import-attribute-dropped']];
         yield 'beside a quoted value' => ["{#ü k=\"v #x\"}\npara\n", "{id=\"ü\" k=\"v #x\"}\npara\n", []];
+        yield 'beside a value with a closing brace' => [
+            "{k=\"a } b\" #it's}\n# T\n",
+            "{id=\"it's\"}\n= T\n",
+            ['import-attribute-dropped'],
+        ];
+
         yield 'in a quote' => ["> {#ü}\n> # T\n", "> {id=\"ü\"}\n> = T\n", []];
         yield 'in a footnote' => ["[^1]\n\n[^1]: {#ü}\n     # T\n", "[^1]\n\n[^1]: {id=\"ü\"}\n  = T\n", []];
         yield 'referenced' => ["[T][]\n\n{#ü}\n# T\n", "[T](#ü)\n\n{id=\"ü\"}\n= T\n", []];
@@ -75,6 +81,7 @@ final class DjotHeadingIds6592Test extends TestCase
 
         yield 'in emphasis' => ["# *it's* so\n\n[text][it's so]\n", "= *it’s* so\n\n[text](#it-s-so)\n", []];
         yield 'an escaped apostrophe' => ["# a\\'b\n\n[text][a\\'b]\n", "= a\\'b\n\n[text](#a-b)\n", []];
+        yield 'a quote pair that closes around an opener' => ["# a 'b _c' d_\n", "= a ‘b \\_c’ d_\n", []];
         yield 'a definition' => ["[it's]: /u\n\n[it's][] [x][it's]\n", "[it’s](/u) [x](/u)\n", []];
         yield 'a heading in a footnote' => [
             "[^1] [text][it's]\n\n[^1]: # it's\n",
