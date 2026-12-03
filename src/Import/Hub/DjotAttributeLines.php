@@ -70,6 +70,10 @@ final class DjotAttributeLines
             $indent = IndentationHelper::getLeadingSpaces($line);
             if ($indent <= $base) {
                 $text = ltrim($line, " \t");
+                // The library gives such a line to the term above it.
+                if ($marker === null && str_starts_with($text, '{') && DjotAttributeOpener::closes([$text])) {
+                    return [$k, $tags];
+                }
                 if ($this->endsAt($text, $previous, $marker)) {
                     return $tags === [] ? null : [$k, $tags];
                 }

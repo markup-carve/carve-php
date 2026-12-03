@@ -135,17 +135,12 @@ final class DjotBlockParser extends BlockParser
 
     private DjotAttributeLines $attributeLines;
 
-    /**
-     * Whether attribute lines are tagged for the list and definition parsers: an input holding NUL keeps the library
-     * reading.
-     */
-    private bool $tagsAttributeLines = false;
-
     public function __construct()
     {
         parent::__construct();
         $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
         $this->fencedBlockParser = new DjotFencedBlockParser();
+        $this->tableParser = new DjotTableParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = new DjotListParser($this->opensBlock);
@@ -178,8 +173,6 @@ final class DjotBlockParser extends BlockParser
         $this->headingLabels = [];
         $this->groupFrames = [];
         $this->droppedGroups = [];
-        $this->tagsAttributeLines = !str_contains($input, DjotAttributeLines::TAG);
-        $this->djotInline->untagsAttributeLines = $this->tagsAttributeLines;
         $document = parent::parse($input);
         $this->document = null;
         $this->notePositions = $this->positions($document);
@@ -499,14 +492,18 @@ final class DjotBlockParser extends BlockParser
     {
         // Djot permits a destination glued to the colon. Do this after recognizing a list opener so code and raw
         // blocks retain their literal source, but before the library decides whether its marker line is a paragraph.
-        $lines[$start] = preg_replace(
+        $opener = preg_replace(
             '/\A([ \t]*(?:[-*+](?: \[[ xX]\])?|\(?(?:\d+|[A-Za-z]+)[.)]) [ \t]*\[[^\]\r\n]+\]:)(?=\S)/',
             '$1 ',
             $lines[$start],
         ) ?? $lines[$start];
+        // An assignment copies every line, and this runs for each block.
+        if ($opener !== $lines[$start]) {
+            $lines[$start] = $opener;
+        }
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
         $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
-        $region = $marker !== null && $this->tagsAttributeLines
+        $region = $marker !== null
             ? $this->attributeLines->region($lines, $start, $end ?? count($lines), $marker)
             : null;
         $end = $region[0] ?? $end;
@@ -627,6 +624,26 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * The library reads a block group only when its first key starts with a letter. Behind an empty comment it reads
+     * any key.
+     *
+     * @param array<string> $run
+     */
+    private function readOddKeys(array $run): ?int
+    {
+        if (preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) !== 1 || !DjotAttributeOpener::closes($run)) {
+            return null;
+        }
+        if (parent::tryParseBlockAttributes(['{%%' . substr(implode(' ', $run), 1)], 0) === null) {
+            return null;
+        }
+        array_pop($this->pendingAttributeSourceLines);
+        array_push($this->pendingAttributeSourceLines, ...$run);
+
+        return count($run);
+    }
+
+    /**
      * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
      * text of a paragraph the line before opened.
      */
@@ -668,10 +685,20 @@ final class DjotBlockParser extends BlockParser
 
     protected function parseAttributeString(string $attrStr): void
     {
-        $probe = [];
-        AttributeParser::parseAndMergeInto($probe, $attrStr);
-        $this->groupSets = $this->groupSets || $probe !== [];
-        parent::parseAttributeString($attrStr);
+        $parsed = AttributeParser::parseOrdered($attrStr);
+        $this->groupSets = $this->groupSets || $parsed !== [];
+        if (array_filter(array_keys($parsed), is_int(...)) === []) {
+            parent::parseAttributeString($attrStr);
+
+            return;
+        }
+        foreach ($parsed as $key => $value) {
+            if ($key === 'class' && isset($this->pendingAttributes['class'])) {
+                $this->pendingAttributes['class'] .= ' ' . $value;
+            } else {
+                $this->pendingAttributes[DjotInlineParser::attributeKey($key)] = $value;
+            }
+        }
     }
 
     /**
@@ -785,7 +812,7 @@ final class DjotBlockParser extends BlockParser
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         try {
-            parent::parseBlocks($parent, $this->tagsAttributeLines ? DjotAttributeLines::untag($lines) : $lines, $indent, $lineMap);
+            parent::parseBlocks($parent, DjotAttributeLines::untag($lines), $indent, $lineMap);
         } finally {
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
@@ -857,7 +884,7 @@ final class DjotBlockParser extends BlockParser
         if ($rawBoundary !== null) {
             return $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
         }
-        $region = $this->tagsAttributeLines ? $this->attributeLines->region($lines, $start, count($lines), null) : null;
+        $region = $this->attributeLines->region($lines, $start, count($lines), null);
         if ($region !== null) {
             [$view, $map] = $this->view($lines, $start, $region[0], $lineMap, $region[1]);
 
@@ -1246,7 +1273,7 @@ final class DjotBlockParser extends BlockParser
         $this->refusedRun = null;
         $line = $lines[$start];
         if (!str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1 || AttributeParser::findEnd($line) !== null) {
-            return parent::tryParseBlockAttributes($lines, $start);
+            return $this->readOddKeys([$line]) ?? parent::tryParseBlockAttributes($lines, $start);
         }
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
@@ -1255,7 +1282,9 @@ final class DjotBlockParser extends BlockParser
             }
             if (preg_match('/\}\s*$/', $lines[$i]) === 1) {
                 $run = [$line, ...array_map(ltrim(...), array_slice($lines, $start + 1, $i - $start))];
-                $consumed = DjotAttributeOpener::closes($run) ? parent::tryParseBlockAttributes($lines, $start) : null;
+                $consumed = DjotAttributeOpener::closes($run)
+                    ? $this->readOddKeys($run) ?? parent::tryParseBlockAttributes($lines, $start)
+                    : null;
                 if ($consumed === null) {
                     $this->refusedRun = [$start, $i - $start + 1];
                 }
