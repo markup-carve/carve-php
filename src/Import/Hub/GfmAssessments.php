@@ -279,7 +279,8 @@ final class GfmAssessments
             return;
         }
         if ($node instanceof Heading) {
-            $this->addHeading($line);
+            // Only a setext heading spans more than one line.
+            $this->add($node->getEndLine() > $line ? 'setextHeading' : 'atxHeading', $line, null);
             $this->walkInlines($node, $line, null);
 
             return;
@@ -295,13 +296,6 @@ final class GfmAssessments
             $this->add($type, $line, null);
         }
         $this->walkBlocks($node);
-    }
-
-    private function addHeading(int $line): void
-    {
-        $text = $this->lines()[$line - 1] ?? '';
-        $atx = preg_match('/\A[ \t>]*(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*#{1,6}(?:[ \t]|\z)/', $text) === 1;
-        $this->add($atx ? 'atxHeading' : 'setextHeading', $line, null);
     }
 
     private static function blockType(Node $node): ?string
