@@ -88,12 +88,40 @@ final class Extensions
      */
     public static function copy(Node $node): Node
     {
+        $ids = [];
+        $origins = [];
+        $out = self::copyNode($node, $ids, $origins);
+        foreach ($origins as $copy) {
+            $origin = $copy->layout['snippetOriginScope'];
+            if (is_int($origin) && isset($ids[$origin])) {
+                $copy->layout['snippetOriginScope'] = $ids[$origin];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<int, int> $ids
+     * @param array<\MarkupCarve\Carve\Node> $origins
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    private static function copyNode(Node $node, array &$ids, array &$origins): Node
+    {
         $out = clone $node;
+        $ids[spl_object_id($node)] = spl_object_id($out);
+        if (is_int($out->layout['snippetOriginScope'] ?? null)) {
+            $origins[] = $out;
+        }
         if ($node->children !== null) {
-            $out->children = array_map(self::copy(...), $node->children);
+            foreach ($node->children as $i => $child) {
+                $out->children[$i] = self::copyNode($child, $ids, $origins);
+            }
         }
         foreach ($node->f as $key => $value) {
-            $out->f[$key] = self::copyValue($value);
+            $out->f[$key] = self::copyValue($value, $ids, $origins);
         }
 
         return $out;
@@ -171,16 +199,25 @@ final class Extensions
         return !is_object($a) && $a === $b;
     }
 
-    private static function copyValue(mixed $value): mixed
+    /**
+     * @param mixed $value
+     * @param array<int, int> $ids
+     * @param array<\MarkupCarve\Carve\Node> $origins
+     *
+     * @return mixed
+     */
+    private static function copyValue(mixed $value, array &$ids, array &$origins): mixed
     {
         if ($value instanceof Node) {
-            return self::copy($value);
+            return self::copyNode($value, $ids, $origins);
         }
         if ($value instanceof Attrs) {
             return clone $value;
         }
         if (is_array($value)) {
-            return array_map(self::copyValue(...), $value);
+            foreach ($value as $key => $item) {
+                $value[$key] = self::copyValue($item, $ids, $origins);
+            }
         }
 
         return $value;
@@ -195,9 +232,23 @@ final class Extensions
      */
     private function replaceIn(Node $node): void
     {
+        if ($node->type === 'text') {
+            return;
+        }
+        if (isset($node->f['title'])) {
+            $node->f['title'] = $this->replaceValue($node->f['title']);
+        }
         if ($node->children !== null) {
             foreach ($node->children as $i => $child) {
                 $node->children[$i] = $this->replace($child, null);
+            }
+        }
+        foreach ($node->f as $key => $value) {
+            if (self::skipsField($node, $key)) {
+                continue;
+            }
+            if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
+                $node->f[$key] = $this->replaceValue($value);
             }
         }
         $slots = $node->f['slots'] ?? null;
@@ -213,6 +264,26 @@ final class Extensions
             }
         }
         $node->f['slots'] = $out;
+    }
+
+    private function replaceValue(mixed $value): mixed
+    {
+        if ($value instanceof Node) {
+            return $this->replace($value, null);
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->replaceValue($item);
+            }
+        }
+
+        return $value;
+    }
+
+    private static function skipsField(Node $node, string $key): bool
+    {
+        return $key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])
+            || $key === 'caption' && $node->type === 'include' && $node->children !== null;
     }
 
     /**
@@ -543,16 +614,45 @@ final class Extensions
      */
     private function used(Node $node, array &$used): void
     {
+        if ($node->type === 'text') {
+            return;
+        }
         $name = $node->f['name'] ?? null;
         if (is_string($name) && str_contains($name, '.') && is_string($node->f['version'] ?? null)) {
             $used[$name] = $node->f['version'];
         }
+        if (isset($node->f['title'])) {
+            $this->usedValue($node->f['title'], $used);
+        }
         foreach ($node->children ?? [] as $child) {
             $this->used($child, $used);
+        }
+        foreach ($node->f as $key => $value) {
+            if (self::skipsField($node, $key)) {
+                continue;
+            }
+            if ($value instanceof Node || is_array($value) && Walk::nests($value)) {
+                $this->usedValue($value, $used);
+            }
         }
         foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
             foreach (PlainText::nodes($list) as $child) {
                 $this->used($child, $used);
+            }
+        }
+    }
+
+    /**
+     * @param mixed $value
+     * @param array<string, string> $used
+     */
+    private function usedValue(mixed $value, array &$used): void
+    {
+        if ($value instanceof Node) {
+            $this->used($value, $used);
+        } elseif (is_array($value)) {
+            foreach ($value as $item) {
+                $this->usedValue($item, $used);
             }
         }
     }
