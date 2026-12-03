@@ -454,18 +454,61 @@ final class NodeRulesB
      */
     public static function nonDescriptiveLink(array $node, string $path, Context $c): void
     {
+        if (($node['type'] ?? null) !== 'link' || !is_string($node['href'] ?? null)) {
+            return;
+        }
+        if (self::linkHasImage($node)) {
+            return;
+        }
         $children = Support::kids($node);
-        if (($node['type'] ?? null) !== 'link' || count($children) !== 1) {
+        $value = self::foldLinkText(DataModel::plain($children));
+        if (!self::genericLinkText($value) || self::specificAriaLabel($node)) {
             return;
         }
-        $child = $children[0] ?? [];
-        if (($child['type'] ?? null) !== 'text') {
-            return;
+
+        Support::reportNode('non-descriptive-link-text', $node, $path, $c);
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function linkHasImage(array $node): bool
+    {
+        if (($node['type'] ?? null) === 'image') {
+            return true;
         }
-        $value = Support::trim(strtolower((string)preg_replace('/[ \t\r\n]+/', ' ', Support::str($child, 'value') ?? '')));
-        if ($value === 'here' || $value === 'click here' || $value === 'read more') {
-            Support::reportNode('non-descriptive-link-text', $node, $path, $c);
+        foreach ($node as $value) {
+            if (is_array($value) && self::linkHasImage($value)) {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    private static function foldLinkText(string $text): string
+    {
+        return strtolower(Support::trim((string)preg_replace('/[\x09-\x0D ]+/', ' ', $text)));
+    }
+
+    private static function genericLinkText(string $text): bool
+    {
+        return in_array($text, ['here', 'click here', 'read more'], true);
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     */
+    private static function specificAriaLabel(array $node): bool
+    {
+        foreach (Support::keyValues($node) as [$key, $value]) {
+            $folded = self::foldLinkText($value);
+            if (strtolower($key) === 'aria-label' && $folded !== '' && !self::genericLinkText($folded)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
