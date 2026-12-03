@@ -488,8 +488,13 @@ final class MarkdownDialect
     {
         $id = spl_object_id($node);
         $names = $listed[$id] ?? [];
+        $call = $node->isElement('a') && $node->has('data-footnote-ref');
+        // carve#7561: the attributes of a list never make an element note markup. The only section is that of the notes.
+        if ($names === []) {
+            $node->noteMarkup = $call || $node->isElement('section');
+        }
         foreach ($attrs as $name => $value) {
-            $key = $node->isElement('a') && $node->has('data-footnote-ref') && $name === 'id' ? self::ID : $name;
+            $key = $call && $name === 'id' ? self::ID : $name;
             if (!array_key_exists($key, $node->attrs)) {
                 $node->attrs[$key] = $value;
             } elseif ($key === 'class') {

@@ -114,7 +114,10 @@ final class InlineCarriers
 
     public static function isNoteRef(HtmlNode $node): bool
     {
-        if (!$node->isElement('a') || ($node->attr('role') !== 'doc-noteref' && !$node->has('data-footnote-ref'))) {
+        if (
+            !$node->isElement('a') || $node->noteMarkup === false
+            || ($node->attr('role') !== 'doc-noteref' && !$node->has('data-footnote-ref'))
+        ) {
             return false;
         }
         $href = $node->attr('href') ?? '';
@@ -127,7 +130,9 @@ final class InlineCarriers
      */
     public static function isBacklink(HtmlNode $node): bool
     {
-        return $node->isElement('a') && ($node->attr('role') === 'doc-backlink' || $node->has('data-footnote-backref')
+        // The bridges settle no generated backlink.
+        return $node->isElement('a') && $node->noteMarkup === null
+            && ($node->attr('role') === 'doc-backlink' || $node->has('data-footnote-backref')
             || in_array('footnote-backref', $node->classes(), true));
     }
 
@@ -150,6 +155,9 @@ final class InlineCarriers
      */
     private function noteSup(HtmlNode $node): ?array
     {
+        if ($node->noteMarkup === false) {
+            return null;
+        }
         if (count($node->children) === 1 && self::isNoteRef($node->children[0])) {
             return $this->footnote($node->children[0]);
         }

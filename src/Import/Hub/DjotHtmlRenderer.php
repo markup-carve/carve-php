@@ -13,6 +13,7 @@ use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
+use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -259,7 +260,27 @@ final class DjotHtmlRenderer extends HtmlRenderer
      */
     protected function sanitizeAttributes(array $attrs): array
     {
+        if ($this->sink !== null && !$this->sink->djotNoteLikeMarkup) {
+            foreach ($attrs as $name => $value) {
+                if (preg_match('/footnote|doc-/i', $name . ' ' . $value) === 1) {
+                    $this->sink->djotNoteLikeMarkup = true;
+
+                    break;
+                }
+            }
+        }
+
         return $attrs;
+    }
+
+    protected function renderSuperscript(Superscript $node): string
+    {
+        $html = parent::renderSuperscript($node);
+        if ($this->sink !== null && str_contains($html, 'role="doc-noteref"')) {
+            $this->sink->djotNoteLikeMarkup = true;
+        }
+
+        return $html;
     }
 
     protected function sanitizeUrlBaseline(string $url): string
@@ -276,13 +297,31 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         $label = $this->escapeAttribute(NoteKeys::djot($node->getLabel()));
+        $html = substr_replace(
+            $html,
+            ' data-carve-footnote-label="' . $label . '"' . $this->renderAttributesExcluding($node, ['id', 'href', 'role']),
+            $end,
+            0,
+        );
+        // An authored id replaces the generated one, which would otherwise win as the first of two.
+        $id = $this->foldAttributeNames($node->getAttributes())['id'] ?? null;
 
-        return substr_replace($html, ' data-carve-footnote-label="' . $label . '"', $end, 0);
+        return $id === null ? $html
+            : (string)preg_replace_callback('/ id="[^"]*"/', fn (): string => ' id="' . $this->escapeAttribute($id) . '"', $html, 1);
+    }
+
+    /**
+     * The importer drops backlinks, and one it never sees cannot be mistaken for a link the author wrote (carve#7561).
+     * The library replaces every U+0000 of the input, so the marker is free.
+     */
+    protected function generateBacklinks(int $number, int $refCount): string
+    {
+        return "\0";
     }
 
     protected function renderFootnotesSection(): string
     {
-        $html = parent::renderFootnotesSection();
+        $html = str_replace(["<p>\0</p>\n", "\0"], '', parent::renderFootnotesSection());
         $context = $this->getRenderContext();
         $labels = [];
         foreach ($context->footnoteNumbers as $label => $number) {

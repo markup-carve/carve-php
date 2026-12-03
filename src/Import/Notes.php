@@ -14,7 +14,8 @@ final class Notes
 {
     public static function hasMarker(HtmlNode $node): bool
     {
-        return $node->isElement('section') && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
+        return $node->noteMarkup !== false && $node->isElement('section')
+            && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true));
     }
 
     public static function isSection(HtmlNode $node): bool
@@ -23,9 +24,38 @@ final class Notes
             return $node->noteSection;
         }
 
-        return $node->noteSection = $node->isElement('section')
-            && ($node->attr('role') === 'doc-endnotes' || in_array('footnotes', $node->classes(), true))
-            && $node->firstElement('ol') !== null;
+        return $node->noteSection = self::hasMarker($node) && $node->firstElement('ol') !== null;
+    }
+
+    /**
+     * carve#7561: tell the note markup of a Djot render from the elements that only carry such attributes.
+     */
+    public static function settleDjot(HtmlNode $root): void
+    {
+        $pending = $root->elements();
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $node->noteMarkup = self::isDjotMarkup($node);
+            foreach ($node->children as $child) {
+                if ($child->isElement()) {
+                    $pending[] = $child;
+                }
+            }
+        }
+    }
+
+    /**
+     * `DjotHtmlRenderer` opens a note reference with its id and its label, where a link opens with its destination, and
+     * the note section with a rule, where every other section opens with its heading.
+     */
+    private static function isDjotMarkup(HtmlNode $node): bool
+    {
+        if ($node->name === 'section') {
+            return ($node->elements()[0] ?? null)?->name === 'hr';
+        }
+
+        return $node->name === 'a'
+            && array_slice(array_keys($node->attrs), 0, 4) === ['id', 'href', 'role', 'data-carve-footnote-label'];
     }
 
     /**
@@ -62,7 +92,10 @@ final class Notes
     private static function recordReference(HtmlNode $node, array &$referenced): void
     {
         $href = $node->attr('href');
-        if (!$node->isElement('a') || $href === null || !str_starts_with($href, '#') || $node->attr('role') !== 'doc-noteref') {
+        if (
+            !$node->isElement('a') || $node->noteMarkup === false || $node->attr('role') !== 'doc-noteref'
+            || $href === null || !str_starts_with($href, '#')
+        ) {
             return;
         }
         $referenced[substr($href, 1)][] = $node->attr('data-carve-footnote-label');

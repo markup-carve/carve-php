@@ -65,6 +65,11 @@ final class Sink
     public ?DjotNestedLinks $djotNestedLinks = null;
 
     /**
+     * carve#7561: the Djot render holds authored markup that the HTML importer could take for note markup.
+     */
+    public bool $djotNoteLikeMarkup = false;
+
+    /**
      * carve#7070: the GFM link reference definitions in source order; null where the input has none to read.
      *
      * @var array<array{type: string, key: string, namespace: string, href: string, tooltip?: string}>|null

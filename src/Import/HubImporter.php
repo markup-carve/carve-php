@@ -218,6 +218,9 @@ final class HubImporter
         string $input,
     ): array {
         $sink->djotNestedLinks?->restore($root);
+        if ($sink->djotNoteLikeMarkup) {
+            Notes::settleDjot($root);
+        }
         $lists = GfmDefinitionCarriers::prepare($root, $sink->raw, $format, $input);
         $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input) + ['lists' => $lists];
         self::markTightLists($root);
