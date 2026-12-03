@@ -2532,6 +2532,8 @@ final class Inline
 
         if ($c->writerState?->repairTrace !== null) {
             self::traceGluedTick($prefix, $value, $before, $c);
+        } elseif ($prefix !== '' || self::gluesTick($value, $before)) {
+            Text::$unrecorded = true;
         }
         $this->textPrefix = strlen($prefix);
         $this->textValue = $value;
