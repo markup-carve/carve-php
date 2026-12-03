@@ -72,6 +72,11 @@ final class DjotFootnoteAttributes7561Test extends TestCase
         $this->assertImport($input, $input);
     }
 
+    public function testIdOfAReferenceIsReadInAnyCase(): void
+    {
+        $this->assertImport("a[^1]{#q} b\n\n[^1]: one\n", "a[^1]{ID=q} b\n\n[^1]: one\n");
+    }
+
     public function testUnresolvedReferenceIsNoNoteReference(): void
     {
         $result = HubImporter::import("[x][zz]{#fnref1 href=\"#fn1\" role=doc-noteref}\n", 'djot');

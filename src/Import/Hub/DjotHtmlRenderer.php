@@ -304,7 +304,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
             0,
         );
         // An authored id replaces the generated one, which would otherwise win as the first of two.
-        $id = $this->foldAttributeNames($node->getAttributes())['id'] ?? null;
+        $id = array_change_key_case($node->getAttributes())['id'] ?? null;
 
         return $id === null ? $html
             : (string)preg_replace_callback('/ id="[^"]*"/', fn (): string => ' id="' . $this->escapeAttribute($id) . '"', $html, 1);
