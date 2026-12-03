@@ -10,6 +10,8 @@ use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Block\IndentedCode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
+use League\CommonMark\Extension\Table\TableCell;
+use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Normalizer\TextNormalizer;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Util\UrlEncoder;
@@ -105,13 +107,18 @@ final class GfmReferences
         if ($keys === []) {
             return;
         }
+        // A cell reference whose key holds a pipe is written inline, as 0.1 wrote it (carve#7422).
+        $inCell = false;
         foreach ($document->iterator() as $node) {
+            if ($node instanceof AbstractBlock) {
+                $inCell = $node instanceof TableCell;
+            }
             if (!$node instanceof Link && !$node instanceof Image) {
                 continue;
             }
             $reference = $node->data->get('reference', null);
             $key = $reference instanceof ReferenceInterface ? $keys[spl_object_id($reference)] ?? null : null;
-            if ($key === null) {
+            if ($key === null || ($inCell && str_contains($key, '|'))) {
                 continue;
             }
             $form = $node->data->get(self::FORM, 'full');
@@ -129,7 +136,11 @@ final class GfmReferences
     public static function markNested(DocumentParsedEvent $event, bool $gfm = true): void
     {
         $policy = Options::from([]);
+        $inCell = false;
         foreach ($event->getDocument()->iterator() as $node) {
+            if ($node instanceof AbstractBlock) {
+                $inCell = $node instanceof TableCell;
+            }
             if (!$node instanceof Link && !$node instanceof Image) {
                 continue;
             }
@@ -138,7 +149,7 @@ final class GfmReferences
                 continue;
             }
             $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
-            if (!$gfm && str_starts_with($key, '^')) {
+            if ((!$gfm && str_starts_with($key, '^')) || ($inCell && str_contains($key, '|'))) {
                 continue;
             }
             $form = $node->data->get(self::FORM, 'full');
