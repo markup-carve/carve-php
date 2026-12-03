@@ -363,6 +363,24 @@ final class Markdown
         return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], self::clean($text));
     }
 
+    private static function escapeRawHtml(string $text): string
+    {
+        return str_replace('\\&', '&', self::escapeText(self::escapeHtml($text)));
+    }
+
+    private static function underscorePairingView(string $text): string
+    {
+        $view = '';
+        $backslashes = 0;
+        for ($at = 0, $length = strlen($text); $at < $length; $at++) {
+            $char = $text[$at];
+            $view .= $char === '_' && $backslashes % 2 === 1 ? '~' : $char;
+            $backslashes = $char === '\\' ? $backslashes + 1 : 0;
+        }
+
+        return $view;
+    }
+
     private static function escapeAttribute(string $text): string
     {
         return str_replace('"', '&quot;', self::escapeHtml($text));
@@ -958,8 +976,7 @@ final class Markdown
             } elseif ($node->type === 'comment') {
                 continue;
             } elseif ($node->type === 'raw_inline' && ($node->f['format'] ?? null) === 'html') {
-                // Escaped raw HTML is written unescaped for Markdown, so its underscores pair with literal ones (0.1).
-                $view .= self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+                $view .= self::underscorePairingView(self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
             } elseif ($node->children !== null) {
                 $flattened = self::flattenedInlines($node) !== null;
                 if (!$flattened) {
@@ -1778,7 +1795,7 @@ final class Markdown
         }
         $this->x->loss($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        return self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+        return self::escapeRawHtml(Exporter::str($node->f['value'] ?? ''));
     }
 
     /**
@@ -1821,14 +1838,72 @@ final class Markdown
         return $text;
     }
 
+    private static function isDelimiterRow(string $line, string $above): bool
+    {
+        if (preg_match('/^[ \t|:-]+$/uD', $line) !== 1) {
+            return false;
+        }
+        $cellsText = trim($line);
+        if (str_starts_with($cellsText, '|')) {
+            $cellsText = substr($cellsText, 1);
+        }
+        if (str_ends_with($cellsText, '|')) {
+            $cellsText = substr($cellsText, 0, -1);
+        }
+        $cells = explode('|', $cellsText);
+        if (count($cells) > 1 && !str_contains($above, '|')) {
+            return false;
+        }
+        foreach ($cells as $cell) {
+            if (preg_match('/^:?-+:?$/uD', trim($cell)) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Protects each line of a paragraph from opening a Markdown block or table.
+     *
+     * @return list<string>
+     */
+    private static function protectLines(string $text): array
+    {
+        $lines = explode("\n", $text);
+        $out = [];
+        foreach ($lines as $at => $line) {
+            $written = self::protectLine($line, $at === 0);
+            if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
+                $written = '\\' . $written;
+            }
+            if ($at > 0 && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $lines[$at - 1])) {
+                $pipe = strpos($written, '|');
+                $written = $pipe === false ? '\\' . $written : substr_replace($written, '\\|', $pipe, 1);
+            }
+            $out[] = $written;
+        }
+
+        return $out;
+    }
+
+    private static function rawParagraphs(string $text): string
+    {
+        $parts = preg_split('/(\n(?:[ \t]*\n)+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) {
+            return $text;
+        }
+
+        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part)), $parts));
+    }
+
     private static function paragraphText(string $text): string
     {
         $content = str_ends_with($text, "\n") ? rtrim($text, "\n") : $text;
-        $lines = explode("\n", $content);
+        $lines = self::protectLines($content);
         $last = count($lines) - 1;
         $out = [];
         foreach ($lines as $at => $line) {
-            $line = self::protectLine($line, $at === 0);
             if ($line !== '' || $at === 0 || $at === $last) {
                 $out[] = $line;
             }
@@ -2368,7 +2443,7 @@ final class Markdown
         }
         $this->x->loss($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        $text = self::escapeHtml(Exporter::str($node->f['value'] ?? ''));
+        $text = self::rawParagraphs(self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
         if ($this->quoteDepth > 0) {
             $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
         } else {
@@ -2558,15 +2633,20 @@ final class Markdown
      * @param string $marker
      * @param string $content
      * @param int $pad
+     * @param bool $rawFirst
      *
      * @return string
      */
-    private static function withMarker(string $marker, string $content, int $pad): string
+    private static function withMarker(string $marker, string $content, int $pad, bool $rawFirst = false): string
     {
         $lines = explode("\n", rtrim($content, "\n"));
         $indent = str_repeat(' ', $pad);
         $out = [];
         foreach ($lines as $at => $line) {
+            // Keep the 0.1 spelling of a lone plus as the first content of a list item.
+            if ($rawFirst && $at === 0 && $line === '\\+') {
+                $line = '+';
+            }
             $out[] = $at === 0 ? self::trimEndSpace($marker . $line) : ($line === '' ? '' : $indent . $line);
         }
 
@@ -2591,7 +2671,13 @@ final class Markdown
             $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
             $prefix .= self::taskBox($item);
-            $out .= self::withMarker($prefix, $this->itemContent($item->children ?? [], $tight), $pad);
+            $children = $item->children ?? [];
+            $out .= self::withMarker(
+                $prefix,
+                $this->itemContent($children, $tight),
+                $pad,
+                ($children[0]->type ?? null) === 'raw_block',
+            );
         }
 
         return $out . "\n";
