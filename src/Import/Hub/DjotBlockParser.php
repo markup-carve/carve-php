@@ -14,6 +14,7 @@ use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\RawBlock;
+use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -92,6 +93,8 @@ final class DjotBlockParser extends BlockParser
     private array $blockGroups = [];
 
     private int $blockLine = -1;
+
+    private bool $readingParagraph = false;
 
     /**
      * @var array<array{key: string, before?: int, parent?: string, line: int}> The place of each note a nested container defines.
@@ -488,11 +491,41 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
     {
+        if (($lines[$start][0] ?? '') !== '^' || !in_array($lines[$start][1] ?? '', [' ', "\t"], true)) {
+            return null;
+        }
+        $children = $parent->getChildren();
+        if (!($children[count($children) - 1] ?? null) instanceof Table) {
+            // djot.js consumes an orphan caption and its continuation without rendering it.
+            $end = $start + 1;
+            while (isset($lines[$end]) && trim($lines[$end]) !== '' && !$this->startsNewBlock($lines[$end])) {
+                $end++;
+            }
+
+            return $end - $start;
+        }
         if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
             $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
 
         return parent::tryParseCaption($parent, $lines, $start);
+    }
+
+    /**
+     * A caret line stays inside an open paragraph in Djot. Outside one, it ends the current block and reaches the
+     * caption parser, which keeps only table captions.
+     *
+     * @param string $line
+     * @param array<string>|null $lines
+     * @param int $index
+     */
+    protected function startsNewBlock(string $line, ?array $lines = null, int $index = -1): bool
+    {
+        if (($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true)) {
+            return !$this->readingParagraph;
+        }
+
+        return parent::startsNewBlock($line, $lines, $index);
     }
 
     /**
@@ -1333,6 +1366,11 @@ final class DjotBlockParser extends BlockParser
         }
         $this->refusedRun = null;
 
-        return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
+        $this->readingParagraph = true;
+        try {
+            return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
+        } finally {
+            $this->readingParagraph = false;
+        }
     }
 }

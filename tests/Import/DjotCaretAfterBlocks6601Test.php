@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Djot has table captions, but a caret line after any other block is paragraph text.
+ */
+final class DjotCaretAfterBlocks6601Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function caretFollowers(): iterable
+    {
+        yield 'image' => ["![i](u)\n^ cap\n", "![i](u)\n\\^ cap\n"];
+        yield 'image after blank' => ["![i](u)\n\n^ cap\n", "![i](u)\n"];
+        yield 'paragraph' => ["word\n^ cap\n", "word\n\\^ cap\n"];
+        yield 'quoted image' => ["> ![i](u)\n> ^ cap\n", "> ![i](u)\n> \\^ cap\n"];
+        yield 'lazy quoted line' => ["> word\n^ cap\n", "> word\n"];
+        yield 'lazy quoted tab line' => ["> word\n^\tcap\n", "> word\n"];
+        yield 'heading' => ["# Title\n^ cap\n", "= Title\n"];
+        yield 'code block' => ["```\nx\n```\n^ cap\n", "```\nx\n```\n"];
+        yield 'orphan after paragraph' => ["word\n\n^ cap\nnext\n", "word\n"];
+        yield 'table caption' => ["| a |\n|---|\n^ cap\n", "|= a |\n^ cap\n"];
+        yield 'table caption with tab' => ["| a |\n|---|\n^\tcap\n", "|= a |\n^ cap\n"];
+    }
+
+    #[DataProvider('caretFollowers')]
+    public function testCaretKeepsItsDjotMeaning(string $input, string $expected): void
+    {
+        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+    }
+}
