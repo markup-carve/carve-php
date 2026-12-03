@@ -255,8 +255,8 @@ final class HubImporterTest extends TestCase
     {
         return [
             'label that never closes' => ["[a][[b]\n", "\\[a]\\[[b]\n"],
-            'label holding a link' => ["[a][b[c]](x) d]\n\n[b[c]](x) d]: /u\n", "[a][b[c]](x) d]\n\n\\[b[c\\]](x) d]: /u\n"],
-            'label holding verbatim' => ["[a][b `]` c]\n\n[b `]` c]: /u\n", "[a][b `]` c]\n\n[b `]` c]: /u\n"],
+            'label holding a link' => ["[a][b[c]](x) d]\n\n[b[c]](x) d]: /u\n", "\\[a]\\[b\\[c]](x) d]\n\n\\[b[c\\]](x) d]: /u\n"],
+            'label holding verbatim' => ["[a][b `]` c]\n\n[b `]` c]: /u\n", "\\[a]\\[b \\`]\\` c]\n\n[b `]` c]: /u\n"],
             'collapsed label with a bracket' => ["][r]][](x)\n\n[r]: y\n", "][r\\]][](x)\n"],
             'collapsed label with an escape' => ["[a \\[b][]\n\n[a [b]: /u\n", "[a \\[b](/u)\n"],
             'span before a failed attribute' => ["[r]{=x}\n", "[r]{}{=x}\n"],

@@ -89,9 +89,12 @@ final class InlinedReferences
             if (!is_array($value)) {
                 continue;
             }
-            self::promoteImage($value, $inlined);
+            $lost = self::settleRole($value, $inlined);
             // A nested link unwraps before the one around it.
             self::rewrite($value, $inlined, $context);
+            if ($lost && isset($value['caption'])) {
+                $value = self::captionedText($value);
+            }
             $element = self::elementOf($value, $inlined);
             if ($element !== null) {
                 $value = self::inlined($value, $element);
@@ -124,35 +127,62 @@ final class InlinedReferences
     }
 
     /**
-     * C2-H-020: a shortcut image alone in a paragraph cannot spell a block image (C2-B-197), another form is one.
+     * C2-H-020: an inline image alone in a paragraph is a block image, which its shortcut form could not spell (C2-B-197);
+     * the alt text of a denied one is none.
      *
      * @param array<mixed> $parent
      * @param array<int, \MarkupCarve\Carve\Import\HtmlNode> $inlined
+     *
+     * @return bool Whether the paragraph loses its image.
      */
-    private static function promoteImage(array &$parent, array $inlined): void
+    private static function settleRole(array &$parent, array $inlined): bool
     {
         $children = $parent['children'] ?? null;
-        if (($parent['type'] ?? null) !== 'paragraph' || isset($parent['role']) || !is_array($children) || count($children) !== 1) {
-            return;
+        if (($parent['type'] ?? null) !== 'paragraph' || !is_array($children) || count($children) !== 1) {
+            return false;
         }
         $only = $children[0];
-        if (
-            is_array($only) && ($only['type'] ?? null) === 'image' && ($only['refForm'] ?? null) === 'shortcut'
-            && self::staysImage($only, self::elementOf($only, $inlined))
-        ) {
-            $parent['role'] = 'image';
+        $element = self::elementOf($only, $inlined);
+        if (!is_array($only) || ($only['type'] ?? null) !== 'image' || $element === null) {
+            return false;
         }
+        if (!self::staysImage($only, $element)) {
+            unset($parent['role']);
+
+            return true;
+        }
+        if (($only['refForm'] ?? null) === 'shortcut') {
+            $parent['role'] ??= 'image';
+        }
+
+        return false;
+    }
+
+    /**
+     * A paragraph of text takes no caption, so a figure group holds it.
+     *
+     * @param array<mixed> $paragraph
+     *
+     * @return array<mixed>
+     */
+    private static function captionedText(array $paragraph): array
+    {
+        $text = J::nodes(['children' => $paragraph['children'] ?? []]);
+        $paragraph['type'] = 'figure_group';
+        $paragraph['children'] = $text === [] ? [] : [['type' => 'paragraph', 'children' => $text]];
+
+        return $paragraph;
     }
 
     /**
      * C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
      *
      * @param array<mixed> $image
-     * @param \MarkupCarve\Carve\Import\HtmlNode|null $element
+     * @param \MarkupCarve\Carve\Import\HtmlNode $element
      */
-    private static function staysImage(array $image, ?HtmlNode $element): bool
+    private static function staysImage(array $image, HtmlNode $element): bool
     {
-        return $element !== null && (isset($image['src']) || !$element->has('src'));
+        return isset($image['src']) || !$element->has('src');
     }
 
     /**

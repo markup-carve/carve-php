@@ -69,6 +69,14 @@ final class ReferenceKeys7492Test extends TestCase
                 "[x](/o)\n\nq\n",
                 2,
             ],
+            'a denied collapsed image alone in a paragraph' => [
+                '<p><img src="javascript:x" alt="q" data-carve-ref="a]b" data-carve-ref-collapsed></p>', "q\n", 1,
+            ],
+            'a denied image in a figure' => [
+                "<p>{$link}</p><figure><img src=\"javascript:x\" alt=\"q\" data-carve-ref=\"a[b\"><figcaption>c</figcaption></figure>",
+                "[x](/o)\n\n::: figure\nq\n:::\n^ c\n",
+                2,
+            ],
             'a shortcut image alone in a paragraph' => [
                 '<p><img src="/o" alt="q" data-carve-ref="a[b" data-carve-ref-shortcut></p>', "![q](/o)\n", 1,
             ],
