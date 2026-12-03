@@ -458,6 +458,16 @@ final class Text
         ] = $state;
     }
 
+    /**
+     * `$recordedSpelling`, null where the records do not hold every backslash of the write.
+     *
+     * @return array<string, array<int, true>>|null
+     */
+    public static function spelling(): ?array
+    {
+        return self::$unrecorded ? null : self::$recordedSpelling;
+    }
+
     public static function isPunct(string $c): bool
     {
         return $c !== '' && strlen($c) === 1 && str_contains(self::PUNCT, $c);

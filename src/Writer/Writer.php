@@ -6746,7 +6746,7 @@ final class Writer
             self::$localCaseFive = Text::$caseFive;
             self::$localGluedElsewhere = Text::$gluedElsewhere;
             self::$localClosesFence = Text::$closesFence;
-            self::$localSpelling = Text::$unrecorded ? null : Text::$recordedSpelling;
+            self::$localSpelling = Text::spelling();
 
             return [$result, Text::$recorded ?? [], Text::$undecided, Text::$recordedDecided, Text::$recordedPairs];
         } finally {
