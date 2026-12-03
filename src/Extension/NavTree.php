@@ -322,11 +322,6 @@ final class NavTree
         }
     }
 
-    private static function referenceKey(string $key): string
-    {
-        return strtolower((string)preg_replace('/\s+/u', ' ', trim($key)));
-    }
-
     /**
      * The links that are references a heading resolved (C2-H-083), before or after `freezeReferences()`.
      *
@@ -335,10 +330,17 @@ final class NavTree
     public static function headingReferences(Node $view): array
     {
         $definitions = [];
+        $included = [];
         $links = [];
-        self::visit($view, static function (Node $node) use (&$definitions, &$links): void {
+        self::visit($view, static function (Node $node, array $ancestors) use (&$definitions, &$included, &$links): void {
             if ($node->type === 'link_reference_definition') {
-                $definitions[self::referenceKey(PlainText::str($node->f['key'] ?? ''))] = true;
+                $parent = $ancestors[count($ancestors) - 1];
+                $key = PlainText::str($node->f['key'] ?? '');
+                if ($parent->type === 'include') {
+                    $included[PlainText::str($parent->f['file'] ?? '')][$key] = true;
+                } else {
+                    $definitions[$key] = true;
+                }
             }
             $href = $node->f['href'] ?? null;
             $data = $node->f['data'] ?? null;
@@ -352,9 +354,29 @@ final class NavTree
 
         return array_values(array_filter(
             $links,
-            static fn (Node $link): bool => !isset($link->f['key'])
-                || !isset($definitions[self::referenceKey(PlainText::str($link->f['key']))]),
+            static fn (Node $link): bool => !isset($link->f['key']) || !self::isDefined($link, $definitions, $included),
         ));
+    }
+
+    /**
+     * Whether a link definition decides the reference: one of its own file, else of a file further out (C2-N-054).
+     *
+     * @param \MarkupCarve\Carve\Node $link
+     * @param array<true> $definitions The keys of the document.
+     * @param array<array<true>> $included The keys of each included file.
+     *
+     * @return bool
+     */
+    private static function isDefined(Node $link, array $definitions, array $included): bool
+    {
+        $key = PlainText::str($link->f['key']);
+        foreach ($link->includeChain as $file) {
+            if (isset($included[$file][$key])) {
+                return true;
+            }
+        }
+
+        return isset($definitions[$key]);
     }
 
     /**
