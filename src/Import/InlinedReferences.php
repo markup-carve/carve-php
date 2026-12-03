@@ -203,8 +203,10 @@ final class InlinedReferences
     private static function inlined(array $node, HtmlNode $element, ImportContext $context): array
     {
         unset($node['_referenceFormCarrier'], $node['key'], $node['namespace'], $node['refForm']);
-        if ($node['type'] === 'link' && is_string($node['href'] ?? null)) {
-            $node['href'] = Destinations::spelled($node['href']);
+        // The tree has the destination of the definition here (C2-H-192).
+        $field = $node['type'] === 'link' ? 'href' : 'src';
+        if (is_string($node[$field] ?? null)) {
+            $node[$field] = Destinations::spelled($element->attr($field) ?? $node[$field]);
         }
         $title = $element->attr('title');
         if ($title === null) {
