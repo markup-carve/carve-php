@@ -1868,15 +1868,12 @@ final class Markdown
      *
      * @return list<string>
      */
-    private static function protectLines(string $text, bool $raw = false): array
+    private static function protectLines(string $text): array
     {
         $lines = explode("\n", $text);
         $out = [];
         foreach ($lines as $at => $line) {
             $written = self::protectLine($line, $at === 0);
-            if ($raw && trim($line) === '+') {
-                $written = '+';
-            }
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
@@ -1897,7 +1894,7 @@ final class Markdown
             return $text;
         }
 
-        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part, true)), $parts));
+        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part)), $parts));
     }
 
     private static function paragraphText(string $text): string
@@ -2645,6 +2642,10 @@ final class Markdown
         $indent = str_repeat(' ', $pad);
         $out = [];
         foreach ($lines as $at => $line) {
+            // Keep the 0.1 spelling of a lone plus as the first content of a list item.
+            if ($at === 0 && $line === '\\+') {
+                $line = '+';
+            }
             $out[] = $at === 0 ? self::trimEndSpace($marker . $line) : ($line === '' ? '' : $indent . $line);
         }
 

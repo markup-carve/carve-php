@@ -43,14 +43,20 @@ final class MarkdownRawEscapes6125Test extends TestCase
 
     public function testRawHtmlEscapesLoneMarkersAfterBlankLines(): void
     {
-        self::assertSame("a\n\n+\nb\n", self::markdown("```=html\na\n\n+\nb\n```"));
-        self::assertSame("a\n\n+\n", self::markdown("```=html\na\n \t\n+\n```"));
+        self::assertSame("a\n\n\\+\nb\n", self::markdown("```=html\na\n\n+\nb\n```"));
+        self::assertSame("a\n\n\\+\n", self::markdown("```=html\na\n \t\n+\n```"));
+        self::assertSame("\\+\n", self::markdown("```=html\n    +\n```"));
     }
 
     public function testLiteralLoneListMarkersInParagraphsStayEscaped(): void
     {
         self::assertSame("\\+\n", self::markdown("\\+\n"));
         self::assertSame("\\-\n", self::markdown("\\-\n"));
+    }
+
+    public function testLonePlusAsFirstListItemContentKeepsFrozenOutput(): void
+    {
+        self::assertSame("- a\n  - +\n", self::markdown("- a\n  - ``` =html\n   +\n\n"));
     }
 
     public function testInlineRawHtmlEscapesEmphasis(): void
