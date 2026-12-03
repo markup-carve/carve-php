@@ -887,6 +887,17 @@ final class Whitespace
         if (!str_contains($value, "\n")) {
             return $value;
         }
+        $alt = preg_match('/[ \t\r]\n|\n[ \t\n]/', $value) === 1 ? self::withoutLineEdges($value) : $value;
+        $context->altMarker = $context->altMarker || preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1;
+        if ($alt !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace around a line ending of an alt text removed');
+        }
+
+        return $alt;
+    }
+
+    private static function withoutLineEdges(string $value): string
+    {
         $lines = self::lineEdges(str_replace("\r\n", "\n", $value));
         $last = count($lines) - 1;
         foreach ($lines as $index => $line) {
@@ -894,13 +905,8 @@ final class Whitespace
                 unset($lines[$index]);
             }
         }
-        $alt = implode("\n", $lines);
-        $context->altMarker = $context->altMarker || preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1;
-        if ($alt !== $value) {
-            $context->report($node, 'import-whitespace-normalized', 'Whitespace around a line ending of an alt text removed');
-        }
 
-        return $alt;
+        return implode("\n", $lines);
     }
 
     /**
