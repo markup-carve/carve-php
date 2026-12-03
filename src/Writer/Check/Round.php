@@ -783,7 +783,8 @@ final class Round
     private static function isAsked(WriterState $w, array $group, bool $first, Node $node, int $at): bool
     {
         $saved = self::save($w);
-        $order = self::textOrder($group);
+        $order = [];
+        self::textOrder($group, $order);
         $rank = $order[spl_object_id($node)] ?? -1;
         $left = [];
         foreach ($w->escapes as $id => $offsets) {
@@ -817,21 +818,17 @@ final class Round
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param array<int, int> $order
-     *
-     * @return array<int, int>
      */
-    private static function textOrder(array $nodes, array $order = []): array
+    private static function textOrder(array $nodes, array &$order): void
     {
         foreach ($nodes as $node) {
             if ($node->type === 'text') {
                 $order[spl_object_id($node)] = count($order);
             }
             foreach ($node->slotLists() as $slot) {
-                $order = self::textOrder($slot, $order);
+                self::textOrder($slot, $order);
             }
         }
-
-        return $order;
     }
 
     /**
