@@ -50,10 +50,10 @@ final class DeniedImageAltLines7363Test extends TestCase
                 "::: figure\na\nb\n:::\n^ cap\n",
                 ['import-destination-denied'],
             ],
-            'edge whitespace inside an attributed span' => [
+            'edge whitespace inside an authored span stays (carve#7454)' => [
                 '<p><span class="c"> a </span></p>',
-                "[a]{.c}\n",
-                ['import-whitespace-normalized'],
+                "[ a ]{.c}\n",
+                [],
             ],
         ];
     }

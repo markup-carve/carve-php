@@ -472,15 +472,14 @@ final class Whitespace
     {
         $edge = $context->markdownEdges && !$node->isElement('td') && !$node->isElement('th') ? self::MARKDOWN_EDGE : self::EDGE;
         $edgeChild = $children[0] ?? null;
-        $spans = $context->spanEdges;
-        $trimmedStart = self::trimStart($children, $edge, $spans);
+        $trimmedStart = self::trimStart($children, $edge);
         if (!$trimmedStart) {
             $edgeChild = $children[count($children) - 1] ?? null;
         }
         $children = array_reverse($children);
         $dropped = [];
         $firstBreak = null;
-        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak, $spans);
+        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak);
         $children = array_reverse($children);
         if ($trimmedStart || $trimmedEnd) {
             $nodes = $sourceNodes ?? $node->children;
@@ -761,14 +760,17 @@ final class Whitespace
     /**
      * @param array<array<string, mixed>> $children
      * @param string $edge
-     * @param bool $spans
+     * @param bool $keep The text of an authored span stays (carve#7454).
      */
-    private static function trimStart(array &$children, string $edge, bool $spans = true): bool
+    private static function trimStart(array &$children, string $edge, bool $keep = false): bool
     {
         $trimmed = false;
         while ($children !== []) {
-            if ($spans && $children[0]['type'] === 'span') {
+            if ($children[0]['type'] === 'span') {
                 return self::trimSpan($children[0], $edge, false) || $trimmed;
+            }
+            if ($keep) {
+                break;
             }
             $value = J::str($children[0], 'value');
             if ($children[0]['type'] === 'text' && ltrim($value, $edge) !== '') {
@@ -793,19 +795,22 @@ final class Whitespace
      * @param string $edge
      * @param array<array<string, mixed>> $dropped The hard breaks removed, last first.
      * @param array<string, mixed>|null $firstBreak The first break removed, a soft or a hard one.
-     * @param bool $spans
+     * @param bool $keep The text of an authored span stays (carve#7454).
      */
     private static function trimEnd(
         array &$children,
         string $edge,
         array &$dropped,
         ?array &$firstBreak = null,
-        bool $spans = true,
+        bool $keep = false,
     ): bool {
         $trimmed = false;
         while ($children !== []) {
-            if ($spans && $children[0]['type'] === 'span') {
+            if ($children[0]['type'] === 'span') {
                 return self::trimSpan($children[0], $edge, true, $dropped, $firstBreak) || $trimmed;
+            }
+            if ($keep) {
+                break;
             }
             if ($firstBreak === null && in_array($children[0]['type'], ['soft_break', 'hard_break'], true)) {
                 $firstBreak = $children[0];
@@ -830,7 +835,7 @@ final class Whitespace
     }
 
     /**
-     * C2-M-018: the edge of a span at the edge of a block is the edge of the block.
+     * Only the span a denied image falls back to is trimmed; the trim passes through an authored span to reach it.
      *
      * @param array<string, mixed> $span
      * @param string $edge
@@ -847,14 +852,15 @@ final class Whitespace
     ): bool {
         /** @var array<array<string, mixed>> $inner */
         $inner = $span['children'] ?? [];
+        $keep = !isset($span[Breaks::FALLBACK]);
         if (!$end) {
-            $trimmed = self::trimStart($inner, $edge);
+            $trimmed = self::trimStart($inner, $edge, $keep);
             $span['children'] = $inner;
 
             return $trimmed;
         }
         $inner = array_reverse($inner);
-        $trimmed = self::trimEnd($inner, $edge, $dropped, $firstBreak);
+        $trimmed = self::trimEnd($inner, $edge, $dropped, $firstBreak, $keep);
         $span['children'] = array_reverse($inner);
 
         return $trimmed;
