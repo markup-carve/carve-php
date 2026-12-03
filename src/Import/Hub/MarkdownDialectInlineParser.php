@@ -31,6 +31,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
         private readonly bool $math,
         private readonly bool $highlight,
         private readonly FootnoteRefParser $footnotes,
+        private readonly ?GfmReferences $references,
     ) {
     }
 
@@ -233,6 +234,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
         if (count($this->inlineCache) >= 1024) {
             $this->inlineCache = [];
         }
+        $this->references?->author($context);
         $sink = new Sink();
         $html = MarkdownHtml::html(
             $body,

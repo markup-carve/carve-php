@@ -395,7 +395,7 @@ final class GfmAssessments
     private function otherInline(Node $node, int $line): ?string
     {
         if ($node instanceof Link) {
-            return $this->linkType($node, $line);
+            return $this->linkType($node);
         }
         if ($node instanceof Newline) {
             return $node->getType() !== Newline::HARDBREAK ? null
@@ -405,18 +405,13 @@ final class GfmAssessments
         return null;
     }
 
-    private function linkType(Link $link, int $line): string
+    private function linkType(Link $link): string
     {
         if (isset($this->bracketed[$link])) {
             return 'link';
         }
-        if ($link instanceof BareUrlLink) {
-            return 'literalAutolink';
-        }
-        $first = $link->firstChild();
-        $text = $first instanceof Text ? $first->getLiteral() : '';
 
-        return str_contains($this->lines()[$line - 1] ?? '', '<' . $text . '>') ? 'autolink' : 'literalAutolink';
+        return $link->data->has(AngleAutolinkParser::ANGLE) ? 'autolink' : 'literalAutolink';
     }
 
     /**

@@ -10,6 +10,7 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\CommonMark\Parser\Inline\CloseBracketParser;
+use League\CommonMark\Extension\Table\TableCell;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
@@ -17,44 +18,36 @@ use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Util\LinkParserHelper;
 use League\CommonMark\Util\RegexHelper;
-use WeakMap;
 
 /**
  * The library's link parser, with an inline link's destination and title read again from its source: escapes and
- * references in one pass (carve#7028), and an explicit empty title kept (carve#7071). With `$records`, it keeps the
- * authored destination of each inline link or image for `AuthoredDestinations`. With the GFM source, it first tries the
- * 0.1 recovery of a destination CommonMark refuses (carve#7054).
+ * references in one pass (carve#7028), an explicit empty title kept (carve#7071), and the destination as authored
+ * (carve#7461). With `$recovers`, it first tries the 0.1 recovery of a destination CommonMark refuses (carve#7054).
  */
 final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareInterface
 {
-    /**
-     * @var \WeakMap<\League\CommonMark\Extension\CommonMark\Node\Inline\AbstractWebResource, string|null>
-     */
-    public WeakMap $destinations;
-
     private CloseBracketParser $inner;
 
     private ?LinkRecovery $recovery = null;
 
     /**
-     * @param bool $records Whether to keep the authored destination of each link.
-     * @param string|null $recoverIn The GFM source, whose refused destinations are recovered.
+     * @param bool $recovers Whether refused GFM destinations are recovered.
      * @param \MarkupCarve\Carve\Import\Hub\GfmAssessments|null $assessments Told which links are bracketed and which
      *   line endings a link tail consumed.
+     * @param \MarkupCarve\Carve\Import\Hub\GfmReferences|null $references
      */
     public function __construct(
-        private bool $records = false,
-        private ?string $recoverIn = null,
-        private ?GfmAssessments $assessments = null,
+        private bool $recovers,
+        private ?GfmAssessments $assessments,
+        private ?GfmReferences $references,
     ) {
         $this->inner = new CloseBracketParser();
-        $this->destinations = new WeakMap();
     }
 
     public function setEnvironment(EnvironmentInterface $environment): void
     {
         $this->inner->setEnvironment($environment);
-        if ($this->recoverIn !== null) {
+        if ($this->recovers) {
             $this->recovery = new LinkRecovery($environment);
         }
     }
@@ -66,6 +59,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
 
     public function parse(InlineParserContext $context): bool
     {
+        $this->references?->author($context);
         $cursor = $context->getCursor();
         $start = $cursor->getBytePosition();
         $block = $context->getContainer();
@@ -73,9 +67,6 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
             $link = $block->lastChild();
             if ($this->assessments !== null && $link !== null) {
                 $this->assessments->bracketed[$link] = true;
-            }
-            if ($this->records && $link instanceof AbstractWebResource) {
-                $this->destinations[$link] = null;
             }
 
             return true;
@@ -106,11 +97,15 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         if (!($link instanceof Link || $link instanceof Image) || !str_starts_with($source, '](')) {
             return true;
         }
-        if ($this->records) {
-            $this->destinations[$link] = AuthoredDestinations::readDestination($cursor->getLine(), $start + 2);
-        }
         if (self::needsRereading($source)) {
             self::reread($link, substr($source, 2));
+        }
+        if (str_contains($link->getUrl(), '%')) {
+            $authored = AuthoredDestinations::readDestination($cursor->getLine(), $start + 2);
+            $url = $authored === null ? $link->getUrl() : AuthoredDestinations::spelled($authored);
+            // A pipe in a cell was escaped in the row; a reference to one was not.
+            $escapedPipe = $authored !== null && $block instanceof TableCell && str_contains($authored, '|');
+            $link->setUrl($escapedPipe ? str_replace('|', '%7C', $url) : $url);
         }
 
         return true;

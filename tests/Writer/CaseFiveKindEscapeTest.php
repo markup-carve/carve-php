@@ -55,7 +55,7 @@ final class CaseFiveKindEscapeTest extends TestCase
         return [
             'CommonMark 526' => [
                 "[foo<https://example.com/?search=](uri)>\n",
-                "\\[foo[https://example.com/?search=\\](uri)](https://example.com/?search=%5D(uri))\n",
+                "\\[foo[https://example.com/?search=\\](uri)](https://example.com/?search=](uri))\n",
             ],
             // carve#7258: the angle autolink and the unused definition keep their CommonMark form.
             'CommonMark 538' => [

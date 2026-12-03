@@ -13,8 +13,12 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\Table\TableCell;
 use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Block\Document;
+use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Normalizer\TextNormalizer;
+use League\CommonMark\Parser\InlineParserContext;
+use League\CommonMark\Reference\Reference;
 use League\CommonMark\Reference\ReferenceInterface;
+use League\CommonMark\Util\RegexHelper;
 use League\CommonMark\Util\UrlEncoder;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Import\ReferenceForms;
@@ -63,8 +67,10 @@ final class GfmReferences
 
     private int $block = 0;
 
+    private bool $authored = false;
+
     /**
-     * The references written inline whose definition has an explicit `""` title.
+     * The references whose definition has an explicit `""` title (carve#7071), which the library reads as no title.
      *
      * @var array<int, true>
      */
@@ -83,41 +89,74 @@ final class GfmReferences
         $this->source = str_contains($source, "\r") ? (string)preg_replace('/\r\n?/', "\n", $source) : $source;
     }
 
-    public function onDocumentParsedEarly(DocumentParsedEvent $event): void
+    /**
+     * Before the first link or nested content reads the map: give each reference its authored destination.
+     */
+    public function author(InlineParserContext $context): void
     {
-        $this->references = array_values(iterator_to_array($event->getDocument()->getReferenceMap()));
+        if ($this->authored) {
+            return;
+        }
+        $block = $context->getContainer();
+        while ($block->parent() !== null) {
+            $block = $block->parent();
+        }
+        if ($block instanceof Document) {
+            $this->authorDocument($block);
+        }
     }
 
-    public function onDocumentParsed(DocumentParsedEvent $event): void
+    private function authorDocument(Document $document): void
     {
-        $document = $event->getDocument();
-        foreach ($document->iterator() as $node) {
+        $this->authored = true;
+        foreach ($document->iterator(NodeIterator::FLAG_BLOCKS_ONLY) as $node) {
             if ($node instanceof FencedCode || $node instanceof IndentedCode || $node instanceof HtmlBlock) {
                 $this->blocks[] = [(int)$node->getStartLine(), (int)$node->getEndLine()];
             }
         }
         sort($this->blocks);
+        $map = $document->getReferenceMap();
+        foreach (iterator_to_array($map) as $reference) {
+            [$destination, $emptyTitle] = $this->authored($reference);
+            if ($destination !== null && $destination !== $reference->getDestination()) {
+                $reference = new Reference($reference->getLabel(), $destination, $reference->getTitle());
+                $map->add($reference);
+            }
+            if ($emptyTitle) {
+                $this->emptyTitles[spl_object_id($reference)] = true;
+            }
+        }
+    }
+
+    public function onDocumentParsedEarly(DocumentParsedEvent $event): void
+    {
+        if (!$this->authored) {
+            $this->authorDocument($event->getDocument());
+        }
+        $this->references = array_values(iterator_to_array($event->getDocument()->getReferenceMap()));
+    }
+
+    public function onDocumentParsed(DocumentParsedEvent $event): void
+    {
         $keys = [];
         $definitions = [];
         $policy = Options::from([]);
         foreach ($this->references as $reference) {
             $definition = $this->definition($reference);
             if (!self::spellable($definition['key'], $definition['href'], $definition['tooltip'] ?? '')) {
-                if (($definition['tooltip'] ?? null) === '') {
-                    $this->emptyTitles[spl_object_id($reference)] = true;
-                }
-
                 continue;
             }
             // A denied destination is no link; its reference is read as its content.
             if (UrlPolicy::passes($definition['href'], $policy)) {
                 $keys[spl_object_id($reference)] = $definition['key'];
                 $definitions[] = $definition;
+            } else {
+                unset($this->emptyTitles[spl_object_id($reference)]);
             }
         }
         $this->sink->definitions = $definitions;
         if ($keys !== [] || $this->emptyTitles !== []) {
-            $this->mark($document, $keys);
+            $this->mark($event->getDocument(), $keys);
         }
     }
 
@@ -138,10 +177,10 @@ final class GfmReferences
             }
             $reference = $node->data->get('reference', null);
             $id = $reference instanceof ReferenceInterface ? spl_object_id($reference) : 0;
-            if (isset($this->emptyTitles[$id])) {
+            $key = $keys[$id] ?? null;
+            if ($key === null && isset($this->emptyTitles[$id])) {
                 $node->data->set('attributes/title', '');
             }
-            $key = $keys[$id] ?? null;
             if ($key === null || ($inCell && str_contains($key, '|'))) {
                 continue;
             }
@@ -198,16 +237,14 @@ final class GfmReferences
      */
     private function definition(ReferenceInterface $reference): array
     {
-        [$authored, $emptyTitle] = $this->authored($reference);
-        $href = str_replace([' ', "\t"], ['%20', '%09'], $authored ?? $reference->getDestination());
         $title = $reference->getTitle();
         $definition = [
             'type' => 'link_reference_definition',
             'key' => self::spellableKey(Chars::fold(self::decoded($reference->getLabel()))),
             'namespace' => 'link',
-            'href' => $href,
+            'href' => $reference->getDestination(),
         ];
-        if ($title !== '' || $emptyTitle) {
+        if ($title !== '' || isset($this->emptyTitles[spl_object_id($reference)])) {
             $definition['tooltip'] = $title;
         }
 
@@ -215,8 +252,7 @@ final class GfmReferences
     }
 
     /**
-     * The destination as the definition writes it, where the library encoded it, and whether its title is an explicit
-     * `""` (carve#7071), which the library reads as no title.
+     * The destination as the definition writes it, and whether its title is an explicit `""`.
      *
      * @return array{string|null, bool}
      */
@@ -245,15 +281,15 @@ final class GfmReferences
         if ($raw === null) {
             return null;
         }
-        $value = Entities::unescape($raw);
-        if ($raw !== $url && UrlEncoder::unescapeAndEncode($value) !== $url && UrlEncoder::unescapeAndEncode($raw) !== $url) {
+        // The library's own reading of this destination.
+        if (UrlEncoder::unescapeAndEncode(RegexHelper::unescape($raw)) !== $url) {
             return null;
         }
         $end = $at + strlen($raw) + ($this->source[$at] === '<' ? 2 : 0);
 
         $emptyTitle = '/\G(?:[ \t]++|[ \t]*+\r?\n[ \t>]*+)(?:""|\'\'|\(\))[ \t]*+(?:\r?\n|\z)/';
 
-        return [$value, preg_match($emptyTitle, $this->source, $m, 0, $end) === 1];
+        return [AuthoredDestinations::spelled($raw), preg_match($emptyTitle, $this->source, $m, 0, $end) === 1];
     }
 
     /**

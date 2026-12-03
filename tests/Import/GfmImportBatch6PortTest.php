@@ -20,7 +20,7 @@ final class GfmImportBatch6PortTest extends TestCase
     public function testAnAngleAutolinkDecodesItsReferencesOnce(): void
     {
         $this->assertSame("[https://x/?a=&](https://x/?a=&)\n", $this->gfm("<https://x/?a=&amp;>\n"));
-        $this->assertSame("[https://x/?a=< b](https://x/?a=< b)\n", $this->gfm("<https://x/?a=&lt;&#32;b>\n"));
+        $this->assertSame("[https://x/?a=< b](https://x/?a=<%20b)\n", $this->gfm("<https://x/?a=&lt;&#32;b>\n"));
         $this->assertSame('<p><a href="https://x/?a=&amp;">https://x/?a=&amp;</a></p>', $this->html("<https://x/?a=&amp;>\n"));
         for ($i = 0; $i < 500; $i++) {
             $url = 'https://x' . ($i % 7) . '.test/p' . $i . '?a=' . $i . '&amp;b=' . ($i % 10);
