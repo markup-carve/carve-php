@@ -37,6 +37,7 @@ final class ImportCommand
     private const NEGATED_SWITCHES = [
         'no-raw-html' => 'rawHtml',
         'no-strict-losses' => 'strictLosses',
+        'no-list-table' => 'listTable',
         'no-math' => 'math',
         'no-highlight' => 'highlight',
     ];
@@ -413,12 +414,13 @@ final class ImportCommand
      */
     private static function switchFlag(string $name, ?string $embedded, array $args, int &$i, array &$state): void
     {
-        if ($name === 'no-list-table') {
-            unset($state['options']['listTable']);
+        $option = self::SWITCHES['--' . $name] ?? self::NEGATED_SWITCHES[$name];
+        if (in_array($name, ['no-list-table', 'no-math', 'no-highlight'], true)) {
+            // These options are refused for some formats even when off.
+            unset($state['options'][$option]);
 
             return;
         }
-        $option = self::SWITCHES['--' . $name] ?? self::NEGATED_SWITCHES[$name];
         $state['options'][$option] = !isset(self::NEGATED_SWITCHES[$name]);
     }
 

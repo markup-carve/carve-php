@@ -70,13 +70,6 @@ final class Command
     ];
 
     /**
-     * The commands that take `--extensions` and `--extension-options` (C2-T-010); `fix` is `lint --fix`.
-     *
-     * @var array<string>
-     */
-    private const EXTENSION_COMMANDS = ['render', 'ast', 'fmt', 'lint', 'fix'];
-
-    /**
      * The output formats of `render --to`.
      *
      * @var array<string, string>
@@ -87,7 +80,6 @@ final class Command
         'diagnostics' => 'oneDiagnostics',
         'fmt' => 'oneFormat',
         'flatten' => 'oneFlatten',
-        'fix' => 'oneLint',
         'lint' => 'oneLint',
     ];
 
@@ -106,12 +98,14 @@ final class Command
     private const RENDER_TARGETS = ['html', 'markdown', 'plain', 'ansi'];
 
     /**
-     * PHP options absent from the shared CLI catalog.
+     * PHP flags absent from the shared CLI catalog (C2-T-003).
      *
      * @var array<string, list<string>>
      */
-    private const ENGINE_HELP_FLAGS = [
-        'render' => ['to', 'xhtml', 'color', 'strip-authored-style'],
+    private const ENGINE_FLAGS = [
+        'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree'],
+        'ast' => ['tree'],
+        'lint' => ['tree'],
         'import' => ['directory', 'math', 'highlight'],
     ];
 
@@ -129,21 +123,18 @@ final class Command
     ];
 
     /**
-     * @var array<string, bool>
+     * @var array<string, true>
      */
-    private const FLAGS = [
+    private const SWITCHES = [
         'json' => true,
-        'no-json' => false,
         'tree' => true,
         'includes' => true,
-        'no-includes' => false,
         'strict' => true,
         'strict-losses' => true,
         'envelope' => true,
         'fix' => true,
         'from-ast' => true,
         'positions' => true,
-        'no-positions' => false,
         'raw-html' => true,
         'roundtrip' => true,
         'sections' => true,
@@ -153,19 +144,24 @@ final class Command
         'color' => true,
         'strip-authored-style' => true,
         'upgrade' => true,
-    ];
-
-    /**
-     * @var array<string, true>
-     */
-    private const FMT_FLAGS = [
         'check' => true,
         'diff' => true,
         'normalize' => true,
         'align-tables' => true,
         'write' => true,
-        'from-ast' => true,
     ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const SHORT_FLAGS = ['-o' => 'output', '-w' => 'write', '-x' => 'xhtml'];
+
+    /**
+     * Flags refused with a wording of their own.
+     *
+     * @var array<string, string>
+     */
+    private const SCOPE_MESSAGES = ['--check' => 'unknown option --check', '--upgrade' => '--upgrade is for lint'];
 
     /**
      * @param array<string> $args
@@ -288,28 +284,40 @@ HELP;
             return false;
         }
         $command = $command === 'format' ? 'fmt' : $command;
-        $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/cli.json'), true);
-        $sources = self::flagSources(is_array($catalog) ? $catalog : [], $command);
-        $flags = [];
-        foreach (is_array($catalog) && is_array($catalog['flags'] ?? null) ? $catalog['flags'] : [] as $flag) {
-            if (
-                is_array($flag) && is_string($flag['name'] ?? null) && is_array($flag['commands'] ?? null)
-                && self::hasFlagSource($sources, $flag['commands'])
-            ) {
-                $flags[] = '--' . $flag['name'];
-            }
-        }
-        foreach (self::ENGINE_HELP_FLAGS[$command] ?? [] as $flag) {
-            $flags[] = '--' . $flag;
-        }
+        $flags = array_map(static fn (string $name): string => '--' . $name, self::commandFlags($command));
         if ($command !== 'import') {
             $flags[] = '--option NAME=JSON';
         }
-        $flags = array_values(array_unique($flags));
         sort($flags);
         fwrite($out, 'Usage: carve ' . $command . " [flags] [file ...]\nFlags: " . implode(', ', $flags) . "\n");
 
         return true;
+    }
+
+    /**
+     * The flags a command takes, without `--option`.
+     *
+     * @return array<string>
+     */
+    private static function commandFlags(string $command): array
+    {
+        $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/cli.json'), true);
+        $catalog = is_array($catalog) ? $catalog : [];
+        $sources = self::flagSources($catalog, $command);
+        $flags = [];
+        foreach (is_array($catalog['flags'] ?? null) ? $catalog['flags'] : [] as $flag) {
+            if (
+                is_array($flag) && is_string($flag['name'] ?? null) && is_array($flag['commands'] ?? null)
+                && self::hasFlagSource($sources, $flag['commands'])
+            ) {
+                $flags[] = $flag['name'];
+            }
+        }
+        foreach ($sources as $source) {
+            array_push($flags, ...self::ENGINE_FLAGS[$source] ?? []);
+        }
+
+        return array_values(array_unique($flags));
     }
 
     /**
@@ -418,9 +426,15 @@ HELP;
      */
     private static function parse(array $args): array
     {
-        $command = isset($args[0], self::COMMANDS[$args[0]]) ? ($args[0] === 'format' ? 'fmt' : $args[0]) : 'render';
-        $parsed = ['command' => $command, 'files' => [], 'values' => [], 'options' => []];
-        $scoped = [];
+        // C2-T-049: `fix` is `lint --fix`.
+        $first = isset($args[0], self::COMMANDS[$args[0]]) ? $args[0] : 'render';
+        $parsed = [
+            'command' => ['format' => 'fmt', 'fix' => 'lint'][$first] ?? $first,
+            'files' => [],
+            'values' => $first === 'fix' ? ['fix' => true] : [],
+            'options' => [],
+        ];
+        $given = [];
         $count = count($args);
         for ($i = isset($args[0], self::COMMANDS[$args[0]]) ? 1 : 0; $i < $count; $i++) {
             $arg = $args[$i];
@@ -434,18 +448,14 @@ HELP;
 
                 continue;
             }
-            $flag = substr($arg, 2);
-            if (in_array($flag, ['json', 'no-json', 'positions', 'no-positions'], true)) {
-                $scoped[] = $flag;
-            }
+            $given[] = $arg;
             $i = self::option($args, $i, $parsed);
         }
         if ($parsed['values']['tree'] ?? false) {
+            self::assertFlagScope(['--tree'], $parsed['command']);
             $parsed['command'] = 'ast';
         }
-        foreach ($scoped as $flag) {
-            self::assertScopedSwitch($flag, $parsed['command']);
-        }
+        self::assertFlagScope($given, $parsed['command']);
         self::extensionFlags($parsed);
 
         return $parsed;
@@ -469,57 +479,53 @@ HELP;
             return $arg === '--option' ? $i + 1 : $i;
         }
         $equals = strpos($arg, '=');
-        $name = substr($arg, 2, $equals === false ? null : $equals - 2);
-        // C2-T-008: `--no-name` turns the switch `--name` off.
-        $negated = str_starts_with($name, 'no-') && !isset(self::FLAGS[$name]) && !str_starts_with($name, 'no-no-');
-        if ($negated) {
-            $name = substr($name, 3);
-        }
-        self::assertFromAstScope($name, $negated, $parsed['command']);
-        if (
-            in_array($name, [
-                'mode', 'labels', 'social', 'symbols', 'raw-html', 'roundtrip', 'sections', 'smart-typography', 'source-lines', 'xhtml',
-                'color', 'strip-authored-style',
-            ], true) && $parsed['command'] !== 'render'
-        ) {
-            throw new OptionError('unknown option ' . $arg);
-        }
-        if (in_array($name, ['extensions', 'extension-options'], true) && !in_array($parsed['command'], self::EXTENSION_COMMANDS, true)) {
-            throw new OptionError('unknown option ' . $arg);
-        }
-        if (isset(self::VALUED[$name]) || (isset(self::OPTION_FLAGS[$name]) && $parsed['command'] === 'render')) {
-            if ($negated) {
-                throw new OptionError('unknown option ' . $arg);
-            }
+        [$name, $on] = self::flagName($arg);
+        if ($on && (isset(self::VALUED[$name]) || isset(self::OPTION_FLAGS[$name]))) {
             self::valued($name, $equals !== false ? substr($arg, $equals + 1) : ($args[$i + 1] ?? null), $parsed);
 
             return $equals !== false ? $i : $i + 1;
         }
+        if (!isset(self::SWITCHES[$name]) || $equals !== false) {
+            throw new OptionError('unknown option ' . $arg);
+        }
+        self::applySwitch($parsed, $name, $on);
 
-        return self::switchOption($args, $i, $arg, $name, $equals, $parsed, !$negated);
+        return $i;
     }
 
     /**
-     * @param string $name
+     * C2-T-008: `--no-name` turns the switch `--name` off.
+     *
+     * @return array{string, bool} The name, and false for the `--no-` form; an empty name for an unknown short flag.
+     */
+    private static function flagName(string $arg): array
+    {
+        if (!str_starts_with($arg, '--')) {
+            return [self::SHORT_FLAGS[$arg] ?? '', true];
+        }
+        $name = explode('=', substr($arg, 2), 2)[0];
+
+        return str_starts_with($name, 'no-') ? [substr($name, 3), false] : [$name, true];
+    }
+
+    /**
+     * C2-T-008: a flag that the command does not list is refused.
+     *
+     * @param array<string> $given The flags as written.
      * @param string $command
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
-    private static function assertScopedSwitch(string $name, string $command): void
+    private static function assertFlagScope(array $given, string $command): void
     {
-        $allowed = str_ends_with($name, 'json') ? ['diagnostics', 'lint', 'fix'] : ['ast'];
-        if (!in_array($command, $allowed, true)) {
-            throw new OptionError('unknown flag --' . $name . ' for ' . $command);
+        if ($given === []) {
+            return;
         }
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private static function assertFromAstScope(string $name, bool $negated, string $command): void
-    {
-        if ($name === 'from-ast' && !in_array($command, ['render', 'fmt'], true)) {
-            throw new OptionError('unknown flag --' . ($negated ? 'no-' : '') . $name . ' for ' . $command);
+        $flags = [...self::commandFlags($command), 'option'];
+        foreach ($given as $arg) {
+            if (!in_array(self::flagName($arg)[0], $flags, true)) {
+                throw new OptionError(self::SCOPE_MESSAGES[$arg] ?? 'unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
+            }
         }
     }
 
@@ -542,51 +548,11 @@ HELP;
     }
 
     /**
-     * @param array<string> $args
-     * @param int|false $equals
-     * @param string $name
-     * @param string $arg
-     * @param int $i
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param bool $on False for the `--no-` form.
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private static function switchOption(array $args, int $i, string $arg, string $name, int|false $equals, array &$parsed, bool $on): int
-    {
-        $fmt = $parsed['command'] === 'fmt';
-        if ($arg === '-x' && $parsed['command'] === 'render') {
-            $parsed['options']['xhtml'] = true;
-
-            return $i;
-        }
-        if ($arg === '-o') {
-            self::valued('output', $args[$i + 1] ?? null, $parsed);
-
-            return $i + 1;
-        }
-        if (($fmt || $parsed['command'] === 'lint' || $parsed['command'] === 'fix') && $arg === '-w') {
-            $parsed['values']['write'] = true;
-
-            return $i;
-        }
-        $flags = self::FLAGS + ($fmt ? self::FMT_FLAGS : [])
-            + ($parsed['command'] === 'lint' || $parsed['command'] === 'fix' ? ['write' => true] : []);
-        if (!str_starts_with($arg, '--') || !array_key_exists($name, $flags) || $equals !== false) {
-            throw new OptionError('unknown option ' . $arg);
-        }
-        self::applySwitch($parsed, $name, $on, $flags);
-
-        return $i;
-    }
-
-    /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param bool $on
      * @param string $name
-     * @param array<string, bool> $flags
      */
-    private static function applySwitch(array &$parsed, string $name, bool $on, array $flags): void
+    private static function applySwitch(array &$parsed, string $name, bool $on): void
     {
         if ($name === 'strict-losses') {
             $parsed['options']['strictLosses'] = $on;
@@ -598,28 +564,21 @@ HELP;
             $key = str_replace('-', '', ucwords($name, '-'));
             $parsed['options'][lcfirst($key)] = $on;
         } else {
-            $key = match ($name) {
-                'no-includes' => 'includes', 'no-json' => 'json', 'no-positions' => 'positions', default => $name,
-            };
-            $parsed['values'][$key] = $on && $flags[$name];
+            $parsed['values'][$name] = $on;
         }
     }
 
     /**
      * The output format of `render --to`.
      *
-     * @param string $command
      * @param string $value
      *
-     * @throws \MarkupCarve\Carve\OptionError For another command or an unknown format.
+     * @throws \MarkupCarve\Carve\OptionError For an unknown format.
      *
      * @return string
      */
-    private static function renderTarget(string $command, string $value): string
+    private static function renderTarget(string $value): string
     {
-        if ($command !== 'render') {
-            throw new OptionError('unknown option --to');
-        }
         if (!in_array($value, self::RENDER_TARGETS, true)) {
             throw new OptionError('unknown output format ' . $value . ' for --to; known formats: ' . implode(', ', self::RENDER_TARGETS));
         }
@@ -687,7 +646,7 @@ HELP;
 
             return;
         }
-        $parsed['values'][$name] = $name === 'to' ? self::renderTarget($parsed['command'], $value)
+        $parsed['values'][$name] = $name === 'to' ? self::renderTarget($value)
             : ($name === 'include-root' ? $value : self::json($name, $value));
     }
 
@@ -1438,7 +1397,7 @@ HELP;
             ['includes' => $options['includes'] ?? null] + self::lintOptions($parsed),
             static fn (mixed $v): bool => $v !== null,
         );
-        $fix = $parsed['command'] === 'fix' || ($parsed['values']['fix'] ?? false);
+        $fix = $parsed['values']['fix'] ?? false;
         if ($fix) {
             $counts = [];
             $fixed = Fixer::fix($source, $lint, $counts);
@@ -1534,27 +1493,12 @@ HELP;
     private static function validateCombination(array $parsed): void
     {
         $v = $parsed['values'];
-        $fix = $parsed['command'] === 'fix' || ($v['fix'] ?? false);
+        $fix = $v['fix'] ?? false;
         if (($v['write'] ?? false) && $parsed['command'] === 'lint' && !$fix) {
             throw new OptionError('--write requires --fix');
         }
         if ($fix && ($v['json'] ?? false) && !($v['write'] ?? false)) {
             throw new OptionError('--json with --fix requires --write');
-        }
-        if (($v['fix'] ?? false) && $parsed['command'] !== 'lint') {
-            throw new OptionError('--fix is for lint');
-        }
-        if (($v['strict'] ?? false) && !in_array($parsed['command'], ['render', 'lint', 'fix'], true)) {
-            throw new OptionError('--strict is for render or lint');
-        }
-        if (isset($v['ignore']) && !in_array($parsed['command'], ['lint', 'fix'], true)) {
-            throw new OptionError('--ignore is for lint');
-        }
-        if (($v['upgrade'] ?? false) && !in_array($parsed['command'], ['lint', 'fix'], true)) {
-            throw new OptionError('--upgrade is for lint');
-        }
-        if (isset($v['envelope']) && $parsed['command'] !== 'ast') {
-            throw new OptionError('--envelope is for ast');
         }
         self::validateReportFormat($parsed);
         self::validateOutputCombination($parsed);
@@ -1568,12 +1512,6 @@ HELP;
     private static function validateReportFormat(array $parsed): void
     {
         $v = $parsed['values'];
-        if (isset($v['report-losses']) && $parsed['command'] !== 'render') {
-            throw new OptionError('--report-losses is for render');
-        }
-        if (isset($v['report-includes']) && !in_array($parsed['command'], ['ast', 'diagnostics', 'render'], true)) {
-            throw new OptionError('--report-includes is for ast, diagnostics or render');
-        }
         if (
             $parsed['command'] === 'fmt' && (
             (($v['write'] ?? false) && (($v['check'] ?? false) || ($v['diff'] ?? false)))
@@ -1611,9 +1549,6 @@ HELP;
             && (($v['write'] ?? false) || ($v['check'] ?? false) || ($v['diff'] ?? false))
         ) {
             throw new OptionError('--output conflicts with fmt write, check or diff');
-        }
-        if (isset($v['output']) && !in_array($parsed['command'], ['render', 'fmt', 'flatten'], true)) {
-            throw new OptionError('--output is unavailable for this command');
         }
         $paths = [];
         foreach (['report-losses', 'report-includes', 'output'] as $flag) {
