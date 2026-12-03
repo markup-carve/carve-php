@@ -115,8 +115,9 @@ final class TreeGroupWriter implements GroupWriter
         for ($at = strpos($source, "\n"); $at !== false; $at = strpos($source, "\n", $at + 1)) {
             $lineStarts[] = $at + 1;
         }
+        $starts = self::firstOffsets($candidate['ranges']);
         foreach ($group as $at => $node) {
-            self::notePlaces($w, $node, "/children/{$at}", $candidate['ranges'], $lineStarts);
+            self::notePlaces($w, $node, "/children/{$at}", $starts, $lineStarts);
         }
     }
 
@@ -691,28 +692,55 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * The first written offset below each path.
+     *
+     * @param array<string, array{int, int}> $ranges
+     *
+     * @return array<string, int>
+     */
+    private static function firstOffsets(array $ranges): array
+    {
+        $starts = [];
+        foreach ($ranges as $path => [$from]) {
+            $end = strrpos($path, '/');
+            while ($end !== false && $end > 0) {
+                $path = substr($path, 0, $end);
+                // No path starts behind one below it, so the paths above this one hold an offset at or before `$from`.
+                if (isset($starts[$path]) && $starts[$path] <= $from) {
+                    break;
+                }
+                $starts[$path] = $from;
+                $end = strrpos($path, '/');
+            }
+        }
+
+        return $starts;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param string $path
-     * @param array<string, array{int, int}> $ranges
+     * @param array<string, int> $starts
      * @param list<int> $lineStarts
      */
-    private static function notePlaces(WriterState $w, Node $node, string $path, array $ranges, array $lineStarts): void
+    private static function notePlaces(WriterState $w, Node $node, string $path, array $starts, array $lineStarts): void
     {
         if ($node->type === 'paragraph') {
             // The marked write ranges the inlines, so a paragraph starts where its first inline starts.
-            $start = null;
-            foreach ($ranges as $own => [$from]) {
-                if (str_starts_with($own, $path . '/') && ($start === null || $from < $start)) {
-                    $start = $from;
-                }
-            }
+            $start = $starts[$path] ?? null;
             if ($start === null) {
                 return;
             }
             $line = 0;
-            while (isset($lineStarts[$line + 1]) && $lineStarts[$line + 1] <= $start) {
-                $line++;
+            $high = count($lineStarts) - 1;
+            while ($line < $high) {
+                $middle = ($line + $high + 1) >> 1;
+                if ($lineStarts[$middle] <= $start) {
+                    $line = $middle;
+                } else {
+                    $high = $middle - 1;
+                }
             }
             $column = $start - $lineStarts[$line];
             if ($column < WriterState::PLACE_COLUMNS) {
@@ -724,7 +752,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
-                self::notePlaces($w, $child, $own, $ranges, $lineStarts);
+                self::notePlaces($w, $child, $own, $starts, $lineStarts);
             }
         }
     }
