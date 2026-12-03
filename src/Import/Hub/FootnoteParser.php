@@ -49,6 +49,15 @@ final class FootnoteParser extends AbstractBlockContinueParser
         return BlockContinue::none();
     }
 
+    /**
+     * As the library's list item: a blank line after the note belongs to what contains it, which may be a loose list.
+     */
+    public function closeBlock(): void
+    {
+        $last = $this->block->lastChild();
+        $this->block->setEndLine($last instanceof AbstractBlock ? $last->getEndLine() : $this->block->getStartLine());
+    }
+
     public function isContainer(): bool
     {
         return true;

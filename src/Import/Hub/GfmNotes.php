@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
@@ -29,10 +30,15 @@ final class GfmNotes
         $definitions = [];
         $duplicates = [];
         $refs = [];
+        $items = [];
         foreach ($document->iterator() as $node) {
             if ($node instanceof FootnoteRef) {
                 $refs[] = $node;
             } elseif ($node instanceof Footnote) {
+                $parent = $node->parent();
+                if ($parent instanceof ListItem) {
+                    $items[spl_object_id($parent)] = $parent;
+                }
                 $label = self::fold($node->getReference()->getLabel());
                 if (isset($definitions[$label])) {
                     $duplicates[] = $node;
@@ -47,6 +53,7 @@ final class GfmNotes
                 $ref->replaceWith(new Text('[^' . $label . ']'));
             }
         }
+        array_map(NoteParagraphs::separate(...), $items);
         foreach ($duplicates as $duplicate) {
             $duplicate->detach();
         }

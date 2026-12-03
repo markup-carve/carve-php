@@ -21,6 +21,7 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\MarkdownConverter;
+use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Reference\ReferenceMapInterface;
 use League\CommonMark\Renderer\HtmlRenderer;
@@ -230,6 +231,9 @@ final class MarkdownHtml
             foreach ([FootnoteRef::class, FootnoteBackref::class, Footnote::class, FootnoteContainer::class] as $class) {
                 $environment->addRenderer($class, $footnotes, self::PRIORITY);
             }
+        }
+        if ($gfm && str_contains($input, '[^')) {
+            $environment->addRenderer(Paragraph::class, new NoteParagraphs(), self::PRIORITY);
         }
         if (!$gfm) {
             self::addAbbreviationParser($environment, $abbreviations);
