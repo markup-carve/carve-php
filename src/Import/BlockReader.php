@@ -1387,6 +1387,11 @@ final class BlockReader
      */
     private function mergeFigureAttributes(HtmlNode $node, array $block, array $figure): array
     {
+        if (Attrs::hasLanguage($figure) && Attrs::hasLanguage($block)) {
+            $this->context->report($node, 'import-attribute-dropped', 'Figure lang replaced by the child');
+            unset($figure['lang']);
+            $figure = Attrs::withoutKeys($figure, ['lang']);
+        }
         $outer = J::attrs($figure);
         $inner = J::attrs($block);
         $attrs = $outer;
