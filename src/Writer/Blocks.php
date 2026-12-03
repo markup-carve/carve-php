@@ -2103,9 +2103,12 @@ final class Blocks
         }
         $title = is_string($node['tooltip'] ?? null) ? ' ' . BraceBlock::quoted($node['tooltip']) : '';
         $sep = $written === '' && $title === '' ? '' : ' ';
-        $line = '[' . Inline::str($node, 'key') . ']:' . $sep . $written . $title;
+        $key = Inline::str($node, 'key');
+        // C2-I-078: a label that starts with a caret opens a footnote definition; the space folds away.
+        $label = (str_starts_with($key, '^') ? ' ' : '') . Inline::definitionLabel($key);
+        $line = '[' . $label . ']:' . $sep . $written . $title;
         $tooltip = $node['tooltip'] ?? null;
-        $plain = preg_match(self::PLAIN_KEY, Inline::str($node, 'key')) === 1
+        $plain = preg_match(self::PLAIN_KEY, $key) === 1
             && preg_match('~^[A-Za-z0-9/._:?#@!$&+,;=-]+$~', $href) === 1
             && ($tooltip === null || (is_string($tooltip) && preg_match(self::PLAIN_TEXT, $tooltip) === 1));
         if (!$lost && !$plain) {
@@ -2322,10 +2325,11 @@ final class Blocks
     {
         $this->attributeLine($node, $path, $prefix);
         $key = Inline::str($node, 'key');
+        $mark = '[^' . Inline::definitionLabel($key) . ']: ';
         if (!$this->blankKey($node, $path) && preg_match(self::PLAIN_KEY, $key) !== 1) {
-            $this->readDefinitionBack($node, $path, '[^' . $key . ']: x');
+            $this->readDefinitionBack($node, $path, $mark . 'x');
         }
-        $this->body($node, $path, $prefix, '[^' . $key . ']: ', 2, false);
+        $this->body($node, $path, $prefix, $mark, 2, false);
     }
 
     /**
