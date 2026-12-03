@@ -1,6 +1,24 @@
 {
  "cases": [
   {
+   "id": "import-gfm-quoted-task-box-js6112",
+   "importFormat": "gfm",
+   "input": "> - [x] a\n> - [ ] b\n",
+   "options": {},
+   "expected": {
+    "carve": "> - [x] a\n> - [ ] b\n"
+   }
+  },
+  {
+   "id": "import-gfm-nested-task-box-js6112",
+   "importFormat": "gfm",
+   "input": "- > 1. [x] a\n",
+   "options": {},
+   "expected": {
+    "carve": "- > . [x] a\n"
+   }
+  },
+  {
    "id": "import-gfm-escaped-pipe-footnote-6031",
    "importFormat": "gfm",
    "input": "| [^a\\|b] |\n|---|\n\n[^a\\|b]: Note.\n",
@@ -37,6 +55,105 @@
    "expected": {
     "carve": "{*a {*b*} c*}\n\n{/a {/b/} c/}\n",
     "diagnostics": [],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-description-attribute-line-7397",
+   "importFormat": "djot",
+   "input": ":\n  - l\n  {.a}\n: t\n",
+   "options": {},
+   "expected": {
+    "carve": ":: %%\n: - l\n:: t\n: %%\n",
+    "diagnostics": [
+     {
+      "code": "import-attribute-dropped",
+      "foreignType": "block_attributes",
+      "range": {
+       "startOffset": 10,
+       "endOffset": 14
+      }
+     }
+    ],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-attribute-line-lazy-paragraph-7398",
+   "importFormat": "djot",
+   "input": ": t\n\n  - li\n  {k=v}\n$$\nm\n$$\n",
+   "options": {},
+   "expected": {
+    "carve": ":: t\n: - li\n\n$$\nm\n$$\n",
+    "diagnostics": [
+     {
+      "code": "import-attribute-dropped",
+      "foreignType": "block_attributes",
+      "range": {
+       "startOffset": 14,
+       "endOffset": 19
+      }
+     }
+    ],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-item-attribute-line-php6496",
+   "importFormat": "djot",
+   "input": "- item\n  {.a}\n",
+   "options": {},
+   "expected": {
+    "carve": "- item\n",
+    "diagnostics": [
+     {
+      "code": "import-whitespace-normalized",
+      "foreignType": "djot"
+     }
+    ],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-description-paragraph-attribute-line-php6496",
+   "importFormat": "djot",
+   "input": ": term\n\n  para\n  {.a}\n",
+   "options": {},
+   "expected": {
+    "carve": ":: term\n: para\n",
+    "diagnostics": [
+     {
+      "code": "import-whitespace-normalized",
+      "foreignType": "djot"
+     }
+    ],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-item-quote-comment-php6497",
+   "importFormat": "djot",
+   "input": "- > {% c %}\n  > para\n",
+   "options": {},
+   "expected": {
+    "carve": "- > para\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   }
+  },
+  {
+   "id": "import-djot-item-comment-soft-break-php6499",
+   "importFormat": "djot",
+   "input": "- para\n  {% c %}\n",
+   "options": {},
+   "expected": {
+    "carve": "- para\n",
+    "diagnostics": [
+     {
+      "code": "import-whitespace-normalized",
+      "foreignType": "djot"
+     }
+    ],
     "diagnosticsComplete": true
    }
   },

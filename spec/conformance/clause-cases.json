@@ -107644,6 +107644,523 @@
    },
    "engineLocal": "Djot import is outside the core specification under C2-T-003; the ticket Expected applies to engines that offer this importer.",
    "from": []
+  },
+  {
+   "id": "CC-2813",
+   "clauses": [
+    "C2-W-005",
+    "C2-W-154",
+    "C2-W-155",
+    "C2-B-137"
+   ],
+   "why": "C2-W-005: Where the spelling a clause names would not parse back to the tree it was written from, the writer takes the smallest departure that restores the tree, and another spelling of the same construct is preferred over a different construct. C2-B-137: Such a line is not seen by block structure: no rule that opens, continues, interrupts or closes a block sees it, and it counts neither as a content line nor as a blank line.",
+   "summary": "fmt takes the one-space departure for a list ending in a table and a blank-separated comment before a typed opener (carve#7367)",
+   "kind": "format",
+   "input": " . q\n   | x |\n\n%% x\n ---toml\n",
+   "options": {},
+   "expected": {
+    "carve": " . q\n\n   | x |\n\n   %% x\n\n ---toml\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2814",
+   "clauses": [
+    "C2-W-005",
+    "C2-W-154",
+    "C2-W-155",
+    "C2-B-137"
+   ],
+   "why": "C2-W-005: Where the spelling a clause names would not parse back to the tree it was written from, the writer takes the smallest departure that restores the tree, and another spelling of the same construct is preferred over a different construct. C2-B-137: Such a line is not seen by block structure: no rule that opens, continues, interrupts or closes a block sees it, and it counts neither as a content line nor as a blank line.",
+   "summary": "fmt takes the one-space departure for a description list ending in a table and a blank-separated comment before a typed opener (carve#7367)",
+   "kind": "format",
+   "input": " :: t\n : q\n   | x |\n\n %% x\n ---toml\n",
+   "options": {},
+   "expected": {
+    "carve": " :: t\n : q\n\n   | x |\n\n   %% x\n\n ---toml\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2824",
+   "clauses": [
+    "C2-W-154",
+    "C2-B-234"
+   ],
+   "why": "C2-W-154: Where that block takes no lazy line, as a closed code block, a closed div, a table or a heading, the paragraph is written on the line directly after the list, at column 0 and with no blank line C2-B-234: A heading (C2-B-154), a caption (C2-B-148) and a term (C2-B-069) are labels.",
+   "summary": "fmt keeps a typed-opener paragraph directly after a list that ends in a captioned table (carve#7367 sibling)",
+   "kind": "format",
+   "input": "- q\n  | x |\n  ^ cap\n---toml\n",
+   "options": {},
+   "expected": {
+    "carve": "- q\n\n  | x |\n  ^ cap\n---toml\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2825",
+   "clauses": [
+    "C2-W-154",
+    "C2-B-137"
+   ],
+   "why": "C2-W-154: Where that block takes no lazy line, as a closed code block, a closed div, a table or a heading, the paragraph is written on the line directly after the list, at column 0 and with no blank line C2-B-137: Such a line is not seen by block structure: no rule that opens, continues, interrupts or closes a block sees it, and it counts neither as a content line nor as a blank line.",
+   "summary": "fmt keeps a typed-opener paragraph directly after a list that ends in a closed code block and a comment line with no blank line before it (carve#7367 sibling)",
+   "kind": "format",
+   "input": "- q\n\n  ```\n  c\n  ```\n  %% x\n---toml\n",
+   "options": {},
+   "expected": {
+    "carve": "- q\n\n  ```\n  c\n  ```\n  %% x\n---toml\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2809",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-129"
+   ],
+   "why": "C2-H-165: The degraded form of a node outside the profile is its plain text, and no placeholder word stands for it: a node writes the text it holds and, where this clause names one, the mark of its kind, and a node that holds no text and has no such mark writes nothing. C2-H-129: A construct outside the profile renders in its degraded form and is reported.",
+   "summary": "a leaf extension line degraded under comment writes its label as one paragraph",
+   "kind": "render",
+   "input": "::badge[New *x*]{.c}\n",
+   "options": {
+    "profile": "comment"
+   },
+   "expected": {
+    "html": "<p>New x</p>",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 1,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2810",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-129"
+   ],
+   "why": "C2-H-165: The degraded form of a node outside the profile is its plain text, and no placeholder word stands for it: a node writes the text it holds and, where this clause names one, the mark of its kind, and a node that holds no text and has no such mark writes nothing. C2-H-129: A construct outside the profile renders in its degraded form and is reported.",
+   "summary": "a media embed line degraded under minimal writes its label as one paragraph",
+   "kind": "render",
+   "input": "::youtube[ID]{title=\"T t\"}\n",
+   "options": {
+    "profile": "minimal"
+   },
+   "expected": {
+    "html": "<p>ID</p>",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 1,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2811",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-129"
+   ],
+   "why": "C2-H-165: The degraded form of a node outside the profile is its plain text, and no placeholder word stands for it: a node writes the text it holds and, where this clause names one, the mark of its kind, and a node that holds no text and has no such mark writes nothing. C2-H-129: A construct outside the profile renders in its degraded form and is reported.",
+   "summary": "a degraded leaf extension line with an empty label writes nothing",
+   "kind": "render",
+   "input": "::embed[]\n",
+   "options": {
+    "profile": "minimal"
+   },
+   "expected": {
+    "html": "",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 1,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2812",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-129"
+   ],
+   "why": "C2-H-165: The degraded form of a node outside the profile is its plain text, and no placeholder word stands for it: a node writes the text it holds and, where this clause names one, the mark of its kind, and a node that holds no text and has no such mark writes nothing. C2-H-129: A construct outside the profile renders in its degraded form and is reported.",
+   "summary": "an inline extension inside a degraded span keeps the text of its label",
+   "kind": "render",
+   "input": "a [:kbd[K] r]{.c}\n",
+   "options": {
+    "profile": "comment"
+   },
+   "expected": {
+    "html": "<p>a K r</p>",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 3,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2815",
+   "clauses": [
+    "C2-M-018",
+    "C2-M-020",
+    "C2-M-081"
+   ],
+   "why": "C2-M-018: At the start and at the end of the inline content of a block, whitespace of every kind is removed, and so is a `soft_break`. C2-M-020: Each application is reported with `import-whitespace-normalized`, whose severity is `hint`. C2-M-081: The position of an importer entry is a range in UTF-8 bytes of the HTML input: the start and the end of the element, attribute owner or text node the entry is about, as the HTML parser locates them.",
+   "summary": "a space at the end of a line-block stanza is removed and reported at its text node, as in a paragraph (carve#7384)",
+   "kind": "import",
+   "html": "<div class=\"line-block\" data-carve-line-block=\"\"><p>z </p></div>",
+   "options": {},
+   "expected": {
+    "carve": "::: |\nz\n:::\n",
+    "diagnostics": [
+     {
+      "code": "import-whitespace-normalized",
+      "channel": "render-loss",
+      "severity": "hint",
+      "foreignType": "#text",
+      "range": {
+       "startOffset": 52,
+       "endOffset": 54
+      }
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2818",
+   "clauses": [
+    "C2-B-012",
+    "C2-B-025"
+   ],
+   "why": "C2-B-012: An open paragraph takes every line that is not blank, whatever its indent or prefix, and such a line is a *lazy line*. C2-B-025: With no paragraph open, a line belongs to the innermost open item, description or footnote body whose marker it is indented past, measured from that item's own marker column, also when the item joined its list at another column (C2-B-054, C2-B-055), and to a quote when it carries the quote mark.",
+   "summary": "a thematic break leaves no paragraph open, so an unquoted line below it closes the quote and opens a paragraph",
+   "input": "> ***\nlazy",
+   "options": {},
+   "expected": {
+    "html": "<blockquote>\n  <hr>\n</blockquote>\n<p>lazy</p>",
+    "children": [
+     {
+      "type": "block_quote",
+      "children": [
+       {
+        "type": "thematic_break"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "lazy"
+       }
+      ]
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2816",
+   "clauses": [
+    "C2-B-012",
+    "C2-B-024"
+   ],
+   "why": "C2-B-012: An open paragraph takes every line that is not blank, whatever its indent or prefix, and such a line is a *lazy line*. C2-B-024: These lines are no interrupters and so are lazy lines: a heading, a quote, an attribute line, a definition, an include directive, a leaf extension line (C2-B-239), a block snippet use (C2-B-237), a `%%` comment other than a region marker (C2-B-137), and a list marker that interrupter (b) does not take (C2-B-015).",
+   "summary": "an unindented quote line below item text is a lazy line of the item's paragraph, not a quote after the list",
+   "input": "- one\n> q",
+   "options": {},
+   "expected": {
+    "html": "<ul>\n  <li>one\n&gt; q</li>\n</ul>",
+    "children": [
+     {
+      "type": "list",
+      "marker": {
+       "kind": "bullet",
+       "char": "-"
+      },
+      "spacing": "tight",
+      "children": [
+       {
+        "type": "list_item",
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "value": "one"
+           },
+           {
+            "type": "soft_break"
+           },
+           {
+            "type": "text",
+            "value": "> q"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2817",
+   "clauses": [
+    "C2-B-024"
+   ],
+   "why": "Catalog block-opener-without-blank-line: a line that no open container owns is a lazy line of the paragraph and its candidate is its first marker, a quote mark included C2-B-024: These lines are no interrupters and so are lazy lines: a heading, a quote, an attribute line, a definition, an include directive, a leaf extension line (C2-B-239), a block snippet use (C2-B-237), a `%%` comment other than a region marker (C2-B-137), and a list marker that interrupter (b) does not take (C2-B-015).",
+   "summary": "an unindented quote line below item text is reported as a lazy block opener",
+   "kind": "lint",
+   "input": "- one\n> q\n",
+   "options": {},
+   "expected": {
+    "diagnostics": [
+     {
+      "code": "block-opener-without-blank-line",
+      "line": 2,
+      "column": 1,
+      "channel": "lint",
+      "severity": "warning"
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2819",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-143"
+   ],
+   "why": "C2-H-165: Inside a block that is degraded as a whole, the plain text is that of C2-H-143 for every node except an image, which keeps `[img: ALT]`, and a `raw_inline`, an `xref` and a `symbol`, which give the text of the inline forms, so a node with no children writes the same text at both levels. C2-H-143: An inline extension named `index` gives nothing.",
+   "summary": "an index entry gives no text in a div degraded as a whole",
+   "kind": "render",
+   "input": "::: note\n:badge[:index[s] t]\n:::\n",
+   "options": {
+    "profile": "minimal"
+   },
+   "expected": {
+    "html": "<p> t</p>",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 1,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2820",
+   "clauses": [
+    "C2-H-165",
+    "C2-H-143",
+    "C2-H-019"
+   ],
+   "why": "C2-H-165: Inside a block that is degraded as a whole, the plain text is that of C2-H-143 for every node except an image, which keeps `[img: ALT]`, and a `raw_inline`, an `xref` and a `symbol`, which give the text of the inline forms, so a node with no children writes the same text at both levels. C2-H-143: An inline extension named `index` gives nothing. C2-H-019: A paragraph whose content, after the breaks that C2-H-069 does not write, holds only comments renders nothing as well, and so does a paragraph whose content writes nothing once the profile has degraded it (C2-H-165).",
+   "summary": "a degraded div holding only an index entry writes nothing",
+   "kind": "render",
+   "input": "::: note\n:index[secret]\n:::\n",
+   "options": {
+    "profile": "minimal"
+   },
+   "expected": {
+    "html": "",
+    "diagnostics": [
+     {
+      "code": "profile-construct-degraded",
+      "line": 1,
+      "column": 1,
+      "channel": "render-loss",
+      "severity": "warning"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2821",
+   "clauses": [
+    "C2-M-018",
+    "C2-M-020",
+    "C2-M-081"
+   ],
+   "why": "C2-M-018: At the start and at the end of the inline content of a block, whitespace of every kind is removed, and so is a `soft_break`. C2-M-020: Each application is reported with `import-whitespace-normalized`, whose severity is `hint`. C2-M-081: The position of an importer entry is a range in UTF-8 bytes of the HTML input: the start and the end of the element, attribute owner or text node the entry is about, as the HTML parser locates them.",
+   "summary": "a line feed at the end of a line-block stanza is removed and reported at its text node, as in a paragraph (carve#7411)",
+   "kind": "import",
+   "html": "<div class=\"line-block\" data-carve-line-block=\"\"><p>z\n</p></div>",
+   "options": {},
+   "expected": {
+    "carve": "::: |\nz\n:::\n",
+    "diagnostics": [
+     {
+      "code": "import-whitespace-normalized",
+      "channel": "render-loss",
+      "severity": "hint",
+      "foreignType": "#text",
+      "range": {
+       "startOffset": 52,
+       "endOffset": 54
+      }
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2822",
+   "clauses": [
+    "C2-M-015",
+    "C2-H-043"
+   ],
+   "why": "C2-M-015: Text in inline content is kept as it stands, except for the rules of the section \"Whitespace\". Each line feed in it is a `soft_break`. C2-H-043: Every line break in it is `<br>`.",
+   "summary": "a line feed inside a line-block stanza ends the line, as CC-2797 spells it, and the import is no loss (carve#7411)",
+   "kind": "import",
+   "html": "<div class=\"line-block\" data-carve-line-block=\"\"><p>z\ny</p></div>",
+   "options": {},
+   "expected": {
+    "carve": "::: |\nz\ny\n:::\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2823",
+   "clauses": [
+    "C2-M-066",
+    "C2-M-081"
+   ],
+   "why": "C2-M-066: With it off, every comment, every element of the treatment `raw` and every `data-carve-raw` span (C2-H-186) is dropped with its content and attributes, and each is reported with one `import-element-dropped` entry whose `foreignType` is its tag name or `#comment` (C2-M-081). C2-M-081: The position of an importer entry is a range in UTF-8 bytes of the HTML input: the start and the end of the element, attribute owner or text node the entry is about, as the HTML parser locates them.",
+   "summary": "a <br> followed only by a dropped comment is the hard break of the stanza's last line, as a <br> followed only by whitespace is (carve#7412, carve#6785)",
+   "kind": "import",
+   "html": "<div class=\"line-block\" data-carve-line-block=\"\"><p>z<br><!--c--></p></div>",
+   "options": {},
+   "expected": {
+    "carve": "::: |\nz\\\n:::\n",
+    "diagnostics": [
+     {
+      "code": "import-element-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "foreignType": "#comment",
+      "range": {
+       "startOffset": 57,
+       "endOffset": 65
+      }
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-2826",
+   "clauses": [
+    "C2-H-214",
+    "C2-H-016"
+   ],
+   "why": "C2-H-214: The `<p>` of a block use, expanded or not, is the element of the `snippet_use` and carries the line the use starts on under C2-H-016; the nodes of the copy carry none (C2-A-158). C2-H-016: With `sourceLines` on, each block element carries `data-source-line`, the number of the source line it starts on, counted from 1, as its last attribute.",
+   "summary": "the paragraph of a block snippet use carries the line the use starts on, expanded or not (carve#7420)",
+   "kind": "render",
+   "input": "{$v .c}: 1\n\nA {{ $v }}.\n\n{{ $v }}\n\n{{ $nope }}\n",
+   "options": {
+    "sourceLines": true
+   },
+   "expected": {
+    "html": "<p data-source-line=\"3\">A <span class=\"c\">1</span>.</p>\n<p class=\"c\" data-source-line=\"5\">1</p>\n<p data-source-line=\"7\">{{ $nope }}</p>",
+    "children": [
+     {
+      "type": "snippet_definition",
+      "name": "v",
+      "attrs": {
+       "classes": [
+        "c"
+       ]
+      },
+      "children": [
+       {
+        "type": "text",
+        "value": "1"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "A "
+       },
+       {
+        "type": "snippet_use",
+        "name": "v",
+        "mode": "inline"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     },
+     {
+      "type": "snippet_use",
+      "name": "v",
+      "mode": "block"
+     },
+     {
+      "type": "snippet_use",
+      "name": "nope",
+      "mode": "block"
+     }
+    ]
+   },
+   "from": []
   }
  ]
 }
