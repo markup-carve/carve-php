@@ -62,9 +62,14 @@ final class DjotInlineParser extends InlineParser
     public WeakMap $emptyReferenceSources;
 
     /**
-     * Whether a line ending in `DjotAttributeLines::TAG` is a tagged attribute line.
+     * @var string
      */
-    public bool $untagsAttributeLines = false;
+    private const WORD_GROUP = '{.a}';
+
+    /**
+     * @var array{string, string, int}|null The payload read in place of `WORD_GROUP`, its text and where it ends.
+     */
+    private ?array $wordGroup = null;
 
     public function __construct(BlockParser $blockParser)
     {
@@ -91,9 +96,8 @@ final class DjotInlineParser extends InlineParser
         bool $endsLine = true,
     ): void {
         $this->plainDoubleOpeners = new WeakMap();
-        if ($this->untagsAttributeLines) {
-            $text = DjotAttributeLines::untagText($text);
-        }
+        $text = DjotAttributeLines::untagText($text);
+        $this->hasNotes = str_contains($text, '[^');
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         parent::parse($parent, $text, $sourceLine, $sourceLineMap, $sourceColumn, $endsLine);
@@ -111,6 +115,12 @@ final class DjotInlineParser extends InlineParser
 
     protected function applyConsecutiveAttributes(Node $node, string $text, int $startPos): int
     {
+        $group = $text === self::WORD_GROUP ? $this->takeWordGroup() : null;
+        if ($group !== null) {
+            [$payload, $text, $startPos] = $group;
+            $node->removeAttribute('class');
+            $this->applyAttributesToNode($node, $payload);
+        }
         if ($this->textOrigin + $startPos < $this->attributeFreeEnd) {
             return $startPos;
         }
@@ -128,8 +138,17 @@ final class DjotInlineParser extends InlineParser
         parent::applyAttributesToNode($group, $attrStr);
         foreach ($group->getAttributes() as $key => $value) {
             $earlier = $key === 'class' ? (string)$node->getAttribute('class') : '';
-            $node->setAttribute($key, $earlier !== '' ? $earlier . ' ' . $value : $value);
+            $node->setAttribute(self::attributeKey($key), $earlier !== '' ? $earlier . ' ' . $value : $value);
         }
+    }
+
+    /**
+     * PHP turns a decimal array key into an int, which the library's typed methods reject and its merges renumber. A
+     * leading space keeps it a string, and HTML reads the same name.
+     */
+    public static function attributeKey(string|int $key): string
+    {
+        return is_int($key) ? ' ' . $key : $key;
     }
 
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
@@ -181,6 +200,8 @@ final class DjotInlineParser extends InlineParser
 
     private ?InlineParser $library = null;
 
+    private bool $hasNotes = false;
+
     /**
      * The unmatched single-backtick code node has no Carve code spelling. Preserve its delimiter as text.
      *
@@ -210,16 +231,16 @@ final class DjotInlineParser extends InlineParser
     private array $bracketScanLabelEnds = [];
 
     /**
-     * @var array<int, int> The `X}` that closes the braced opener `{X` at each key, from the scan of the whole text.
+     * @var array<int, int> The `X` or `X}` that closes the opener `X` or `{X` at each key, from the scan of the whole text.
      */
-    private array $bracedScanEnds = [];
+    private array $delimiterScanEnds = [];
 
     protected function parseInlines(Node $parent, string $text, int $origin = 0): void
     {
         $outerText = $this->bracketScanText;
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
-        $outerBracedEnds = $this->bracedScanEnds;
+        $outerDelimiterEnds = $this->delimiterScanEnds;
         try {
             if ($this->imageDepth > 0 && !$this->flattening && $this->inlineDepth >= self::MAX_INLINE_DEPTH) {
                 $this->parseFlattened($parent, $text, $origin);
@@ -231,7 +252,7 @@ final class DjotInlineParser extends InlineParser
             $this->bracketScanText = $outerText;
             $this->bracketScanEnds = $outerEnds;
             $this->bracketScanLabelEnds = $outerLabelEnds;
-            $this->bracedScanEnds = $outerBracedEnds;
+            $this->delimiterScanEnds = $outerDelimiterEnds;
         }
     }
 
@@ -261,7 +282,9 @@ final class DjotInlineParser extends InlineParser
         if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
             $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
         }
-        $read = parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
+        $read = preg_match('/\G\{\s*[0-9:]/', $text, offset: $pos) === 1
+            ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
+            : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {
             $id = AttributeParser::parse($this->removeAttributeComments(trim(substr($text, $pos + 1, $end - $pos - 1))))['id'] ?? null;
@@ -275,8 +298,55 @@ final class DjotInlineParser extends InlineParser
         return $read;
     }
 
+    /**
+     * The library reads a group behind a word only when its first key starts with a letter, so it reads
+     * `WORD_GROUP` in its place and the word then takes the group itself.
+     *
+     * @return array{textBuffer: string, pos: int}|null
+     */
+    private function readOddKeys(string $text, int $pos, string $textBuffer, Node $parent): ?array
+    {
+        $end = $this->findAttributeEnd($text, $pos);
+        $payload = $end === null ? '' : substr($text, $pos + 1, $end - $pos - 1);
+        if ($end === null || !$this->isValidAttrPayload($payload)) {
+            return null;
+        }
+        $this->wordGroup = [$payload, $text, $end + 1];
+        $boundaryEnd = $this->attributeWordBoundaryEnd;
+        $this->attributeWordBoundaryEnd = $boundaryEnd === $pos ? 0 : -1;
+        $read = parent::parseInlineAttributes(self::WORD_GROUP, 0, $textBuffer, $parent);
+        $this->attributeWordBoundaryEnd = $boundaryEnd;
+        if ($this->takeWordGroup() !== null && $read !== null) {
+            $read['pos'] = $end + 1;
+        }
+
+        return $read;
+    }
+
+    /**
+     * @return array{string, string, int}|null
+     */
+    private function takeWordGroup(): ?array
+    {
+        $group = $this->wordGroup;
+        $this->wordGroup = null;
+
+        return $group;
+    }
+
+    protected function findAttributeEnd(string $text, int $pos): ?int
+    {
+        // Not the library's scan, which would drop the ends it found in the text around the group.
+        return $text === self::WORD_GROUP && $pos === 0 ? strlen($text) - 1 : parent::findAttributeEnd($text, $pos);
+    }
+
     protected function isValidAttrPayload(string $attrStr): bool
     {
+        // djot.js reads `{_` and `{-` as braced markers.
+        if (str_starts_with($attrStr, '_') || str_starts_with($attrStr, '-')) {
+            return false;
+        }
+
         return $this->djotAttributes($attrStr) && parent::isValidAttrPayload($attrStr);
     }
 
@@ -551,7 +621,7 @@ final class DjotInlineParser extends InlineParser
             $this->bracketScanText = $text;
             $this->bracketScanEnds = [];
             $this->bracketScanLabelEnds = [];
-            $this->bracedScanEnds = [];
+            $this->delimiterScanEnds = [];
             $this->scanBrackets($text, null);
         }
     }
@@ -569,13 +639,43 @@ final class DjotInlineParser extends InlineParser
             return parent::parseBracedInline($text, $pos);
         }
         $this->scanText($text);
-        $close = $this->bracedScanEnds[$pos] ?? null;
+        $close = $this->delimiterScanEnds[$pos] ?? null;
         if ($close === null) {
             return null;
         }
-        $node = new $nodeClass();
-        $this->parseInlines($node, substr($text, $pos + 2, $close - $pos - 2), $this->textOrigin + $pos + 2);
-        $end = $close + 2;
+
+        return $this->scannedSpan($text, $pos, $close, 2, new $nodeClass());
+    }
+
+    /**
+     * The library closes a span at a delimiter inside a footnote reference (`x^2[^1]`).
+     *
+     * @param string $text
+     * @param int $pos
+     * @param string $delimiter
+     * @param class-string<\Djot\Node\Node> $nodeClass
+     *
+     * @return array{node: \Djot\Node\Node, pos: int}|null
+     */
+    protected function parseDelimited(string $text, int $pos, string $delimiter, string $nodeClass): ?array
+    {
+        if (!$this->hasNotes) {
+            return parent::parseDelimited($text, $pos, $delimiter, $nodeClass);
+        }
+        $this->scanText($text);
+        $close = $this->delimiterScanEnds[$pos] ?? null;
+
+        return $close === null ? null : $this->scannedSpan($text, $pos, $close, 1, new $nodeClass());
+    }
+
+    /**
+     * @return array{node: \Djot\Node\Node, pos: int}
+     */
+    private function scannedSpan(string $text, int $pos, int $close, int $width, Node $node): array
+    {
+        $start = $pos + $width;
+        $this->parseInlines($node, substr($text, $start, $close - $start), $this->textOrigin + $start);
+        $end = $close + $width;
         if (($text[$end] ?? '') === '{' && !isset(self::BRACED_NODES[$text[$end + 1] ?? ''])) {
             $end = $this->applyConsecutiveAttributes($node, $text, $end);
         }
@@ -712,7 +812,7 @@ final class DjotInlineParser extends InlineParser
      * @param int $at
      * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
      * @param array<string, array<int, int>> $byKind
-     * @param bool $whole Whether the scan reads the whole text, so its braced closers are the ones djot.js matches.
+     * @param bool $whole Whether the scan reads the whole text, so its closers are the ones djot.js matches.
      */
     private function matchDelimiter(string $text, int $at, array &$openers, array &$byKind, bool $whole): int
     {
@@ -733,8 +833,8 @@ final class DjotInlineParser extends InlineParser
             $kind = $braced ? '{' . $char : $char;
             $index = ($byKind[$kind] ?? []) === [] ? null : end($byKind[$kind]);
             if ($index !== null && $openers[$index][2] !== $at - 1) {
-                if ($braced && $whole) {
-                    $this->bracedScanEnds[$openers[$index][1]] = $at;
+                if ($whole) {
+                    $this->delimiterScanEnds[$openers[$index][1]] = $at;
                 }
                 $this->dropOpeners($openers, $byKind, $index);
 
