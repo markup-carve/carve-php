@@ -86,14 +86,17 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         $tag = 'h' . $node->getLevel();
         $content = $this->renderChildren($node) . '</' . $tag . '>';
-        $id = (string)$node->getAttribute('id');
-        $topLevel = $node->getParent() instanceof Document;
-        // An empty id is no authored id there.
-        $attributes = $this->renderAttributesExcluding($node, $topLevel && $id === '' ? ['id'] : []);
+        if (!$node->getParent() instanceof Document) {
+            return '<' . $tag . $this->renderAttributesExcluding($node, []) . '>' . $content . "\n";
+        }
+        $attributes = $node->getAttributes();
+        // djot.js knows the lowercase name only; an empty id in any case is none to the HTML importer.
+        if ((string)($attributes['id'] ?? '') !== '' && count($attributes) > 1) {
+            return '<section' . $this->renderAttributesExcluding($node, []) . '><' . $tag . '>' . $content . "</section>\n";
+        }
+        $emptyId = (array_change_key_case($attributes)['id'] ?? null) === '';
 
-        return $topLevel && $id !== '' && count($node->getAttributes()) > 1
-            ? '<section' . $attributes . '><' . $tag . '>' . $content . "</section>\n"
-            : '<' . $tag . $attributes . '>' . $content . "\n";
+        return '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content . "\n";
     }
 
     /**
