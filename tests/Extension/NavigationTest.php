@@ -415,6 +415,57 @@ final class NavigationTest extends TestCase
         );
     }
 
+    /**
+     * @return array<string, array{\MarkupCarve\Carve\Extension\ExtensionDefinition, string}>
+     */
+    public static function headingReferenceReaders(): array
+    {
+        return [
+            'headingNumbers' => [Navigation::headingNumbers(), ''],
+            'headingPermalinks' => [Navigation::headingPermalinks(), ''],
+            'headingReference' => [Navigation::headingReference(), ' class="heading-ref"'],
+        ];
+    }
+
+    /**
+     * carve#7556, EXT-150 to EXT-152: keys are compared as written.
+     */
+    #[DataProvider('headingReferenceReaders')]
+    public function testDefinitionInAnotherCaseLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    {
+        $this->assertStringContainsString(
+            '<p>See <a href="#Foo"' . $attrs . '>Foo</a> and <a href="https://e.com">foo</a>.</p>',
+            self::html("= Foo\n\nSee [Foo][] and [foo][].\n\n[foo]: https://e.com\n", $extension),
+        );
+    }
+
+    /**
+     * carve#7571, EXT-153: a key is looked up in the file of the reference, then outward.
+     */
+    #[DataProvider('headingReferenceReaders')]
+    public function testDefinitionOfAnotherFileLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    {
+        $files = ['own' => "In [Foo][].\n\n[Foo]: #own\n", 'bare' => "Out [Foo][] [Bar][].\n"];
+        $html = Carve::render("= Foo\n\nSee [Foo][].\n\n{{ own }}\n\n{{ bare }}\n\n[Bar]: #bar\n", [
+            'includes' => static fn (array $request): array => ['id' => $request['path'], 'text' => $files[$request['path']]],
+            'extensions' => [$extension],
+        ]);
+        $link = '<a href="#Foo"' . $attrs . '>Foo</a>';
+        $this->assertStringContainsString('<p>See ' . $link . '.</p>', $html);
+        $this->assertStringContainsString('<p>In <a href="#own">Foo</a>.</p>', $html);
+        $this->assertStringContainsString('<p>Out ' . $link . ' <a href="#bar">Bar</a>.</p>', $html);
+    }
+
+    public function testSnippetCopyReadsTheDefinitionsOfItsFile(): void
+    {
+        $html = Carve::render("= Foo\n\n{{ a }}\n\n{{ \$s }}\n\n[Foo][]\n", [
+            'includes' => static fn (): array => ['id' => 'a', 'text' => "{\$s}: In [x][Foo].\n\n[Foo]: #Foo\n"],
+            'extensions' => [Navigation::headingReference()],
+        ]);
+        $this->assertStringContainsString('<p>In <a href="#Foo">x</a>.</p>', $html);
+        $this->assertStringContainsString('<p><a href="#Foo" class="heading-ref">Foo</a></p>', $html);
+    }
+
     public function testExternalLinks(): void
     {
         $this->assertSame(

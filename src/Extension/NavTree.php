@@ -322,11 +322,6 @@ final class NavTree
         }
     }
 
-    private static function referenceKey(string $key): string
-    {
-        return strtolower((string)preg_replace('/\s+/u', ' ', trim($key)));
-    }
-
     /**
      * The links that are references a heading resolved (C2-H-083), before or after `freezeReferences()`.
      *
@@ -334,27 +329,23 @@ final class NavTree
      */
     public static function headingReferences(Node $view): array
     {
-        $definitions = [];
         $links = [];
-        self::visit($view, static function (Node $node) use (&$definitions, &$links): void {
-            if ($node->type === 'link_reference_definition') {
-                $definitions[self::referenceKey(PlainText::str($node->f['key'] ?? ''))] = true;
+        self::visit($view, static function (Node $node) use (&$links): void {
+            // A reference a definition resolved keeps that definition, from its own file (C2-I-081, C2-N-054).
+            if ($node->type !== 'link' || $node->linkDefinition !== null) {
+                return;
             }
             $href = $node->f['href'] ?? null;
             $data = $node->f['data'] ?? null;
             if (
-                $node->type === 'link' && is_string($href) && str_starts_with($href, '#')
+                is_string($href) && str_starts_with($href, '#')
                 && (isset($node->f['key']) || is_array($data) && in_array(self::HEADING_REFERENCE, $data, true))
             ) {
                 $links[] = $node;
             }
         }, true);
 
-        return array_values(array_filter(
-            $links,
-            static fn (Node $link): bool => !isset($link->f['key'])
-                || !isset($definitions[self::referenceKey(PlainText::str($link->f['key']))]),
-        ));
+        return $links;
     }
 
     /**
