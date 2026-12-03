@@ -235,6 +235,18 @@ final class Markdown
     private array $footnotes = [];
 
     /**
+     * @var array<int|string, true>
+     */
+    private array $reservedFootnoteKeys = [];
+
+    /**
+     * @var array<int, array{key: string, definition: string}>
+     */
+    private array $inlineNotes = [];
+
+    private int $nextInlineNote = 1;
+
+    /**
      * @var array<string, true>
      */
     private array $referenced = [];
@@ -1587,7 +1599,20 @@ final class Markdown
 
     private function inlineInlineFootnote(Node $node): string
     {
-        return $this->x->outsideLinks(fn (): string => '^[' . $this->inlines($node->children ?? []) . ']');
+        $id = spl_object_id($node);
+        if (isset($this->inlineNotes[$id])) {
+            return '[^' . $this->inlineNotes[$id]['key'] . ']';
+        }
+        while (isset($this->reservedFootnoteKeys[$this->nextInlineNote])) {
+            $this->nextInlineNote++;
+        }
+        $key = (string)$this->nextInlineNote++;
+        $this->reservedFootnoteKeys[$key] = true;
+        $body = $this->x->outsideLinks(fn (): string => $this->inlines($node->children ?? []));
+        $definition = self::withMarker('[^' . $key . ']: ', self::paragraphText($body) . "\n\n", 4);
+        $this->inlineNotes[$id] = ['key' => $key, 'definition' => $definition];
+
+        return '[^' . $key . ']';
     }
 
     private function inlineSymbol(Node $node): string
@@ -1824,8 +1849,9 @@ final class Markdown
                 '/^(\d{1,9})([.)])(?=[ \t]|$)/u',
                 '/^>/u',
                 '/^(#{1,6})(?=[ \t]|$)/u',
+                '/^(\[\^(?:[^\]\\\\]|\\\\.)+\]):/u',
             ],
-            ['\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1'],
+            ['\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1', '$1\\\\:'],
             $text,
             1,
         );
@@ -2954,6 +2980,8 @@ final class Markdown
         foreach ($nodes as $node) {
             if ($node->type === 'strong' && !self::hasAttributes($node->f['attrs'] ?? null)) {
                 array_push($out, ...self::unwrapStrong($node->children ?? []));
+            } elseif ($node->type === 'inline_footnote') {
+                $out[] = $node;
             } elseif ($node->children !== null) {
                 $copy = clone $node;
                 $copy->children = self::unwrapStrong($node->children);
@@ -2971,13 +2999,64 @@ final class Markdown
         if ($this->profile !== null && !$this->profile->allowsBlockType('footnote')) {
             return '';
         }
-        $out = '';
+        $definitions = [];
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
             $body = $this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? []));
-            $out .= self::withMarker('[^' . self::escapeHtml(Exporter::str($child->f['key'] ?? '')) . ']: ', $body, 4);
+            $definitions[spl_object_id($child)] = self::withMarker(
+                '[^' . self::escapeHtml(Exporter::str($child->f['key'] ?? '')) . ']: ',
+                $body,
+                4,
+            );
+        }
+        if ($definitions === [] && $this->inlineNotes === []) {
+            return '';
+        }
+
+        return $this->orderedFootnoteSection($this->x->document, $definitions);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $root
+     * @param array<int, string> $definitions
+     */
+    private function orderedFootnoteSection(Node $root, array $definitions): string
+    {
+        $out = '';
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $id = spl_object_id($node);
+            $out .= $definitions[$id] ?? $this->inlineNotes[$id]['definition'] ?? '';
+            $children = [];
+            self::appendSourceNodes($node->f['title'] ?? null, $children);
+            self::appendSourceNodes($node->children, $children);
+            self::appendSourceNodes($node->f['caption'] ?? null, $children);
+            foreach ($node->f as $key => $value) {
+                if ($key !== 'title' && $key !== 'caption') {
+                    self::appendSourceNodes($value, $children);
+                }
+            }
+            for ($at = count($children) - 1; $at >= 0; $at--) {
+                $pending[] = $children[$at];
+            }
         }
 
         return $out;
+    }
+
+    /**
+     * @param mixed $value
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private static function appendSourceNodes(mixed $value, array &$nodes): void
+    {
+        if ($value instanceof Node) {
+            $nodes[] = $value;
+        } elseif (is_array($value)) {
+            foreach ($value as $item) {
+                self::appendSourceNodes($item, $nodes);
+            }
+        }
     }
 
     private function frontmatter(): string
@@ -3072,6 +3151,9 @@ final class Markdown
             $key = $node->f['key'] ?? null;
             if (is_string($key) && $node->type === 'footnote') {
                 $this->footnotes[$key] = true;
+                $this->reservedFootnoteKeys[$key] = true;
+            } elseif (is_string($key) && $node->type === 'footnote_ref') {
+                $this->reservedFootnoteKeys[$key] = true;
             } elseif (is_string($key) && ($node->type === 'link' || $node->type === 'image') && !Exporter::isUnresolved($node)) {
                 $this->referenced[$key] = true;
             } elseif (!$this->autolinkCandidates) {
