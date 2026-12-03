@@ -50,6 +50,46 @@ final class LineEndBlanks
     }
 
     /**
+     * `trimmed()` for a node below the root, whose dropped texts are added to `$removed`.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param array<string, array<int>> $removed
+     *
+     * @return array<mixed>
+     */
+    public static function below(array $node, string $path, array &$removed): array
+    {
+        return self::node($node, $path, [], $removed) ?? $node;
+    }
+
+    /**
+     * The path in the supplied tree of `$path` in the trimmed one.
+     *
+     * @param string $path
+     * @param array<string, array<int>> $removed
+     */
+    public static function suppliedPath(string $path, array $removed): string
+    {
+        if ($removed === []) {
+            return $path;
+        }
+        $supplied = '';
+        foreach ($path === '' ? [] : explode('/', substr($path, 1)) as $step) {
+            $gone = $removed[$supplied] ?? [];
+            sort($gone);
+            foreach (ctype_digit($step) ? $gone : [] as $at) {
+                if ($at <= (int)$step) {
+                    $step = (string)((int)$step + 1);
+                }
+            }
+            $supplied .= '/' . $step;
+        }
+
+        return $supplied;
+    }
+
+    /**
      * The layout record with each node path moved past the dropped texts before it; an entry of a dropped text goes.
      *
      * @param array<mixed>|null $layout

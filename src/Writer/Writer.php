@@ -377,6 +377,12 @@ final class Writer
 
             return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
         }
+        $flat = FlatSlots::of($tree);
+        if ($flat !== null) {
+            $written = self::writeWithDiagnostics($flat->tree, $flat->layout($layout), $options, $readsSupplied);
+
+            return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
+        }
 
         // A write nested in another, as of an extension body, keeps its own group check.
         $captured = self::$captured;
