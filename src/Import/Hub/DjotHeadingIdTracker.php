@@ -4,54 +4,42 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Node\Block\Heading;
-use Djot\Node\Inline\Code;
-use Djot\Node\Inline\FootnoteRef;
-use Djot\Node\Inline\HardBreak;
-use Djot\Node\Inline\Image;
-use Djot\Node\Inline\Math;
-use Djot\Node\Inline\SoftBreak;
-use Djot\Node\Inline\Symbol;
-use Djot\Node\Inline\Text;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Node;
 use Djot\Renderer\HeadingIdTracker;
 
 /**
- * Djot.js includes image alt text in an implicit heading reference's label. The PHP library includes it in the id,
- * but omits it from that label. Keep the library's text reading for headings without images.
+ * The library labels a heading by its rendered text, djot.js by its string content.
  */
 final class DjotHeadingIdTracker extends HeadingIdTracker
 {
+    public function __construct(private readonly DjotInlineParser $inlineParser, ?Closure $idTransformer = null)
+    {
+        parent::__construct($idTransformer);
+    }
+
     public function getPlainText(Node $node): string
     {
-        return $node instanceof Heading && self::hasImage($node) ? self::text($node) : parent::getPlainText($node);
+        return $node instanceof Heading ? $this->inlineParser->headingKey($node) : parent::getPlainText($node);
     }
 
-    private static function hasImage(Node $node): bool
+    /**
+     * The library leaves escaped characters out of an id, so a reference would miss its heading.
+     */
+    protected function extractPlainText(Node $node, bool $forId = false): string
     {
-        foreach ($node->getChildren() as $child) {
-            if ($child instanceof Image || self::hasImage($child)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $node instanceof EscapedText ? $node->getContent() : parent::extractPlainText($node, $forId);
     }
 
-    private static function text(Node $node): string
+    /**
+     * Carve numbers the second heading of an id `-2`, the library `-1`.
+     */
+    protected function dedupe(string $baseId): string
     {
-        $text = '';
-        foreach ($node->getChildren() as $child) {
-            $text .= match (true) {
-                $child instanceof FootnoteRef => '',
-                $child instanceof Text, $child instanceof Code, $child instanceof Math => $child->getContent(),
-                $child instanceof SoftBreak, $child instanceof HardBreak => ' ',
-                $child instanceof Symbol => ':' . $child->getName() . ':',
-                $child instanceof Image => $child->getAlt(),
-                default => self::text($child),
-            };
-        }
+        $this->usedIds[$baseId] = isset($this->usedIds[$baseId]) ? max(1, $this->usedIds[$baseId]) : 0;
 
-        return $text;
+        return $this->usedIds[$baseId] === 0 ? $baseId : parent::dedupe($baseId);
     }
 }
