@@ -871,18 +871,69 @@ final class Whitespace
      */
     public static function mathValue(string $value, HtmlNode $node, ImportContext $context): string
     {
+        $trimmed = implode("\n", self::lineEdges($value));
+        if ($trimmed !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace at a line edge of a math value removed');
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * C2-M-050: an alt text is inline content of its paragraph, so it holds no blank line and no space at a line edge.
+     */
+    public static function altLines(string $value, HtmlNode $node, ImportContext $context): string
+    {
+        if (!str_contains($value, "\n")) {
+            return $value;
+        }
+        $lines = self::lineEdges(str_replace("\r\n", "\n", $value));
+        $last = count($lines) - 1;
+        foreach ($lines as $index => $line) {
+            if ($line === '' && $index !== 0 && $index !== $last) {
+                unset($lines[$index]);
+            }
+        }
+        $alt = implode("\n", $lines);
+        $context->altMarker = $context->altMarker || preg_match('/\n(?:[-*]|[0-9]*[.)]|[A-Za-z][.)]) /', $alt) === 1;
+        if ($alt !== $value) {
+            $context->report($node, 'import-whitespace-normalized', 'Whitespace around a line ending of an alt text removed');
+        }
+
+        return $alt;
+    }
+
+    /**
+     * The image with its alt text on one line.
+     *
+     * @param array<string, mixed> $image
+     *
+     * @return array<string, mixed>
+     */
+    public static function joinAltLines(array $image): array
+    {
+        if (is_string($image['alt'] ?? null)) {
+            $image['alt'] = str_replace("\n", ' ', $image['alt']);
+        }
+
+        return $image;
+    }
+
+    /**
+     * The lines of `value` without the spaces and tabs that a parse removes at their edges (C2-I-002).
+     *
+     * @return array<int, string>
+     */
+    private static function lineEdges(string $value): array
+    {
         $lines = explode("\n", $value);
         $last = count($lines) - 1;
         foreach ($lines as $index => $line) {
             $start = $index === 0 ? $line : ltrim($line, self::HORIZONTAL);
             $lines[$index] = $index === $last ? $start : self::lineEnd($start);
         }
-        $trimmed = implode("\n", $lines);
-        if ($trimmed !== $value) {
-            $context->report($node, 'import-whitespace-normalized', 'Whitespace at a line edge of a math value removed');
-        }
 
-        return $trimmed;
+        return $lines;
     }
 
     /**

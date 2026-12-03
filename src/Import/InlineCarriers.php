@@ -910,7 +910,7 @@ final class InlineCarriers
         if ($alt === '') {
             $out['decorative'] = true;
         } elseif ($alt !== null) {
-            $out['alt'] = $alt;
+            $out['alt'] = Whitespace::altLines($alt, $node, $this->context);
         }
         if ($ref !== null) {
             $this->define($ref['key'], $src, $node);

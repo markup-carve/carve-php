@@ -100,6 +100,11 @@ final class ImportContext
      */
     public bool $commentEmptyTerms = false;
 
+    /**
+     * A line of an alt text opens as a list item does, which the writer does not escape (carve#7523).
+     */
+    public bool $altMarker = false;
+
     public ?string $djotImageAlt = null;
 
     /**
