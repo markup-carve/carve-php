@@ -3164,12 +3164,11 @@ final class Text
         if (AttributeParser::readRun($run, 0, strlen($run), new Attrs()) >= 0) {
             return false;
         }
-        while ($node !== false && $node < $end && isset($c->flatAtoms[$node])) {
-            $next = strpos($flat, "\0", $node + 1);
-            $stop = $next === false || $next > $end ? $end : $next;
-            $run .= $c->flatAtoms[$node] . self::asWritten(substr($flat, $node + 1, $stop - $node - 1));
-            $node = $stop < $end ? $stop : false;
+        $spelled = self::withAtoms($run, $flat, $node, $end, $c);
+        if ($spelled === null) {
+            return false;
         }
+        [$run, $node] = $spelled;
         $valid = AttributeParser::readRun($run, 0, strlen($run), new Attrs()) >= 0;
         if ($node === false || $valid) {
             return $valid;
@@ -3187,6 +3186,38 @@ final class Text
         }
 
         return false;
+    }
+
+    /**
+     * The run with the atoms from `$node` on and the text between them, and the node it stops at; null once no text
+     * behind the run completes an attribute block.
+     *
+     * @param string $run
+     * @param string $flat
+     * @param int $node
+     * @param int $end
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return array{string, int|false}|null
+     */
+    private static function withAtoms(string $run, string $flat, int $node, int $end, Context $c): ?array
+    {
+        $tested = 0;
+        while ($node !== false && $node < $end && isset($c->flatAtoms[$node])) {
+            // Each test reads the whole run, so the next one waits until it has doubled.
+            if (strlen($run) >= 2 * $tested) {
+                if (AttributeParser::readRun($run, 0, strlen($run), new Attrs()) < 0 && !AttributeParser::$ranOut) {
+                    return null;
+                }
+                $tested = strlen($run);
+            }
+            $next = strpos($flat, "\0", $node + 1);
+            $stop = $next === false || $next > $end ? $end : $next;
+            $run .= $c->flatAtoms[$node] . self::asWritten(substr($flat, $node + 1, $stop - $node - 1));
+            $node = $stop < $end ? $stop : false;
+        }
+
+        return [$run, $node];
     }
 
     /**
