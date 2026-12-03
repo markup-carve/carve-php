@@ -850,7 +850,11 @@ final class BlockReader
             }
             $last = count($pieces) - 1;
             foreach ($pieces as $i => $piece) {
-                $children = $this->lineInline($piece, $stanza, $i === $last && !$closing);
+                $parts = $this->lineInline($piece, $stanza, $i === 0, $i === $last && !$closing);
+                $children = array_pop($parts);
+                foreach ($parts as $part) {
+                    $lines[] = ['type' => 'line', 'children' => $part];
+                }
                 if ($i === $last ? $closing : self::needsHardBreak($children)) {
                     $children[] = ['type' => 'hard_break'] + Attrs::of($breaks[$i], context: $this->context);
                 } elseif (isset($breaks[$i])) {
@@ -895,13 +899,66 @@ final class BlockReader
     }
 
     /**
+     * The lines of the content between two edges of a stanza. A line feed is read by C2-M-015 and C2-M-017 first: at the
+     * stanza's edges it is C2-M-018, after a `<br>` it is the layout of a render, and inside the content it ends a line,
+     * as the canonical source spells it (CC-2797, carve#7411).
+     *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
+     * @param bool $stanzaStart
      * @param bool $stanzaEnd
      *
-     * @return array<array<string, mixed>>
+     * @return non-empty-array<array<array<string, mixed>>>
      */
-    private function lineInline(array $nodes, HtmlNode $host, bool $stanzaEnd = false): array
+    private function lineInline(array $nodes, HtmlNode $host, bool $stanzaStart, bool $stanzaEnd): array
+    {
+        [$children, $dropped] = $this->sourcedInline($nodes);
+        // Counted before C2-M-111 reads no-break spaces as spaces, which stay content.
+        $end = $children[count($children) - 1] ?? null;
+        $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
+        // C2-H-043: a render writes `<br>` and a line feed, and C2-M-017 removes the spaces and tabs after it.
+        if (!$stanzaStart && ($children[0]['type'] ?? null) === 'soft_break') {
+            array_shift($children);
+            $this->trimLineStart($children, $host);
+        }
+        // C2-M-017: a line feed directly before a `<br>` is removed with the break, in the same report.
+        if (!$stanzaEnd) {
+            $children[] = ['type' => 'hard_break'];
+        }
+        $content = Whitespace::breaks($children, $host, $this->context, $nodes, $dropped, keepSources: true);
+        if (!$stanzaEnd) {
+            array_pop($content);
+        }
+        if ($stanzaStart) {
+            $this->dropEdgeBreak($content, false, $host);
+        }
+        if ($stanzaEnd) {
+            $this->dropEdgeBreak($content, true, $host);
+        }
+        $lines = [];
+        foreach (self::splitLines(Whitespace::withoutSources($content)) as $line) {
+            $lead = true;
+            $lines[] = self::verseSpaces(Whitespace::coalesce($line), $lead);
+        }
+        if ($tail === 0) {
+            return $lines;
+        }
+        $source = $end['_htmlSourceLast'] ?? null;
+        $source = $source instanceof HtmlNode ? $source : ($nodes[count($nodes) - 1] ?? $host);
+        $last = count($lines) - 1;
+        $lines[$last] = $this->trimStanzaEnd($lines[$last], $tail, $source);
+
+        return $lines;
+    }
+
+    /**
+     * The inline content of `$nodes` with the HTML node of each part, and the positions whose result was empty.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     *
+     * @return array{array<array<string, mixed>>, array<int, true>}
+     */
+    private function sourcedInline(array $nodes): array
     {
         $children = [];
         $dropped = [];
@@ -912,22 +969,79 @@ final class BlockReader
             }
             array_push($children, ...$part);
         }
-        $children = Whitespace::coalesce($children);
-        // Counted before C2-M-111 reads no-break spaces as spaces, which stay content.
-        $end = $children[count($children) - 1] ?? null;
-        $tail = $stanzaEnd && $end !== null && $end['type'] === 'text' ? self::trailingHorizontal(J::str($end, 'value')) : 0;
-        if (($children[0]['type'] ?? null) === 'soft_break') {
+
+        return [Whitespace::coalesce($children), $dropped];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     *
+     * @return non-empty-array<array<array<string, mixed>>>
+     */
+    private static function splitLines(array $children): array
+    {
+        $lines = [[]];
+        foreach ($children as $child) {
+            if ($child['type'] === 'soft_break') {
+                $lines[] = [];
+            } else {
+                $lines[count($lines) - 1][] = $child;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * C2-M-018, C2-M-020: a soft break at the start or the end of a line-block stanza, reported at the text node of its
+     * line feed.
+     *
+     * @param array<array<string, mixed>> $children
+     * @param bool $end
+     * @param \MarkupCarve\Carve\Import\HtmlNode $fallback
+     *
+     * @return void
+     */
+    private function dropEdgeBreak(array &$children, bool $end, HtmlNode $fallback): void
+    {
+        $edge = $end ? ($children[count($children) - 1] ?? null) : ($children[0] ?? null);
+        if ($edge === null || $edge['type'] !== 'soft_break') {
+            return;
+        }
+        if ($end) {
+            array_pop($children);
+        } else {
             array_shift($children);
         }
-        $lead = true;
-        $children = self::verseSpaces($children, $lead);
-        $line = Whitespace::breaks(Whitespace::coalesce($children), $host, $this->context, $nodes, $dropped);
-        if ($tail === 0) {
-            return $line;
-        }
-        $source = $end['_htmlSourceLast'] ?? null;
+        $source = Whitespace::sourceOf($edge, false) ?? $fallback;
+        $this->context->report($source, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
+    }
 
-        return $this->trimStanzaEnd($line, $tail, $source instanceof HtmlNode ? $source : ($nodes[count($nodes) - 1] ?? $host));
+    /**
+     * C2-M-017, C2-M-020: the spaces and tabs after the line feed that starts a line-block line.
+     *
+     * @param array<array<string, mixed>> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $fallback
+     *
+     * @return void
+     */
+    private function trimLineStart(array &$children, HtmlNode $fallback): void
+    {
+        $first = $children[0] ?? null;
+        if ($first === null || $first['type'] !== 'text') {
+            return;
+        }
+        $value = ltrim(J::str($first, 'value'), " \t");
+        if ($value === $first['value']) {
+            return;
+        }
+        if ($value === '') {
+            array_shift($children);
+        } else {
+            $children[0]['value'] = $value;
+        }
+        $source = Whitespace::sourceOf($first, true) ?? $fallback;
+        $this->context->report($source, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
     }
 
     private static function trailingHorizontal(string $value): int

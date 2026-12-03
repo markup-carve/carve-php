@@ -42,8 +42,14 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
             $before = self::OPEN . $stanza . '<p>' . $shift . $lead . $open;
             $html = $before . $tail . $close . $after . '</p></div>';
             $end = strlen($before) + strlen($tail) + ($close === '' ? strlen($after) : 0);
+            $ranges = [['#text', strlen($before), $end]];
+            // carve#7411: a line feed that ends the stanza is removed at the text node that holds it (C2-M-018).
+            if ($after === "\n") {
+                $lineFeed = strlen($before) + strlen($tail) + strlen($close);
+                $ranges[] = $close === '' ? $ranges[0] : ['#text', $lineFeed, $lineFeed + 1];
+            }
 
-            self::assertSame(['#text', strlen($before), $end], self::whitespaceRange($html), $html);
+            self::assertSame($ranges, self::whitespaceRanges($html), $html);
         }
     }
 
@@ -54,12 +60,24 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
      */
     private static function whitespaceRange(string $html): array
     {
+        $ranges = self::whitespaceRanges($html);
+        self::assertCount(1, $ranges, $html);
+
+        return $ranges[0];
+    }
+
+    /**
+     * The ranges and foreign node types of every whitespace entry.
+     *
+     * @return array<array{string|null, int, int}>
+     */
+    private static function whitespaceRanges(string $html): array
+    {
         $entries = array_values(array_filter(
             Carve::importHtml($html)->diagnostics,
             static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
         ));
-        self::assertCount(1, $entries, $html);
 
-        return [$entries[0]->foreignType, $entries[0]->startOffset, $entries[0]->endOffset];
+        return array_map(static fn ($entry): array => [$entry->foreignType, $entry->startOffset, $entry->endOffset], $entries);
     }
 }
