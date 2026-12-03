@@ -115,9 +115,11 @@ final class TreeGroupWriter implements GroupWriter
         for ($at = strpos($source, "\n"); $at !== false; $at = strpos($source, "\n", $at + 1)) {
             $lineStarts[] = $at + 1;
         }
+        $paragraphs = [];
         foreach ($group as $at => $node) {
-            self::notePlaces($w, $node, "/children/{$at}", $candidate['ranges'], $lineStarts);
+            self::paragraphs($node, "/children/{$at}", $paragraphs);
         }
+        self::notePlaces($w, $paragraphs, $candidate['ranges'], $lineStarts);
     }
 
     /**
@@ -691,40 +693,97 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * The outermost paragraphs at and below `$node`, by path.
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param string $path
-     * @param array<string, array{int, int}> $ranges
-     * @param list<int> $lineStarts
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
      */
-    private static function notePlaces(WriterState $w, Node $node, string $path, array $ranges, array $lineStarts): void
+    private static function paragraphs(Node $node, string $path, array &$paragraphs): void
     {
         if ($node->type === 'paragraph') {
-            // The marked write ranges the inlines, so a paragraph starts where its first inline starts.
-            $start = null;
-            foreach ($ranges as $own => [$from]) {
-                if (str_starts_with($own, $path . '/') && ($start === null || $from < $start)) {
-                    $start = $from;
-                }
-            }
-            if ($start === null) {
-                return;
-            }
-            $line = 0;
-            while (isset($lineStarts[$line + 1]) && $lineStarts[$line + 1] <= $start) {
-                $line++;
-            }
-            $column = $start - $lineStarts[$line];
-            if ($column < WriterState::PLACE_COLUMNS) {
-                $w->starts[] = [$node, $line * WriterState::PLACE_COLUMNS + $column];
-            }
+            $paragraphs[$path] = $node;
 
             return;
         }
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
-                self::notePlaces($w, $child, $own, $ranges, $lineStarts);
+                self::paragraphs($child, $own, $paragraphs);
+            }
+        }
+    }
+
+    /**
+     * The path of the paragraph that holds the node at `$path`, or null.
+     *
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
+     */
+    private static function paragraphAbove(string $path, array $paragraphs): ?string
+    {
+        while (($end = strrpos($path, '/')) > 0) {
+            $path = substr($path, 0, $end);
+            if (isset($paragraphs[$path])) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The marked write ranges the inlines, so a paragraph starts where its first inline starts.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
+     * @param array<string, array{int, int}> $ranges
+     *
+     * @return array<string, int>
+     */
+    private static function firstOffsets(array $paragraphs, array $ranges): array
+    {
+        $starts = [];
+        $paragraph = null;
+        foreach ($ranges as $path => [$from]) {
+            // The ranges of one paragraph stand together.
+            if ($paragraph === null || !str_starts_with($path, $paragraph . '/')) {
+                $paragraph = self::paragraphAbove($path, $paragraphs);
+            }
+            if ($paragraph !== null && $from < ($starts[$paragraph] ?? PHP_INT_MAX)) {
+                $starts[$paragraph] = $from;
+            }
+        }
+
+        return $starts;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
+     * @param array<string, array{int, int}> $ranges
+     * @param list<int> $lineStarts
+     */
+    private static function notePlaces(WriterState $w, array $paragraphs, array $ranges, array $lineStarts): void
+    {
+        $starts = self::firstOffsets($paragraphs, $ranges);
+        foreach ($paragraphs as $path => $node) {
+            $start = $starts[$path] ?? null;
+            if ($start === null) {
+                continue;
+            }
+            $line = 0;
+            $high = count($lineStarts) - 1;
+            while ($line < $high) {
+                $middle = ($line + $high + 1) >> 1;
+                if ($lineStarts[$middle] <= $start) {
+                    $line = $middle;
+                } else {
+                    $high = $middle - 1;
+                }
+            }
+            $column = $start - $lineStarts[$line];
+            if ($column < WriterState::PLACE_COLUMNS) {
+                $w->starts[] = [$node, $line * WriterState::PLACE_COLUMNS + $column];
             }
         }
     }
