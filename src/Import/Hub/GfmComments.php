@@ -113,6 +113,8 @@ final class GfmComments
     }
 
     /**
+     * C2-B-138: a line comment below an item that ends with a list is read into the last item of that list.
+     *
      * @param array<mixed> $list
      * @param array<mixed> $comment
      *
@@ -125,7 +127,18 @@ final class GfmComments
         if ($last === null || !is_array($items[$last]) || !is_array($items[$last]['children'] ?? null)) {
             return null;
         }
-        $items[$last]['children'][] = $comment;
+        $children = $items[$last]['children'];
+        $end = array_key_last($children);
+        $inner = $end === null ? null : $children[$end];
+        $attached = ($comment['form'] ?? null) === 'line' && is_array($inner) && ($inner['type'] ?? null) === 'list'
+            ? self::intoLastItem($inner, $comment)
+            : null;
+        if ($attached === null) {
+            $children[] = $comment;
+        } else {
+            $children[$end] = $attached;
+        }
+        $items[$last]['children'] = $children;
         $list['children'] = $items;
 
         return $list;
