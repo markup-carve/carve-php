@@ -186,6 +186,120 @@ final class InlineReader
         if ($use !== null) {
             return $use;
         }
+        $nodes = $this->elementInline($node);
+
+        return $this->context->splitLines ? $this->splitAtBreaks($nodes, $node) : $nodes;
+    }
+
+    /**
+     * The inline content of a stanza as its lines, each with the break that ends it (carve#7425).
+     *
+     * @param array<array<string, mixed>> $children
+     *
+     * @return non-empty-array<array{children: array<array<string, mixed>>, end: array<string, mixed>|null}>
+     */
+    public static function partsAtBreaks(array $children): array
+    {
+        $parts = [];
+        $part = [];
+        foreach ($children as $child) {
+            if ($child['type'] === 'soft_break' || $child['type'] === 'hard_break') {
+                $parts[] = ['children' => $part, 'end' => $child];
+                $part = [];
+            } else {
+                $part[] = $child;
+            }
+        }
+        $parts[] = ['children' => $part, 'end' => null];
+
+        return $parts;
+    }
+
+    /**
+     * carve#7425, C2-H-186: an inline element around a line end of a stanza is one copy per line with the breaks
+     * between them. A copy that holds nothing is not written; when none holds anything, C2-M-069 reads the empty element.
+     *
+     * @param array<array<string, mixed>> $nodes
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function splitAtBreaks(array $nodes, HtmlNode $node): array
+    {
+        $out = [];
+        foreach ($nodes as $item) {
+            // A note has lines of its own.
+            $parts = isset($item['children']) && $item['type'] !== 'inline_footnote' ? self::partsAtBreaks(J::nodes($item)) : [];
+            if (count($parts) < 2) {
+                $out[] = $item;
+            } else {
+                array_push($out, ...$this->lineCopies($item, $parts, $node));
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @param array<array{children: array<array<string, mixed>>, end: array<string, mixed>|null}> $parts
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function lineCopies(array $item, array $parts, HtmlNode $node): array
+    {
+        $out = [];
+        $copies = 0;
+        foreach ($parts as ['children' => $children, 'end' => $end]) {
+            if ($children !== []) {
+                $out[] = $this->lineCopy($item, $children, $copies === 0);
+                $copies++;
+            }
+            if ($end !== null) {
+                $out[] = $end;
+            }
+        }
+        $this->context->nodeBudget?->chargeCopies($copies - 1);
+
+        return $copies > 0 ? $out : [...$this->nonEmpty([['children' => []] + $item], $node), ...$out];
+    }
+
+    /**
+     * The copy of `$item` on one line; an id stays on the first one (C2-M-072).
+     *
+     * @param array<string, mixed> $item
+     * @param array<array<string, mixed>> $children
+     * @param bool $first
+     *
+     * @return array<string, mixed>
+     */
+    private function lineCopy(array $item, array $children, bool $first): array
+    {
+        $item['children'] = $children;
+        if ($first) {
+            return $item;
+        }
+        $attrs = J::attrs($item);
+        unset($attrs['id'], $item['attrs']);
+        if ($attrs !== []) {
+            $item['attrs'] = $attrs;
+        }
+        $form = $item['_referenceFormCarrier'] ?? null;
+        if (is_int($form)) {
+            // Each copy is read back on its own.
+            $item['_referenceFormCarrier'] = count($this->context->referenceForms);
+            $this->context->referenceForms[] = $this->context->referenceForms[$form];
+        }
+
+        return $item;
+    }
+
+    /**
+     * @return array<array<string, mixed>>
+     */
+    private function elementInline(HtmlNode $node): array
+    {
         $own = $this->carriers->read($node);
         if ($own !== null) {
             return $this->nonEmpty($own, $node, true);

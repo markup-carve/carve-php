@@ -68,4 +68,12 @@ final class HtmlNodeBudget
             throw new ImportLimitError();
         }
     }
+
+    public function chargeCopies(int $copies): void
+    {
+        $this->count += max(0, $copies);
+        if ($this->count > $this->maximum) {
+            throw new ImportLimitError();
+        }
+    }
 }
