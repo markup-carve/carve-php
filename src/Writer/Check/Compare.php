@@ -27,6 +27,11 @@ final class Compare
     private const LEAD = 'a ';
 
     /**
+     * @var int The characters of a task box.
+     */
+    private const BOX_LENGTH = 3;
+
+    /**
      * C2-A-162: positions and the results of resolution are not compared.
      *
      * @var list<string>
@@ -3041,6 +3046,32 @@ final class Compare
     }
 
     /**
+     * The parse holds no text for the task box and the blanks behind it, which start the texts of `$es`.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private static function stepOverBox(array $es, Cursor $at): void
+    {
+        $left = self::BOX_LENGTH;
+        while (($node = $es[$at->i] ?? null)?->type === 'text') {
+            $value = $node->value ?? '';
+            $length = strlen($value);
+            $end = min($left, $length);
+            $left -= $end;
+            while ($left === 0 && $end < $length && self::isBlank($value[$end])) {
+                $end++;
+            }
+            if ($end < $length) {
+                $at->vi = $end;
+
+                return;
+            }
+            $at->i++;
+        }
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
@@ -3049,6 +3080,9 @@ final class Compare
     private static function compareWritten(Check $c, array $es, array $as, Node $owner): void
     {
         $at = new Cursor();
+        if ($c->boxed !== null && ($es[0] ?? null) === $c->boxed) {
+            self::stepOverBox($es, $at);
+        }
         $esCount = count($es);
         while ($at->i < $esCount) {
             self::setAnchor($es, $as, $at);
@@ -3373,6 +3407,26 @@ final class Compare
     }
 
     /**
+     * C2-B-046: the parse read a task box at the start of the item `$e`, which has none. The opening bracket of its text
+     * takes the backslash and gives the kind `[` (C2-W-088), and the comparison of that text starts behind the box.
+     * Returns false where there is no such box.
+     */
+    private static function escapeTaskBox(Check $c, Node $e, Node $a): bool
+    {
+        if ($e->type !== 'list_item' || $e->field('task') !== null || $a->field('task') === null) {
+            return false;
+        }
+        $lead = (($e->children()[0] ?? null)?->children() ?? [])[0] ?? null;
+        if ($lead?->type !== 'text' || !str_starts_with($lead->value ?? '', '[') || !self::escapeAt($c, $lead, 0)) {
+            return false;
+        }
+        $c->boxed = $lead;
+        $c->misaligned = true;
+
+        return true;
+    }
+
+    /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
     private static function compareBlock(Check $c, Node $e, Node $a, bool $absorbed = false): bool
@@ -3401,7 +3455,9 @@ final class Compare
         if ($e->type === 'paragraph' && $e->field('attrs') === null && $a->field('attrs') !== null) {
             self::escapeLineStart($c, $e->children(), 0, $e);
         }
-        self::compareFields($c, $e, $a);
+        if (!self::escapeTaskBox($c, $e, $a)) {
+            self::compareFields($c, $e, $a);
+        }
         // A content that ended early in another block keeps nothing of this one from being compared.
         $c->cut = false;
         if (self::isInlineParent($e)) {

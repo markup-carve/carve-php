@@ -884,12 +884,11 @@ final class Text
     }
 
     /**
-     * A task box at the start of an item's text, `[ ]` or `[x]` before a space or the end, reports the kind `[`; with
-     * a bracket right behind its space it does not, as carve-js and carve-rs write it.
+     * C2-W-088: a task box at the start of an item's text reports the kind `[`.
      */
     private static function taskBox(string $value, int $i): bool
     {
-        return preg_match('/\G\[[ xX]\](?:$|[ \t]+(?!\[))/', $value, $m, 0, $i) === 1;
+        return preg_match('~\G\[[ xX_/!\->?]\](?:$|[ \t])~', $value, $m, 0, $i) === 1;
     }
 
     /**

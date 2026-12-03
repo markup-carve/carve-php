@@ -86,6 +86,11 @@ final class Check
      */
     public array $ownEscapes = [];
 
+    /**
+     * The text whose start the parse read as a task box.
+     */
+    public ?Node $boxed = null;
+
     public bool $cut = false;
 
     /**
