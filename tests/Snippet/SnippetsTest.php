@@ -415,6 +415,32 @@ final class SnippetsTest extends TestCase
         TreeReader::read('{"type":"document","astVersion":"2.0","children":[{"type":"snippet_use","name":"v","mode":"inline"}]}');
     }
 
+    public function testC2H214TheParagraphOfABlockUseCarriesTheLineOfTheUse(): void
+    {
+        $lines = ['sourceLines' => true];
+        $this->assertSame(
+            "<p data-source-line=\"3\">A <span class=\"c\">1</span>.</p>\n<p class=\"c\" data-source-line=\"5\">1</p>\n"
+            . '<p data-source-line="7">{{ $nope }}</p>',
+            Carve::render("{\$v .c}: 1\n\nA {{ \$v }}.\n\n{{ \$v }}\n\n{{ \$nope }}\n", $lines),
+        );
+        $this->assertSame(
+            "<blockquote data-source-line=\"3\"><p data-source-line=\"3\">1</p></blockquote>\n<ul data-source-line=\"5\">\n"
+            . "  <li data-source-line=\"5\">a\n    <p data-source-line=\"7\">1</p>\n  </li>\n</ul>",
+            Carve::render("{\$v}: 1\n\n> {{ \$v }}\n\n- a\n\n  {{ \$v }}\n", $lines),
+        );
+        $this->assertSame('<p data-source-line="4">1</p>', Carve::render("{\$b}: {{ \$v }}\n{\$v}: 1\n\n{{ \$b }}\n", $lines));
+        $this->assertSame(
+            "<template data-carve-snippets>{\$v}: 1</template>\n<p data-carve-snippet=\"1:block:\$v\" data-source-line=\"3\">1</p>",
+            Carve::render("{\$v}: 1\n\n{{ \$v }}\n", $lines + ['roundtrip' => true]),
+        );
+        // The line counts in the file of the use, not in the include that defines the snippet.
+        $includes = self::files(['a.crv' => "\n\n\n\n\n{\$v}: X\n\n{{ \$v }}\n"]);
+        $this->assertSame(
+            "<p data-source-line=\"8\">X</p>\n<p data-source-line=\"4\">X</p>",
+            Carve::render("{{ a.crv }}\n\n\n{{ \$v }}\n", $lines + ['includes' => $includes]),
+        );
+    }
+
     /**
      * @param array<string, string> $files
      *

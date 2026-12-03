@@ -568,7 +568,7 @@ final class Expander
             return 1;
         }
         $n = ++$this->admitted;
-        $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $inline) : null;
+        $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
         $holder = $wrapper ?? $single;
         if ($this->roundtrip && $holder !== null) {
             $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
@@ -584,13 +584,23 @@ final class Expander
      * @param array<\MarkupCarve\Carve\Node> $copy
      * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param \MarkupCarve\Carve\Node $definition
-     * @param bool $inline
+     * @param \MarkupCarve\Carve\Node $use
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function wrapper(array $copy, ?Attrs $attrs, Node $definition, bool $inline): Node
+    private static function wrapper(array $copy, ?Attrs $attrs, Node $definition, Node $use): Node
     {
+        $inline = ($use->f['mode'] ?? null) !== 'block';
         $wrapper = new Node($inline ? 'span' : 'paragraph', $copy);
+        if (!$inline) {
+            // C2-H-214: the paragraph of a block use is the use's own element and carries its line; the copy has no position.
+            $wrapper->start = $use->start;
+            $wrapper->end = $use->end;
+            $wrapper->treePos = $use->treePos;
+            if ($use->file !== $definition->file) {
+                $wrapper->layout['lineFile'] = $use->file ?? '';
+            }
+        }
         if ($attrs !== null) {
             $wrapper->f['attrs'] = $attrs;
         }

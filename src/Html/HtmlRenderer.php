@@ -640,8 +640,13 @@ final class HtmlRenderer
             return null;
         }
         $starts = $this->lineStarts;
-        if ($node->file !== null && isset($this->doc->includeSources[$node->file])) {
-            $starts = $this->includeLineStarts[$node->file] ??= self::starts($this->doc->includeSources[$node->file]);
+        $file = $node->file;
+        if (isset($node->layout['lineFile'])) {
+            // The paragraph of a block snippet use counts its line in the use's file ('' is the main document).
+            $file = is_string($node->layout['lineFile']) && $node->layout['lineFile'] !== '' ? $node->layout['lineFile'] : null;
+        }
+        if ($file !== null && isset($this->doc->includeSources[$file])) {
+            $starts = $this->includeLineStarts[$file] ??= self::starts($this->doc->includeSources[$file]);
         }
         $lo = 0;
         $hi = count($starts) - 1;
@@ -1314,7 +1319,26 @@ final class HtmlRenderer
             return self::pad($depth) . $content;
         }
 
-        return self::pad($depth) . '<p' . $this->attrs($node, [], [], [], [], ['align' => true]) . $carrier . '>' . $content . '</p>';
+        return self::pad($depth) . '<p' . $this->paragraphAttrs($node, $carrier) . '>' . $content . '</p>';
+    }
+
+    /**
+     * C2-H-016: the source line stands after the snippet carriers too.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $carrier
+     *
+     * @return string
+     */
+    private function paragraphAttrs(Node $node, string $carrier): string
+    {
+        if ($carrier === '') {
+            return $this->attrs($node, [], [], [], [], ['align' => true]);
+        }
+        $line = $this->line($node);
+
+        return $this->attrs($node, [], [], [], [], ['align' => true], false) . $carrier
+            . ($line === null ? '' : ' data-source-line="' . $line . '"');
     }
 
     private function imageParagraph(Node $image, Node $node, int $depth): string
