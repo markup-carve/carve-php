@@ -69,6 +69,23 @@ final class FlatSlots
     ];
 
     /**
+     * C2-W-116: the formatting that is written only around content.
+     *
+     * @var array<string, true>
+     */
+    private const NEEDS_CONTENT = [
+        'emphasis' => true,
+        'strong' => true,
+        'underline' => true,
+        'strike' => true,
+        'highlight' => true,
+        'superscript' => true,
+        'subscript' => true,
+        'insert' => true,
+        'delete' => true,
+    ];
+
+    /**
      * The path in the supplied tree of each node the pass made or moved, by its path in the written tree. Null for text,
      * whose loss is that of the block around it, which has its own report.
      *
@@ -298,7 +315,40 @@ final class FlatSlots
     }
 
     /**
-     * Whether source can hold the blocks of the slot as they are.
+     * Whether the writer writes nothing for `$nodes` but blanks.
+     *
+     * @param array<array<mixed>> $nodes
+     */
+    private static function areBlank(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!self::isBlank($node)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function isBlank(array $node): bool
+    {
+        $type = Inline::str($node, 'type');
+        if ($type === 'text' || $type === 'soft_break') {
+            return !isset($node['attrs']) && trim(Inline::str($node, 'value'), " \t\r\n") === '';
+        }
+        $children = self::nodes($node['children'] ?? null);
+        if ($type === 'small_caps') {
+            return self::areBlank($children);
+        }
+
+        return isset(self::NEEDS_CONTENT[$type]) && $children === [] && BraceBlock::of($node) === '';
+    }
+
+    /**
+     * Whether source can hold the blocks of the slot as they are. C2-B-146: a caption line needs content.
      *
      * @param array<mixed> $slot
      */
@@ -310,8 +360,11 @@ final class FlatSlots
         }
         $block = $blocks[0] ?? null;
         $type = is_array($block) ? $block['type'] ?? null : null;
+        if ($slot['type'] === 'table_cell') {
+            return $type === 'cell_paragraph';
+        }
 
-        return $slot['type'] === 'caption' ? $type === 'paragraph' && !isset($block['caption']) : $type === 'cell_paragraph';
+        return $type === 'paragraph' && !isset($block['caption']) && !self::areBlank(self::nodes($block['children'] ?? null));
     }
 
     /**
@@ -327,6 +380,9 @@ final class FlatSlots
         $inCell = $slot['type'] === 'table_cell';
         $content = self::trimmed($this->asParsed($this->flattened($slot, $blocks, $path, $inCell), $inCell));
         $slot['children'] = [];
+        if (!$inCell) {
+            $content = $this->captionContent($content);
+        }
         if ($content === []) {
             return $slot;
         }
@@ -342,6 +398,29 @@ final class FlatSlots
         }
 
         return $slot;
+    }
+
+    /**
+     * The content of a caption, or nothing where all of it is blank, which reports the nodes it had.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\SlotInline> $content
+     *
+     * @return array<\MarkupCarve\Carve\Writer\SlotInline>
+     */
+    private function captionContent(array $content): array
+    {
+        foreach ($content as $item) {
+            if (!self::isBlank($item->isMadeText() ? ['type' => 'text', 'value' => $item->value] : $item->node)) {
+                return $content;
+            }
+        }
+        foreach ($content as $item) {
+            if ($item->path !== null && $item->type !== 'text' && $item->type !== 'soft_break') {
+                $this->lose($item->node, $item->path);
+            }
+        }
+
+        return [];
     }
 
     /**
