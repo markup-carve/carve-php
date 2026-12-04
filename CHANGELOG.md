@@ -20,6 +20,7 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 
 ### Fixes
 
+- `carve --version` prints the installed package version; 0.1.18 printed 0.1.17 (#6114).
 - Parse glued div names, reject trailing hyphens and underscores in inline extension names, require a free colon before extensions, and consume their empty attribute blocks (carve#7271, #6425).
 - Markdown and GFM import needs `league/commonmark` 2.10.10 or newer, which uses far less memory per inline candidate position and ends a GFM table at a row that starts another block, such as `> quote | text`. One paragraph of 100,000 `[` peaked at 107 MB on 2.10.7 and 41 MB on 2.10.11. Composer refuses older versions (#5615).
 - The writer reads back what it writes in more places: escapes beside braces, pairs, rubies, code spans and link text, a written hard break, `+--` text, colon lines in a line block, include-shaped lines, wrapped attributed reference labels, and blocks below an attribute line (#6118, #6129, #6134, #6136, #6187, #6190, #6192, #6209, #6214, #6257, #6277, #6291, #6301, #6304, #6307, #6312, #6317, #6321, #6323, #6325, #6327, #6330, #6334, #6335).

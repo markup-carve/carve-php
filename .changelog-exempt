@@ -77,4 +77,3 @@
 6241: splits functions over the complexity cap with identical output; no consumer change.
 6252: spec pin move and complexity splits with identical output; no consumer change.
 6624: spec pin, copied conformance data and generated tables only; no engine behavior change.
-6114: the release pull request itself; the spec pin and the full version in `carve --version`, which no release had printed wrong.
