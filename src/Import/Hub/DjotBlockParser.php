@@ -654,12 +654,14 @@ final class DjotBlockParser extends BlockParser
         $end = $region[0] ?? $end;
         if ($end === null) {
             $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
+            $this->restoreNestedItemOwnership($parent, $lines, $start, $consumed);
 
             return $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
 
         $consumed = parent::tryParseList($parent, $view, 0, $map);
+        $this->restoreNestedItemOwnership($parent, $view, 0, $consumed);
 
         return $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
     }
@@ -742,6 +744,27 @@ final class DjotBlockParser extends BlockParser
         }
 
         return true;
+    }
+
+    /**
+     * The dependency keeps a parent-column paragraph inside the last nested item after its fence has closed.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     */
+    private function restoreNestedItemOwnership(Node $parent, array $lines, int $start, ?int $consumed): void
+    {
+        if ($consumed === null) {
+            return;
+        }
+        $children = $parent->getChildren();
+        $list = end($children);
+        if (!$list instanceof ListBlock) {
+            return;
+        }
+        DjotNestedItemOwnership::restore($list, $lines, $start, $consumed, $this->listParser);
     }
 
     /**
