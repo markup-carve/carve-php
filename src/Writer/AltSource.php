@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -178,6 +179,7 @@ final class AltSource
         } elseif (!$bare) {
             self::unpartnered($alt, $raw, $lone, $swap);
         }
+        self::listMarkers($alt, $lone);
         $out = '';
         $length = strlen($alt);
         for ($at = 0; $at < $length; $at++) {
@@ -191,6 +193,31 @@ final class AltSource
         }
 
         return $out;
+    }
+
+    /**
+     * C2-W-097: a continued alt line must not become a list item in its enclosing block.
+     *
+     * @param string $alt
+     * @param array<int, true> $lone
+     *
+     * @return void
+     */
+    private static function listMarkers(string $alt, array &$lone): void
+    {
+        $start = strpos($alt, "\n");
+        $length = strlen($alt);
+        while ($start !== false && ++$start < $length) {
+            $end = strpos($alt, "\n", $start);
+            $lineEnd = $end === false ? $length : $end;
+            if ($start < $lineEnd && !Markers::quickReject($alt, $start, $lineEnd)) {
+                $marker = Markers::read($alt, $start, $lineEnd);
+                if ($marker !== null) {
+                    $lone[$marker->ordered ? $marker->end - 1 : $start] = true;
+                }
+            }
+            $start = $end;
+        }
     }
 
     /**

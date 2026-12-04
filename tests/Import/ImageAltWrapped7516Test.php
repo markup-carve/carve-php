@@ -79,13 +79,14 @@ final class ImageAltWrapped7516Test extends TestCase
         $this->assertSame($codes, $result->codes());
     }
 
-    // carve#7523: the writer does not escape the marker, so the loss is reported, not written as a nested list.
-    public function testAListMarkerInAnItemIsReported(): void
+    // C2-W-097: the continued alt line escapes its marker, also when the document is large.
+    public function testAListMarkerInAnItemIsEscaped(): void
     {
         $html = "<ul><li><img src=\"/o\" alt=\"a\n- b\"></li><li>x</li></ul>";
 
-        $this->assertContains('structure-unspellable', HtmlImporter::import($html)->codes());
+        $this->assertSame("- ![a\n  \\- b](/o)\n- x\n", HtmlImporter::import($html)->source);
+        $this->assertSame([], HtmlImporter::import($html)->codes());
         $large = $html . str_repeat("<p>Some text.</p>\n", 4000);
-        $this->assertContains('structure-unspellable', HtmlImporter::import($large)->codes());
+        $this->assertSame([], HtmlImporter::import($large)->codes());
     }
 }
