@@ -25,6 +25,10 @@ final class TableBudgetStartParser implements BlockStartParserInterface
 
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
+        // Four columns start an indented code block, even when its text looks like a table delimiter.
+        if ($cursor->isIndented()) {
+            return BlockStart::none();
+        }
         $start = $this->tables->tryStart($cursor, $parserState);
         $state = $start?->getCursorState();
         if ($start === null || $state === null) {
