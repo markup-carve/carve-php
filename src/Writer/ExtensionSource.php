@@ -336,6 +336,16 @@ final class ExtensionSource
     private static function bare(array $node): array
     {
         unset($node['attrs']);
+        $fallback = $node['fallback'] ?? null;
+        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        if (
+            ($source['form'] ?? null) === 'fence' && is_array($fallback) && count($fallback) === 1
+            && is_array($fallback[0] ?? null)
+            && ($fallback[0]['type'] ?? null) === 'code_block' && isset($fallback[0]['caption'])
+        ) {
+            unset($fallback[0]['caption']);
+            $node['fallback'] = $fallback;
+        }
 
         return $node;
     }

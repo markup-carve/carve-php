@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use Generator;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Tables;
@@ -64,6 +65,11 @@ final class HtmlRenderer
      * @var array<string>
      */
     private const LINE_OPTION_KEYS = ['data-line-start', 'data-highlight'];
+
+    /**
+     * @var array<string>
+     */
+    private const RENDERER_KEYS = ['data-line-start', 'data-highlight', 'alt', 'inline'];
 
     /**
      * Blocks that never render at their place (C2-H-019, C2-H-070, C2-H-071).
@@ -1026,10 +1032,11 @@ final class HtmlRenderer
      * C2-H-063, C2-H-211: the line options of a captioned code block stay on its `<pre>`, the rest go on the figure.
      *
      * @param \MarkupCarve\Carve\Attrs $attrs
+     * @param array<string> $keys
      *
      * @return array{0: \MarkupCarve\Carve\Attrs, 1: \MarkupCarve\Carve\Attrs|null}
      */
-    private static function splitLineOptions(Attrs $attrs): array
+    private static function splitLineOptions(Attrs $attrs, array $keys = self::LINE_OPTION_KEYS): array
     {
         $line = null;
         $outer = null;
@@ -1042,7 +1049,7 @@ final class HtmlRenderer
             }
         }
         foreach ($attrs->pairs as $i => $pair) {
-            if (in_array(strtolower($pair[0]), self::LINE_OPTION_KEYS, true)) {
+            if (in_array(strtolower($pair[0]), $keys, true)) {
                 $line ??= new Attrs();
                 $outer ??= clone $attrs;
                 $line->pairs[] = $pair;
@@ -2062,6 +2069,9 @@ final class HtmlRenderer
                         $depth + 1,
                     )
                     : $this->block($child, $depth + 1),
+                'block_extension' => $this->allowed($child, $depth + 1)
+                    ? $this->captionedExtension($child, $depth + 1, true) ?? $this->block($child, $depth + 1)
+                    : $this->block($child, $depth + 1),
                 default => $this->block($child, $depth + 1),
             };
             if ($html !== null) {
@@ -2242,7 +2252,7 @@ final class HtmlRenderer
      *
      * @return \MarkupCarve\Carve\Extension\RenderHost
      */
-    private function host(int $depth = 0): RenderHost
+    private function host(int $depth = 0, bool $captioned = false): RenderHost
     {
         return new RenderHost(
             function (array $nodes, int $depth = 0): string {
@@ -2278,6 +2288,7 @@ final class HtmlRenderer
             $depth,
             fn (string $url): bool => UrlPolicy::passes($url, $this->o),
             $this->o->stripAuthoredStyle,
+            $captioned,
         );
     }
 
@@ -2287,27 +2298,69 @@ final class HtmlRenderer
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
+     * @param bool $panel
      *
      * @return string|null
      */
+    private function captionedExtension(Node $node, int $depth, bool $panel): ?string
+    {
+        $fence = ClaimedFence::captioned($node);
+        if ($fence === null) {
+            return null;
+        }
+        $inner = clone $node;
+        $figure = clone $node;
+        $attrs = $node->f['attrs'] ?? null;
+        if ($attrs instanceof Attrs) {
+            [$outer, $kept] = self::splitLineOptions($attrs, self::RENDERER_KEYS);
+            $figure->f['attrs'] = $outer;
+            if ($kept === null) {
+                unset($inner->f['attrs']);
+            } else {
+                $inner->f['attrs'] = $kept;
+            }
+        }
+        $innerFence = clone $fence;
+        unset($innerFence->f['caption']);
+        $inner->f['fallback'] = [$innerFence];
+        unset($inner->f['lang'], $inner->f['dir']);
+        if ($fence->ownStart >= 0) {
+            $inner->start = $fence->ownStart;
+        }
+        $html = $this->extensionHtml($inner, $depth + 1, true);
+        if ($html === null) {
+            $core = clone $fence;
+            $core->f['attrs'] = $attrs;
+            $core->start = $node->start;
+            $core->end = $node->end;
+            foreach (['lang', 'dir'] as $key) {
+                if (isset($node->f[$key])) {
+                    $core->f[$key] = $node->f[$key];
+                }
+            }
+
+            return $this->captionedBlock($core, $depth, $panel);
+        }
+        $caption = $fence->f['caption'];
+        assert($caption instanceof Node);
+
+        return $this->container(
+            '<figure' . $this->attrs($figure, $panel ? ['carve-figure-panel'] : []) . '>',
+            '</figure>',
+            [self::pad($depth + 1) . $html, $this->caption('figcaption', $caption, $depth + 1)],
+            $depth,
+        );
+    }
+
     private function blockExtension(Node $node, int $depth): ?string
     {
-        $renderer = $this->o->rendered[Walk::key($node)] ?? null;
-        if ($renderer !== null) {
-            // C2-X-034: trusted host code; its HTML is written unchanged.
-            try {
-                /** @var mixed $html */
-                $html = $renderer($node, $this->host($depth));
-                if (!is_string($html)) {
-                    throw new UnexpectedValueException('renderer returned a value that is not a string');
-                }
-
-                return self::pad($depth) . $html;
-            } catch (Throwable $error) {
-                $this->log->rendererFailed($node, $error);
-            }
-        } else {
-            $this->log->loss('extension-fallback-rendered', 'warning', ['name' => PlainText::str($node->f['name'] ?? '')]);
+        $captioned = $this->captionedExtension($node, $depth, false);
+        if ($captioned !== null) {
+            return $captioned;
+        }
+        $html = $this->extensionHtml($node, $depth, false);
+        if ($html !== null) {
+            return self::pad($depth) . $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
@@ -2317,5 +2370,28 @@ final class HtmlRenderer
         $blocks = $this->blocks($fallback, $depth);
 
         return $blocks === [] ? null : implode("\n", $blocks);
+    }
+
+    private function extensionHtml(Node $node, int $depth, bool $captioned): ?string
+    {
+        $renderer = $this->o->rendered[Walk::key($node)] ?? null;
+        if ($renderer !== null) {
+            // C2-X-034: trusted host code; its HTML is written unchanged.
+            try {
+                /** @var mixed $html */
+                $html = $renderer($node, $this->host($depth, $captioned));
+                if (!is_string($html)) {
+                    throw new UnexpectedValueException('renderer returned a value that is not a string');
+                }
+
+                return $html;
+            } catch (Throwable $error) {
+                $this->log->rendererFailed($node, $error);
+            }
+        } else {
+            $this->log->loss('extension-fallback-rendered', 'warning', ['name' => PlainText::str($node->f['name'] ?? '')]);
+        }
+
+        return null;
     }
 }

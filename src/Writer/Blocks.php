@@ -211,7 +211,7 @@ final class Blocks
                 $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
                 $written = count($this->w->lines);
                 $this->w->afterDescriptions = is_array($before) && ($before['type'] ?? '') === 'definition_list';
-                if (($node['type'] ?? '') === 'code_block' && self::hasCaption($node)) {
+                if (in_array($node['type'] ?? '', ['code_block', 'block_extension'], true) && self::hasCaption($node)) {
                     $at = $this->captionedCode($nodes, $at, $path, $prefix);
                 } else {
                     $this->sibling($node, $path, $at, $prefix);
@@ -849,9 +849,32 @@ final class Blocks
      */
     private static function hasCaption(array $node): bool
     {
-        $caption = $node['caption'] ?? null;
+        $caption = self::writtenCaption($node);
 
         return is_array($caption) && is_array($caption['children'] ?? null) && $caption['children'] !== [];
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>|null
+     */
+    private static function writtenCaption(array $node): ?array
+    {
+        if (is_array($node['caption'] ?? null)) {
+            return $node['caption'];
+        }
+        $fallback = $node['fallback'] ?? null;
+        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        if (
+            ($node['type'] ?? null) !== 'block_extension' || ($source['form'] ?? null) !== 'fence'
+            || !is_array($fallback) || count($fallback) !== 1 || !is_array($fallback[0] ?? null)
+            || ($fallback[0]['type'] ?? null) !== 'code_block'
+        ) {
+            return null;
+        }
+
+        return is_array($fallback[0]['caption'] ?? null) ? $fallback[0]['caption'] : null;
     }
 
     /**
@@ -2823,7 +2846,11 @@ final class Blocks
     private function captionedCode(array $nodes, int $at, string $path, string $prefix): int
     {
         $node = is_array($nodes[$at]) ? $nodes[$at] : [];
-        $this->codeBlock($node, $path . '/' . $at, $prefix, false);
+        if (($node['type'] ?? null) === 'code_block') {
+            $this->codeBlock($node, $path . '/' . $at, $prefix, false);
+        } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
+            return $at;
+        }
         $last = $at;
         for (
             $next = $nodes[$last + 1] ?? null; is_array($next) && ($next['type'] ?? '') === 'comment'
@@ -2832,7 +2859,7 @@ final class Blocks
             $last++;
             $this->comment($next, $path . '/' . $last, $prefix);
         }
-        $this->caption($node['caption'] ?? null, $path . '/' . $at . '/caption', $prefix);
+        $this->caption(self::writtenCaption($node), $path . '/' . $at . '/caption', $prefix);
 
         return $last;
     }
@@ -3028,10 +3055,11 @@ final class Blocks
      * @param array<mixed> $node
      * @param string $path
      * @param string $prefix
+     * @param bool $withCaption
      *
-     * @return void
+     * @return bool Whether the extension source was written.
      */
-    private function blockExtension(array $node, string $path, string $prefix): void
+    private function blockExtension(array $node, string $path, string $prefix, bool $withCaption = true): bool
     {
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $name = Inline::str($source, 'name');
@@ -3040,18 +3068,18 @@ final class Blocks
         if ($form === '' || $form === 'inline' || str_starts_with($name, '=') || !is_string($source['body'] ?? null)) {
             $this->childrenOnly($node, $path, $prefix);
 
-            return;
+            return false;
         }
         if ($form === 'leaf') {
             $this->leafSource($node, $path, $prefix, '::' . $name . '[' . $source['body'] . ']' . BraceBlock::of($node));
 
-            return;
+            return true;
         }
         $title = ExtensionSource::titlePart($form, $source['title'] ?? null);
         if ($title === null) {
             $this->childrenOnly($node, $path, $prefix);
 
-            return;
+            return false;
         }
         $lines = self::sourceLines($form, $source['body']);
         $run = self::sourceRun($form, $lines);
@@ -3062,12 +3090,17 @@ final class Blocks
         if (!ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
             $this->childrenOnly($node, $path, $prefix);
 
-            return;
+            return false;
         }
         $this->attributeLine($node, $path, $prefix);
         $this->w->emit($prefix, $opener);
         $this->verbatim($lines, $prefix);
         $this->w->emit($prefix, $run);
+        if ($withCaption) {
+            $this->caption(self::writtenCaption($node), $path . '/caption', $prefix);
+        }
+
+        return true;
     }
 
     /**

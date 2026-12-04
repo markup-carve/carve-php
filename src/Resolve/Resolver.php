@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Resolve;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -602,35 +603,62 @@ final class Resolver
                     break;
                 }
             }
-            $needsEnd = isset(self::NEEDS_END[$type]) || isset($f['caption']);
+            $caption = $f['caption'] ?? null;
+            if ($type === 'block_extension') {
+                $caption = ClaimedFence::caption($node);
+            }
+            $needsEnd = isset(self::NEEDS_END[$type]) || $caption !== null;
             if ($needsEnd) {
                 $this->end[$i] = $n;
             }
             if ($kids !== null && $kids !== []) {
-                if ($needsEnd) {
-                    $stack[$top++] = $i;
-                }
-                for ($k = count($kids); $k > 0;) {
-                    $kid = $kids[--$k];
-                    // Plain text holds no slot and no result and is never listed; most nodes are text.
-                    if ($kid->type !== 'text' || isset($kid->f['attrs'])) {
-                        $stack[$top++] = $kid;
-                    }
-                }
+                self::pushKids($kids, $i, $needsEnd, $stack, $top);
             }
             $attrs = $f['attrs'] ?? null;
-            if ($type !== 'include' && $attrs instanceof Attrs && $attrs->id !== null) {
-                $this->reserve($attrs->id, $node, $attrs->idRange);
+            if ($attrs instanceof Attrs) {
+                $this->reserveFromAttrs($node, $attrs);
             }
-            if (isset(self::LISTED[$type]) || isset($f['caption']) || isset($f['key'])) {
+            if (isset(self::LISTED[$type]) || $caption !== null || isset($f['key'])) {
                 $this->listNode($node, $i);
             }
-            if (isset($f['title']) && is_array($f['title'])) {
+            if (is_array($f['title'] ?? null)) {
                 $this->titled[] = $i;
             }
         }
 
         return $n;
+    }
+
+    /**
+     * Push traversable children in reverse order, with the parent's end marker after them.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $kids
+     * @param int $i
+     * @param bool $needsEnd
+     * @param array<int, \MarkupCarve\Carve\Node|int> $stack
+     * @param int $top
+     *
+     * @return void
+     */
+    private static function pushKids(array $kids, int $i, bool $needsEnd, array &$stack, int &$top): void
+    {
+        if ($needsEnd) {
+            $stack[$top++] = $i;
+        }
+        for ($k = count($kids); $k > 0;) {
+            $kid = $kids[--$k];
+            // Plain text holds no slot and no result and is never listed; most nodes are text.
+            if ($kid->type !== 'text' || isset($kid->f['attrs'])) {
+                $stack[$top++] = $kid;
+            }
+        }
+    }
+
+    private function reserveFromAttrs(Node $node, Attrs $attrs): void
+    {
+        if ($node->type !== 'include' && $attrs->id !== null) {
+            $this->reserve($attrs->id, $node, $attrs->idRange);
+        }
     }
 
     /**
@@ -709,7 +737,7 @@ final class Resolver
     private function listNode(Node $node, int $i): void
     {
         $type = $node->type;
-        $numbered = $type === 'figure_group' || ($node->f['caption'] ?? null) instanceof Node
+        $numbered = $type === 'figure_group' || ClaimedFence::caption($node) instanceof Node
             && ($type !== 'include' || $node->children === null);
         switch ($type) {
             case 'footnote_ref':
@@ -955,7 +983,7 @@ final class Resolver
             $i = $list[$c];
             $node = $this->nodes[$i];
             $type = $node->type;
-            $caption = $node->f['caption'] ?? null;
+            $caption = $type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null;
             if ($caption instanceof Node) {
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
@@ -1008,8 +1036,8 @@ final class Resolver
 
     public static function isPanel(Node $node): bool
     {
-        return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math'], true)
-            && ($node->f['caption'] ?? null) instanceof Node;
+        return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math', 'block_extension'], true)
+            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
     }
 
     /**

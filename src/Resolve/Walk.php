@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -93,7 +94,8 @@ final class Walk
     public static function extensionView(Node $node): array
     {
         $out = [];
-        if (!$node->slotView && !isset(self::$rendered[self::key($node)])) {
+        $caption = ClaimedFence::captioned($node)?->f['caption'] ?? null;
+        if (!$caption instanceof Node && !$node->slotView && !isset(self::$rendered[self::key($node)])) {
             self::collect($node->f['fallback'], $out);
 
             return $out;
@@ -108,6 +110,9 @@ final class Walk
                     $out[] = $kid;
                 }
             }
+        }
+        if ($caption instanceof Node) {
+            $out[] = $caption;
         }
 
         return $out;

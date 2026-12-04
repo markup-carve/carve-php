@@ -155,7 +155,18 @@ final class CodeGroup
 
             $code = rtrim(PlainText::str($panel['block']->f['value'] ?? ''), "\n");
 
-            return ($this->highlighter)($code, is_string($syntax) ? $syntax : null);
+            $html = ($this->highlighter)($code, is_string($syntax) ? $syntax : null);
+            $caption = $panel['block']->f['caption'] ?? null;
+            if (!$caption instanceof Node) {
+                return $html;
+            }
+            $content = $caption->children ?? [];
+            $first = $content[0] ?? null;
+            $text = count($content) === 1 && $first?->type === 'paragraph'
+                ? ($host->inlines)($first->children ?? []) : ($host->blocks)($content);
+
+            return '<figure' . $host->attributes(self::withoutSelected($panel['node'])) . '>' . $html
+                . '<figcaption' . $host->attributes($caption, false) . '>' . $text . '</figcaption></figure>';
         }
 
         return ($host->blocks)([self::withoutSelected($panel['node'])]);
