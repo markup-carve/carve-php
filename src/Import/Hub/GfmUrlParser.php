@@ -75,10 +75,14 @@ final class GfmUrlParser implements InlineParserInterface
 
     private function parseMailto(InlineParserContext $context, string $line, int $start): bool
     {
-        if (preg_match('/\Gmailto:[A-Za-z0-9._+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/A', $line, $match, 0, $start) !== 1) {
+        // Use the same address boundary as league/commonmark's GFM email autolink parser.
+        if (preg_match('/\Gmailto:[A-Za-z0-9.\-_+]++@[A-Za-z0-9\-_]++\.[A-Za-z0-9\-_.]++/A', $line, $match, 0, $start) !== 1) {
             return false;
         }
-        $url = rtrim($match[0], '.-_');
+        if (str_ends_with($match[0], '-') || str_ends_with($match[0], '_')) {
+            return false;
+        }
+        $url = str_ends_with($match[0], '.') ? substr($match[0], 0, -1) : $match[0];
         if ($context->getDelimiterStack()->getLastBracket() !== null) {
             $context->getCursor()->advanceBy(strlen($url));
             $context->getContainer()->appendChild(new Text($url));

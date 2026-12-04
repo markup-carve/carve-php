@@ -30,5 +30,13 @@ final class GfmBoundaries6535To7517Test extends TestCase
             "see [mailto:a@b.c](mailto:a@b.c) now\n",
             Carve::importDocument("see mailto:a@b.c now\n", ['from' => 'gfm'])->source,
         );
+        self::assertSame(
+            "[mailto:a@b_c.d](mailto:a@b_c.d)\n",
+            Carve::importDocument("mailto:a@b_c.d\n", ['from' => 'gfm'])->source,
+        );
+        self::assertSame(
+            "mailto:a@b.c-\n",
+            Carve::importDocument("mailto:a@b.c-\n", ['from' => 'gfm'])->source,
+        );
     }
 }
