@@ -563,53 +563,9 @@ final class DjotBlockParser extends BlockParser
         return null;
     }
 
-    /**
-     * A caret immediately below definition-looking text keeps that line in the paragraph, so omit the line from
-     * the dependency's abbreviation prepass. Ordinary definitions still use that prepass.
-     *
-     * @param array<string> $lines
-     */
-    protected function extractAbbreviations(array $lines): void
-    {
-        foreach ($lines as $index => $line) {
-            if (str_starts_with($line, '*[') && self::hasCaretFollower($lines, $index)) {
-                $lines[$index] = '\\' . $line;
-            }
-        }
-        parent::extractAbbreviations($lines);
-    }
-
-    /**
-     * @param array<string> $lines
-     * @param int $start
-     */
-    protected function tryParseAbbreviationDefinition(array $lines, int $start): ?int
-    {
-        if (self::hasCaretFollower($lines, $start)) {
-            return null;
-        }
-
-        return parent::tryParseAbbreviationDefinition($lines, $start);
-    }
-
     private static function isCaretLine(string $line): bool
     {
         return ($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true);
-    }
-
-    /**
-     * @param array<string> $lines
-     * @param int $start
-     */
-    private static function hasCaretFollower(array $lines, int $start): bool
-    {
-        for ($next = $start + 1; isset($lines[$next]); $next++) {
-            if (trim($lines[$next]) !== '') {
-                return self::isCaretLine($lines[$next]);
-            }
-        }
-
-        return false;
     }
 
     /**
