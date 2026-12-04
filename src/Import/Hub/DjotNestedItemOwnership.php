@@ -10,6 +10,7 @@ use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\RawBlock;
 use Djot\Parser\Block\FencedBlockParser;
+use Djot\Parser\Block\ListParser;
 use Djot\Parser\Utility\IndentationHelper;
 
 /**
@@ -22,9 +23,9 @@ final class DjotNestedItemOwnership
      * @param array<string> $lines
      * @param int $start
      * @param int $consumed
-     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $markers
+     * @param \Djot\Parser\Block\ListParser $markers
      */
-    public static function restore(ListBlock $list, array $lines, int $start, int $consumed, DjotListParser $markers): void
+    public static function restore(ListBlock $list, array $lines, int $start, int $consumed, ListParser $markers): void
     {
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $first = $markers->parseListItemMarker(ltrim($lines[$start], " \t"));
@@ -49,12 +50,18 @@ final class DjotNestedItemOwnership
             $end = $starts[$index + 1] ?? $start + $consumed;
             $marker = $markers->parseListItemMarker(ltrim($lines[$itemStart], " \t"));
             $item = $items[$index];
+            $candidates = $marker === null ? [] : self::parentColumnAfterFence($lines, $itemStart, $end, $marker, $markers);
             if (
                 $marker !== null && $item instanceof ListItem
-                && self::hasParentColumnAfterFence($lines, $itemStart, $end, $marker, $markers)
+                && $candidates !== []
             ) {
-                if (self::moveParagraph($item) && isset($starts[$index + 1]) && IndentationHelper::isBlankLine($lines[$end - 1])) {
-                    $list->setTight(false);
+                foreach ($candidates as $candidate) {
+                    if (
+                        self::moveParagraph($item, $candidate) && isset($starts[$index + 1])
+                        && IndentationHelper::isBlankLine($lines[$end - 1])
+                    ) {
+                        $list->setTight(false);
+                    }
                 }
             }
         }
@@ -64,17 +71,21 @@ final class DjotNestedItemOwnership
      * @param array<string> $lines
      * @param int $start
      * @param int $end
-     * @param array<string, mixed> $marker
-     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $markers
+     * @param array{content: string} $marker
+     * @param \Djot\Parser\Block\ListParser $markers
+     *
+     * @return array<int>
      */
-    private static function hasParentColumnAfterFence(array $lines, int $start, int $end, array $marker, DjotListParser $markers): bool
+    private static function parentColumnAfterFence(array $lines, int $start, int $end, array $marker, ListParser $markers): array
     {
         $column = IndentationHelper::getLeadingSpaces($lines[$start])
             + strlen(ltrim($lines[$start], " \t")) - strlen($marker['content']);
         $fences = new FencedBlockParser();
         $open = null;
         $closed = false;
-        $candidate = false;
+        $candidates = [];
+        $innerIndex = 0;
+        $seenInner = $markers->parseListItemMarker($marker['content']) !== null;
         for ($i = $start + 1; $i < $end; $i++) {
             $line = $lines[$i];
             $text = ltrim($line, " \t");
@@ -87,8 +98,14 @@ final class DjotNestedItemOwnership
             if ($open !== null) {
                 continue;
             }
+            if (IndentationHelper::getLeadingSpaces($line) === $column && $markers->parseListItemMarker($text) !== null) {
+                $innerIndex += $seenInner ? 1 : 0;
+                $seenInner = true;
+            }
             if ($closed && trim($line) !== '' && IndentationHelper::getLeadingSpaces($line) === $column) {
-                $candidate = $markers->parseListItemMarker($text) === null;
+                if ($markers->parseListItemMarker($text) === null) {
+                    $candidates[$innerIndex] = $innerIndex;
+                }
             }
             if (trim($line) === '') {
                 continue;
@@ -98,10 +115,10 @@ final class DjotNestedItemOwnership
             $open = $opener['fence'] ?? $fences->parseRawBlockOpener($text)['fence'] ?? null;
         }
 
-        return $candidate;
+        return array_values($candidates);
     }
 
-    private static function moveParagraph(ListItem $item): bool
+    private static function moveParagraph(ListItem $item, int $innerIndex): bool
     {
         $children = $item->getChildren();
         $inner = end($children);
@@ -109,7 +126,7 @@ final class DjotNestedItemOwnership
             return false;
         }
         $subitems = $inner->getChildren();
-        $last = end($subitems);
+        $last = $subitems[$innerIndex] ?? null;
         if (!$last instanceof ListItem) {
             return false;
         }
