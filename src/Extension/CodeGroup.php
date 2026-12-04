@@ -166,7 +166,7 @@ final class CodeGroup
                 ? ($host->inlines)($first->children ?? []) : ($host->blocks)($content);
 
             return '<figure' . $host->attributes(self::withoutSelected($panel['node'])) . '>' . $html
-                . '<figcaption>' . $text . '</figcaption></figure>';
+                . '<figcaption' . $host->attributes($caption, false) . '>' . $text . '</figcaption></figure>';
         }
 
         return ($host->blocks)([self::withoutSelected($panel['node'])]);

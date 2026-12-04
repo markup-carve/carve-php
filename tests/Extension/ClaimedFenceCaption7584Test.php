@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
@@ -104,6 +105,23 @@ final class ClaimedFenceCaption7584Test extends TestCase
         self::assertSame(
             '<p>&gt; x cap</p>',
             Carve::render("> ```mermaid\n> x\n> ```\n> ^ cap\n", $options + ['profile' => 'minimal']),
+        );
+    }
+
+    public function testHighlightedPanelKeepsAttributesOnItsCaption(): void
+    {
+        $group = CodeGroup::bundle(highlighter: static fn (string $code): string => '<pre>' . $code . '</pre>');
+        $options = ['extensions' => [$group]];
+        $tree = Carve::parse("::: code-group\n```js\nx\n```\n^ cap\n:::\n", $options);
+        $caption = $tree->children[0]->f['slots']['panels'][0]->f['caption'];
+        $attrs = new Attrs();
+        $attrs->id = 'caption-id';
+        $attrs->classes = ['label'];
+        $caption->f['attrs'] = $attrs;
+
+        self::assertStringContainsString(
+            '<figcaption id="caption-id" class="label">cap</figcaption>',
+            Carve::render($tree, $options),
         );
     }
 }
