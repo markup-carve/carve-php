@@ -686,7 +686,8 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $blank = false;
         $nestedStart = false;
-        $currentNested = $this->listParser->parseListItemMarker($marker['content']) !== null;
+        $inner = $this->listParser->parseListItemMarker($marker['content']);
+        $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
@@ -696,13 +697,20 @@ final class DjotBlockParser extends BlockParser
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
             $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
-            $nextNested = $nextItem && $this->listParser->parseListItemMarker($item['content']) !== null;
-            if ($blank && !$currentNested && !$nextNested && !($indent > $base && $item !== null)) {
+            $inner = $nextItem ? $this->listParser->parseListItemMarker($item['content']) : null;
+            $nextNested = $inner !== null;
+            if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
                 return $consumed;
             }
-            $nestedStart = $nestedStart || ($blank && ($currentNested || $nextNested || $item !== null));
+            $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
             $blank = false;
-            $currentNested = $nextItem ? $nextNested : ($currentNested || ($indent > $base && $item !== null));
+            if ($nextItem) {
+                $nestedContent = $inner === null ? null : $indent + strlen(ltrim($lines[$i])) - strlen($inner['content']);
+            } elseif ($indent > $base && $item !== null) {
+                $nestedContent = $indent + strlen(ltrim($lines[$i])) - strlen($item['content']);
+            } elseif ($nestedContent !== null && $indent < $nestedContent) {
+                $nestedContent = null;
+            }
         }
         if ($nestedStart) {
             $list->setTight(true);

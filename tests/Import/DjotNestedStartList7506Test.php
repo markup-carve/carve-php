@@ -21,6 +21,7 @@ final class DjotNestedStartList7506Test extends TestCase
             'blank after nested item' => ["- a\n\n- - s\n\n- b\n", "- a\n- - s\n- b\n"],
             'paragraph after nested list' => ["- a\n\n- - s\n\n  p\n- b\n", "- a\n- - s\n\n  p\n- b\n"],
             'ordinary blank remains loose' => ["- a\n\n- b\n", "- a\n\n- b\n"],
+            'paragraph after nested list then sibling' => ["- - s\n\n  p\n\n- b\n", "- - s\n\n  p\n\n- b\n"],
         ];
     }
 
