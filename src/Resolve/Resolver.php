@@ -595,26 +595,17 @@ final class Resolver
             if ($type === 'footnote') {
                 $this->pos[spl_object_id($node)] = $i;
             }
-            $kids = Walk::children($node);
-            if (self::hasNodeFields($f)) {
-                $kids = Walk::kids($node);
+            $kids = Walk::kids($node);
+            $caption = $f['caption'] ?? null;
+            if ($type === 'block_extension') {
+                $caption = ClaimedFence::caption($node);
             }
-            $caption = ClaimedFence::caption($node);
             $needsEnd = isset(self::NEEDS_END[$type]) || $caption !== null;
             if ($needsEnd) {
                 $this->end[$i] = $n;
             }
-            if ($kids !== null && $kids !== []) {
-                if ($needsEnd) {
-                    $stack[$top++] = $i;
-                }
-                for ($k = count($kids); $k > 0;) {
-                    $kid = $kids[--$k];
-                    // Plain text holds no slot and no result and is never listed; most nodes are text.
-                    if ($kid->type !== 'text' || isset($kid->f['attrs'])) {
-                        $stack[$top++] = $kid;
-                    }
-                }
+            if ($kids !== []) {
+                self::pushKids($kids, $i, $needsEnd, $stack, $top);
             }
             $attrs = $f['attrs'] ?? null;
             if ($attrs instanceof Attrs) {
@@ -623,7 +614,7 @@ final class Resolver
             if (isset(self::LISTED[$type]) || $caption !== null || isset($f['key'])) {
                 $this->listNode($node, $i);
             }
-            if (isset($f['title']) && is_array($f['title'])) {
+            if (is_array($f['title'] ?? null)) {
                 $this->titled[] = $i;
             }
         }
@@ -632,21 +623,28 @@ final class Resolver
     }
 
     /**
-     * Whether a node has traversable slots besides its direct children.
+     * Push traversable children in reverse order, with the parent's end marker after them.
      *
-     * @param array<mixed> $fields
+     * @param array<\MarkupCarve\Carve\Node> $kids
+     * @param int $i
+     * @param bool $needsEnd
+     * @param array<int, \MarkupCarve\Carve\Node|int> $stack
+     * @param int $top
      *
-     * @return bool
+     * @return void
      */
-    private static function hasNodeFields(array $fields): bool
+    private static function pushKids(array $kids, int $i, bool $needsEnd, array &$stack, int &$top): void
     {
-        foreach ($fields as $key => $value) {
-            if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                return true;
+        if ($needsEnd) {
+            $stack[$top++] = $i;
+        }
+        for ($k = count($kids); $k > 0;) {
+            $kid = $kids[--$k];
+            // Plain text holds no slot and no result and is never listed; most nodes are text.
+            if ($kid->type !== 'text' || isset($kid->f['attrs'])) {
+                $stack[$top++] = $kid;
             }
         }
-
-        return false;
     }
 
     private function reserveFromAttrs(Node $node, Attrs $attrs): void
