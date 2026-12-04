@@ -97,6 +97,7 @@ final class HtmlImporter
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
+     * @param bool $djotTerminalBreak The Djot hub keeps a hard break at a block's end.
      * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
      *   reads the encoded document and its diagnostics (carve#7059).
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
@@ -120,6 +121,7 @@ final class HtmlImporter
         bool $checksTree = true,
         bool $gfmAbbreviationWords = false,
         bool $markdownEdges = false,
+        bool $djotTerminalBreak = false,
         ?Closure $assess = null,
         bool $commentEmptyTerms = false,
         ?string $djotImageAlt = null,
@@ -169,6 +171,7 @@ final class HtmlImporter
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
+        $context->djotTerminalBreak = $djotTerminalBreak;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
         $context->nodeBudget = $nodeBudget;

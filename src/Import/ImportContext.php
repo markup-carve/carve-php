@@ -89,6 +89,11 @@ final class ImportContext
     public bool $markdownEdges = false;
 
     /**
+     * A terminal Djot backslash is a hard break, even where HTML import trims a final br.
+     */
+    public bool $djotTerminalBreak = false;
+
+    /**
      * The elements with a reported line break in a value, by object id and attribute name.
      *
      * @var array<int, array<string, \MarkupCarve\Carve\Import\HtmlNode>>
