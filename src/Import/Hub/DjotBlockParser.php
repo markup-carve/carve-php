@@ -671,7 +671,7 @@ final class DjotBlockParser extends BlockParser
      * @param array<string> $lines
      * @param int $start
      * @param int|null $consumed
-     * @param array<string, mixed>|null $marker
+     * @param array{content: string}|null $marker
      */
     private function keepNestedStartListTight(Node $parent, array $lines, int $start, ?int $consumed, ?array $marker): ?int
     {
