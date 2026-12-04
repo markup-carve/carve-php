@@ -596,8 +596,12 @@ final class Resolver
                 $this->pos[spl_object_id($node)] = $i;
             }
             $kids = Walk::children($node);
-            if ($f !== [] && self::hasNodeFields($f)) {
-                $kids = Walk::kids($node);
+            foreach ($f as $key => $value) {
+                if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
+                    $kids = Walk::kids($node);
+
+                    break;
+                }
             }
             $caption = $f['caption'] ?? null;
             if ($type === 'block_extension') {
@@ -623,24 +627,6 @@ final class Resolver
         }
 
         return $n;
-    }
-
-    /**
-     * Whether a node has traversable slots besides its direct children.
-     *
-     * @param array<mixed> $fields
-     *
-     * @return bool
-     */
-    private static function hasNodeFields(array $fields): bool
-    {
-        foreach ($fields as $key => $value) {
-            if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
