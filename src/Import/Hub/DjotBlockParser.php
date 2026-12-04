@@ -1050,24 +1050,7 @@ final class DjotBlockParser extends BlockParser
      */
     private function tryParseDjotDefinitionListAt(Node $parent, array $lines, int $start, ?array $lineMap): ?int
     {
-        $changed = false;
-        $end = $start;
-        while (
-            isset($lines[$end])
-            && (
-                $lines[$end] === '' || str_contains(': \t', $lines[$end][0])
-                || ($changed && $end > $start && $lines[$end - 1] !== '' && !($this->opensBlock)($lines[$end]))
-            )
-        ) {
-            if (
-                preg_match('/^:\t/', $lines[$end]) === 1
-                || preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1
-                || self::bareMarkerAbove($lines, $end)
-            ) {
-                $changed = true;
-            }
-            $end++;
-        }
+        [$end, $changed] = $this->definitionViewEnd($lines, $start);
         if (!$changed) {
             $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
 
@@ -1099,6 +1082,36 @@ final class DjotBlockParser extends BlockParser
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * The end of a definition run, including lazy term lines but not a paragraph after a closed marker body.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     *
+     * @return array{int, bool}
+     */
+    private function definitionViewEnd(array $lines, int $start): array
+    {
+        $changed = false;
+        $end = $start;
+        $lazyTerm = false;
+        while (isset($lines[$end])) {
+            $line = $lines[$end];
+            $markerLine = $line !== '' && str_contains(': \t', $line[0]);
+            if ($line !== '' && !$markerLine && (!$lazyTerm || ($this->opensBlock)($line))) {
+                break;
+            }
+            $blockMarker = preg_match(self::BLOCK_MARKER_LINE, $line) === 1 || self::bareMarkerAbove($lines, $end);
+            if (preg_match('/^:\t/', $line) === 1 || $blockMarker) {
+                $changed = true;
+            }
+            $lazyTerm = $line === '' ? false : ($line[0] === ':' ? !$blockMarker : $lazyTerm);
+            $end++;
+        }
+
+        return [$end, $changed];
     }
 
     /**

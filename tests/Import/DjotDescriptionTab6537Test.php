@@ -21,6 +21,8 @@ final class DjotDescriptionTab6537Test extends TestCase
             'quote' => ["> :\tt\n>\n>   d\n", "> :: t\n> : d\n"],
             'list item' => ["- x\n\n  :\tt\n\n    d\n", "- x\n\n  :: t\n  : d\n"],
             'lazy term continuation' => [":\tt\nd\n", ":: t\n   d\n: %%\n"],
+            'tab after an earlier lazy term' => [": a\nfoo\n:\tu\n", ":: a\n   foo\n: %%\n:: u\n: %%\n"],
+            'closed marker before paragraph' => [": [r]: /x\n    deep\nfoo\n", ":: %%\n: %%\n\nfoo\n"],
         ];
     }
 
