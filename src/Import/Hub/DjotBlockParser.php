@@ -542,13 +542,32 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * The dependency's PHP Markdown Extra abbreviation extension is not part of Djot. Its definition-looking lines
-     * stay paragraphs, including a caret line that continues them.
+     * The dependency's percent fence is an extension, not a Djot comment. It must remain paragraph text so it
+     * neither hides a table's caption boundary nor interrupts an orphan caption's continuation.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseFencedComment(Node $parent, array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    /**
+     * A caret immediately below definition-looking text keeps that line in the paragraph, so omit the line from
+     * the dependency's abbreviation prepass. Ordinary definitions still use that prepass.
      *
      * @param array<string> $lines
      */
     protected function extractAbbreviations(array $lines): void
     {
+        foreach ($lines as $index => $line) {
+            if (str_starts_with($line, '*[') && isset($lines[$index + 1]) && self::isCaretLine($lines[$index + 1])) {
+                $lines[$index] = '\\' . $line;
+            }
+        }
+        parent::extractAbbreviations($lines);
     }
 
     /**
@@ -557,7 +576,16 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseAbbreviationDefinition(array $lines, int $start): ?int
     {
-        return null;
+        if (isset($lines[$start + 1]) && self::isCaretLine($lines[$start + 1])) {
+            return null;
+        }
+
+        return parent::tryParseAbbreviationDefinition($lines, $start);
+    }
+
+    private static function isCaretLine(string $line): bool
+    {
+        return ($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true);
     }
 
     /**
@@ -570,8 +598,11 @@ final class DjotBlockParser extends BlockParser
      */
     protected function startsNewBlock(string $line, ?array $lines = null, int $index = -1): bool
     {
-        if (($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true)) {
+        if (self::isCaretLine($line)) {
             return !$this->readingParagraph && !$this->readingCaption;
+        }
+        if (str_starts_with($line, '%%%')) {
+            return false;
         }
 
         return parent::startsNewBlock($line, $lines, $index);

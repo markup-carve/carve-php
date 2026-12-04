@@ -45,6 +45,23 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
             "word\n\n*[ab]: meaning\n^ a\n",
             "word\n\n\\*[ab]: meaning\n\\^ a\n",
         ];
+
+        yield 'orphan caption before percent text' => ["^ cap\n%%% hi\nnext\n", "\n"];
+
+        yield 'table before percent fence' => [
+            "| a |\n|---|\n%%%\nhidden\n%%%\n^ cap\n",
+            "|= a |\n\n\\%%%\nhidden\n\\%%%\n\\^ cap\n",
+        ];
+
+        yield 'table before percent line' => [
+            "| a |\n|---|\n%%% hi\n^ cap\n",
+            "|= a |\n\n\\%%% hi\n\\^ cap\n",
+        ];
+
+        yield 'paragraph before percent fence' => [
+            "word\n%%%\nhidden\n%%%\n^ cap\n",
+            "word\n\\%%%\nhidden\n\\%%%\n\\^ cap\n",
+        ];
     }
 
     #[DataProvider('caretFollowers')]
