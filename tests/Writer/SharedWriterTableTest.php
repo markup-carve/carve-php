@@ -17,8 +17,12 @@ final class SharedWriterTableTest extends TestCase
         $path = dirname(__DIR__, 2) . '/spec/conformance/writer-escape-tables.json';
         $table = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($table);
+        self::assertIsArray($table['opener_kinds']);
         $kinds = [];
         foreach ($table['opener_kinds'] as $kind) {
+            self::assertIsArray($kind);
+            self::assertIsString($kind['name']);
+            self::assertIsArray($kind['predicates']);
             $kinds[$kind['name']] = $kind['predicates'];
         }
 
