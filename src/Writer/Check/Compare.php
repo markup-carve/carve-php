@@ -9,6 +9,7 @@ use LogicException;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Blocks;
 use MarkupCarve\Carve\Writer\ReadbackRound;
@@ -108,13 +109,6 @@ final class Compare
      * @var array<string, true>
      */
     private const SPAN_TYPES = ['code' => true, 'literal_inline' => true, 'math' => true];
-
-    /**
-     * The marks of braced openers (C2-I-055), carve-js `BRACED_MARKS`.
-     *
-     * @var string
-     */
-    private const BRACED_MARKS = '*+,-/=^_~';
 
     /**
      * @var array<string, true>
@@ -1770,7 +1764,7 @@ final class Compare
         $closer = self::CLOSING_MARKS[$owner->type] ?? '';
         for ($at = strrpos($value, '{'); $at !== false;) {
             $next = $at + 1 < strlen($value) ? $value[$at + 1] : $closer;
-            if ($next !== '' && str_contains(self::BRACED_MARKS, $next) && !self::isEscaped($c, $text, $at)) {
+            if ($next !== '' && isset(WriterTables::BRACED_NODES[$next]) && !self::isEscaped($c, $text, $at)) {
                 return self::escapeAt($c, $text, $at);
             }
             if ($at === 0) {

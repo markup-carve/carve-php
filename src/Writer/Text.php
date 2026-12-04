@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Lint\PairRanges;
@@ -1005,7 +1006,8 @@ final class Text
         $at = strspn($value, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
         $delimiter = $value[$at] ?? '';
 
-        return $at > 0 && $at <= 9 && ($delimiter === '.' || $delimiter === ')') && isset($c->kinds['line' . $delimiter]) ? $at : -1;
+        return $at > 0 && $at <= 9 && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)
+            && isset($c->kinds['line' . $delimiter]) ? $at : -1;
     }
 
     /**
