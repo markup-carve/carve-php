@@ -688,7 +688,11 @@ final class DjotBlockParser extends BlockParser
         $nestedStart = false;
         $inner = $this->listParser->parseListItemMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
+        $fence = $this->fencedBlockParser->parseCodeFenceOpener(ltrim($marker['content'], " \t"));
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
+            if ($this->skipFencedListLine($lines[$i], $fence)) {
+                continue;
+            }
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
 
@@ -712,12 +716,32 @@ final class DjotBlockParser extends BlockParser
             } elseif ($nestedContent !== null && $indent < $nestedContent) {
                 $nestedContent = null;
             }
+            $fenceLine = $item === null ? ltrim($lines[$i], " \t") : ltrim($item['content'], " \t");
+            $fence = $this->fencedBlockParser->parseCodeFenceOpener($fenceLine);
         }
         if ($nestedStart) {
             $list->setTight(true);
         }
 
         return $consumed;
+    }
+
+    /**
+     * A list-looking line inside a code fence is literal content, including a line after a blank.
+     *
+     * @param string $line
+     * @param array{char: string, length: int, fence: string, info: string, indent: string}|null $fence
+     */
+    private function skipFencedListLine(string $line, ?array &$fence): bool
+    {
+        if ($fence === null) {
+            return false;
+        }
+        if ($this->fencedBlockParser->isCodeFenceCloser(ltrim($line, " \t"), $fence['char'], $fence['length'])) {
+            $fence = null;
+        }
+
+        return true;
     }
 
     /**

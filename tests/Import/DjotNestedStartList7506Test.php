@@ -23,6 +23,7 @@ final class DjotNestedStartList7506Test extends TestCase
             'ordinary blank remains loose' => ["- a\n\n- b\n", "- a\n\n- b\n"],
             'paragraph after nested list then sibling' => ["- - s\n\n  p\n\n- b\n", "- - s\n\n  p\n\n- b\n"],
             'list-looking continuation is text' => ["- a\n  - n\n\n- b\n", "- a\n  \\- n\n\n- b\n"],
+            'list-looking code remains loose' => ["- ```\n\n  - x\n    ```\n\n- b\n", "- ```\n\n  - x\n  ```\n\n- b\n"],
         ];
     }
 
