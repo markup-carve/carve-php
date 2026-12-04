@@ -1050,14 +1050,7 @@ final class DjotBlockParser extends BlockParser
      */
     private function tryParseDjotDefinitionListAt(Node $parent, array $lines, int $start, ?array $lineMap): ?int
     {
-        $changed = false;
-        $end = $start;
-        while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
-            if (preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1 || self::bareMarkerAbove($lines, $end)) {
-                $changed = true;
-            }
-            $end++;
-        }
+        [$end, $changed] = $this->definitionViewEnd($lines, $start);
         if (!$changed) {
             $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
 
@@ -1067,9 +1060,16 @@ final class DjotBlockParser extends BlockParser
         $map = [];
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
-            $line = $lines[$at];
-            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
+            $line = self::definitionViewLine($lines, $start, $at);
+            $body = $this->definitionMarkerBody($line, $lines[$at]);
+            if (!self::trailingSpaceReferenceTerm($lines[$at]) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
+                    $view[] = $replacement;
+                    $map[] = $lineMap[$at] ?? $at;
+                    $origin[] = $at;
+                }
+            } elseif ($body !== null) {
+                foreach ([':', '', '  ' . $body] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
                     $origin[] = $at;
@@ -1089,6 +1089,89 @@ final class DjotBlockParser extends BlockParser
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * Normalize a definition-view line while preserving term continuation after a tabbed marker.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $at
+     */
+    private static function definitionViewLine(array $lines, int $start, int $at): string
+    {
+        $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
+        if ($at > $start && preg_match('/^:\t+/', $lines[$at - 1]) === 1) {
+            return preg_replace('/^\t/', '  ', $line) ?? $line;
+        }
+
+        return $line;
+    }
+
+    /**
+     * The end of a definition run, including lazy term lines but not a paragraph after a closed marker body.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     *
+     * @return array{int, bool}
+     */
+    private function definitionViewEnd(array $lines, int $start): array
+    {
+        $changed = false;
+        $end = $start;
+        $lazyTerm = false;
+        $closedMarker = false;
+        while (isset($lines[$end])) {
+            $line = $lines[$end];
+            $markerLine = $line !== '' && str_contains(': \t', $line[0]);
+            if ($line !== '' && !$markerLine && (!$lazyTerm || ($this->opensBlock)($line))) {
+                break;
+            }
+            $blockMarker = preg_match(self::BLOCK_MARKER_LINE, $line) === 1 || self::bareMarkerAbove($lines, $end);
+            $bodyOpener = $this->definitionMarkerBody($line) !== null;
+            if (preg_match('/^:\t/', $line) === 1 || $blockMarker || $bodyOpener) {
+                $changed = true;
+            }
+            if ($line === '') {
+                $lazyTerm = false;
+            } elseif ($line[0] === ':') {
+                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1
+                    && !self::trailingSpaceReferenceTerm($line);
+                $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
+                    || rtrim($line, " \t") !== ':');
+            } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
+                $lazyTerm = true;
+            }
+            $end++;
+        }
+
+        return [$end, $changed];
+    }
+
+    /**
+     * The block that begins directly after a description marker, if any.
+     */
+    private function definitionMarkerBody(string $line, ?string $original = null): ?string
+    {
+        if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
+            return null;
+        }
+
+        if (preg_match('/^\{[^{}]*\}$/', $match[1]) === 1) {
+            return null;
+        }
+
+        if (self::trailingSpaceReferenceTerm($original ?? $line)) {
+            return null;
+        }
+
+        return ($this->opensBlock)($match[1]) ? $match[1] : null;
+    }
+
+    private static function trailingSpaceReferenceTerm(string $line): bool
+    {
+        return preg_match('/^:\t+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
     }
 
     /**
@@ -1190,6 +1273,7 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
         $view = array_slice($lines, $start, $boundary - $start);
+        $view[0] = preg_replace('/^:\t+/', ': ', $view[0]) ?? $view[0];
         $view[] = str_repeat('`', $opener['length']);
         $map = array_slice($lineMap ?? array_keys($lines), $start, $boundary - $start);
         $map[] = -1;
@@ -1213,7 +1297,7 @@ final class DjotBlockParser extends BlockParser
     private function markerLineRawBoundary(array $lines, int $start, ?array $lineMap): ?int
     {
         $line = $lines[$start];
-        if (preg_match('/^: +`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
+        if (preg_match('/^:[ \t]+`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
             return null;
         }
         $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($line, 1)));
