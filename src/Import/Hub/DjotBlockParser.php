@@ -1061,8 +1061,8 @@ final class DjotBlockParser extends BlockParser
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
             $line = self::definitionViewLine($lines, $start, $at);
-            $body = $this->definitionMarkerBody($line);
-            if (!self::trailingSpaceReferenceTerm($line) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
+            $body = $this->definitionMarkerBody($line, $lines[$at]);
+            if (!self::trailingSpaceReferenceTerm($lines[$at]) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
@@ -1152,7 +1152,7 @@ final class DjotBlockParser extends BlockParser
     /**
      * The block that begins directly after a description marker, if any.
      */
-    private function definitionMarkerBody(string $line): ?string
+    private function definitionMarkerBody(string $line, ?string $original = null): ?string
     {
         if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
             return null;
@@ -1162,7 +1162,7 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
-        if (self::trailingSpaceReferenceTerm($line)) {
+        if (self::trailingSpaceReferenceTerm($original ?? $line)) {
             return null;
         }
 
@@ -1171,7 +1171,7 @@ final class DjotBlockParser extends BlockParser
 
     private static function trailingSpaceReferenceTerm(string $line): bool
     {
-        return preg_match('/^:[ \t]+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
+        return preg_match('/^:\t+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
     }
 
     /**
