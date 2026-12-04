@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\TestCase;
 
 final class CommandTest extends TestCase
 {
     private string $dir;
+
+    public function testVersionReportsInstalledPackageVersion(): void
+    {
+        $this->assertSame(
+            [0, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n", ''],
+            self::call(['--version']),
+        );
+    }
 
     protected function setUp(): void
     {

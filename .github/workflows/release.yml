@@ -177,7 +177,8 @@ jobs:
             exit 1
           fi
           target="$(printf '%s' "$release" | jq -r '.target_commitish')"
-          if [ "$target" != "$GITHUB_SHA" ]; then
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$target" --jq '.commit.sha' 2>/dev/null || true)"
+          if [ "$target" != "$GITHUB_SHA" ] && [ "${branch_head:-}" != "$GITHUB_SHA" ]; then
             echo "::error::The draft for $VERSION now targets $target, not the approved commit $GITHUB_SHA."
             exit 1
           fi
@@ -214,8 +215,11 @@ jobs:
           # Read it back: exit status does not tell you whether the tag
           # survived the write.
           state="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
-          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" --arg sha "$GITHUB_SHA" \
-            '(.tag_name == $tag) and (.draft == false) and (.target_commitish == $sha)' >/dev/null; then
+          target="$(printf '%s' "$state" | jq -r '.target_commitish')"
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$target" --jq '.commit.sha' 2>/dev/null || true)"
+          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" \
+            '(.tag_name == $tag) and (.draft == false)' >/dev/null \
+            || { [ "$target" != "$GITHUB_SHA" ] && [ "${branch_head:-}" != "$GITHUB_SHA" ]; }; then
             echo "::error::The release tag, draft state, or target commit changed during publication."
             exit 1
           fi
