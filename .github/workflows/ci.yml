@@ -88,6 +88,20 @@ jobs:
         run: composer tables-check
       - name: Run tests
         run: bash scripts/ci-run-shards.sh tests
+
+  php85-auxiliary:
+    name: PHP 8.5 auxiliary
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
       - name: Fuzz smoke (crash, hang, memory and time properties)
         timeout-minutes: 10
         run: composer fuzz -- smoke
@@ -118,10 +132,11 @@ jobs:
   php85:
     name: PHP 8.5
     runs-on: ubuntu-latest
-    needs: [php85-suite, writer-gates]
+    needs: [php85-suite, php85-auxiliary, writer-gates]
     if: always()
     steps:
-      - name: Require the suite and every writer gate
+      - name: Require the suite, auxiliary checks and every writer gate
         run: |
           test '${{ needs['php85-suite'].result }}' = success
+          test '${{ needs['php85-auxiliary'].result }}' = success
           test '${{ needs['writer-gates'].result }}' = success
