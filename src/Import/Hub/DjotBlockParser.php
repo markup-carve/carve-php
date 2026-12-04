@@ -96,6 +96,8 @@ final class DjotBlockParser extends BlockParser
 
     private bool $readingParagraph = false;
 
+    private bool $readingCaption = false;
+
     /**
      * @var array<array{key: string, before?: int, parent?: string, line: int}> The place of each note a nested container defines.
      */
@@ -508,7 +510,12 @@ final class DjotBlockParser extends BlockParser
             $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
 
-        return parent::tryParseCaption($parent, $lines, $start);
+        $this->readingCaption = true;
+        try {
+            return parent::tryParseCaption($parent, $lines, $start);
+        } finally {
+            $this->readingCaption = false;
+        }
     }
 
     /**
@@ -522,7 +529,7 @@ final class DjotBlockParser extends BlockParser
     protected function startsNewBlock(string $line, ?array $lines = null, int $index = -1): bool
     {
         if (($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true)) {
-            return !$this->readingParagraph;
+            return !$this->readingParagraph && !$this->readingCaption;
         }
 
         return parent::startsNewBlock($line, $lines, $index);

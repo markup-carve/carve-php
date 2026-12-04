@@ -29,6 +29,13 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
         yield 'orphan after paragraph' => ["word\n\n^ cap\nnext\n", "word\n"];
         yield 'table caption' => ["| a |\n|---|\n^ cap\n", "|= a |\n^ cap\n"];
         yield 'table caption with tab' => ["| a |\n|---|\n^\tcap\n", "|= a |\n^ cap\n"];
+
+        yield 'table caption continuation with tab' => [
+            "| a |\n|---|\n^ cap\n^\tmore\n",
+            "|= a |\n^ cap\n  ^\tmore\n",
+        ];
+
+        yield 'table caption after blank' => ["| a |\n|---|\n^ cap\n\n^\tmore\n", "|= a |\n^ more\n"];
     }
 
     #[DataProvider('caretFollowers')]
