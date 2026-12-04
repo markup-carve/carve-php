@@ -368,14 +368,63 @@ final class HubImporterTest extends TestCase
         $this->assertSame("![a c i](x)\n", self::source("![a `c` ![i](j)](x)\n", 'djot'));
     }
 
-    public function testKeepsDjotAbbreviationsPastTheLibraryPatternLimit(): void
+    public function testKeepsDjotAbbreviationLookingText(): void
+    {
+        $this->assertSame("\\*[ab]: meaning\n\\^ cap\n", self::source("*[ab]: meaning\n^ cap\n", 'djot'));
+        $this->assertSame("\\*[ab]: one\n\\*[cd]: two\n\\^ cap\n", self::source("*[ab]: one\n*[cd]: two\n^ cap\n", 'djot'));
+        $this->assertSame("HTML x\n\n\\*[HTML]: h\n", self::source("HTML x\n\n*[HTML]: h\n", 'djot'));
+        $this->assertSame("- a\n  *[ab]: meaning\n", self::source("- a\n*[ab]: meaning\n", 'djot'));
+        $this->assertSame("> a\n> *[ab]: meaning\n", self::source("> a\n*[ab]: meaning\n", 'djot'));
+        $this->assertSame("> a\n> *[ab]: meaning\n", self::source("> a\n>   *[ab]: meaning\n", 'djot'));
+        $this->assertSame("- *[ab]: meaning\n", self::source("- *[ab]: meaning\n", 'djot'));
+        $this->assertSame("```\n*[ab]: meaning\n```\n", self::source("```\n*[ab]: meaning\n```\n", 'djot'));
+    }
+
+    public function testKeepsDjotAbbreviationLookingTextPastTheLibraryPatternLimit(): void
     {
         $definitions = '';
         for ($i = 1; $i <= 5000; $i++) {
             $definitions .= '*[K-' . $i . "]: v\n";
         }
 
-        $this->assertSame("[HTML]{abbr=h} x\n", self::source("HTML x\n\n" . $definitions . "*[HTML]: h\n", 'djot'));
+        $input = "HTML x\n\n" . $definitions . "*[HTML]: h\n";
+        // 0.1.18 escaped every line; 0.2 writes the same text without escapes when the first key contains a hyphen.
+        $expected = "HTML x\n\n" . $definitions . "*[HTML]: h\n";
+        $this->assertSame($expected, self::source($input, 'djot'));
+    }
+
+    public function testDjotAbbreviationLookingStrongTextStillPairs(): void
+    {
+        $this->assertSame("*\\[ab]: meaning*\n", self::source("*[ab]: meaning*\n", 'djot'));
+        foreach (["*[ab]: meaning*\n", "- *[ab]: meaning*\n", "> *[ab]: meaning*\n"] as $input) {
+            $source = self::source($input, 'djot');
+            $this->assertStringContainsString('<strong>[ab]: meaning</strong>', Carve::render($source));
+        }
+    }
+
+    public function testDjotAbbreviationMarkerKeepsSourceOffsets(): void
+    {
+        $input = "\x1F\n*[ab]: meaning\n\n{.x}\n";
+        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $this->assertSame('import-attribute-dropped', $result->diagnostics[0]->code);
+        $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->startOffset);
+    }
+
+    public function testDjotAbbreviationMarkerDoesNotRewriteHtmlTags(): void
+    {
+        $controls = '';
+        for ($byte = 1; $byte <= 31; $byte++) {
+            if ($byte !== 9 && $byte !== 10 && $byte !== 13) {
+                $controls .= chr($byte);
+            }
+        }
+        $source = self::source($controls . "\n\n*[ab]: meaning\n", 'djot');
+        $this->assertStringContainsString('\\*[ab]: meaning', $source);
+        $this->assertStringNotContainsString('```=html', $source);
+        $this->assertStringContainsString(
+            "- a\n  *[ab]: meaning\n",
+            self::source($controls . "\n\n- a\n*[ab]: meaning\n", 'djot'),
+        );
     }
 
     public function testWritesOnlyAnAuthoredDjotHeadingId(): void

@@ -159,6 +159,27 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * The Djot reference importer treats abbreviation-looking lines as text. The library's extension collects them
+     * before block parsing, then omits them from the document, so neither step applies to Djot import.
+     *
+     * @param array<string> $lines
+     */
+    protected function extractAbbreviations(array $lines): void
+    {
+    }
+
+    /**
+     * Let the paragraph parser keep abbreviation-looking lines as text.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseAbbreviationDefinition(array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    /**
      * djot.js lets a reference link's own class replace the class of its definition, as every other key does; the
      * library joins the two.
      */
