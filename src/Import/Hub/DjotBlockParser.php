@@ -515,6 +515,10 @@ final class DjotBlockParser extends BlockParser
         // Djot ignores indentation before each caption continuation; only whitespace after inline content survives.
         for ($offset = $start + 1; isset($lines[$offset]) && trim($lines[$offset]) !== ''; $offset++) {
             $lines[$offset] = ltrim($lines[$offset], " \t");
+            if (str_starts_with($lines[$offset], '|')) {
+                // A pipe row inside a caption is text; the library otherwise stops and opens another table.
+                $lines[$offset] = '\\' . $lines[$offset];
+            }
         }
 
         $parent->removeChildren($comments);

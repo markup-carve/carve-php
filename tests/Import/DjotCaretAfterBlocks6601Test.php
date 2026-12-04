@@ -82,6 +82,21 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
             "| a |\n|---|\n^ cap\n  {% x %}  more\n",
             "|= a |\n^ cap\n  {%%}  more\n",
         ];
+
+        yield 'pipe rows continue a caption' => [
+            "| a |\n|---|\n^ cap\n| b |\n|---|\n",
+            "|= a |\n^ cap\n  \\| b |\n  \\|—|\n",
+        ];
+
+        yield 'pipe rows continue a caption after a comment' => [
+            "| a |\n|---|\n{% x %}\n^ cap\n| b |\n|---|\n",
+            "|= a |\n^ cap\n  \\| b |\n  \\|—|\n",
+        ];
+
+        yield 'indented pipe row continues a caption' => [
+            "| a |\n|---|\n^ cap\n  | b |\n",
+            "|= a |\n^ cap\n  \\| b |\n",
+        ];
     }
 
     #[DataProvider('caretFollowers')]
