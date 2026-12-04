@@ -31,6 +31,7 @@ final class RenderHost
      * @param int $blockDepth The indentation level of the current block, in two-space units (C2-H-042).
      * @param (\Closure(string): bool)|null $urlAllowed Whether a URL passes the URL policy (C2-H-128).
      * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
+     * @param bool $captioned The host already writes the figure of a claimed captioned fence.
      */
     public function __construct(
         public readonly Closure $blocks,
@@ -47,6 +48,7 @@ final class RenderHost
         public readonly int $blockDepth = 0,
         private readonly ?Closure $urlAllowed = null,
         public readonly bool $stripAuthoredStyle = false,
+        public readonly bool $captioned = false,
     ) {
     }
 

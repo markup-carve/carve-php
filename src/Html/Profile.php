@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -233,8 +234,8 @@ final class Profile
      */
     public function allowsBlock(Node $node, int $depth): bool
     {
-        $type = in_array($node->type, ['paragraph', 'code_block', 'block_quote'], true)
-            && ($node->f['caption'] ?? null) instanceof Node ? 'figure' : $node->type;
+        $type = in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'block_extension'], true)
+            && ClaimedFence::caption($node) instanceof Node ? 'figure' : $node->type;
         if (isset($this->deniedBlock[$type]) || $this->tooDeep($node)) {
             return false;
         }
@@ -577,11 +578,7 @@ final class Profile
             return $this->blockInlineText($kids);
         }
         if (isset(self::TITLED_BLOCKS[$type])) {
-            $title = $node->f['title'] ?? null;
-
-            $parts = [is_array($title) ? PlainText::written(PlainText::nodes($title)) : '', $this->joined($kids)];
-
-            return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
+            return $this->titledText($node, $kids);
         }
 
         return match ($type) {
@@ -591,9 +588,26 @@ final class Profile
             'table' => implode(' ', $this->tableRows($node)),
             'thematic_break' => '---',
             'code_block', 'raw_block' => rtrim(PlainText::str($node->f['value'] ?? ''), "\n"),
+            'block_extension' => $this->joined(PlainText::nodes($node->f['fallback'] ?? [])),
             'include' => HtmlRenderer::includeText($node),
             default => $this->joined($kids),
         };
+    }
+
+    /**
+     * The title and body of a block whose source opener carries a title.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<\MarkupCarve\Carve\Node> $kids
+     *
+     * @return string
+     */
+    private function titledText(Node $node, array $kids): string
+    {
+        $title = $node->f['title'] ?? null;
+        $parts = [is_array($title) ? PlainText::written(PlainText::nodes($title)) : '', $this->joined($kids)];
+
+        return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
     }
 
     /**

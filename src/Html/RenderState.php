@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
@@ -513,7 +514,7 @@ final class RenderState
         if ($id !== null) {
             $this->taken[$id] = true;
         }
-        $caption = $f['caption'] ?? null;
+        $caption = ClaimedFence::caption($node);
         $mark = $caption instanceof Node ? Resolver::captionMark($caption) : null;
         if ($mark !== null && is_int($mark[0]->f['n'] ?? null)) {
             $label = Resolver::labelKey($mark[1], $this->o->symbols);

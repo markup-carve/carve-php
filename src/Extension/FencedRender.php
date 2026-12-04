@@ -59,7 +59,7 @@ final class FencedRender
         $tag ??= $contentMode === 'json' ? 'div' : 'pre';
         $figureClass ??= $cssClass . '-figure';
         $label ??= $cssClass;
-        $figure = static fn (string $html): string => $wrapInFigure
+        $figure = static fn (string $html, RenderHost $host): string => $wrapInFigure && !$host->captioned
             ? '<figure class="' . RenderHost::escapeAttribute($figureClass) . '">' . $html . '</figure>' : $html;
         $attributes = static fn (Node $node, RenderHost $host): string => self::attributes($node, $host, $cssClass, $label);
         $render = static function (Node $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): string {
@@ -68,11 +68,12 @@ final class FencedRender
                 ? '<script type="application/json">' . str_replace('</', '<\/', $source) . '</script>'
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
 
-            return $figure('<' . $tag . $attributes($node, $host) . '>' . $body . '</' . $tag . '>');
+            return $figure('<' . $tag . $attributes($node, $host) . '>' . $body . '</' . $tag . '>', $host);
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
         $static = $build === null ? null : static fn (Node $node, RenderHost $host): string => $figure(
             '<div' . $attributes($node, $host) . '>' . $build(self::source($node)) . '</div>',
+            $host,
         );
         $definitions = [];
         foreach ($words as $word) {

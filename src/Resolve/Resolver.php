@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Resolve;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -595,14 +596,11 @@ final class Resolver
                 $this->pos[spl_object_id($node)] = $i;
             }
             $kids = Walk::children($node);
-            foreach ($f as $key => $value) {
-                if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                    $kids = Walk::kids($node);
-
-                    break;
-                }
+            if (self::hasNodeFields($f)) {
+                $kids = Walk::kids($node);
             }
-            $needsEnd = isset(self::NEEDS_END[$type]) || isset($f['caption']);
+            $caption = ClaimedFence::caption($node);
+            $needsEnd = isset(self::NEEDS_END[$type]) || $caption !== null;
             if ($needsEnd) {
                 $this->end[$i] = $n;
             }
@@ -619,10 +617,10 @@ final class Resolver
                 }
             }
             $attrs = $f['attrs'] ?? null;
-            if ($type !== 'include' && $attrs instanceof Attrs && $attrs->id !== null) {
-                $this->reserve($attrs->id, $node, $attrs->idRange);
+            if ($attrs instanceof Attrs) {
+                $this->reserveFromAttrs($node, $attrs);
             }
-            if (isset(self::LISTED[$type]) || isset($f['caption']) || isset($f['key'])) {
+            if (isset(self::LISTED[$type]) || $caption !== null || isset($f['key'])) {
                 $this->listNode($node, $i);
             }
             if (isset($f['title']) && is_array($f['title'])) {
@@ -631,6 +629,31 @@ final class Resolver
         }
 
         return $n;
+    }
+
+    /**
+     * Whether a node has traversable slots besides its direct children.
+     *
+     * @param array<mixed> $fields
+     *
+     * @return bool
+     */
+    private static function hasNodeFields(array $fields): bool
+    {
+        foreach ($fields as $key => $value) {
+            if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function reserveFromAttrs(Node $node, Attrs $attrs): void
+    {
+        if ($node->type !== 'include' && $attrs->id !== null) {
+            $this->reserve($attrs->id, $node, $attrs->idRange);
+        }
     }
 
     /**
@@ -709,7 +732,7 @@ final class Resolver
     private function listNode(Node $node, int $i): void
     {
         $type = $node->type;
-        $numbered = $type === 'figure_group' || ($node->f['caption'] ?? null) instanceof Node
+        $numbered = $type === 'figure_group' || ClaimedFence::caption($node) instanceof Node
             && ($type !== 'include' || $node->children === null);
         switch ($type) {
             case 'footnote_ref':
@@ -955,7 +978,7 @@ final class Resolver
             $i = $list[$c];
             $node = $this->nodes[$i];
             $type = $node->type;
-            $caption = $node->f['caption'] ?? null;
+            $caption = ClaimedFence::caption($node);
             if ($caption instanceof Node) {
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
@@ -991,7 +1014,7 @@ final class Resolver
      */
     private function markPanels(Node $node, array &$panels): void
     {
-        $caption = $node->f['caption'] ?? null;
+        $caption = ClaimedFence::caption($node);
         $numbered = $caption instanceof Node && self::captionMark($caption) !== null;
         foreach ($node->children ?? [] as $child) {
             if (self::isPanel($child)) {
@@ -1008,8 +1031,8 @@ final class Resolver
 
     public static function isPanel(Node $node): bool
     {
-        return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math'], true)
-            && ($node->f['caption'] ?? null) instanceof Node;
+        return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math', 'block_extension'], true)
+            && ClaimedFence::caption($node) instanceof Node;
     }
 
     /**
