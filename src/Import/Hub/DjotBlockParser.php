@@ -541,14 +541,9 @@ final class DjotBlockParser extends BlockParser
         $children = $parent->getChildren();
         $comments = self::captionComments($children);
         $table = $children[count($children) - count($comments) - 1] ?? null;
-        if (!$table instanceof Table) {
-            // djot.js consumes an orphan caption and its continuation without rendering it.
-            $end = $start + 1;
-            while (isset($lines[$end]) && trim($lines[$end]) !== '' && !$this->startsNewBlock($lines[$end])) {
-                $end++;
-            }
-
-            return $end - $start;
+        if (!$table instanceof Table || $table->hasCaption()) {
+            // Only a table with an empty caption slot owns this line. Otherwise it begins paragraph text.
+            return null;
         }
         if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
             $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
