@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\RoundTrace;
 
@@ -23,16 +24,6 @@ final class Round
      * @var int The trials a pass tests together at most: the subsets grow as 2^n (write-passes.ts `MAX_RETESTED_TRIALS`).
      */
     public const MAX_RETESTED_TRIALS = 8;
-
-    /**
-     * @var string The marks of braced openers, in the order of `BRACED_NODES`.
-     */
-    private const BRACED_MARKS = '*+,-/=^_~';
-
-    /**
-     * @var list<string>
-     */
-    private const BRACED_NODES = ['strong', 'insert', 'subscript', 'delete', 'emphasis', 'highlight', 'superscript', 'underline', 'strike'];
 
     /**
      * @var list<string> C2-W-016: the inline leaves whose later lines are lines of the leaf.
@@ -987,8 +978,7 @@ final class Round
     private static function trialOpensBracedConstruct(Check $check, Escape $trial, array $located, array $opened): bool
     {
         $value = $trial->node->value ?? '';
-        $kind = strpos(self::BRACED_MARKS, $value[$trial->at + 1] ?? "\0");
-        $type = $kind === false ? null : self::BRACED_NODES[$kind];
+        $type = WriterTables::BRACED_NODES[$value[$trial->at + 1] ?? ''] ?? null;
         $source = $check->source;
         if (($value[$trial->at] ?? '') !== '{' || $type === null || $source === null || $check->w->parsed === null) {
             return false;

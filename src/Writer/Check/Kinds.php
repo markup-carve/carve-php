@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 use WeakMap;
 
@@ -17,11 +18,6 @@ use WeakMap;
  */
 final class Kinds
 {
-    /**
-     * @var string
-     */
-    private const BRACED_MARKS = '*+,-/=^_~';
-
     /**
      * The first characters of the block line shapes of data/line-shapes.json; digits and letters start ordered markers.
      *
@@ -170,7 +166,7 @@ final class Kinds
             return 'L' . self::lineShape($value);
         }
         $ch = $value[$at] ?? '';
-        if ($ch === '{' && $at + 1 < strlen($value) && str_contains(self::BRACED_MARKS, $value[$at + 1])) {
+        if ($ch === '{' && $at + 1 < strlen($value) && isset(WriterTables::BRACED_NODES[$value[$at + 1]])) {
             return '{' . $value[$at + 1];
         }
         // C2-W-088: a brace that ends its text reads as a braced opener with the mark of the markup behind it.
