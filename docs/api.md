@@ -271,7 +271,7 @@ Class. ProseMirror JSON of a Carve 0.2 tree, in the schema of the carve-grammars
 
 - `blanked(): array`: The denied destinations the last `render()` kept out of the editor's link and image attributes.
 - `render(Node|array $tree): array`: The ProseMirror `doc` of `$tree`.
-- `renderJson(Node|array $tree): string`: `render()` as JSON, for the editor's `setContent()`.
+- `renderJson(Node|array $tree, int $flags = 0): string`: `render()` as JSON, for the editor's `setContent()`.
 - `renderSource(string $source, array $options = []): array`: The ProseMirror `doc` of Carve source.
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve`

@@ -918,11 +918,12 @@ final class Carve
      * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      * `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults
-     * to true for GFM and false for Markdown.
+     * to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown,
+     * GFM and Djot.
      *
      * @param string $input
      * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM;
-     *   `preserveHeadingIds` (Markdown/GFM, carve#7116) gives the published id of each heading in document order, and
+     *   `preserveHeadingIds` (Markdown/GFM/Djot, carve#7116) gives the published id of each heading in document order, and
      *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
      *
      * @throws \MarkupCarve\Carve\OptionError
@@ -1214,7 +1215,8 @@ final class Carve
     }
 
     /**
-     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree before strict 2.0 decoding.
+     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and
+     * `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
      *
      * @param array<string, mixed>|string $tree A bare document or envelope, or its JSON spelling.
      * @param array<string, mixed> $options Optional original source for the source-layout record.
