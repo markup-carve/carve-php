@@ -58,9 +58,8 @@ jobs:
           php-version: '8.3'
           coverage: none
 
-      # This repository has no composer.json version field, so LIB_VERSION is
-      # the only version surface, and carve's pre-tag-check.sh is currently the
-      # only thing anywhere that reads it.
+      # The 0.2 package has no version field or constant: Packagist reads the
+      # version from the tag, so the tag name is the only version surface.
       - name: The version is a plain X.Y.Z
         env:
           VERSION: ${{ inputs.version }}
@@ -70,17 +69,6 @@ jobs:
             echo "::error::$VERSION is not a plain X.Y.Z version. A -dev or other prerelease version never releases; cut the release first."
             exit 1
           fi
-
-      - name: LIB_VERSION declares this version
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          declared="$(php -r 'require "src/CarveConverter.php"; echo \MarkupCarve\Carve\CarveConverter::LIB_VERSION;')"
-          if [ "$declared" != "$VERSION" ]; then
-            echo "::error::src/CarveConverter.php declares LIB_VERSION $declared, but this run asks to release $VERSION. Bump the constant or dispatch the declared version."
-            exit 1
-          fi
-          echo "LIB_VERSION=$declared"
 
       - name: CHANGELOG.md has a section for this version
         env:
@@ -169,12 +157,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Needed by the LIB_VERSION re-read in the next step.
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          coverage: none
-
       # The target can go stale between dispatch and the click. Publishing
       # against a commit nobody verified is the whole failure this prevents, so
       # the draft is re-read here rather than trusted from the verify job.
@@ -184,14 +166,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          # The version surface is re-read here for the same reason the draft
-          # is: main can move while a run waits for a reviewer, so the verify
-          # job's reading may no longer describe what would be tagged.
-          declared="$(php -r 'require "src/CarveConverter.php"; echo \MarkupCarve\Carve\CarveConverter::LIB_VERSION;')"
-          if [ "$declared" != "$VERSION" ]; then
-            echo "::error::src/CarveConverter.php now declares LIB_VERSION $declared, not $VERSION. main moved while this run waited for approval, so the gate result no longer describes it. Re-run the workflow."
-            exit 1
-          fi
           release="$(gh api "repos/$GITHUB_REPOSITORY/releases" -X GET -f per_page=100 \
             --jq "[.[] | select(.tag_name == \"$VERSION\")] | first // empty")"
           if [ -z "$release" ]; then
@@ -203,11 +177,13 @@ jobs:
             exit 1
           fi
           target="$(printf '%s' "$release" | jq -r '.target_commitish')"
-          if [ "$target" != "$GITHUB_SHA" ]; then
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$target" --jq '.commit.sha' 2>/dev/null || true)"
+          if [ "$target" != "$GITHUB_SHA" ] && [ "${branch_head:-}" != "$GITHUB_SHA" ]; then
             echo "::error::The draft for $VERSION now targets $target, not the approved commit $GITHUB_SHA."
             exit 1
           fi
           echo "id=$(printf '%s' "$release" | jq -r '.id')" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
 
       # This is the irreversible act, and it is behind the approval: Packagist
       # learns about the version from this ref and nothing else.
@@ -227,6 +203,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           ID: ${{ steps.draft.outputs.id }}
+          TARGET: ${{ steps.draft.outputs.target }}
         run: |
           # `tag_name` goes with every PATCH of a release. Omit it on a DRAFT
           # and GitHub replaces the tag with a generated `untagged-*`
@@ -240,8 +217,10 @@ jobs:
           # Read it back: exit status does not tell you whether the tag
           # survived the write.
           state="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
-          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" --arg sha "$GITHUB_SHA" \
-            '(.tag_name == $tag) and (.draft == false) and (.target_commitish == $sha)' >/dev/null; then
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq '.object.sha')"
+          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" --arg target "$TARGET" \
+            '(.tag_name == $tag) and (.draft == false) and (.target_commitish == $target)' >/dev/null \
+            || [ "$tag_commit" != "$GITHUB_SHA" ]; then
             echo "::error::The release tag, draft state, or target commit changed during publication."
             exit 1
           fi

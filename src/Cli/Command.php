@@ -174,7 +174,7 @@ final class Command
     public static function main(array $args, $in, $out, $err): int
     {
         if (in_array('--version', $args, true)) {
-            fwrite($out, 'carve-php ' . Carve::SPEC_VERSION['version'] . "\n");
+            fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
 
             return 0;
         }
