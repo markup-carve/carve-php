@@ -1,0 +1,35 @@
+# Command line
+
+These commands use Composer's `vendor/bin/carve` proxy in a dependent project. Inside this checkout, use `php bin/carve` instead.
+
+```
+vendor/bin/carve [render] FILE...           HTML
+    --to=html|markdown|plain|ansi             output format
+vendor/bin/carve ast FILE...                AST JSON (also --tree)
+vendor/bin/carve diagnostics FILE...        diagnostics
+vendor/bin/carve lint FILE...               lint findings
+vendor/bin/carve fix FILE...                apply the lint fixes (--write to replace the files)
+vendor/bin/carve fmt FILE...                canonical form (alias: format)
+    --check  --diff  --write|-w  --normalize  --align-tables  --from-ast
+vendor/bin/carve flatten FILE...            the document with its includes expanded, as one source
+vendor/bin/carve migrate-ast FILE...        a stored 1.x AST JSON tree as AST 2.0 JSON
+vendor/bin/carve import --from=html|markdown|gfm|djot [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
+vendor/bin/carve import --from gfm --directory SRC --output DST
+```
+
+`carve --help` lists every flag, and `carve COMMAND --help` those of one command. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
+`--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,
+`--option=NAME=JSON`. `render` also takes `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
+(repeatable) and `--max-render-losses N`. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
+and `--upgrade`, which turns on the notices about text that 0.1 or Djot read differently (an indented line under a
+heading, a bare `_x_`, `~x~` or `=x=` pair, a 0.1 cell alignment prefix, a GFM separator row, a `---` break, a Djot
+spelling, and the other rows whose catalog default is `upgrade`). They are off for a 0.2 document and on for one whose
+line-1 frontmatter declares `carve: 0.1`.
+`render`, `ast`, `lint` and `fmt` take `--extensions=JSON`, a list of standard extension names from the
+[catalog](extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
+options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-options '{"carve.tabs":{"mode":"aria"}}'`.
+An unknown name, or options for an extension the list does not name, is a usage error.
+`-` reads standard input.
+
+Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss; `2` a usage or
+input error. `import` reports the `lang` or `dir` of a whole HTML page as a write loss, but still writes the source.
