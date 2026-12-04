@@ -725,7 +725,8 @@ final class Whitespace
     }
 
     /**
-     * A line feed directly after a br is renderer layout, even when it occupies a text node of its own.
+     * A line feed directly after a br is renderer layout, even when it occupies a text node of its own. Only direct
+     * children belong to this normalization; a nested element reports its own loss independently.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
@@ -738,10 +739,6 @@ final class Whitespace
                 && $node->name !== '' && ($node->name[0] === "\n" || $node->name[0] === "\r")
             ) {
                 return $node;
-            }
-            $nested = self::lineFeedAfterBreak($node->children);
-            if ($nested !== null) {
-                return $nested;
             }
             $previous = $node;
         }

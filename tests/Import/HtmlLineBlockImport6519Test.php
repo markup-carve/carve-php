@@ -31,6 +31,15 @@ final class HtmlLineBlockImport6519Test extends TestCase
         }
     }
 
+    public function testLaterWhitespaceLossKeepsItsOwnSource(): void
+    {
+        $html = "<p><em>a<br>\nb</em> c \nd</p>";
+        $diagnostics = Carve::importHtml($html)->diagnostics;
+
+        self::assertSame([12, 19], array_column($diagnostics, 'startOffset'));
+        self::assertSame([14, 24], array_column($diagnostics, 'endOffset'));
+    }
+
     public function testAuthoredNoBreakSpaceInsideFirstInlineElementStays(): void
     {
         $html = '<div class="line-block" data-carve-line-block><p>x<br><em>&nbsp;a</em></p></div>';
