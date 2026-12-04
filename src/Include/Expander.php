@@ -27,6 +27,11 @@ final class Expander
     private array $abbreviations = [];
 
     /**
+     * @var array<string, array<string, true>>
+     */
+    private array $linkKeys = [];
+
+    /**
      * Parse a selected source as a document.
      *
      * @param \MarkupCarve\Carve\Options $options
@@ -42,6 +47,7 @@ final class Expander
     {
         $this->root = $root;
         $this->abbreviations[$this->options->includeFile ?? ''] = self::ownAbbreviations($root);
+        $this->linkKeys[$this->options->includeFile ?? ''] = self::ownLinkKeys($root);
         $stack = [];
         if ($this->options->includeFile !== null) {
             $stack[$this->options->includeFile] = true;
@@ -256,13 +262,16 @@ final class Expander
         ?string $from,
     ): bool {
         $inherited = $this->abbreviations[$from ?? ''] ?? [];
+        $inheritedLinks = $this->linkKeys[$from ?? ''] ?? [];
         $whole = null;
         if ($selected !== $content) {
-            [$whole] = ($this->parse)($content, $inherited, true);
+            [$whole] = ($this->parse)($content, $inherited, true, null, $inheritedLinks);
             $inherited = self::ownAbbreviations($whole) + $inherited;
+            $inheritedLinks = self::ownLinkKeys($whole) + $inheritedLinks;
         }
-        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0);
+        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks);
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
+        $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
         $this->findings->merge($notes, $id);
         if (is_string($node->f['section'] ?? null)) {
             Resolver::resolve($document, $selected, $this->options);
@@ -307,6 +316,21 @@ final class Expander
             if ($child->type === 'abbreviation_def' && is_string($child->f['key'] ?? null)) {
                 $out[Chars::fold($child->f['key'])] ??= is_string($child->f['expansion'] ?? null)
                     ? $child->f['expansion'] : '';
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private static function ownLinkKeys(Node $document): array
+    {
+        $out = [];
+        foreach ($document->children ?? [] as $child) {
+            if ($child->type === 'link_reference_definition' && is_string($child->f['key'] ?? null)) {
+                $out[Chars::fold($child->f['key'])] = true;
             }
         }
 

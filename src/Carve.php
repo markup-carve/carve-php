@@ -569,6 +569,7 @@ final class Carve
      * @param array<string, string> $inheritedAbbreviations
      * @param bool $fileStart
      * @param array{array<string, true>, array<string, string>, 2?: bool}|null $scope The scope of an outer document (`ReadScope`).
+     * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
@@ -577,6 +578,7 @@ final class Carve
         array $inheritedAbbreviations = [],
         bool $fileStart = true,
         ?array $scope = null,
+        array $inheritedLinkKeys = [],
     ): array {
         $sink = new TreeSink($source);
         (new BlockParser($sink))->parse($source, $fileStart);
@@ -590,6 +592,7 @@ final class Carve
                 $ctx->scope($scope[0], $scope[1]);
             }
         }
+        $ctx->linkKeys += $inheritedLinkKeys;
         foreach ($inheritedAbbreviations as $key => $expansion) {
             $ctx->abbreviations[$key] ??= $expansion;
         }
