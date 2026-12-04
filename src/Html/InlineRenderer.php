@@ -143,14 +143,24 @@ final class InlineRenderer
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param int $depth
      * @param bool $nested
+     * @param bool $insideElement
      *
      * @return string
      */
-    public function inlines(array $nodes, int $depth = 0, bool $nested = false): string
+    public function inlines(array $nodes, int $depth = 0, bool $nested = false, bool $insideElement = false): string
     {
+        $restoreLead = $insideElement && $this->verseLead;
+        if ($restoreLead) {
+            $this->verseLead = false;
+        }
         $out = '';
         if ($this->profile !== null) {
-            return $this->profileInlines($nodes, $depth, $nested, $this->profile);
+            $out = $this->profileInlines($nodes, $depth, $nested, $this->profile);
+            if ($restoreLead) {
+                $this->verseLead = true;
+            }
+
+            return $out;
         }
         // With no comment in the tree, or a single node, C2-H-069 drops nothing.
         $list = $this->state->comments && count($nodes) > 1 ? self::dropCommentLineBreaks($nodes, $nested) : $nodes;
@@ -159,7 +169,7 @@ final class InlineRenderer
             $tag = $node->f === [] && !isset($node->layout['snippetCarrier']) ? Tables::DELIMITER_HTML[$node->type] ?? null : null;
             if ($tag !== null) {
                 // A delimiter span with no attributes, the common case of node(), without its lookups.
-                $out .= '<' . $tag . '>' . $this->inlines($node->children ?? [], $depth + 1, true) . '</' . $tag . '>';
+                $out .= '<' . $tag . '>' . $this->inlines($node->children ?? [], $depth + 1, true, true) . '</' . $tag . '>';
             } elseif ($node->type === 'text') {
                 $value = $node->f['value'] ?? '';
                 // Plain text needs no escaping: the check of Escape::text, done here to save two calls.
@@ -172,6 +182,10 @@ final class InlineRenderer
             if ($this->verseLead && strlen($out) > $written) {
                 $this->verseLead = false;
             }
+        }
+
+        if ($restoreLead) {
+            $this->verseLead = true;
         }
 
         return $out;
@@ -462,7 +476,7 @@ final class InlineRenderer
         $tag = Tables::DELIMITER_HTML[$type] ?? null;
         if ($tag !== null) {
             return '<' . $tag . $this->aw->build([], null, AttrWriter::revision($type, $attrs), $lang, dir: AttrWriter::dirOf($node)) . '>'
-                . $this->inlines($kids, $depth + 1, true) . '</' . $tag . '>';
+                . $this->inlines($kids, $depth + 1, true, true) . '</' . $tag . '>';
         }
 
         return $this->inlines($kids, $depth + 1, true);
@@ -555,7 +569,7 @@ final class InlineRenderer
     private function smallCaps(Node $node, ?Attrs $attrs, ?string $lang, int $depth): string
     {
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['smallcaps'], dir: AttrWriter::dirOf($node)) . '>'
-            . $this->inlines($node->children ?? [], $depth + 1, true) . '</span>';
+            . $this->inlines($node->children ?? [], $depth + 1, true, true) . '</span>';
     }
 
     /**
@@ -665,7 +679,7 @@ final class InlineRenderer
             $isAbbr = $isAbbr || $key === 'abbr';
         }
         $this->abbrSpan += $isAbbr ? 1 : 0;
-        $inner = $this->inlines($node->children ?? [], $depth + 1, true);
+        $inner = $this->inlines($node->children ?? [], $depth + 1, true, true);
         $this->abbrSpan -= $isAbbr ? 1 : 0;
         if ($layers === []) {
             return '<span' . $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>' . $inner . '</span>';
@@ -727,7 +741,7 @@ final class InlineRenderer
         $this->moved = '';
         $outerSnippet = $this->linkSnippet;
         $this->linkSnippet = SnippetExpander::mark($node);
-        $inner = $this->inlines($node->children ?? [], $depth + 1, true);
+        $inner = $this->inlines($node->children ?? [], $depth + 1, true, true);
         $this->linkSnippet = $outerSnippet;
         $moved = $this->moved;
         $this->moved = $saved;
@@ -895,7 +909,7 @@ final class InlineRenderer
         if ($node->type === 'image') {
             $out = '![' . Escape::text(PlainText::str($node->f['alt'] ?? '')) . ']';
         } else {
-            $out = '[' . $this->inlines($node->children ?? [], $depth + 1, true) . ']';
+            $out = '[' . $this->inlines($node->children ?? [], $depth + 1, true, true) . ']';
         }
         $form = $node->f['refForm'] ?? null;
         if ($form === 'full') {
@@ -1236,7 +1250,8 @@ final class InlineRenderer
                 $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name]);
             }
             $fallback = $node->f['fallback'] ?? null;
-            $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true);
+            $wrapped = $attrs !== null && (!$attrs->isEmpty() || $lang !== null || isset($node->f['dir']));
+            $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true, $wrapped);
             if ($attrs === null || $attrs->isEmpty() && $lang === null && !isset($node->f['dir'])) {
                 return $content;
             }
@@ -1246,7 +1261,7 @@ final class InlineRenderer
         }
 
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['ext-' . $name], dir: AttrWriter::dirOf($node)) . '>'
-            . $this->inlines($node->children ?? [], $depth + 1, true) . '</span>';
+            . $this->inlines($node->children ?? [], $depth + 1, true, true) . '</span>';
     }
 
     /**
@@ -1263,8 +1278,10 @@ final class InlineRenderer
     {
         $out = '';
         foreach (PlainText::nodes($node->f['pairs'] ?? []) as $pair) {
-            $out .= $this->inlines(PlainText::nodes($pair->f['base'] ?? []), $depth + 1, true)
-                . '<rp>(</rp><rt>' . $this->inlines(PlainText::nodes($pair->f['annotation'] ?? []), $depth + 1, true) . '</rt><rp>)</rp>';
+            $out .= $this->inlines(PlainText::nodes($pair->f['base'] ?? []), $depth + 1, true, true)
+                . '<rp>(</rp><rt>'
+                . $this->inlines(PlainText::nodes($pair->f['annotation'] ?? []), $depth + 1, true, true)
+                . '</rt><rp>)</rp>';
         }
 
         return '<ruby' . $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>' . $out . '</ruby>';
