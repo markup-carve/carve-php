@@ -20,6 +20,7 @@ final class DjotIndentedRaw6544Test extends TestCase
             'list item' => ["- x\n\n  ``` =html\n  <b>x</b>\n  ```\n", "- x\n\n  ```=html\n  <b>x</b>\n  ```\n"],
             'quote' => ["> ``` =html\n> <b>x</b>\n> ```\n", "> ```=html\n> <b>x</b>\n> ```\n"],
             'deeper indent' => ["    ``` =html\n    <i>y</i>\n    ```\n", "```=html\n<i>y</i>\n```\n"],
+            'after a heading' => ["# h\n  ``` =html\n  <b>x</b>\n  ```\n", "= h\n\n```=html\n<b>x</b>\n```\n"],
         ];
     }
 

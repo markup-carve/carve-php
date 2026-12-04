@@ -18,9 +18,6 @@ final class DjotFencedBlockParser extends FencedBlockParser
      */
     public function parseCodeFenceOpener(string $line): ?array
     {
-        if ($this->parseRawBlockOpener($line) !== null) {
-            return null;
-        }
         $opener = parent::parseCodeFenceOpener($line);
         if ($opener !== null && preg_match('/\s/', $opener['info']) === 1) {
             return null;
