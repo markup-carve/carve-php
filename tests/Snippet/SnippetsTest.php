@@ -19,6 +19,50 @@ use PHPUnit\Framework\TestCase;
  */
 final class SnippetsTest extends TestCase
 {
+    public function testC2N097OnlyUsesThatContributeToUnauthoredHeadingIdsReport(): void
+    {
+        $definition = "{\$v}: 2.4.0\n\n";
+        foreach (
+            [
+                ['= Upgrade {{ $v }}', null, true],
+                ["{#upgrade}\n= Upgrade {{ \$v }}", null, false],
+                ['= A *{{ $v }}* and {{ $v }}', null, true],
+                ['= Upgrade^[from {{ $v }}]', null, false],
+                ['= Upgrade {{ $v }}', 'off', false],
+                ['= Upgrade :index[{{ $v }}]', null, false],
+            ] as [$heading, $mode, $reports]
+        ) {
+            $source = $definition . $heading . "\n";
+            $options = $mode === null ? [] : ['headingIds' => $mode];
+            $found = array_values(array_filter(
+                Carve::lint($source, $options),
+                static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
+            ));
+            self::assertCount($reports ? 1 : 0, $found, $heading);
+            if ($reports) {
+                self::assertSame(strpos($source, '{{'), $found[0]->startOffset);
+                self::assertSame('{{ $v }}', substr($source, $found[0]->startOffset, $found[0]->endOffset - $found[0]->startOffset));
+            }
+        }
+    }
+
+    public function testC2N097RangeCountsEarlierUtf8BytesAndFindsContainers(): void
+    {
+        $source = "Grüße ✓\n\n{\$v}: 1\n\n> = Quote {{ \$v }}\n\n- = List {{ \$v }}\n\n"
+            . "::: note\n= Div {{ \$v }}\n:::\n\n[^n]: = Note {{ \$v }}\n";
+        $found = array_values(array_filter(
+            Carve::lint($source),
+            static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
+        ));
+        self::assertSame([
+            '/children/2/children/0', '/children/3/children/0/children/0',
+            '/children/4/children/0', '/children/5/children/0',
+        ], array_map(static fn (Diagnostic $entry): ?string => $entry->path, $found));
+        foreach ($found as $entry) {
+            self::assertSame('{{ $v }}', substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset));
+        }
+    }
+
     protected function tearDown(): void
     {
         Expander::$testLimits = null;
