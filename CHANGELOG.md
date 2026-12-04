@@ -50,6 +50,7 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 - Extensions and command line exports keep claimed captions, marked titles, heading references, and document scope (#6492, #6584, #6597, #6602, #6610).
 - The canonical writer and import CLI keep escaped delimiters, captions, block boundaries, diagnostics, and source text (#6485, #6514, #6528, #6540, #6542, #6546, #6551, #6552).
 - Rendering, lint, and command line behavior retain source positions, diagnostics, and supported flags (#6506, #6509, #6513, #6520, #6550, #6564, #6566).
+- Djot import preserves caret paragraphs outside tables and escaped spaces in link destinations (#6627, #6630).
 
 ### Improvements
 
