@@ -20,6 +20,17 @@ final class HtmlLineBlockImport6519Test extends TestCase
         self::assertSame([15], array_column($result->diagnostics, 'endOffset'));
     }
 
+    public function testRemovedCarriageReturnAfterBreakReportsItsOwnTextNode(): void
+    {
+        foreach (["\r" => 15, "\r\n" => 16] as $break => $end) {
+            $html = '<p>x <em>a<br>' . $break . '<u>b</u>' . $break . 'c</em></p>';
+            $diagnostics = Carve::importHtml($html)->diagnostics;
+
+            self::assertSame([14], array_column($diagnostics, 'startOffset'));
+            self::assertSame([$end], array_column($diagnostics, 'endOffset'));
+        }
+    }
+
     public function testAuthoredNoBreakSpaceInsideFirstInlineElementStays(): void
     {
         $html = '<div class="line-block" data-carve-line-block><p>x<br><em>&nbsp;a</em></p></div>';

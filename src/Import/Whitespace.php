@@ -733,7 +733,10 @@ final class Whitespace
     {
         $previous = null;
         foreach ($nodes as $node) {
-            if ($previous?->isElement('br') && $node->isText() && str_starts_with($node->name, "\n")) {
+            if (
+                $previous?->isElement('br') && $node->isText() && $node->sourceStart >= 0
+                && $node->name !== '' && ($node->name[0] === "\n" || $node->name[0] === "\r")
+            ) {
                 return $node;
             }
             $nested = self::lineFeedAfterBreak($node->children);
