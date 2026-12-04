@@ -21,7 +21,7 @@ final class DjotListParser extends ListParser
      * @var string A list marker before a tab, which the library reads only before a space.
      */
     private const MARKER_TAB = '/\A([-*+](?: \[[xX ]\])?|\d+[.)]|\(\d+\)|[a-zA-Z][.)]|\([a-zA-Z]\)'
-        . '|[ivxlcdmIVXLCDM]+[.)]|\([ivxlcdmIVXLCDM]+\))\t/';
+        . '|[ivxlcdmIVXLCDM]+[.)]|\([ivxlcdmIVXLCDM]+\)|:)\t/';
 
     /**
      * @param \Closure(string): bool $opensBlock Whether a line ends a list as a block of its own, by the block parser.

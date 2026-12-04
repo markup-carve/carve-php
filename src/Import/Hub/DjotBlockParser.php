@@ -1053,7 +1053,11 @@ final class DjotBlockParser extends BlockParser
         $changed = false;
         $end = $start;
         while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
-            if (preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1 || self::bareMarkerAbove($lines, $end)) {
+            if (
+                preg_match('/^:\t/', $lines[$end]) === 1
+                || preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1
+                || self::bareMarkerAbove($lines, $end)
+            ) {
                 $changed = true;
             }
             $end++;
@@ -1067,7 +1071,7 @@ final class DjotBlockParser extends BlockParser
         $map = [];
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
-            $line = $lines[$at];
+            $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
             if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
