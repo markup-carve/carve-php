@@ -626,6 +626,9 @@ final class DjotInlineParser extends InlineParser
             }
         }
         $result = parent::parseLink($text, $pos);
+        if (isset($result['node']) && $result['node'] instanceof Link && $end !== null && $next === '(') {
+            $this->restoreEscapedDestinationSpaces($result['node'], $text, $end + 1);
+        }
         if ($result === null && $end !== null && $next === '{' && strpbrk($text[$end + 2] ?? ' ', '_*~^+=\'"-') !== false) {
             $span = new Span();
             $this->parseInlines($span, substr($text, $pos + 1, $end - $pos - 1), $this->textOrigin + $pos + 1);
@@ -634,6 +637,30 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $result;
+    }
+
+    /**
+     * The Djot library retains an escaped space's backslash in a destination. Read the source spelling here, while
+     * one escaped backslash followed by a space is still distinguishable from a backslash escaping that space.
+     */
+    private function restoreEscapedDestinationSpaces(Link $link, string $text, int $open): void
+    {
+        $end = $this->findLinkDestinationEnd($text, $open);
+        if ($end === null) {
+            return;
+        }
+        $raw = substr($text, $open + 1, $end - $open - 2);
+        if (!str_contains($raw, '\\ ')) {
+            return;
+        }
+        $raw = preg_replace_callback(
+            '/(\\\\+) /',
+            static fn (array $match): string => substr($match[1], 0, strlen($match[1]) - strlen($match[1]) % 2) . ' ',
+            $raw,
+        ) ?? $raw;
+        $url = preg_replace('/(?:\r\n|\r|\n)[ \t]*/', '', $raw) ?? $raw;
+        $url = preg_replace('/\\\\([!"#$%&\'()*+,\-.\/:;<=>?@\[\\\\\]\^_`{|}~])/', '$1', $url) ?? $url;
+        $link->setDestination($url);
     }
 
     /**
