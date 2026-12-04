@@ -264,7 +264,7 @@ New in 0.2: the commands `ast`, `diagnostics`, `fix`, `flatten`, `migrate-ast` a
 `--rules`, `--platforms`, `--upgrade` and `--ignore`; `render` adds `--to`, `--profile`, `--url-policy`,
 `--heading-ids`, `--heading-shift`, `--soft-break`, `--sections`, `--source-lines`, `--labels`, `--social` and
 `--symbols`; `render`, `ast`, `lint` and `fmt` take `--extensions` and `--extension-options`. The
-[README](../README.md#command-line) describes them.
+[command line guide](cli.md) describes them.
 
 ## Same input, different result
 

@@ -320,5 +320,10 @@ assert($html === '<pre class="mermaid" role="img" aria-label="mermaid">graph TD;
 
 ## Command line
 
-The package installs `carve` (`vendor/bin/carve`), the program of tooling.md. See the [README](../README.md) for its
-commands and flags.
+The package installs `carve` (`vendor/bin/carve`). See the [command line guide](cli.md) for commands and flags.
+
+## Further reading
+
+- [Options and import dependencies](options.md)
+- [Command line guide](cli.md)
+- [Development and verification](development.md)
