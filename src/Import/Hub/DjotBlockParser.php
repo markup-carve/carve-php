@@ -35,6 +35,17 @@ use WeakMap;
 final class DjotBlockParser extends BlockParser
 {
     /**
+     * The library records an anchor before the inline parser corrects an escaped space in its destination.
+     */
+    public function correctLastAnchorLink(string $before, string $after): void
+    {
+        $last = array_key_last($this->anchorLinks);
+        if ($last !== null && $this->anchorLinks[$last]['fragment'] === $before) {
+            $this->anchorLinks[$last]['fragment'] = $after;
+        }
+    }
+
+    /**
      * @var \WeakMap<\Djot\Node\Inline\Link|\Djot\Node\Inline\Image, string> The reference label of each reference link and image.
      */
     private WeakMap $labels;
