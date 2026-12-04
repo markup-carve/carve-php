@@ -17,7 +17,7 @@ final class GfmUrlParser implements InlineParserInterface
 {
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::oneOf('https://', 'http://', 'ftp://', 'www.');
+        return InlineParserMatch::oneOf('https://', 'http://', 'ftp://', 'www.', 'mailto:');
     }
 
     public function parse(InlineParserContext $context): bool
@@ -29,6 +29,9 @@ final class GfmUrlParser implements InlineParserInterface
         }
         $line = $cursor->getLine();
         $start = $cursor->getBytePosition();
+        if (substr($line, $start, 7) === 'mailto:') {
+            return $this->parseMailto($context, $line, $start);
+        }
         $domain = '(?:(?:[\pL\pN_-]+\.)+[\pL\pN-]+|[\pL\pN_-]+|\[[0-9a-f:.]+\])';
         if (preg_match('/\G(?:https?:\/\/|ftp:\/\/|www\.)' . $domain . '(?::[0-9]+)?/iu', $line, $host, 0, $start) !== 1) {
             return false;
@@ -66,6 +69,24 @@ final class GfmUrlParser implements InlineParserInterface
             $href = str_replace('|', '%7C', $href);
         }
         $context->getContainer()->appendChild(new BareUrlLink($href, $url));
+
+        return true;
+    }
+
+    private function parseMailto(InlineParserContext $context, string $line, int $start): bool
+    {
+        if (preg_match('/\Gmailto:[A-Za-z0-9._+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/A', $line, $match, 0, $start) !== 1) {
+            return false;
+        }
+        $url = rtrim($match[0], '.-_');
+        if ($context->getDelimiterStack()->getLastBracket() !== null) {
+            $context->getCursor()->advanceBy(strlen($url));
+            $context->getContainer()->appendChild(new Text($url));
+
+            return true;
+        }
+        $context->getCursor()->advanceBy(strlen($url));
+        $context->getContainer()->appendChild(new BareUrlLink($url, $url));
 
         return true;
     }
