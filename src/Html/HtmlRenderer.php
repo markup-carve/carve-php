@@ -1056,7 +1056,7 @@ final class HtmlRenderer
                 unset($outer->pairs[$i]);
             }
         }
-        if ($line === null || $outer === null) {
+        if ($line === null) {
             return [$attrs, null];
         }
         $outer->classes = array_values($outer->classes);

@@ -40,7 +40,7 @@
         "league/commonmark": "^2.10.10",
         "php-collective/djot": "^0.1.36",
         "php-collective/code-sniffer": "^0.6.8",
-        "phpstan/phpstan": ">=2.1.32 <2.4",
+        "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^11.0 || ^12.0 || ^13.0"
     },
     "autoload": {

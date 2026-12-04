@@ -4729,7 +4729,7 @@ final class Writer
 
                 continue;
             }
-            if ($written[$j] !== '\\' || ($source[$i] ?? '') !== '{' || !str_contains('^,', $source[$i + 1] ?? '')) {
+            if ($written[$j] !== '\\' || $source[$i] !== '{' || !str_contains('^,', $source[$i + 1] ?? '')) {
                 return false;
             }
             $j++;

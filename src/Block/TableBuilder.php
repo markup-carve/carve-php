@@ -992,7 +992,6 @@ final class TableBuilder
                 $groups[] = $current;
                 $kind = $want;
             }
-            assert($current !== null);
             $current->children[] = $rowNodes[$r];
             $lastRow = $item;
             if ($item->start >= 0) {

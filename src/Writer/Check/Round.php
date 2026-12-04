@@ -725,6 +725,8 @@ final class Round
     /**
      * The group written with the escapes `escapes` and parsed (carve-js `groupTree`).
      *
+     * @phpstan-impure
+     *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first

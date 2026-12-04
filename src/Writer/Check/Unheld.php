@@ -225,7 +225,7 @@ final class Unheld
             }
         }
         [$text, $owner, $start, $end] = $texts[$low - 1] ?? [null, null, 0, 0];
-        if (!$text instanceof Node || !$owner instanceof Node || $at >= $end) {
+        if (!$text instanceof Node || $at >= $end) {
             return null;
         }
         $value = $text->value ?? '';
