@@ -653,11 +653,62 @@ final class DjotBlockParser extends BlockParser
             : null;
         $end = $region[0] ?? $end;
         if ($end === null) {
-            return parent::tryParseList($parent, $lines, $start, $lineMap);
+            $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
+
+            return $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
 
-        return parent::tryParseList($parent, $view, 0, $map);
+        $consumed = parent::tryParseList($parent, $view, 0, $map);
+
+        return $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
+    }
+
+    /**
+     * djot.js does not count a blank before an item opening a nested list as spacing between outer items.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     * @param array<string, mixed>|null $marker
+     */
+    private function keepNestedStartListTight(Node $parent, array $lines, int $start, ?int $consumed, ?array $marker): ?int
+    {
+        if ($consumed === null || $marker === null) {
+            return $consumed;
+        }
+        $children = $parent->getChildren();
+        $list = end($children);
+        if (!$list instanceof ListBlock || $list->isTight()) {
+            return $consumed;
+        }
+        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $blank = false;
+        $nestedStart = false;
+        $currentNested = $this->listParser->parseListItemMarker($marker['content']) !== null;
+        for ($i = $start + 1; $i < $start + $consumed; $i++) {
+            if (IndentationHelper::isBlankLine($lines[$i])) {
+                $blank = true;
+
+                continue;
+            }
+            $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
+            $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
+            $nextNested = $nextItem && $this->listParser->parseListItemMarker($item['content']) !== null;
+            if ($blank && !$currentNested && !$nextNested && !($indent > $base && $item !== null)) {
+                return $consumed;
+            }
+            $nestedStart = $nestedStart || ($blank && ($currentNested || $nextNested || $item !== null));
+            $blank = false;
+            $currentNested = $nextItem ? $nextNested : ($currentNested || ($indent > $base && $item !== null));
+        }
+        if ($nestedStart) {
+            $list->setTight(true);
+        }
+
+        return $consumed;
     }
 
     /**
