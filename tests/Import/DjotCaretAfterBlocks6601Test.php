@@ -90,7 +90,6 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
             "| a |\n|---|\n^ cap\n  | b |\n",
             "|= a |\n^ cap\n  \\| b |\n",
         ];
-
     }
 
     #[DataProvider('caretFollowers')]
