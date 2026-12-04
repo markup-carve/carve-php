@@ -1927,12 +1927,12 @@ HELP;
      * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $sites
      * @param string|null $root
      * @param string $display
-     * @param array<string, string> $sources
-     * @param array<string, array{offset: int, line: int, column: int}> $positions
+     * @param array<string> $sources
+     * @param array<array{offset: int, line: int, column: int}> $positions
      *
      * @return list<array<string, mixed>>
      */
-    private static function reportIncludeSites(array $sites, string $display, ?string $root, array $sources, array $positions): array
+    private static function reportIncludeSites(array $sites, string $display, ?string $root, array &$sources, array &$positions): array
     {
         $rows = [];
         foreach ($sites as $site) {

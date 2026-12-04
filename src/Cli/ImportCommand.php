@@ -181,7 +181,7 @@ final class ImportCommand
         if (!is_bool($abbreviations)) {
             throw new OptionError('option abbreviations: not a boolean');
         }
-        if (array_key_exists('abbreviations', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
+        if ($abbreviations && !in_array($from, ['markdown', 'gfm'], true)) {
             throw new OptionError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);

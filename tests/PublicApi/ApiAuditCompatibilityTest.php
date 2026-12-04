@@ -67,6 +67,8 @@ final class ApiAuditCompatibilityTest extends TestCase
         [$status, $source] = self::cli(['import', '--from', 'markdown', '--no-abbreviations'], $input);
         self::assertSame(0, $status);
         self::assertNotSame($input, $source);
+        self::assertSame(0, self::cli(['import', '--from', 'html', '--no-abbreviations'], '<p>x</p>')[0]);
+        self::assertSame(0, self::cli(['import', '--from', 'djot', '--no-abbreviations'], "# x\n")[0]);
     }
 
     /**
