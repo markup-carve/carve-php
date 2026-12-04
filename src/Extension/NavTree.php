@@ -346,7 +346,7 @@ final class NavTree
             $data = $node->f['data'] ?? null;
             if (
                 $node->type === 'link' && is_string($href) && str_starts_with($href, '#')
-                && (isset($node->f['key']) || is_array($data) && in_array(self::HEADING_REFERENCE, $data, true))
+                && (isset($node->f['key']) || is_array($data) && self::hasFrozenReference($data))
             ) {
                 $links[] = $node;
             }
@@ -356,6 +356,20 @@ final class NavTree
             $links,
             static fn (Node $link): bool => !isset($link->f['key']) || !self::isDefined($link, $definitions, $included),
         ));
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    private static function hasFrozenReference(array $data): bool
+    {
+        foreach ($data as $value) {
+            if (is_string($value) && str_starts_with($value, self::HEADING_REFERENCE . "\0")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -389,9 +403,13 @@ final class NavTree
             if (!isset($link->f['key'])) {
                 continue;
             }
+            $key = PlainText::str($link->f['key']);
+            $form = $link->f['refForm'] ?? null;
             unset($link->f['key'], $link->f['namespace'], $link->f['refForm']);
             $data = is_array($link->f['data'] ?? null) ? $link->f['data'] : [];
-            $data[$owner] = self::HEADING_REFERENCE;
+            $data[$owner] = self::HEADING_REFERENCE . "\0" . match ($form) {
+                'collapsed' => 'c', 'shortcut' => 's', default => 'f',
+            } . $key;
             $link->f['data'] = $data;
         }
     }
@@ -449,15 +467,21 @@ final class NavTree
      *
      * @param \MarkupCarve\Carve\Node $view
      * @param array<string, array<\MarkupCarve\Carve\Node>> $texts
+     * @param string $owner
      * @param (\Closure(\MarkupCarve\Carve\Node, string): (array<\MarkupCarve\Carve\Node>|null))|null $numbered
      * @param (\Closure(string, array<\MarkupCarve\Carve\Node>): array<\MarkupCarve\Carve\Node>)|null $titles `titleCopies()`.
      *
      * @return void
      */
-    public static function freezeCrossReferences(Node $view, array $texts, ?Closure $numbered = null, ?Closure $titles = null): void
-    {
-        $titles ??= self::titleCopies($texts);
-        self::rewrite($view, static function (Node $node) use ($texts, $numbered, $titles): ?array {
+    public static function freezeCrossReferences(
+        Node $view,
+        array $texts,
+        string $owner,
+        ?Closure $numbered = null,
+        ?Closure $titles = null,
+    ): void {
+        $titles ??= self::titleCopies($texts, $owner);
+        self::rewrite($view, static function (Node $node) use ($texts, $owner, $numbered, $titles): ?array {
             if (!self::isTitleXref($node)) {
                 return null;
             }
@@ -467,7 +491,7 @@ final class NavTree
                 return $replaced;
             }
 
-            return [self::link('#' . $key, $titles('t:' . $key, $texts[$key]), self::attrs($node))];
+            return [self::crossReferenceLink($node, $key, $titles('t:' . $key, $texts[$key]), $owner)];
         }, true, visitReplacements: false);
     }
 
@@ -475,16 +499,17 @@ final class NavTree
      * `copiedTitle()` with a cache: the first call for a cache key copies the title, each later one copies that copy.
      *
      * @param array<string, array<\MarkupCarve\Carve\Node>> $texts
+     * @param string $owner
      *
      * @return \Closure(string, array<\MarkupCarve\Carve\Node>): array<\MarkupCarve\Carve\Node>
      */
-    public static function titleCopies(array $texts): Closure
+    public static function titleCopies(array $texts, string $owner): Closure
     {
         $made = [];
 
-        return static function (string $cacheKey, array $title) use (&$made, $texts): array {
+        return static function (string $cacheKey, array $title) use (&$made, $texts, $owner): array {
             if (!isset($made[$cacheKey])) {
-                return $made[$cacheKey] = self::copiedTitle($title, $texts);
+                return $made[$cacheKey] = self::copiedTitle($title, $texts, $owner);
             }
 
             $copies = [];
@@ -504,13 +529,14 @@ final class NavTree
      *
      * @param array<\MarkupCarve\Carve\Node> $title
      * @param array<string, array<\MarkupCarve\Carve\Node>> $texts
+     * @param string $owner
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    public static function copiedTitle(array $title, array $texts): array
+    public static function copiedTitle(array $title, array $texts, string $owner): array
     {
         $holder = new Node('span', array_map(Extensions::copy(...), $title));
-        self::rewrite($holder, static function (Node $node) use ($texts): ?array {
+        self::rewrite($holder, static function (Node $node) use ($texts, $owner): ?array {
             if (!self::isTitleXref($node)) {
                 return null;
             }
@@ -519,10 +545,26 @@ final class NavTree
                 return null;
             }
 
-            return [self::link('#' . $key, [self::text(PlainText::of($texts[$key]))], self::attrs($node))];
+            return [self::crossReferenceLink($node, $key, [self::text(PlainText::of($texts[$key]))], $owner)];
         }, true, visitReplacements: false);
 
         return $holder->children ?? [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $xref
+     * @param string $key
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param string $owner
+     */
+    public static function crossReferenceLink(Node $xref, string $key, array $children, string $owner): Node
+    {
+        $link = self::link('#' . $key, $children, self::attrs($xref));
+        $data = is_array($xref->f['data'] ?? null) ? $xref->f['data'] : [];
+        $data[$owner] = 'heading-xref' . "\0" . $key;
+        $link->f['data'] = $data;
+
+        return $link;
     }
 
     /**
