@@ -43,12 +43,12 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 - Table cells keep trailing carriage returns, image fences retain safe SVG attributes, cross-line pairs and diagram titles round-trip (#6474, #6456, #6443, #6437, #6386, #6108).
 
 - Import and writer paths bound repeated work on deep or large documents (#6477, #6486, #6488, #6527, #6590, #6599).
-- HTML line-block import and rendering retain hard breaks, spaces, and accurate whitespace losses (#6479, #6483, #6494, #6510, #6511, #6516, #6517, #6531, #6612, #6620, #6621).
-- GFM and Markdown import and export preserve references, footnotes, tasks, tables, links, and escaped text (#6476, #6500, #6501, #6512, #6515, #6526, #6530, #6532, #6541, #6545, #6547, #6548, #6561, #6563, #6572, #6573, #6576, #6581, #6582, #6583, #6596, #6613, #6617).
+- Line-block import and rendering retain hard breaks, spaces, and accurate whitespace losses (#6479, #6483, #6494, #6510, #6511, #6516, #6517, #6531, #6612, #6620, #6621).
+- Import and export preserve references, footnotes, tasks, tables, links, and escaped text (#6476, #6500, #6501, #6512, #6515, #6526, #6530, #6532, #6541, #6545, #6547, #6548, #6561, #6563, #6572, #6573, #6576, #6581, #6582, #6583, #6596, #6613, #6617).
 - Djot import retains attributes, headings, references, loose lists, raw blocks, and hard breaks (#6490, #6493, #6505, #6536, #6543, #6586, #6595, #6607, #6609, #6616, #6618).
 - HTML import retains image captions, language attributes, links, authored spaces, and line endings (#6521, #6522, #6560, #6568, #6588, #6591, #6614, #6615).
-- Extensions keep claimed captions, marked titles, heading references, and document scope (#6492, #6584, #6597, #6602, #6610).
-- The canonical writer keeps escaped delimiters, captions, block boundaries, and source text (#6485, #6514, #6528, #6540, #6542, #6546, #6551, #6552).
+- Extensions and command line exports keep claimed captions, marked titles, heading references, and document scope (#6492, #6584, #6597, #6602, #6610).
+- The canonical writer and import CLI keep escaped delimiters, captions, block boundaries, diagnostics, and source text (#6485, #6514, #6528, #6540, #6542, #6546, #6551, #6552).
 - Rendering, lint, and command line behavior retain source positions, diagnostics, and supported flags (#6506, #6509, #6513, #6520, #6550, #6564, #6566).
 
 ### Improvements
