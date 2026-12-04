@@ -32,6 +32,7 @@ final class DjotDescriptionTab6537Test extends TestCase
             'tabbed heading takes lazy line' => [":\t# h\nfoo\n", ":: %%\n: = h\n    foo\n"],
             'indented term text takes lazy line' => [":\ta\n  # h\nbar\n", ":: a\n   # h\n   bar\n: %%\n"],
             'attribute before tabbed term line' => [": {.x}\n\tfoo\n", ":: foo\n: %%\n"],
+            'tab-indented term after empty marker' => [":\t\n\tfoo\n", ":: foo\n: %%\n"],
         ];
     }
 
@@ -39,5 +40,15 @@ final class DjotDescriptionTab6537Test extends TestCase
     public function testTabAfterDescriptionMarker(string $input, string $expected): void
     {
         self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+    }
+
+    public function testTabRawFenceStopsAtContainerBoundary(): void
+    {
+        $space = "- [ ] : ```=html\n      a\n  tail\n";
+        $tab = "- [ ] :\t```=html\n      a\n  tail\n";
+        self::assertSame(
+            Carve::importDocument($space, ['from' => 'djot'])->source,
+            Carve::importDocument($tab, ['from' => 'djot'])->source,
+        );
     }
 }

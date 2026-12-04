@@ -1060,7 +1060,7 @@ final class DjotBlockParser extends BlockParser
         $map = [];
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
-            $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
+            $line = self::definitionViewLine($lines, $start, $at);
             $body = $this->definitionMarkerBody($line);
             if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
@@ -1089,6 +1089,23 @@ final class DjotBlockParser extends BlockParser
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * Normalize a definition-view line while preserving term continuation after a tabbed marker.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $at
+     */
+    private static function definitionViewLine(array $lines, int $start, int $at): string
+    {
+        $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
+        if ($at > $start && preg_match('/^:\t+$/', $lines[$at - 1]) === 1) {
+            return preg_replace('/^\t/', '  ', $line) ?? $line;
+        }
+
+        return $line;
     }
 
     /**
@@ -1246,6 +1263,7 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
         $view = array_slice($lines, $start, $boundary - $start);
+        $view[0] = preg_replace('/^:\t+/', ': ', $view[0]) ?? $view[0];
         $view[] = str_repeat('`', $opener['length']);
         $map = array_slice($lineMap ?? array_keys($lines), $start, $boundary - $start);
         $map[] = -1;
@@ -1269,7 +1287,7 @@ final class DjotBlockParser extends BlockParser
     private function markerLineRawBoundary(array $lines, int $start, ?array $lineMap): ?int
     {
         $line = $lines[$start];
-        if (preg_match('/^: +`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
+        if (preg_match('/^:[ \t]+`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
             return null;
         }
         $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($line, 1)));
