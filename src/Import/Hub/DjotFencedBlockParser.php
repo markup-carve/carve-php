@@ -27,6 +27,16 @@ final class DjotFencedBlockParser extends FencedBlockParser
     }
 
     /**
+     * Djot accepts a raw fence at the content column of its host, including an indented top-level block.
+     *
+     * @return array{fence: string, length: int, format: string}|null
+     */
+    public function parseRawBlockOpener(string $line): ?array
+    {
+        return parent::parseRawBlockOpener(ltrim($line, " \t"));
+    }
+
+    /**
      * @return array{fence: string, length: int, className: string, attributes: array<string, string>}|null
      */
     public function parseDivFenceOpener(string $line): ?array
