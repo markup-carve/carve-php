@@ -653,11 +653,95 @@ final class DjotBlockParser extends BlockParser
             : null;
         $end = $region[0] ?? $end;
         if ($end === null) {
-            return parent::tryParseList($parent, $lines, $start, $lineMap);
+            $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
+
+            return $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
 
-        return parent::tryParseList($parent, $view, 0, $map);
+        $consumed = parent::tryParseList($parent, $view, 0, $map);
+
+        return $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
+    }
+
+    /**
+     * djot.js does not count a blank before an item opening a nested list as spacing between outer items.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     * @param array{content: string}|null $marker
+     */
+    private function keepNestedStartListTight(Node $parent, array $lines, int $start, ?int $consumed, ?array $marker): ?int
+    {
+        if ($consumed === null || $marker === null) {
+            return $consumed;
+        }
+        $children = $parent->getChildren();
+        $list = end($children);
+        if (!$list instanceof ListBlock || $list->isTight()) {
+            return $consumed;
+        }
+        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $blank = false;
+        $nestedStart = false;
+        $inner = $this->listParser->parseListItemMarker($marker['content']);
+        $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
+        $fence = $this->fencedBlockParser->parseCodeFenceOpener(ltrim($marker['content'], " \t"));
+        for ($i = $start + 1; $i < $start + $consumed; $i++) {
+            if ($this->skipFencedListLine($lines[$i], $fence)) {
+                continue;
+            }
+            if (IndentationHelper::isBlankLine($lines[$i])) {
+                $blank = true;
+
+                continue;
+            }
+            $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
+            $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
+            $inner = $nextItem ? $this->listParser->parseListItemMarker($item['content']) : null;
+            $nextNested = $inner !== null;
+            $afterBlank = $blank;
+            if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
+                return $consumed;
+            }
+            $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
+            $blank = false;
+            if ($nextItem) {
+                $nestedContent = $inner === null ? null : $indent + strlen(ltrim($lines[$i])) - strlen($inner['content']);
+            } elseif ($afterBlank && $indent > $base && $item !== null) {
+                $nestedContent = $indent + strlen(ltrim($lines[$i])) - strlen($item['content']);
+            } elseif ($nestedContent !== null && $indent < $nestedContent) {
+                $nestedContent = null;
+            }
+            $fenceLine = $item === null ? ltrim($lines[$i], " \t") : ltrim($item['content'], " \t");
+            $fence = $this->fencedBlockParser->parseCodeFenceOpener($fenceLine);
+        }
+        if ($nestedStart) {
+            $list->setTight(true);
+        }
+
+        return $consumed;
+    }
+
+    /**
+     * A list-looking line inside a code fence is literal content, including a line after a blank.
+     *
+     * @param string $line
+     * @param array{char: string, length: int, fence: string, info: string, indent: string}|null $fence
+     */
+    private function skipFencedListLine(string $line, ?array &$fence): bool
+    {
+        if ($fence === null) {
+            return false;
+        }
+        if ($this->fencedBlockParser->isCodeFenceCloser(ltrim($line, " \t"), $fence['char'], $fence['length'])) {
+            $fence = null;
+        }
+
+        return true;
     }
 
     /**
