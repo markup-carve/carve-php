@@ -68,6 +68,7 @@ carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same pac
 
 - `carve fmt` output, including where escapes go, can differ between engines and may change in any 0.2.x release; pin the exact version where CI runs `carve fmt --check` (markup-carve/carve#6579).
 - A task item without text gets an unnamed checkbox (markup-carve/carve#6928).
+- HTML import of deeply nested lists takes superlinear time before the depth limit refuses them (markup-carve/carve#7563).
 
 ## [0.1.18] - 2026-11-21
 
