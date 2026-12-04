@@ -3450,7 +3450,7 @@ final class DataRules
     {
         return ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) ? NAN : array_reduce(
             $parts,
-            fn (int|float $sum, mixed $part): int|float => $sum + self::integer($this->value($part, $record)),
+            fn (int|float $sum, mixed $part) => $sum + self::integer($this->value($part, $record)),
             0,
         );
     }

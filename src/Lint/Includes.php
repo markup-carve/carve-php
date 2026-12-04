@@ -405,7 +405,7 @@ final class Includes
             $last = $pos['endLine'];
         }
 
-        return $first === null || $last === null ? null : [$first, $last];
+        return $first === null ? null : [$first, $last];
     }
 
     /**
