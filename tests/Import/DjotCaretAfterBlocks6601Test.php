@@ -62,6 +62,26 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
             "word\n%%%\nhidden\n%%%\n^ cap\n",
             "word\n\\%%%\nhidden\n\\%%%\n\\^ cap\n",
         ];
+
+        yield 'table comment before caption continuation' => [
+            "| a |\n|---|\n{% x %}\n^ cap\n  more\n",
+            "|= a |\n^ cap\n  more\n",
+        ];
+
+        yield 'table comment and blank before caption continuation' => [
+            "| a |\n|---|\n{% x %}\n\n^ cap\n  more\n",
+            "|= a |\n^ cap\n  more\n",
+        ];
+
+        yield 'comment inside caption continuation' => [
+            "| a |\n|---|\n^ cap\n{% x %}  more\n",
+            "|= a |\n^ cap\n  {%%}  more\n",
+        ];
+
+        yield 'indented comment inside caption continuation' => [
+            "| a |\n|---|\n^ cap\n  {% x %}  more\n",
+            "|= a |\n^ cap\n  {%%}  more\n",
+        ];
     }
 
     #[DataProvider('caretFollowers')]
