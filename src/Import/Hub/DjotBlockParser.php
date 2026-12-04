@@ -1052,7 +1052,13 @@ final class DjotBlockParser extends BlockParser
     {
         $changed = false;
         $end = $start;
-        while (isset($lines[$end]) && ($lines[$end] === '' || str_contains(': \t', $lines[$end][0]))) {
+        while (
+            isset($lines[$end])
+            && (
+                $lines[$end] === '' || str_contains(': \t', $lines[$end][0])
+                || ($changed && $end > $start && $lines[$end - 1] !== '' && !($this->opensBlock)($lines[$end]))
+            )
+        ) {
             if (
                 preg_match('/^:\t/', $lines[$end]) === 1
                 || preg_match(self::BLOCK_MARKER_LINE, $lines[$end]) === 1
