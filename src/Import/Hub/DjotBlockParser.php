@@ -572,7 +572,7 @@ final class DjotBlockParser extends BlockParser
     protected function extractAbbreviations(array $lines): void
     {
         foreach ($lines as $index => $line) {
-            if (str_starts_with($line, '*[') && isset($lines[$index + 1]) && self::isCaretLine($lines[$index + 1])) {
+            if (str_starts_with($line, '*[') && self::hasCaretFollower($lines, $index)) {
                 $lines[$index] = '\\' . $line;
             }
         }
@@ -585,7 +585,7 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseAbbreviationDefinition(array $lines, int $start): ?int
     {
-        if (isset($lines[$start + 1]) && self::isCaretLine($lines[$start + 1])) {
+        if (self::hasCaretFollower($lines, $start)) {
             return null;
         }
 
@@ -595,6 +595,21 @@ final class DjotBlockParser extends BlockParser
     private static function isCaretLine(string $line): bool
     {
         return ($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true);
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     */
+    private static function hasCaretFollower(array $lines, int $start): bool
+    {
+        for ($next = $start + 1; isset($lines[$next]); $next++) {
+            if (trim($lines[$next]) !== '') {
+                return self::isCaretLine($lines[$next]);
+            }
+        }
+
+        return false;
     }
 
     /**

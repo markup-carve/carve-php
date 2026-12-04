@@ -97,6 +97,26 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
             "| a |\n|---|\n^ cap\n  | b |\n",
             "|= a |\n^ cap\n  \\| b |\n",
         ];
+
+        yield 'blank before caret after definition-looking text' => [
+            "*[ab]: meaning\n\n^ cap\n",
+            "\\*[ab]: meaning\n",
+        ];
+
+        yield 'blank before caret after table and definition-looking text' => [
+            "| a |\n|---|\n*[ab]: meaning\n\n^ cap\n",
+            "|= a |\n\n\\*[ab]: meaning\n",
+        ];
+
+        yield 'blank before caret after image and definition-looking text' => [
+            "![i](u)\n\n*[ab]: meaning\n\n^ cap\n",
+            "![i](u)\n\n\\*[ab]: meaning\n",
+        ];
+
+        yield 'two blanks before tab caret after definition-looking text' => [
+            "*[ab]: meaning\n\n\n^\tcap\n",
+            "\\*[ab]: meaning\n",
+        ];
     }
 
     #[DataProvider('caretFollowers')]
