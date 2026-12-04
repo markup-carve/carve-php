@@ -31,6 +31,8 @@ final class DjotHtml
         if ($sentinel !== null) {
             $input = str_replace("\u{FFFD}", $sentinel, $input);
         }
+        $sourceInput = $input;
+        [$input, $abbreviationMarker] = self::protectAbbreviationText($input);
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
         $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
         $sink->djotNestedLinks = new DjotNestedLinks(
@@ -51,13 +53,56 @@ final class DjotHtml
         $renderer->shadowWith(new DjotShadowedReferences($parser->headingLabels, $sentinel));
         $html = $converter->render($document);
         $sink->djotNotePositions = $parser->notePositions;
-        $noteLosses = str_contains($input, '{') && str_contains($input, '[^')
-            ? DjotNoteAttributes::losses($input, $parser->noteDefinitions, $parser->noteAttributesKept)
+        $noteLosses = str_contains($sourceInput, '{') && str_contains($sourceInput, '[^')
+            ? DjotNoteAttributes::losses($sourceInput, $parser->noteDefinitions, $parser->noteAttributesKept)
             : [];
         array_push($sink->losses, ...$noteLosses);
-        array_push($sink->losses, ...DjotBlockAttributes::losses($input, $parser->droppedAttributeGroups(), $noteLosses));
+        array_push($sink->losses, ...DjotBlockAttributes::losses($sourceInput, $parser->droppedAttributeGroups(), $noteLosses));
 
-        return $sentinel === null ? $html : self::restore($html, $sink, $sentinel);
+        if ($abbreviationMarker !== null) {
+            $html = self::restore($html, $sink, $abbreviationMarker, '');
+        }
+
+        return $sentinel === null ? $html : self::restore($html, $sink, $sentinel, "\u{FFFD}");
+    }
+
+    /**
+     * The library's private container boundary check also claims abbreviation-looking lines. A one-byte marker
+     * keeps source offsets stable and lets ordinary block parsing retain those lines, including lazy continuations.
+     *
+     * @return array{string, ?string}
+     */
+    private static function protectAbbreviationText(string $input): array
+    {
+        if (!str_contains($input, '*[')) {
+            return [$input, null];
+        }
+        $marker = self::abbreviationMarker($input);
+        if ($marker === null) {
+            return [$input, null];
+        }
+        $pattern = '/^([ \t]*+(?:(?:>[ \t]*+)|(?:[-*+]|[0-9]++[.)])(?:\{[^{}\r\n]++\})?+[ \t]++)*+)\*\[[^\]\r\n]++\]:(?=[ \t]|\r?$)/m';
+        $protected = preg_replace_callback(
+            $pattern,
+            static fn (array $match): string => $match[1] . '*' . $marker . substr($match[0], strlen($match[1]) + 1),
+            $input,
+        );
+
+        return [$protected ?? $input, $protected === $input ? null : $marker];
+    }
+
+    private static function abbreviationMarker(string $input): ?string
+    {
+        for ($byte = 31; $byte >= 14; $byte--) {
+            if (!str_contains($input, chr($byte))) {
+                return chr($byte);
+            }
+        }
+        if (!str_contains($input, "\x7F")) {
+            return "\x7F";
+        }
+
+        return null;
     }
 
     /**
@@ -111,16 +156,16 @@ final class DjotHtml
         return null;
     }
 
-    private static function restore(string $html, Sink $sink, string $sentinel): string
+    private static function restore(string $html, Sink $sink, string $sentinel, string $replacement): string
     {
         foreach ($sink->raw as $index => $raw) {
-            $sink->raw[$index]['value'] = str_replace($sentinel, "\u{FFFD}", $raw['value']);
+            $sink->raw[$index]['value'] = str_replace($sentinel, $replacement, $raw['value']);
         }
         foreach ($sink->djotNotePositions as $index => $position) {
-            $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, "\u{FFFD}", $position['key']);
+            $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, $replacement, $position['key']);
         }
 
-        return str_replace($sentinel, "\u{FFFD}", $html);
+        return str_replace($sentinel, $replacement, $html);
     }
 
     private static function imageAltCarrier(string $input): string
