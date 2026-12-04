@@ -98,12 +98,13 @@ final class DjotNestedItemOwnership
             if ($open !== null) {
                 continue;
             }
-            if (IndentationHelper::getLeadingSpaces($line) === $column && $markers->parseListItemMarker($text) !== null) {
+            $lineMarker = $markers->parseListItemMarker($text);
+            if (IndentationHelper::getLeadingSpaces($line) === $column && $lineMarker !== null) {
                 $innerIndex += $seenInner ? 1 : 0;
                 $seenInner = true;
             }
             if ($closed && trim($line) !== '' && IndentationHelper::getLeadingSpaces($line) === $column) {
-                if ($markers->parseListItemMarker($text) === null) {
+                if ($lineMarker === null) {
                     $candidates[$innerIndex] = $innerIndex;
                 }
             }
@@ -111,8 +112,9 @@ final class DjotNestedItemOwnership
                 continue;
             }
             $closed = false;
-            $opener = $fences->parseCodeFenceOpener($text);
-            $open = $opener['fence'] ?? $fences->parseRawBlockOpener($text)['fence'] ?? null;
+            $fenceText = $lineMarker['content'] ?? $text;
+            $opener = $fences->parseCodeFenceOpener($fenceText);
+            $open = $opener['fence'] ?? $fences->parseRawBlockOpener($fenceText)['fence'] ?? null;
         }
 
         return array_values($candidates);

@@ -40,6 +40,10 @@ final class DjotNestedItemOwnership7507Test extends TestCase
                 "- - a\n  - # h\n    ```\n    x\n    ```\n  text\n\n- next\n",
                 "- - a\n  - = h\n\n    ```\n    x\n    ```\n\n  text\n\n- next\n",
             ],
+            'nested marker fence keeps inner paragraph' => [
+                "- - a\n  - ```\n    ```\n    inner\n    ```\n  text\n",
+                "- - a\n  - ```\n    ```\n\n    inner\n    `\n    text`\n",
+            ],
         ];
     }
 
