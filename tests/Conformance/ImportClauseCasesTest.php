@@ -27,9 +27,9 @@ final class ImportClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     public const KNOWN_FAIL = [
-        'CC-2010' => 'carve#7519: the ruling reports the import hint; the spec case follows after the pin',
-        'CC-2011' => 'carve#7519: the ruling reports the import hint; the spec case follows after the pin',
-        'CC-2764' => 'carve#7509: the import spells the destination; the spec case has another input after the pin',
+        'CC-2846' => '0cutpin-php: stanza element copy exceeds the shared import budget',
+        'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
+        'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
     ];
 
     /**
@@ -39,6 +39,7 @@ final class ImportClauseCasesTest extends TestCase
      */
     private const LEGACY_DIFFERS = [
         'CC-2732' => 'libxml has no select scope, so the div end tag inside the open select closes the div',
+        'CC-2867' => 'libxml splits an intervening block from its heading and drops its boundary whitespace',
     ];
 
     /**

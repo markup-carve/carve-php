@@ -107,7 +107,19 @@ final class CatalogTest extends TestCase
     #[DataProvider('extensionCases')]
     public function testExtensionCase(array $case): void
     {
-        $html = Carve::toHtml($case['input'], $case['options']);
+        $options = $case['options'];
+        if (isset($case['files'])) {
+            $files = $case['files'];
+            $options['includes']['resolver'] = static function (array $request) use ($files): array {
+                $file = $files[$request['path']] ?? null;
+                if ($file === null) {
+                    return ['error' => 'not_found'];
+                }
+
+                return ['text' => $file['text'] ?? hex2bin(str_replace(' ', '', $file['bytes'])), 'id' => $request['path']];
+            };
+        }
+        $html = Carve::toHtml($case['input'], $options);
         if (isset($case['expected']['html'])) {
             self::assertSame($case['expected']['html'], $html);
         }
