@@ -945,8 +945,8 @@ final class Carve
         $headingIds = null;
         if (array_key_exists('preserveHeadingIds', $options)) {
             $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
-            if ($from !== 'markdown' && $from !== 'gfm') {
-                throw new OptionError('option preserveHeadingIds: Markdown or GFM only');
+            if (!in_array($from, ['markdown', 'gfm', 'djot'], true)) {
+                throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
             }
             unset($options['preserveHeadingIds']);
         }

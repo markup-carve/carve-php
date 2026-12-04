@@ -133,6 +133,7 @@ final class HtmlImporter
         }
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
+        self::validateImportOptions($options);
         $opts = Options::from(array_intersect_key(
             $options,
             [
@@ -338,6 +339,22 @@ final class HtmlImporter
         if ($assess !== null) {
             $assess($json, $diagnostics);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function validateImportOptions(array $options): void
+    {
+        if (array_key_exists('alignmentClasses', $options)) {
+            throw new OptionError('option alignmentClasses: unavailable in 0.2; transform imported alignment in the host');
+        }
+        if (array_key_exists('maxDiagnostics', $options)) {
+            throw new OptionError('option maxDiagnostics: use maxLosses instead');
+        }
+        Options::from($options);
     }
 
     /**

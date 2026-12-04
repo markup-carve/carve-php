@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- HTML import refuses unknown or retired options, including `alignmentClasses` and `maxDiagnostics`, instead of silently ignoring them. Calls with a misspelled option now fail; use `maxLosses` for the diagnostic cap. Djot import accepts `preserveHeadingIds`, ProseMirror JSON accepts encoding flags, the CLI omits invented coordinates on source-less trees, and Markdown import exposes abbreviation switches.
+
 ## [0.2.0] - 2026-12-04
 
 carve-php 0.2.0 implements Carve 0.2 and replaces the 0.1 engine in the same package (#5249).

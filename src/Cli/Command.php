@@ -106,7 +106,7 @@ final class Command
         'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree'],
         'ast' => ['tree'],
         'lint' => ['tree'],
-        'import' => ['directory', 'math', 'highlight'],
+        'import' => ['directory', 'math', 'highlight', 'abbreviations'],
     ];
 
     /**
@@ -205,7 +205,7 @@ AST: --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
-Import: --from markdown|gfm|djot|html, --math --highlight (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
+Import: --from markdown|gfm|djot|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
 Common file options: --output FILE (-o), --include-root DIR,
   --includes, --no-includes, --report-includes FILE
@@ -1872,16 +1872,12 @@ HELP;
         $sources = [$display => $source];
         $positions = [];
         foreach ($entries as $finding) {
-            $name = $display;
-            $included = $finding->file !== null && $root !== null && !str_starts_with($finding->file, '/');
-            if ($included) {
-                $name = $finding->file;
-                if (!isset($sources[$name])) {
-                    $sources[$name] = (string)@file_get_contents($root . '/' . $name);
-                }
+            [$name, $included] = self::reportSourceName($finding, $display, $root, $sources);
+            $placed = $finding->startOffset >= 0;
+            if ($placed) {
+                $positions[$name] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
+                [$line, $column] = self::location($sources[$name], $finding->startOffset, $positions[$name]);
             }
-            $positions[$name] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
-            [$line, $column] = self::location($sources[$name], $finding->startOffset, $positions[$name]);
             if ($json) {
                 // C2-T-020: `file` only names an included file; the command line places each include site in its file.
                 $row = $finding->toArray();
@@ -1890,26 +1886,64 @@ HELP;
                 } else {
                     unset($row['file']);
                 }
-                $row += ['line' => $line, 'column' => $column];
+                if ($placed) {
+                    $row += ['line' => $line, 'column' => $column];
+                }
                 if ($finding->includedBy !== null) {
-                    $row['includedBy'] = [];
-                    foreach ($finding->includedBy as $site) {
-                        $siteName = $site['file'] ?? $display;
-                        $sources[$siteName] ??= (string)@file_get_contents($root . '/' . $siteName);
-                        $positions[$siteName] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
-                        $at = self::location($sources[$siteName], $site['range']['startOffset'], $positions[$siteName]);
-                        $row['includedBy'][] = $site + ['line' => $at[0], 'column' => $at[1]];
-                    }
+                    $row['includedBy'] = self::reportIncludeSites($finding->includedBy, $display, $root, $sources, $positions);
                 }
                 $rows[] = $row;
 
                 continue;
             }
-            $where = $name . ':' . $line . ':' . $column . ': ';
+            $where = $name . ($placed ? ':' . $line . ':' . $column : '') . ': ';
             fwrite($out, $where . $finding->severity . ' ' . $finding->code . ' ' . $finding->message . "\n");
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $finding
+     * @param string $display
+     * @param string|null $root
+     * @param array<string, string> $sources
+     *
+     * @return array{string, bool}
+     */
+    private static function reportSourceName(Diagnostic $finding, string $display, ?string $root, array &$sources): array
+    {
+        $included = $finding->file !== null && $root !== null && !str_starts_with($finding->file, '/');
+        if (!$included) {
+            return [$display, false];
+        }
+        $name = $finding->file;
+        $sources[$name] ??= (string)@file_get_contents($root . '/' . $name);
+
+        return [$name, true];
+    }
+
+    /**
+     * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $sites
+     * @param string|null $root
+     * @param string $display
+     * @param array<string, string> $sources
+     * @param array<string, array{offset: int, line: int, column: int}> $positions
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function reportIncludeSites(array $sites, string $display, ?string $root, array $sources, array $positions): array
+    {
+        $rows = [];
+        foreach ($sites as $site) {
+            $siteName = $site['file'] ?? $display;
+            $sources[$siteName] ??= (string)@file_get_contents($root . '/' . $siteName);
+            $positions[$siteName] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
+            $at = self::location($sources[$siteName], $site['range']['startOffset'], $positions[$siteName]);
+            $rows[] = $site + ['line' => $at[0], 'column' => $at[1]];
+        }
+
+        return $rows;
     }
 
     /**

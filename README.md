@@ -61,7 +61,7 @@ Every error a call throws implements `CarveException`.
 | `toJson($source, $options)` | the tree as AST JSON |
 | `encodeTree($tree)`, `encodeEnvelope($tree)` | the tree as JSON, bare or in its envelope |
 | `decodeTree($json, $options)`, `validateTree($tree, $options)` | the tree of AST JSON, or `TreeError` |
-| `migrateTree($tree, $options)` | a stored 1.x or draft tree as an AST 2.0 array, ready for `decodeTree()` |
+| `migrateTree($tree, $options)` | a result with `document`, `layout`, and `diagnostics`; pass `json_encode($result['document'])` to `decodeTree()` |
 | `lint($source, $options)` | lint diagnostics |
 | `includeDependencies($sourceOrTree, $options)` | the files the includes of a document read |
 | `selectIncludeRegion($source, $name, $mode)` | `['ok' => true, 'start' => ..., 'end' => ...]`: the lines an include with `@region:name` selects from a file, in `carve` or `code` mode |
@@ -136,7 +136,7 @@ heading, a bare `_x_`, `~x~` or `=x=` pair, a 0.1 cell alignment prefix, a GFM s
 spelling, and the other rows whose catalog default is `upgrade`). They are off for a 0.2 document and on for one whose
 line-1 frontmatter declares `carve: 0.1`.
 `render`, `ast`, `lint` and `fmt` take `--extensions=JSON`, a list of standard extension names from the
-[catalog](docs/extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
+[catalog](https://github.com/markup-carve/carve-php/blob/main/docs/extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
 options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-options '{"carve.tabs":{"mode":"aria"}}'`.
 An unknown name, or options for an extension the list does not name, is a usage error.
 `-` reads standard input.
@@ -147,10 +147,10 @@ input error. `import` reports the `lang` or `dir` of a whole HTML page as a writ
 ## Documentation
 
 - [Carve 0.2 documentation](https://markup-carve.github.io/carve/0.2/)
-- [Library guide](docs/README.md)
-- [API reference](docs/api.md)
-- [ProseMirror / Tiptap bridge](docs/prosemirror.md)
-- [Migration guide from 0.1](docs/migration.md)
+- [Library guide](https://github.com/markup-carve/carve-php/blob/main/docs/README.md)
+- [API reference](https://github.com/markup-carve/carve-php/blob/main/docs/api.md)
+- [ProseMirror / Tiptap bridge](https://github.com/markup-carve/carve-php/blob/main/docs/prosemirror.md)
+- [Migration guide from 0.1](https://github.com/markup-carve/carve-php/blob/main/docs/migration.md)
 
 ## Development
 
