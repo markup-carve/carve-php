@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\Comment;
 use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
@@ -497,7 +498,8 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
         $children = $parent->getChildren();
-        if (!($children[count($children) - 1] ?? null) instanceof Table) {
+        $comments = self::captionComments($children);
+        if (!($children[count($children) - count($comments) - 1] ?? null) instanceof Table) {
             // djot.js consumes an orphan caption and its continuation without rendering it.
             $end = $start + 1;
             while (isset($lines[$end]) && trim($lines[$end]) !== '' && !$this->startsNewBlock($lines[$end])) {
@@ -510,12 +512,33 @@ final class DjotBlockParser extends BlockParser
             $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
 
+        $parent->removeChildren($comments);
         $this->readingCaption = true;
         try {
             return parent::tryParseCaption($parent, $lines, $start);
         } finally {
             $this->readingCaption = false;
+            foreach ($comments as $comment) {
+                $parent->appendChild($comment);
+            }
         }
+    }
+
+    /**
+     * djot.js leaves comments between a table and its caption without changing the table host.
+     *
+     * @param array<\Djot\Node\Node> $children
+     *
+     * @return list<\Djot\Node\Block\Comment>
+     */
+    private static function captionComments(array $children): array
+    {
+        $comments = [];
+        for ($index = count($children) - 1; $index >= 0 && $children[$index] instanceof Comment; $index--) {
+            $comments[] = $children[$index];
+        }
+
+        return array_reverse($comments);
     }
 
     /**

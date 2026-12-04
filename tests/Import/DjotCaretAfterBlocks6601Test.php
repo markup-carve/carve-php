@@ -36,6 +36,9 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
         ];
 
         yield 'table caption after blank' => ["| a |\n|---|\n^ cap\n\n^\tmore\n", "|= a |\n^ more\n"];
+        yield 'table caption after comment' => ["| a |\n{% x %}\n^ cap\n", "| a |\n^ cap\n"];
+        yield 'table caption after comments' => ["| a |\n{% x %}\n{% y %}\n^ cap\n", "| a |\n^ cap\n"];
+        yield 'image follower after comment' => ["![i](u)\n{% x %}\n^ cap\n", "![i](u)\n\\^ cap\n"];
     }
 
     #[DataProvider('caretFollowers')]
