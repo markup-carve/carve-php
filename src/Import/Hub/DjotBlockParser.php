@@ -1062,7 +1062,7 @@ final class DjotBlockParser extends BlockParser
         for ($at = $start; $at < $end; $at++) {
             $line = self::definitionViewLine($lines, $start, $at);
             $body = $this->definitionMarkerBody($line);
-            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
+            if (!self::trailingSpaceReferenceTerm($line) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
@@ -1101,7 +1101,7 @@ final class DjotBlockParser extends BlockParser
     private static function definitionViewLine(array $lines, int $start, int $at): string
     {
         $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
-        if ($at > $start && preg_match('/^:\t+$/', $lines[$at - 1]) === 1) {
+        if ($at > $start && preg_match('/^:\t+/', $lines[$at - 1]) === 1) {
             return preg_replace('/^\t/', '  ', $line) ?? $line;
         }
 
@@ -1136,7 +1136,8 @@ final class DjotBlockParser extends BlockParser
             if ($line === '') {
                 $lazyTerm = false;
             } elseif ($line[0] === ':') {
-                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1;
+                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1
+                    && !self::trailingSpaceReferenceTerm($line);
                 $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
                     || rtrim($line, " \t") !== ':');
             } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
@@ -1161,7 +1162,16 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
+        if (self::trailingSpaceReferenceTerm($line)) {
+            return null;
+        }
+
         return ($this->opensBlock)($match[1]) ? $match[1] : null;
+    }
+
+    private static function trailingSpaceReferenceTerm(string $line): bool
+    {
+        return preg_match('/^:[ \t]+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
     }
 
     /**

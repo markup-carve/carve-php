@@ -33,6 +33,8 @@ final class DjotDescriptionTab6537Test extends TestCase
             'indented term text takes lazy line' => [":\ta\n  # h\nbar\n", ":: a\n   # h\n   bar\n: %%\n"],
             'attribute before tabbed term line' => [": {.x}\n\tfoo\n", ":: foo\n: %%\n"],
             'tab-indented term after empty marker' => [":\t\n\tfoo\n", ":: foo\n: %%\n"],
+            'tab-indented fence body' => [":\t```\n\tfoo\n", ":: %%\n: ```\n  foo\n  ```\n"],
+            'reference-looking term with trailing space' => [":\t[r]: /x \n", ":: [r]: /x\n: %%\n"],
         ];
     }
 
