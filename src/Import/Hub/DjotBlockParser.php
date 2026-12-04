@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\Comment;
 use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
@@ -14,6 +15,7 @@ use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\RawBlock;
+use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
@@ -92,6 +94,10 @@ final class DjotBlockParser extends BlockParser
     private array $blockGroups = [];
 
     private int $blockLine = -1;
+
+    private bool $readingParagraph = false;
+
+    private bool $readingCaption = false;
 
     /**
      * @var array<array{key: string, before?: int, parent?: string, line: int}> The place of each note a nested container defines.
@@ -488,11 +494,98 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
     {
+        if (($lines[$start][0] ?? '') !== '^' || !in_array($lines[$start][1] ?? '', [' ', "\t"], true)) {
+            return null;
+        }
+        $children = $parent->getChildren();
+        $comments = self::captionComments($children);
+        $table = $children[count($children) - count($comments) - 1] ?? null;
+        if (!$table instanceof Table) {
+            // djot.js consumes an orphan caption and its continuation without rendering it.
+            $end = $start + 1;
+            while (isset($lines[$end]) && trim($lines[$end]) !== '' && !$this->startsNewBlock($lines[$end])) {
+                $end++;
+            }
+
+            return $end - $start;
+        }
         if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
             $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
         }
+        // Djot ignores indentation before each caption continuation; only whitespace after inline content survives.
+        for ($offset = $start + 1; isset($lines[$offset]) && trim($lines[$offset]) !== ''; $offset++) {
+            $lines[$offset] = ltrim($lines[$offset], " \t");
+            if (str_starts_with($lines[$offset], '|')) {
+                // A pipe row inside a caption is text; the library otherwise stops and opens another table.
+                $lines[$offset] = '\\' . $lines[$offset];
+            }
+        }
 
-        return parent::tryParseCaption($parent, $lines, $start);
+        $parent->removeChildren($comments);
+        $this->readingCaption = true;
+        try {
+            return parent::tryParseCaption($parent, $lines, $start);
+        } finally {
+            $this->readingCaption = false;
+            foreach ($comments as $comment) {
+                $parent->appendChild($comment);
+            }
+        }
+    }
+
+    /**
+     * djot.js leaves comments between a table and its caption without changing the table host.
+     *
+     * @param array<\Djot\Node\Node> $children
+     *
+     * @return list<\Djot\Node\Block\Comment>
+     */
+    private static function captionComments(array $children): array
+    {
+        $comments = [];
+        for ($index = count($children) - 1; $index >= 0 && $children[$index] instanceof Comment; $index--) {
+            $comments[] = $children[$index];
+        }
+
+        return array_reverse($comments);
+    }
+
+    /**
+     * The dependency's percent fence is an extension, not a Djot comment. It must remain paragraph text so it
+     * neither hides a table's caption boundary nor interrupts an orphan caption's continuation.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseFencedComment(Node $parent, array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    private static function isCaretLine(string $line): bool
+    {
+        return ($line[0] ?? '') === '^' && in_array($line[1] ?? '', [' ', "\t"], true);
+    }
+
+    /**
+     * A caret line stays inside an open paragraph in Djot. Outside one, it ends the current block and reaches the
+     * caption parser, which keeps only table captions.
+     *
+     * @param string $line
+     * @param array<string>|null $lines
+     * @param int $index
+     */
+    protected function startsNewBlock(string $line, ?array $lines = null, int $index = -1): bool
+    {
+        if (self::isCaretLine($line)) {
+            return !$this->readingParagraph && !$this->readingCaption;
+        }
+        if (str_starts_with($line, '%%%')) {
+            return false;
+        }
+
+        return parent::startsNewBlock($line, $lines, $index);
     }
 
     /**
@@ -1333,6 +1426,11 @@ final class DjotBlockParser extends BlockParser
         }
         $this->refusedRun = null;
 
-        return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
+        $this->readingParagraph = true;
+        try {
+            return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
+        } finally {
+            $this->readingParagraph = false;
+        }
     }
 }
