@@ -544,7 +544,7 @@ HELP;
         if ($key === '') {
             throw new OptionError('--option takes NAME=JSON');
         }
-        $parsed['options'][$key] = self::json('option', $value);
+        $parsed['options'][$key] = self::json('option', $value, $key);
     }
 
     /**
@@ -821,11 +821,41 @@ HELP;
         return $byName;
     }
 
-    private static function json(string $name, string $value): mixed
+    private static function json(string $name, string $value, ?string $option = null): mixed
     {
         $decoded = json_decode($value, true);
-        if ($decoded === null && $value !== 'null') {
+        if (json_last_error() !== JSON_ERROR_NONE) {
             throw new OptionError('bad JSON for --' . $name);
+        }
+
+        // Associative decoding loses the distinction between [] and {}, and a null
+        // lint value otherwise looks like an option that was not supplied.
+        $option ??= $name;
+        $shape = match ($option) {
+            'rules', 'labels', 'symbols', 'urlPolicy', 'url-policy', 'renderers' => 'map',
+            'platforms', 'extensions', 'allowLosses' => 'list',
+            'social' => $decoded === null ? null : 'object',
+            default => null,
+        };
+        $first = substr(ltrim($value), 0, 1);
+        if ($shape === 'map' && $first !== '{') {
+            throw new OptionError('option ' . $option . ': not a map');
+        }
+        if ($shape === 'object' && $first !== '{') {
+            throw new OptionError('option ' . $option . ': not an object');
+        }
+        if ($shape === 'list' && $first !== '[') {
+            throw new OptionError('option ' . $option . ': not a list');
+        }
+        if ($option === 'urlPolicy' || $option === 'url-policy') {
+            $raw = json_decode($value);
+            if ($raw instanceof stdClass) {
+                foreach (['allow', 'deny'] as $field) {
+                    if (property_exists($raw, $field) && !is_array($raw->$field)) {
+                        throw new OptionError('option urlPolicy: not a list of strings');
+                    }
+                }
+            }
         }
 
         return $decoded;
