@@ -230,11 +230,20 @@ final class DjotBlockParser extends BlockParser
     protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
     {
         $consumed = parent::tryParseRawBlock($parent, $lines, $start);
-        if ($consumed !== null && $start === 0) {
+        if ($consumed !== null) {
             $children = $parent->getChildren();
             $raw = end($children);
             if ($raw instanceof RawBlock) {
-                $this->rawOnFirstLine[$raw] = true;
+                $indent = strspn($lines[$start], " \t");
+                if ($indent > 0) {
+                    $raw->setContent(implode("\n", array_map(
+                        static fn (string $line): string => substr($line, min(strspn($line, " \t"), $indent)),
+                        explode("\n", $raw->getContent()),
+                    )));
+                }
+                if ($start === 0) {
+                    $this->rawOnFirstLine[$raw] = true;
+                }
             }
         }
 
