@@ -514,7 +514,7 @@ final class RenderState
         if ($id !== null) {
             $this->taken[$id] = true;
         }
-        $caption = ClaimedFence::caption($node);
+        $caption = $node->type === 'block_extension' ? ClaimedFence::caption($node) : $f['caption'] ?? null;
         $mark = $caption instanceof Node ? Resolver::captionMark($caption) : null;
         if ($mark !== null && is_int($mark[0]->f['n'] ?? null)) {
             $label = Resolver::labelKey($mark[1], $this->o->symbols);

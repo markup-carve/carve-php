@@ -235,7 +235,8 @@ final class Profile
     public function allowsBlock(Node $node, int $depth): bool
     {
         $type = in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'block_extension'], true)
-            && ClaimedFence::caption($node) instanceof Node ? 'figure' : $node->type;
+            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node
+            ? 'figure' : $node->type;
         if (isset($this->deniedBlock[$type]) || $this->tooDeep($node)) {
             return false;
         }

@@ -983,7 +983,7 @@ final class Resolver
             $i = $list[$c];
             $node = $this->nodes[$i];
             $type = $node->type;
-            $caption = ClaimedFence::caption($node);
+            $caption = $type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null;
             if ($caption instanceof Node) {
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
@@ -1019,7 +1019,7 @@ final class Resolver
      */
     private function markPanels(Node $node, array &$panels): void
     {
-        $caption = ClaimedFence::caption($node);
+        $caption = $node->f['caption'] ?? null;
         $numbered = $caption instanceof Node && self::captionMark($caption) !== null;
         foreach ($node->children ?? [] as $child) {
             if (self::isPanel($child)) {
@@ -1037,7 +1037,7 @@ final class Resolver
     public static function isPanel(Node $node): bool
     {
         return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math', 'block_extension'], true)
-            && ClaimedFence::caption($node) instanceof Node;
+            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
     }
 
     /**

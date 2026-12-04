@@ -124,4 +124,15 @@ final class ClaimedFenceCaption7584Test extends TestCase
             Carve::render($tree, $options),
         );
     }
+
+    public function testFigureOwnsAuthoredAttributesExceptKeysReadByTheRenderer(): void
+    {
+        $source = "{#f width=200 aria-label=Custom}\n```mermaid\nx\n```\n^ cap\n";
+        self::assertSame(
+            "<figure id=\"f\" width=\"200\" aria-label=\"Custom\">\n"
+                . "  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">x</pre>\n"
+                . "  <figcaption>cap</figcaption>\n</figure>",
+            Carve::render($source, ['extensions' => [FencedRender::mermaid()]]),
+        );
+    }
 }
