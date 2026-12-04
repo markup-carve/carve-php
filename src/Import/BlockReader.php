@@ -1475,7 +1475,14 @@ final class BlockReader
      */
     public function caption(HtmlNode $node): array
     {
-        return ['type' => 'caption', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context);
+        $children = $this->blocks($node);
+        foreach ($children as $index => $child) {
+            if ($child['type'] === 'paragraph' && !isset($child['caption'])) {
+                unset($children[$index]['role']);
+            }
+        }
+
+        return ['type' => 'caption', 'children' => $children] + Attrs::of($node, $this->context);
     }
 
     /**
