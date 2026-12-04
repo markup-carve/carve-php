@@ -25,6 +25,9 @@ final class DjotDescriptionTab6537Test extends TestCase
             'closed marker before paragraph' => [": [r]: /x\n    deep\nfoo\n", ":: %%\n: %%\n\nfoo\n"],
             'bare marker with lazy term' => [": a\nfoo\n:\n  a\nx\n", ":: a\n   foo\n: %%\n:: a\n   x\n: %%\n"],
             'tabbed description with lazy text' => [":\tt\n\n  d\nx\n", ":: t\n: d\n  x\n"],
+            'tabbed nested list' => [":\t- x\n", ":: %%\n: - x\n"],
+            'tabbed heading' => [":\t# h\n", ":: %%\n: = h\n"],
+            'spaced nested list' => [": - x\n", ":: %%\n: - x\n"],
         ];
     }
 

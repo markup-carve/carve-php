@@ -1061,8 +1061,15 @@ final class DjotBlockParser extends BlockParser
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
             $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
+            $body = $this->definitionMarkerBody($line);
             if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
+                    $view[] = $replacement;
+                    $map[] = $lineMap[$at] ?? $at;
+                    $origin[] = $at;
+                }
+            } elseif ($body !== null) {
+                foreach ([':', '', '  ' . $body] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
                     $origin[] = $at;
@@ -1105,13 +1112,14 @@ final class DjotBlockParser extends BlockParser
                 break;
             }
             $blockMarker = preg_match(self::BLOCK_MARKER_LINE, $line) === 1 || self::bareMarkerAbove($lines, $end);
-            if (preg_match('/^:\t/', $line) === 1 || $blockMarker) {
+            $bodyOpener = $this->definitionMarkerBody($line) !== null;
+            if (preg_match('/^:\t/', $line) === 1 || $blockMarker || $bodyOpener) {
                 $changed = true;
             }
             if ($line === '') {
                 $lazyTerm = false;
             } elseif ($line[0] === ':') {
-                $closedMarker = $blockMarker && rtrim($line, " \t") !== ':';
+                $closedMarker = ($blockMarker || $bodyOpener) && rtrim($line, " \t") !== ':';
                 $lazyTerm = !$closedMarker;
             } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
                 $lazyTerm = !($this->opensBlock)(ltrim($line, " \t"));
@@ -1120,6 +1128,18 @@ final class DjotBlockParser extends BlockParser
         }
 
         return [$end, $changed];
+    }
+
+    /**
+     * The block that begins directly after a description marker, if any.
+     */
+    private function definitionMarkerBody(string $line): ?string
+    {
+        if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
+            return null;
+        }
+
+        return ($this->opensBlock)($match[1]) ? $match[1] : null;
     }
 
     /**
