@@ -23,6 +23,8 @@ final class DjotDescriptionTab6537Test extends TestCase
             'lazy term continuation' => [":\tt\nd\n", ":: t\n   d\n: %%\n"],
             'tab after an earlier lazy term' => [": a\nfoo\n:\tu\n", ":: a\n   foo\n: %%\n:: u\n: %%\n"],
             'closed marker before paragraph' => [": [r]: /x\n    deep\nfoo\n", ":: %%\n: %%\n\nfoo\n"],
+            'bare marker with lazy term' => [": a\nfoo\n:\n  a\nx\n", ":: a\n   foo\n: %%\n:: a\n   x\n: %%\n"],
+            'tabbed description with lazy text' => [":\tt\n\n  d\nx\n", ":: t\n: d\n  x\n"],
         ];
     }
 

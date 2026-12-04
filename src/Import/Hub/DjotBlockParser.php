@@ -1097,6 +1097,7 @@ final class DjotBlockParser extends BlockParser
         $changed = false;
         $end = $start;
         $lazyTerm = false;
+        $closedMarker = false;
         while (isset($lines[$end])) {
             $line = $lines[$end];
             $markerLine = $line !== '' && str_contains(': \t', $line[0]);
@@ -1107,7 +1108,14 @@ final class DjotBlockParser extends BlockParser
             if (preg_match('/^:\t/', $line) === 1 || $blockMarker) {
                 $changed = true;
             }
-            $lazyTerm = $line === '' ? false : ($line[0] === ':' ? !$blockMarker : $lazyTerm);
+            if ($line === '') {
+                $lazyTerm = false;
+            } elseif ($line[0] === ':') {
+                $closedMarker = $blockMarker && rtrim($line, " \t") !== ':';
+                $lazyTerm = !$closedMarker;
+            } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
+                $lazyTerm = !($this->opensBlock)(ltrim($line, " \t"));
+            }
             $end++;
         }
 
