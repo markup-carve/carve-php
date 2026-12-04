@@ -31,6 +31,7 @@ final class DjotDescriptionTab6537Test extends TestCase
             'empty tabbed marker ends before paragraph' => [":\t\nfoo\n", ":: %%\n: %%\n\nfoo\n"],
             'tabbed heading takes lazy line' => [":\t# h\nfoo\n", ":: %%\n: = h\n    foo\n"],
             'indented term text takes lazy line' => [":\ta\n  # h\nbar\n", ":: a\n   # h\n   bar\n: %%\n"],
+            'attribute before tabbed term line' => [": {.x}\n\tfoo\n", ":: foo\n: %%\n"],
         ];
     }
 

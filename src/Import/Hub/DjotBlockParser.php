@@ -1140,6 +1140,10 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
+        if (preg_match('/^\{[^{}]*\}$/', $match[1]) === 1) {
+            return null;
+        }
+
         return ($this->opensBlock)($match[1]) ? $match[1] : null;
     }
 
