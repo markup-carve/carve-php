@@ -2320,6 +2320,9 @@ final class HtmlRenderer
                 $inner->f['attrs'] = $kept;
             }
         }
+        $innerFence = clone $fence;
+        unset($innerFence->f['caption']);
+        $inner->f['fallback'] = [$innerFence];
         unset($inner->f['lang'], $inner->f['dir']);
         if ($fence->ownStart >= 0) {
             $inner->start = $fence->ownStart;

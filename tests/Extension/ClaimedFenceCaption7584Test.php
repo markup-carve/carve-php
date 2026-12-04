@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\MathBlock;
+use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
 final class ClaimedFenceCaption7584Test extends TestCase
@@ -133,6 +134,21 @@ final class ClaimedFenceCaption7584Test extends TestCase
                 . "  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">x</pre>\n"
                 . "  <figcaption>cap</figcaption>\n</figure>",
             Carve::render($source, ['extensions' => [FencedRender::mermaid()]]),
+        );
+    }
+
+    public function testRendererReceivesFallbackWithoutItsCaption(): void
+    {
+        $definition = FencedRender::mermaid()->definitions()[0]->withRenderer(
+            static function (Node $node): string {
+                $fallback = $node->f['fallback'][0] ?? null;
+
+                return $fallback instanceof Node && !isset($fallback->f['caption']) ? '<b>code</b>' : '<b>bad</b>';
+            },
+        );
+        self::assertSame(
+            "<figure>\n  <b>code</b>\n  <figcaption>cap</figcaption>\n</figure>",
+            Carve::render("```mermaid\nx\n```\n^ cap\n", ['extensions' => [new Bundle([$definition])]]),
         );
     }
 }
