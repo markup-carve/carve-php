@@ -36,7 +36,8 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Options $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
-     * @param \Closure(string, array<string, string>, bool): array{0: \MarkupCarve\Carve\Node,
+     * @param \Closure(string, array<string, string>, bool, array{array<string, true>, array<string, string>, 2?: bool}|null,
+     *     array<string, true>): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
      */
     public function __construct(private Options $options, private Findings $findings, private Closure $parse)
