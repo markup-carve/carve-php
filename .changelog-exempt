@@ -78,3 +78,5 @@
 6252: spec pin move and complexity splits with identical output; no consumer change.
 6624: spec pin, copied conformance data and generated tables only; no engine behavior change.
 6631: PHPStan 2.4 cleanup; no behavior change.
+
+6637: documentation links only; points readers to the published Carve 0.2 site.

@@ -9,8 +9,8 @@
 [![Software License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 
 carve-php parses and renders Carve in PHP. It implements Carve spec 0.2: parser, HTML renderer, linter, HTML importer
-and canonical writer. Read the [Carve 0.2 documentation](https://markup-carve.github.io/carve/0.2/) for the language, and try it in the
-[playground](https://markup-carve.github.io/carve/0.2/playground).
+and canonical writer. Read the [Carve 0.2 documentation](https://markup-carve.github.io/carve/) for the language, and try it in the
+[playground](https://markup-carve.github.io/carve/playground).
 
 PHP 8.2 or later. Import (HTML, Markdown, GFM, Djot) needs `ext-dom`; it uses `Dom\HTMLDocument` from PHP 8.4 on and `DOMDocument` before that.
 
@@ -146,7 +146,7 @@ input error. `import` reports the `lang` or `dir` of a whole HTML page as a writ
 
 ## Documentation
 
-- [Carve 0.2 documentation](https://markup-carve.github.io/carve/0.2/)
+- [Carve 0.2 documentation](https://markup-carve.github.io/carve/)
 - [Library guide](https://github.com/markup-carve/carve-php/blob/main/docs/README.md)
 - [API reference](https://github.com/markup-carve/carve-php/blob/main/docs/api.md)
 - [ProseMirror / Tiptap bridge](https://github.com/markup-carve/carve-php/blob/main/docs/prosemirror.md)
