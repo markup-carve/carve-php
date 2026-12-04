@@ -653,13 +653,13 @@ final class DjotInlineParser extends InlineParser
         if (!str_contains($raw, '\\ ')) {
             return;
         }
+        $raw = preg_replace('/(?:\r\n|\r|\n)[ \t]*/', '', $raw) ?? $raw;
         $raw = preg_replace_callback(
             '/(\\\\+) /',
             static fn (array $match): string => substr($match[1], 0, strlen($match[1]) - strlen($match[1]) % 2) . ' ',
             $raw,
         ) ?? $raw;
-        $url = preg_replace('/(?:\r\n|\r|\n)[ \t]*/', '', $raw) ?? $raw;
-        $url = preg_replace('/\\\\([!"#$%&\'()*+,\-.\/:;<=>?@\[\\\\\]\^_`{|}~])/', '$1', $url) ?? $url;
+        $url = preg_replace('/\\\\([!"#$%&\'()*+,\-.\/:;<=>?@\[\\\\\]\^_`{|}~])/', '$1', $raw) ?? $raw;
         $previous = $link->getDestination();
         if (
             $this->blockParser instanceof DjotBlockParser && $previous !== null

@@ -22,6 +22,7 @@ final class DjotEscapedDestinationSpaces6628Test extends TestCase
             'nested destination' => ['[t](/u\\(x\\ y))', "[t](/u\\(x%20y))\n"],
             'escaped backslash stays' => ['[t](/u\\\\ b)', "[t](/u\\%20b)\n"],
             'mixed escapes' => ['[t](/u\\\\ b\\ c)', "[t](/u\\%20b%20c)\n"],
+            'space after a destination line break' => ["[t](/u\n\\ b)", "[t](/u%20b)\n"],
             'escaped parenthesis stays' => ['[t](/u\\(x)', "[t](/u\\(x)\n"],
         ];
     }
