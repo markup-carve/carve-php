@@ -480,7 +480,7 @@ final class Whitespace
         $children = array_reverse($children);
         $dropped = [];
         $firstBreak = null;
-        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak);
+        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak, preserveTerminalBreak: $context->djotTerminalBreak);
         $children = array_reverse($children);
         if ($trimmedStart || $trimmedEnd) {
             $nodes = $sourceNodes ?? $node->children;
@@ -819,6 +819,7 @@ final class Whitespace
      * @param array<array<string, mixed>> $dropped The hard breaks removed, last first.
      * @param array<string, mixed>|null $firstBreak The first break removed, a soft or a hard one.
      * @param bool $keep The text of an authored span stays (carve#7454).
+     * @param bool $preserveTerminalBreak A Djot block's final hard break stays after edge trimming.
      */
     private static function trimEnd(
         array &$children,
@@ -826,13 +827,14 @@ final class Whitespace
         array &$dropped,
         ?array &$firstBreak = null,
         bool $keep = false,
+        bool $preserveTerminalBreak = false,
     ): bool {
         $trimmed = false;
         while ($children !== []) {
             if ($children[0]['type'] === 'span') {
-                return self::trimSpan($children[0], $edge, true, $dropped, $firstBreak) || $trimmed;
+                return self::trimSpan($children[0], $edge, true, $dropped, $firstBreak, $preserveTerminalBreak) || $trimmed;
             }
-            if ($keep) {
+            if ($keep || ($preserveTerminalBreak && $children[0]['type'] === 'hard_break')) {
                 break;
             }
             if ($firstBreak === null && in_array($children[0]['type'], ['soft_break', 'hard_break'], true)) {
@@ -865,6 +867,7 @@ final class Whitespace
      * @param bool $end
      * @param array<array<string, mixed>> $dropped
      * @param array<string, mixed>|null $firstBreak
+     * @param bool $preserveTerminalBreak A Djot block's final hard break stays after edge trimming.
      */
     private static function trimSpan(
         array &$span,
@@ -872,6 +875,7 @@ final class Whitespace
         bool $end,
         array &$dropped = [],
         ?array &$firstBreak = null,
+        bool $preserveTerminalBreak = false,
     ): bool {
         /** @var array<array<string, mixed>> $inner */
         $inner = $span['children'] ?? [];
@@ -883,7 +887,7 @@ final class Whitespace
             return $trimmed;
         }
         $inner = array_reverse($inner);
-        $trimmed = self::trimEnd($inner, $edge, $dropped, $firstBreak, $keep);
+        $trimmed = self::trimEnd($inner, $edge, $dropped, $firstBreak, $keep, $preserveTerminalBreak);
         $span['children'] = array_reverse($inner);
 
         return $trimmed;

@@ -175,6 +175,7 @@ final class HubImporter
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
             markdownEdges: $format !== 'djot',
+            djotTerminalBreak: $format === 'djot',
             commentEmptyTerms: true,
             djotImageAlt: $sink->djotAltCarrier,
             sourceForms: true,
