@@ -76,3 +76,4 @@
 6207: splits functions over the complexity cap with identical output; no consumer change.
 6241: splits functions over the complexity cap with identical output; no consumer change.
 6252: spec pin move and complexity splits with identical output; no consumer change.
+6624: spec pin, copied conformance data and generated tables only; no engine behavior change.
