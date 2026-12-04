@@ -39,6 +39,12 @@ final class DjotCaretAfterBlocks6601Test extends TestCase
         yield 'table caption after comment' => ["| a |\n{% x %}\n^ cap\n", "| a |\n^ cap\n"];
         yield 'table caption after comments' => ["| a |\n{% x %}\n{% y %}\n^ cap\n", "| a |\n^ cap\n"];
         yield 'image follower after comment' => ["![i](u)\n{% x %}\n^ cap\n", "![i](u)\n\\^ cap\n"];
+        yield 'abbreviation-looking text' => ["*[ab]: meaning\n^ a\n", "\\*[ab]: meaning\n\\^ a\n"];
+
+        yield 'abbreviation-looking text after paragraph' => [
+            "word\n\n*[ab]: meaning\n^ a\n",
+            "word\n\n\\*[ab]: meaning\n\\^ a\n",
+        ];
     }
 
     #[DataProvider('caretFollowers')]

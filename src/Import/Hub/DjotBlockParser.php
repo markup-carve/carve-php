@@ -542,6 +542,25 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * The dependency's PHP Markdown Extra abbreviation extension is not part of Djot. Its definition-looking lines
+     * stay paragraphs, including a caret line that continues them.
+     *
+     * @param array<string> $lines
+     */
+    protected function extractAbbreviations(array $lines): void
+    {
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseAbbreviationDefinition(array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    /**
      * A caret line stays inside an open paragraph in Djot. Outside one, it ends the current block and reaches the
      * caption parser, which keeps only table captions.
      *
