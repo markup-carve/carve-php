@@ -699,6 +699,7 @@ final class DjotBlockParser extends BlockParser
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
             $inner = $nextItem ? $this->listParser->parseListItemMarker($item['content']) : null;
             $nextNested = $inner !== null;
+            $afterBlank = $blank;
             if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
                 return $consumed;
             }
@@ -706,7 +707,7 @@ final class DjotBlockParser extends BlockParser
             $blank = false;
             if ($nextItem) {
                 $nestedContent = $inner === null ? null : $indent + strlen(ltrim($lines[$i])) - strlen($inner['content']);
-            } elseif ($indent > $base && $item !== null) {
+            } elseif ($afterBlank && $indent > $base && $item !== null) {
                 $nestedContent = $indent + strlen(ltrim($lines[$i])) - strlen($item['content']);
             } elseif ($nestedContent !== null && $indent < $nestedContent) {
                 $nestedContent = null;
