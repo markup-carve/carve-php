@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+use Djot\Node\Block\CodeBlock;
+use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
+use Djot\Node\Block\Paragraph;
+use Djot\Node\Block\RawBlock;
+use Djot\Parser\Block\FencedBlockParser;
+use Djot\Parser\Utility\IndentationHelper;
+
+/**
+ * Restore parent-column paragraphs that the Djot library keeps in a nested list after a closed fence.
+ */
+final class DjotNestedItemOwnership
+{
+    /**
+     * @param \Djot\Node\Block\ListBlock $list
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $markers
+     */
+    public static function restore(ListBlock $list, array $lines, int $start, int $consumed, DjotListParser $markers): void
+    {
+        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $first = $markers->parseListItemMarker(ltrim($lines[$start], " \t"));
+        if ($first === null) {
+            return;
+        }
+        $starts = [$start];
+        for ($i = $start + 1; $i < $start + $consumed; $i++) {
+            if (IndentationHelper::getLeadingSpaces($lines[$i]) !== $base) {
+                continue;
+            }
+            $marker = $markers->parseListItemMarker(ltrim($lines[$i], " \t"));
+            if ($marker !== null && $markers->itemMatchesList($first, $marker)) {
+                $starts[] = $i;
+            }
+        }
+        $items = $list->getChildren();
+        if (count($starts) !== count($items)) {
+            return;
+        }
+        foreach ($starts as $index => $itemStart) {
+            $end = $starts[$index + 1] ?? $start + $consumed;
+            $marker = $markers->parseListItemMarker(ltrim($lines[$itemStart], " \t"));
+            $item = $items[$index];
+            if ($marker !== null && $item instanceof ListItem && self::hasParentColumnAfterFence($lines, $itemStart, $end, $marker)) {
+                self::moveParagraph($item);
+            }
+        }
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $end
+     * @param array<string, mixed> $marker
+     */
+    private static function hasParentColumnAfterFence(array $lines, int $start, int $end, array $marker): bool
+    {
+        $column = IndentationHelper::getLeadingSpaces($lines[$start])
+            + strlen(ltrim($lines[$start], " \t")) - strlen($marker['content']);
+        $fences = new FencedBlockParser();
+        $open = null;
+        $closed = false;
+        for ($i = $start + 1; $i < $end; $i++) {
+            $line = $lines[$i];
+            $text = ltrim($line, " \t");
+            if ($open !== null && $fences->isCodeFenceCloser($text, $open[0], strlen($open))) {
+                $open = null;
+                $closed = true;
+
+                continue;
+            }
+            if ($open !== null) {
+                continue;
+            }
+            if ($closed && trim($line) !== '' && IndentationHelper::getLeadingSpaces($line) === $column) {
+                return true;
+            }
+            if (trim($line) === '') {
+                continue;
+            }
+            $closed = false;
+            $opener = $fences->parseCodeFenceOpener($text);
+            $open = $opener['fence'] ?? $fences->parseRawBlockOpener($text)['fence'] ?? null;
+        }
+
+        return false;
+    }
+
+    private static function moveParagraph(ListItem $item): void
+    {
+        $children = $item->getChildren();
+        $inner = end($children);
+        if (!$inner instanceof ListBlock) {
+            return;
+        }
+        $subitems = $inner->getChildren();
+        $last = end($subitems);
+        if (!$last instanceof ListItem) {
+            return;
+        }
+        $blocks = $last->getChildren();
+        $paragraph = array_pop($blocks);
+        $before = end($blocks);
+        if ($paragraph instanceof Paragraph && ($before instanceof CodeBlock || $before instanceof RawBlock)) {
+            $last->removeChild($paragraph);
+            $item->appendChild($paragraph);
+        }
+    }
+}
