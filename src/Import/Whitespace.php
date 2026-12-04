@@ -374,6 +374,7 @@ final class Whitespace
             self::textBeforeSplitLineFeed($nodes, $droppedNodes),
             self::textBeforeBreak($nodes),
             self::changedDirectLineEndingText($nodes),
+            self::lineFeedAfterBreak($nodes),
         ];
         foreach ($candidates as $candidate) {
             if ($candidate !== null && ($first === null || $candidate->sourceStart < $first->sourceStart)) {
@@ -721,6 +722,28 @@ final class Whitespace
         }
 
         return $split ?? $within;
+    }
+
+    /**
+     * A line feed directly after a br is renderer layout, even when it occupies a text node of its own.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function lineFeedAfterBreak(array $nodes): ?HtmlNode
+    {
+        $previous = null;
+        foreach ($nodes as $node) {
+            if ($previous?->isElement('br') && $node->isText() && str_starts_with($node->name, "\n")) {
+                return $node;
+            }
+            $nested = self::lineFeedAfterBreak($node->children);
+            if ($nested !== null) {
+                return $nested;
+            }
+            $previous = $node;
+        }
+
+        return null;
     }
 
     /**

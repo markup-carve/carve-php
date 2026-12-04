@@ -1233,6 +1233,8 @@ final class BlockReader
                     ) ?? $value;
                 }
             } elseif (isset($node['children'])) {
+                // An inline element's authored no-break space is not the line's renderer-written indent.
+                $lead = false;
                 $nodes[$k]['children'] = self::verseSpaces(J::nodes($node), $lead);
             }
             $lead = false;
