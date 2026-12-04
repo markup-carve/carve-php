@@ -126,6 +126,9 @@ final class DjotNestedItemOwnership
             return false;
         }
         $subitems = $inner->getChildren();
+        if ($innerIndex !== array_key_last($subitems)) {
+            return false;
+        }
         $last = $subitems[$innerIndex] ?? null;
         if (!$last instanceof ListItem) {
             return false;
