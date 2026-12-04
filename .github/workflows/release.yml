@@ -183,6 +183,7 @@ jobs:
             exit 1
           fi
           echo "id=$(printf '%s' "$release" | jq -r '.id')" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
 
       # This is the irreversible act, and it is behind the approval: Packagist
       # learns about the version from this ref and nothing else.
@@ -202,6 +203,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           ID: ${{ steps.draft.outputs.id }}
+          TARGET: ${{ steps.draft.outputs.target }}
         run: |
           # `tag_name` goes with every PATCH of a release. Omit it on a DRAFT
           # and GitHub replaces the tag with a generated `untagged-*`
@@ -215,11 +217,10 @@ jobs:
           # Read it back: exit status does not tell you whether the tag
           # survived the write.
           state="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
-          target="$(printf '%s' "$state" | jq -r '.target_commitish')"
-          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/branches/$target" --jq '.commit.sha' 2>/dev/null || true)"
-          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" \
-            '(.tag_name == $tag) and (.draft == false)' >/dev/null \
-            || { [ "$target" != "$GITHUB_SHA" ] && [ "${branch_head:-}" != "$GITHUB_SHA" ]; }; then
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq '.object.sha')"
+          if ! printf '%s' "$state" | jq -e --arg tag "$VERSION" --arg target "$TARGET" \
+            '(.tag_name == $tag) and (.draft == false) and (.target_commitish == $target)' >/dev/null \
+            || [ "$tag_commit" != "$GITHUB_SHA" ]; then
             echo "::error::The release tag, draft state, or target commit changed during publication."
             exit 1
           fi
