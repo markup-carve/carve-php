@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\Hub\DjotBlockParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,5 +37,13 @@ final class DjotEscapedDestinationSpaces6628Test extends TestCase
         $input = "[t][r]\n\n[r]: /u\\ b\n";
 
         self::assertSame("[t][r]\n\n\\[r]: /u\u{A0}b\n", Carve::importDocument($input, ['from' => 'djot'])->source);
+    }
+
+    public function testAnchorWarningUsesCorrectedDestination(): void
+    {
+        $parser = (new DjotBlockParser())->setCollectWarnings(true);
+        $parser->parse("[t](#u\\ b)\n\nX{id=\"u b\"}\n");
+
+        self::assertSame([], $parser->getWarnings());
     }
 }

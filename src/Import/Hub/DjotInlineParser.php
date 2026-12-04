@@ -660,6 +660,11 @@ final class DjotInlineParser extends InlineParser
         ) ?? $raw;
         $url = preg_replace('/(?:\r\n|\r|\n)[ \t]*/', '', $raw) ?? $raw;
         $url = preg_replace('/\\\\([!"#$%&\'()*+,\-.\/:;<=>?@\[\\\\\]\^_`{|}~])/', '$1', $url) ?? $url;
+        $previous = $link->getDestination();
+        if ($this->blockParser instanceof DjotBlockParser && $previous !== null
+            && str_starts_with($previous, '#') && str_starts_with($url, '#')) {
+            $this->blockParser->correctLastAnchorLink(substr($previous, 1), substr($url, 1));
+        }
         $link->setDestination($url);
     }
 
