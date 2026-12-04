@@ -32,6 +32,14 @@ final class DjotNestedItemOwnership7507Test extends TestCase
                 "> - - a\n>   - # h\n>     ```\n>     x\n>     ```\n>   text\n",
                 "> - - a\n>   - = h\n>\n>     ```\n>     x\n>     ```\n>\n>   text\n",
             ],
+            'nested sibling remains nested' => [
+                "- - a\n  - # h\n    ```\n    x\n    ```\n  - ```\n    z\n    ```\n    inner\n",
+                "- - a\n  - = h\n\n    ```\n    x\n    ```\n  - ```\n    z\n    ```\n\n    inner\n",
+            ],
+            'loose boundary after moved paragraph' => [
+                "- - a\n  - # h\n    ```\n    x\n    ```\n  text\n\n- next\n",
+                "- - a\n  - = h\n\n    ```\n    x\n    ```\n\n  text\n\n- next\n",
+            ],
         ];
     }
 

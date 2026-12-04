@@ -49,8 +49,13 @@ final class DjotNestedItemOwnership
             $end = $starts[$index + 1] ?? $start + $consumed;
             $marker = $markers->parseListItemMarker(ltrim($lines[$itemStart], " \t"));
             $item = $items[$index];
-            if ($marker !== null && $item instanceof ListItem && self::hasParentColumnAfterFence($lines, $itemStart, $end, $marker)) {
-                self::moveParagraph($item);
+            if (
+                $marker !== null && $item instanceof ListItem
+                && self::hasParentColumnAfterFence($lines, $itemStart, $end, $marker, $markers)
+            ) {
+                if (self::moveParagraph($item) && isset($starts[$index + 1]) && IndentationHelper::isBlankLine($lines[$end - 1])) {
+                    $list->setTight(false);
+                }
             }
         }
     }
@@ -60,14 +65,16 @@ final class DjotNestedItemOwnership
      * @param int $start
      * @param int $end
      * @param array<string, mixed> $marker
+     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $markers
      */
-    private static function hasParentColumnAfterFence(array $lines, int $start, int $end, array $marker): bool
+    private static function hasParentColumnAfterFence(array $lines, int $start, int $end, array $marker, DjotListParser $markers): bool
     {
         $column = IndentationHelper::getLeadingSpaces($lines[$start])
             + strlen(ltrim($lines[$start], " \t")) - strlen($marker['content']);
         $fences = new FencedBlockParser();
         $open = null;
         $closed = false;
+        $candidate = false;
         for ($i = $start + 1; $i < $end; $i++) {
             $line = $lines[$i];
             $text = ltrim($line, " \t");
@@ -81,7 +88,7 @@ final class DjotNestedItemOwnership
                 continue;
             }
             if ($closed && trim($line) !== '' && IndentationHelper::getLeadingSpaces($line) === $column) {
-                return true;
+                $candidate = $markers->parseListItemMarker($text) === null;
             }
             if (trim($line) === '') {
                 continue;
@@ -91,20 +98,20 @@ final class DjotNestedItemOwnership
             $open = $opener['fence'] ?? $fences->parseRawBlockOpener($text)['fence'] ?? null;
         }
 
-        return false;
+        return $candidate;
     }
 
-    private static function moveParagraph(ListItem $item): void
+    private static function moveParagraph(ListItem $item): bool
     {
         $children = $item->getChildren();
         $inner = end($children);
         if (!$inner instanceof ListBlock) {
-            return;
+            return false;
         }
         $subitems = $inner->getChildren();
         $last = end($subitems);
         if (!$last instanceof ListItem) {
-            return;
+            return false;
         }
         $blocks = $last->getChildren();
         $paragraph = array_pop($blocks);
@@ -112,6 +119,10 @@ final class DjotNestedItemOwnership
         if ($paragraph instanceof Paragraph && ($before instanceof CodeBlock || $before instanceof RawBlock)) {
             $last->removeChild($paragraph);
             $item->appendChild($paragraph);
+
+            return true;
         }
+
+        return false;
     }
 }
