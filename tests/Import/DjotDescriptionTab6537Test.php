@@ -28,6 +28,9 @@ final class DjotDescriptionTab6537Test extends TestCase
             'tabbed nested list' => [":\t- x\n", ":: %%\n: - x\n"],
             'tabbed heading' => [":\t# h\n", ":: %%\n: = h\n"],
             'spaced nested list' => [": - x\n", ":: %%\n: - x\n"],
+            'empty tabbed marker ends before paragraph' => [":\t\nfoo\n", ":: %%\n: %%\n\nfoo\n"],
+            'tabbed heading takes lazy line' => [":\t# h\nfoo\n", ":: %%\n: = h\n    foo\n"],
+            'indented term text takes lazy line' => [":\ta\n  # h\nbar\n", ":: a\n   # h\n   bar\n: %%\n"],
         ];
     }
 

@@ -1119,10 +1119,11 @@ final class DjotBlockParser extends BlockParser
             if ($line === '') {
                 $lazyTerm = false;
             } elseif ($line[0] === ':') {
-                $closedMarker = ($blockMarker || $bodyOpener) && rtrim($line, " \t") !== ':';
-                $lazyTerm = !$closedMarker;
+                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1;
+                $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
+                    || rtrim($line, " \t") !== ':');
             } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
-                $lazyTerm = !($this->opensBlock)(ltrim($line, " \t"));
+                $lazyTerm = true;
             }
             $end++;
         }
