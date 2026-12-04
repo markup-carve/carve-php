@@ -34,6 +34,7 @@ converter.
 | `getProfileViolations()`, `hasProfileViolations()` | `renderWithDiagnostics()`, the entries of channel `render-loss` |
 | `$converter->setRenderers([...])` | gone: a renderer belongs to its `ExtensionDefinition`; option `renderers` is reserved |
 | `$converter->on($event, $listener)`, `RenderEvent` | gone: no render events; use an extension renderer or walk the tree |
+| `$converter->off($event, $listener)` | No event registry in 0.2; remove the extension renderer or transform from the host configuration |
 | `$converter->addOutputTransformer($fn)` | gone: post-process the HTML string |
 | `$converter->transform($document, ...$transformers)` | gone: a `documentTransform` on an `ExtensionDefinition`, or `Extension\DocumentTransform`s passed to `Carve::renderWithDocumentTransforms()` |
 | `$converter->tryRenderHtmlStreaming($source, $sink)` | `Carve::tryRenderHtmlStreaming($source, $sink, $options)`; the sink receives the full HTML in one call |
@@ -80,7 +81,7 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 
 | 0.1 | 0.2 |
 |---|---|
-| `(new ProseMirrorRenderer())->renderJson($document)` | `(new ProseMirrorRenderer())->renderJson(Carve::parse($source))`, or `renderSource($source)` for the array |
+| `(new ProseMirrorRenderer())->renderJson($document, $flags)` | `(new ProseMirrorRenderer())->renderJson(Carve::parse($source), $flags)`, or `renderSource($source)` for the array; JSON flags such as `JSON_PRETTY_PRINT` remain supported |
 | `(new ProseMirrorToCarve())->convert($array)`, `convertJson($json)` (a `Document`) | `convert($arrayOrJson)` for Carve source, `toTree($arrayOrJson)` for the tree |
 | lossy ProseMirror save with no diagnostic result | `convertWithDiagnostics($arrayOrJson)` for nearest source and writer diagnostics |
 | `droppedTypes()`, `degradedTypes()` | gone: nothing is dropped; a node the editor cannot hold travels as a `carveBlock` or `carveInline` atom |
@@ -114,6 +115,8 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 | `(new DocumentLinter())->lint($source, $options)` | `Carve::lint($source, ['rules' => [...], 'platforms' => [...]])` |
 | `(new IncludeLinter())->lint($source, $options, $resolver, $path)` | `Carve::lint($source, ['includes' => ['resolver' => $resolver, 'file' => $path]])` |
 | `ReferenceLinter` | rules of `Carve::lint()` |
+| `ReferenceLinter::rewriteCaseOnlyReferences()` | No direct rewrite API; use `Carve::lint()` for reference findings and apply a host source edit after reviewing the target |
+| `MarkdownHabitLinter::knownPlatforms()` | Use the published platform ids in the lint options data; pass the selected ids as `platforms` to `Carve::lint()` |
 | `LintWarning`, `SourceOffsets` | `Diagnostics\Diagnostic` with byte offsets and a tree path |
 
 To find text that 0.1 or Djot read differently (a bare `_x_` pair, a 0.1 cell alignment prefix, a `---` break, a code span padded with a space on each side, whose spaces 0.2 keeps), lint with `['upgrade' => true]` (`carve lint --upgrade`). These notices also
@@ -134,11 +137,17 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `(new HtmlToCarve())->convert($html)` | `Carve::importDocument($html)->source` |
 | `convertWithReport($html)`, `convertWithFidelityReport($html)` | `Carve::importDocument($html)->diagnostics` |
 | `convertToAst($html)` | `Carve::importDocument($html)->document` |
-| `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown'])->source` (`'gfm'` for GitHub Markdown) |
+| `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown', 'abbreviations' => true])->source` preserves the 0.1 abbreviation default; fresh 0.2 Markdown imports default to false (`'gfm'` defaults to true) |
 | `MarkdownToCarve` options `fencedDivs`, `attributes`, `inlineFootnotes`, `abbreviations` | Pass the same boolean options to `Carve::importDocument()` with `from` set to `markdown` or `gfm`. The first three default to false; `abbreviations` defaults to false for Markdown and true for GFM. |
-| `MarkdownToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($md, ['from' => 'gfm', 'preserveHeadingIds' => $ids])`: one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
+| `MarkdownToCarve::preserveHeadingIds()` or `DjotToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($source, ['from' => 'gfm', 'preserveHeadingIds' => $ids])` (also `markdown` or `djot`): one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
+| `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()` or `Carve::importHtml()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
+| `HtmlToCarve` option `alignmentClasses` | No 0.2 option yet; transform the imported alignment attributes to classes in the host until an opt-in option is specified. The old name is refused. |
+| `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `document` and `diagnostics` from the same `ImportResult` |
+| `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |
+| `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `['from' => 'markdown', 'abbreviations' => true]`, and write `->source` with `file_put_contents()` in the host |
+| `MarkdownToCarve::hadDamagedCarrierMarkers()`, `authoredDestinations()`, `fragmentFixup()` | No direct 0.2 method; inspect `ImportResult->diagnostics` and the imported `document`, then apply any host-specific fixup to the source |
 | `BbcodeToCarve` | not in PHP 0.2; BBCode import is JavaScript only (`@markup-carve/carve/import`) |
 | `MigrationResult`, `MigrationDiagnostic` | `ImportResult` and its diagnostics |
 
@@ -163,7 +172,15 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 | `Node\Document`, `Node\Block\*`, `Node\Inline\*`, `NodeType` | one `Node` class: `$node->type` is the schema type, other fields are in `$node->f` |
 | exporting the AST | `Carve::encodeTree()`, `Carve::encodeEnvelope()`, `Carve::decodeTree()`, `Carve::validateTree()` |
 | `Ast\AstCodec` | the same calls: `Carve::encodeTree()`, `Carve::encodeEnvelope()`, `Carve::decodeTree()` |
+| `AstCodec::register()`, `decodeImporterTree()`, `schema()` | No codec registry in 0.2; use declared extension nodes and `Carve::decodeTree()` against the published schema |
+| `AstCodec::canonicalizeBlockImages()`, `isApplicationType()` | No direct method; use the 0.2 schema's image nodes and inspect the node `type` |
+| `AstCodec::encodeJson($tree, $flags)` | `Carve::encodeTree($tree)` emits canonical JSON; decode it and call `json_encode()` with flags if alternate JSON formatting is needed |
+| `Ast\AnnotationRanges::create()/read()` | Keep annotation ranges in a host sidecar and pass them as the `annotations` option to `Carve::decodeTree()` or `validateTree()`; `encodeTree()` encodes the document only |
+| `Ast\Provenance::create()/read()` | No multi-source provenance counterpart in 0.2 (C2-A-196); retain the 0.1 record in host storage if needed |
 | `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\PatchError` |
+| `AstMerge::merge()` | No three-way merge in 0.2 (C2-T-044); reconcile the two candidate trees in the host before applying a patch |
+| `AstPatch::createReversible()/applyReversible()` | Reversible patches are removed (C2-T-044); keep a prior tree snapshot in the host and use `Carve::diffTree()` / `applyPatch()` |
+| `Stamp::read()/needsReview()` | No stamp API in 0.2; store source fingerprint and review state in the host |
 | `Exception\AstDecodeException`, `Exception\AstEnvelope*Exception` | `Json\TreeError` from `Carve::decodeTree()`, with `reason` and a JSON `pointer` |
 
 ## Extensions

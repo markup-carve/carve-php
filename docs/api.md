@@ -31,7 +31,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
 - `static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
-- `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown.
+- `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
@@ -42,7 +42,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static encodeTree(Node $tree): string`: C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
 - `static encodeEnvelope(Node $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
-- `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree before strict 2.0 decoding.
+- `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
 - `static validateTree(Node|array $tree, array $options = []): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
 - `static tableGrid(Node $table): array`: The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many columns as the widest.
@@ -271,7 +271,7 @@ Class. ProseMirror JSON of a Carve 0.2 tree, in the schema of the carve-grammars
 
 - `blanked(): array`: The denied destinations the last `render()` kept out of the editor's link and image attributes.
 - `render(Node|array $tree): array`: The ProseMirror `doc` of `$tree`.
-- `renderJson(Node|array $tree): string`: `render()` as JSON, for the editor's `setContent()`.
+- `renderJson(Node|array $tree, int $flags = 0): string`: `render()` as JSON, for the editor's `setContent()`.
 - `renderSource(string $source, array $options = []): array`: The ProseMirror `doc` of Carve source.
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve`

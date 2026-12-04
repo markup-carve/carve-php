@@ -80,8 +80,7 @@ final class PublishedHeadingIds7116Test extends TestCase
             'a string' => ['gfm', 'a', 'option preserveHeadingIds: not a list of ids'],
             'an empty id' => ['markdown', [''], 'option preserveHeadingIds: not a list of ids'],
             'ill-formed UTF-8' => ['gfm', ["bad\xff"], 'option preserveHeadingIds: not a list of ids'],
-            'djot' => ['djot', [], 'option preserveHeadingIds: Markdown or GFM only'],
-            'html' => ['html', [], 'option preserveHeadingIds: Markdown or GFM only'],
+            'html' => ['html', [], 'option preserveHeadingIds: Markdown, GFM or Djot only'],
         ];
     }
 

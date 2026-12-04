@@ -109,10 +109,11 @@ final class ProseMirrorRenderer
      * `render()` as JSON, for the editor's `setContent()`.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * @param int $flags
      */
-    public function renderJson(Node|array $tree): string
+    public function renderJson(Node|array $tree, int $flags = 0): string
     {
-        return Kit::encode($this->render($tree));
+        return Kit::encode($this->render($tree), $flags);
     }
 
     /**

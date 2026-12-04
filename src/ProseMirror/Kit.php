@@ -504,10 +504,11 @@ final class Kit
      * The JSON of a bridge value, with the empty objects of the input still objects.
      *
      * @param array<string, mixed> $value
+     * @param int $flags
      */
-    public static function encode(array $value): string
+    public static function encode(array $value, int $flags = 0): string
     {
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags);
     }
 
     private static function arrays(mixed $value): mixed

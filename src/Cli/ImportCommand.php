@@ -39,6 +39,7 @@ final class ImportCommand
         'no-list-table' => 'listTable',
         'no-math' => 'math',
         'no-highlight' => 'highlight',
+        'no-abbreviations' => 'abbreviations',
     ];
 
     /**
@@ -57,12 +58,14 @@ final class ImportCommand
         'raw-html' => 'switchFlag',
         'math' => 'switchFlag',
         'highlight' => 'switchFlag',
+        'abbreviations' => 'switchFlag',
         'strict-losses' => 'switchFlag',
         'list-table' => 'switchFlag',
         'no-list-table' => 'switchFlag',
         'no-raw-html' => 'switchFlag',
         'no-math' => 'switchFlag',
         'no-highlight' => 'switchFlag',
+        'no-abbreviations' => 'switchFlag',
         'no-strict-losses' => 'switchFlag',
         'report-losses' => 'pathFlag',
         'output' => 'pathFlag',
@@ -78,6 +81,7 @@ final class ImportCommand
         '--list-table' => 'listTable',
         '--math' => 'math',
         '--highlight' => 'highlight',
+        '--abbreviations' => 'abbreviations',
     ];
 
     /**
@@ -173,10 +177,26 @@ final class ImportCommand
             throw new OptionError('option highlight: Markdown or GFM only');
         }
         unset($options['highlight']);
+        $abbreviations = $options['abbreviations'] ?? $from === 'gfm';
+        if (!is_bool($abbreviations)) {
+            throw new OptionError('option abbreviations: not a boolean');
+        }
+        if ($abbreviations && !in_array($from, ['markdown', 'gfm'], true)) {
+            throw new OptionError('option abbreviations: Markdown or GFM only');
+        }
+        unset($options['abbreviations']);
 
         return $from === 'html'
             ? HtmlImporter::import($input, $options, checksTree: false)
-            : HubImporter::import($input, $from, $options, checksTree: false, math: $math, highlight: $highlight);
+            : HubImporter::import(
+                $input,
+                $from,
+                $options,
+                checksTree: false,
+                math: $math,
+                highlight: $highlight,
+                abbreviations: $abbreviations,
+            );
     }
 
     private static function validatePaths(?string $output, ?string $report): void
