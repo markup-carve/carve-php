@@ -17,7 +17,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static parseWithLayout(string $source, Options|array $options = [], bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
 - `static supportsIncrementalParagraphReuse(): bool`
-- `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
+- `static toJson(string $source, Options|array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
 - `static lint(PreparedLint|string $source, Options|array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
@@ -29,7 +29,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static renderView(Node|array|string $input, Options|array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
-- `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
+- `static includeDependencies(Node|string $input, Options|array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
 - `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, Options|array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.

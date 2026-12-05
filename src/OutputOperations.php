@@ -109,11 +109,11 @@ trait OutputOperations
      * Carve source to the bare tree as JSON (C2-A-012), with positions.
      *
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return string
      */
-    public static function toJson(string $source, array $options = []): string
+    public static function toJson(string $source, TypedOptions|array $options = []): string
     {
         return TreeEncoder::json(self::parse($source, $options), $source);
     }
@@ -171,14 +171,15 @@ trait OutputOperations
      * for any include to be read.
      *
      * @param \MarkupCarve\Carve\Node|string $input A tree of `parse()` or `decodeTree()`, or Carve source.
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return array<array{path: string, from: string|null, file: string|null, read: bool}>
      */
-    public static function includeDependencies(Node|string $input, array $options = []): array
+    public static function includeDependencies(Node|string $input, TypedOptions|array $options = []): array
     {
-        $options = self::normalize($options);
-        $opts = Options::from($options);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options));
         $doc = is_string($input) ? self::parse($input, $options) : $input;
         $out = [];
         $stack = [[$doc, $opts->includeFile]];

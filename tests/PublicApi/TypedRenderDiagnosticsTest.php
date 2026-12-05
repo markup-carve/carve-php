@@ -46,4 +46,18 @@ final class TypedRenderDiagnosticsTest extends TestCase
         self::assertSame(Carve::render(Carve::parse($source), $legacy), Carve::render(Carve::parse($source), $typed));
         self::assertSame(Carve::toHtml($source, []), Carve::toHtml($source, Options::defaults()));
     }
+
+    public function testTypedOptionsKeepJsonAndIncludeDependencyOutputs(): void
+    {
+        $source = "= Heading\n\nText.\n";
+        $typed = new Options(headingShift: 0);
+
+        self::assertSame(Carve::toJson($source, []), Carve::toJson($source, Options::defaults()));
+        self::assertSame(
+            Carve::includeDependencies($source, []),
+            Carve::includeDependencies($source, Options::defaults()),
+        );
+        $this->expectException(OptionError::class);
+        Carve::includeDependencies($source, $typed);
+    }
 }
