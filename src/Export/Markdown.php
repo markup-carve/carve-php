@@ -1845,13 +1845,14 @@ final class Markdown
         }
         $text = (string)preg_replace(
             [
+                '/^\|/u',
                 $first ? '/^([-+])(?=[ \t]|$)/u' : '/^([-+])(?=[ \t]+\S)/u',
                 '/^(\d{1,9})([.)])(?=[ \t]|$)/u',
                 '/^>/u',
                 '/^(#{1,6})(?=[ \t]|$)/u',
                 '/^(\[\^(?:[^\]\\\\]|\\\\.)+\]):/u',
             ],
-            ['\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1', '$1\\\\:'],
+            ['\\\\|', '\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1', '$1\\\\:'],
             $text,
             1,
         );
@@ -2659,20 +2660,15 @@ final class Markdown
      * @param string $marker
      * @param string $content
      * @param int $pad
-     * @param bool $rawFirst
      *
      * @return string
      */
-    private static function withMarker(string $marker, string $content, int $pad, bool $rawFirst = false): string
+    private static function withMarker(string $marker, string $content, int $pad): string
     {
         $lines = explode("\n", rtrim($content, "\n"));
         $indent = str_repeat(' ', $pad);
         $out = [];
         foreach ($lines as $at => $line) {
-            // Keep the 0.1 spelling of a lone plus as the first content of a list item.
-            if ($rawFirst && $at === 0 && $line === '\\+') {
-                $line = '+';
-            }
             $out[] = $at === 0 ? self::trimEndSpace($marker . $line) : ($line === '' ? '' : $indent . $line);
         }
 
@@ -2702,7 +2698,6 @@ final class Markdown
                 $prefix,
                 $this->itemContent($children, $tight),
                 $pad,
-                ($children[0]->type ?? null) === 'raw_block',
             );
         }
 
