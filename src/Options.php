@@ -21,7 +21,10 @@ final class Options
     /**
      * @var array<string, array{type: string}>
      */
-    private const FORWARD_OPTIONS = ['xrefDisplay' => ['type' => 'boolean', 'readBy' => ['render']]];
+    private const FORWARD_OPTIONS = [
+        'xrefDisplay' => ['type' => 'boolean', 'readBy' => ['render']],
+        'idPrefix' => ['type' => 'string', 'readBy' => ['render']],
+    ];
 
     /**
      * @var array<string, mixed>
@@ -69,6 +72,8 @@ final class Options
     public bool $roundtrip = false;
 
     public bool $xrefDisplay = false;
+
+    public string $idPrefix = '';
 
     /**
      * C2-H-075: the semantic span keys from inside out, with what a registered extension sets.
@@ -349,9 +354,23 @@ final class Options
             'allowLosses' => $this->setAllowLosses($value),
             'maxLosses' => $this->setMaxLosses($value),
             'headingShift' => $this->headingShift = self::count($name, $value),
+            'idPrefix' => $this->setIdPrefix($value),
             'codeBlockRenderer' => $this->setCodeBlockRenderer($value),
             default => $this->includes($value),
         };
+    }
+
+    private function setIdPrefix(mixed $value): void
+    {
+        if (!is_string($value)) {
+            throw new OptionError('option idPrefix: not a string');
+        }
+        if (preg_match('/[^A-Za-z0-9._~-]/', $value) === 1) {
+            throw new OptionError(
+                'option idPrefix: contains a character outside ASCII letters, digits, hyphens, underscores, dots and tildes',
+            );
+        }
+        $this->idPrefix = $value;
     }
 
     /**

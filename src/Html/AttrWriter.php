@@ -127,6 +127,7 @@ final class AttrWriter
      *   comes first), `align` (an authored `align` key becomes a declaration, C2-H-015).
      * @param int|null $sourceLine
      * @param string|null $dir The `dir` field (C2-A-031).
+     * @param string|null $element
      *
      * @return string
      */
@@ -141,6 +142,7 @@ final class AttrWriter
         array $style = [],
         ?int $sourceLine = null,
         ?string $dir = null,
+        ?string $element = null,
     ): string {
         if (
             $attrs === null && $lang === null && $dir === null && $sourceLine === null && $base === [] && $tail === [] && $generated === []
@@ -148,10 +150,10 @@ final class AttrWriter
         ) {
             // Nothing else to merge: the structural attributes, then the id; `align` and `first` act on authored attributes only.
             if ($id === null || $id === '') {
-                return $structural === [] ? '' : self::join($structural, $this->o->xhtml);
+                return $structural === [] ? '' : $this->joinMapped($structural, $element);
             }
             if ($structural === []) {
-                return ' id="' . Escape::attr($id) . '"';
+                return ' id="' . Escape::attr(IdPrefix::map($this->o->idPrefix, 'id', $id)) . '"';
             }
         }
         $out = [];
@@ -181,7 +183,25 @@ final class AttrWriter
             $out[] = ['data-source-line', (string)$sourceLine];
         }
 
-        return self::join($out, $this->o->xhtml);
+        return $this->joinMapped($out, $element);
+    }
+
+    /**
+     * @param array<array{0: string, 1: string|null}> $attrs
+     * @param string|null $element
+     */
+    private function joinMapped(array $attrs, ?string $element): string
+    {
+        if ($this->o->idPrefix === '') {
+            return self::join($attrs, $this->o->xhtml);
+        }
+        foreach ($attrs as &$attr) {
+            if ($attr[1] !== null) {
+                $attr[1] = IdPrefix::map($this->o->idPrefix, $attr[0], $attr[1], $element);
+            }
+        }
+
+        return self::join($attrs, $this->o->xhtml);
     }
 
     /**

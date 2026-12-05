@@ -212,9 +212,15 @@ final class Glossary
         $href = is_array($props) ? ($props['href'] ?? null) : null;
         // The glossary target wins over an authored `href`, so the link has one.
         if (is_string($href)) {
-            $attrs = Apparatus::inlineAttributes($node, $host, 'term', static fn (string $key): bool => strtolower($key) === 'href');
+            $attrs = Apparatus::inlineAttributes(
+                $node,
+                $host,
+                'term',
+                static fn (string $key): bool => strtolower($key) === 'href',
+                'a',
+            );
 
-            return '<a href="' . RenderHost::escapeAttribute($href) . '"' . $attrs . '>' . $text . '</a>';
+            return '<a href="' . $host->attribute('href', $href) . '"' . $attrs . '>' . $text . '</a>';
         }
 
         return '<span' . Apparatus::inlineAttributes($node, $host, 'term', static fn (): bool => false) . '>' . $text . '</span>';

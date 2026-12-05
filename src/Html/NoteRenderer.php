@@ -33,7 +33,7 @@ final class NoteRenderer
         $o = $this->r->o;
         $pad = HtmlRenderer::pad($depth);
         $titleId = $directive !== null ? $state->admonitionIds[spl_object_id($directive)] ?? null : null;
-        $label = $titleId !== null ? ' aria-labelledby="' . Escape::attr($titleId) . '"' : ' aria-label="'
+        $label = $titleId !== null ? ' aria-labelledby="' . Escape::attr($o->idPrefix . $titleId) . '"' : ' aria-label="'
             . Escape::attr($o->label('endnotes')) . '"';
         $lines = [$pad . '<section role="doc-endnotes"' . $label . '>'];
         if ($directive !== null) {
@@ -79,7 +79,7 @@ final class NoteRenderer
             $lines = $this->blocks($note->children ?? [], $depth, $back);
         }
 
-        return $pad . '<li' . AttrWriter::join($structural, $this->r->o->xhtml) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
+        return $pad . '<li' . $this->r->aw->build($structural, null, null) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
     }
 
     /**
@@ -184,12 +184,15 @@ final class NoteRenderer
         $ids = $this->r->state->backlinks[$number] ?? [];
         $label = $this->r->o->label('footnoteBacklink');
         if (count($ids) === 1) {
-            return '<a href="#' . Escape::attr($ids[0]) . '" role="doc-backlink" aria-label="' . Escape::attr($label) . '">↩</a>';
+            $href = Escape::attr($this->r->o->idPrefix . $ids[0]);
+
+            return '<a href="#' . $href . '" role="doc-backlink" aria-label="' . Escape::attr($label) . '">↩</a>';
         }
         $out = [];
         foreach ($ids as $k => $id) {
             $n = $k + 1;
-            $out[] = '<a href="#' . Escape::attr($id) . '" role="doc-backlink" aria-label="' . Escape::attr($label . ' '
+            $href = Escape::attr($this->r->o->idPrefix . $id);
+            $out[] = '<a href="#' . $href . '" role="doc-backlink" aria-label="' . Escape::attr($label . ' '
                 . $n) . '">↩<sup>' . $n . '</sup></a>';
         }
 

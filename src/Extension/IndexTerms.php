@@ -229,7 +229,7 @@ final class IndexTerms
 
         // A marker the transform did not count, as in a note, has no id, so the index never points at it.
         return is_string($id)
-            ? '<span id="' . RenderHost::escapeAttribute($id) . '" class="index-term"></span>'
+            ? '<span id="' . $host->attribute('id', $id) . '" class="index-term"></span>'
             : '<span class="index-term"></span>';
     }
 }

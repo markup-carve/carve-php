@@ -270,10 +270,11 @@ final class Apparatus
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param string $base
      * @param \Closure(string): bool $drop
+     * @param string|null $element
      *
      * @return string
      */
-    public static function inlineAttributes(Node $node, RenderHost $host, string $base, Closure $drop): string
+    public static function inlineAttributes(Node $node, RenderHost $host, string $base, Closure $drop, ?string $element = null): string
     {
         $attrs = $node->f['attrs'] ?? null;
         $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
@@ -282,7 +283,7 @@ final class Apparatus
         $copy = clone $node;
         $copy->f['attrs'] = $attrs;
 
-        return $host->attributes($copy, false);
+        return $host->attributes($copy, false, false, $element);
     }
 
     /**

@@ -570,7 +570,8 @@ final class HtmlRenderer
         $id = $this->headingId($heading);
 
         // An authored empty id is written as `id=""` (C2-A-032); build() reads an explicit '' as no id.
-        $attr = $this->aw->build($structural, $id === '' ? null : $id ?? '', null) . ($id === '' ? ' id=""' : '');
+        $attr = $this->aw->build($structural, $id === '' ? null : $id ?? '', null)
+            . ($id === '' ? ' id="' . Escape::attr($this->o->idPrefix) . '"' : '');
 
         return self::pad($depth) . '<section' . $attr . '>';
     }
@@ -1136,6 +1137,7 @@ final class HtmlRenderer
      * @param array<array{0: string, 1: string|null}> $generated
      * @param array{decl?: string, first?: bool, align?: bool} $style
      * @param bool $block The element is a block element and takes `data-source-line` (C2-H-016).
+     * @param string|null $element
      *
      * @return string
      */
@@ -1147,6 +1149,7 @@ final class HtmlRenderer
         array $generated = [],
         array $style = [],
         bool $block = true,
+        ?string $element = null,
     ): string {
         $attrs = $node->f['attrs'] ?? null;
         $lang = $node->f['lang'] ?? null;
@@ -1169,6 +1172,7 @@ final class HtmlRenderer
             $style,
             $block ? $this->line($node) : null,
             AttrWriter::dirOf($node),
+            $element,
         );
     }
 
@@ -1485,7 +1489,8 @@ final class HtmlRenderer
     private function plainHeading(Node $node, int $level, int $depth, bool $inSection): string
     {
         $id = $inSection ? null : $node->f['generatedId'] ?? null;
-        $open = is_string($id) && $id !== '' ? '<h' . $level . ' id="' . Escape::attr($id) . '">' : '<h' . $level . '>';
+        $open = is_string($id) && $id !== ''
+            ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
 
         return self::pad($depth) . $open . $this->inline->inlines($node->children ?? [], $depth + 1) . '</h' . $level . '>';
     }
@@ -1899,7 +1904,7 @@ final class HtmlRenderer
         $out = [];
         $title = $node->f['title'] ?? null;
         if (is_array($title)) {
-            $id = $titleId !== null ? ' id="' . Escape::attr($titleId) . '"' : '';
+            $id = $titleId !== null ? ' id="' . Escape::attr($this->o->idPrefix . $titleId) . '"' : '';
             $out[] = self::pad($depth) . '<p class="admonition-title"' . $id . '>'
                 . $this->inline->leaf(PlainText::nodes($title), $depth + 1) . '</p>';
         }
@@ -2276,9 +2281,9 @@ final class HtmlRenderer
             $this->o->profile,
             $this->o->label('tabsGroup'),
             $this->state->isIdTaken(...),
-            function (Node $node, bool $block = true, bool $bare = false): string {
+            function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
                 if (!$bare) {
-                    return $this->attrs($node, block: $block);
+                    return $this->attrs($node, block: $block, element: $element);
                 }
                 $line = $block ? $this->line($node) : null;
 
@@ -2291,6 +2296,7 @@ final class HtmlRenderer
             fn (string $url): bool => UrlPolicy::passes($url, $this->o),
             $this->o->stripAuthoredStyle,
             $captioned,
+            $this->o->idPrefix,
         );
     }
 

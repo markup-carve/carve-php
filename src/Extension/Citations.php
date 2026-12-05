@@ -595,7 +595,7 @@ final class Citations
         if (!is_array($refs)) {
             return ($host->inlines)(PlainText::nodes($node->f['fallback'] ?? []));
         }
-        $text = self::citationText($node, $refs, $mode);
+        $text = self::citationText($node, $refs, $mode, $host);
         $integral = Apparatus::attribute($node, 'mode') === 'author-in-text';
         $attrs = $node->f['attrs'] ?? null;
         $own = $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== []
@@ -615,16 +615,17 @@ final class Citations
      * @param \MarkupCarve\Carve\Node $node
      * @param array<mixed> $refs
      * @param string $mode
+     * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
      * @return string
      */
-    private static function citationText(Node $node, array $refs, string $mode): string
+    private static function citationText(Node $node, array $refs, string $mode, RenderHost $host): string
     {
         $items = [];
         foreach ($refs as $ref) {
             $ref = is_array($ref) ? $ref : [];
-            $id = is_string($ref['id'] ?? null) ? ' id="' . RenderHost::escapeAttribute($ref['id']) . '"' : '';
-            $items[] = '<a' . $id . ' href="' . RenderHost::escapeAttribute(PlainText::str($ref['href'] ?? '')) . '" data-cite-key="'
+            $id = is_string($ref['id'] ?? null) ? ' id="' . $host->attribute('id', $ref['id']) . '"' : '';
+            $items[] = '<a' . $id . ' href="' . $host->attribute('href', PlainText::str($ref['href'] ?? '')) . '" data-cite-key="'
                 . RenderHost::escapeAttribute(PlainText::str($ref['key'] ?? '')) . '">'
                 . RenderHost::escapeText(PlainText::str($ref['label'] ?? '')) . '</a>';
         }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -23,7 +24,7 @@ final class RenderHost
      * @param \Closure(string): bool $idTaken Whether an authored or generated id is already reserved.
      * @param string $profile
      * @param string $groupLabel The `tabsGroup` label (C2-X-047).
-     * @param (\Closure(\MarkupCarve\Carve\Node, bool, bool): string)|null $attributes The authored attributes of a node,
+     * @param (\Closure(\MarkupCarve\Carve\Node, bool, bool, string|null): string)|null $attributes The authored attributes of a node,
      *   and the generated source line of a block element.
      * @param string $mode `interactive` or `static`.
      * @param array<string, string> $labels
@@ -32,6 +33,7 @@ final class RenderHost
      * @param (\Closure(string): bool)|null $urlAllowed Whether a URL passes the URL policy (C2-H-128).
      * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
      * @param bool $captioned The host already writes the figure of a claimed captioned fence.
+     * @param string $idPrefix
      */
     public function __construct(
         public readonly Closure $blocks,
@@ -49,6 +51,7 @@ final class RenderHost
         private readonly ?Closure $urlAllowed = null,
         public readonly bool $stripAuthoredStyle = false,
         public readonly bool $captioned = false,
+        public readonly string $idPrefix = '',
     ) {
     }
 
@@ -64,14 +67,19 @@ final class RenderHost
      * C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated
      * source line of a block element.
      */
-    public function attributes(Node $node, bool $block = true, bool $bare = false): string
+    public function attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
     {
-        return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare);
+        return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare, $element);
     }
 
     public function label(string $key, string $default = ''): string
     {
         return $this->labels[$key] ?? $default;
+    }
+
+    public function attribute(string $name, string $value, ?string $element = null): string
+    {
+        return Escape::attr(IdPrefix::map($this->idPrefix, $name, $value, $element));
     }
 
     public static function escapeText(string $value): string
