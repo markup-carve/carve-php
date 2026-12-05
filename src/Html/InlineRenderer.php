@@ -1131,7 +1131,8 @@ final class InlineRenderer
         if (!is_string($href)) {
             return Escape::text('</#' . $key . '>');
         }
-        $text = $this->state->xrefHtmlText($key) ?? Escape::text($key);
+        $display = $this->o->xrefDisplay ? PlainText::str($node->f['display'] ?? '') : '';
+        $text = $this->state->xrefHtmlText($key, $display) ?? Escape::text($key);
         if (!$this->derivedFits(strlen($text))) {
             $text = Escape::text($key);
         }

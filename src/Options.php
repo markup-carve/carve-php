@@ -17,6 +17,11 @@ use MarkupCarve\Carve\Generated\Tables;
 final class Options
 {
     /**
+     * @var array<string, array{type: string}>
+     */
+    private const FORWARD_OPTIONS = ['xrefDisplay' => ['type' => 'boolean', 'readBy' => ['render']]];
+
+    /**
      * @var array<string, mixed>
      */
     public array $values = [];
@@ -60,6 +65,8 @@ final class Options
     private array $rendererOptions = [];
 
     public bool $roundtrip = false;
+
+    public bool $xrefDisplay = false;
 
     /**
      * C2-H-075: the semantic span keys from inside out, with what a registered extension sets.
@@ -192,7 +199,7 @@ final class Options
         foreach ($options as $name => $value) {
             try {
                 $reads = in_array($name, ['xhtml', 'stripAuthoredStyle'], true)
-                    ? ['render'] : (Tables::OPTIONS[$name]['readBy'] ?? null);
+                    ? ['render'] : self::optionReads((string)$name);
                 if ($stages !== null && $reads !== null && array_intersect((array)$reads, $stages) === []) {
                     throw new OptionError('option ' . $name . ' is not read by this call');
                 }
@@ -274,10 +281,10 @@ final class Options
      */
     private function set(string $name, mixed $value): void
     {
-        if (!isset(Tables::OPTIONS[$name])) {
+        $spec = self::optionSpec($name);
+        if ($spec === null) {
             throw new OptionError('unknown option ' . $name);
         }
-        $spec = Tables::OPTIONS[$name];
         if ($spec['type'] === 'boolean') {
             if (!is_bool($value)) {
                 throw new OptionError('option ' . $name . ': not a boolean');
@@ -311,6 +318,24 @@ final class Options
     }
 
     /**
+     * The current pinned catalog and options whose normative cases are already implemented ahead of its next pin.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function optionSpec(string $name): ?array
+    {
+        return Tables::OPTIONS[$name] ?? self::FORWARD_OPTIONS[$name] ?? null;
+    }
+
+    /**
+     * @return array<string>|string|null
+     */
+    private static function optionReads(string $name): array|string|null
+    {
+        return Tables::OPTIONS[$name]['readBy'] ?? self::FORWARD_OPTIONS[$name]['readBy'] ?? null;
+    }
+
+    /**
      * @param string $name
      * @param mixed $value
      *
@@ -339,6 +364,7 @@ final class Options
             'rawHtml' => $this->rawHtml = $value,
             'listTable' => $this->listTable = $value,
             'roundtrip' => $this->roundtrip = $value,
+            'xrefDisplay' => $this->xrefDisplay = $value,
             'sections' => $this->sections = $value,
             'smartTypography' => $this->smartTypography = $value,
             'sourceLines' => $this->sourceLines = $value,
