@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\NullableType;
+use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -21,6 +25,7 @@ use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionClass;
 use RuntimeException;
 use SplFileInfo;
 
@@ -35,6 +40,20 @@ final class TypeRatchet
      * @var array<string, array<string, int>>
      */
     private array $counts = [];
+
+    /**
+     * @var array<string, \PhpParser\Node\Expr>
+     */
+    private array $constantValues = [];
+
+    /**
+     * @var array<string, bool|null>
+     */
+    private array $constantCache = [];
+
+    private ?string $currentClassName = null;
+
+    private ?string $currentParentName = null;
 
     public function __construct()
     {
@@ -95,6 +114,15 @@ final class TypeRatchet
             $name = $class->name === null || $class->namespacedName === null
                 ? null : $class->namespacedName->toString();
             $isPublicClass = $name !== null && isset(PublicSurface::CLASSES[$name]);
+            $this->currentClassName = $name;
+            $this->currentParentName = $class instanceof Class_ ? $class->extends?->toString() : null;
+            $this->constantValues = [];
+            $this->constantCache = [];
+            foreach ($class->getConstants() as $constant) {
+                foreach ($constant->consts as $value) {
+                    $this->constantValues[$value->name->toString()] = $value->value;
+                }
+            }
             foreach ($class->getMethods() as $method) {
                 if ($method->isStatic()) {
                     $this->counts['source']['static_methods']++;
@@ -110,7 +138,7 @@ final class TypeRatchet
                 $this->countProperty($property, $isPublicClass && $property->isPublic());
             }
             foreach ($class->getConstants() as $constant) {
-                $this->countConstant($constant, $name, $isPublicClass && $constant->isPublic());
+                $this->countConstant($constant, $isPublicClass && $constant->isPublic());
             }
         }
         foreach ($finder->findInstanceOf($nodes, FunctionLike::class) as $function) {
@@ -161,7 +189,7 @@ final class TypeRatchet
         }
     }
 
-    private function countConstant(ClassConst $constant, ?string $className, bool $public): void
+    private function countConstant(ClassConst $constant, bool $public): void
     {
         $doc = $constant->getDocComment()?->getText();
         if ($public) {
@@ -171,12 +199,62 @@ final class TypeRatchet
             return;
         }
         foreach ($constant->consts as $value) {
-            $qualified = $className === null ? '' : $className . '::' . $value->name->toString();
-            $arrayValue = $value->value instanceof Array_ || ($qualified !== '' && defined($qualified) && is_array(constant($qualified)));
-            if ($arrayValue) {
+            if ($this->isArrayConstant($value->name->toString())) {
                 $this->addUndocumented($public);
             }
         }
+    }
+
+    private function isArrayConstant(string $name): bool
+    {
+        if (array_key_exists($name, $this->constantCache)) {
+            return $this->constantCache[$name] ?? false;
+        }
+        $this->constantCache[$name] = null;
+        $value = $this->constantValues[$name] ?? null;
+        $array = ($value !== null && $this->isArrayExpression($value))
+            || $this->arrayValueFromClass($this->currentClassName ?? $this->currentParentName, $name);
+        $this->constantCache[$name] = $array;
+
+        return $array;
+    }
+
+    private function isArrayExpression(Expr $expression): bool
+    {
+        if ($expression instanceof Array_) {
+            return true;
+        }
+        if (
+            !$expression instanceof ClassConstFetch || !$expression->class instanceof Name
+            || !$expression->name instanceof Identifier
+        ) {
+            return false;
+        }
+        $className = $expression->class->toString();
+        if (
+            in_array(strtolower($className), ['self', 'static'], true)
+            || ($this->currentClassName !== null && strcasecmp($className, $this->currentClassName) === 0)
+        ) {
+            return $this->isArrayConstant($expression->name->toString());
+        }
+        if (strtolower($className) === 'parent') {
+            $className = $this->currentParentName ?? '';
+        }
+
+        return $this->arrayValueFromClass($className, $expression->name->toString());
+    }
+
+    private function arrayValueFromClass(?string $className, string $constantName): bool
+    {
+        if (
+            $className === null || $className === '' || (!class_exists($className) && !interface_exists($className)
+            && !trait_exists($className) && !enum_exists($className))
+        ) {
+            return false;
+        }
+        $constant = (new ReflectionClass($className))->getReflectionConstant($constantName);
+
+        return $constant !== false && is_array($constant->getValue());
     }
 
     private function countFunctionArrays(FunctionLike $function, bool $public): void
