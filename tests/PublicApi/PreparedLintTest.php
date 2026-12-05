@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,16 @@ final class PreparedLintTest extends TestCase
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('options belong to prepareLint');
         Carve::lint($handle, ['upgrade' => true]);
+    }
+
+    public function testPreparationRejectsAnExplicitRenderOnlyOption(): void
+    {
+        try {
+            Carve::prepareLint('Text.', new Options(profile: RenderProfile::Full));
+            self::fail('a render option must be refused by prepareLint');
+        } catch (OptionError $error) {
+            self::assertSame('/profile', $error->path);
+        }
     }
 
     public function testPreparedAndDirectLintReportTheSameFindings(): void

@@ -120,6 +120,7 @@ final class Linter
 
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
     {
+        $typedOptions->assertFor(['parse', 'resolve', 'lint']);
         $options = self::typedOptions($typedOptions);
         self::validate($options);
         $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(

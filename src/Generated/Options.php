@@ -324,13 +324,17 @@ final readonly class Options extends OptionSelection
      */
     public function toInternalFor(array $stages): LegacyOptions
     {
-        $this->assertStages($stages);
+        $this->assertFor($stages);
 
         return $this->toInternal();
     }
 
-    /** @param list<string> $stages */
-    private function assertStages(array $stages): void
+    /**
+     * @internal Check the named options before a call consumes them.
+     *
+     * @param list<string> $stages
+     */
+    public function assertFor(array $stages): void
     {
         foreach (self::OPTION_NAMES as $index => $name) {
             if (($this->selectionMask() & (1 << $index)) === 0) {
@@ -356,7 +360,7 @@ final readonly class Options extends OptionSelection
      */
     public function toHtmlImportArray(): array
     {
-        $this->assertStages(['import']);
+        $this->assertFor(['import']);
         $input = [
             'adapter' => $this->adapter->value,
             'rawHtml' => $this->rawHtml,
