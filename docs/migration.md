@@ -47,6 +47,10 @@ converter.
 | `Filter\ProfileFilter` | option `profile` |
 | `Transform\TransformerInterface`, `RenderAwareTransformerInterface` | `Extension\DocumentTransform` |
 
+For a resolved tree before document transforms or HTML rendering, call `Carve::renderView($source, $options)`.
+Admitted snippet copy roots carry `origin` in this transient view. Use `carve ast --view render` to inspect it as JSON;
+`Carve::encodeTree()` and `encodeEnvelope()` reject view-only origins.
+
 ## Carve output
 
 | 0.1 | 0.2 |
