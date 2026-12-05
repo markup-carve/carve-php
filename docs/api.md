@@ -21,11 +21,12 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
-- `static lint(string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
+- `static lint(PreparedLint|string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
 - `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
+- `static prepareLint(string $source, ?Options $options = null): PreparedLint`
 - `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
-- `static importHtml(string $html, array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
+- `static importHtml(string $html, array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
 - `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
@@ -38,19 +39,170 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static writeWithDiagnostics(Node|array $tree, ?array $layout = null, array $options = []): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static encodeEnvelope(Node $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static format(string $source, array $options = [], ?array $layout = null): string`: C2-W-100: parse and write again.
-- `static formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
-- `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
+- `static formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
+- `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
 - `static validateTree(Node|array $tree, array $options = []): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
-- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static tableGrid(Node $table): array`: The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many columns as the widest.
+- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
 - `static safeCodeFence(string $content, string $marker = '`'): string`: The shortest code fence of `$marker` (three at least) that is longer than every run of it opening a line of `$content`, so the content cannot close the fence.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`; register further `OutputWriter`s on it.
 - `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
 - `static writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
+
+### `MarkupCarve\Carve\Generated\Options`
+
+Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
+
+Fields: `array $labels`, `UrlPolicy $urlPolicy`, `Renderers $renderers`, `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `bool $xrefDisplay`, `string $idPrefix`.
+
+- `static defaults(): Options`
+- `withProfile(RenderProfile $profile): Options`
+- `withRawHtml(bool $rawHtml): Options`
+- `withHeadingShift(int $headingShift): Options`
+
+### `MarkupCarve\Carve\Generated\Option\Adapter`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\HeadingIds`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\ImportFormat`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Includes`
+
+Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
+
+Fields: `Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\PhpImport`
+
+Class. PHP host import format, kept separate from normative Options.
+
+Fields: `ImportFormat $from`, `?int $maxDepth`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`.
+
+### `MarkupCarve\Carve\Generated\Option\PhpRender`
+
+Class. PHP host render switches outside the normative options table.
+
+Fields: `bool $xhtml`, `bool $stripAuthoredStyle`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\Platform`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\RenderMode`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\RenderProfile`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Renderers`
+
+Class. Named extension renderer registrations (C2-H-123).
+
+Fields: `array $byName`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\RuleState`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Social`
+
+Class. Host social-link settings (C2-H-126).
+
+Fields: `?string $mentionUrl`, `?string $tagUrl`, `?Closure $resolveMention`, `?Closure $resolveTag`, `?SocialContext $context`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\SocialContext`
+
+Class. Presence is represented by the wrapper, so a present null differs from no context.
+
+Fields: `object|array|string|int|float|bool|null $value`.
+
+### `MarkupCarve\Carve\Generated\Option\SoftBreak`
+
+Enum. Internal engine type.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\StandardRenderer`
+
+Class. A standard extension renderer, optionally configured with a mode or locale.
+
+Fields: `?string $mode`, `?string $locale`.
+
+- `toLegacy(): array|string`
+
+### `MarkupCarve\Carve\Generated\Option\UrlPolicy`
+
+Class. A single allow or deny list of URL schemes (C2-H-128).
+
+Fields: `?array $allow`, `?array $deny`.
+
+- `toArray(): array`
 
 ## Tree
 
@@ -62,6 +214,14 @@ Class. One node of the AST 2.0 tree (C2-A-021). The type name is the schema type
 - `static text(string $value, int $start, int $end): Node`
 
 ## Results
+
+### `MarkupCarve\Carve\PreparedLint`
+
+Class. A resolved parse and its source-layout facts for lint callers that also inspect the document.
+
+Fields: `LayoutResult $parsed`, `string $source`, `Options $options`.
+
+- `document(): Node`
 
 ### `MarkupCarve\Carve\ParseResult`
 

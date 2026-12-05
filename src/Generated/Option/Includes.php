@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Options as LegacyOptions;
 /**
  * Include resolver and limits; the legacy validator preserves the normative refusal paths.
  *
- * @internal
  */
 final readonly class Includes
 {

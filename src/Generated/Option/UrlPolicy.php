@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Options as LegacyOptions;
 /**
  * A single allow or deny list of URL schemes (C2-H-128).
  *
- * @internal
  */
 final readonly class UrlPolicy
 {

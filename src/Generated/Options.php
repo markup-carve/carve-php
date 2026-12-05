@@ -22,9 +22,8 @@ use MarkupCarve\Carve\OptionError;
 
 /**
  * Named, immutable options from the pinned 0.2 options table (C2-H-137).
- * The legacy adapter still owns runtime calls until the typed facade stage.
+ * Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
  *
- * @internal
  */
 final readonly class Options
 {
@@ -142,6 +141,7 @@ final readonly class Options
         );
     }
 
+    /** @internal Conversion boundary for the engine implementation. */
     public function toInternal(): LegacyOptions
     {
         if ($this->maxNodes !== null) {
@@ -152,6 +152,8 @@ final readonly class Options
     }
 
     /**
+     * @internal Conversion boundary for the HTML importer.
+     *
      * The HTML importer consumes maxNodes before validating ordinary options.
      *
      * @return array{adapter: string, rawHtml: bool, labels: array<string, string>, listTable: bool,

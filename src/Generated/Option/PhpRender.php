@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Generated\Option;
 /**
  * PHP host render switches outside the normative options table.
  *
- * @internal
  */
 final readonly class PhpRender
 {

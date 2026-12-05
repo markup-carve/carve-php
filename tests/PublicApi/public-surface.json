@@ -91,13 +91,14 @@
             "static importDocument(string $input, array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
             "static importHtml(string $html, array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
             "static includeDependencies(MarkupCarve\\Carve\\Node|string $input, array $options = array (\n)): array",
-            "static lint(string $source, array $options = array (\n)): array",
+            "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, array $options = array (\n)): array",
             "static migrateTree(array|string $tree, array $options = array (\n)): array",
             "static parse(string $source, array $options = array (\n)): MarkupCarve\\Carve\\Node",
             "static parseWithDiagnostics(string $source, array $options = array (\n)): MarkupCarve\\Carve\\ParseResult",
             "static parseWithLayout(string $source, array $options = array (\n)): MarkupCarve\\Carve\\LayoutResult",
             "static plainText(MarkupCarve\\Carve\\Node|array $nodes): string",
             "static positionOf(string $source, mixed $offset): array",
+            "static prepareLint(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\PreparedLint",
             "static render(MarkupCarve\\Carve\\Node|array|string $input, array $options = array (\n)): string",
             "static renderDiff(MarkupCarve\\Carve\\Node $before, MarkupCarve\\Carve\\Node $after, array $options = array (\n)): string",
             "static renderView(MarkupCarve\\Carve\\Node|array|string $input, array $options = array (\n)): MarkupCarve\\Carve\\Node",
@@ -895,6 +896,451 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Generated\\Option\\Adapter": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Ckeditor = \"ckeditor\"",
+            "case Generic = \"generic\"",
+            "case GoogleDocs = \"google-docs\"",
+            "case Prosemirror = \"prosemirror\"",
+            "case Tinymce = \"tinymce\"",
+            "case Tiptap = \"tiptap\"",
+            "case Word = \"word\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\HeadingIds": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Ascii = \"ascii\"",
+            "case AsciiLower = \"ascii-lower\"",
+            "case AsciiStrict = \"ascii-strict\"",
+            "case AsciiStrictLower = \"ascii-strict-lower\"",
+            "case KeepCase = \"keep-case\"",
+            "case Lower = \"lower\"",
+            "case Off = \"off\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\ImportFormat": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Djot = \"djot\"",
+            "case Gfm = \"gfm\"",
+            "case Html = \"html\"",
+            "case Markdown = \"markdown\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\Includes": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?int $bytes",
+            "readonly ?int $depth",
+            "readonly ?int $maxDiagnostics",
+            "readonly ?string $file",
+            "readonly Closure $resolver"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\PhpImport": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from = MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::Html, ?int $maxDepth = NULL, ?array $preserveHeadingIds = NULL, ?bool $math = NULL, ?bool $highlight = NULL, ?bool $fencedDivs = NULL, ?bool $attributes = NULL, ?bool $inlineFootnotes = NULL, ?bool $abbreviations = NULL)"
+        ],
+        "properties": [
+            "readonly ?array $preserveHeadingIds",
+            "readonly ?bool $abbreviations",
+            "readonly ?bool $attributes",
+            "readonly ?bool $fencedDivs",
+            "readonly ?bool $highlight",
+            "readonly ?bool $inlineFootnotes",
+            "readonly ?bool $math",
+            "readonly ?int $maxDepth",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\PhpRender": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(bool $xhtml = false, bool $stripAuthoredStyle = false)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly bool $stripAuthoredStyle",
+            "readonly bool $xhtml"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\Platform": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Github = \"github\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\RenderMode": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Interactive = \"interactive\"",
+            "case Static = \"static\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\RenderProfile": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Article = \"article\"",
+            "case Comment = \"comment\"",
+            "case Full = \"full\"",
+            "case Minimal = \"minimal\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\Renderers": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $byName = array (\n))",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly array $byName"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\RuleState": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Off = \"off\"",
+            "case On = \"on\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\Social": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $mentionUrl = NULL, ?string $tagUrl = NULL, ?Closure $resolveMention = NULL, ?Closure $resolveTag = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\SocialContext $context = NULL)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?Closure $resolveMention",
+            "readonly ?Closure $resolveTag",
+            "readonly ?MarkupCarve\\Carve\\Generated\\Option\\SocialContext $context",
+            "readonly ?string $mentionUrl",
+            "readonly ?string $tagUrl"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\SocialContext": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(object|array|string|int|float|bool|null $value)"
+        ],
+        "properties": [
+            "readonly object|array|string|int|float|bool|null $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\SoftBreak": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Br = \"br\"",
+            "case Newline = \"newline\"",
+            "case Space = \"space\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\StandardRenderer": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $mode = NULL, ?string $locale = NULL)",
+            "toLegacy(): array|string"
+        ],
+        "properties": [
+            "readonly ?string $locale",
+            "readonly ?string $mode"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Option\\UrlPolicy": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?array $allow = NULL, ?array $deny = NULL)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?array $allow",
+            "readonly ?array $deny"
+        ]
+    },
+    "MarkupCarve\\Carve\\Generated\\Options": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Generated\\Option\\Adapter $adapter = MarkupCarve\\Carve\\Generated\\Option\\Adapter::Generic, bool $alignTables = false, array $allowLosses = array (\n), ?Closure $codeBlockRenderer = NULL, array $extensions = array (\n), MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $headingIds = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase, int $headingShift = 0, ?MarkupCarve\\Carve\\Generated\\Option\\Includes $includes = NULL, ?array $labels = NULL, bool $listTable = false, int $maxLosses = 100, ?int $maxNodes = NULL, MarkupCarve\\Carve\\Generated\\Option\\RenderMode $mode = MarkupCarve\\Carve\\Generated\\Option\\RenderMode::Interactive, bool $normalize = false, array $platforms = array (\n), MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile = MarkupCarve\\Carve\\Generated\\Option\\RenderProfile::Full, bool $rawHtml = false, ?MarkupCarve\\Carve\\Generated\\Option\\Renderers $renderers = NULL, bool $roundtrip = false, array $rules = array (\n), bool $sections = true, bool $smartTypography = true, ?MarkupCarve\\Carve\\Generated\\Option\\Social $social = NULL, MarkupCarve\\Carve\\Generated\\Option\\SoftBreak $softBreak = MarkupCarve\\Carve\\Generated\\Option\\SoftBreak::Newline, bool $sourceLines = false, bool $strictLosses = false, array $symbols = array (\n), bool $upgrade = false, ?MarkupCarve\\Carve\\Generated\\Option\\UrlPolicy $urlPolicy = NULL, bool $xrefDisplay = false, string $idPrefix = '')",
+            "static defaults(): MarkupCarve\\Carve\\Generated\\Options",
+            "toHtmlImportArray(): array",
+            "toInternal(): MarkupCarve\\Carve\\Options",
+            "withHeadingShift(int $headingShift): MarkupCarve\\Carve\\Generated\\Options",
+            "withProfile(MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile): MarkupCarve\\Carve\\Generated\\Options",
+            "withRawHtml(bool $rawHtml): MarkupCarve\\Carve\\Generated\\Options"
+        ],
+        "properties": [
+            "readonly ?Closure $codeBlockRenderer",
+            "readonly ?MarkupCarve\\Carve\\Generated\\Option\\Includes $includes",
+            "readonly ?MarkupCarve\\Carve\\Generated\\Option\\Social $social",
+            "readonly ?int $maxNodes",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\Adapter $adapter",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $headingIds",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\RenderMode $mode",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\Renderers $renderers",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\SoftBreak $softBreak",
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\UrlPolicy $urlPolicy",
+            "readonly array $allowLosses",
+            "readonly array $extensions",
+            "readonly array $labels",
+            "readonly array $platforms",
+            "readonly array $rules",
+            "readonly array $symbols",
+            "readonly bool $alignTables",
+            "readonly bool $listTable",
+            "readonly bool $normalize",
+            "readonly bool $rawHtml",
+            "readonly bool $roundtrip",
+            "readonly bool $sections",
+            "readonly bool $smartTypography",
+            "readonly bool $sourceLines",
+            "readonly bool $strictLosses",
+            "readonly bool $upgrade",
+            "readonly bool $xrefDisplay",
+            "readonly int $headingShift",
+            "readonly int $maxLosses",
+            "readonly string $idPrefix"
+        ]
+    },
     "MarkupCarve\\Carve\\Import\\ImportInputError": {
         "kind": "class",
         "modifiers": [],
@@ -1242,6 +1688,27 @@
             "readonly MarkupCarve\\Carve\\Node $tree",
             "readonly array $diagnostics",
             "readonly int $suppressedDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\PreparedLint": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\LayoutResult $parsed, string $source, MarkupCarve\\Carve\\Generated\\Options $options)",
+            "document(): MarkupCarve\\Carve\\Node"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Generated\\Options $options",
+            "readonly MarkupCarve\\Carve\\LayoutResult $parsed",
+            "readonly string $source"
         ]
     },
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {

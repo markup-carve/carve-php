@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Options as LegacyOptions;
 /**
  * Named extension renderer registrations (C2-H-123).
  *
- * @internal
  */
 final readonly class Renderers
 {

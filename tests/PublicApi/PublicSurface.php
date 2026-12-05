@@ -23,6 +23,24 @@ final class PublicSurface
     public const CLASSES = [
         'MarkupCarve\Carve\Carve' => 'entry',
         'MarkupCarve\Carve\Node' => 'tree',
+        'MarkupCarve\Carve\PreparedLint' => 'result',
+        'MarkupCarve\Carve\Generated\Options' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\Adapter' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\HeadingIds' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\ImportFormat' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\Includes' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\PhpImport' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\PhpRender' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\Platform' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\RenderMode' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\RenderProfile' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\Renderers' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\RuleState' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\Social' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\SocialContext' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\SoftBreak' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\StandardRenderer' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\UrlPolicy' => 'entry',
         'MarkupCarve\Carve\ParseResult' => 'result',
         'MarkupCarve\Carve\RenderResult' => 'result',
         'MarkupCarve\Carve\LayoutResult' => 'result',
@@ -113,7 +131,8 @@ final class PublicSurface
         $methods = array_filter(
             $class->getMethods(ReflectionMethod::IS_PUBLIC),
             static fn (ReflectionMethod $m): bool => $m->getDeclaringClass()->getName() === $class->getName()
-                && !str_starts_with($m->getName(), '__'),
+                && !str_starts_with($m->getName(), '__')
+                && !str_contains($m->getDocComment() ?: '', '@internal'),
         );
         usort($methods, static fn (ReflectionMethod $a, ReflectionMethod $b): int => $a->getStartLine() <=> $b->getStartLine());
 

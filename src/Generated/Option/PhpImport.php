@@ -10,7 +10,6 @@ use MarkupCarve\Carve\OptionError;
 /**
  * PHP host import format, kept separate from normative Options.
  *
- * @internal
  */
 final readonly class PhpImport
 {

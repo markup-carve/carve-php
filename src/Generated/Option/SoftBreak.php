@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Generated\Option;
 /**
  * Internal engine type.
  *
- * @internal
  */
 enum SoftBreak: string
 {
