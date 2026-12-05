@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 final class RepairPlanner
 {
+    private WriteSession $writer;
+
     /**
      * @var array<string, array<int, true>>
      */
@@ -130,6 +132,7 @@ final class RepairPlanner
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed The escapes of the local write, which the rounds go on from.
      * @param string|null $treePrint `TreeEquality::fingerprint()` of `$tree`, when the caller has it.
+     * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
     public function __construct(
         private array $tree,
@@ -137,7 +140,9 @@ final class RepairPlanner
         private array $options = [],
         array $seed = [],
         ?string $treePrint = null,
+        ?WriteSession $writer = null,
     ) {
+        $this->writer = $writer ?? new WriteSession();
         foreach ($seed as $path => $offsets) {
             $value = self::leafValue($tree, $path);
             foreach ($offsets as $at => $_) {
@@ -702,7 +707,7 @@ final class RepairPlanner
             return false;
         }
         $this->trialsRetested = true;
-        $index = Writer::layoutIndex($this->layout);
+        $index = $this->writer->layoutIndex($this->layout);
         $byChild = [];
         foreach ($this->trialLog as $leaf => $log) {
             if (preg_match('~^/children/(\d+)~', $leaf, $m) === 1 && count($log) <= self::MAX_RETESTED_TRIALS) {
@@ -712,7 +717,7 @@ final class RepairPlanner
         $changed = false;
         $ofChild = $this->escapesByChild();
         foreach ($byChild as $child => $leaves) {
-            [$tree, $layout] = Writer::isolatedBlock($this->tree, $this->layout, $index, $child);
+            [$tree, $layout] = $this->writer->isolatedBlock($this->tree, $this->layout, $index, $child);
             $prefix = '/children/' . $child;
             $local = static fn (string $path): string => '/children/0' . substr($path, strlen($prefix));
             $escapes = [];
@@ -761,7 +766,7 @@ final class RepairPlanner
      */
     private function rememberedRetest(array $tree, ?array $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
-        $flag = Writer::repairFlag();
+        $flag = $this->writer->repairFlag();
         if ($flag === null) {
             return $this->retestedLeaf($tree, $layout, $escapes, $log, $leaf, $want);
         }
@@ -771,11 +776,11 @@ final class RepairPlanner
         $retest = function () use ($tree, $layout, $escapes, $log, $leaf, $want, $root, $read): array {
             $found = $this->retestedLeaf($tree, $layout, $escapes, $log, $leaf, $want);
 
-            return [[$found, Writer::repairFlag() ?? false], $root->read - $read];
+            return [[$found, $this->writer->repairFlag() ?? false], $root->read - $read];
         };
         [[$found, $after], $charged] = WriteMemo::probe($inputs, $root->limit - $read, $retest);
         $root->read = $read + $charged;
-        Writer::restoreRepairFlag($after);
+        $this->writer->restoreRepairFlag($after);
 
         return $found;
     }
@@ -851,7 +856,7 @@ final class RepairPlanner
      */
     private function retestedLeaf(array $tree, ?array $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
-        $current = Writer::bareSource($tree, $layout, $this->options, $escapes);
+        $current = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
         if (!$this->charge($current)) {
             return null;
         }
@@ -874,7 +879,7 @@ final class RepairPlanner
                     $trial[$path][$at] = true;
                 }
             }
-            $source = Writer::bareSource($tree, $layout, $this->options, $trial);
+            $source = $this->writer->bareSource($tree, $layout, $this->options, $trial);
             if (!$this->charge($source)) {
                 return null;
             }
@@ -1202,7 +1207,9 @@ final class RepairPlanner
             $escapes = $this->escapes;
             $first = $this->first;
             $this->first = null;
-            $source = $first === null ? Writer::bareSource($this->tree, $this->layout, $this->options, $escapes) : $first[0]['source'];
+            $source = $first === null
+                ? $this->writer->bareSource($this->tree, $this->layout, $this->options, $escapes)
+                : $first[0]['source'];
             if (!$this->charge($source)) {
                 return $settled;
             }
@@ -1459,7 +1466,7 @@ final class RepairPlanner
             foreach (array_slice($placed, 0, $keep) as $path) {
                 $escapes[$path][$offset] = true;
             }
-            $source = Writer::bareSource($this->tree, $this->layout, $this->options, $escapes);
+            $source = $this->writer->bareSource($this->tree, $this->layout, $this->options, $escapes);
 
             return $this->charge($source) ? self::readPrints(ReadbackRound::read($source, $this->options))[0] === $this->treePrint : null;
         };
@@ -1575,7 +1582,7 @@ final class RepairPlanner
         $this->addAsked($placed);
         $this->notePlaced($placed);
 
-        return [Writer::bareSource($this->tree, $this->layout, $this->options, $this->escapes), $this->escapes];
+        return [$this->writer->bareSource($this->tree, $this->layout, $this->options, $this->escapes), $this->escapes];
     }
 
     /**
@@ -1836,7 +1843,7 @@ final class RepairPlanner
             return null;
         }
         $this->readParts = $parts;
-        $candidate = Writer::markedCandidate($this->tree, $layout, $this->options, $escapes, $source);
+        $candidate = $this->writer->markedCandidate($this->tree, $layout, $this->options, $escapes, $source);
 
         return [$candidate, ReadbackRound::compare($candidate, $read, $this->tree, $this->treePrint, false)];
     }
@@ -3315,7 +3322,7 @@ final class RepairPlanner
 
             return $this->charge($source) ? $read : null;
         }
-        $source = Writer::bareSource($this->tree, $this->layout, $this->options, $escapes);
+        $source = $this->writer->bareSource($this->tree, $this->layout, $this->options, $escapes);
         if (!$this->charge($source)) {
             return null;
         }
@@ -3721,7 +3728,7 @@ final class RepairPlanner
      */
     private function rememberedRounds(array $inlines): bool
     {
-        $flag = Writer::repairFlag();
+        $flag = $this->writer->repairFlag();
         if ($flag === null) {
             return $this->probeRounds();
         }
@@ -3731,11 +3738,11 @@ final class RepairPlanner
         [[$single, $escapes, $after], $charged] = WriteMemo::probe($inputs, $root->limit - $read, function () use ($root, $read): array {
             $single = $this->probeRounds();
 
-            return [[$single, $this->escapes, Writer::repairFlag() ?? false], $root->read - $read];
+            return [[$single, $this->escapes, $this->writer->repairFlag() ?? false], $root->read - $read];
         });
         $root->read = $read + $charged;
         $this->escapes = $escapes;
-        Writer::restoreRepairFlag($after);
+        $this->writer->restoreRepairFlag($after);
 
         return $single;
     }
@@ -3780,7 +3787,7 @@ final class RepairPlanner
                 }
             }
             $escapes = $this->escapes;
-            $source = Writer::bareSource($this->tree, null, $this->options, $escapes);
+            $source = $this->writer->bareSource($this->tree, null, $this->options, $escapes);
             if (!$this->charge($source)) {
                 return true;
             }
@@ -4345,7 +4352,7 @@ final class RepairPlanner
             }
         }
         if ($changed) {
-            $candidate = Writer::bareCandidate($this->tree, $this->layout, $this->options, $probeEscapes);
+            $candidate = $this->writer->bareCandidate($this->tree, $this->layout, $this->options, $probeEscapes);
             $packed = RepairTrace::packPath($path);
             foreach ($candidate['nodes'] as [$nodePath, , , $nodeEnd]) {
                 if ($nodePath === $packed) {
@@ -4430,7 +4437,7 @@ final class RepairPlanner
         if ($this->roundPrint !== null && $this->roundPrint[0] === $escapes) {
             return $this->charge($this->roundPrint[1]) ? $this->roundPrint[2] : null;
         }
-        $source = Writer::bareCandidate($this->tree, $this->layout, $this->options, $escapes, false)['source'];
+        $source = $this->writer->bareCandidate($this->tree, $this->layout, $this->options, $escapes, false)['source'];
         if (!$this->charge($source)) {
             return null;
         }

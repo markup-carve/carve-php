@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteMemo;
-use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteSession;
 
 /**
  * A `GroupWriter` over the PHP block writer: the group is written as a document of its own, with the escapes of the
@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Writer\Writer;
  */
 final class TreeGroupWriter implements GroupWriter
 {
+    private WriteSession $writer;
+
     /**
      * @var int
      */
@@ -63,9 +65,15 @@ final class TreeGroupWriter implements GroupWriter
      * @param array<string, mixed> $options
      * @param array<mixed>|null $layout The layout of the whole document; each group takes the entries of its blocks.
      * @param bool $layoutIsGroup Whether the layout paths were already rebased to this group.
+     * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
-    public function __construct(private array $options = [], private ?array $layout = null, private bool $layoutIsGroup = false)
-    {
+    public function __construct(
+        private array $options = [],
+        private ?array $layout = null,
+        private bool $layoutIsGroup = false,
+        ?WriteSession $writer = null,
+    ) {
+        $this->writer = $writer ?? new WriteSession();
     }
 
     /**
@@ -95,7 +103,7 @@ final class TreeGroupWriter implements GroupWriter
         $key = WriteMemo::key([$tree, $escapes, $this->options, $layout === null ? null : $map]);
         GroupWrite::start();
         try {
-            $candidate = $plain ? null : Writer::rangeCandidate($tree, $layout, $this->options, $escapes);
+            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $this->options, $escapes);
             $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout);
         } finally {
             $glued = GroupWrite::take();
@@ -136,8 +144,8 @@ final class TreeGroupWriter implements GroupWriter
     private function bare(WriterState $w, array $tree, array $escapes, array $map, ?array $layout): string
     {
         $state = Text::writeState();
-        $source = Writer::bareSource($tree, $layout, $this->options, $escapes);
-        $flag = Writer::repairFlag();
+        $source = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
+        $flag = $this->writer->repairFlag();
         if ($flag !== null && !GroupWrite::diverged()) {
             $w->groupBare = [$this, $tree, $escapes, $map, $state, $source, $flag];
         }
@@ -167,7 +175,7 @@ final class TreeGroupWriter implements GroupWriter
         $known = $bare !== null && $bare[0] === $this && $bare[1] === $tree && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === Text::writeState() ? [$bare[5], $bare[6]] : null;
 
-        return Writer::rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
     }
 
     /**
@@ -181,7 +189,7 @@ final class TreeGroupWriter implements GroupWriter
             return $this->layout;
         }
 
-        return Writer::groupLayout($this->layout, $map);
+        return $this->writer->groupLayout($this->layout, $map);
     }
 
     /**
