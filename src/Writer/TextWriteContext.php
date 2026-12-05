@@ -109,6 +109,9 @@ final class TextWriteContext extends Text
         }
         $spelled = AltSource::image($alt, $tail, $this);
         $bytes = strlen($key) + strlen($spelled);
+        if ($bytes > 4_194_304) {
+            return $spelled;
+        }
         if ($this->imageSpellingBytes + $bytes > 4_194_304) {
             $this->imageSpellings = [];
             $this->imageSpellingBytes = 0;
