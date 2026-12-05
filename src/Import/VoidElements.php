@@ -39,5 +39,4 @@ final class VoidElements
      * @var list<string>
      */
     public const LIBXML_LEGACY = ['bgsound', 'embed', 'keygen', 'source', 'track', 'wbr'];
-
 }

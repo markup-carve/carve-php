@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use Generator;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 
 /**
  * Visits a readonly tree in the pinned schema's structural slot order.
@@ -13,8 +16,22 @@ use Generator;
  */
 final readonly class NodeWalker
 {
+    /**
+     * Declared structural slot order for each extension name.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $extensionSlots;
+
     public function __construct(private Node $root)
     {
+        $slots = [];
+        if ($root instanceof Document) {
+            foreach ($root->extensions ?? [] as $extension) {
+                $slots[$extension->name] = $extension->slots;
+            }
+        }
+        $this->extensionSlots = $slots;
     }
 
     /**
@@ -47,7 +64,27 @@ final readonly class NodeWalker
         yield $node;
 
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
+            if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                yield from $this->extensionSlotNodes($node);
+
+                continue;
+            }
+
             yield from $this->at($node, explode('.', $path));
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $extension
+     *
+     * @return \Generator<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function extensionSlotNodes(BlockExtension|InlineExtension $extension): Generator
+    {
+        $items = $extension->slots === null ? [] : $extension->slots->items;
+        $names = $this->extensionSlots[$extension->name] ?? array_keys($items);
+        foreach ($names as $name) {
+            yield from $this->nodes($items[$name] ?? []);
         }
     }
 
@@ -111,6 +148,9 @@ final readonly class NodeWalker
         if (is_object($value) && property_exists($value, 'items')) {
             $items = $value->items;
             $value = is_array($items) ? $items : [];
+        }
+        if (is_array($value) && !array_is_list($value)) {
+            ksort($value, SORT_STRING);
         }
         foreach (is_array($value) ? $value : get_object_vars($value) as $member) {
             if (is_object($member) || is_array($member)) {

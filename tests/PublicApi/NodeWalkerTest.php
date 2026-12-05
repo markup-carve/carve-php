@@ -11,7 +11,10 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\MetadataRoot;
+use MarkupCarve\Carve\Ast\Value\MetadataRootFields;
+use MarkupCarve\Carve\Ast\Value\MetadataValueInlines;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use PHPUnit\Framework\TestCase;
 
@@ -46,5 +49,36 @@ final class NodeWalkerTest extends TestCase
         );
         self::assertSame(3, count(iterator_to_array($walker->filter(NodeType::Paragraph), false)));
         self::assertSame(4, count(iterator_to_array($walker->filter(Text::class), false)));
+    }
+
+    public function testWildcardSlotsUseDeclarationAndSortedMetadataOrder(): void
+    {
+        $extension = new BlockExtension(
+            children: [],
+            name: 'example.card',
+            fallback: [],
+            version: '1',
+            slots: new NodeSlots([
+                'second' => [new Paragraph([new Text('second')])],
+                'first' => [new Paragraph([new Text('first')])],
+            ]),
+        );
+        $document = new Document(
+            children: [$extension],
+            astVersion: '2.0',
+            extensions: [new DocumentExtensionsItem('example.card', false, '1', ['first', 'second'])],
+            metadata: new MetadataRoot(fields: new MetadataRootFields([
+                'z' => new MetadataValueInlines('inlines', [new Text('z')]),
+                'a' => new MetadataValueInlines('inlines', [new Text('a')]),
+            ])),
+        );
+
+        self::assertSame(
+            ['first', 'second', 'a', 'z'],
+            array_map(
+                static fn (Text $node): string => $node->value,
+                iterator_to_array((new NodeWalker($document))->filter(Text::class), false),
+            ),
+        );
     }
 }
