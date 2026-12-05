@@ -324,6 +324,14 @@ final readonly class Options extends OptionSelection
      */
     public function toInternalFor(array $stages): LegacyOptions
     {
+        $this->assertStages($stages);
+
+        return $this->toInternal();
+    }
+
+    /** @param list<string> $stages */
+    private function assertStages(array $stages): void
+    {
         foreach (self::OPTION_NAMES as $index => $name) {
             if (($this->selectionMask() & (1 << $index)) === 0) {
                 continue;
@@ -336,8 +344,6 @@ final readonly class Options extends OptionSelection
                 throw new OptionError('option ' . $name . ' is not read by this call', path: '/' . $name);
             }
         }
-
-        return $this->toInternal();
     }
 
     /**
@@ -350,6 +356,7 @@ final readonly class Options extends OptionSelection
      */
     public function toHtmlImportArray(): array
     {
+        $this->assertStages(['import']);
         $input = [
             'adapter' => $this->adapter->value,
             'rawHtml' => $this->rawHtml,

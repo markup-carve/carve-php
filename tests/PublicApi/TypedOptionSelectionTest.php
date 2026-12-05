@@ -38,4 +38,14 @@ final class TypedOptionSelectionTest extends TestCase
         }
         self::assertSame(0, $options->toInternalFor(['render'])->headingShift);
     }
+
+    public function testHtmlImportDoesNotDropAnUnrelatedExplicitOption(): void
+    {
+        try {
+            (new Options(maxNodes: 25, profile: RenderProfile::Full))->toHtmlImportArray();
+            self::fail('a render option must be refused by HTML import');
+        } catch (OptionError $error) {
+            self::assertSame('/profile', $error->path);
+        }
+    }
 }
