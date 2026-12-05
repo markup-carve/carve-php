@@ -30,9 +30,6 @@ final class TypedCoreClauseTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-3051' => 'carve#6928: localized textless task name',
-        'CC-3052' => 'carve#6928: line-block child task name',
-        'CC-3053' => 'carve#6928: hard-break-only task name',
     ];
 
     /**
