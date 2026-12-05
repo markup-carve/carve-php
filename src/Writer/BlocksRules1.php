@@ -1,0 +1,590 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+/**
+ * @internal
+ */
+trait BlocksRules1
+{
+    public function __construct(private State $w)
+    {
+        $this->inline = new Inline($w);
+    }
+
+    private function tables(): TableWriter
+    {
+        return $this->tables ??= new TableWriter($this->w, $this->inline);
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param string $path Path of the list.
+     * @param string $prefix
+     * @param bool $tight
+     * @param string|null $tailPrefix The content column after a marker-line first block.
+     *
+     * @return void
+     */
+    public function blocks(array $nodes, string $path, string $prefix, bool $tight = false, ?string $tailPrefix = null): void
+    {
+        $this->blockDepth++;
+        if ($path === '/children') {
+            $this->planIndents($nodes, $path);
+        }
+        try {
+            $this->siblings($nodes, $path, $prefix, $tight ? self::TIGHT_ITEM : self::BLOCKS, $tailPrefix);
+        } finally {
+            $this->blockDepth--;
+        }
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param string $path
+     * @param string $prefix
+     * @param int $layout
+     * @param string|null $tailPrefix
+     *
+     * @return void
+     */
+    private function siblings(array $nodes, string $path, string $prefix, int $layout, ?string $tailPrefix = null): void
+    {
+        $before = null;
+        // The last block that is no comment: comments do not keep two lists apart (C2-B-053).
+        $list = null;
+        $count = count($nodes);
+        $followingAt = 0;
+        $reach = [null, 0];
+        for ($at = 0; $at < $count; $at++) {
+            $prefix = self::laterBodyPrefix($before, $prefix, $tailPrefix);
+            $node = $nodes[$at];
+            if (!is_array($node)) {
+                continue;
+            }
+            $rootGroup = $path === '/children';
+            $first = $at;
+            $undecided = false;
+            if ($rootGroup) {
+                $this->w->beginRepairGroup($node);
+                $undecided = $this->w->text->enterGroup();
+            }
+            $start = count($this->w->lines);
+            $lead = $this->w->lead;
+            $leadSkip = $this->w->leadSkip;
+            $bareDotLead = $this->w->bareDotLead;
+            $afterDescriptions = $this->w->afterDescriptions;
+            $prewritten = $this->w->prewritten;
+            $openFences = $this->w->openFences;
+            $starts = count($this->w->starts);
+            $losses = count($this->w->losses);
+            try {
+                $followingAt = self::followingAfter($nodes, $at, $followingAt);
+                $reach = $this->reachTo($nodes, $at, $reach);
+                $this->reaching = self::nodeAt($nodes, $reach[0]);
+                $this->beforeSibling($nodes, $at, $followingAt, $before, $list, $path, $prefix, $layout);
+                $next = $nodes[$at + 1] ?? null;
+                $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
+                $written = count($this->w->lines);
+                $this->w->afterDescriptions = is_array($before) && ($before['type'] ?? '') === 'definition_list';
+                if (in_array($node['type'] ?? '', ['code_block', 'block_extension'], true) && self::hasCaption($node)) {
+                    $at = $this->captionedCode($nodes, $at, $path, $prefix);
+                } else {
+                    $this->sibling($node, $path, $at, $prefix);
+                }
+            } catch (RepairRefused $e) {
+                if (!$rootGroup) {
+                    throw $e;
+                }
+                array_splice($this->w->lines, $start);
+                array_splice($this->w->starts, $starts);
+                array_splice($this->w->losses, $losses);
+                $this->w->lead = $lead;
+                $this->w->leadSkip = $leadSkip;
+                $this->w->bareDotLead = $bareDotLead;
+                $this->w->afterDescriptions = $afterDescriptions;
+                $this->w->prewritten = $prewritten;
+                $this->w->openFences = $openFences;
+                $this->w->refuseRepair($path . '/' . $at);
+                $this->w->endRepairGroup();
+                $this->w->text->leaveGroup($undecided);
+
+                continue;
+            }
+            if ($rootGroup) {
+                $this->endRootGroup($first, $at, $written, $undecided, self::joinsGroup($before, $node));
+            }
+            if (count($this->w->lines) === $written) {
+                // C2-W-029: a block that writes nothing leaves no blank line behind.
+                array_splice($this->w->lines, $start);
+
+                continue;
+            }
+            $before = $node;
+            if (($node['type'] ?? '') !== 'comment') {
+                $list = $node;
+            }
+        }
+    }
+
+    /**
+     * The marker-line lead shifts the first block, while later siblings use the item's content column.
+     *
+     * @param array<mixed>|null $before
+     * @param string $prefix
+     * @param string|null $tailPrefix
+     */
+    private static function laterBodyPrefix(?array $before, string $prefix, ?string $tailPrefix): string
+    {
+        return $before !== null && $tailPrefix !== null ? $tailPrefix : $prefix;
+    }
+
+    /**
+     * Records a top-level block group that wrote lines, for the group check of `Writer`.
+     *
+     * @param int $first
+     * @param int $last
+     * @param int $written The first line of the group.
+     * @param bool $outer The undecided record of the groups before it.
+     * @param bool $joins Whether the block joins the group of the block before it.
+     *
+     * @return void
+     */
+    private function endRootGroup(int $first, int $last, int $written, bool $outer, bool $joins): void
+    {
+        $this->w->endRepairGroup();
+        $undecided = $this->w->text->leaveGroup($outer);
+        if (!$this->w->recordGroups || count($this->w->lines) === $written) {
+            return;
+        }
+        $previous = array_key_last($this->w->rootGroups);
+        if ($joins && $previous !== null && $this->w->rootGroups[$previous][1] === $first - 1) {
+            [$from, , $start, , $before] = $this->w->rootGroups[$previous];
+            $this->w->rootGroups[$previous] = [$from, $last, $start, count($this->w->lines), $before || $undecided];
+
+            return;
+        }
+        $this->w->rootGroups[] = [$first, $last, $written, count($this->w->lines), $undecided];
+    }
+
+    /**
+     * C2-B-016: a description mark reads differently below a description list, also behind a blank line, so a
+     * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
+     *
+     * @param array<mixed>|null $before
+     * @param array<mixed> $node
+     */
+    private static function joinsGroup(?array $before, array $node): bool
+    {
+        return ($node['type'] ?? '') === 'paragraph' && ($before['type'] ?? '') === 'definition_list';
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     * @param int $at
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function sibling(array $node, string $path, int $at, string $prefix): void
+    {
+        $this->block($node, $path . '/' . $at, isset($this->indentPlan[$path . '/' . $at]) ? $prefix . ' ' : $prefix);
+    }
+
+    /**
+     * C2-W-155: plans which top-level blocks are written one space in. Below a list, description list or footnote
+     * the indented block would belong to it after the blank line (C2-B-025, C2-B-026), so the writer takes, in this
+     * order: the block's attribute line at column 0 (C2-B-097, C2-B-091), else the list or description list above
+     * indented too with the same test repeated upward, else no spelling (C2-W-117, reported at the paragraph).
+     *
+     * @param array<mixed> $nodes
+     * @param string $path
+     *
+     * @return void
+     */
+    private function planIndents(array $nodes, string $path): void
+    {
+        $this->indentPlan = [];
+        $this->spelledLeads = [];
+        $count = count($nodes);
+        $above = $this->blocksAbove($nodes);
+        for ($next = 1; $next < $count; $next++) {
+            $at = $above[$next];
+            $node = $at === null ? null : $nodes[$at];
+            $paragraph = $nodes[$next];
+            if (
+                $at === null || !is_array($node) || !is_array($paragraph)
+                || !$this->indentedAbove($node, $paragraph, $path . '/' . $next)
+            ) {
+                continue;
+            }
+            $marks = $this->indentChain($nodes, $above, $at, $path);
+            if ($marks === []) {
+                continue;
+            }
+            foreach ($marks as $index => $outdented) {
+                $this->indentPlan[$path . '/' . $index] = $outdented;
+            }
+            $this->spelledLeads[$path . '/' . $next] = true;
+        }
+    }
+
+    /**
+     * C2-W-155: walks upward from the list or description list at `at` and returns the blocks to write one space in,
+     * true where the attribute line stays at column 0, or none where no spelling keeps the tree. The order of the
+     * repairs lives here (carve#6418).
+     *
+     * @param array<mixed> $nodes
+     * @param array<int, int|null> $above
+     * @param int $at
+     * @param string $path
+     *
+     * @return array<int, bool>
+     */
+    private function indentChain(array $nodes, array $above, int $at, string $path): array
+    {
+        $marks = [];
+        $current = $at;
+        while (true) {
+            $aboveAt = $above[$current];
+            $container = $aboveAt === null ? null : $nodes[$aboveAt];
+            $node = $nodes[$current];
+            if (!is_array($container) || !$this->isOpenContainer($container)) {
+                return $marks + [$current => false];
+            }
+            if (is_array($node) && $this->ownAttributes($node, $path . '/' . $current) !== '') {
+                return $marks + [$current => true];
+            }
+            if (!in_array($container['type'] ?? '', ['list', 'definition_list'], true)) {
+                return [];
+            }
+            $marks[$current] = false;
+            $current = $aboveAt;
+        }
+    }
+
+    /**
+     * For each block, the index of the last block above it that is no comment-only line, or null where no container
+     * reaches it. Comment-only lines are not seen by block structure (C2-B-137); a comment block, a region marker line
+     * and the comment line of C2-W-123 close the containers above (C2-B-053, C2-W-155).
+     *
+     * @param array<mixed> $nodes
+     *
+     * @return array<int, int|null>
+     */
+    private function blocksAbove(array $nodes): array
+    {
+        $above = [];
+        $reach = [null, 0];
+        $count = count($nodes);
+        for ($index = 0; $index < $count; $index++) {
+            $reach = $this->reachTo($nodes, $index, $reach);
+            $above[$index] = $reach[0];
+        }
+
+        return $above;
+    }
+
+    /**
+     * Moves the walk of `blocksAbove` on to the block at `at`: the block reaching it and the next index to read.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param array{0: int|null, 1: int} $reach
+     *
+     * @return array{0: int|null, 1: int}
+     */
+    private function reachTo(array $nodes, int $at, array $reach): array
+    {
+        [$last, $index] = $reach;
+        for (; $index < $at; $index++) {
+            $node = $nodes[$index] ?? null;
+            if (!is_array($node)) {
+                continue;
+            }
+            if (!self::isCommentLine($node)) {
+                $last = $index;
+
+                continue;
+            }
+            $previous = $nodes[$index - 1] ?? null;
+            $fenceEnds = $last === $index - 1 && is_array($previous) && $this->isOpenContainer($previous)
+                && $this->lastFence($previous) !== null;
+            if ($fenceEnds || self::isRegionMarker($node)) {
+                $last = null;
+            }
+        }
+
+        return [$last, $index];
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int|null $at
+     *
+     * @return array<mixed>|null
+     */
+    private static function nodeAt(array $nodes, ?int $at): ?array
+    {
+        return $at !== null && is_array($nodes[$at] ?? null) ? $nodes[$at] : null;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return bool
+     */
+    private static function isRegionMarker(array $node): bool
+    {
+        $marker = '/^[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
+
+        return preg_match($marker, Inline::str($node, 'value')) === 1;
+    }
+
+    /**
+     * The attribute line the writer puts above the list or description list `node`, or ''.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return string
+     */
+    private function ownAttributes(array $node, string $path): string
+    {
+        return ($node['type'] ?? '') === 'list'
+            ? $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1])
+            : BraceBlock::of($node);
+    }
+
+    /**
+     * The prefix of the attribute line of the block at `path`: column 0 where C2-W-155 keeps it there.
+     *
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return string
+     */
+    private function attributePrefix(string $path, string $prefix): string
+    {
+        return ($this->indentPlan[$path] ?? false) ? substr($prefix, 0, -1) : $prefix;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param int $followingAt
+     * @param array<mixed>|null $before
+     * @param array<mixed>|null $list
+     * @param string $path
+     * @param string $prefix
+     * @param int $layout
+     *
+     * @return void
+     */
+    private function beforeSibling(
+        array $nodes,
+        int $at,
+        int $followingAt,
+        ?array $before,
+        ?array $list,
+        string $path,
+        string $prefix,
+        int $layout,
+    ): void {
+        $this->belowSibling = $path === '/children' ? $before : null;
+        $this->above = $path !== '/children' ? null : (self::isCommentLine($before) ? $this->reaching : $before);
+        $node = is_array($nodes[$at]) ? $nodes[$at] : [];
+        $following = is_array($nodes[$followingAt] ?? null) ? $nodes[$followingAt] : null;
+        $followingPath = $path . '/' . $followingAt;
+        $attributes = '';
+        if (
+            self::isCommentLine($node) && $before !== null && $this->isOpenContainer($before) && $following !== null
+            && $this->w->prewritten !== $followingPath
+        ) {
+            $attributes = $this->followingAttributes($following, $followingPath);
+        }
+        if (self::isCommentLine($node) && $this->w->prewritten === $followingPath) {
+            // The attribute line written above the comments closes the container (C2-W-122).
+            $this->reaching = null;
+        }
+        if ($before !== null) {
+            $nested = $layout === self::ENTRIES || ($layout === self::TIGHT_ITEM && $this->isNestedList($before, $node, $at, $path));
+            $blanks = $attributes !== '' ? 1 : ($this->w->prewritten === $path . '/' . $at ? 0
+                : $this->blankLinesBetween($before, $list, $node, $nested, $path . '/' . $at));
+            for (; $blanks > 0; $blanks--) {
+                $this->w->emit($prefix, '');
+            }
+        }
+        if ($attributes !== '') {
+            $this->w->emit($prefix, $attributes);
+            $this->w->prewritten = $followingPath;
+        }
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param int $previous
+     *
+     * @return int
+     */
+    private static function followingAfter(array $nodes, int $at, int $previous): int
+    {
+        return $previous > $at ? $previous : self::afterComments($nodes, $at);
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int $at
+     *
+     * @return int
+     */
+    private static function afterComments(array $nodes, int $at): int
+    {
+        $next = $at + 1;
+        while (is_array($nodes[$next] ?? null) && self::isCommentLine($nodes[$next])) {
+            $next++;
+        }
+
+        return $next;
+    }
+
+    /**
+     * @param array<mixed>|null $node
+     *
+     * @return bool
+     */
+    private static function isCommentLine(?array $node): bool
+    {
+        return $node !== null && ($node['type'] ?? '') === 'comment' && ($node['form'] ?? '') !== 'block';
+    }
+
+    /**
+     * @param array<mixed> $before
+     * @param array<mixed>|null $list
+     * @param array<mixed> $node
+     * @param bool $nested
+     * @param string $path
+     *
+     * @return int
+     */
+    private function blankLinesBetween(array $before, ?array $list, array $node, bool $nested, string $path): int
+    {
+        if (($node['type'] ?? '') === 'comment') {
+            return $this->blankLinesBeforeComment($before, $node, $path);
+        }
+        if ($list !== null && Lists::sameKind($list, $node)) {
+            return 3;
+        }
+        if ($list !== null && ($node['type'] ?? null) === 'list' && self::adjacentOrdered($list, $node)) {
+            // The next list's attribute line would be a lazy line of the open paragraph above it (C2-B-024).
+            return $this->takesLineBelow($list)
+                && $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]) !== '' ? 1 : 0;
+        }
+
+        if ($this->directBelowContainer($before, $node, $path)) {
+            return 0;
+        }
+
+        return $nested ? 0 : 1;
+    }
+
+    /**
+     * C2-W-154: a top-level paragraph that would open with a typed opener, below a list, footnote or description
+     * whose last block takes no lazy line, is written on the line directly after it; the opener closes it and stays
+     * text (C2-B-026).
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function directBelowContainer(array $before, array $node, string $path): bool
+    {
+        return in_array($before['type'] ?? '', ['list', 'footnote', 'definition_list'], true)
+            && ($node['type'] ?? '') === 'paragraph'
+            && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
+            && $this->listEnd($before) === 'closed' && self::opensWithTypedLead($node);
+    }
+
+    /**
+     * C2-W-155: a top-level paragraph that would open with a typed opener, below a list or description list whose last
+     * block takes a lazy line, follows that list written one space in, so its indented first line stays outside it.
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function indentedAbove(array $before, array $node, string $path): bool
+    {
+        return in_array($before['type'] ?? '', ['list', 'definition_list'], true)
+            && ($node['type'] ?? '') === 'paragraph'
+            && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
+            && $this->listEnd($before) === 'lazy' && self::opensWithTypedLead($node);
+    }
+
+    /**
+     * How the block a list, footnote or description ends on treats a column-0 line directly below it: `lazy` where
+     * the line would continue it (C2-B-024) or a blank line before its final comment lines still separates it
+     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown`. A caption is a label and takes
+     * no unindented line (C2-B-234).
+     *
+     * @param array<mixed> $node
+     *
+     * @return string
+     */
+    private function listEnd(array $node): string
+    {
+        $type = $node['type'] ?? '';
+        if (in_array($type, self::LIST_LIKE, true)) {
+            $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+            if ($children === []) {
+                return $type === 'block_quote' ? 'closed' : 'unknown';
+            }
+
+            return $this->containerEnd($type, $children);
+        }
+        if ($type === 'paragraph' || ($type === 'comment' && ($node['form'] ?? '') === 'line')) {
+            return 'lazy';
+        }
+
+        return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
+            ? 'closed' : 'unknown';
+    }
+
+    /**
+     * `listEnd()` of a container with these children: the last block that is no comment line decides, unless a blank
+     * line stands before or among the comment lines after it.
+     *
+     * @param string $type
+     * @param array<int, mixed> $children
+     *
+     * @return string
+     */
+    private function containerEnd(string $type, array $children): string
+    {
+        $last = count($children) - 1;
+        while ($last >= 0 && is_array($children[$last]) && self::isCommentLine($children[$last])) {
+            $last--;
+        }
+        if ($last < 0) {
+            return $type === 'list' ? 'lazy' : 'closed';
+        }
+        $count = count($children);
+        for ($next = $last + 1; $next < $count; $next++) {
+            $before = $children[$next - 1];
+            $comment = $children[$next];
+            if (is_array($before) && is_array($comment) && $this->commentBlankLines($before, $comment) > 0) {
+                return 'lazy';
+            }
+        }
+
+        return is_array($children[$last]) ? $this->listEnd($children[$last]) : 'unknown';
+    }
+}

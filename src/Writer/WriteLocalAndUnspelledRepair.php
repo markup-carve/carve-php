@@ -96,7 +96,7 @@ trait WriteLocalAndUnspelledRepair
                 ? $markedBare[1]
                 : $this->markedCandidate($tree, $layout, $options, [], $bareSource);
             $markedBare = [$bareSource, $bare];
-            $bareCompared = ReadbackRound::compare($bare, $read, $tree, $treePrint, false);
+            $bareCompared = $this->compare->compare($bare, $read, $tree, $treePrint, false);
             $reported = $bareCompared['openers'];
             $needsKindRound = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes) !== $localEscapes;
             // C2-W-088, C2-W-125: a span the parse reads on a node's own opener with another extent is that node, which
@@ -195,7 +195,7 @@ trait WriteLocalAndUnspelledRepair
                 [$bareSource, $read, $readPrint, $readParts, , $bareRanges] = $firstBare;
             } else {
                 $bareSource = $this->recordedBare($tree, $layout, $options, [], $bareRanges);
-                $read = ReadbackRound::read($bareSource, $options);
+                $read = $this->compare->read($bareSource, $options);
                 [$readPrint, $readParts] = RepairPlanner::readPrints($read);
             }
         }

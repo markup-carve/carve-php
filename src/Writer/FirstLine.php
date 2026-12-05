@@ -22,16 +22,24 @@ final class FirstLine
      * @param string $path
      * @param bool $lines
      * @param bool $idAbove
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
      *
      * @return string
      */
-    public static function lead(string $text, array $children, ?string $head, string $path, bool $lines, bool $idAbove = false): string
-    {
+    public static function lead(
+        string $text,
+        array $children,
+        ?string $head,
+        string $path,
+        bool $lines,
+        bool $idAbove = false,
+        ?TextWriteContext $context = null,
+    ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
         $textFirst = is_array($first) && ($first['type'] ?? null) === 'text';
         if ($newline === false) {
-            return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove) : $text;
+            return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
         // C2-W-092: a first line that starts with text is tested as it is written (Text::firstLine), and only an
         // attribute or include line starts with a brace, which the text writer tests too. A snippet definition
@@ -40,7 +48,7 @@ final class FirstLine
             return $text;
         }
 
-        return self::protect($text, $newline, $children, $head, $path, $idAbove);
+        return self::protect($text, $newline, $children, $head, $path, $idAbove, $context);
     }
 
     /**
@@ -50,11 +58,19 @@ final class FirstLine
      * @param string|null $head
      * @param string $path
      * @param bool $idAbove
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
      *
      * @return string
      */
-    public static function protect(string $text, int $newline, array $children, ?string $head, string $path, bool $idAbove = false): string
-    {
+    public static function protect(
+        string $text,
+        int $newline,
+        array $children,
+        ?string $head,
+        string $path,
+        bool $idAbove = false,
+        ?TextWriteContext $context = null,
+    ): string {
         $hard = false;
         $first = self::children($children, $hard);
         $line = substr($text, 0, $newline);
@@ -63,7 +79,8 @@ final class FirstLine
             return $text;
         }
         $lead = $head ?? '';
-        if (Blocks::firstBlockIsParagraph(Blocks::blocksOf($lead . $line . "\n"), $lead === '' ? [] : Blocks::containers($lead . 'x'))) {
+        $containers = $lead === '' ? [] : Blocks::containers($lead . 'x', $context);
+        if (Blocks::firstBlockIsParagraph(Blocks::blocksOf($lead . $line . "\n"), $containers)) {
             return $text;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
@@ -74,7 +91,7 @@ final class FirstLine
         // The backslash of a hard break is no content of the line, which is tested with it (C2-B-167).
         $break = $hard && str_ends_with($line, '\\') ? 1 : 0;
 
-        return Blocks::protectParagraphLead(substr($line, 0, strlen($line) - $break), $first, $head, $path, $idAbove)
+        return Blocks::protectParagraphLead(substr($line, 0, strlen($line) - $break), $first, $head, $path, $idAbove, $context)
             . substr($text, $newline - $break);
     }
 

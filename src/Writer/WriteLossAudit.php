@@ -336,7 +336,7 @@ trait WriteLossAudit
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $read = TreeEncoder::decodedForWriter(Carve::parse($written->source, $parseOptions));
         unset($read['srcByteLength'], $read['stages']);
-        $w = new State($this->facts(null), false, false);
+        $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
         $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
@@ -448,7 +448,7 @@ trait WriteLossAudit
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $read = TreeEncoder::decodedForWriter(Carve::parse($written->source, $parseOptions));
-        $w = new State($this->facts(null), false, false);
+        $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $lost = [];
         foreach ($written->diagnostics as $entry) {
             $lost[(string)$entry->path] = true;

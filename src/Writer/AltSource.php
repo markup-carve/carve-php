@@ -18,18 +18,6 @@ use MarkupCarve\Carve\Node;
 final class AltSource
 {
     /**
-     * The writer spells one image in several trial rounds; the read-back of a spelling is kept for the next round.
-     *
-     * @var int
-     */
-    private const READ_BACK_CACHE = 4096;
-
-    /**
-     * @var array<string, array<string, bool>>
-     */
-    private static array $readBack = [];
-
-    /**
      * C2-W-089, C2-W-097: the bracket count of C2-W-097 cannot see every atom (a label after `[^` is taken whole,
      * C2-I-076), so where its spelling does not read back as the image with its alt, the alt is written with its
      * brackets bare, then with each bracket without a partner escaped itself rather than the `]` of a `[^` pair, then
@@ -80,16 +68,7 @@ final class AltSource
      */
     private static function readsBack(string $spelled, string $alt, string $tail): bool
     {
-        $source = '![' . $spelled . ']' . $tail;
-        $known = self::$readBack[$source][$alt] ?? null;
-        if ($known !== null) {
-            return $known;
-        }
-        if (count(self::$readBack) >= self::READ_BACK_CACHE) {
-            self::$readBack = [];
-        }
-
-        return self::$readBack[$source][$alt] = self::reads($source, $alt);
+        return self::reads('![' . $spelled . ']' . $tail, $alt);
     }
 
     /**
@@ -109,16 +88,8 @@ final class AltSource
         }
         $alt = is_string($node['alt'] ?? null) ? $node['alt'] : '';
         $form = is_string($node['refForm'] ?? null) ? $node['refForm'] : 'full';
-        $memo = $key . "\0" . $form . "\0" . $alt;
-        $known = self::$readBack['!' . $raw][$memo] ?? null;
-        if ($known !== null) {
-            return $known;
-        }
-        if (count(self::$readBack) >= self::READ_BACK_CACHE) {
-            self::$readBack = [];
-        }
 
-        return self::$readBack['!' . $raw][$memo] = self::readsAs($raw, $key, $form, $alt);
+        return self::readsAs($raw, $key, $form, $alt);
     }
 
     /**

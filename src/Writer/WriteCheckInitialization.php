@@ -224,7 +224,7 @@ trait WriteCheckInitialization
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
-        [$first, $depthCapSeen] = Text::captureDepthCap(
+        [$first, $depthCapSeen] = $this->text->captureDepthCap(
             fn (): array => $this->firstWrite(
                 $tree,
                 $layout,
@@ -581,7 +581,7 @@ trait WriteCheckInitialization
             }
             if ($plainBare !== null) {
                 // The rounds start from this bare form and read it again.
-                ReadbackRound::pin($bare);
+                $this->compare->pin($bare);
             }
         }
 

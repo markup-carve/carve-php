@@ -16,52 +16,52 @@ final class GroupWrite
     /**
      * @var array<string, true>|null
      */
-    private static ?array $paths = null;
+    private ?array $paths = null;
 
     /**
      * @var array<string, true>|null The glue of a spell write, which carve-js decides in every write of inlines.
      */
-    private static ?array $spelled = null;
+    private ?array $spelled = null;
 
     /**
      * Whether the write since `start()` reached a place where a write outside a group spells otherwise.
      */
-    private static bool $diverged = false;
+    private bool $diverged = false;
 
-    public static function active(): bool
+    public function active(): bool
     {
-        return self::$paths !== null;
+        return $this->paths !== null;
     }
 
-    public static function start(): void
+    public function start(): void
     {
-        self::$paths = [];
-        self::$diverged = false;
+        $this->paths = [];
+        $this->diverged = false;
     }
 
     /**
      * Notes that the write took the group write's own branch at a place where a write outside a group can differ.
      */
-    public static function diverge(): void
+    public function diverge(): void
     {
-        self::$diverged = true;
+        $this->diverged = true;
     }
 
     /**
      * Whether the last group write took no branch of its own, so a write outside a group spells the same.
      */
-    public static function diverged(): bool
+    public function diverged(): bool
     {
-        return self::$diverged;
+        return $this->diverged;
     }
 
-    public static function note(string $path): void
+    public function note(string $path): void
     {
-        if (self::$paths !== null) {
-            self::$paths[$path] = true;
+        if ($this->paths !== null) {
+            $this->paths[$path] = true;
         }
-        if (self::$spelled !== null) {
-            self::$spelled[$path] = true;
+        if ($this->spelled !== null) {
+            $this->spelled[$path] = true;
         }
     }
 
@@ -70,10 +70,10 @@ final class GroupWrite
      *
      * @return array<string, true>|null The collection of an enclosing spell write, for `takeSpelled`.
      */
-    public static function startSpelled(): ?array
+    public function startSpelled(): ?array
     {
-        $outer = self::$spelled;
-        self::$spelled = [];
+        $outer = $this->spelled;
+        $this->spelled = [];
 
         return $outer;
     }
@@ -83,10 +83,10 @@ final class GroupWrite
      *
      * @return array<string, true>
      */
-    public static function takeSpelled(?array $outer): array
+    public function takeSpelled(?array $outer): array
     {
-        $paths = self::$spelled ?? [];
-        self::$spelled = $outer;
+        $paths = $this->spelled ?? [];
+        $this->spelled = $outer;
 
         return $paths;
     }
@@ -96,10 +96,10 @@ final class GroupWrite
      *
      * @return array<string, true>
      */
-    public static function take(): array
+    public function take(): array
     {
-        $paths = self::$paths ?? [];
-        self::$paths = null;
+        $paths = $this->paths ?? [];
+        $this->paths = null;
 
         return $paths;
     }

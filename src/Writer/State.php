@@ -14,6 +14,10 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  */
 final class State
 {
+    public TextWriteContext $text;
+
+    public CompareSession $compare;
+
     public ?RepairTrace $repairTrace = null;
 
     public ?Plan $plan = null;
@@ -232,9 +236,18 @@ final class State
      * @param array<string, array<mixed>> $facts Sidecar entries by path.
      * @param bool $alignTables
      * @param bool $normalize
+     * @param \MarkupCarve\Carve\Writer\CompareSession|null $compare
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text
      */
-    public function __construct(public array $facts, public bool $alignTables, public bool $normalize)
-    {
+    public function __construct(
+        public array $facts,
+        public bool $alignTables,
+        public bool $normalize,
+        ?TextWriteContext $text = null,
+        ?CompareSession $compare = null,
+    ) {
+        $this->text = $text ?? new TextWriteContext();
+        $this->compare = $compare ?? new CompareSession($this->text);
     }
 
     /**

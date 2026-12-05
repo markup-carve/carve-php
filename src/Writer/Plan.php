@@ -73,6 +73,16 @@ final class Plan
      */
     public array $places = [];
 
+    /**
+     * @var array<string, int>
+     */
+    public array $beforeIds = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $beforeNames = [];
+
     public int $leaves = 0;
 
     /**

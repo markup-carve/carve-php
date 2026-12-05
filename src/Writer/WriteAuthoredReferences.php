@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
-use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -44,7 +43,7 @@ trait WriteAuthoredReferences
             return new WriteResult("\n", []);
         }
         // C2-W-011: a root field has no spelling and no effect on the text, so its loss decides no escape of a block.
-        $rootLost = new State($this->facts(null), false, false);
+        $rootLost = new State($this->facts(null), false, false, $this->text, $this->compare);
         $this->rootLosses($tree, $rootLost);
         if ($rootLost->losses !== []) {
             $written = $this->writeWithDiagnostics($this->withoutRootFields($tree), $layout, $options, $readsSupplied);
@@ -89,9 +88,9 @@ trait WriteAuthoredReferences
                 $options,
             )->diagnostics === [];
             try {
-                $written = ReadbackRound::memoized(fn (): WriteResult => Blocks::withLeadMemo(
-                    fn (): WriteResult => WriteMemo::scoped(
-                        fn (): WriteResult => TreeGroupWriter::scoped(
+                $written = $this->compare->memoized(fn (): WriteResult => $this->text->withLeadMemo(
+                    fn (): WriteResult => $this->plan->scoped(
+                        fn (): WriteResult => $this->compare->withGlueMemo(
                             fn (): WriteResult => $this->writeLossChecked($tree, $writeLayout, $options),
                         ),
                     ),
@@ -294,7 +293,7 @@ trait WriteAuthoredReferences
         if (($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
             return $slice;
         }
-        $authoredRead ??= ReadbackRound::read($authored, $options);
+        $authoredRead ??= $this->compare->read($authored, $options);
 
         return $this->authoredContentBlock(
             $authored,

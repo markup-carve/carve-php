@@ -41,6 +41,19 @@ final class WriteSession
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;
 
+    public readonly TextWriteContext $text;
+
+    public readonly PlanSession $plan;
+
+    public readonly CompareSession $compare;
+
+    public function __construct(?TextWriteContext $text = null, ?CompareSession $compare = null)
+    {
+        $this->text = $text ?? new TextWriteContext();
+        $this->plan = new PlanSession($this->text);
+        $this->compare = $compare ?? new CompareSession($this->text);
+    }
+
     /**
      * The marks of the paired spans whose braced opener in their text the local write leaves to the read-back.
      *
@@ -192,29 +205,29 @@ final class WriteSession
     private bool $readsSupplied = true;
 
     /**
-     * `Text::$recordedOwn` of the last local write.
+     * `$this->text->recordedOwn` of the last local write.
      *
      * @var array<string, array<int, true>>
      */
     private array $localOwn = [];
 
     /**
-     * `Text::$caseFive` of the last local write.
+     * `$this->text->caseFive` of the last local write.
      */
     private bool $localCaseFive = false;
 
     /**
-     * `Text::$gluedElsewhere` of the last local write.
+     * `$this->text->gluedElsewhere` of the last local write.
      */
     private bool $localGluedElsewhere = false;
 
     /**
-     * `Text::$closesFence` of the last local write.
+     * `$this->text->closesFence` of the last local write.
      */
     private bool $localClosesFence = false;
 
     /**
-     * `Text::$recordedSpelling` of the last local write, null where `Text::$unrecorded` was set.
+     * `$this->text->recordedSpelling` of the last local write, null where `$this->text->unrecorded` was set.
      *
      * @var array<string, array<int, true>>|null
      */
@@ -362,12 +375,12 @@ final class WriteSession
     private const MAX_VERBATIM_TRIALS = 32;
 
     /**
-     * Whether the last local write left a cell backtick to the rounds (`Text::$cellTicks`).
+     * Whether the last local write left a cell backtick to the rounds (`$this->text->cellTicks`).
      */
     private bool $cellTicks = false;
 
     /**
-     * Whether the last local write gave a cell the backslashes of the backtick kind (`Text::$cellKinds`).
+     * Whether the last local write gave a cell the backslashes of the backtick kind (`$this->text->cellKinds`).
      */
     private bool $cellKinds = false;
 

@@ -52,7 +52,7 @@ trait WriteGroupPasses
                 return null;
             }
             $forms[] = [$source, $ranges];
-            $parts = RepairPlanner::readPrints(ReadbackRound::read($source, $options))[1];
+            $parts = RepairPlanner::readPrints($this->compare->read($source, $options))[1];
             foreach ($ranges as $g => [$first, $last]) {
                 $holds = !isset($taken[$g]);
                 for ($i = $first; $i <= $last && $holds; $i++) {
@@ -320,7 +320,7 @@ trait WriteGroupPasses
             return null;
         }
         $print = $this->trimmedPrint($sub, $layout, $options);
-        $read = ReadbackRound::read($bare, $options);
+        $read = $this->compare->read($bare, $options);
         [$readPrint, $parts] = RepairPlanner::readPrints($read);
         if ($readPrint === $print) {
             // The group misread in the whole only through another group, whose rounds the join reads back with it.
@@ -330,7 +330,7 @@ trait WriteGroupPasses
         }
         $marked = $this->markedCandidate($sub, $layout, $options, $seed, $bare);
         $planner = new RepairPlanner($sub, $layout, $options, $seed, $print, $this);
-        $planner->startFrom($marked, ReadbackRound::compare($marked, $read, $sub, $print, false), $parts);
+        $planner->startFrom($marked, $this->compare->compare($marked, $read, $sub, $print, false), $parts);
         unset($marked, $read);
         $repaired = $planner->repair();
         $escapes = $planner->resultEscapes();
@@ -350,7 +350,7 @@ trait WriteGroupPasses
 
     /**
      * C2-W-088: the form of the procedure where its first parse settles it. The bare form holds the escapes every form
-     * carries (`Text::$recordedOwn`); where it reads back, no round reports a kind, and the planner adds only the pair
+     * carries (`$this->text->recordedOwn`); where it reads back, no round reports a kind, and the planner adds only the pair
      * escapes of C2-W-146. A backslash of the input or of the local heuristics has no part in that form (C2-W-091).
      * Null where the bare form does not read back, which the rounds below take on.
      *
@@ -376,7 +376,7 @@ trait WriteGroupPasses
         [$bare, $read, $holds] = $plain ?? ['', [], false];
         if ($own !== []) {
             $bare = $this->bareSource($tree, $layout, $options, $own);
-            $read = ReadbackRound::read($bare, $options);
+            $read = $this->compare->read($bare, $options);
             $holds = TreeEquality::fingerprint($read) === $wanted;
         }
         // A backslash of C2-W-125 in the bare write can stand for a kind the bare parse reports; the rounds below
@@ -499,7 +499,7 @@ trait WriteGroupPasses
         bool $pairsOnly,
     ): bool {
         // A recorded or group write is read by its caller, so it is always made.
-        if ($localSpelling === null || $this->captured !== null || GroupWrite::active()) {
+        if ($localSpelling === null || $this->captured !== null || $this->text->group->active()) {
             return false;
         }
         foreach ($localEscapes as $path => $offsets) {

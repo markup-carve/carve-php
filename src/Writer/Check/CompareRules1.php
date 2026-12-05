@@ -1,0 +1,593 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use Closure;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
+
+/**
+ * @internal
+ */
+trait CompareRules1
+{
+    /**
+     * Whether the children of `$node` are inlines (carve-js `isInlineParent`).
+     */
+    public static function isInlineParent(Node $node): bool
+    {
+        return isset(self::INLINE_PARENTS[$node->type]);
+    }
+
+    /**
+     * @param list<mixed> $a
+     * @param mixed $b
+     */
+    private static function sameList(array $a, mixed $b): bool
+    {
+        if (!is_array($b) || !array_is_list($b) || count($a) !== count($b)) {
+            return false;
+        }
+        foreach ($a as $at => $item) {
+            if (!self::sameValue($item, $b[$at])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<mixed> $left
+     * @param array<mixed> $right
+     */
+    private static function sameFields(array $left, array $right): bool
+    {
+        foreach ($left as $name => $value) {
+            if (!self::skipped($left, (string)$name, false) && $value !== null && !self::sameValue($value, $right[$name] ?? null)) {
+                return false;
+            }
+        }
+        foreach ($right as $name => $value) {
+            if (!self::skipped($right, (string)$name, false) && $value !== null && !isset($left[$name])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function sameValue(mixed $a, mixed $b): bool
+    {
+        if (is_array($a) && array_is_list($a)) {
+            return self::sameList($a, $b);
+        }
+
+        return is_array($a) && is_array($b) && !array_is_list($b) ? self::sameFields($a, $b) : $a === $b;
+    }
+
+    /**
+     * C2-A-162: only typed nodes have geometry and the generated resolution results.
+     *
+     * @param array<mixed> $node
+     * @param bool $spanMarks
+     * @param string $name
+     */
+    private static function skipped(array $node, string $name, bool $spanMarks): bool
+    {
+        $type = $node['type'] ?? null;
+        if (!is_string($type) || !isset(Tables::AST_RESULTS[$type])) {
+            return false;
+        }
+        if ($name === 'pos' || $name === 'segments' || $name === 'srcByteLength') {
+            return true;
+        }
+        $when = Tables::AST_RESULTS[$type][$name] ?? null;
+        if ($when === null) {
+            return false;
+        }
+        if ($when === 'reference use') {
+            return isset($node['key']);
+        }
+        if ($when === 'derived from authored span mark') {
+            return $spanMarks;
+        }
+
+        return true;
+    }
+
+    private static function isCompared(Check $c, Node $node, string $name): bool
+    {
+        // C2-A-162: `skipped` reads the position from the carve-js result table, where the PHP tree packs it in `pos`.
+        if ($name === 'pos' || in_array($name, self::NODE_SLOTS, true)) {
+            return false;
+        }
+        $data = $node->field('data');
+        if ($name === 'data' && is_array($data) && array_diff_key($data, self::IGNORED_DATA) === []) {
+            return false;
+        }
+        if ($name === 'title') {
+            return !$node->hasSlot('title');
+        }
+
+        return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $c->spanMarks);
+    }
+
+    /**
+     * C2-W-136, C2-W-050: the `attrs` of `e` as the parse holds them: without the keys the writer reported and did not
+     * write, and with each value in the spelling the writer gave it.
+     */
+    private static function writtenAttrs(Check $c, Node $e): mixed
+    {
+        $keys = $c->w->lostKeys[spl_object_id($e)] ?? null;
+        $attrs = $e->field('attrs');
+        if (!is_array($attrs)) {
+            return $attrs;
+        }
+        $pairs = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
+        if ($keys === null && !self::hasRespelledValue($pairs)) {
+            return $attrs;
+        }
+        $keyValues = self::writtenKeyValues($pairs, $keys);
+        $rest = $attrs;
+        unset($rest['keyValues']);
+        if ($keyValues !== []) {
+            $rest['keyValues'] = $keyValues;
+        }
+        $classes = is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [];
+
+        return !isset($rest['id']) && $classes === [] && $keyValues === [] ? null : $rest;
+    }
+
+    /**
+     * @param array<mixed> $pairs
+     */
+    private static function hasRespelledValue(array $pairs): bool
+    {
+        foreach ($pairs as $pair) {
+            if (is_array($pair) && is_string($pair[1] ?? null) && str_contains($pair[1], "\n")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $pairs
+     * @param list<string>|null $keys
+     *
+     * @return list<array{string, string}>
+     */
+    private static function writtenKeyValues(array $pairs, ?array $keys): array
+    {
+        $keyValues = [];
+        foreach ($pairs as $pair) {
+            if (!is_array($pair) || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
+                continue;
+            }
+            if ($keys === null || !in_array($pair[0], $keys, true)) {
+                $keyValues[] = [$pair[0], self::spelledValue($pair[1])];
+            }
+        }
+
+        return $keyValues;
+    }
+
+    /**
+     * carve-js `spelledValue` (write-attributes.ts): a line feed of a value is written as a space.
+     */
+    private static function spelledValue(string $value): string
+    {
+        return str_replace("\n", ' ', $value);
+    }
+
+    /**
+     * The name of the first field in which `e` and `a` differ, or null.
+     */
+    public static function differingField(Check $c, Node $e, Node $a): ?string
+    {
+        foreach ($e->fieldMap() as $name => $field) {
+            $name = (string)$name;
+            $value = $name === 'attrs' ? self::writtenAttrs($c, $e) : $field;
+            if ($value !== null && self::isCompared($c, $e, $name) && !self::sameValue($value, $a->field($name))) {
+                return $name;
+            }
+        }
+        foreach ($a->fieldMap() as $name => $value) {
+            $name = (string)$name;
+            if ($value !== null && !isset($e->fieldMap()[$name]) && self::isCompared($c, $a, $name)) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Asks for the other spelling of `node`.
+     */
+    public static function changeForm(Check $c, Node $node): void
+    {
+        $c->forms[] = $node;
+        $c->respelled[spl_object_id($node)] = $node;
+    }
+
+    public static function mark(Check $c, Node $node, int $at, bool $escaped): void
+    {
+        $c->marks[spl_object_id($node)][$at] = $escaped;
+    }
+
+    public static function isEscaped(Check $c, Node $node, int $at): bool
+    {
+        $asked = $c->marks[spl_object_id($node)][$at] ?? null;
+        if ($asked !== null) {
+            return $asked;
+        }
+
+        return in_array($at, $c->w->escapesOf($node), true);
+    }
+
+    /**
+     * Asks for a backslash before the character `at` of the text node. False where that character takes none.
+     */
+    public static function escapeAt(Check $c, Node $node, int $at): bool
+    {
+        $value = $node->value ?? '';
+        if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || self::isEscaped($c, $node, $at)) {
+            return false;
+        }
+        // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
+        if (isset($c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== '[' && $value[$at] !== ']') {
+            return false;
+        }
+        $c->escapes[] = new Escape($node, $at);
+        self::mark($c, $node, $at, true);
+
+        return true;
+    }
+
+    public static function isAsciiPunctuation(string $char): bool
+    {
+        return $char !== '' && strlen($char) === 1 && ctype_punct($char);
+    }
+
+    private static function isAsciiAlphanumeric(string $char): bool
+    {
+        return $char !== '' && strlen($char) === 1 && ctype_alnum($char);
+    }
+
+    /**
+     * The offsets at which a line that reads as a block opener can be made text, best first (C2-W-092).
+     * C2-W-099: of a hyphen run the second hyphen. An ordered marker is escaped at its delimiter,
+     * since a backslash before a digit or a letter is no escape (C2-I-012).
+     *
+     * @return list<int>
+     */
+    public static function openerOffsets(string $value): array
+    {
+        $offsets = [];
+        if (str_starts_with($value, '--')) {
+            $offsets[] = 1;
+        }
+        $offsets[] = 0;
+        $end = 0;
+        $valueLength = strlen($value);
+        while ($end < $valueLength && self::isAsciiAlphanumeric($value[$end])) {
+            $end++;
+        }
+        if ($end > 0 && in_array($value[$end] ?? '', ['.', ')'], true)) {
+            $offsets[] = $end;
+        }
+
+        return $offsets;
+    }
+
+    /**
+     * The text nodes from `nodes[from]` up to the first other node: the opener of a line may span them (C2-W-092).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function leadingTexts(array $nodes, int $from): array
+    {
+        $texts = [];
+        for ($at = $from; ($nodes[$at] ?? null)?->type === 'text'; $at++) {
+            $texts[] = $nodes[$at];
+        }
+
+        return $texts;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     */
+    private static function joinedValue(array $texts): string
+    {
+        return implode('', array_map(static fn (Node $text): string => $text->value ?? '', $texts));
+    }
+
+    /**
+     * C2-B-130, C2-W-090: the spaces that lead a line of a line block are content, so its opener is escaped at its
+     * first mark behind them.
+     *
+     * @return list<int>
+     */
+    private static function lineOpenerOffsets(string $value): array
+    {
+        $lead = strspn($value, ' ');
+
+        return $lead > 0 && $lead < strlen($value) ? [$lead] : [];
+    }
+
+    /**
+     * Escapes the opener of the text that `texts` hold joined, at the character it falls on in whichever node.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     * @param bool $inLine
+     */
+    private static function escapeLeadingOpener(Check $c, array $texts, bool $inLine = false): bool
+    {
+        if ($texts === []) {
+            return false;
+        }
+        $value = self::joinedValue($texts);
+        $offsets = $inLine ? [...self::openerOffsets($value), ...self::lineOpenerOffsets($value)] : self::openerOffsets($value);
+        foreach ($offsets as $offset) {
+            $k = 0;
+            $last = count($texts) - 1;
+            while ($k < $last) {
+                $length = strlen($texts[$k]->value ?? '');
+                if ($offset < $length) {
+                    break;
+                }
+                $offset -= $length;
+                $k++;
+            }
+            if (!self::escapeAt($c, $texts[$k], $offset)) {
+                continue;
+            }
+            // C2-W-088: the line kind is read from the first text of the line; a run split over nodes gives no kind.
+            if ($k === 0) {
+                $c->lineEscapes[spl_object_id($texts[$k])][$offset] = true;
+            } else {
+                $c->ownEscapes[spl_object_id($texts[$k])][$offset] = true;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * The line that starts at `nodes[from]` opened a block: escapes its opener (C2-W-090, C2-W-092).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
+     */
+    public static function escapeLineStart(Check $c, array $nodes, int $from, Node $owner): void
+    {
+        $c->misaligned = true;
+        if (self::escapeAttributeLinesAbove($c, $nodes, $from, $owner)) {
+            return;
+        }
+        $first = $nodes[$from] ?? null;
+        if (self::escapeLeadingOpener($c, self::leadingTexts($nodes, $from), $owner->type === 'line')) {
+            return;
+        }
+        $nodesCount = count($nodes);
+        for ($at = $from + 1; $at < $nodesCount && !$nodes[$at]->isBreak(); $at++) {
+            if ($nodes[$at]->type === 'text' && self::escapeAt($c, $nodes[$at], 0)) {
+                return;
+            }
+        }
+        // The markup of the first node of the line reads as a block opener: its other spelling may not (C2-W-005).
+        if ($first !== null && self::hasOtherForm($c, $first)) {
+            self::changeForm($c, $first);
+        } else {
+            $c->losses[] = [$first ?? $owner, null];
+        }
+    }
+
+    /**
+     * C2-I-028: where every line of the block above `nodes[from]` is a whole attribute block, they read as attribute
+     * lines and the line at `from` starts a block of its own; the first brace takes the backslash (C2-W-125 case one).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $c
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
+     */
+    private static function escapeAttributeLinesAbove(Check $c, array $nodes, int $from, Node $owner): bool
+    {
+        $first = $nodes[0] ?? null;
+        if (
+            $first?->type !== 'text' || $from === 0 || !($nodes[$from - 1] ?? null)?->isBreak()
+            || ($owner->children()[0] ?? null) !== $first
+        ) {
+            return false;
+        }
+        $line = '';
+        for ($at = 0; $at < $from; $at++) {
+            $node = $nodes[$at];
+            if ($node->isBreak()) {
+                $text = rtrim($line, " \t");
+                if (($text[0] ?? '') !== '{' || !self::isAttributeBlock($text)) {
+                    return false;
+                }
+                $line = '';
+            } elseif ($node->type === 'text') {
+                $line .= $node->value ?? '';
+            } else {
+                return false;
+            }
+        }
+
+        return self::escapeAt($c, $first, 0);
+    }
+
+    /**
+     * Whether `$text` is one whole attribute block (carve-js `readAttributeBlock(text, 0, length) === length`).
+     */
+    private static function isAttributeBlock(string $text): bool
+    {
+        return AttributeParser::read($text, 0, strlen($text), new Attrs()) === strlen($text);
+    }
+
+    public static function hasOtherForm(Check $c, Node $node): bool
+    {
+        if ($c->w->form($node) > 0 || isset($c->respelled[spl_object_id($node)])) {
+            return false;
+        }
+        // C2-W-069: a pair braced for its content or place has no bare form; asking for one would only restart the rounds.
+        if ($node->type === 'emphasis' || $node->type === 'strong') {
+            return !$c->w->isBracedAnyway($node);
+        }
+        if ($node->type === 'comment') {
+            return true;
+        }
+
+        return $c->w->recordedRaw($node) !== null;
+    }
+
+    /**
+     * The last text node below `node`, or `node` itself where it is one.
+     */
+    public static function lastText(?Node $node): ?Node
+    {
+        for ($at = $node;;) {
+            if ($at === null) {
+                return null;
+            }
+            if ($at->type === 'text') {
+                return $at;
+            }
+            $children = $at->children();
+            $at = $children === [] ? null : $children[count($children) - 1];
+        }
+    }
+
+    /**
+     * Whether `value` holds, from `at` on, spaces or tabs and then a CR.
+     */
+    private static function endsLineWithCr(string $value, int $at): bool
+    {
+        $k = $at + strspn($value, " \t", $at);
+
+        return ($value[$k] ?? '') === "\r";
+    }
+
+    /**
+     * Asks for a backslash in `text` where its end reads on into the markup behind it: before a last character that
+     * joins that markup, or else before its last opening brace, which may open a brace form that takes the markup
+     * (C2-I-043).
+     */
+    public static function escapeEnd(Check $c, ?Node $text, bool $braces, ?string $behind = null): bool
+    {
+        if ($text === null) {
+            return false;
+        }
+        $value = $text->value ?? '';
+        $last = $value === '' ? '' : $value[strlen($value) - 1];
+        if (
+            $last !== '' && str_contains(self::JOINING, $last) && ($behind === null || self::joins($last, $behind))
+            && self::escapeAt($c, $text, strlen($value) - 1)
+        ) {
+            return true;
+        }
+        $brace = strrpos($value, '{');
+
+        return $braces && $brace !== false && self::escapeAt($c, $text, $brace);
+    }
+
+    /**
+     * Whether the character `last` reads on into the markup `behind`.
+     */
+    private static function joins(string $last, string $behind): bool
+    {
+        if ($last === '\\' || $last === '`') {
+            return $behind !== '';
+        }
+
+        return $last === '$' ? str_starts_with($behind, '`') : str_starts_with($behind, '[');
+    }
+
+    /**
+     * Asks for a backslash before the first bare closing mark of `e` in its content, or before the first bracket in it.
+     * C2-W-125, case five: of brackets, each bare `]` that closes no bare `[` of the content ends `e` early in turn.
+     */
+    public static function escapeInContent(Check $c, Node $e): bool
+    {
+        $mark = self::CLOSING_MARKS[$e->type] ?? null;
+        if ($mark === null || !$e->hasChildren()) {
+            return false;
+        }
+        if (
+            $mark === ']'
+            && (self::escapeLoneClosers($c, $e) || (!self::readsBracketConstruct($c, $e) && self::escapeUnclosedBrackets($c, $e)))
+        ) {
+            return true;
+        }
+
+        return self::escapeCloser($c, $e->children(), 0, 0, $mark)
+            || ($mark === ']' && self::escapeMark($c, $e->children(), 0, 0, '['));
+    }
+
+    private static function escapeLoneClosers(Check $c, Node $e): bool
+    {
+        $asked = false;
+        $open = [];
+        $inner = null;
+        $bare = static fn (Node $node, int $at): bool => !self::isEscaped($c, $node, $at);
+        $closers = self::contentClosers($e->children(), $bare, $inner, $open);
+        foreach ($closers as [$text, $at, $partner]) {
+            if ($partner === null) {
+                $asked = self::escapeAt($c, $text, $at) || $asked;
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
+     * The bare `]` in `nodes`, the content of a bracketed node, each with the bare `[` of that content it closes, or
+     * null. A bracketed node inside has its own content: it is skipped, or pushed to `inner` where that is given.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $bare
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node>|null $inner
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, int}> $open
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, int, array{\MarkupCarve\Carve\Writer\Check\Node, int}|null}>
+     */
+    public static function contentClosers(array $nodes, Closure $bare, ?array &$inner, array &$open): array
+    {
+        $closers = [];
+        $pending = array_reverse($nodes);
+        while (($node = array_pop($pending)) !== null) {
+            if (isset(self::BRACKETED[$node->type])) {
+                if ($inner !== null) {
+                    $inner[] = $node;
+                }
+            } elseif ($node->type === 'text') {
+                self::pairBrackets($node, $bare, $open, $closers);
+            } else {
+                $children = $node->writtenInlines();
+                for ($at = count($children) - 1; $at >= 0; $at--) {
+                    $pending[] = $children[$at];
+                }
+            }
+        }
+
+        return $closers;
+    }
+}

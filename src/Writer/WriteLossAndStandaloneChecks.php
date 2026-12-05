@@ -102,8 +102,8 @@ trait WriteLossAndStandaloneChecks
     private function firstWrite(array $tree, ?array $layout, array $options, bool $risk, bool $supplied = false): array
     {
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
-        $outer = Text::$suppliedTree;
-        Text::$suppliedTree = $supplied;
+        $outer = $this->text->suppliedTree;
+        $this->text->suppliedTree = $supplied;
         $records = [];
         $this->lossyRanges = null;
         try {
@@ -114,7 +114,7 @@ trait WriteLossAndStandaloneChecks
                 [$local, $records] = $this->recording(fn (): array => $this->localWrite($tree, $layout, $options, false), false);
             }
         } finally {
-            Text::$suppliedTree = $outer;
+            $this->text->suppliedTree = $outer;
             $this->keepLossyRanges = false;
         }
         if ($records !== []) {

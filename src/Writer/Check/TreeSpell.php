@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Writer\Context;
-use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\State;
@@ -75,14 +74,14 @@ final class TreeSpell implements Spell
         $before = [
             $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
             $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
-            Text::writeState(),
+            $w->text->writeState(),
         ];
         $source = self::write($w, [$node], $flags, 0);
         if (
             strlen($source) <= self::INLINE_MEMO_BYTES && $before === [
                 $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
                 $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
-                Text::writeState(),
+                $w->text->writeState(),
             ]
         ) {
             $sourceLength = strlen($source);
@@ -111,7 +110,7 @@ final class TreeSpell implements Spell
 
     public function plainTextLength(WriterState $w, Node $node, int $flags): ?int
     {
-        if (Text::$recorded !== null || Text::$captionTexts !== null) {
+        if ($w->text->recorded !== null || $w->text->captionTexts !== null) {
             return null;
         }
         $id = spl_object_id($node);
@@ -176,7 +175,7 @@ final class TreeSpell implements Spell
         }
 
         return hash('xxh3', serialize([
-            $id, $flags, $w->linkFallback, $w->sawLink, $w->pass !== null, $local, Text::writeState(),
+            $id, $flags, $w->linkFallback, $w->sawLink, $w->pass !== null, $local, $w->text->writeState(),
         ]));
     }
 
@@ -214,7 +213,7 @@ final class TreeSpell implements Spell
             TreeGroupWriter::markForms($w, $node, $array, $open, true);
             $list[] = $array;
         }
-        $state = new State([], false, false);
+        $state = new State([], false, false, $w->text, $w->compare);
         $state->repairTrace = new RepairTrace($escapes, false);
         $c = new Context();
         $c->counts = Inline::counts($list);
@@ -234,11 +233,11 @@ final class TreeSpell implements Spell
                 $c->markTexts[self::LIST . '/' . $at] = true;
             }
         }
-        $outer = GroupWrite::startSpelled();
+        $outer = $w->text->group->startSpelled();
         try {
             $out = (new Inline($state))->content($list, self::LIST, $c, $next);
         } finally {
-            $glued = GroupWrite::takeSpelled($outer);
+            $glued = $w->text->group->takeSpelled($outer);
         }
         // carve-js `gluedPart` braces a pair glued to its neighbors in every write, a probe's and a spelling's too.
         if ($glued !== []) {

@@ -1,0 +1,577 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Node;
+
+/**
+ * @internal
+ */
+trait InlineRules2
+{
+    /**
+     * @param array<mixed> $node
+     * @param mixed $following
+     * @param string $part
+     * @param string $path
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param bool $traced
+     */
+    private function markFollowingPairedEscape(
+        array $node,
+        mixed $following,
+        string $part,
+        string $path,
+        int $at,
+        Context $c,
+        bool $traced,
+    ): void {
+        $closer = self::PAIRED[self::str($node, 'type')];
+        if (
+            !$traced && is_array($following) && ($following['type'] ?? '') === 'text'
+            && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
+            && self::holdsBracedOpener($node, $closer)
+            && self::keepsTextBehind(self::str($following, 'value'), $closer, $c)
+        ) {
+            $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
+        }
+    }
+
+    /**
+     * In the bare spelling the node's own opener is left open and takes the first `$mark}` behind it. carve-js keeps the
+     * trial only where the text keeps characters past that closer; with no closer in the text, only where the mark could
+     * open (a character behind it that is no space and no run of the mark), outside brackets and outside spans of
+     * other marks.
+     */
+    private static function keepsTextBehind(string $value, string $mark, Context $c): bool
+    {
+        $at = strpos($value, $mark . '}');
+        if ($at === false) {
+            $second = $value[1] ?? ' ';
+
+            return $second !== $mark && !ctype_space($second) && !$c->inBracket
+                && ($c->marks === '' || str_contains($c->marks, $mark));
+        }
+
+        return $at + 2 < strlen($value);
+    }
+
+    /**
+     * Whether the content of `$node` spells a braced opener of its own mark. An escaped `{` before the closer of the
+     * node, as in `{/a{\{/}`, is none, and carve-js places no trial behind it.
+     *
+     * @param array<mixed> $node
+     * @param string $mark
+     */
+    private static function holdsBracedOpener(array $node, string $mark): bool
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && str_contains(self::openText($child, $mark), '{' . $mark)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param bool $text
+     * @param int $hyphens
+     * @param int $dots
+     * @param bool $dotted
+     * @param bool $traced
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $visible
+     * @param array<mixed>|null $visibleNode
+     *
+     * @return int
+     */
+    private static function contentAfterNode(
+        array $node,
+        bool $text,
+        int $hyphens,
+        int &$dots,
+        bool $dotted,
+        bool $traced,
+        Context $c,
+        int &$visible,
+        ?array &$visibleNode,
+    ): int {
+        if ($text) {
+            $spelled = self::str($node, 'value');
+            $length = strlen($spelled);
+        }
+        if (!$traced) {
+            // The hyphens the node ends a run with: a text's, with those before it when it is all hyphens, and one
+            // for a dash node (C2-W-125 case four).
+            if ($text) {
+                $run = $length - strlen(rtrim($spelled, '-'));
+                $hyphens = $run === $length ? $hyphens + $run : $run;
+            } else {
+                $hyphens = $c->last === 0x2D ? 1 : 0;
+            }
+            $dots = $dotted ? self::dotsAfter($node, $dots) : 0;
+        }
+        if ($text) {
+            $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
+                ? $c->escapeFollowingPipeAt - $length : -1;
+        }
+        if (($node['type'] ?? '') !== 'comment' || ($node['form'] ?? '') !== 'braced') {
+            $visible = $c->lineStart ? -1 : $c->last;
+            $visibleNode = $node;
+        }
+
+        return $hyphens;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array<mixed> $node
+     * @param int $dots
+     * @param int $hyphens
+     * @param bool $traced
+     * @param string $type
+     * @param bool $text
+     * @param mixed $following
+     * @param int $next
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $path
+     * @param int $at
+     * @param array<int, int> $dotsAhead
+     * @param int $visible
+     * @param array<mixed>|null $visibleNode
+     * @param string $out
+     */
+    private function prepareContentNode(
+        array $nodes,
+        array $node,
+        int $at,
+        string $path,
+        Context $c,
+        int $next,
+        string $type,
+        bool $text,
+        mixed $following,
+        bool $traced,
+        int $hyphens,
+        int $dots,
+        array $dotsAhead,
+        int $visible,
+        ?array $visibleNode,
+        string &$out,
+    ): ?int {
+        if (!$traced) {
+            // Neighbor fields stay on Context because every inline node reads them.
+            // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
+            $c->hyphensBefore = $text ? $hyphens : 0;
+            $c->hyphenAfter = $text && is_array($following) && isset($following['type']) && $following['type'] === 'text'
+                && str_starts_with(self::str($following, 'value'), '-');
+            $c->lastInContent = $text && $following === null;
+            $c->dotsBefore = $text ? $dots : 0;
+            $c->dotsAfter = $text ? $dotsAhead[$at + 1] ?? 0 : 0;
+            if ($text && ($node['value'] ?? null) === '') {
+                $this->loseLoneEmptyText($nodes, $at, $path);
+            }
+        }
+        if (!$text && !isset(self::VERBATIM[$type])) {
+            $c->escapeFollowingPipeAt = -1;
+        }
+        $c->lineCommentBefore = $text && $at > 1 && self::followsLineComment($nodes, $at);
+        $c->afterText = ($visibleNode['type'] ?? null) === 'text';
+        $this->before = $visibleNode;
+        $this->visibleLast = $visible;
+        // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
+        $firstFollowing = is_array($following) ? self::first($following, $c) : null;
+        $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
+            ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
+        $this->textNext = self::textFollows($nodes, $at);
+        $c->lineTail = null;
+        $c->lineAfterSpan = '';
+        $c->lineAfterSpanEnds = false;
+        $c->lineAfterSpanPipeSource = -1;
+        $c->lineAfterSpanPipeText = -1;
+        if (isset(self::VERBATIM[$type])) {
+            $this->setFollowingTextLine($c, $nodes, $at, $type);
+        }
+        if ($c->inCell) {
+            $this->prepareCellNode($nodes, $at, $path, $type, $c, $out);
+        }
+
+        $this->spanAfterBang = $type === 'span' && $this->followsBareBang($node, $out);
+
+        return $c->inCell ? null : $firstFollowing;
+    }
+
+    /**
+     * @param mixed $following
+     */
+    private static function followingLineTail(mixed $following): ?string
+    {
+        return is_array($following) ? self::spanLineTail($following) : null;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param string $path
+     * @param string $type
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $out
+     */
+    private function prepareCellNode(array $nodes, int $at, string $path, string $type, Context $c, string &$out): void
+    {
+        $this->loseGluedRun($nodes, $at, $path, $type);
+        if (isset($this->w->wrapStarts[$path . '/' . $at])) {
+            // C2-L-021: a fragment of a continuation row starts at this node; the joining space is the line break.
+            $out = (str_ends_with($out, ' ') ? substr($out, 0, -1) : $out) . "\n";
+            $c->last = 10;
+            $c->lineStart = true;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Plan $plan
+     * @param array<mixed> $node
+     * @param bool $text
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param string $part
+     * @param string $path
+     * @param int $at
+     * @param int $first
+     */
+    private function planInlinePart(Plan $plan, array $node, int $first, int $at, string $path, string $part, Context $c, bool $text): void
+    {
+        if ($first !== $at && $plan->undecided === null) {
+            $plan->undecided = 'code run';
+        }
+        if (!PlanModel::directContainer($node)) {
+            $partPath = $path . '/' . $first;
+            if (!$text) {
+                $this->w->planParts[$partPath] = $part;
+            } elseif ($c->escapedAt !== []) {
+                $this->w->planWrittenEscapes[$partPath] = $c->escapedAt;
+            }
+        } else {
+            unset($this->w->planContents[$path . '/' . $first . '/children']);
+        }
+    }
+
+    /**
+     * C2-W-112, C2-W-117, C2-W-124: a backtick run glued to the closer of a span joins it, so the span reads on to the
+     * next run of its own width, which may lie past several nodes (carve#6341). The content is read back from the
+     * first glued closer on; a verbatim span that ends elsewhere than its spelling loses its value, or the node when it
+     * reads as another type, and every node that starts inside such a span is lost.
+     *
+     * @param array<mixed> $nodes
+     * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts Each written part: its offset in `$out`, its first and last node.
+     * @param string $out
+     * @param string $path
+     *
+     * @return void
+     */
+    private function readBack(array $nodes, array $parts, string $out, string $path): void
+    {
+        $glued = self::gluedPart($nodes, $parts, $out);
+        if ($glued === null) {
+            return;
+        }
+        [$offsets, $firsts, $lasts] = $parts;
+        $base = $offsets[$glued];
+        // A letter and a space first, so a long backtick run opens no fence and the spans stand mid-line.
+        $read = Carve::parse('x ' . substr($out, $base) . "\n")->children ?? [];
+        if (count($read) !== 1 || $read[0]->type !== 'paragraph') {
+            // Later content opens another block, so the run is predicted from the spans alone.
+            foreach ($firsts as $first) {
+                $this->loseGluedRun($nodes, $first, $path, self::str((array)$nodes[$first], 'type'));
+            }
+
+            return;
+        }
+        $children = $read[0]->children ?? [];
+        $c = 0;
+        $lead = '';
+        $count = count($offsets);
+        for ($k = $glued; $k < $count; $k++) {
+            $start = $offsets[$k];
+            $first = $firsts[$k];
+            $last = $lasts[$k];
+            while (isset($children[$c]) && $base + $children[$c]->end - 2 <= $start) {
+                $c++;
+                $lead = '';
+            }
+            $type = self::str((array)$nodes[$first], 'type');
+            $child = $children[$c] ?? null;
+            $field = $child === null ? (isset(self::VERBATIM[$type]) ? null : false) : self::taken(
+                $type,
+                $child,
+                $start - $base + 2,
+                ($offsets[$k + 1] ?? strlen($out)) - $base + 2,
+                $lead,
+            );
+            if ($field === false) {
+                continue;
+            }
+            $this->w->lose($path . '/' . $first, $type, $field);
+            for ($member = $first + 1; $member <= $last; $member++) {
+                $this->w->lose($path . '/' . $member, self::str((array)$nodes[$member], 'type'), null);
+            }
+        }
+    }
+
+    /**
+     * The first part whose closing backtick the part behind it joins.
+     *
+     * @param array<mixed> $nodes
+     * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts
+     * @param string $out
+     *
+     * @return int|null
+     */
+    private static function gluedPart(array $nodes, array $parts, string $out): ?int
+    {
+        foreach ($parts[0] as $k => $start) {
+            if (
+                $k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`'
+                && !self::escapedTick($nodes, $parts[2][$k - 1], $out, $start - 1)
+            ) {
+                return $k - 1;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * C2-I-015: a backtick that a part other than a verbatim span ends with behind an odd run of backslashes is
+     * escaped text, no closer a run behind it could join.
+     *
+     * @param array<mixed> $nodes
+     * @param int $last The last node of the part.
+     * @param string $out
+     * @param int $at The backtick in `$out`.
+     */
+    private static function escapedTick(array $nodes, int $last, string $out, int $at): bool
+    {
+        if (isset(self::VERBATIM[self::str((array)($nodes[$last] ?? []), 'type')])) {
+            return false;
+        }
+        $run = 0;
+        while ($at - $run > 0 && $out[$at - $run - 1] === '\\') {
+            $run++;
+        }
+
+        return $run % 2 === 1;
+    }
+
+    /**
+     * What a written part from `$start` to `$end` loses when the reader puts its start in `$child`: false for nothing,
+     * else the field it loses, or null for the node. `$lead` is the type of the part the child starts with.
+     *
+     * @param string $type
+     * @param \MarkupCarve\Carve\Node $child
+     * @param int $start
+     * @param int $end
+     * @param string $lead
+     *
+     * @return string|false|null
+     */
+    private static function taken(string $type, Node $child, int $start, int $end, string &$lead): string|false|null
+    {
+        $read = $child->start <= $start && isset(self::VERBATIM[$child->type]) ? $child->type : null;
+        if ($read !== null && $child->start === $start) {
+            $lead = $type;
+            if ($child->end === $end && $read === $type) {
+                return false;
+            }
+
+            return $read === $type ? 'value' : null;
+        }
+        if ($read !== null) {
+            // A code run that ends in a raw span reads as that raw span.
+            if ($read === 'raw_inline' && $type === 'raw_inline' && $child->end === $end && $lead === 'code') {
+                return false;
+            }
+
+            return $type === 'text' ? 'value' : null;
+        }
+
+        return isset(self::VERBATIM[$type]) ? null : false;
+    }
+
+    /**
+     * C2-W-117: no parse gives an empty text. In a run of texts that holds other text it joins that (C2-A-040); a run
+     * of only empty texts reads back as none, reported at its first node. Content of nothing else, or ending in such a
+     * run, is the loss of its parent (`loseEmptyContent`, `endsInLoneEmptyText`).
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param string $path
+     *
+     * @return void
+     */
+    private function loseLoneEmptyText(array $nodes, int $at, string $path): void
+    {
+        $before = $nodes[$at - 1] ?? null;
+        if (is_array($before) && self::isText($before)) {
+            return;
+        }
+        $run = self::emptyTextRun($nodes, $at);
+        if ($run === null || $run[1] === count($nodes) - 1 || self::onlyEmptyText($nodes)) {
+            return;
+        }
+        $this->w->lose($path . '/' . $at, 'text', 'value');
+    }
+
+    /**
+     * C2-W-117: content that ends in a run of only empty texts reads back without it; the parent reports it, as
+     * carve-js and carve-rs do.
+     *
+     * @param mixed $children
+     *
+     * @return bool
+     */
+    public static function endsInLoneEmptyText(mixed $children): bool
+    {
+        if (!is_array($children) || $children === [] || self::onlyEmptyText($children)) {
+            return false;
+        }
+        $children = array_values($children);
+
+        return self::emptyTextRun($children, count($children) - 1) !== null;
+    }
+
+    /**
+     * The first and last index of the run of texts around `at` when all of them are empty.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     *
+     * @return array{int, int}|null
+     */
+    private static function emptyTextRun(array $nodes, int $at): ?array
+    {
+        $node = $nodes[$at] ?? null;
+        if (!is_array($node) || !self::isText($node) || ($node['value'] ?? null) !== '') {
+            return null;
+        }
+        $empty = static fn (mixed $node): bool => is_array($node) && self::isText($node) && ($node['value'] ?? null) === '';
+        $first = $at;
+        $last = $at;
+        while (is_array($nodes[$first - 1] ?? null) && self::isText($nodes[$first - 1])) {
+            if (!$empty($nodes[--$first])) {
+                return null;
+            }
+        }
+        while (is_array($nodes[$last + 1] ?? null) && self::isText($nodes[$last + 1])) {
+            if (!$empty($nodes[++$last])) {
+                return null;
+            }
+        }
+
+        return [$first, $last];
+    }
+
+    /**
+     * The line up to the first break of a following verbatim span, for the opener test of text before it.
+     *
+     * @param array<mixed> $node
+     *
+     * @return string|null
+     */
+    private static function spanLineTail(array $node): ?string
+    {
+        $type = self::str($node, 'type');
+        if (!in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
+            return null;
+        }
+        $value = self::str($node, 'value');
+        if (!str_contains($value, "\n")) {
+            return null;
+        }
+        $prefix = match ($type) {
+            'math' => ($node['display'] ?? false) === true ? '$$' : '$',
+            'literal_inline' => '!',
+            default => '',
+        };
+        $spelled = $prefix . self::codeSpan($value);
+
+        return substr($spelled, 0, (int)strpos($spelled, "\n"));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param string $type
+     *
+     * @return void
+     */
+    private function setFollowingTextLine(Context $c, array $nodes, int $at, string $type): void
+    {
+        if (!self::multilineSpan($nodes[$at] ?? null, $type)) {
+            return;
+        }
+        $c->lineAfterSpanEnds = true;
+        $textOffset = 0;
+        $probe = clone $c;
+        $probe->lineStart = false;
+        $probe->last = 0x60;
+        $probe->here = -1;
+        $probe->writerState = null;
+        $probe->hyphensBefore = 0;
+        $probe->hyphenAfter = false;
+        $probe->lastInContent = false;
+        $probe->dotsBefore = 0;
+        $probe->dotsAfter = 0;
+        $probe->escapeFollowingPipeAt = -1;
+        for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
+            $node = $nodes[$i];
+            $nextType = is_array($node) ? self::str($node, 'type') : '';
+            $spanSpelling = is_array($node) ? self::simpleSpanSpelling($node) : null;
+            if (in_array($nextType, ['soft_break', 'hard_break'], true)) {
+                break;
+            }
+            if ($nextType === 'text') {
+                $value = self::str($node, 'value');
+                $break = strpos($value, "\n");
+                $fragment = $break === false ? $value : substr($value, 0, $break);
+                $spelled = $this->w->text->escape($fragment, $probe, $break === false ? -1 : 10);
+                $pipe = strrpos($fragment, '|');
+                if ($pipe !== false) {
+                    $c->lineAfterSpanPipeSource = strlen($c->lineAfterSpan) + (int)strrpos($spelled, '|');
+                    $c->lineAfterSpanPipeText = $textOffset + $pipe;
+                }
+                $textOffset += strlen($value);
+            } elseif ($spanSpelling !== null) {
+                $spelled = $spanSpelling;
+                $break = strpos($spelled, "\n");
+                if ($break !== false) {
+                    $spelled = substr($spelled, 0, $break);
+                }
+            } else {
+                $c->lineAfterSpanEnds = false;
+
+                break;
+            }
+            $c->lineAfterSpan .= $spelled;
+            if ($spelled !== '') {
+                $probe->last = Chars::before($spelled, strlen($spelled));
+            }
+            if ($break !== false) {
+                break;
+            }
+        }
+    }
+
+    private static function multilineSpan(mixed $node, string $type): bool
+    {
+        return is_array($node) && in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)
+            && str_contains(self::str($node, 'value'), "\n");
+    }
+}

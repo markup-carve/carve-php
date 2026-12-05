@@ -33,12 +33,12 @@ trait WriteCandidateAndSourceRules
 
             return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($source, $parseOptions))) === $treePrint;
         }
-        $round = ReadbackRound::memoActive();
+        $round = $this->compare->memoActive();
         $known = $this->readPrints[$source] ?? null;
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? ReadbackRound::read($source, $options, $keep) : TreeEncoder::decodedForWriter(Carve::parse($source));
+        $read = $round ? $this->compare->read($source, $options, $keep) : TreeEncoder::decodedForWriter(Carve::parse($source));
         $print = TreeEquality::fingerprint($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);
@@ -420,12 +420,12 @@ trait WriteCandidateAndSourceRules
      */
     public function bareSource(array $tree, ?array $layout, array $options, array $escapes): string
     {
-        $active = GroupWrite::active();
+        $active = $this->text->group->active();
         $write = function () use ($tree, $layout, $options, $escapes, $active): array {
             $trace = new RepairTrace($escapes, false);
             $source = $this->writeInternal($tree, $layout, $options, $trace)->source;
 
-            return [$active ? [$source, GroupWrite::diverged()] : $source, $trace->repaired];
+            return [$active ? [$source, $this->text->group->diverged()] : $source, $trace->repaired];
         };
         $written = $this->remembered('bare', [$tree, $layout, $options, $escapes], $write);
         if (!is_array($written)) {
@@ -433,7 +433,7 @@ trait WriteCandidateAndSourceRules
         }
         // A kept group write takes its branches again.
         if ($written[1]) {
-            GroupWrite::diverge();
+            $this->text->group->diverge();
         }
 
         return $written[0];
@@ -453,7 +453,7 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * `WriteMemo::remember()` for a traced write, except while the writes of a check are recorded. The flag of the
+     * `$this->plan->remember()` for a traced write, except while the writes of a check are recorded. The flag of the
      * write is the `$bareRepaired` it leaves.
      *
      * @template T
@@ -467,8 +467,8 @@ trait WriteCandidateAndSourceRules
     private function remembered(string $kind, array $inputs, Closure $write): mixed
     {
         $inputs[] = $this->bareRepaired;
-        $inputs[] = GroupWrite::active();
-        [$result, $this->bareRepaired] = $this->captured !== null ? $write() : WriteMemo::remember($kind, $inputs, $write);
+        $inputs[] = $this->text->group->active();
+        [$result, $this->bareRepaired] = $this->captured !== null ? $write() : $this->plan->remember($kind, $inputs, $write);
 
         return $result;
     }
@@ -529,7 +529,13 @@ trait WriteCandidateAndSourceRules
      */
     private function writeInternal(array $tree, ?array $layout, array $options, ?RepairTrace $trace): WriteResult
     {
-        $w = new State($this->facts($layout), ($options['alignTables'] ?? false) === true, ($options['normalize'] ?? false) === true);
+        $w = new State(
+            $this->facts($layout),
+            ($options['alignTables'] ?? false) === true,
+            ($options['normalize'] ?? false) === true,
+            $this->text,
+            $this->compare,
+        );
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);

@@ -103,8 +103,8 @@ trait WriteGroupReadback
         // Nothing to prune needs no fingerprint: the read-back and the trimmed tree are compared in one walk (carve-php#5965).
         $removed = [];
         $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
-        if (ReadbackRound::memoActive() && !isset($options['extensions'])) {
-            $read = ReadbackRound::read($result->source, $options);
+        if ($this->compare->memoActive() && !isset($options['extensions'])) {
+            $read = $this->compare->read($result->source, $options);
         } else {
             $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
             $read = TreeEncoder::decodedForWriter(Carve::parse($result->source, $parseOptions));
@@ -633,44 +633,44 @@ trait WriteGroupReadback
      */
     private function localWrite(array $tree, ?array $layout, array $options, bool $conservative, bool $bareSigils = false): array
     {
-        Text::$recorded = [];
-        Text::$recordedDecided = [];
-        Text::$recordedPairs = [];
-        Text::$recordedOwn = [];
-        Text::$recordedSpelling = [];
-        Text::$unrecorded = false;
-        Text::$undecided = false;
-        Text::$caseFive = false;
-        Text::$gluedElsewhere = false;
-        Text::$closesFence = false;
-        Text::$cellTicks = false;
-        Text::$cellKinds = false;
-        Text::$conservative = $conservative;
-        Text::$bareSigils = $bareSigils;
+        $this->text->recorded = [];
+        $this->text->recordedDecided = [];
+        $this->text->recordedPairs = [];
+        $this->text->recordedOwn = [];
+        $this->text->recordedSpelling = [];
+        $this->text->unrecorded = false;
+        $this->text->undecided = false;
+        $this->text->caseFive = false;
+        $this->text->gluedElsewhere = false;
+        $this->text->closesFence = false;
+        $this->text->cellTicks = false;
+        $this->text->cellKinds = false;
+        $this->text->conservative = $conservative;
+        $this->text->bareSigils = $bareSigils;
         try {
             $result = $this->writeInternal($tree, $layout, $options, null);
-            $this->cellTicks = Text::$cellTicks;
-            $this->cellKinds = Text::$cellKinds;
-            $this->localOwn = Text::$recordedOwn;
-            $this->localCaseFive = Text::$caseFive;
-            $this->localGluedElsewhere = Text::$gluedElsewhere;
-            $this->localClosesFence = Text::$closesFence;
-            $this->localSpelling = Text::spelling();
+            $this->cellTicks = $this->text->cellTicks;
+            $this->cellKinds = $this->text->cellKinds;
+            $this->localOwn = $this->text->recordedOwn;
+            $this->localCaseFive = $this->text->caseFive;
+            $this->localGluedElsewhere = $this->text->gluedElsewhere;
+            $this->localClosesFence = $this->text->closesFence;
+            $this->localSpelling = $this->text->spelling();
 
-            return [$result, Text::$recorded ?? [], Text::$undecided, Text::$recordedDecided, Text::$recordedPairs];
+            return [$result, $this->text->recorded ?? [], $this->text->undecided, $this->text->recordedDecided, $this->text->recordedPairs];
         } finally {
-            Text::$recorded = null;
-            Text::$recordedDecided = [];
-            Text::$recordedPairs = [];
-            Text::$recordedOwn = [];
-            Text::$recordedSpelling = [];
-            Text::$unrecorded = false;
-            Text::$undecided = false;
-            Text::$caseFive = false;
-            Text::$gluedElsewhere = false;
-            Text::$closesFence = false;
-            Text::$conservative = false;
-            Text::$bareSigils = false;
+            $this->text->recorded = null;
+            $this->text->recordedDecided = [];
+            $this->text->recordedPairs = [];
+            $this->text->recordedOwn = [];
+            $this->text->recordedSpelling = [];
+            $this->text->unrecorded = false;
+            $this->text->undecided = false;
+            $this->text->caseFive = false;
+            $this->text->gluedElsewhere = false;
+            $this->text->closesFence = false;
+            $this->text->conservative = false;
+            $this->text->bareSigils = false;
         }
     }
 }

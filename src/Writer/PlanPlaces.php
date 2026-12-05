@@ -23,16 +23,6 @@ final class PlanPlaces
     ];
 
     /**
-     * @var array<string, int>
-     */
-    private static array $beforeIds = [];
-
-    /**
-     * @var array<int, string>
-     */
-    private static array $beforeNames = [];
-
-    /**
      * @var int
      */
     private const MAX_DEPTH = 200;
@@ -85,7 +75,7 @@ final class PlanPlaces
                 foreach (self::slots($node) as $slot => $children) {
                     $childPath = $listPath . '/' . $at . '/' . $slot;
                     if (self::isLeafPlace($type, $slot)) {
-                        $plan->places[$childPath] = self::pack($inner);
+                        $plan->places[$childPath] = self::pack($inner, $plan);
                     }
                     $pending[] = [$children, $childPath, $depth + 1, $below, $inner];
                 }
@@ -124,7 +114,7 @@ final class PlanPlaces
         $item = ($bits >> 11) & 3;
         $place['item'] = $item === 1 ? 'plain' : ($item === 2 ? 'task' : null);
         $before = $bits >> 13;
-        $place['before'] = $before === 0 ? null : (self::$beforeNames[$before] ?? null);
+        $place['before'] = $before === 0 ? null : ($plan->beforeNames[$before] ?? null);
 
         return $place;
     }
@@ -132,7 +122,7 @@ final class PlanPlaces
     /**
      * @phpstan-param Place $place
      */
-    private static function pack(array $place): int
+    private static function pack(array $place, Plan $plan): int
     {
         $bits = 0;
         foreach (self::FLAGS as $at => $name) {
@@ -147,11 +137,11 @@ final class PlanPlaces
         };
         $before = $place['before'];
         if ($before !== null) {
-            $id = self::$beforeIds[$before] ?? null;
+            $id = $plan->beforeIds[$before] ?? null;
             if ($id === null) {
-                $id = count(self::$beforeNames) + 1;
-                self::$beforeIds[$before] = $id;
-                self::$beforeNames[$id] = $before;
+                $id = count($plan->beforeNames) + 1;
+                $plan->beforeIds[$before] = $id;
+                $plan->beforeNames[$id] = $before;
             }
             $bits |= $id << 13;
         }

@@ -195,8 +195,8 @@ trait WriteReferenceAndAttributeChecks
      */
     private function readTree(string $source, array $options): array
     {
-        if (ReadbackRound::memoActive() && !isset($options['extensions'])) {
-            return ReadbackRound::read($source, $options);
+        if ($this->compare->memoActive() && !isset($options['extensions'])) {
+            return $this->compare->read($source, $options);
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
 

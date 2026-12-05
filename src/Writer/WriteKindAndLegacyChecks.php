@@ -100,7 +100,7 @@ trait WriteKindAndLegacyChecks
             if ($sourceBare !== null) {
                 return $sourceBare;
             }
-            $readBare = ReadbackRound::read($bare, $options);
+            $readBare = $this->compare->read($bare, $options);
             $wanted ??= $this->trimmedPrint($tree, $layout, $options);
             $firstBare = [$bare, $readBare, ...RepairPlanner::readPrints($readBare), $wanted, $firstRanges];
             $bareHolds = $firstBare[2] === $wanted;
@@ -233,11 +233,11 @@ trait WriteKindAndLegacyChecks
     ): ?WriteResult {
         $marked = $this->markedCandidate($tree, $layout, $options, [], $bare);
         $markedBare = [$bare, $marked];
-        $reported = ReadbackRound::compare($marked, $readBare, $tree, $wanted, false)['openers'];
+        $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false)['openers'];
         $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         $unsettledByKind = $expanded !== $localEscapes;
         if ($unsettledByKind && !$noteRound) {
-            $reported = ReadbackRound::compare($marked, $readBare, $tree, $wanted, false, true)['openers'];
+            $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false, true)['openers'];
             $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
         }
         if ($unsettledByKind && !$noteRound && !$cellTicks && !$this->procedureRisk($tree, $bare)) {
@@ -519,7 +519,7 @@ trait WriteKindAndLegacyChecks
                     ? $markedBare[1]
                     : $this->markedCandidate($tree, $layout, $options, $glued, $bareSource);
                 $planner = new RepairPlanner($tree, $layout, $options, $glued, $treePrint, $this);
-                $planner->startFrom($bare, ReadbackRound::compare($bare, $read, $tree, $treePrint, false), $readParts, $glued);
+                $planner->startFrom($bare, $this->compare->compare($bare, $read, $tree, $treePrint, false), $readParts, $glued);
                 unset($bare);
             }
             unset($read);
@@ -588,7 +588,7 @@ trait WriteKindAndLegacyChecks
             [$bareSource, $read, $readPrint, $readParts, , $bareRanges] = $firstBare;
         } elseif ($read === null || $glued !== []) {
             $bareSource = $this->recordedBare($tree, $layout, $options, $glued, $bareRanges);
-            $read = ReadbackRound::read($bareSource, $options);
+            $read = $this->compare->read($bareSource, $options);
             [$readPrint, $readParts] = RepairPlanner::readPrints($read);
         }
         if ($bareSource === null) {
