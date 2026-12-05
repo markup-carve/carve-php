@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\Value\Attributes;
+
 /**
  * The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang`
  * field (C2-A-037).
@@ -199,6 +201,26 @@ final class Attrs
             $copy->mergeSemanticVariants();
         }
         $node->f['attrs'] = $copy;
+    }
+
+    /**
+     * Finish an attribute builder for a readonly AST node. The language stays on the node itself.
+     * The block or inline builder owns this instance after its subtree closes.
+     */
+    public function finishTyped(bool $span = false): ?Attributes
+    {
+        if (!$span) {
+            $this->mergeSemanticVariants();
+        }
+        if ($this->id === null && $this->classes === [] && $this->pairs === []) {
+            return null;
+        }
+
+        return new Attributes(
+            id: $this->id,
+            classes: $this->classes === [] ? null : array_values($this->classes),
+            keyValues: $this->pairs === [] ? null : array_values($this->pairs),
+        );
     }
 
     private function mergeSemanticVariants(): void
