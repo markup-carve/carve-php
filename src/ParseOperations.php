@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
@@ -47,14 +48,17 @@ trait ParseOperations
  * Parse and resolve: the tree of a source.
  *
  * @param string $source
- * @param array<string, mixed> $options
+ * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
  * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
  *
  * @return \MarkupCarve\Carve\Node
  */
-    public static function parse(string $source, array $options = [], bool $positions = true): Node
+    public static function parse(string $source, TypedOptions|array $options = [], bool $positions = true): Node
     {
-        $doc = self::parsed($source, Options::from(self::normalize($options), ['parse', 'resolve']))[0];
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
+        $doc = self::parsed($source, $opts)[0];
 
         return $positions ? self::remember($doc, $source) : $doc;
     }
@@ -63,14 +67,19 @@ trait ParseOperations
      * Parse and resolve, with the entries of the parse channel (C2-A-173).
      *
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\ParseResult
      */
-    public static function parseWithDiagnostics(string $source, array $options = [], bool $positions = true): ParseResult
-    {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
+    public static function parseWithDiagnostics(
+        string $source,
+        TypedOptions|array $options = [],
+        bool $positions = true,
+    ): ParseResult {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
@@ -81,14 +90,16 @@ trait ParseOperations
      * Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
      *
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\LayoutResult
      */
-    public static function parseWithLayout(string $source, array $options = [], bool $positions = true): LayoutResult
+    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): LayoutResult
     {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
