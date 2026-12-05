@@ -500,7 +500,7 @@ final class BlockReader
             return [['type' => 'div', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)];
         }
         [$first, $level, $at] = $opening;
-        $this->sectionAttributes($node);
+        $this->sectionAttributes($node, !$top);
         $heading = $this->heading($first, $level, $this->sectionId($node, $first));
 
         return array_merge([$heading], $this->flow(array_slice($node->children, $at + 1), $node, $top));
@@ -547,7 +547,7 @@ final class BlockReader
     /**
      * C2-M-027: a render writes no attribute but the id on the section it opens at a heading.
      */
-    private function sectionAttributes(HtmlNode $node): void
+    private function sectionAttributes(HtmlNode $node, bool $snippetAlreadyReported): void
     {
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
@@ -558,7 +558,9 @@ final class BlockReader
                 continue;
             }
             if (Attrs::isCarrier($name)) {
-                $this->context->ignoredCarrier($node, $name, 'a section reads only the id carriers');
+                if ($name !== 'data-carve-snippet' || !$snippetAlreadyReported) {
+                    $this->context->ignoredCarrier($node, $name, 'a section reads only the id carriers');
+                }
 
                 continue;
             }

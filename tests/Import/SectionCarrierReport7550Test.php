@@ -44,4 +44,12 @@ final class SectionCarrierReport7550Test extends TestCase
         self::assertSame(['import-attribute-dropped', 'import-carrier-ignored'], $result->codes());
         self::assertSame('Carrier data-carve-tight ignored: a section reads only the id carriers', $result->diagnostics[1]->message);
     }
+
+    public function testNestedSectionReportsACarrierOnlyOnce(): void
+    {
+        $result = Carve::importHtml('<div><section id=a data-carve-snippet="1:inline:$x"><h1>T</h1></section></div>');
+
+        self::assertSame(['import-carrier-ignored'], $result->codes());
+        self::assertSame('Carrier data-carve-snippet ignored: a block use is read only from a paragraph', $result->diagnostics[0]->message);
+    }
 }
