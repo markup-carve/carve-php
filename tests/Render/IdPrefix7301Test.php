@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -48,5 +49,30 @@ final class IdPrefix7301Test extends TestCase
     {
         $this->expectException(OptionError::class);
         Carve::render('Hello', ['idPrefix' => 'bad prefix']);
+    }
+
+    public function testTrustedRawHtmlIsUnchanged(): void
+    {
+        $source = "```=html\n<a id=\"raw\" href=\"#raw\">x</a>\n```\n";
+        self::assertStringContainsString(
+            '<a id="raw" href="#raw">x</a>',
+            Carve::render($source, ['idPrefix' => 'u-', 'rawHtml' => true]),
+        );
+    }
+
+    public function testCodeGroupControls(): void
+    {
+        $source = "::: code-group\n```js [Install]\nnpm i\n```\n:::\n";
+        foreach (['css', 'aria'] as $mode) {
+            $html = Carve::render($source, ['extensions' => [CodeGroup::bundle(mode: $mode)], 'idPrefix' => 'u-']);
+            self::assertStringContainsString('id="u-codegroup-1-tab-1"', $html);
+            if ($mode === 'css') {
+                self::assertStringContainsString('name="u-codegroup-1"', $html);
+                self::assertStringContainsString('for="u-codegroup-1-tab-1"', $html);
+            } else {
+                self::assertStringContainsString('aria-controls="u-codegroup-1-panel-1"', $html);
+                self::assertStringContainsString('aria-labelledby="u-codegroup-1-tab-1"', $html);
+            }
+        }
     }
 }
