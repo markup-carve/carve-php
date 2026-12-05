@@ -39,6 +39,9 @@ use WeakMap;
  */
 final class DjotInlineParser extends InlineParser
 {
+    use DjotInlineLinks;
+    use DjotInlineScan;
+
     /**
      * Plain double quote opener positions; forced openers have a separate Djot stack.
      *
@@ -302,12 +305,24 @@ final class DjotInlineParser extends InlineParser
      */
     private array $delimiterScanEnds = [];
 
+    /**
+     * The source position of the text currently indexed by delimiterScanEnds.
+     */
+    private int $scanOrigin = 0;
+
+    /**
+     * The offset of a nested substring in the indexed text.
+     */
+    private int $scanOffset = 0;
+
     protected function parseInlines(Node $parent, string $text, int $origin = 0): void
     {
         $outerText = $this->bracketScanText;
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
         $outerDelimiterEnds = $this->delimiterScanEnds;
+        $outerScanOrigin = $this->scanOrigin;
+        $outerScanOffset = $this->scanOffset;
         try {
             if ($this->imageDepth > 0 && !$this->flattening && $this->inlineDepth >= self::MAX_INLINE_DEPTH) {
                 $this->parseFlattened($parent, $text, $origin);
@@ -320,6 +335,8 @@ final class DjotInlineParser extends InlineParser
             $this->bracketScanEnds = $outerEnds;
             $this->bracketScanLabelEnds = $outerLabelEnds;
             $this->delimiterScanEnds = $outerDelimiterEnds;
+            $this->scanOrigin = $outerScanOrigin;
+            $this->scanOffset = $outerScanOffset;
         }
     }
 
@@ -453,284 +470,6 @@ final class DjotInlineParser extends InlineParser
     private int $imageDepth = 0;
 
     /**
-     * @var string What the alt text read last adds to a reference key.
-     */
-    private string $altKey = '';
-
-    protected function parseImage(string $text, int $pos): ?array
-    {
-        // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
-        if (self::noteRefEnd($text, $pos + 1) !== null) {
-            return null;
-        }
-        $this->imageDepth++;
-        try {
-            $result = parent::parseImage($text, $pos);
-            if ($result !== null && $this->keyDepth > 0) {
-                $this->referenceText->set($result['node'], $this->altKey);
-            }
-            if (
-                $result !== null && $this->blockParser instanceof DjotBlockParser
-                && $this->blockParser->referenceKey($result['node']) === ''
-            ) {
-                $end = $this->findBalancedBracketEnd($text, $pos + 1);
-                $labelEnd = $this->bracketScanLabelEnds[$pos + 1] ?? null;
-                if ($end !== null && $labelEnd !== null && $result['pos'] === $labelEnd + 1) {
-                    $this->emptyReferenceSources[$result['node']] = substr($text, $end, $result['pos'] - $end);
-                }
-            }
-
-            return $result;
-        } finally {
-            $this->imageDepth--;
-        }
-    }
-
-    protected function parseFootnoteRef(string $text, int $pos): ?array
-    {
-        $result = self::noteRefEnd($text, $pos) === null ? null : parent::parseFootnoteRef($text, $pos);
-        if ($result !== null) {
-            // The library drops the attributes of a reference (carve#7561).
-            $result['pos'] = $this->applyConsecutiveAttributes($result['node'], $text, $result['pos']);
-        }
-
-        return $result;
-    }
-
-    /**
-     * Where the footnote reference at `$at` ends. An unescaped `[` before the first `]` makes the label invalid, so
-     * the opener stays a plain bracket, as in djot.js (carve#7256).
-     */
-    private static function noteRefEnd(string $text, int $at): ?int
-    {
-        if (preg_match('/\G\[\^[^\]]+\]/', $text, $match, 0, $at) !== 1) {
-            return null;
-        }
-        $slashes = 0;
-        $end = $at + strlen($match[0]) - 1;
-        for ($i = $at + 2; $i < $end; $i++) {
-            if ($text[$i] === '\\') {
-                $slashes++;
-
-                continue;
-            }
-            if ($text[$i] === '[' && $slashes % 2 === 0) {
-                return null;
-            }
-            $slashes = 0;
-        }
-
-        return $end + 1;
-    }
-
-    private bool $flattening = false;
-
-    /**
-     * Inside an image label only the alt reads the inlines, so past the library's depth guard, which keeps the rest as
-     * literal source, the label loses its link and image brackets in one pass and its other inlines are read once more.
-     */
-    private function parseFlattened(Node $parent, string $text, int $origin): void
-    {
-        $depth = $this->inlineDepth;
-        $this->flattening = true;
-        $this->inlineDepth = 0;
-        try {
-            parent::parseInlines($parent, self::withoutLabelBrackets($text), $origin);
-        } finally {
-            $this->inlineDepth = $depth;
-            $this->flattening = false;
-        }
-    }
-
-    private static function withoutLabelBrackets(string $text): string
-    {
-        $out = [];
-        $openers = [];
-        $length = strlen($text);
-        $at = 0;
-        while ($at < $length) {
-            $char = $text[$at];
-            if ($char === '\\' && $at + 1 < $length) {
-                $out[] = substr($text, $at, 2);
-                $at += 2;
-            } elseif ($char === '`') {
-                $end = self::codeSpanEnd($text, $at);
-                $out[] = substr($text, $at, $end - $at);
-                $at = $end;
-            } elseif ($char === '[' || ($char === '!' && ($text[$at + 1] ?? '') === '[')) {
-                $openers[] = count($out);
-                $out[] = $char === '!' ? '![' : '[';
-                $at += strlen($out[array_key_last($out)]);
-            } else {
-                $end = $char === ']' && $openers !== [] ? self::labelCloserEnd($text, $at + 1) : null;
-                if ($end !== null) {
-                    $out[array_pop($openers)] = '';
-                    $at = $end;
-                } else {
-                    $out[] = $char;
-                    $at++;
-                }
-            }
-        }
-
-        return implode('', $out);
-    }
-
-    /**
-     * Where the code span opened by the backtick run at `$at` ends, or the end of the run when no run of its length
-     * closes it.
-     */
-    private static function codeSpanEnd(string $text, int $at): int
-    {
-        $run = strspn($text, '`', $at);
-        $from = $at + $run;
-        while (($next = strpos($text, '`', $from)) !== false) {
-            $length = strspn($text, '`', $next);
-            if ($length === $run) {
-                return $next + $length;
-            }
-            $from = $next + $length;
-        }
-
-        return $at + $run;
-    }
-
-    /**
-     * Where the destination, reference or attributes after a label's `]` end, or null when none follows.
-     */
-    private static function labelCloserEnd(string $text, int $at): ?int
-    {
-        $closers = ['(' => ')', '[' => ']', '{' => '}'];
-        $close = $closers[$text[$at] ?? ''] ?? null;
-        if ($close === null) {
-            return null;
-        }
-        $end = strpos($text, $close, $at + 1);
-
-        return $end === false ? null : $end + 1;
-    }
-
-    /**
-     * The library link with the brackets of `findBalancedBracketEnd()`: a reference label ends where djot.js ends it,
-     * and `]{` before a brace delimiter closes a span, as in djot.js. A brace that starts an attribute block the
-     * library refuses leaves the brackets text (djot.js 00eb258).
-     *
-     * @return array{node: \Djot\Node\Inline\InlineNode, pos: int}|array{unclosed_link: true, link_text: string, continue_pos: int}|null
-     */
-    protected function parseLink(string $text, int $pos): ?array
-    {
-        $end = $this->findBalancedBracketEnd($text, $pos);
-        $next = $end === null ? '' : ($text[$end + 1] ?? '');
-        if ($end !== null && $next === '[') {
-            $labelEnd = $this->bracketScanLabelEnds[$pos] ?? null;
-            if ($labelEnd !== null) {
-                return $this->referenceLink($text, $pos, $end, $labelEnd);
-            }
-        }
-        $result = parent::parseLink($text, $pos);
-        if (isset($result['node']) && $result['node'] instanceof Link && $end !== null && $next === '(') {
-            $this->restoreEscapedDestinationSpaces($result['node'], $text, $end + 1);
-        }
-        if ($result === null && $end !== null && $next === '{' && strpbrk($text[$end + 2] ?? ' ', '_*~^+=\'"-') !== false) {
-            $span = new Span();
-            $this->parseInlines($span, substr($text, $pos + 1, $end - $pos - 1), $this->textOrigin + $pos + 1);
-
-            return ['node' => $span, 'pos' => $end + 1];
-        }
-
-        return $result;
-    }
-
-    /**
-     * The Djot library retains an escaped space's backslash in a destination. Read the source spelling here, while
-     * one escaped backslash followed by a space is still distinguishable from a backslash escaping that space.
-     */
-    private function restoreEscapedDestinationSpaces(Link $link, string $text, int $open): void
-    {
-        $end = $this->findLinkDestinationEnd($text, $open);
-        if ($end === null) {
-            return;
-        }
-        $raw = substr($text, $open + 1, $end - $open - 2);
-        if (!str_contains($raw, '\\ ')) {
-            return;
-        }
-        $raw = preg_replace('/(?:\r\n|\r|\n)[ \t]*/', '', $raw) ?? $raw;
-        $raw = preg_replace_callback(
-            '/(\\\\+) /',
-            static fn (array $match): string => substr($match[1], 0, strlen($match[1]) - strlen($match[1]) % 2) . ' ',
-            $raw,
-        ) ?? $raw;
-        $url = preg_replace('/\\\\([!"#$%&\'()*+,\-.\/:;<=>?@\[\\\\\]\^_`{|}~])/', '$1', $raw) ?? $raw;
-        $previous = $link->getDestination();
-        if (
-            $this->blockParser instanceof DjotBlockParser && $previous !== null
-            && str_starts_with($previous, '#') && str_starts_with($url, '#')
-        ) {
-            $this->blockParser->correctLastAnchorLink(substr($previous, 1), substr($url, 1));
-        }
-        $link->setDestination($url);
-    }
-
-    /**
-     * A reference link as djot.js reads it: the label ends at `$labelEnd`, and an empty label takes the text content
-     * of the link (`getStringContent`). Both are trimmed with their white space runs collapsed.
-     *
-     * @return array{node: \Djot\Node\Inline\Link, pos: int}
-     */
-    private function referenceLink(string $text, int $pos, int $end, int $labelEnd): array
-    {
-        $linkText = substr($text, $pos + 1, $end - $pos - 1);
-        $label = substr($text, $end + 2, $labelEnd - $end - 2);
-        $link = new Link();
-        $this->keyDepth += $label === '' ? 1 : 0;
-        $this->parseInlines($link, $linkText, $this->textOrigin + $pos + 1);
-        $this->keyDepth -= $label === '' ? 1 : 0;
-        $ref = $label === '' ? $this->referenceText->of($link, $linkText, !str_contains($linkText, '][')) : self::unescapeLabel($label);
-        $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
-        $link->setReferenceLabel($label === '' ? '' : $ref);
-        $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
-        $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
-        if ($ref === '' && $endPos === $labelEnd + 1) {
-            $this->emptyReferenceSources[$link] = substr($text, $end, $endPos - $end);
-        }
-        if ($this->blockParser->defersReferences()) {
-            $this->blockParser->deferReference($link, $ref, $location['line'], $location['column']);
-
-            return ['node' => $link, 'pos' => $endPos];
-        }
-        $definition = $this->blockParser->getReference($ref);
-        if ($definition === null) {
-            $this->blockParser->addUndefinedReferenceWarning($ref, $location['line'], $location['column'], true);
-
-            return ['node' => $link, 'pos' => $endPos];
-        }
-        $this->blockParser->markReferenceUsed($ref, $this->currentLine);
-        $link->setDestination($definition->url);
-        foreach ($definition->attributes as $key => $value) {
-            if ($key === 'class') {
-                $link->addClass((string)$value);
-            } elseif ($link->getAttribute($key) === null) {
-                $link->setAttribute($key, (string)$value);
-            }
-        }
-
-        return ['node' => $link, 'pos' => $endPos];
-    }
-
-    /**
-     * djot.js matches an explicit label by its text, so a backslash escape counts as the character it escapes.
-     */
-    private static function unescapeLabel(string $label): string
-    {
-        if (!str_contains($label, '\\')) {
-            return $label;
-        }
-
-        return preg_replace('/\\\\([!-\/:-@\[-`{-~ ])/', '$1', $label) ?? $label;
-    }
-
-    /**
      * The `]` that closes the `[` at `$open`, found the way djot.js matches openers: a `]` closes the last open `[`
      * only when `(`, `[` or `{` follows it, any other `]` is text (carve#6665), and a closing emphasis or quote drops
      * the openers inside it. After `][` the link text closes only once its label does: the label's `[` is no opener,
@@ -752,6 +491,19 @@ final class DjotInlineParser extends InlineParser
     private function scanText(string $text): void
     {
         if ($text !== $this->bracketScanText) {
+            $offset = $this->textOrigin - $this->scanOrigin;
+            if (
+                $this->bracketScanText !== null && $offset >= 0
+                && $offset + strlen($text) <= strlen($this->bracketScanText)
+                && !str_contains($this->bracketScanText, '[') && !str_contains($this->bracketScanText, ']')
+                && substr_compare($this->bracketScanText, $text, $offset, strlen($text)) === 0
+            ) {
+                $this->scanOffset = $offset;
+
+                return;
+            }
+            $this->scanOrigin = $this->textOrigin;
+            $this->scanOffset = 0;
             $this->bracketScanText = $text;
             $this->bracketScanEnds = [];
             $this->bracketScanLabelEnds = [];
@@ -776,12 +528,12 @@ final class DjotInlineParser extends InlineParser
             return parent::parseBracedInline($text, $pos);
         }
         $this->scanText($text);
-        $close = $this->delimiterScanEnds[$pos] ?? null;
-        if ($close === null) {
+        $close = $this->delimiterScanEnds[$pos + $this->scanOffset] ?? null;
+        if ($close === null || $close - $this->scanOffset >= strlen($text)) {
             return null;
         }
 
-        return $this->scannedSpan($text, $pos, $close, 2, new $nodeClass());
+        return $this->scannedSpan($text, $pos, $close - $this->scanOffset, 2, new $nodeClass());
     }
 
     /**
@@ -801,9 +553,10 @@ final class DjotInlineParser extends InlineParser
             return parent::parseDelimited($text, $pos, $delimiter, $nodeClass);
         }
         $this->scanText($text);
-        $close = $this->delimiterScanEnds[$pos] ?? null;
+        $close = $this->delimiterScanEnds[$pos + $this->scanOffset] ?? null;
 
-        return $close === null ? null : $this->scannedSpan($text, $pos, $close, 1, new $nodeClass());
+        return $close === null || $close - $this->scanOffset >= strlen($text)
+            ? null : $this->scannedSpan($text, $pos, $close - $this->scanOffset, 1, new $nodeClass());
     }
 
     /**
@@ -819,209 +572,6 @@ final class DjotInlineParser extends InlineParser
         }
 
         return ['node' => $node, 'pos' => $end];
-    }
-
-    /**
-     * @param string $text
-     * @param int|null $own The `[` the scan starts at, or null to scan the whole text.
-     *
-     * @return int|null The `]` that closes `$own`.
-     */
-    private function scanBrackets(string $text, ?int $own): ?int
-    {
-        /** @var array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers kind, start, end and label `]` of each open opener */
-        $openers = [];
-        /** @var array<string, array<int, int>> $byKind the index in `$openers` of each open opener, by kind */
-        $byKind = ['[' => []];
-        if ($own !== null) {
-            self::pushOpener($openers, $byKind, '[', $own, $own);
-        }
-        $length = strlen($text);
-        $at = $own === null ? 0 : $own + 1;
-        while ($at < $length) {
-            $at += strcspn($text, self::BRACKET_SCAN_STOPS, $at);
-            if ($at >= $length) {
-                break;
-            }
-            $skipped = $this->skippedEnd($text, $at);
-            if ($skipped !== null) {
-                $at = $skipped;
-
-                continue;
-            }
-            $char = $text[$at];
-            if ($char === '[') {
-                self::pushOpener($openers, $byKind, '[', $at, $at);
-                $at++;
-
-                continue;
-            }
-            if ($char === ']') {
-                $resume = $this->closeBracket($text, $at, $openers, $byKind, $own);
-                if ($resume === null) {
-                    return $this->bracketScanEnds[(int)$own];
-                }
-                $at = $resume;
-
-                continue;
-            }
-            $at = $this->matchDelimiter($text, $at, $openers, $byKind, $own === null);
-        }
-        $this->dropOpeners($openers, $byKind, 0);
-
-        return null;
-    }
-
-    /**
-     * Where an escape, a verbatim span, an autolink or a footnote reference at `$at` ends; null when none starts there.
-     */
-    private function skippedEnd(string $text, int $at): ?int
-    {
-        $next = $text[$at + 1] ?? '';
-
-        return match ($text[$at]) {
-            '\\' => $next === '' ? null : $at + 2,
-            '`' => $this->findVerbatimEnd($text, $at),
-            '<' => $this->findAutolinkEnd($text, $at),
-            '[' => $next === '^' ? self::noteRefEnd($text, $at) : null,
-            default => null,
-        };
-    }
-
-    /**
-     * @param string $text
-     * @param int $at
-     * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
-     * @param array<string, array<int, int>> $byKind
-     * @param int|null $own
-     *
-     * @return int|null Where the scan goes on, or null once the scan's own `[` has closed.
-     */
-    private function closeBracket(string $text, int $at, array &$openers, array &$byKind, ?int $own): ?int
-    {
-        if ($byKind['['] === []) {
-            return $at + 1;
-        }
-        $index = (int)end($byKind['[']);
-        $start = $openers[$index][1];
-        if (isset($openers[$index][3])) {
-            $this->bracketScanEnds[$start] = $openers[$index][3];
-            $this->bracketScanLabelEnds[$start] = $at;
-            if ($start === $own) {
-                return null;
-            }
-            $this->dropOpeners($openers, $byKind, $index);
-
-            return $at + 1;
-        }
-        $next = $text[$at + 1] ?? '';
-        if ($next === '[') {
-            $this->dropOpeners($openers, $byKind, $index + 1);
-            $opener = $openers[$index];
-            $opener[3] = $at;
-            $openers[$index] = $opener;
-            $this->bracketScanEnds[$at + 1] ??= null;
-
-            return $at + 2;
-        }
-        if ($next !== '(' && $next !== '{') {
-            return $at + 1;
-        }
-        $this->bracketScanEnds[$start] = $at;
-        if ($start === $own) {
-            return null;
-        }
-        $this->dropOpeners($openers, $byKind, $index);
-        if ($next === '(') {
-            return $this->findLinkDestinationEnd($text, $at + 1) ?? $at + 1;
-        }
-        $attributeEnd = $this->findAttributeEnd($text, $at + 1);
-        if ($attributeEnd !== null && $this->isValidAttrPayload(substr($text, $at + 2, $attributeEnd - $at - 2))) {
-            return $attributeEnd + 1;
-        }
-
-        return $at + 1;
-    }
-
-    /**
-     * djot.js `betweenMatched`: a closer matches the last opener of its kind and drops every opener after it.
-     *
-     * @param string $text
-     * @param int $at
-     * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
-     * @param array<string, array<int, int>> $byKind
-     * @param bool $whole Whether the scan reads the whole text, so its closers are the ones djot.js matches.
-     */
-    private function matchDelimiter(string $text, int $at, array &$openers, array &$byKind, bool $whole): int
-    {
-        $char = $text[$at];
-        $next = $text[$at + 1] ?? '';
-        if ($char === '{') {
-            if ($next !== '' && str_contains(self::DELIMITERS, $next)) {
-                self::pushOpener($openers, $byKind, '{' . $next, $at, $at + 1);
-
-                return $at + 2;
-            }
-
-            return $at + 1;
-        }
-        $braced = $next === '}';
-        $before = $at > 0 ? $text[$at - 1] : ' ';
-        if ($braced || !ctype_space($before)) {
-            $kind = $braced ? '{' . $char : $char;
-            $index = ($byKind[$kind] ?? []) === [] ? null : end($byKind[$kind]);
-            if ($index !== null && $openers[$index][2] !== $at - 1) {
-                if ($whole) {
-                    $this->delimiterScanEnds[$openers[$index][1]] = $at;
-                    $this->recordPair($openers[$index][2], $at);
-                }
-                $this->dropOpeners($openers, $byKind, $index);
-
-                return $at + ($braced ? 2 : 1);
-            }
-        }
-        if ($braced || $next === '' || ctype_space($next) || str_contains('+=-', $char)) {
-            return $at + ($braced ? 2 : 1);
-        }
-        if ($char === "'" && $at > 0 && !str_contains(" \t\r\n\"'-([", $before)) {
-            return $at + 1;
-        }
-        self::pushOpener($openers, $byKind, $char, $at, $at);
-
-        return $at + 1;
-    }
-
-    /**
-     * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
-     * @param array<string, array<int, int>> $byKind
-     * @param int $end
-     * @param int $start
-     * @param string $kind
-     */
-    private static function pushOpener(array &$openers, array &$byKind, string $kind, int $start, int $end): void
-    {
-        $byKind[$kind][] = count($openers);
-        $openers[] = [$kind, $start, $end];
-    }
-
-    /**
-     * Drops the opener at `$index` and every opener after it, as djot.js `clearOpeners` does; a dropped `[` closes
-     * nowhere.
-     *
-     * @param array<int, array{0: string, 1: int, 2: int, 3?: int}> $openers
-     * @param array<string, array<int, int>> $byKind
-     * @param int $index
-     */
-    private function dropOpeners(array &$openers, array &$byKind, int $index): void
-    {
-        for ($last = count($openers) - 1; $last >= $index; $last--) {
-            [$kind, $start] = $openers[$last];
-            if ($kind === '[' && !array_key_exists($start, $this->bracketScanEnds)) {
-                $this->bracketScanEnds[$start] = null;
-            }
-            array_pop($byKind[$kind]);
-            array_pop($openers);
-        }
     }
 
     /**
