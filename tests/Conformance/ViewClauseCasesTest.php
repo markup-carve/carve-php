@@ -52,8 +52,11 @@ final class ViewClauseCasesTest extends TestCase
             return $actual;
         }
         $out = [];
-        foreach ($expected as $key => $value) {
-            $out[$key] = self::stated($value, $actual[$key] ?? null);
+        foreach ($actual as $key => $value) {
+            if (in_array($key, ['pos', 'segments'], true) && !array_key_exists($key, $expected)) {
+                continue;
+            }
+            $out[$key] = self::stated($expected[$key] ?? null, $value);
         }
 
         return $out;
