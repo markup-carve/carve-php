@@ -223,6 +223,19 @@ final class NodeIdentity6806Test extends TestCase
         self::assertSame('old-b', $after['ast']['children'][1]['columns'][1]['data']['carve.identity']['id'] ?? null);
     }
 
+    public function testColumnInsertionDoesNotDuplicateHostId(): void
+    {
+        $source = "| a |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][0]['data']['carve.identity'] = ['id' => 'old'];
+        $after = Carve::createEditorSession($source, [], $tree)->update([
+            ['from' => 1, 'to' => 1, 'insert' => ' b |'],
+        ]);
+        self::assertNull($after['ast']['children'][0]['columns'][0]['data']['carve.identity'] ?? null);
+        self::assertSame('old', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
+        Carve::validateTree($after['ast']);
+    }
+
     public function testExtensionFallbackNodeKeepsHostId(): void
     {
         $source = ':spoiler[secret]';

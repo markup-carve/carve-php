@@ -273,6 +273,9 @@ final class EditorSession
         }
         $paths = array_column($oldIdentity, 'path', 'id');
         foreach ($identity as $entry) {
+            if (preg_match('~/columns/\d+$~', $entry['path'])) {
+                continue;
+            }
             self::carryHostId($ast, $prior, $paths[$entry['id']] ?? null, $entry['path']);
         }
         self::carryColumnIds($ast, $prior, $oldIdentity, $identity, $changes);
