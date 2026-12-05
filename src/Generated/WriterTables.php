@@ -900,8 +900,10 @@ final class WriterTables
         [
             'rank' => 1,
             'name' => 'bare_brace_before_node',
+            'when' => 'bare_brace_runs_into_tree_node',
+            'escape_at' => 'glued_brace_else_last_inside_before_attribute_else_nearest_before_node',
+            'clause' => 'C2-W-125',
             'action' => 'escape_brace_glued_to_or_nearest_before_node',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -913,8 +915,10 @@ final class WriterTables
         [
             'rank' => 2,
             'name' => 'smart_quote_right_neighbor',
+            'when' => 'right_neighbor_changes_tree_quote_direction',
+            'escape_at' => 'right_neighbor',
+            'clause' => 'C2-W-125',
             'action' => 'escape_neighbor_that_sets_quote_direction',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -926,8 +930,10 @@ final class WriterTables
         [
             'rank' => 3,
             'name' => 'sigil_before_footnote_reference',
+            'when' => 'sigil_precedes_tree_footnote_bracket',
+            'escape_at' => 'sigil_before_bracket',
+            'clause' => 'C2-W-125',
             'action' => 'escape_sigil',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -939,8 +945,10 @@ final class WriterTables
         [
             'rank' => 4,
             'name' => 'dash_followed_by_text_hyphen',
+            'when' => 'tree_dash_followed_by_text_hyphen',
+            'escape_at' => 'first_hyphen_after_tree_dash',
+            'clause' => 'C2-W-125',
             'action' => 'escape_first_hyphen_behind_dash',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -952,8 +960,10 @@ final class WriterTables
         [
             'rank' => 5,
             'name' => 'closer_or_bracket_in_node',
+            'when' => 'closer_bracket_or_sigil_interrupts_tree_node',
+            'escape_at' => 'first_interrupting_character',
+            'clause' => 'C2-W-125',
             'action' => 'escape_first_character_that_ends_node_early',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -965,8 +975,10 @@ final class WriterTables
         [
             'rank' => 6,
             'name' => 'text_lengthens_node',
+            'when' => 'text_after_tree_node_extends_or_invalidates_it',
+            'escape_at' => 'first_text_character_after_node',
+            'clause' => 'C2-W-125',
             'action' => 'escape_text_character_behind_node',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -978,8 +990,10 @@ final class WriterTables
         [
             'rank' => 7,
             'name' => 'smart_quote_before_sigil',
+            'when' => 'escaping_sigil_changes_previous_tree_quote',
+            'escape_at' => 'bracket_else_second_character_of_run',
+            'clause' => 'C2-W-125',
             'action' => 'escape_bracket_or_second_character_instead_of_sigil',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -991,8 +1005,10 @@ final class WriterTables
         [
             'rank' => 8,
             'name' => 'early_footnote_closer',
+            'when' => 'text_footnote_opener_swallows_tree_caret_pair',
+            'escape_at' => 'early_closing_bracket',
+            'clause' => 'C2-W-125',
             'action' => 'escape_closing_bracket_instead_of_opener',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -1004,8 +1020,10 @@ final class WriterTables
         [
             'rank' => 9,
             'name' => 'attribute_key_in_braced_node',
+            'when' => 'braced_tree_node_opener_becomes_attribute_key',
+            'escape_at' => 'first_character_making_attribute_valid',
+            'clause' => 'C2-W-125',
             'action' => 'escape_first_character_that_makes_attribute_valid',
-            'test' => 'parse_candidate_against_tree',
             'clauses' => [
                 'C2-W-088',
                 'C2-W-089',
@@ -1018,9 +1036,9 @@ final class WriterTables
 
     /** C2-W-125 fallback after ordered cases */
     public const REPAIR_FALLBACK = [
-        'choice' => 'first_candidate_that_reads_back',
-        'if_none' => 'keep_case_six_when_it_fits_else_first_fitting_case',
-        'restart' => 'run_c2_w_088_from_repaired_span',
+        'choice' => 'reported_openers_from_bare_and_failed_verify_parses',
+        'verify' => 'parse_complete_candidate_once',
+        'if_none' => 'authored_block_fallback_or_report_loss_or_refuse',
         'clauses' => [
             'C2-W-088',
             'C2-W-091',

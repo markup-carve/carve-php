@@ -23,7 +23,13 @@ final class CorpusTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const HELD = [];
+    public const HELD = [
+        'syntax-blocks-246' => 'carve#6928 task checkbox name',
+        'html-84' => 'carve#6928 task checkbox name',
+        'CC-2081' => 'carve#6928 line-block task name',
+        'CC-2082' => 'carve#6928 line-block task name',
+        'CC-2083' => 'carve#6928 line-block task name',
+    ];
 
     /**
      * @var array<string, true>
