@@ -25,7 +25,9 @@ trait TreeEncodingWalk
     {
         $this->checkViewOrigin($node);
         if ($this->compactEmptyCells && $this->emptyTableCell($node)) {
-            $node->children = [];
+            if ($this->release) {
+                $node->children = [];
+            }
 
             return $positions ? self::EMPTY_TABLE_CELL_FOR_LINT : self::EMPTY_TABLE_CELL_FOR_WRITER;
         }

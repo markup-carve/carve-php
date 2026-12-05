@@ -54,6 +54,18 @@ final class PreparedLintTest extends TestCase
         self::assertEquals($direct, Carve::lint($handle));
     }
 
+    public function testPreparedLintKeepsEmptyTableCellsInTheDocument(): void
+    {
+        $source = "|a|b|\n|||\n";
+        $handle = Carve::prepareLint($source);
+        $before = Carve::encodeTree($handle->document());
+
+        self::assertEquals(Carve::lint($source), Carve::lint($handle));
+        self::assertSame($before, Carve::encodeTree($handle->document()));
+        self::assertEquals(Carve::lint($source), Carve::lint($handle));
+        self::assertSame($before, Carve::encodeTree($handle->document()));
+    }
+
     public function testPreparedLintKeepsIncludeFindingsInTheSameOrder(): void
     {
         $source = "{{ part.crv }}\n";
