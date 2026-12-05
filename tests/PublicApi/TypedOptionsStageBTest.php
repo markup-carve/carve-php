@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -15,14 +16,17 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
+use MarkupCarve\Carve\Generated\Option\SocialContext;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use TypeError;
 
 final class TypedOptionsStageBTest extends TestCase
 {
@@ -75,7 +79,14 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertTrue($edited->toInternal()->rawHtml);
         self::assertSame(Tables::OPTIONS['labels']['default'], $defaults->labels);
         self::assertSame(Tables::OPTIONS['urlPolicy']['default'], $defaults->urlPolicy->toArray());
-        self::assertSame(25, (new Options(maxNodes: 25))->maxNodes);
+        $htmlImport = new Options(maxNodes: 25);
+        self::assertSame(25, $htmlImport->toHtmlImportArray()['maxNodes']);
+        try {
+            $htmlImport->toInternal();
+            self::fail('a HTML-only budget must not be discarded');
+        } catch (OptionError $error) {
+            self::assertSame('option maxNodes: HTML only', $error->getMessage());
+        }
     }
 
     public function testInvalidCountPreservesTheCurrentRefusalPath(): void
@@ -91,17 +102,10 @@ final class TypedOptionsStageBTest extends TestCase
         }
     }
 
-    public function testInvalidEnumPreservesTheCurrentRefusalPath(): void
+    public function testConstructorRequiresEnumCases(): void
     {
-        $this->expectException(OptionError::class);
-        $this->expectExceptionMessage('option profile: bad value');
-        try {
-            new Options(profile: 'not-a-profile');
-        } catch (OptionError $error) {
-            self::assertSame('/profile', $error->path);
-
-            throw $error;
-        }
+        $this->expectException(TypeError::class);
+        new Options(profile: 'article');
     }
 
     public function testNestedOptionsPreserveCurrentRefusalPaths(): void
@@ -121,6 +125,24 @@ final class TypedOptionsStageBTest extends TestCase
                 self::assertContains($error->path, ['/includes', '/urlPolicy', '/social']);
             }
         }
+    }
+
+    public function testSocialContextPreservesArraysAndExplicitNull(): void
+    {
+        $arrayContext = new Social(resolveMention: static fn (): null => null, context: new SocialContext(['tenant' => 1]));
+        $nullContext = new Social(resolveMention: static fn (): null => null, context: new SocialContext(null));
+
+        self::assertSame(['tenant' => 1], $arrayContext->toArray()['context']);
+        self::assertTrue(array_key_exists('context', $nullContext->toArray()));
+        self::assertNull($nullContext->toArray()['context']);
+        self::assertFalse(array_key_exists('context', (new Social())->toArray()));
+        self::assertTrue((new Options(social: $nullContext))->toInternal()->socialHasContext);
+    }
+
+    public function testHtmlImportAdapterCarriesTheNodeBudget(): void
+    {
+        $this->expectException(ImportLimitError::class);
+        Carve::importHtml('<p>hello</p>', (new Options(maxNodes: 0))->toHtmlImportArray());
     }
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void

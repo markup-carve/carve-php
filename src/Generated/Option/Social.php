@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Options as LegacyOptions;
 /**
  * Host social-link settings (C2-H-126).
  *
+ * @phpstan-import-type HostContextValue from SocialContext
  * @internal
  */
 final readonly class Social
@@ -19,14 +20,14 @@ final readonly class Social
         public ?string $tagUrl = null,
         public ?Closure $resolveMention = null,
         public ?Closure $resolveTag = null,
-        public string|int|float|bool|object|null $context = null,
+        public ?SocialContext $context = null,
     ) {
         LegacyOptions::from(['social' => $this->toArray()]);
     }
 
     /**
      * @return array{mentionUrl?: string, tagUrl?: string, resolveMention?: Closure, resolveTag?: Closure,
-     *     context?: string|int|float|bool|object}
+     *     context?: HostContextValue}
      */
     public function toArray(): array
     {
@@ -44,7 +45,7 @@ final readonly class Social
             $out['resolveTag'] = $this->resolveTag;
         }
         if ($this->context !== null) {
-            $out['context'] = $this->context;
+            $out['context'] = $this->context->value;
         }
 
         return $out;
