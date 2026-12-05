@@ -121,13 +121,23 @@ trait OutputOperations
      * which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and
      * `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
      *
-     * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\PreparedLint|string $source
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(PreparedLint|string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
     {
+        if ($options instanceof TypedOptions) {
+            if ($source instanceof PreparedLint) {
+                throw new OptionError('option lint: options belong to prepareLint');
+            }
+
+            return Linter::lint(self::prepareLint($source, $options));
+        }
+
         return Linter::lint($source, self::normalize($options));
     }
 

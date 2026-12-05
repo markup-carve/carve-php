@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,15 @@ final class PreparedLintTest extends TestCase
         } catch (OptionError $error) {
             self::assertSame('/profile', $error->path);
         }
+    }
+
+    public function testTypedLintOptionsMatchTheCurrentLintResult(): void
+    {
+        $source = "[missing][]\n";
+        $rules = ['unresolved-reference-link' => RuleState::Off];
+        $typed = new Options(rules: $rules);
+
+        self::assertEquals(Carve::lint($source, ['rules' => ['unresolved-reference-link' => 'off']]), Carve::lint($source, $typed));
     }
 
     public function testPreparedAndDirectLintReportTheSameFindings(): void
