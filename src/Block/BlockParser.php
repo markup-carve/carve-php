@@ -1114,10 +1114,8 @@ final class BlockParser
             // C2-B-228: only a marker body, not a quote, loses its nested list at its column.
             $body = $candidate->kind === Frame::DLIST ? $this->stack[$owner + 2] ?? null : $candidate;
             if ($body !== null && ($body->kind === Frame::ITEM || $body->kind === Frame::DESC || $body->kind === Frame::FOOTNOTE)) {
-                for ($k = $owner + 2, $n = count($this->stack); $k < $n; $k++) {
-                    if ($this->stack[$k]->kind === Frame::LIST) {
-                        return true;
-                    }
+                if ($this->hasListBeforeQuote($owner + 2)) {
+                    return true;
                 }
             }
 
@@ -1138,6 +1136,20 @@ final class BlockParser
         }
 
         return $inItem && $this->mayNest($marker);
+    }
+
+    private function hasListBeforeQuote(int $start): bool
+    {
+        for ($k = $start, $n = count($this->stack); $k < $n; $k++) {
+            if ($this->stack[$k]->kind === Frame::QUOTE) {
+                return false;
+            }
+            if ($this->stack[$k]->kind === Frame::LIST) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
