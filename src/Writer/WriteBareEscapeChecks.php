@@ -431,13 +431,16 @@ trait WriteBareEscapeChecks
      * @param array<int>|null $sorted
      * @param array<int> $pending
      *
-     * @return array<int, array<int>>
+     * @return array<int, list<int>>
      */
     private function pendingByLeaf(array $leaves, ?array $sorted, array $pending): array
     {
         $byLeaf = [];
         if ($sorted === null) {
             foreach ($leaves as $index => [$start, $end]) {
+                if (!is_int($index)) {
+                    continue;
+                }
                 $inside = array_values(array_filter($pending, fn (int $at): bool => $start <= $at && $at < $end));
                 if ($inside !== []) {
                     $byLeaf[$index] = $inside;

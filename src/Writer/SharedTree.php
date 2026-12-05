@@ -13,12 +13,22 @@ namespace MarkupCarve\Carve\Writer;
 final class SharedTree
 {
     /**
-     * @param array<mixed> $tree
+     * @param-out array<string, mixed> $tree
+     *
+     * @param array<string, mixed> $tree
      */
     public static function deduplicate(array &$tree): void
     {
         $seen = [];
-        self::visit($tree, $seen);
+        $deduplicated = $tree;
+        self::visit($deduplicated, $seen);
+        $root = [];
+        foreach ($deduplicated as $name => $value) {
+            if (is_string($name)) {
+                $root[$name] = $value;
+            }
+        }
+        $tree = $root;
     }
 
     /**

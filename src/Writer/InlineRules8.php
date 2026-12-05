@@ -31,16 +31,16 @@ trait InlineRules8
             $this->w->loseUnknownSrc($path);
         }
         $raw = $this->rawReference($node, $path, $c);
-        if ($raw !== null && AltSource::spells($raw, $node)) {
+        if ($raw !== null && AltSource::spells($raw, $node, $this->w->text->altReadback())) {
             return '!' . $raw;
         }
         $alt = self::str($node, 'alt');
         $form = $node['refForm'] ?? null;
         $keyed = is_string($node['key'] ?? null);
         $collapsed = $form === 'collapsed' || $form === 'shortcut';
-        $spelled = AltSource::image($alt, $collapsed ? null : ($keyed ? '[k]' : '()'));
+        $spelled = $this->w->text->imageSpelling($alt, $collapsed ? null : ($keyed ? '[k]' : '()'));
         if ($collapsed && $keyed) {
-            $spelled = self::collapsedAlt($spelled, $alt, $node['key']);
+            $spelled = $this->collapsedAlt($spelled, $alt, $node['key']);
         }
         $spelled = $c->inCell ? self::cellPipes($spelled) : $spelled;
 
@@ -56,13 +56,13 @@ trait InlineRules8
      *
      * @return string
      */
-    private static function collapsedAlt(string $spelled, string $alt, string $key): string
+    private function collapsedAlt(string $spelled, string $alt, string $key): string
     {
         if (Chars::fold($spelled) === $key) {
             return $spelled;
         }
         foreach ([self::escapedLike($spelled, $key), self::spacedLike($spelled, $key), $key] as $candidate) {
-            if ($candidate !== null && AltSource::readsAsCollapsed($candidate, $key, $alt)) {
+            if ($candidate !== null && AltSource::readsAsCollapsed($candidate, $key, $alt, $this->w->text->altReadback())) {
                 return $candidate;
             }
         }

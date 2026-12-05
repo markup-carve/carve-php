@@ -26,17 +26,18 @@ final class AltSource
      * @param string $alt
      * @param string|null $tail `()` or a label behind the image to read it back with, null for a collapsed or shortcut
      *   reference, whose alt is its label.
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
      *
      * @return string
      */
-    public static function image(string $alt, ?string $tail): string
+    public static function image(string $alt, ?string $tail, ?TextWriteContext $context = null): string
     {
         $spelled = self::spell($alt);
-        if ($tail === null || !self::mayMisread($alt) || self::readsBack($spelled, $alt, $tail)) {
+        if ($tail === null || !self::mayMisread($alt) || self::readsBack($spelled, $alt, $tail, $context)) {
             return $spelled;
         }
         foreach ([self::spell($alt, bare: true), self::spell($alt, swap: false), self::spell($alt, every: true)] as $form) {
-            if ($form !== $spelled && self::readsBack($form, $alt, $tail)) {
+            if ($form !== $spelled && self::readsBack($form, $alt, $tail, $context)) {
                 return $form;
             }
         }
@@ -63,12 +64,22 @@ final class AltSource
      * @param string $spelled
      * @param string $alt
      * @param string $tail
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
      *
      * @return bool
      */
-    private static function readsBack(string $spelled, string $alt, string $tail): bool
+    private static function readsBack(string $spelled, string $alt, string $tail, ?TextWriteContext $context): bool
     {
-        return self::reads('![' . $spelled . ']' . $tail, $alt);
+        $source = '![' . $spelled . ']' . $tail;
+        $cache = $context?->altReadback();
+        $known = $cache?->get($source, $alt);
+        if ($known !== null) {
+            return $known;
+        }
+
+        $answer = self::reads($source, $alt);
+
+        return $cache?->put($source, $alt, $answer) ?? $answer;
     }
 
     /**
@@ -77,10 +88,11 @@ final class AltSource
      *
      * @param string $raw
      * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\AltReadbackCache|null $cache
      *
      * @return bool
      */
-    public static function spells(string $raw, array $node): bool
+    public static function spells(string $raw, array $node, ?AltReadbackCache $cache = null): bool
     {
         $key = $node['key'] ?? null;
         if (!is_string($key)) {
@@ -89,7 +101,16 @@ final class AltSource
         $alt = is_string($node['alt'] ?? null) ? $node['alt'] : '';
         $form = is_string($node['refForm'] ?? null) ? $node['refForm'] : 'full';
 
-        return self::readsAs($raw, $key, $form, $alt);
+        $source = '!' . $raw;
+        $expected = $key . "\0" . $form . "\0" . $alt;
+        $known = $cache?->get($source, $expected);
+        if ($known !== null) {
+            return $known;
+        }
+
+        $answer = self::readsAs($raw, $key, $form, $alt);
+
+        return $cache?->put($source, $expected, $answer) ?? $answer;
     }
 
     /**
@@ -119,12 +140,23 @@ final class AltSource
      * @param string $candidate
      * @param string $key
      * @param string $alt
+     * @param \MarkupCarve\Carve\Writer\AltReadbackCache|null $cache
      *
      * @return bool
      */
-    public static function readsAsCollapsed(string $candidate, string $key, string $alt): bool
+    public static function readsAsCollapsed(string $candidate, string $key, string $alt, ?AltReadbackCache $cache = null): bool
     {
-        return self::readsAs('[' . $candidate . '][]', $key, 'collapsed', $alt);
+        $raw = '[' . $candidate . '][]';
+        $source = '!' . $raw;
+        $expected = $key . "\0collapsed\0" . $alt;
+        $known = $cache?->get($source, $expected);
+        if ($known !== null) {
+            return $known;
+        }
+
+        $answer = self::readsAs($raw, $key, 'collapsed', $alt);
+
+        return $cache?->put($source, $expected, $answer) ?? $answer;
     }
 
     /**

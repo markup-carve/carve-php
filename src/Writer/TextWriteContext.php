@@ -59,6 +59,38 @@ final class TextWriteContext extends Text
 
     public readonly GroupWrite $group;
 
+    private ?AltReadbackCache $altReadback = null;
+
+    /**
+     * @var array<string, string>
+     */
+    private array $imageSpellings = [];
+
+    private int $imageSpellingBytes = 0;
+
+    public function imageSpelling(string $alt, ?string $tail): string
+    {
+        $key = ($tail ?? "\0") . "\0" . $alt;
+        if (isset($this->imageSpellings[$key])) {
+            return $this->imageSpellings[$key];
+        }
+        $spelled = AltSource::image($alt, $tail, $this);
+        $bytes = strlen($key) + strlen($spelled);
+        if ($this->imageSpellingBytes + $bytes > 4_194_304) {
+            $this->imageSpellings = [];
+            $this->imageSpellingBytes = 0;
+        }
+        $this->imageSpellings[$key] = $spelled;
+        $this->imageSpellingBytes += $bytes;
+
+        return $spelled;
+    }
+
+    public function altReadback(): AltReadbackCache
+    {
+        return $this->altReadback ??= new AltReadbackCache();
+    }
+
     public function __construct()
     {
         $this->group = new GroupWrite();

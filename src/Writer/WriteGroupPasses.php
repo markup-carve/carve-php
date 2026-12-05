@@ -193,7 +193,7 @@ trait WriteGroupPasses
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed> $children
+     * @param array<int, mixed> $children
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
@@ -268,6 +268,9 @@ trait WriteGroupPasses
     {
         $keep = [];
         foreach ($children as $i => $child) {
+            if (!is_int($i)) {
+                continue;
+            }
             $path = '/children/' . $i;
             if (!is_array($child) || !$this->plain($child) || ($treeParts[$path] ?? null) !== ($readParts[$path] ?? '')) {
                 $keep[$i] = true;

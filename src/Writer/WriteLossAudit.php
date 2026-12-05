@@ -131,7 +131,16 @@ trait WriteLossAudit
      */
     private function linkKeys(array $options): array
     {
-        return is_array($options['linkKeys'] ?? null) ? array_fill_keys(array_keys($options['linkKeys']), true) : [];
+        $keys = [];
+        if (is_array($options['linkKeys'] ?? null)) {
+            foreach ($options['linkKeys'] as $key => $_) {
+                if (is_string($key)) {
+                    $keys[$key] = true;
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /**
@@ -322,7 +331,8 @@ trait WriteLossAudit
             $structure = $structure || $entry->code === 'structure-unspellable';
             if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
                 $node = $this->nodeAt($tree, substr($at, 0, -6));
-                $multilineCode = $multilineCode || (($node['type'] ?? null) === 'code' && str_contains($node['value'] ?? '', "\n"));
+                $value = $node['value'] ?? null;
+                $multilineCode = $multilineCode || (($node['type'] ?? null) === 'code' && is_string($value) && str_contains($value, "\n"));
             }
             $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {

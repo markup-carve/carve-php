@@ -163,7 +163,7 @@ trait WriteCandidateAndSourceRules
     /**
      * The first round's bare result when a nested link's surrounding brackets need no repair.
      *
-     * @param array<mixed> $tree
+     * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint

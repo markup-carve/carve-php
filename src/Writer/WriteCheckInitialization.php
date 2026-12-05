@@ -225,7 +225,7 @@ trait WriteCheckInitialization
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
         [$first, $depthCapSeen] = $this->text->captureDepthCap(
-            fn (): array => $this->firstWrite(
+            fn () => $this->firstWrite(
                 $tree,
                 $layout,
                 $options,

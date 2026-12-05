@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Json\TreeDepth;
  *     ranges: array<string, array{int, int}>
  * }
  * @phpstan-type MarkedBare array{string, MarkedCandidate}
+ * @phpstan-type DecodedValue mixed
  *
  * @internal
  */

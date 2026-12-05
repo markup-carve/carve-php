@@ -352,7 +352,13 @@ trait WriteReferenceAndAttributeChecks
             return [];
         }
         // The prefix does not depend on escapes, so one plain write without the read-back rounds serves.
-        $out = $this->writeInternal($probe, $probeLayout, $options, null)->source;
+        $root = [];
+        foreach ($probe as $name => $value) {
+            if (is_string($name)) {
+                $root[$name] = $value;
+            }
+        }
+        $out = $this->writeInternal($root, $probeLayout, $options, null)->source;
         $prefixes = [];
         foreach ($marks as $path => $mark) {
             $at = strpos($out, $mark);

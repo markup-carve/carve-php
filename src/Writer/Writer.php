@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * Public entry points for the canonical writer. Each call owns its session.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class Writer
@@ -19,9 +20,9 @@ final class Writer
     /**
      * C2-W-134: the nearest source and the report.
      *
-     * @param array<string, mixed> $tree A decoded 2.0 tree.
-     * @param array<mixed>|null $layout A layout record (`source-layout.md`).
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $tree A decoded 2.0 tree.
+     * @param array<DecodedValue>|null $layout A layout record (`source-layout.md`).
+     * @param array<string, DecodedValue> $options
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
@@ -38,60 +39,11 @@ final class Writer
     }
 
     /**
-     * The layout of a group of top-level blocks written as a document of its own (`Check\TreeGroupWriter`).
-     *
-     * @internal
-     *
-     * @param array<mixed> $layout
-     * @param array<int, int> $map
-     *
-     * @return array<mixed>|null
-     */
-    public static function groupLayout(array $layout, array $map): ?array
-    {
-        $session = new WriteSession();
-
-        return $session->groupLayout($layout, $map);
-    }
-
-    /**
-     * `rootIndex()` for `isolatedBlock()`, built once per tree.
-     *
-     * @param array<mixed>|null $layout
-     *
-     * @return array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>}
-     */
-    public static function layoutIndex(?array $layout): array
-    {
-        $session = new WriteSession();
-
-        return $session->layoutIndex($layout);
-    }
-
-    /**
-     * Top-level child `$index` as a document of its own, at index 0, followed by the link definitions of the tree when
-     * it holds a reference: its tree and layout. The C2-W-125 retest reads it instead of the whole document.
-     *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index `layoutIndex()`
-     * @param int $child
-     *
-     * @return array{array<string, mixed>, array<mixed>|null}
-     */
-    public static function isolatedBlock(array $tree, ?array $layout, array $index, int $child): array
-    {
-        $session = new WriteSession();
-
-        return $session->isolatedBlock($tree, $layout, $index, $child);
-    }
-
-    /**
      * The source of a bare candidate and its text and inline-node source positions for C2-W-088.
      *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $tree
+     * @param array<DecodedValue>|null $layout
+     * @param array<string, DecodedValue> $options
      * @param array<string, array<int, true>> $escapes
      * @param bool $mark
      *
@@ -116,92 +68,11 @@ final class Writer
     }
 
     /**
-     * A marked group candidate used only for its text and node ranges.
-     *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
-     * @param array<string, array<int, true>> $escapes
-     * @param array{string, bool}|null $known The bare source of these inputs and the repair flag its write left.
-     *
-     * @return array{
-     *     source: string,
-     *     text: array<int, int>,
-     *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>,
-     *     compactNodes?: string,
-     *     nodeTypes?: list<string>
-     * }
-     */
-    public static function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes, ?array $known = null): array
-    {
-        $session = new WriteSession();
-
-        return $session->rangeCandidate($tree, $layout, $options, $escapes, $known);
-    }
-
-    /**
-     * The source of `bareCandidate()`, without the marked write that maps its positions.
-     *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
-     * @param array<string, array<int, true>> $escapes
-     */
-    public static function bareSource(array $tree, ?array $layout, array $options, array $escapes): string
-    {
-        $session = new WriteSession();
-
-        return $session->bareSource($tree, $layout, $options, $escapes);
-    }
-
-    /**
-     * The `$bareRepaired` the writes so far left, null while the writes of a check are recorded.
-     */
-    public static function repairFlag(): ?bool
-    {
-        $session = new WriteSession();
-
-        return $session->repairFlag();
-    }
-
-    public static function restoreRepairFlag(bool $flag): void
-    {
-        $session = new WriteSession();
-        $session->restoreRepairFlag($flag);
-    }
-
-    /**
-     * `bareCandidate()` of a bare source already written with these escapes.
-     *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
-     * @param array<string, array<int, true>> $escapes
-     * @param string $bare
-     *
-     * @return array{
-     *     source: string,
-     *     text: array<int, int>,
-     *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>
-     * }
-     */
-    public static function markedCandidate(array $tree, ?array $layout, array $options, array $escapes, string $bare): array
-    {
-        $session = new WriteSession();
-
-        return $session->markedCandidate($tree, $layout, $options, $escapes, $bare);
-    }
-
-    /**
      * C2-X-026: the canonical spelling of a list of blocks as a document body, final line feed included, `''` when
      * empty. The blocks are decoded AST JSON; their losses are in the diagnostic form.
      *
-     * @param array<mixed> $blocks
-     * @param array<string, mixed> $options
+     * @param array<DecodedValue> $blocks
+     * @param array<string, DecodedValue> $options
      *
      * @return string
      */
@@ -213,8 +84,8 @@ final class Writer
     }
 
     /**
-     * @param array<mixed> $blocks
-     * @param array<string, mixed> $options
+     * @param array<DecodedValue> $blocks
+     * @param array<string, DecodedValue> $options
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
@@ -242,9 +113,9 @@ final class Writer
     /**
      * C2-W-134: the source alone; a loss throws.
      *
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $tree
+     * @param array<DecodedValue>|null $layout
+     * @param array<string, DecodedValue> $options
      *
      * @return string
      */
@@ -259,8 +130,8 @@ final class Writer
      * `carve fmt`: parse with the sidecar, then write (C2-W-001, C2-W-087).
      *
      * @param string $source
-     * @param array<string, mixed> $options
-     * @param array<mixed>|null $layout A record to use in place of the one this parse gives.
+     * @param array<string, DecodedValue> $options
+     * @param array<DecodedValue>|null $layout A record to use in place of the one this parse gives.
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
@@ -273,8 +144,8 @@ final class Writer
 
     /**
      * @param string $source
-     * @param array<string, mixed> $options
-     * @param array<mixed>|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param array<DecodedValue>|null $layout
      *
      * @return string
      */

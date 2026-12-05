@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 trait RepairPlannerRules1
 {
     /**
-     * @param array<mixed> $tree
+     * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed The escapes of the local write, which the rounds go on from.

@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Json\TreeError;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteGroupReadback
@@ -87,7 +88,7 @@ trait WriteGroupReadback
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
@@ -117,7 +118,7 @@ trait WriteGroupReadback
      * The fingerprint a read-back is compared with (C2-W-151).
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array<string, mixed> $options
      */
     private function trimmedPrint(array $tree, ?array $layout, array $options): string
@@ -179,7 +180,7 @@ trait WriteGroupReadback
     /**
      * Whether a block, with everything in it, is of the `PLAIN` types and carries no id, caption or note key.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      */
     private function plain(array $node): bool
     {
@@ -205,10 +206,10 @@ trait WriteGroupReadback
      *
      * @internal
      *
-     * @param array<mixed> $layout
+     * @param array<DecodedValue> $layout
      * @param array<int, int> $map
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
     public function groupLayout(array $layout, array $map): ?array
     {
@@ -218,10 +219,10 @@ trait WriteGroupReadback
     /**
      * The layout of a document of the top-level children of `$map`, renumbered to their new index.
      *
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array<int, int> $map
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
     private function remapRoot(?array $layout, array $map): ?array
     {
@@ -242,7 +243,7 @@ trait WriteGroupReadback
     /**
      * `rootIndex()` for `isolatedBlock()`, built once per tree.
      *
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      *
      * @return array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>}
      */
@@ -256,11 +257,11 @@ trait WriteGroupReadback
      * it holds a reference: its tree and layout. The C2-W-125 retest reads it instead of the whole document.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index `layoutIndex()`
      * @param int $child
      *
-     * @return array{array<string, mixed>, array<mixed>|null}
+     * @return array{array<string, mixed>, array<DecodedValue>|null}
      */
     public function isolatedBlock(array $tree, ?array $layout, array $index, int $child): array
     {
@@ -268,7 +269,7 @@ trait WriteGroupReadback
         $map = [$child => 0];
         if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
-                if (is_array($node) && ($node['type'] ?? null) === 'link_reference_definition' && $i !== $child) {
+                if (is_int($i) && is_array($node) && ($node['type'] ?? null) === 'link_reference_definition' && $i !== $child) {
                     $map[$i] = count($map);
                 }
             }
@@ -285,11 +286,11 @@ trait WriteGroupReadback
     /**
      * The layout entries of the top-level children in `$map`, their paths renumbered by it.
      *
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index
      * @param array<int, int> $map
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
     private function isolatedLayout(?array $layout, array $index, array $map): ?array
     {
@@ -322,7 +323,7 @@ trait WriteGroupReadback
      * each with the last; entries that name none stay in every range. Built once, so the groups do not each walk the
      * whole layout.
      *
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      *
      * @return array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>}
      */
@@ -350,7 +351,7 @@ trait WriteGroupReadback
     /**
      * The lowest and highest top-level child index the paths of a layout entry name.
      *
-     * @param array<mixed> $entry
+     * @param array<DecodedValue> $entry
      * @param int $low
      * @param int $high
      */
@@ -369,12 +370,12 @@ trait WriteGroupReadback
     /**
      * `remapRoot()` for the top-level children `$first` to `$last`, read from the index of `rootIndex()`.
      *
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index
      * @param int $first
      * @param int $last
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
     private function remapRange(?array $layout, array $index, int $first, int $last): ?array
     {
@@ -407,7 +408,7 @@ trait WriteGroupReadback
     /**
      * Renumbers every `path` in a layout entry, its wraps included; false where one names a child left out.
      *
-     * @param array<mixed> $entry
+     * @param array<DecodedValue> $entry
      * @param array<int, int> $map
      */
     private function remapPaths(array &$entry, array $map): bool
@@ -567,7 +568,7 @@ trait WriteGroupReadback
      * carve-js `plainLeaf`: whether the blocks are one paragraph of texts of plain words between soft breaks, and the
      * source is their values joined by line feeds. Such lines read back as that paragraph with no parse.
      *
-     * @param array<mixed> $blocks
+     * @param array<DecodedValue> $blocks
      * @param string $source
      */
     private function plainParagraph(array $blocks, string $source): bool
@@ -617,7 +618,7 @@ trait WriteGroupReadback
      * decide takes its backslash.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param array<DecodedValue>|null $layout
      * @param array<string, mixed> $options
      * @param bool $conservative
      * @param bool $bareSigils With `$conservative`, a sigil glued to a node stays bare.

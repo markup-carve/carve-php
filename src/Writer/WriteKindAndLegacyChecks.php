@@ -371,7 +371,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Writer\RepairPlanner> $passes
+     * @param array<int, \MarkupCarve\Carve\Writer\RepairPlanner> $passes
      * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
