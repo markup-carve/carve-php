@@ -439,6 +439,14 @@ trait BlocksRules3
         if ($context !== null && count($context->containerMemo) >= 256) {
             $context->containerMemo = [];
         }
+        $at = strspn($line, " \t");
+        if ($at === strlen($line) || ($line[$at] !== '>' && Markers::quickReject($line, $at, strlen($line)))) {
+            if ($context !== null) {
+                $context->containerMemo[$line] = [];
+            }
+
+            return [];
+        }
         $tree = TreeEncoder::decoded(Carve::parse($line . "\n"));
         $node = is_array($tree['children'] ?? null) ? ($tree['children'][0] ?? null) : null;
         $types = [];
