@@ -583,7 +583,8 @@ final class RenderState
     private static function captionTail(array $inlines): string
     {
         $first = $inlines[0] ?? null;
-        if ($first instanceof Node
+        if (
+            $first instanceof Node
             && in_array($first->type, ['symbol', 'code', 'literal_inline'], true)
             && PlainText::written([$first]) !== ''
         ) {
