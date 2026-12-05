@@ -264,8 +264,7 @@ final class PublicSurface
                 && !str_starts_with($m->getName(), '__')
                 && !str_contains($m->getDocComment() ?: '', '@internal'),
         );
-        usort($methods, static fn (ReflectionMethod $a, ReflectionMethod $b): int => ($a->getStartLine() <=> $b->getStartLine())
-            ?: strcmp($a->getName(), $b->getName()));
+        usort($methods, static fn (ReflectionMethod $a, ReflectionMethod $b): int => $a->getStartLine() <=> $b->getStartLine());
 
         return $methods;
     }

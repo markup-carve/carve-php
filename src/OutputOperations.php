@@ -233,6 +233,7 @@ trait OutputOperations
 
     /**
      * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
+     * A successful call returns the canonical Carve source string.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree, or the decoded AST JSON of `toJson()`.
      * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes the defaults (C2-L-015).
