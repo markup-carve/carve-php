@@ -422,7 +422,7 @@ Class. Provisional. `:color[value]` (`carve.colorSwatch`) with a swatch chip for
 
 ### `MarkupCarve\Carve\Extension\SemanticSpan`
 
-Class. Provisional. The span keys `samp`, `var`, `cite` and `dfn` for render and lint (carve-js#5060), in the 0.1 order from inside out beside the core three (C2-H-075); a `dfn` value becomes `title`.
+Class. Semantic keys from inside out (C2-H-075, C2-X-066); `q` wraps the existing elements and a `dfn` value becomes `title`.
 
 - `static bundle(): Bundle`
 
