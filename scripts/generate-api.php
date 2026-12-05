@@ -6,6 +6,7 @@ require_once __DIR__ . '/ApiGenerator.php';
 require_once __DIR__ . '/ApiRelations.php';
 require_once __DIR__ . '/ApiMapGenerator.php';
 require_once __DIR__ . '/ApiDataGenerator.php';
+require_once __DIR__ . '/ApiChildMethod.php';
 
 $root = dirname(__DIR__);
 $files = (new ApiGenerator($root))->generate();

@@ -310,6 +310,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Admonition`
 - `withDir(?string $dir): Admonition`
 - `withLang(?string $lang): Admonition`
+- `withChild(int $index, BlockContent $child): Admonition`
 
 ### `MarkupCarve\Carve\Ast\Generated\Autolink`
 
@@ -347,6 +348,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withDir(?string $dir): BlockExtension`
 - `withLang(?string $lang): BlockExtension`
 - `withSource(?BlockExtensionSource $source): BlockExtension`
+- `withChild(int $index, BlockContent $child): BlockExtension`
 
 ### `MarkupCarve\Carve\Ast\Generated\BlockQuote`
 
@@ -362,6 +364,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): BlockQuote`
 - `withDir(?string $dir): BlockQuote`
 - `withLang(?string $lang): BlockQuote`
+- `withChild(int $index, BlockContent $child): BlockQuote`
 
 ### `MarkupCarve\Carve\Ast\Generated\Caption`
 
@@ -377,6 +380,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Caption`
 - `withDir(?string $dir): Caption`
 - `withLang(?string $lang): Caption`
+- `withChild(int $index, BlockContent $child): Caption`
 
 ### `MarkupCarve\Carve\Ast\Generated\CaptionNumber`
 
@@ -405,6 +409,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): CellParagraph`
 - `withDir(?string $dir): CellParagraph`
 - `withLang(?string $lang): CellParagraph`
+- `withChild(int $index, InlineContent $child): CellParagraph`
 
 ### `MarkupCarve\Carve\Ast\Generated\Citation`
 
@@ -442,6 +447,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): CitationDefinition`
 - `withDir(?string $dir): CitationDefinition`
 - `withLang(?string $lang): CitationDefinition`
+- `withChild(int $index, InlineContent $child): CitationDefinition`
 
 ### `MarkupCarve\Carve\Ast\Generated\CitationGroup`
 
@@ -457,6 +463,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): CitationGroup`
 - `withDir(?string $dir): CitationGroup`
 - `withLang(?string $lang): CitationGroup`
+- `withChild(int $index, Node $child): CitationGroup`
 
 ### `MarkupCarve\Carve\Ast\Generated\Code`
 
@@ -532,6 +539,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): DefinitionDescription`
 - `withDir(?string $dir): DefinitionDescription`
 - `withLang(?string $lang): DefinitionDescription`
+- `withChild(int $index, BlockContent $child): DefinitionDescription`
 
 ### `MarkupCarve\Carve\Ast\Generated\DefinitionList`
 
@@ -546,6 +554,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): DefinitionList`
 - `withDir(?string $dir): DefinitionList`
 - `withLang(?string $lang): DefinitionList`
+- `withChild(int $index, Node $child): DefinitionList`
 
 ### `MarkupCarve\Carve\Ast\Generated\DefinitionTerm`
 
@@ -560,6 +569,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): DefinitionTerm`
 - `withDir(?string $dir): DefinitionTerm`
 - `withLang(?string $lang): DefinitionTerm`
+- `withChild(int $index, InlineContent $child): DefinitionTerm`
 
 ### `MarkupCarve\Carve\Ast\Generated\Delete`
 
@@ -574,6 +584,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Delete`
 - `withDir(?string $dir): Delete`
 - `withLang(?string $lang): Delete`
+- `withChild(int $index, InlineContent $child): Delete`
 
 ### `MarkupCarve\Carve\Ast\Generated\Directive`
 
@@ -592,6 +603,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Directive`
 - `withDir(?string $dir): Directive`
 - `withLang(?string $lang): Directive`
+- `withChild(int $index, BlockContent $child): Directive`
 
 ### `MarkupCarve\Carve\Ast\Generated\Div`
 
@@ -608,6 +620,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Div`
 - `withDir(?string $dir): Div`
 - `withLang(?string $lang): Div`
+- `withChild(int $index, BlockContent $child): Div`
 
 ### `MarkupCarve\Carve\Ast\Generated\Document`
 
@@ -627,6 +640,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?MetadataRoot $metadata): Document`
 - `withDir(?string $dir): Document`
 - `withLang(?string $lang): Document`
+- `withChild(int $index, BlockContent $child): Document`
 
 ### `MarkupCarve\Carve\Ast\Generated\Emphasis`
 
@@ -641,6 +655,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Emphasis`
 - `withDir(?string $dir): Emphasis`
 - `withLang(?string $lang): Emphasis`
+- `withChild(int $index, InlineContent $child): Emphasis`
 
 ### `MarkupCarve\Carve\Ast\Generated\FigureGroup`
 
@@ -656,6 +671,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): FigureGroup`
 - `withDir(?string $dir): FigureGroup`
 - `withLang(?string $lang): FigureGroup`
+- `withChild(int $index, BlockContent $child): FigureGroup`
 
 ### `MarkupCarve\Carve\Ast\Generated\Footnote`
 
@@ -672,6 +688,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Footnote`
 - `withDir(?string $dir): Footnote`
 - `withLang(?string $lang): Footnote`
+- `withChild(int $index, BlockContent $child): Footnote`
 
 ### `MarkupCarve\Carve\Ast\Generated\FootnoteRef`
 
@@ -732,6 +749,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Heading`
 - `withDir(?string $dir): Heading`
 - `withLang(?string $lang): Heading`
+- `withChild(int $index, InlineContent $child): Heading`
 
 ### `MarkupCarve\Carve\Ast\Generated\Highlight`
 
@@ -746,6 +764,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Highlight`
 - `withDir(?string $dir): Highlight`
 - `withLang(?string $lang): Highlight`
+- `withChild(int $index, InlineContent $child): Highlight`
 
 ### `MarkupCarve\Carve\Ast\Generated\Image`
 
@@ -789,6 +808,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): IncludeNode`
 - `withDir(?string $dir): IncludeNode`
 - `withLang(?string $lang): IncludeNode`
+- `withChild(int $index, BlockContent $child): IncludeNode`
 
 ### `MarkupCarve\Carve\Ast\Generated\InlineExtension`
 
@@ -811,6 +831,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withDir(?string $dir): InlineExtension`
 - `withLang(?string $lang): InlineExtension`
 - `withSource(?InlineExtensionSource $source): InlineExtension`
+- `withChild(int $index, InlineContent $child): InlineExtension`
 
 ### `MarkupCarve\Carve\Ast\Generated\InlineFootnote`
 
@@ -826,6 +847,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): InlineFootnote`
 - `withDir(?string $dir): InlineFootnote`
 - `withLang(?string $lang): InlineFootnote`
+- `withChild(int $index, InlineContent $child): InlineFootnote`
 
 ### `MarkupCarve\Carve\Ast\Generated\Insert`
 
@@ -840,6 +862,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Insert`
 - `withDir(?string $dir): Insert`
 - `withLang(?string $lang): Insert`
+- `withChild(int $index, InlineContent $child): Insert`
 
 ### `MarkupCarve\Carve\Ast\Generated\LeafExtension`
 
@@ -855,6 +878,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): LeafExtension`
 - `withDir(?string $dir): LeafExtension`
 - `withLang(?string $lang): LeafExtension`
+- `withChild(int $index, InlineContent $child): LeafExtension`
 
 ### `MarkupCarve\Carve\Ast\Generated\Line`
 
@@ -869,6 +893,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Line`
 - `withDir(?string $dir): Line`
 - `withLang(?string $lang): Line`
+- `withChild(int $index, InlineContent $child): Line`
 
 ### `MarkupCarve\Carve\Ast\Generated\LineBlock`
 
@@ -883,6 +908,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): LineBlock`
 - `withDir(?string $dir): LineBlock`
 - `withLang(?string $lang): LineBlock`
+- `withChild(int $index, Node $child): LineBlock`
 
 ### `MarkupCarve\Carve\Ast\Generated\Link`
 
@@ -903,6 +929,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withDir(?string $dir): Link`
 - `withLang(?string $lang): Link`
 - `withRefForm(?string $refForm): Link`
+- `withChild(int $index, InlineContent $child): Link`
 
 ### `MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition`
 
@@ -935,6 +962,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): ListItem`
 - `withDir(?string $dir): ListItem`
 - `withLang(?string $lang): ListItem`
+- `withChild(int $index, BlockContent $child): ListItem`
 
 ### `MarkupCarve\Carve\Ast\Generated\ListNode`
 
@@ -951,6 +979,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): ListNode`
 - `withDir(?string $dir): ListNode`
 - `withLang(?string $lang): ListNode`
+- `withChild(int $index, Node $child): ListNode`
 
 ### `MarkupCarve\Carve\Ast\Generated\LiteralInline`
 
@@ -1027,6 +1056,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withDir(?string $dir): Paragraph`
 - `withLang(?string $lang): Paragraph`
 - `withRole(?string $role): Paragraph`
+- `withChild(int $index, InlineContent $child): Paragraph`
 
 ### `MarkupCarve\Carve\Ast\Generated\RawBlock`
 
@@ -1101,6 +1131,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Section`
 - `withDir(?string $dir): Section`
 - `withLang(?string $lang): Section`
+- `withChild(int $index, BlockContent $child): Section`
 
 ### `MarkupCarve\Carve\Ast\Generated\SmallCaps`
 
@@ -1115,6 +1146,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): SmallCaps`
 - `withDir(?string $dir): SmallCaps`
 - `withLang(?string $lang): SmallCaps`
+- `withChild(int $index, InlineContent $child): SmallCaps`
 
 ### `MarkupCarve\Carve\Ast\Generated\SmartPunctuation`
 
@@ -1146,6 +1178,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): SnippetDefinition`
 - `withDir(?string $dir): SnippetDefinition`
 - `withLang(?string $lang): SnippetDefinition`
+- `withChild(int $index, InlineContent $child): SnippetDefinition`
 
 ### `MarkupCarve\Carve\Ast\Generated\SnippetUse`
 
@@ -1184,6 +1217,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Span`
 - `withDir(?string $dir): Span`
 - `withLang(?string $lang): Span`
+- `withChild(int $index, InlineContent $child): Span`
 
 ### `MarkupCarve\Carve\Ast\Generated\Strike`
 
@@ -1198,6 +1232,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Strike`
 - `withDir(?string $dir): Strike`
 - `withLang(?string $lang): Strike`
+- `withChild(int $index, InlineContent $child): Strike`
 
 ### `MarkupCarve\Carve\Ast\Generated\Strong`
 
@@ -1212,6 +1247,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Strong`
 - `withDir(?string $dir): Strong`
 - `withLang(?string $lang): Strong`
+- `withChild(int $index, InlineContent $child): Strong`
 
 ### `MarkupCarve\Carve\Ast\Generated\Subscript`
 
@@ -1226,6 +1262,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Subscript`
 - `withDir(?string $dir): Subscript`
 - `withLang(?string $lang): Subscript`
+- `withChild(int $index, InlineContent $child): Subscript`
 
 ### `MarkupCarve\Carve\Ast\Generated\Superscript`
 
@@ -1240,6 +1277,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Superscript`
 - `withDir(?string $dir): Superscript`
 - `withLang(?string $lang): Superscript`
+- `withChild(int $index, InlineContent $child): Superscript`
 
 ### `MarkupCarve\Carve\Ast\Generated\Symbol`
 
@@ -1270,6 +1308,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Table`
 - `withDir(?string $dir): Table`
 - `withLang(?string $lang): Table`
+- `withChild(int $index, Node $child): Table`
 
 ### `MarkupCarve\Carve\Ast\Generated\TableBody`
 
@@ -1285,6 +1324,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): TableBody`
 - `withDir(?string $dir): TableBody`
 - `withLang(?string $lang): TableBody`
+- `withChild(int $index, Node $child): TableBody`
 
 ### `MarkupCarve\Carve\Ast\Generated\TableCell`
 
@@ -1307,6 +1347,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): TableCell`
 - `withScope(?string $scope): TableCell`
 - `withHeaderIds(?array $headerIds): TableCell`
+- `withChild(int $index, Node $child): TableCell`
 
 ### `MarkupCarve\Carve\Ast\Generated\TableColumn`
 
@@ -1339,6 +1380,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): TableFoot`
 - `withDir(?string $dir): TableFoot`
 - `withLang(?string $lang): TableFoot`
+- `withChild(int $index, Node $child): TableFoot`
 
 ### `MarkupCarve\Carve\Ast\Generated\TableHead`
 
@@ -1353,6 +1395,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): TableHead`
 - `withDir(?string $dir): TableHead`
 - `withLang(?string $lang): TableHead`
+- `withChild(int $index, Node $child): TableHead`
 
 ### `MarkupCarve\Carve\Ast\Generated\TableRow`
 
@@ -1367,6 +1410,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): TableRow`
 - `withDir(?string $dir): TableRow`
 - `withLang(?string $lang): TableRow`
+- `withChild(int $index, Node $child): TableRow`
 
 ### `MarkupCarve\Carve\Ast\Generated\Tag`
 
@@ -1422,6 +1466,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withMetadata(?Metadata $metadata): Underline`
 - `withDir(?string $dir): Underline`
 - `withLang(?string $lang): Underline`
+- `withChild(int $index, InlineContent $child): Underline`
 
 ### `MarkupCarve\Carve\Ast\Generated\Xref`
 

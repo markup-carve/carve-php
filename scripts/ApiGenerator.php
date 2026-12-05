@@ -369,6 +369,14 @@ PHP
         foreach ($fields as $field) {
             $code .= $this->withMethod($fields, $field);
         }
+        if ($typeBody !== null) {
+            foreach ($fields as $field) {
+                if ($field['name'] === 'children' && $field['doc'] !== null) {
+                    $nullable = str_starts_with($field['php'], '?') || str_contains($field['php'], 'null');
+                    $code .= (new ApiChildMethod($field['doc'], $nullable))->emit();
+                }
+            }
+        }
         foreach ($fields as $field) {
             if ($field['checks'] !== []) {
                 $code .= $this->validationMethod($field);
