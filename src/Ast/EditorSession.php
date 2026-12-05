@@ -595,7 +595,7 @@ final class EditorSession
     }
 
     /**
-     * Whether an edit changed part of a table rather than replacing it.
+     * Whether edits leave the table's opening and closing delimiters in place.
      *
      * @param array<mixed> $table
      * @param list<array{from: int, to: int, insert: string}> $changes
@@ -606,18 +606,20 @@ final class EditorSession
         if (!is_array($pos) || !is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
             return false;
         }
-        $covered = $pos['startOffset'];
+        $start = $pos['startOffset'];
+        $end = $pos['endOffset'];
+        $inside = false;
         foreach ($changes as $change) {
-            if ($change['from'] > $covered) {
-                return true;
+            if ($change['to'] <= $start || $change['from'] >= $end) {
+                continue;
             }
-            $covered = max($covered, $change['to']);
-            if ($covered >= $pos['endOffset']) {
+            if ($change['from'] <= $start || $change['to'] >= $end - 1) {
                 return false;
             }
+            $inside = true;
         }
 
-        return $changes !== [];
+        return $inside;
     }
 
     /**

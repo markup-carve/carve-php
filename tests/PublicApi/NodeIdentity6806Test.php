@@ -166,6 +166,17 @@ final class NodeIdentity6806Test extends TestCase
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
     }
 
+    public function testReplacingTableExceptFinalDelimiterDropsColumnHostId(): void
+    {
+        $source = "| a | b |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
+        $after = Carve::createEditorSession($source, [], $tree)->update([
+            ['from' => 0, 'to' => 8, 'insert' => '| c | d '],
+        ]);
+        self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
+    }
+
     public function testHostIdSurvivesIncrementalThenFullReparse(): void
     {
         $source = "First.\n\nSecond.\n";
