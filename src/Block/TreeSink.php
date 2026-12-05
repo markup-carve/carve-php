@@ -19,6 +19,8 @@ final class TreeSink implements Sink
 
     public Findings $findings;
 
+    private NodeFactory $nodes;
+
     public bool $hasInclude = false;
 
     /**
@@ -54,6 +56,7 @@ final class TreeSink implements Sink
     public function __construct(private string $s)
     {
         $this->findings = new Findings();
+        $this->nodes = new NodeFactory($s);
     }
 
     /**
@@ -61,7 +64,7 @@ final class TreeSink implements Sink
      */
     public function enter(Frame $frame, Frame $parent): void
     {
-        $node = NodeFactory::make($frame, $this->s);
+        $node = $this->nodes->create($frame);
         if ($node->type === 'include') {
             $this->hasInclude = true;
         }
@@ -86,7 +89,7 @@ final class TreeSink implements Sink
     {
         /** @var \MarkupCarve\Carve\Node $parentNode */
         $parentNode = $parent->handle;
-        $node = NodeFactory::make($frame, $this->s);
+        $node = $this->nodes->create($frame);
         if ($node->type === 'include') {
             $this->hasInclude = true;
         }
