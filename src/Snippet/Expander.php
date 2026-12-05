@@ -124,7 +124,12 @@ final class Expander
 
     private int $copyBytes = 0;
 
-    private function __construct(private Node $doc, private bool $roundtrip)
+    /**
+     * @var array<string, mixed>|null The admitted copy containing the current use.
+     */
+    private ?array $origin = null;
+
+    private function __construct(private Node $doc, private bool $roundtrip, private bool $origins)
     {
         $this->registry = self::registry($doc);
         $this->depth = self::$testLimits['snippetDepth'] ?? self::DEPTH;
@@ -170,10 +175,11 @@ final class Expander
      * @param \MarkupCarve\Carve\Node $doc
      * @param bool $roundtrip
      * @param bool $asParsed Whether `$doc` is as its parse made it, so the parse tells whether it holds a use.
+     * @param bool $origins
      *
      * @return void
      */
-    public static function expand(Node $doc, bool $roundtrip, bool $asParsed = false): void
+    public static function expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void
     {
         if (isset($doc->layout['snippetsExpanded'])) {
             return;
@@ -185,7 +191,7 @@ final class Expander
         if (!self::holds($doc, false)) {
             return;
         }
-        $pass = new self($doc, $roundtrip);
+        $pass = new self($doc, $roundtrip && !$origins, $origins);
         $pass->walkNode($doc);
         $doc->layout['snippetBudget'] = [$pass->budget, $pass->left, $pass->reported];
         $doc->layout['snippetLosses'] = [...self::losses($doc), ...$pass->losses];
@@ -474,12 +480,19 @@ final class Expander
         $text->file = $use->file;
         $text->includeChain = $use->includeChain;
         if (($use->f['mode'] ?? null) !== 'block') {
+            if (isset($use->layout['renderOrigin'])) {
+                $text->layout['renderOrigin'] = $use->layout['renderOrigin'];
+            }
+
             return $text;
         }
         $paragraph = Node::at('paragraph', $use->start, $use->end);
         $paragraph->children = [$text];
         $paragraph->file = $use->file;
         $paragraph->includeChain = $use->includeChain;
+        if (isset($use->layout['renderOrigin'])) {
+            $paragraph->layout['renderOrigin'] = $use->layout['renderOrigin'];
+        }
 
         return $paragraph;
     }
@@ -579,13 +592,44 @@ final class Expander
         $n = ++$this->admitted;
         $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
         self::markOrigin($copy, $wrapper, $include);
+        $outerOrigin = $this->markCopyOrigins($name, $authored, $copy, $wrapper);
         $holder = $wrapper ?? $single;
         if ($this->roundtrip && $holder !== null) {
             $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
         }
         array_splice($list, $at, 1, $wrapper === null ? $copy : [$wrapper]);
 
-        return $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
+        $length = $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
+        $this->origin = $outerOrigin;
+
+        return $length;
+    }
+
+    /**
+     *      * @param string $name
+     *
+     * @param string $name
+     * @param \MarkupCarve\Carve\Node $authored
+@param array<\MarkupCarve\Carve\Node> $copy
+     * @param \MarkupCarve\Carve\Node|null $wrapper
+     *
+     * @return array<string, mixed>|null
+     */
+    private function markCopyOrigins(string $name, Node $authored, array $copy, ?Node $wrapper): ?array
+    {
+        $outer = $this->origin;
+        if (!$this->origins) {
+            return $outer;
+        }
+        $this->origin = ['kind' => 'snippet', 'name' => $name, 'use' => $authored];
+        if ($outer !== null) {
+            $this->origin['parent'] = $outer;
+        }
+        foreach ($wrapper === null ? $copy : [$wrapper] as $placed) {
+            $placed->layout['renderOrigin'] = $this->origin;
+        }
+
+        return $outer;
     }
 
     /**

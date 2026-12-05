@@ -182,6 +182,44 @@ final class Carve
     }
 
     /**
+     * C2-T-054: the resolved render tree before document transforms or HTML.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<string, mixed> $options
+     */
+    public static function renderView(Node|array|string $input, array $options = []): Node
+    {
+        $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): Node => self::renderViewWith($input, $opts),
+        );
+    }
+
+    /**
+     * Builds the transient render view inside the render typography context.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Options $opts
+     */
+    private static function renderViewWith(Node|array|string $input, Options $opts): Node
+    {
+        if (is_string($input)) {
+            self::checkRenderInput($input, $opts);
+            [$doc] = self::parsed($input, $opts, true, true);
+        } else {
+            [$doc] = self::resolvedTree($input, $opts, true, false, true);
+        }
+        HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        $source = is_string($input) ? $input : ($input instanceof Node ? self::sourceOf($input) : null);
+        TreeEncoder::materializeRenderOrigins($doc, $source);
+
+        return $doc;
+    }
+
+    /**
      * C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
@@ -473,10 +511,11 @@ final class Carve
      * @param string $source
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $keep Keep the facts of the resolve for the renderer.
+     * @param bool $origins
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: \MarkupCarve\Carve\Resolve\Facts|null}
      */
-    private static function parsed(string $source, Options $opts, bool $keep = false): array
+    private static function parsed(string $source, Options $opts, bool $keep = false, bool $origins = false): array
     {
         $gc = self::collectorOff();
         $abbreviations = Finisher::$abbreviations;
@@ -495,7 +534,7 @@ final class Carve
                 );
             }
             if ($keep) {
-                SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
+                SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === [], $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.
@@ -1450,11 +1489,17 @@ final class Carve
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $expand Run the snippet expansion (C2-N-091); the editor bridge keeps the authored uses.
      * @param bool $exportIds Resolve with the heading ids of the tree's parse, as an export does (C2-H-022, C2-H-131).
+     * @param bool $origins
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: string|null, 2: \MarkupCarve\Carve\Resolve\Facts|null}
      */
-    private static function resolvedTree(Node|array $tree, Options $opts, bool $expand = true, bool $exportIds = false): array
-    {
+    private static function resolvedTree(
+        Node|array $tree,
+        Options $opts,
+        bool $expand = true,
+        bool $exportIds = false,
+        bool $origins = false,
+    ): array {
         $source = $tree instanceof Node ? self::sourceOf($tree) : null;
         $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions));
         if ($source !== null) {
@@ -1468,7 +1513,7 @@ final class Carve
         try {
             // A tree may have changed since its parse, so its source tells nothing about its uses.
             if ($expand) {
-                SnippetExpander::expand($doc, $opts->roundtrip);
+                SnippetExpander::expand($doc, $opts->roundtrip, false, $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
         } finally {

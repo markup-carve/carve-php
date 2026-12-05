@@ -67,6 +67,7 @@ final class Command
         'report-includes' => true,
         'extensions' => true,
         'extension-options' => true,
+        'view' => true,
     ];
 
     /**
@@ -104,7 +105,7 @@ final class Command
      */
     private const ENGINE_FLAGS = [
         'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree'],
-        'ast' => ['tree'],
+        'ast' => ['tree', 'view'],
         'lint' => ['tree'],
         'import' => ['directory', 'math', 'highlight', 'abbreviations'],
     ];
@@ -201,7 +202,7 @@ Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N,
   --allow-loss CODE, --max-render-losses N, --report-losses FILE
 Render, AST, lint and fmt: --extensions JSON (standard extension names),
   --extension-options JSON (their renderer options by name)
-AST: --positions, --no-positions
+AST: --view parsed|render, --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
@@ -641,7 +642,7 @@ HELP;
 
             return;
         }
-        if (in_array($name, ['report-losses', 'report-includes', 'extensions', 'extension-options'], true)) {
+        if (in_array($name, ['report-losses', 'report-includes', 'extensions', 'extension-options', 'view'], true)) {
             $parsed['values'][$name] = $value;
 
             return;
@@ -978,6 +979,7 @@ HELP;
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\InputError
+     * @throws \MarkupCarve\Carve\OptionError
      *
      * @return array<mixed>
      */
@@ -992,7 +994,17 @@ HELP;
         $out,
         $err,
     ): array {
-        $tree = json_decode(Carve::toJson($source, $options), true, 4096, JSON_THROW_ON_ERROR);
+        $view = $parsed['values']['view'] ?? 'parsed';
+        if ($view !== 'parsed' && $view !== 'render') {
+            throw new OptionError('--view must be parsed or render');
+        }
+        if ($view === 'render' && ($parsed['values']['envelope'] ?? false)) {
+            throw new OptionError('--envelope needs --view parsed');
+        }
+        $encoded = $view === 'render'
+            ? TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source)
+            : Carve::toJson($source, $options);
+        $tree = json_decode($encoded, true, 4096, JSON_THROW_ON_ERROR);
         if (!is_array($tree)) {
             throw new InputError('the AST is not a document', 'ast-json-invalid');
         }
