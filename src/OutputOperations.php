@@ -141,8 +141,9 @@ trait OutputOperations
             if ($source instanceof PreparedLint) {
                 throw new OptionError('option lint: options belong to prepareLint');
             }
+            $options->assertFor(['parse', 'resolve', 'lint']);
 
-            return Linter::lint(self::prepareLint($source, $options));
+            return Linter::lint($source, $options->toLintArray());
         }
 
         return Linter::lint($source, self::normalize($options));

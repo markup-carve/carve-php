@@ -7,8 +7,6 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\LayoutResult;
@@ -98,7 +96,7 @@ final class Linter
                 throw new OptionError('option lint: options belong to prepareLint');
             }
             $prepared = $source->parsed;
-            $options = self::typedOptions($source->options);
+            $options = $source->options->toLintArray();
             $source = $source->source;
         }
         self::validate($options);
@@ -121,7 +119,7 @@ final class Linter
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
     {
         $typedOptions->assertFor(['parse', 'resolve', 'lint']);
-        $options = self::typedOptions($typedOptions);
+        $options = $typedOptions->toLintArray();
         self::validate($options);
         $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
             $source,
@@ -129,30 +127,6 @@ final class Linter
         ));
 
         return new PreparedLint($parsed, $source, $typedOptions);
-    }
-
-    /**
-     * @return array{rules: array<string, string|bool>, platforms: list<string>, upgrade: bool,
-     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>, headingIds: string,
-     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
-     */
-    private static function typedOptions(TypedOptions $options): array
-    {
-        $lintOptions = [
-            'rules' => array_map(
-                static fn (RuleState|bool $state): string|bool => $state instanceof RuleState ? $state->value : $state,
-                $options->rules,
-            ),
-            'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $options->platforms),
-            'upgrade' => $options->upgrade,
-            'extensions' => $options->extensions,
-            'headingIds' => $options->headingIds->value,
-        ];
-        if ($options->includes !== null) {
-            $lintOptions['includes'] = $options->includes->toArray();
-        }
-
-        return $lintOptions;
     }
 
     /**

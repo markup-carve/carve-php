@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use Generator;
+use LogicException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
@@ -92,6 +93,8 @@ final readonly class NodeWalker
      * @param object|array<array-key, TValue> $value
      * @param list<string> $parts
      *
+     * @throws \LogicException When a generated node is missing a declared slot.
+     *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
     private function at(object|array $value, array $parts): Generator
@@ -109,7 +112,10 @@ final readonly class NodeWalker
 
             return;
         }
-        $next = is_array($value) ? ($value[$part] ?? null) : ($value->{$part} ?? null);
+        if (is_object($value) && !property_exists($value, $part)) {
+            throw new LogicException(sprintf('Missing AST slot %s on %s', $part, $value::class));
+        }
+        $next = is_array($value) ? ($value[$part] ?? null) : $value->{$part};
         if (is_object($next) || is_array($next)) {
             yield from $this->at($next, $parts);
         }
