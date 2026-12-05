@@ -174,6 +174,7 @@ final class PublicSurface
         'MarkupCarve\Carve\ParseResult' => 'result',
         'MarkupCarve\Carve\RenderResult' => 'result',
         'MarkupCarve\Carve\LayoutResult' => 'result',
+        'MarkupCarve\Carve\PreparedLint' => 'result',
         'MarkupCarve\Carve\Writer\WriteResult' => 'result',
         'MarkupCarve\Carve\Import\ImportResult' => 'result',
         'MarkupCarve\Carve\Ast\EditorSession' => 'editor',

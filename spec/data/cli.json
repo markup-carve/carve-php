@@ -7,7 +7,8 @@
       "expands": true,
       "clauses": [
         "C2-A-012",
-        "C2-T-018"
+        "C2-T-018",
+        "C2-T-054"
       ]
     },
     {
@@ -294,6 +295,18 @@
       "default": false,
       "clauses": [
         "C2-T-007"
+      ]
+    },
+    {
+      "name": "id-prefix",
+      "commands": [
+        "render"
+      ],
+      "kind": "string",
+      "option": "idPrefix",
+      "clauses": [
+        "C2-T-010",
+        "C2-H-223"
       ]
     },
     {
@@ -678,6 +691,20 @@
       ]
     },
     {
+      "name": "view",
+      "commands": [
+        "ast"
+      ],
+      "kind": "enum",
+      "values": [
+        "parsed",
+        "render"
+      ],
+      "clauses": [
+        "C2-T-054"
+      ]
+    },
+    {
       "name": "write",
       "commands": [
         "fmt",
@@ -817,6 +844,16 @@
       ]
     },
     {
+      "name": "createStreamingSession",
+      "clauses": [
+        "C2-T-056",
+        "C2-T-057",
+        "C2-T-058",
+        "C2-T-059",
+        "C2-T-060"
+      ]
+    },
+    {
       "name": "decodeTree",
       "clauses": [
         "C2-A-188"
@@ -915,9 +952,33 @@
       ]
     },
     {
+      "name": "prepareLint",
+      "clauses": [
+        "C2-T-005",
+        "C2-W-103"
+      ]
+    },
+    {
       "name": "render",
       "clauses": [
         "C2-H-137"
+      ]
+    },
+    {
+      "name": "renderDiff",
+      "clauses": [
+        "C2-T-055",
+        "C2-H-219",
+        "C2-H-220",
+        "C2-H-221",
+        "C2-H-222"
+      ]
+    },
+    {
+      "name": "renderView",
+      "clauses": [
+        "C2-T-054",
+        "C2-A-223"
       ]
     },
     {
