@@ -11,27 +11,27 @@ change in 0.2.x. See [the guide](README.md) for examples and [the migration guid
 
 Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree JSON, include dependencies and the output writers. Every call validates its options and throws only errors that implement `CarveException`.
 
-- `static toHtml(string $source, array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
+- `static toHtml(string $source, Options|array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
 - `static parse(string $source, Options|array $options = [], bool $positions = true): Node`: Parse and resolve: the tree of a source.
 - `static parseWithDiagnostics(string $source, Options|array $options = [], bool $positions = true): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static parseWithLayout(string $source, Options|array $options = [], bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
-- `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static supportsIncrementalParagraphReuse(): bool`
+- `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
 - `static lint(PreparedLint|string $source, Options|array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
 - `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
-- `static prepareLint(string $source, ?Options $options = null): PreparedLint`
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
-- `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
+- `static prepareLint(string $source, ?Options $options = null): PreparedLint`
+- `static renderWithDiagnostics(Node|array|string $input, Options|array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static importHtml(string $html, Options|array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
-- `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
+- `static renderView(Node|array|string $input, Options|array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
-- `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
+- `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
-- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
+- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, Options|array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
 - `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it. `start` and `end` are the one-based first and last selected line; an empty region has `end` one less than `start`. Where the directive would report `include-region-invalid`, `ok` is false.
 - `static encodeTree(Node $tree): string`: C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
@@ -41,14 +41,14 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
 - `static format(string $source, Options|array $options = [], ?array $layout = null): string`: C2-W-100: parse and write again.
 - `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
-- `static formatWithDiagnostics(string $source, Options|array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static validateTree(Node|array $tree, array $options = []): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
+- `static formatWithDiagnostics(string $source, Options|array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
-- `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
+- `static render(Node|array|string $input, Options|array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
 - `static tableGrid(Node $table): array`: The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many columns as the widest.
 - `static safeCodeFence(string $content, string $marker = '`'): string`: The shortest code fence of `$marker` (three at least) that is longer than every run of it opening a line of `$content`, so the content cannot close the fence.
-- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`; register further `OutputWriter`s on it.
+- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
 - `static writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
 - `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.

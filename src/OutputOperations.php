@@ -36,13 +36,15 @@ trait OutputOperations
  * Carve source to HTML; `render()` takes a tree as well.
  *
  * @param string $source
- * @param array<string, mixed> $options
+ * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
  *
  * @return string
  */
-    public static function toHtml(string $source, array $options = []): string
+    public static function toHtml(string $source, TypedOptions|array $options = []): string
     {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -53,20 +55,21 @@ trait OutputOperations
 
     /**
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
      * @throws \MarkupCarve\Carve\RenderError
      *
      * @return string
      */
-    private static function sourceHtml(string $source, array $options, Options $opts): string
+    private static function sourceHtml(string $source, TypedOptions|array $options, Options $opts): string
     {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($source, $options, $opts);
         }
         self::checkRenderInput($source, $opts);
-        if ($options === [] && $opts->extensions === []) {
+        $unselected = $options === [] || ($options instanceof TypedOptions && $options->isUnselected());
+        if ($unselected && $opts->extensions === []) {
             $html = CoreLayout::render($source);
             if ($html !== null) {
                 return $html;
@@ -299,16 +302,18 @@ trait OutputOperations
      * the caller's tree is not changed.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return string
      */
-    public static function render(Node|array|string $input, array $options = []): string
+    public static function render(Node|array|string $input, TypedOptions|array $options = []): string
     {
         if (is_string($input)) {
             return self::toHtml($input, $options);
         }
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -319,14 +324,14 @@ trait OutputOperations
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $input
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
      * @throws \MarkupCarve\Carve\RenderError
      *
      * @return string
      */
-    private static function treeHtml(Node|array $input, array $options, Options $opts): string
+    private static function treeHtml(Node|array $input, TypedOptions|array $options, Options $opts): string
     {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);

@@ -35,4 +35,15 @@ final class TypedRenderDiagnosticsTest extends TestCase
             self::assertSame('/alignTables', $error->path);
         }
     }
+
+    public function testTypedOptionsKeepPlainRenderOutputs(): void
+    {
+        $source = "= Heading\n\nText *here*.\n";
+        $legacy = ['profile' => 'article', 'headingShift' => 1];
+        $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
+
+        self::assertSame(Carve::render($source, $legacy), Carve::render($source, $typed));
+        self::assertSame(Carve::render(Carve::parse($source), $legacy), Carve::render(Carve::parse($source), $typed));
+        self::assertSame(Carve::toHtml($source, []), Carve::toHtml($source, Options::defaults()));
+    }
 }

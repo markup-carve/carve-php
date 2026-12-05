@@ -359,6 +359,12 @@ final readonly class Options extends OptionSelection
         }
     }
 
+    /** @internal Whether no caller option was explicitly selected. */
+    public function isUnselected(): bool
+    {
+        return $this->selectionMask() === 0;
+    }
+
     /**
      * @internal Conversion boundary for the HTML importer.
      *

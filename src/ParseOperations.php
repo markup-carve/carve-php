@@ -67,7 +67,7 @@ trait ParseOperations
      * Parse and resolve, with the entries of the parse channel (C2-A-173).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\ParseResult
@@ -305,14 +305,14 @@ trait ParseOperations
      * transform included, throws.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
      * @throws \MarkupCarve\Carve\RenderError
      *
      * @return string
      */
-    private static function transformedHtml(Node|array|string $input, array $options, Options $opts): string
+    private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, Options $opts): string
     {
         $result = self::renderDetailed($input, [], $options);
         $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === 'render-loss'));
