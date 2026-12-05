@@ -442,8 +442,7 @@ final class Writer
             }
             $written = ReferenceHrefLosses::apply($tree, $written, $options);
 
-            return count($written->diagnostics) < 2 ? $written
-                : new WriteResult($written->source, EntryOrder::sort($tree, $written->diagnostics));
+            return self::uniqueLosses($tree, $written);
         } finally {
             self::$captured = $captured;
             self::$inGroups = $inGroups;
@@ -452,6 +451,30 @@ final class Writer
             self::$readPrints = $readPrints;
             self::$trimmedPrints = $trimmedPrints;
         }
+    }
+
+    /**
+     * C2-W-117: the local write and the read-back can each find the same lost node.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private static function uniqueLosses(array $tree, WriteResult $written): WriteResult
+    {
+        if (count($written->diagnostics) < 2) {
+            return $written;
+        }
+        $seen = [];
+        $diagnostics = [];
+        foreach ($written->diagnostics as $entry) {
+            $key = $entry->code . "\0" . $entry->path . "\0" . $entry->message;
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $diagnostics[] = $entry;
+            }
+        }
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
     }
 
     /**
