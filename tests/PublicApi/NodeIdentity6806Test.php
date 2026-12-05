@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
@@ -146,5 +147,24 @@ final class NodeIdentity6806Test extends TestCase
         $session->update([['from' => 1, 'to' => 2, 'insert' => 'x']]);
         $after = $session->update([['from' => 0, 'to' => 0, 'insert' => "Intro.\n\n"]]);
         self::assertSame('second', $after['ast']['children'][2]['data']['carve.identity']['id'] ?? null);
+    }
+
+    public function testPriorTreeForAnotherSourceIsRejected(): void
+    {
+        $tree = self::tree();
+        $tree['children'][1]['data']['carve.identity'] = ['id' => 'second'];
+        $this->expectException(InvalidArgumentException::class);
+        Carve::createEditorSession("Inserted.\n\nFirst.\n\nSecond.", [], $tree);
+    }
+
+    public function testColumnHostIdSurvivesCellContentEdit(): void
+    {
+        $source = "| a | b |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'column-b'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $at = strpos($source, 'b');
+        $after = $session->update([['from' => $at, 'to' => $at + 1, 'insert' => 'c']]);
+        self::assertSame('column-b', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
     }
 }

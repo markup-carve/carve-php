@@ -164,6 +164,12 @@ final class EditorSession
             $ast = $fast['ast'];
             $layout = $fast['layout'];
         }
+        if (
+            $revision === 0 && $this->priorAst !== null
+            && self::sourceShape($this->priorAst) != self::sourceShape($ast)
+        ) {
+            throw new InvalidArgumentException('Prior tree does not describe the editor source.');
+        }
         $nodes = [];
         $signatures = [];
         $attrs = [];
@@ -174,7 +180,7 @@ final class EditorSession
         $prior = $revision === 0 ? $this->priorAst : $this->current['ast'];
         if (is_array($prior)) {
             $oldIdentity = $revision === 0 ? $identity : $this->current['identity']['nodes'];
-            self::carryHostIdentity($ast, $prior, $oldIdentity, $identity);
+            self::carryHostIdentity($ast, $prior, $oldIdentity, $identity, $changes);
         }
 
         return [
@@ -246,8 +252,9 @@ final class EditorSession
      * @param array<string, mixed> $prior
      * @param list<array{id: string, path: string}> $oldIdentity
      * @param list<array{id: string, path: string}> $identity
+     * @param list<array{from: int, to: int, insert: string}> $changes
      */
-    private static function carryHostIdentity(array &$ast, array $prior, array $oldIdentity, array $identity): void
+    private static function carryHostIdentity(array &$ast, array $prior, array $oldIdentity, array $identity, array $changes): void
     {
         $declaration = self::identityDeclaration($prior);
         if ($declaration === null) {
@@ -263,7 +270,7 @@ final class EditorSession
         foreach ($identity as $entry) {
             self::carryHostId($ast, $prior, $paths[$entry['id']] ?? null, $entry['path']);
         }
-        self::carryColumnIds($ast, $prior, $oldIdentity, $identity);
+        self::carryColumnIds($ast, $prior, $oldIdentity, $identity, $changes);
     }
 
     /**
@@ -273,8 +280,9 @@ final class EditorSession
      * @param array<string, mixed> $prior
      * @param list<array{id: string, path: string}> $oldIdentity
      * @param list<array{id: string, path: string}> $identity
+     * @param list<array{from: int, to: int, insert: string}> $changes
      */
-    private static function carryColumnIds(array &$ast, array $prior, array $oldIdentity, array $identity): void
+    private static function carryColumnIds(array &$ast, array $prior, array $oldIdentity, array $identity, array $changes): void
     {
         $oldIds = array_column($oldIdentity, 'id', 'path');
         $newPaths = array_column($identity, 'path', 'id');
@@ -297,7 +305,16 @@ final class EditorSession
                 if ($host === null) {
                     continue;
                 }
-                $index = self::columnDestination($oldTable, $newTable, $oldPath, $newPath, $column, $oldIds, $newPaths, $parentMatched);
+                $index = self::columnDestination(
+                    $oldTable,
+                    $newTable,
+                    $oldPath,
+                    $newPath,
+                    $column,
+                    $oldIds,
+                    $newPaths,
+                    $parentMatched || self::continuingTable($oldTable, $changes),
+                );
                 if ($index !== null && isset($newTable['columns'][$index])) {
                     self::setHostIdentity($ast, $newPath . '/columns/' . $index, $host);
                 }
@@ -354,7 +371,7 @@ final class EditorSession
      * @param int $column
      * @param array<string, string> $oldIds
      * @param array<string, string> $newPaths
-     * @param bool $parentMatched
+     * @param bool $tableContinues
      */
     private static function columnDestination(
         array $oldTable,
@@ -364,7 +381,7 @@ final class EditorSession
         int $column,
         array $oldIds,
         array $newPaths,
-        bool $parentMatched,
+        bool $tableContinues,
     ): ?int {
         $groups = $oldTable['children'] ?? [];
         foreach (is_array($groups) ? $groups : [] as $body => $group) {
@@ -386,13 +403,55 @@ final class EditorSession
         $oldColumns = $oldTable['columns'] ?? [];
         $newColumns = $newTable['columns'] ?? [];
 
-        return self::sameColumn($oldColumns, $newColumns, $column, $parentMatched);
+        return self::sameColumn($oldColumns, $newColumns, $column, $tableContinues);
     }
 
-    private static function sameColumn(mixed $old, mixed $next, int $column, bool $parentMatched): ?int
+    private static function sameColumn(mixed $old, mixed $next, int $column, bool $tableContinues): ?int
     {
-        return $parentMatched && is_array($old) && is_array($next) && count($old) === count($next)
+        return $tableContinues && is_array($old) && is_array($next) && count($old) === count($next)
             ? $column : null;
+    }
+
+    /**
+     * Whether an edit changed part of a table rather than replacing it.
+     *
+     * @param array<mixed> $table
+     * @param list<array{from: int, to: int, insert: string}> $changes
+     */
+    private static function continuingTable(array $table, array $changes): bool
+    {
+        $pos = $table['pos'] ?? null;
+        if (!is_array($pos) || !is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
+            return false;
+        }
+        foreach ($changes as $change) {
+            if ($change['from'] <= $pos['startOffset'] && $change['to'] >= $pos['endOffset']) {
+                return false;
+            }
+        }
+
+        return $changes !== [];
+    }
+
+    /**
+     * The authored node fields that must match the editor source before host IDs may transfer.
+     *
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private static function sourceShape(array $node): array
+    {
+        foreach (['pos', 'data', 'metadata', 'extensions', 'srcByteLength', 'stages'] as $field) {
+            unset($node[$field]);
+        }
+        foreach ($node as &$part) {
+            if (is_array($part)) {
+                $part = self::sourceShape($part);
+            }
+        }
+
+        return $node;
     }
 
     /**
