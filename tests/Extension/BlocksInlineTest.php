@@ -320,6 +320,18 @@ final class BlocksInlineTest extends TestCase
         $this->assertContains('semantic-attribute-value-ignored', $codes("[a]{cite=source}\n"));
     }
 
+    public function testSemanticQuoteLintFollowsCustomLayerOrder(): void
+    {
+        $definition = new ExtensionDefinition('example.quote', '1', semanticKeys: [
+            ['abbr', 'title'], ['time', 'datetime'], ['kbd', null], ['q', null], ['cite', null],
+        ]);
+        $options = ['extensions' => [$definition]];
+        $source = "[x]{q cite=source}\n";
+        $this->assertSame('<p><cite><q>x</q></cite></p>', Carve::render($source, $options));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, $options));
+        $this->assertContains('semantic-attribute-value-ignored', $codes);
+    }
+
     public function testWikilinks(): void
     {
         $this->assertSame(
