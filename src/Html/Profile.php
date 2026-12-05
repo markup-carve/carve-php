@@ -472,7 +472,7 @@ final class Profile
         $out = [];
         foreach ($paras as $text) {
             if ($text !== '') {
-                $out[] = HtmlRenderer::pad($depth) . '<p>' . $text . '</p>';
+                $out[] = ($this->renderState?->pad($depth) ?? str_repeat('  ', $depth)) . '<p>' . $text . '</p>';
             }
         }
 
