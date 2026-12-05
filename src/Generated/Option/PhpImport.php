@@ -50,4 +50,23 @@ final readonly class PhpImport
             }
         }
     }
+
+    /**
+     * @internal Host-only switches passed to the importer boundary.
+     *
+     * @return array{from: string, maxDepth?: int, preserveHeadingIds?: list<string>, math?: bool,
+     *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool}
+     */
+    public function toArray(): array
+    {
+        $out = ['from' => $this->from->value];
+        foreach (['maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs', 'attributes',
+            'inlineFootnotes', 'abbreviations'] as $name) {
+            if ($this->{$name} !== null) {
+                $out[$name] = $this->{$name};
+            }
+        }
+
+        return $out;
+    }
 }

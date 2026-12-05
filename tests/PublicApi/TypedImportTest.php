@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -29,5 +31,20 @@ final class TypedImportTest extends TestCase
         } catch (OptionError $error) {
             self::assertSame('/sections', $error->path);
         }
+    }
+
+    public function testTypedDocumentImportUsesPhpCompanionForFormatAndDepth(): void
+    {
+        $html = '<p>Hello <strong>there</strong>.</p>';
+        self::assertEquals(
+            Carve::importDocument($html, ['from' => 'html', 'maxDepth' => 3]),
+            Carve::importDocument($html, new Options(), new PhpImport(maxDepth: 3)),
+        );
+
+        $markdown = '**Bold** text.';
+        self::assertEquals(
+            Carve::importDocument($markdown, ['from' => 'gfm']),
+            Carve::importDocument($markdown, new Options(), new PhpImport(from: ImportFormat::Gfm)),
+        );
     }
 }

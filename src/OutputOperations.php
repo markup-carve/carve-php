@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffRenderer;
@@ -385,9 +386,11 @@ trait OutputOperations
      * GFM and Djot.
      *
      * @param string $input
-     * @param array<string, mixed> $options `from`, `rawHtml`, `strictLosses`; `math` enables dollar math for Markdown/GFM;
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options `from`, `rawHtml`, `strictLosses`;
+     *   `math` enables dollar math for Markdown/GFM.
      *   `preserveHeadingIds` (Markdown/GFM/Djot, carve#7116) gives the published id of each heading in document order, and
      *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
+     * @param \MarkupCarve\Carve\Generated\Option\PhpImport|null $host PHP-only import switches.
      *
      * @throws \MarkupCarve\Carve\OptionError
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
@@ -395,8 +398,13 @@ trait OutputOperations
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
-    public static function importDocument(string $input, array $options = []): ImportResult
+    public static function importDocument(string $input, TypedOptions|array $options = [], ?PhpImport $host = null): ImportResult
     {
+        if ($options instanceof TypedOptions) {
+            $options = array_merge($options->toHtmlImportArray(), $host?->toArray() ?? []);
+        } elseif ($host !== null) {
+            throw new OptionError('option import: a PHP companion requires typed Options', path: '/import');
+        }
         $from = $options['from'] ?? 'html';
         if ($from === 'gfm' && count($options) === 1) {
             HubImporter::requireLibrary('gfm');
