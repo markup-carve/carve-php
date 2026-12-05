@@ -22,4 +22,9 @@ abstract readonly class OptionSelection
     {
         return $this->providedMask;
     }
+
+    protected function selected(int $index): bool
+    {
+        return ($this->providedMask & (1 << $index)) !== 0;
+    }
 }

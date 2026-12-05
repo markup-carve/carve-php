@@ -146,7 +146,6 @@ final readonly class Options extends OptionSelection
         UrlPolicy|OptionDefault|null $urlPolicy = OptionDefault::Unset,
         bool|OptionDefault $xrefDisplay = OptionDefault::Unset,
         string|OptionDefault $idPrefix = OptionDefault::Unset,
-        ?int $_providedMask = null,
     ) {
         $this->assignImportAndFormat($adapter, $alignTables, $allowLosses, $labels, $listTable, $maxLosses, $maxNodes, $normalize, $strictLosses);
         $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
@@ -158,7 +157,7 @@ final readonly class Options extends OptionSelection
                 $mask |= 1 << $index;
             }
         }
-        parent::__construct($_providedMask ?? $mask);
+        parent::__construct($mask);
         $this->createLegacy();
     }
 
@@ -274,39 +273,37 @@ final readonly class Options extends OptionSelection
     private function copy(?RenderProfile $profile = null, ?bool $rawHtml = null, ?int $headingShift = null): self
     {
         return new self(
-            adapter: $this->adapter,
-            alignTables: $this->alignTables,
-            allowLosses: $this->allowLosses,
-            codeBlockRenderer: $this->codeBlockRenderer,
-            extensions: $this->extensions,
-            headingIds: $this->headingIds,
-            headingShift: $headingShift ?? $this->headingShift,
-            includes: $this->includes,
-            labels: $this->labels,
-            listTable: $this->listTable,
-            maxLosses: $this->maxLosses,
-            maxNodes: $this->maxNodes,
-            mode: $this->mode,
-            normalize: $this->normalize,
-            platforms: $this->platforms,
-            profile: $profile ?? $this->profile,
-            rawHtml: $rawHtml ?? $this->rawHtml,
-            renderers: $this->renderers,
-            roundtrip: $this->roundtrip,
-            rules: $this->rules,
-            sections: $this->sections,
-            smartTypography: $this->smartTypography,
-            social: $this->social,
-            softBreak: $this->softBreak,
-            sourceLines: $this->sourceLines,
-            strictLosses: $this->strictLosses,
-            symbols: $this->symbols,
-            upgrade: $this->upgrade,
-            urlPolicy: $this->urlPolicy,
-            xrefDisplay: $this->xrefDisplay,
-            idPrefix: $this->idPrefix,
-            _providedMask: $this->selectionMask() | ($profile !== null ? 1 << 15 : 0)
-                | ($rawHtml !== null ? 1 << 16 : 0) | ($headingShift !== null ? 1 << 6 : 0),
+            adapter: $this->selected(0) ? $this->adapter : OptionDefault::Unset,
+            alignTables: $this->selected(1) ? $this->alignTables : OptionDefault::Unset,
+            allowLosses: $this->selected(2) ? $this->allowLosses : OptionDefault::Unset,
+            codeBlockRenderer: $this->selected(3) ? $this->codeBlockRenderer : OptionDefault::Unset,
+            extensions: $this->selected(4) ? $this->extensions : OptionDefault::Unset,
+            headingIds: $this->selected(5) ? $this->headingIds : OptionDefault::Unset,
+            headingShift: $headingShift ?? ($this->selected(6) ? $this->headingShift : OptionDefault::Unset),
+            includes: $this->selected(7) ? $this->includes : OptionDefault::Unset,
+            labels: $this->selected(8) ? $this->labels : OptionDefault::Unset,
+            listTable: $this->selected(9) ? $this->listTable : OptionDefault::Unset,
+            maxLosses: $this->selected(10) ? $this->maxLosses : OptionDefault::Unset,
+            maxNodes: $this->selected(11) ? $this->maxNodes : OptionDefault::Unset,
+            mode: $this->selected(12) ? $this->mode : OptionDefault::Unset,
+            normalize: $this->selected(13) ? $this->normalize : OptionDefault::Unset,
+            platforms: $this->selected(14) ? $this->platforms : OptionDefault::Unset,
+            profile: $profile ?? ($this->selected(15) ? $this->profile : OptionDefault::Unset),
+            rawHtml: $rawHtml ?? ($this->selected(16) ? $this->rawHtml : OptionDefault::Unset),
+            renderers: $this->selected(17) ? $this->renderers : OptionDefault::Unset,
+            roundtrip: $this->selected(18) ? $this->roundtrip : OptionDefault::Unset,
+            rules: $this->selected(19) ? $this->rules : OptionDefault::Unset,
+            sections: $this->selected(20) ? $this->sections : OptionDefault::Unset,
+            smartTypography: $this->selected(21) ? $this->smartTypography : OptionDefault::Unset,
+            social: $this->selected(22) ? $this->social : OptionDefault::Unset,
+            softBreak: $this->selected(23) ? $this->softBreak : OptionDefault::Unset,
+            sourceLines: $this->selected(24) ? $this->sourceLines : OptionDefault::Unset,
+            strictLosses: $this->selected(25) ? $this->strictLosses : OptionDefault::Unset,
+            symbols: $this->selected(26) ? $this->symbols : OptionDefault::Unset,
+            upgrade: $this->selected(27) ? $this->upgrade : OptionDefault::Unset,
+            urlPolicy: $this->selected(28) ? $this->urlPolicy : OptionDefault::Unset,
+            xrefDisplay: $this->selected(29) ? $this->xrefDisplay : OptionDefault::Unset,
+            idPrefix: $this->selected(30) ? $this->idPrefix : OptionDefault::Unset,
         );
     }
 
