@@ -281,6 +281,45 @@ final class BlocksInlineTest extends TestCase
         $this->assertSame(['semantic-attribute-value-ignored'], $codes("[x]{samp=1}\n", $options));
     }
 
+    public function testSemanticQuoteReadinessCases(): void
+    {
+        $bundle = SemanticSpan::bundle();
+        // EXT-154 through EXT-157 (C2-X-066).
+        $this->assertSame('<p><q>hello</q></p>', self::html('[hello]{q}', $bundle));
+        $this->assertSame(
+            '<p><q cite="https://example.org/a">hello</q></p>',
+            self::html('[hello]{q cite="https://example.org/a"}', $bundle),
+        );
+        $this->assertSame('<p><q><cite>hello</cite></q></p>', self::html('[hello]{q cite}', $bundle));
+        $this->assertSame(
+            '<p><cite>hello</cite></p>',
+            self::html('[hello]{cite="https://example.org/a"}', $bundle),
+        );
+    }
+
+    public function testSemanticQuoteSiblingShapes(): void
+    {
+        $bundle = SemanticSpan::bundle();
+        $this->assertSame(
+            '<p><q><dfn title="term"><cite>a</cite></dfn></q></p>',
+            self::html('[a]{q dfn=term cite}', $bundle),
+        );
+        $this->assertSame(
+            '<p><q cite="https://example.org/a"><dfn title="term">a</dfn></q></p>',
+            self::html('[a]{cite="https://example.org/a" dfn=term q}', $bundle),
+        );
+        $this->assertSame('<p><q><cite>a</cite></q></p>', self::html('[a]{q cite=""}', $bundle));
+        $this->assertSame('<p><span q="">a</span></p>', Carve::render('[a]{q}'));
+
+        $options = ['extensions' => [$bundle]];
+        $codes = static fn (string $source): array => array_map(
+            static fn ($diagnostic): string => $diagnostic->code,
+            Carve::lint($source, $options),
+        );
+        $this->assertNotContains('semantic-attribute-value-ignored', $codes("[a]{q cite=source}\n"));
+        $this->assertContains('semantic-attribute-value-ignored', $codes("[a]{cite=source}\n"));
+    }
+
     public function testWikilinks(): void
     {
         $this->assertSame(

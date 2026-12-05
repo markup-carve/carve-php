@@ -676,6 +676,7 @@ final class InlineRenderer
                 }
             }
         }
+        $citation = self::quoteCitation($layers);
         $isAbbr = false;
         foreach ($layers as [$key]) {
             $isAbbr = $isAbbr || $key === 'abbr';
@@ -688,11 +689,7 @@ final class InlineRenderer
         }
         $last = count($layers) - 1;
         foreach ($layers as $i => [$key, $target, $value]) {
-            $structural = [];
-            if ($target !== null && $value !== '') {
-                $derived = $this->aw->filterValue($target, $value);
-                $structural = $i === $last && $rest->get($target) !== null ? [] : [[$target, $derived]];
-            }
+            $structural = $this->semanticStructural($key, $target, $value, $citation, $i === $last, $rest);
             $attr = $i === $last
                 ? $this->aw->build($structural, null, $rest, $lang, dir: AttrWriter::dirOf($node))
                 : AttrWriter::join($structural, $this->o->xhtml);
@@ -700,6 +697,42 @@ final class InlineRenderer
         }
 
         return $inner;
+    }
+
+    /**
+     * A valued cite beside q supplies the quote's attribute instead of an inner element (C2-X-066).
+     *
+     * @param list<array{0: string, 1: string|null, 2: string}> $layers
+     */
+    private static function quoteCitation(array &$layers): ?string
+    {
+        if ($layers === [] || $layers[count($layers) - 1][0] !== 'q') {
+            return null;
+        }
+        foreach ($layers as $at => [$key, , $value]) {
+            if ($key === 'cite' && $value !== '') {
+                array_splice($layers, $at, 1);
+
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<array{0: string, 1: string}>
+     */
+    private function semanticStructural(string $key, ?string $target, string $value, ?string $citation, bool $outer, ?Attrs $rest): array
+    {
+        if ($key === 'q' && $citation !== null) {
+            return [['cite', $this->aw->filterValue('cite', $citation)]];
+        }
+        if ($target === null || $value === '' || ($outer && $rest?->get($target) !== null)) {
+            return [];
+        }
+
+        return [[$target, $this->aw->filterValue($target, $value)]];
     }
 
     /**

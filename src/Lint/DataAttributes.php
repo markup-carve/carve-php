@@ -519,6 +519,7 @@ final class DataAttributes
             }
         }
         $span = $owner->type === 'span';
+        $quote = $span && isset($kept['q']) && in_array('q', array_column($semantic, 0), true);
         $count = count($parts);
         foreach ($parts as $at => $part) {
             $part->owner = $owner;
@@ -530,7 +531,7 @@ final class DataAttributes
             foreach ($semantic as [$name, $element]) {
                 if ($name === $part->key) {
                     $part->semantic = true;
-                    $part->semantic_value = $element !== null;
+                    $part->semantic_value = $element !== null || ($quote && $part->key === 'cite');
 
                     break;
                 }
