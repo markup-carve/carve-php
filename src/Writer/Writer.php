@@ -1944,7 +1944,19 @@ final class Writer
         // The bare form without escapes, its group ranges and `$bareRepaired`: the checks below write it once.
         $plainBare = null;
         $wanted = null;
-        $localBare = self::localBareCandidate($tree, $layout, $options, $result, $parsed, $localOwn, $plainBare, $wanted);
+        $localBare = self::localBareCandidate(
+            $tree,
+            $layout,
+            $options,
+            $result,
+            $parsed,
+            $localOwn,
+            $plainBare,
+            $wanted,
+            $depthCapSeen,
+            $risk,
+            $undecided,
+        );
         if ($localBare !== null) {
             return $localBare;
         }
@@ -2220,6 +2232,9 @@ final class Writer
      * @param array<string, array<int, true>> $localOwn
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      * @param string|null $wanted
+     * @param bool $depthCapSeen
+     * @param bool $risk
+     * @param bool $undecided
      */
     private static function localBareCandidate(
         array $tree,
@@ -2230,6 +2245,9 @@ final class Writer
         array $localOwn,
         ?array &$plainBare,
         ?string &$wanted,
+        bool $depthCapSeen,
+        bool $risk,
+        bool $undecided,
     ): ?WriteResult {
         if (
             $result->diagnostics !== [] || self::$inGroups || isset($options['linkKeys'])
@@ -2255,7 +2273,45 @@ final class Writer
             }
         }
 
-        return null;
+        // A capped, parsed paragraph whose bare form did not settle already needs the group rounds. Run them before
+        // the additional local kind checks; a settled group is checked against the whole tree before it is returned.
+        return self::cappedEarlyPasses($tree, $layout, $options, $parsed, $plainBare, $depthCapSeen, $risk, $undecided);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
+     * @param bool $depthCapSeen
+     * @param bool $risk
+     * @param bool $undecided
+     */
+    private static function cappedEarlyPasses(
+        array $tree,
+        ?array $layout,
+        array $options,
+        ?string $parsed,
+        ?array $plainBare,
+        bool $depthCapSeen,
+        bool $risk,
+        bool $undecided,
+    ): ?WriteResult {
+        $children = $tree['children'] ?? null;
+        if (
+            $parsed === null || !$depthCapSeen || !$risk || $undecided || !is_array($children)
+            || count($children) !== 1 || !is_array($children[0] ?? null)
+            || ($children[0]['type'] ?? null) !== 'paragraph' || isset($options['extensions'])
+        ) {
+            return null;
+        }
+        $rounds = self::passesResult($tree, $layout, $options, $parsed, [], $plainBare);
+        if (!is_string($rounds) || !self::readsBack($rounds, self::trimmedPrint($tree, $layout, $options), $options)) {
+            return null;
+        }
+
+        return new WriteResult($rounds, []);
     }
 
     private static function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult
