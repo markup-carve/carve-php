@@ -71,7 +71,7 @@ final class RuledCallsTest extends TestCase
             Carve::applyPatch(self::bare('a'), [['op' => 'replace', 'path' => '/children/0/type', 'value' => 'nope']]);
             self::fail('accepted');
         } catch (PatchError $e) {
-            self::assertSame('/children/0', $e->pointer);
+            self::assertSame('/children/0', $e->path);
         }
     }
 
@@ -92,7 +92,7 @@ final class RuledCallsTest extends TestCase
                 Carve::applyPatch($tree, $patch);
                 self::fail('accepted');
             } catch (PatchError $e) {
-                self::assertSame($pointer, $e->pointer);
+                self::assertSame($pointer, $e->path);
             }
         }
         self::assertSame($before, Carve::encodeTree($tree));
@@ -109,14 +109,14 @@ final class RuledCallsTest extends TestCase
                 Carve::applyPatch($tree, [['op' => 'add', 'path' => '/children/-', 'value' => $value]]);
                 self::fail('accepted');
             } catch (PatchError $e) {
-                self::assertSame('/0/value', $e->pointer);
+                self::assertSame('/0/value', $e->path);
             }
         }
         try {
             Carve::applyPatch($tree, [['op' => 'add', 'path' => '/children/-']]);
             self::fail('accepted');
         } catch (PatchError $e) {
-            self::assertSame('/0/value', $e->pointer);
+            self::assertSame('/0/value', $e->path);
         }
     }
 

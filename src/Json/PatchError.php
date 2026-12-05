@@ -8,12 +8,12 @@ use MarkupCarve\Carve\CarveException;
 use UnexpectedValueException;
 
 /**
- * A patch that cannot be applied: `pointer` points into the patch, or into the tree the patch gave (C2-A-167).
+ * A patch that cannot be applied: `path` points into the patch or the resulting tree (C2-T-045).
  */
 final class PatchError extends UnexpectedValueException implements CarveException
 {
-    public function __construct(public readonly string $pointer, public readonly string $reason)
+    public function __construct(public readonly string $path, public readonly string $reason)
     {
-        parent::__construct(($pointer === '' ? '/' : $pointer) . ': ' . $reason);
+        parent::__construct(($path === '' ? '/' : $path) . ': ' . $reason);
     }
 }

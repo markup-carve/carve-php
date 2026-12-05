@@ -77,30 +77,6 @@ final class LegacyForeignContent
     ];
 
     /**
-     * @var array<string, true>
-     */
-    private const VOIDS = [
-        'area' => true,
-        'base' => true,
-        'basefont' => true,
-        'bgsound' => true,
-        'br' => true,
-        'col' => true,
-        'embed' => true,
-        'frame' => true,
-        'hr' => true,
-        'img' => true,
-        'input' => true,
-        'keygen' => true,
-        'link' => true,
-        'meta' => true,
-        'param' => true,
-        'source' => true,
-        'track' => true,
-        'wbr' => true,
-    ];
-
-    /**
      * End tags that end foreign content.
      *
      * @var array<string>
@@ -429,7 +405,7 @@ final class LegacyForeignContent
             $mode = $name;
         } elseif ($top === null || $top[0] === 'html') {
             $mode = $top !== null && $top[1] === 'mathtext' && in_array($name, ['mglyph', 'malignmark'], true) ? 'math' : null;
-            if ($mode === null && !$selfClosing && !isset(self::VOIDS[$name])) {
+            if ($mode === null && !$selfClosing && !isset(VoidElements::ALL[$name])) {
                 $this->open[$name] = ($this->open[$name] ?? 0) + 1;
                 $this->depth++;
                 $this->htmlNames[] = $name;

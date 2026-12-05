@@ -1018,10 +1018,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $pointer, string $reason)"
+            "__construct(string $path, string $reason)"
         ],
         "properties": [
-            "readonly string $pointer",
+            "readonly string $path",
             "readonly string $reason"
         ]
     },

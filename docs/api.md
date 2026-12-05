@@ -146,9 +146,9 @@ Fields: `string $reason`, `string $pointer`.
 
 ### `MarkupCarve\Carve\Json\PatchError`
 
-Class. A patch that cannot be applied: `pointer` points into the patch, or into the tree the patch gave (C2-A-167).
+Class. A patch that cannot be applied: `path` points into the patch or the resulting tree (C2-T-045).
 
-Fields: `string $pointer`, `string $reason`.
+Fields: `string $path`, `string $reason`.
 
 ### `MarkupCarve\Carve\Layout\LayoutError`
 
