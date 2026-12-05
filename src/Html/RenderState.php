@@ -583,18 +583,12 @@ final class RenderState
     private static function captionTail(array $inlines): string
     {
         $first = $inlines[0] ?? null;
-        if (
-            $first instanceof Node && !in_array(
-                $first->type,
-                ['text', 'smart_punctuation', 'soft_break', 'hard_break', 'non_breaking_space'],
-                true,
-            )
-        ) {
+        if ($first instanceof Node && in_array($first->type, ['symbol', 'code', 'literal_inline'], true)) {
             return PlainText::written($inlines);
         }
         $tail = PlainText::written($inlines);
 
-        return preg_replace('/^\s*(?:(?!#)[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
+        return preg_replace('/^\s*(?:(?![@#])[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
     }
 
     /**
