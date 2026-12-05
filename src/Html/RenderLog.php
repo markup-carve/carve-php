@@ -114,6 +114,7 @@ final class RenderLog
                 'field' => $loss->field,
             ];
         }
+        $this->losses = [];
     }
 
     /**
