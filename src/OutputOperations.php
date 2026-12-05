@@ -228,13 +228,15 @@ trait OutputOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree, or the decoded AST JSON of `toJson()`.
      * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes the defaults (C2-L-015).
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return string
      */
-    public static function write(Node|array $tree, ?array $layout = null, array $options = []): string
+    public static function write(Node|array $tree, ?array $layout = null, TypedOptions|array $options = []): string
     {
-        return Writer::write(self::treeArray($tree), $layout, self::normalize($options));
+        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+
+        return Writer::write(self::treeArray($tree), $layout, $input);
     }
 
     /**
@@ -242,13 +244,18 @@ trait OutputOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param array<string, mixed>|null $layout
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public static function writeWithDiagnostics(Node|array $tree, ?array $layout = null, array $options = []): WriteResult
-    {
-        return Writer::writeWithDiagnostics(self::treeArray($tree), $layout, self::normalize($options));
+    public static function writeWithDiagnostics(
+        Node|array $tree,
+        ?array $layout = null,
+        TypedOptions|array $options = [],
+    ): WriteResult {
+        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+
+        return Writer::writeWithDiagnostics(self::treeArray($tree), $layout, $input);
     }
 
     /**

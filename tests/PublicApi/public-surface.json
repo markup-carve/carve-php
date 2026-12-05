@@ -4322,9 +4322,9 @@
             "static validateLayout(string $json, ?array $tree = NULL): array",
             "static validateTree(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): void",
             "static version(): ?string",
-            "static write(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, array $options = array (\n)): string",
+            "static write(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): string",
             "static writeTo(string $target, MarkupCarve\\Carve\\Node $tree, array $options = array (\n), ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
-            "static writeWithDiagnostics(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, array $options = array (\n)): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "static writeWithDiagnostics(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static writers(): MarkupCarve\\Carve\\Output\\WriterRegistry"
         ],
         "properties": []
