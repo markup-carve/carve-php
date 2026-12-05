@@ -317,8 +317,9 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 Class. The host helpers an extension renderer receives (C2-X-033): child lists, plain text, escaping, attributes, generated ids, and the render mode (C2-X-052) with the labels and the profile.
 
 - `isUrlAllowed(string $url): bool`: C2-H-128: whether a URL passes the URL policy of the render.
-- `attributes(Node $node, bool $block = true, bool $bare = false): string`: C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated source line of a block element.
+- `attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string`: C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated source line of a block element.
 - `label(string $key, string $default = ''): string`
+- `attribute(string $name, string $value, ?string $element = null): string`
 - `static escapeText(string $value): string`
 - `static escapeAttribute(string $value): string`
 
