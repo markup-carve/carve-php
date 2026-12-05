@@ -441,6 +441,7 @@ final class Writer
                 $written = self::withReferenceKeyLosses($written, $tree, $options);
             }
             $written = ReferenceHrefLosses::apply($tree, $written, $options);
+            $written = self::withFinalLineFeed($tree, $written);
 
             return self::uniqueLosses($tree, $written);
         } finally {
@@ -475,6 +476,18 @@ final class Writer
         }
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+    }
+
+    /**
+     * C2-W-022 applies to the returned document, including one whose only block disappeared.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private static function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
+    {
+        return ($tree['type'] ?? null) === 'document' && $written->source === ''
+            ? new WriteResult("\n", $written->diagnostics) : $written;
     }
 
     /**

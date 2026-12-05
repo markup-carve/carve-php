@@ -24,9 +24,9 @@ final class BlankOnlyLeafTest extends TestCase
         $heading = static fn (array ...$inlines): array => ['type' => 'heading', 'level' => 2, 'children' => $inlines];
 
         return [
-            'paragraph of a space' => [[$paragraph($text(' '))], '', ['structure-unspellable /children/0']],
-            'paragraph of two blank texts' => [[$paragraph($text("\t "), $text(' '))], '', ['structure-unspellable /children/0']],
-            'heading of a space' => [[$heading($text(' '))], '', ['structure-unspellable /children/0']],
+            'paragraph of a space' => [[$paragraph($text(' '))], "\n", ['structure-unspellable /children/0']],
+            'paragraph of two blank texts' => [[$paragraph($text("\t "), $text(' '))], "\n", ['structure-unspellable /children/0']],
+            'heading of a space' => [[$heading($text(' '))], "\n", ['structure-unspellable /children/0']],
             'blank paragraph between paragraphs' => [
                 [$paragraph($text('a')), $paragraph($text(' ')), $paragraph($text('b'))],
                 "a\n\nb\n",
