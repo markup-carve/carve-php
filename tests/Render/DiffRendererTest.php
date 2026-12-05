@@ -96,4 +96,35 @@ final class DiffRendererTest extends TestCase
         self::assertSame(1, substr_count($html, 'id="box-1" href="#box-1"'));
         self::assertSame(1, substr_count($html, 'id="box-2" href="#box-2"'));
     }
+
+    public function testInsertedHeadingOwnsFollowingBlock(): void
+    {
+        $html = Carve::renderDiff(Carve::parse("# A\n\nX\n"), Carve::parse("# A\n\n# B\n\nX\n"));
+        self::assertStringContainsString("</section>\n<section id=\"B\">", $html);
+        self::assertStringContainsString("  </ins>\n  <p>X</p>\n</section>", $html);
+    }
+
+    public function testUnchangedHostBlockStaysUnmarked(): void
+    {
+        $options = ['codeBlockRenderer' => static fn (): string => '<b>highlight</b>'];
+        $html = Carve::renderDiff(
+            Carve::parse("```\ncode\n```\n\nOld.\n"),
+            Carve::parse("```\ncode\n```\n\nNew.\n"),
+            $options,
+        );
+        self::assertSame(1, substr_count($html, '<b>highlight</b>'));
+        self::assertStringNotContainsString('&lt;b&gt;highlight&lt;/b&gt;', $html);
+    }
+
+    public function testDeletedFootnoteEscapesHostHtml(): void
+    {
+        $options = ['codeBlockRenderer' => static fn (): string => '<img src=x onerror=alert(1)>'];
+        $html = Carve::renderDiff(
+            Carve::parse("A[^x]\n\n[^x]: Note\n    ```\n    old\n    ```\n"),
+            Carve::parse("A[^x]\n\n[^x]: Safe\n"),
+            $options,
+        );
+        self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
+        self::assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);
+    }
 }

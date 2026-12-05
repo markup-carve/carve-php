@@ -407,10 +407,11 @@ final class DiffRenderer
      *
      * @param array<mixed> $node
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function fragment(array $node, bool $deleted = false): string
+    private function fragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
-        $doc = $deleted ? $this->old : $this->next;
+        $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = array_values(array_filter($doc['children'] ?? [], static fn (array $child): bool => in_array($child['type'], [
             'link_reference_definition', 'footnote', 'abbreviation_def',
             'citation_definition', 'snippet_definition',
@@ -672,22 +673,8 @@ final class DiffRenderer
         $out = [];
         $levels = [];
         foreach ($steps as $step) {
-            $next = $step['next'] ?? null;
-            if (($next['type'] ?? null) === 'heading') {
-                $html = $this->blockStep($step);
-                $line = strpos($html, "\n");
-                if ($line !== false && str_ends_with($html, '</section>')) {
-                    while ($levels !== [] && end($levels) >= ($next['level'] ?? 1)) {
-                        array_pop($levels);
-                        $out[] = str_repeat('  ', count($levels)) . '</section>';
-                    }
-                    $out[] = str_repeat('  ', count($levels)) . substr($html, 0, $line);
-                    $levels[] = $next['level'] ?? 1;
-                    $heading = substr($html, $line + 1, strrpos($html, "\n") - $line - 1);
-                    $out[] = str_repeat('  ', count($levels)) . preg_replace('/^  /m', '', $heading);
-
-                    continue;
-                }
+            if ($this->appendHeadingStep($step, $levels, $out)) {
+                continue;
             }
             $html = $this->blockStep($step);
             if ($html !== '') {
@@ -702,13 +689,49 @@ final class DiffRenderer
         return implode("\n", $out);
     }
 
+    /**
+     * Open the after tree's heading section and mark a newly inserted heading inside it.
+     *
+     * @phpstan-param Step $step
+     *
+     * @param array<mixed> $step
+     * @param list<int> $levels
+     * @param list<string> $out
+     */
+    private function appendHeadingStep(array $step, array &$levels, array &$out): bool
+    {
+        $next = $step['next'] ?? null;
+        if (($next['type'] ?? null) !== 'heading') {
+            return false;
+        }
+        $html = $step['kind'] === 'new' ? $this->fragment($next) : $this->blockStep($step);
+        $line = strpos($html, "\n");
+        if ($line === false || !str_ends_with($html, '</section>')) {
+            return false;
+        }
+        while ($levels !== [] && end($levels) >= ($next['level'] ?? 1)) {
+            array_pop($levels);
+            $out[] = str_repeat('  ', count($levels)) . '</section>';
+        }
+        $out[] = str_repeat('  ', count($levels)) . substr($html, 0, $line);
+        $levels[] = $next['level'] ?? 1;
+        $heading = substr($html, $line + 1, strrpos($html, "\n") - $line - 1);
+        $heading = preg_replace('/^  /m', '', $heading) ?? $heading;
+        if ($step['kind'] === 'new') {
+            $heading = self::mark('new', $heading, true);
+        }
+        $out[] = str_repeat('  ', count($levels)) . str_replace("\n", "\n" . str_repeat('  ', count($levels)), $heading);
+
+        return true;
+    }
+
     private function diffNotes(): string
     {
         $before = $this->noteSection($this->old);
         $after = $this->noteSection($this->next);
 
         return $before === $after ? $after : implode("\n", array_filter([
-            self::mark('old', self::inert($before), true), self::mark('new', $after, true),
+            self::mark('old', self::inert($this->noteSection($this->old, true)), true), self::mark('new', $after, true),
         ]));
     }
 
@@ -718,10 +741,11 @@ final class DiffRenderer
      * @phpstan-param DiffNode $doc
      *
      * @param array<mixed> $doc
+     * @param bool $deleted
      */
-    private function noteSection(array $doc): string
+    private function noteSection(array $doc, bool $deleted = false): string
     {
-        $html = Carve::render($doc, $this->options);
+        $html = Carve::render($doc, $deleted ? $this->oldOptions() : $this->options);
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';
@@ -793,6 +817,9 @@ final class DiffRenderer
         $before = $this->fragment($old, true);
         $after = $this->fragment($next);
         if ($step['kind'] === 'same' && self::inert($before) === self::inert($after)) {
+            return $after;
+        }
+        if ($step['kind'] === 'same' && self::inert($this->fragment($old, false, true)) === self::inert($after)) {
             return $after;
         }
 
