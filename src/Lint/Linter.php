@@ -229,7 +229,7 @@ final class Linter
         }
         $entries = DataRules::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
         unset($parsed);
-        // The encoder below releases the tree as it goes.
+        // A direct lint releases the tree as it encodes; a prepared lint retains it for its caller.
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
         $tree = (new TreeEncoder())->encodeForLint($document, $source, $prepared === null);
