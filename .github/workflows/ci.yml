@@ -6,9 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to a pull request or branch cancels the older run; schedules and
+# dispatches get their own group and always finish.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   import-lowest:
@@ -137,7 +139,7 @@ jobs:
     name: PHP 8.5
     runs-on: ubuntu-latest
     needs: [php85-suite, php85-auxiliary, writer-gates]
-    if: always()
+    if: ${{ !cancelled() }}
     steps:
       - name: Require the suite, auxiliary checks and every writer gate
         run: |
