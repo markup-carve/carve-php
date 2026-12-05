@@ -23,8 +23,7 @@ final class CorpusTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const HELD = [
-    ];
+    public const HELD = [];
 
     /**
      * @var array<string, true>

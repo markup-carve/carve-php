@@ -844,7 +844,8 @@ final class HtmlOutputTest extends RenderTestCase
         ];
         $item = ['type' => 'list_item', 'task' => ['mark' => 'x'], 'children' => [$inner]];
         $list = ['type' => 'list', 'marker' => ['kind' => 'bullet', 'char' => '-'], 'spacing' => 'tight', 'children' => [$item]];
-        $this->assertStringContainsString("<input type=\"checkbox\" checked disabled aria-label=\"a\"> \n    <ul>", self::html(self::doc($list)));
+        $expected = "<input type=\"checkbox\" checked disabled aria-label=\"a\"> \n    <ul>";
+        $this->assertStringContainsString($expected, self::html(self::doc($list)));
     }
 
     /**

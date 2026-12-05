@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Lint\Support;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -20,6 +21,11 @@ final class TaskName
     {
     }
 
+    public function isBlank(string $text): bool
+    {
+        return trim($text) === '' || Support::trim($text) === '';
+    }
+
     public function fallback(Node $item, bool $otherContent): string
     {
         $name = $otherContent ? $this->descendants($item) : '';
@@ -28,8 +34,11 @@ final class TaskName
         }
 
         $fallback = $this->options->label('task');
+        if ($fallback === 'Task') {
+            return $fallback;
+        }
 
-        return trim($fallback) === '' ? 'Task' : $fallback;
+        return $this->isBlank($fallback) ? 'Task' : $fallback;
     }
 
     private function descendants(Node $item): string
@@ -46,12 +55,10 @@ final class TaskName
                 $parts[] = $title;
             }
             if (in_array($node->type, ['paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'leaf_extension'], true)) {
-                $text = trim(PlainText::written($node->children ?? []));
+                $text = Support::trim(PlainText::written($node->children ?? []));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
-
-                continue;
             }
             $children = Walk::kids($node);
             for ($i = count($children) - 1; $i >= 0; $i--) {
@@ -75,6 +82,6 @@ final class TaskName
             }
         }
 
-        return trim(PlainText::written($nodes));
+        return Support::trim(PlainText::written($nodes));
     }
 }

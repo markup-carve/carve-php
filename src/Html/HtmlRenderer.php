@@ -1701,12 +1701,13 @@ final class HtmlRenderer
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
                 $label[] = PlainText::written($child->children ?? []);
+                $otherContent = true;
             } elseif (!isset(self::SILENT[$child->type])) {
                 $otherContent = true;
             }
         }
         $text = implode(' ', $label);
-        if (trim($text) === '') {
+        if ($this->taskName->isBlank($text)) {
             $text = $this->taskName->fallback($item, $otherContent);
         }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
