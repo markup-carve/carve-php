@@ -1215,6 +1215,84 @@
         "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>\n    <div class=\"ext-a\">Equation 1: Mass</div>\n  </figcaption>\n</figure>\n<p>See <a href=\"#e1\">Mass</a>.</p>"
       },
       "from": []
+    },
+    {
+      "id": "title-leading-hash",
+      "clauses": [
+        "C2-H-096",
+        "C2-A-116"
+      ],
+      "why": "C2-H-096: With `xrefDisplay` on, `display: \"number\"` selects the default numbered text of a caption or panel; `display: \"title\"` selects the plain text of the target caption with its label word, number mark and adjacent punctuation removed; and `display: \"full\"` selects the numbered text followed by `: ` and that title when the title is nonempty.",
+      "summary": "title form of a numbered caption",
+      "kind": "render",
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "math",
+                "display": true,
+                "value": "E=mc^2"
+              }
+            ],
+            "role": "math",
+            "attrs": {
+              "id": "e1"
+            },
+            "caption": {
+              "type": "caption",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Equation "
+                    },
+                    {
+                      "type": "caption_number",
+                      "n": 1
+                    },
+                    {
+                      "type": "text",
+                      "value": ": #Topic"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "See "
+              },
+              {
+                "type": "xref",
+                "key": "e1",
+                "namespace": "heading",
+                "display": "title"
+              },
+              {
+                "type": "text",
+                "value": "."
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xrefDisplay": true
+      },
+      "expected": {
+        "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: #Topic</figcaption>\n</figure>\n<p>See <a href=\"#e1\">#Topic</a>.</p>"
+      },
+      "from": []
     }
   ]
 }

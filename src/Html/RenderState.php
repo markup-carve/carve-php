@@ -560,8 +560,7 @@ final class RenderState
             $inlines = $block->children ?? [];
             foreach ($inlines as $i => $inline) {
                 if ($inline->type === 'caption_number') {
-                    $tail = PlainText::written(array_slice($inlines, $i + 1));
-                    $tail = preg_replace('/^[\s\p{Pd}\p{Po}]+/u', '', $tail) ?? $tail;
+                    $tail = self::captionTail(array_slice($inlines, $i + 1));
 
                     return implode(' ', array_filter(
                         [
@@ -576,6 +575,21 @@ final class RenderState
         }
 
         return self::captionBlocksText($blocks);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $inlines
+     */
+    private static function captionTail(array $inlines): string
+    {
+        $first = $inlines[0] ?? null;
+        if (!$first instanceof Node || !in_array($first->type, ['text', 'smart_punctuation'], true)) {
+            return PlainText::written($inlines);
+        }
+        $prefix = PlainText::written([$first]);
+        $prefix = preg_replace('/^\s*(?:(?!#)[\p{Pd}\p{Po}])*\s*/u', '', $prefix) ?? $prefix;
+
+        return $prefix . PlainText::written(array_slice($inlines, 1));
     }
 
     /**
