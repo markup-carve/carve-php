@@ -208,18 +208,15 @@ final class TreeReader
     /**
      * @param mixed $decoded
      * @param array<string, mixed> $options
+     * @param bool $fast
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      *
      * @return \stdClass The document node.
      */
-    private static function checked(mixed $decoded, array $options): stdClass
+    private static function checked(mixed $decoded, array $options, bool $fast = true): stdClass
     {
-        $schema = self::schema();
-        $validator = new SchemaValidator($schema);
-        if (!$validator->valid($decoded, $schema)) {
-            throw new TreeError('schema', self::schemaPointer($validator->errors[0] ?? '$'));
-        }
+        self::checkSchema($decoded, $fast);
         if (!$decoded instanceof stdClass) {
             throw new TreeError('schema', '');
         }
@@ -250,6 +247,18 @@ final class TreeReader
         }
 
         return $root;
+    }
+
+    private static function checkSchema(mixed $decoded, bool $fast): void
+    {
+        $schema = self::schema();
+        if ($fast && (new FastTreeValidator($schema))->valid($decoded)) {
+            return;
+        }
+        $validator = new SchemaValidator($schema);
+        if (!$validator->valid($decoded, $schema)) {
+            throw new TreeError('schema', self::schemaPointer($validator->errors[0] ?? '$'));
+        }
     }
 
     /**
