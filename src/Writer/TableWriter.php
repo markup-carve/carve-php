@@ -992,9 +992,7 @@ final class TableWriter
     {
         $items = is_array($group['children'] ?? null) ? $group['children'] : [];
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
-        if (isset($group['attrs'])) {
-            $this->w->lose($path, self::typeOf($group), 'attrs');
-        }
+        $this->loseGroupFields($group, $path);
         // C2-W-136: beside a body key that `attrs` keeps, no `body-header-rows` is made and the marks stay.
         $bodyHeaders = ($group['type'] ?? '') === 'table_body' && !$this->keepsBodyKey ? self::leadingHeaderRows($items) : 0;
         $this->blocked = $this->blockedMarks($items, $path);
@@ -1022,6 +1020,21 @@ final class TableWriter
                 $lines[] = $line;
             }
             $rowIndex++;
+        }
+    }
+
+    /**
+     * A table group has no source spelling for its authored attributes, language or direction.
+     *
+     * @param array<mixed> $group
+     * @param string $path
+     */
+    private function loseGroupFields(array $group, string $path): void
+    {
+        foreach (['attrs', 'lang', 'dir'] as $field) {
+            if (isset($group[$field])) {
+                $this->w->lose($path, self::typeOf($group), $field);
+            }
         }
     }
 
@@ -1519,9 +1532,7 @@ final class TableWriter
 
                 continue;
             }
-            if (isset($group['attrs'])) {
-                $this->w->lose($at, $type, 'attrs');
-            }
+            $this->loseGroupFields($group, $at);
             foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $e => $entry) {
                 if (is_array($entry)) {
                     $this->w->lose($at . '/children/' . $e, self::typeOf($entry), null);
