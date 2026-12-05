@@ -71,8 +71,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "NODE_TYPES = {\"block\":[\"frontmatter\",\"admonition\",\"block_extension\",\"block_quote\",\"code_block\",\"comment\",\"definition_list\",\"directive\",\"div\",\"figure_group\",\"heading\",\"include\",\"leaf_extension\",\"line_block\",\"list\",\"paragraph\",\"raw_block\",\"section\",\"snippet_use\",\"table\",\"thematic_break\",\"footnote\",\"link_reference_definition\",\"abbreviation_def\",\"snippet_definition\",\"citation_definition\"],\"inline\":[\"abbreviation\",\"autolink\",\"caption_number\",\"citation_group\",\"code\",\"comment\",\"critic_comment\",\"delete\",\"emphasis\",\"footnote_ref\",\"hard_break\",\"highlight\",\"image\",\"inline_extension\",\"inline_footnote\",\"insert\",\"link\",\"literal_inline\",\"math\",\"mention\",\"non_breaking_space\",\"raw_inline\",\"ruby\",\"small_caps\",\"smart_punctuation\",\"snippet_use\",\"soft_break\",\"span\",\"strike\",\"strong\",\"subscript\",\"superscript\",\"symbol\",\"tag\",\"text\",\"underline\",\"xref\"]}",
-            "SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"3897155777aa7ed8ce47132ee35c9b29a7d400ec\"}"
+            "const NODE_TYPES = {\"block\":[\"frontmatter\",\"admonition\",\"block_extension\",\"block_quote\",\"code_block\",\"comment\",\"definition_list\",\"directive\",\"div\",\"figure_group\",\"heading\",\"include\",\"leaf_extension\",\"line_block\",\"list\",\"paragraph\",\"raw_block\",\"section\",\"snippet_use\",\"table\",\"thematic_break\",\"footnote\",\"link_reference_definition\",\"abbreviation_def\",\"snippet_definition\",\"citation_definition\"],\"inline\":[\"abbreviation\",\"autolink\",\"caption_number\",\"citation_group\",\"code\",\"comment\",\"critic_comment\",\"delete\",\"emphasis\",\"footnote_ref\",\"hard_break\",\"highlight\",\"image\",\"inline_extension\",\"inline_footnote\",\"insert\",\"link\",\"literal_inline\",\"math\",\"mention\",\"non_breaking_space\",\"raw_inline\",\"ruby\",\"small_caps\",\"smart_punctuation\",\"snippet_use\",\"soft_break\",\"span\",\"strike\",\"strong\",\"subscript\",\"superscript\",\"symbol\",\"tag\",\"text\",\"underline\",\"xref\"]}",
+            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"3897155777aa7ed8ce47132ee35c9b29a7d400ec\"}"
         ],
         "methods": [
             "static applyPatch(MarkupCarve\\Carve\\Node $tree, array $patch, array $options = array (\n)): MarkupCarve\\Carve\\Node",
@@ -312,9 +312,9 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "CITE = \"carve.cite\"",
-            "MODES = [\"numbered\",\"author-date\"]",
-            "REFERENCES = \"carve.references\""
+            "const CITE = \"carve.cite\"",
+            "const MODES = [\"numbered\",\"author-date\"]",
+            "const REFERENCES = \"carve.references\""
         ],
         "methods": [
             "static bundle(string $mode = 'numbered', ?array $bibliography = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -358,8 +358,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "CODE = \"carve.codeCallouts.code\"",
-            "LIST = \"carve.codeCallouts.list\""
+            "const CODE = \"carve.codeCallouts.code\"",
+            "const LIST = \"carve.codeCallouts.list\""
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -525,8 +525,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "GLOSSARY = \"carve.glossary\"",
-            "TERM = \"carve.term\""
+            "const GLOSSARY = \"carve.glossary\"",
+            "const TERM = \"carve.term\""
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -564,8 +564,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "INDEX = \"carve.index\"",
-            "MARKER = \"carve.indexTerm\""
+            "const INDEX = \"carve.index\"",
+            "const MARKER = \"carve.indexTerm\""
         ],
         "methods": [
             "static bundle(string $backrefLabel = 'Back to'): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -621,42 +621,42 @@
         "traits": [],
         "backing": "string",
         "constants": [
-            "Abc = \"abc\"",
-            "Autolink = \"autolink\"",
-            "Chart = \"chart\"",
-            "Citations = \"citations\"",
-            "CodeCallouts = \"code_callouts\"",
-            "CodeGroup = \"code_group\"",
-            "ColorSwatch = \"color_swatch\"",
-            "D2 = \"d2\"",
-            "DefaultAttributes = \"default_attributes\"",
-            "Details = \"details\"",
-            "ExternalLinks = \"external_links\"",
-            "FencedRender = \"fenced_render\"",
-            "Glossary = \"glossary\"",
-            "Graphviz = \"graphviz\"",
-            "HeadingNumbers = \"heading_numbers\"",
-            "HeadingPermalinks = \"heading_permalinks\"",
-            "HeadingReference = \"heading_reference\"",
-            "ImgFence = \"img_fence\"",
-            "Index = \"index\"",
-            "IndexTerms = \"index_terms\"",
-            "InlineFootnotes = \"inline_footnotes\"",
-            "LinkPolicy = \"link_policy\"",
-            "ListTable = \"list_table\"",
-            "MathBlock = \"math_block\"",
-            "Mermaid = \"mermaid\"",
-            "Plantuml = \"plantuml\"",
-            "SemanticSpan = \"semantic_span\"",
-            "SmartQuotes = \"smart_quotes\"",
-            "Spoiler = \"spoiler\"",
-            "TabNormalize = \"tab_normalize\"",
-            "TableOfContents = \"table_of_contents\"",
-            "Tabs = \"tabs\"",
-            "TocPlacement = \"toc_placement\"",
-            "VegaLite = \"vega_lite\"",
-            "Wavedrom = \"wavedrom\"",
-            "Wikilinks = \"wikilinks\""
+            "case Abc = \"abc\"",
+            "case Autolink = \"autolink\"",
+            "case Chart = \"chart\"",
+            "case Citations = \"citations\"",
+            "case CodeCallouts = \"code_callouts\"",
+            "case CodeGroup = \"code_group\"",
+            "case ColorSwatch = \"color_swatch\"",
+            "case D2 = \"d2\"",
+            "case DefaultAttributes = \"default_attributes\"",
+            "case Details = \"details\"",
+            "case ExternalLinks = \"external_links\"",
+            "case FencedRender = \"fenced_render\"",
+            "case Glossary = \"glossary\"",
+            "case Graphviz = \"graphviz\"",
+            "case HeadingNumbers = \"heading_numbers\"",
+            "case HeadingPermalinks = \"heading_permalinks\"",
+            "case HeadingReference = \"heading_reference\"",
+            "case ImgFence = \"img_fence\"",
+            "case Index = \"index\"",
+            "case IndexTerms = \"index_terms\"",
+            "case InlineFootnotes = \"inline_footnotes\"",
+            "case LinkPolicy = \"link_policy\"",
+            "case ListTable = \"list_table\"",
+            "case MathBlock = \"math_block\"",
+            "case Mermaid = \"mermaid\"",
+            "case Plantuml = \"plantuml\"",
+            "case SemanticSpan = \"semantic_span\"",
+            "case SmartQuotes = \"smart_quotes\"",
+            "case Spoiler = \"spoiler\"",
+            "case TabNormalize = \"tab_normalize\"",
+            "case TableOfContents = \"table_of_contents\"",
+            "case Tabs = \"tabs\"",
+            "case TocPlacement = \"toc_placement\"",
+            "case VegaLite = \"vega_lite\"",
+            "case Wavedrom = \"wavedrom\"",
+            "case Wikilinks = \"wikilinks\""
         ],
         "methods": [
             "create(array $options = array (\n)): array",
@@ -680,8 +680,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "NUMBERS = \"carve.headingNumbers\"",
-            "PERMALINKS = \"carve.headingPermalinks\""
+            "const NUMBERS = \"carve.headingNumbers\"",
+            "const PERMALINKS = \"carve.headingPermalinks\""
         ],
         "methods": [
             "static autolink(array $allowedSchemes = array (\n  0 => 'https',\n  1 => 'http',\n  2 => 'mailto',\n)): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
@@ -741,7 +741,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "KEYS = [[\"abbr\",\"title\"],[\"time\",\"datetime\"],[\"samp\",null],[\"var\",null],[\"kbd\",null],[\"cite\",null],[\"dfn\",\"title\"],[\"q\",null]]"
+            "const KEYS = [[\"abbr\",\"title\"],[\"time\",\"datetime\"],[\"samp\",null],[\"var\",null],[\"kbd\",null],[\"cite\",null],[\"dfn\",\"title\"],[\"q\",null]]"
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle"
@@ -758,7 +758,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "LOCALES = {\"en\":[\"\\u201c\",\"\\u201d\",\"\\u2018\",\"\\u2019\"],\"de\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"de-CH\":[\"\\u00ab\",\"\\u00bb\",\"\\u2039\",\"\\u203a\"],\"fr\":[\"\\u00ab\\u00a0\",\"\\u00a0\\u00bb\",\"\\u2039\\u00a0\",\"\\u00a0\\u203a\"],\"pl\":[\"\\u201e\",\"\\u201d\",\"\\u201a\",\"\\u2019\"],\"ru\":[\"\\u00ab\",\"\\u00bb\",\"\\u201e\",\"\\u201c\"],\"ja\":[\"\\u300c\",\"\\u300d\",\"\\u300e\",\"\\u300f\"],\"zh\":[\"\\u300c\",\"\\u300d\",\"\\u300e\",\"\\u300f\"],\"sv\":[\"\\u201d\",\"\\u201d\",\"\\u2019\",\"\\u2019\"],\"da\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"fi\":[\"\\u201d\",\"\\u201d\",\"\\u2019\",\"\\u2019\"],\"cs\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"hu\":[\"\\u201e\",\"\\u201d\",\"\\u201a\",\"\\u2019\"],\"it\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"es\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"pt\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"nl\":[\"\\u201c\",\"\\u201d\",\"\\u2018\",\"\\u2019\"],\"nb\":[\"\\u00ab\",\"\\u00bb\",\"\\u2018\",\"\\u2019\"],\"nn\":[\"\\u00ab\",\"\\u00bb\",\"\\u2018\",\"\\u2019\"],\"uk\":[\"\\u00ab\",\"\\u00bb\",\"\\u201e\",\"\\u201c\"]}"
+            "const LOCALES = {\"en\":[\"\\u201c\",\"\\u201d\",\"\\u2018\",\"\\u2019\"],\"de\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"de-CH\":[\"\\u00ab\",\"\\u00bb\",\"\\u2039\",\"\\u203a\"],\"fr\":[\"\\u00ab\\u00a0\",\"\\u00a0\\u00bb\",\"\\u2039\\u00a0\",\"\\u00a0\\u203a\"],\"pl\":[\"\\u201e\",\"\\u201d\",\"\\u201a\",\"\\u2019\"],\"ru\":[\"\\u00ab\",\"\\u00bb\",\"\\u201e\",\"\\u201c\"],\"ja\":[\"\\u300c\",\"\\u300d\",\"\\u300e\",\"\\u300f\"],\"zh\":[\"\\u300c\",\"\\u300d\",\"\\u300e\",\"\\u300f\"],\"sv\":[\"\\u201d\",\"\\u201d\",\"\\u2019\",\"\\u2019\"],\"da\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"fi\":[\"\\u201d\",\"\\u201d\",\"\\u2019\",\"\\u2019\"],\"cs\":[\"\\u201e\",\"\\u201c\",\"\\u201a\",\"\\u2018\"],\"hu\":[\"\\u201e\",\"\\u201d\",\"\\u201a\",\"\\u2019\"],\"it\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"es\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"pt\":[\"\\u00ab\",\"\\u00bb\",\"\\u201c\",\"\\u201d\"],\"nl\":[\"\\u201c\",\"\\u201d\",\"\\u2018\",\"\\u2019\"],\"nb\":[\"\\u00ab\",\"\\u00bb\",\"\\u2018\",\"\\u2019\"],\"nn\":[\"\\u00ab\",\"\\u00bb\",\"\\u2018\",\"\\u2019\"],\"uk\":[\"\\u00ab\",\"\\u00bb\",\"\\u201e\",\"\\u201c\"]}"
         ],
         "methods": [
             "static bundle(string $locale = 'en', ?string $openDoubleQuote = NULL, ?string $closeDoubleQuote = NULL, ?string $openSingleQuote = NULL, ?string $closeSingleQuote = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -1099,7 +1099,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "INLINE_PARENTS = {\"paragraph\":true,\"heading\":true,\"definition_term\":true,\"cell_paragraph\":true,\"line\":true,\"citation_definition\":true,\"emphasis\":true,\"strong\":true,\"underline\":true,\"strike\":true,\"highlight\":true,\"superscript\":true,\"subscript\":true,\"insert\":true,\"delete\":true,\"span\":true,\"link\":true,\"inline_footnote\":true,\"inline_extension\":true,\"leaf_extension\":true,\"small_caps\":true}"
+            "const INLINE_PARENTS = {\"paragraph\":true,\"heading\":true,\"definition_term\":true,\"cell_paragraph\":true,\"line\":true,\"citation_definition\":true,\"emphasis\":true,\"strong\":true,\"underline\":true,\"strike\":true,\"highlight\":true,\"superscript\":true,\"subscript\":true,\"insert\":true,\"delete\":true,\"span\":true,\"link\":true,\"inline_footnote\":true,\"inline_extension\":true,\"leaf_extension\":true,\"small_caps\":true}"
         ],
         "methods": [
             "__construct(string $type, ?array $children = NULL)",
@@ -1208,7 +1208,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "RESERVED_TARGETS = {\"markdown\":\"MarkupCarve\\\\Carve\\\\Export\\\\MarkdownExporter\",\"plain\":\"MarkupCarve\\\\Carve\\\\Export\\\\PlainTextExporter\",\"ansi\":\"MarkupCarve\\\\Carve\\\\Export\\\\AnsiExporter\"}"
+            "const RESERVED_TARGETS = {\"markdown\":\"MarkupCarve\\\\Carve\\\\Export\\\\MarkdownExporter\",\"plain\":\"MarkupCarve\\\\Carve\\\\Export\\\\PlainTextExporter\",\"ansi\":\"MarkupCarve\\\\Carve\\\\Export\\\\AnsiExporter\"}"
         ],
         "methods": [
             "__construct(iterable $writers = array (\n))",
@@ -1356,9 +1356,9 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "DEPTH = 16",
-            "NODES = 100000",
-            "NODE_COST = 32"
+            "const DEPTH = 16",
+            "const NODES = 100000",
+            "const NODE_COST = 32"
         ],
         "methods": [
             "static budgetFor(int $bytes): int",

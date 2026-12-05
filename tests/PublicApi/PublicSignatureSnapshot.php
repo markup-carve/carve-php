@@ -80,7 +80,8 @@ final class PublicSignatureSnapshot
             } elseif ($value instanceof UnitEnum) {
                 $value = $value->name;
             }
-            $constants[] = ($constant->isFinal() ? 'final ' : '') . $constant->getName() . ' = '
+            $kind = $constant->isEnumCase() ? 'case ' : 'const ';
+            $constants[] = ($constant->isFinal() ? 'final ' : '') . $kind . $constant->getName() . ' = '
                 . json_encode($value, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         }
         sort($constants);

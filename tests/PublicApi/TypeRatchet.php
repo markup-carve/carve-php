@@ -8,6 +8,8 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
@@ -223,6 +225,20 @@ final class TypeRatchet
     {
         if ($expression instanceof Array_) {
             return true;
+        }
+        if ($expression instanceof Ternary) {
+            $trueBranch = $expression->if ?? $expression->cond;
+            if ($expression->cond instanceof ConstFetch) {
+                $condition = strtolower($expression->cond->name->toString());
+                if ($condition === 'true') {
+                    return $this->isArrayExpression($trueBranch);
+                }
+                if ($condition === 'false') {
+                    return $this->isArrayExpression($expression->else);
+                }
+            }
+
+            return $this->isArrayExpression($trueBranch) && $this->isArrayExpression($expression->else);
         }
         if (
             !$expression instanceof ClassConstFetch || !$expression->class instanceof Name
