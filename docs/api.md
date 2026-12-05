@@ -12,26 +12,26 @@ change in 0.2.x. See [the guide](README.md) for examples and [the migration guid
 Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree JSON, include dependencies and the output writers. Every call validates its options and throws only errors that implement `CarveException`.
 
 - `static toHtml(string $source, array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
-- `static parse(string $source, array $options = []): Node`: Parse and resolve: the tree of a source.
-- `static parseWithDiagnostics(string $source, array $options = []): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
-- `static parseWithLayout(string $source, array $options = []): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
-- `static supportsIncrementalParagraphReuse(): bool`
+- `static parse(string $source, array $options = [], bool $positions = true): Node`: Parse and resolve: the tree of a source.
+- `static parseWithDiagnostics(string $source, array $options = [], bool $positions = true): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
+- `static parseWithLayout(string $source, array $options = [], bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
-- `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
+- `static supportsIncrementalParagraphReuse(): bool`
 - `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
-- `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
+- `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
+- `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static lint(PreparedLint|string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
-- `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`
-- `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
+- `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
 - `static importHtml(string $html, array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
+- `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
 - `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
-- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
+- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it. `start` and `end` are the one-based first and last selected line; an empty region has `end` one less than `start`. Where the directive would report `include-region-invalid`, `ok` is false.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
 - `static write(Node|array $tree, ?array $layout = null, array $options = []): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.

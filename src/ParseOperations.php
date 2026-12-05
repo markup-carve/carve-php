@@ -48,12 +48,15 @@ trait ParseOperations
  *
  * @param string $source
  * @param array<string, mixed> $options
+ * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
  *
  * @return \MarkupCarve\Carve\Node
  */
-    public static function parse(string $source, array $options = []): Node
+    public static function parse(string $source, array $options = [], bool $positions = true): Node
     {
-        return self::remember(self::parsed($source, Options::from(self::normalize($options), ['parse', 'resolve']))[0], $source);
+        $doc = self::parsed($source, Options::from(self::normalize($options), ['parse', 'resolve']))[0];
+
+        return $positions ? self::remember($doc, $source) : $doc;
     }
 
     /**
@@ -61,16 +64,17 @@ trait ParseOperations
      *
      * @param string $source
      * @param array<string, mixed> $options
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\ParseResult
      */
-    public static function parseWithDiagnostics(string $source, array $options = []): ParseResult
+    public static function parseWithDiagnostics(string $source, array $options = [], bool $positions = true): ParseResult
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new ParseResult(self::remember($doc, $source), $entries, $suppressed);
+        return new ParseResult($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
     }
 
     /**
@@ -78,16 +82,22 @@ trait ParseOperations
      *
      * @param string $source
      * @param array<string, mixed> $options
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\LayoutResult
      */
-    public static function parseWithLayout(string $source, array $options = []): LayoutResult
+    public static function parseWithLayout(string $source, array $options = [], bool $positions = true): LayoutResult
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new LayoutResult(self::remember($doc, $source), LayoutBuilder::build($source, $doc), $entries, $suppressed);
+        return new LayoutResult(
+            $positions ? self::remember($doc, $source) : $doc,
+            LayoutBuilder::build($source, $doc),
+            $entries,
+            $suppressed,
+        );
     }
 
     public static function supportsIncrementalParagraphReuse(): bool
