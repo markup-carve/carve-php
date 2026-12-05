@@ -42,7 +42,7 @@ final class Compare
     /**
      * @var array<string, true>
      */
-    private const IGNORED_DATA = ['carve.source' => true, 'carve.style' => true, 'carve.annotation' => true];
+    private const IGNORED_DATA = ['carve.source' => true, 'carve.style' => true, 'carve.annotation' => true, 'carve.identity' => true];
 
     /**
      * The characters that read on into markup that stands directly behind them.
