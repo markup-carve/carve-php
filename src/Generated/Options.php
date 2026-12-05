@@ -352,11 +352,8 @@ final readonly class Options extends OptionSelection
             if (($this->selectionMask() & (1 << $index)) === 0) {
                 continue;
             }
-            $reads = Tables::OPTIONS[$name]['readBy'] ?? match ($name) {
-                'xrefDisplay', 'idPrefix' => ['render'],
-                default => null,
-            };
-            if ($reads !== null && array_intersect((array) $reads, $stages) === []) {
+            $reads = Tables::OPTIONS[$name]['readBy'];
+            if (array_intersect((array) $reads, $stages) === []) {
                 throw new OptionError('option ' . $name . ' is not read by this call', path: '/' . $name);
             }
         }

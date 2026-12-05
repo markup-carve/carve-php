@@ -393,6 +393,7 @@ trait TableWriterRules2
      * A table group has no source spelling for its authored attributes, language or direction.
      *
      * @param array<mixed> $group
+     * @param string $path
      */
     private function loseGroupFields(array $group, string $path): void
     {
