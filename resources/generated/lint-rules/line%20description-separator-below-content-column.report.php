@@ -1,0 +1,443 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Generated;
+
+use MarkupCarve\Carve\Utf8;
+use stdClass;
+
+/** Generated from spec/data/lint-model.json. Do not edit. */
+return function (): array {
+    $functions = [];
+    $functions['3a95bddfe6c5c1d7'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy(in_array($record->leaf ?? null, self::set(array (
+  0 => 'caption',
+  1 => 'definition_term',
+  2 => 'heading',
+  3 => 'line',
+  4 => 'paragraph',
+  5 => 'table_cell',
+  6 => 'table_row',
+)), true)) ? $record->quote_depth ?? null : 0;
+    };
+    $functions['86b355144ac99590'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = $this->field('text', $record);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^[ \\t]*(?:> [ \\t]*)*(?<c>.*?)[ \\t]*$', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'f' => 'text',
+), $record));
+        return true;
+    };
+    $functions['be4b767ce037a5e5'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy($functions['86b355144ac99590']($record)) ? self::sliceValue($this->field('text', $record), (self::integer($this->groups['c'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['c'][1] ?? null) - self::integer($record->start ?? null)), true) : '';
+    };
+    $functions['a2f4aaf262484b5d'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy($functions['86b355144ac99590']($record)) ? $this->groups['c'][0] ?? null : $record->start ?? null;
+    };
+    $functions['9369dd16ce209694'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = $this->field('item.text', $record);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('\\S', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'f' => 'item.text',
+), $record));
+        return true;
+    };
+    $functions['ee091ddcc72dccb8'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy($functions['9369dd16ce209694']($record)) ? (self::truthy(in_array($this->simpleRelatedField($record, 'item', 'leaf'), self::set(array (
+  0 => 'caption',
+  1 => 'definition_term',
+  2 => 'heading',
+  3 => 'line',
+  4 => 'paragraph',
+  5 => 'table_cell',
+  6 => 'table_row',
+)), true)) ? $this->simpleRelatedField($record, 'item', 'quote_depth') : 0) : false;
+    };
+    $functions['ce8436a73a3f3bea'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy(in_array($this->simpleRelatedField($record, 'item', 'leaf'), self::set(array (
+  0 => 'caption',
+  1 => 'definition_term',
+  2 => 'heading',
+  3 => 'line',
+  4 => 'paragraph',
+  5 => 'table_cell',
+  6 => 'table_row',
+)), true)) ? $this->simpleRelatedField($record, 'item', 'quote_depth') : 0;
+    };
+    $functions['6ec71b8d4679b4cf'] = function (stdClass $record) use (&$functions): mixed {
+        static $expr = null;
+        static $site = null;
+        static $valueOf = null;
+        $expr ??= array (
+  'over' => 'line',
+  'key' => 
+  array (
+    'if' => 
+    array (
+      0 => 
+      array (
+        'matches' => 
+        array (
+          0 => 
+          array (
+            'f' => 'item.text',
+          ),
+          1 => '\\S',
+        ),
+      ),
+      1 => 
+      array (
+        'if' => 
+        array (
+          0 => 
+          array (
+            'in' => 
+            array (
+              0 => 
+              array (
+                'f' => 'item.leaf',
+              ),
+              1 => 
+              array (
+                0 => 'caption',
+                1 => 'definition_term',
+                2 => 'heading',
+                3 => 'line',
+                4 => 'paragraph',
+                5 => 'table_cell',
+                6 => 'table_row',
+              ),
+            ),
+          ),
+          1 => 
+          array (
+            'f' => 'item.quote_depth',
+          ),
+          2 => 0,
+        ),
+      ),
+      2 => false,
+    ),
+  ),
+  'value' => 
+  array (
+    'v' => 'depth',
+  ),
+  'before' => true,
+  'field' => 'ancestors',
+);
+        $site ??= self::lookupSite($expr, $this->vars);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->variable('depth', $itemRecord);
+        return $this->lookup($expr, $record, $site, $valueOf);
+    };
+    $functions['d88612bd8f9b349b'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->valueIndexOf(array (
+  'index_of' => 
+  array (
+    0 => 
+    array (
+      'lookup' => 
+      array (
+        'over' => 'line',
+        'key' => 
+        array (
+          'if' => 
+          array (
+            0 => 
+            array (
+              'matches' => 
+              array (
+                0 => 
+                array (
+                  'f' => 'item.text',
+                ),
+                1 => '\\S',
+              ),
+            ),
+            1 => 
+            array (
+              'if' => 
+              array (
+                0 => 
+                array (
+                  'in' => 
+                  array (
+                    0 => 
+                    array (
+                      'f' => 'item.leaf',
+                    ),
+                    1 => 
+                    array (
+                      0 => 'caption',
+                      1 => 'definition_term',
+                      2 => 'heading',
+                      3 => 'line',
+                      4 => 'paragraph',
+                      5 => 'table_cell',
+                      6 => 'table_row',
+                    ),
+                  ),
+                ),
+                1 => 
+                array (
+                  'f' => 'item.quote_depth',
+                ),
+                2 => 0,
+              ),
+            ),
+            2 => false,
+          ),
+        ),
+        'value' => 
+        array (
+          'v' => 'depth',
+        ),
+        'before' => true,
+        'field' => 'ancestors',
+      ),
+    ),
+    1 => 'definition_list',
+  ),
+), $record);
+    };
+    $functions['c56f4a26a7a78b2f'] = function (stdClass $record) use (&$functions): mixed {
+        static $expr = null;
+        static $site = null;
+        static $valueOf = null;
+        $expr ??= array (
+  'over' => 'line',
+  'key' => 
+  array (
+    'if' => 
+    array (
+      0 => 
+      array (
+        'matches' => 
+        array (
+          0 => 
+          array (
+            'f' => 'item.text',
+          ),
+          1 => '\\S',
+        ),
+      ),
+      1 => 
+      array (
+        'if' => 
+        array (
+          0 => 
+          array (
+            'in' => 
+            array (
+              0 => 
+              array (
+                'f' => 'item.leaf',
+              ),
+              1 => 
+              array (
+                0 => 'caption',
+                1 => 'definition_term',
+                2 => 'heading',
+                3 => 'line',
+                4 => 'paragraph',
+                5 => 'table_cell',
+                6 => 'table_row',
+              ),
+            ),
+          ),
+          1 => 
+          array (
+            'f' => 'item.quote_depth',
+          ),
+          2 => 0,
+        ),
+      ),
+      2 => false,
+    ),
+  ),
+  'value' => 
+  array (
+    'v' => 'depth',
+  ),
+  'before' => true,
+  'field' => 'ancestor_ids',
+);
+        $site ??= self::lookupSite($expr, $this->vars);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->variable('depth', $itemRecord);
+        return $this->lookup($expr, $record, $site, $valueOf);
+    };
+    $functions['65e1897f12726800'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->variable('host_index', $record);
+    };
+    $functions['63b058274f9ee5f1'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->moreNth(array (
+  0 => 
+  array (
+    'lookup' => 
+    array (
+      'over' => 'line',
+      'key' => 
+      array (
+        'if' => 
+        array (
+          0 => 
+          array (
+            'matches' => 
+            array (
+              0 => 
+              array (
+                'f' => 'item.text',
+              ),
+              1 => '\\S',
+            ),
+          ),
+          1 => 
+          array (
+            'if' => 
+            array (
+              0 => 
+              array (
+                'in' => 
+                array (
+                  0 => 
+                  array (
+                    'f' => 'item.leaf',
+                  ),
+                  1 => 
+                  array (
+                    0 => 'caption',
+                    1 => 'definition_term',
+                    2 => 'heading',
+                    3 => 'line',
+                    4 => 'paragraph',
+                    5 => 'table_cell',
+                    6 => 'table_row',
+                  ),
+                ),
+              ),
+              1 => 
+              array (
+                'f' => 'item.quote_depth',
+              ),
+              2 => 0,
+            ),
+          ),
+          2 => false,
+        ),
+      ),
+      'value' => 
+      array (
+        'v' => 'depth',
+      ),
+      'before' => true,
+      'field' => 'ancestor_ids',
+    ),
+  ),
+  1 => 
+  array (
+    'v' => 'host_index',
+  ),
+), $record, 'nth');
+    };
+    $functions['eff907523e63dcd3'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy(self::compareValue('ge', $this->variable('host_index', $record), 0)) ? $functions['63b058274f9ee5f1']($record) : '';
+    };
+    $functions['4b334045c3d9bcaa'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->simpleRelatedField($record, 'item', 'identity');
+    };
+    $functions['dd4c9c94ecf3ecd8'] = function (stdClass $record) use (&$functions): mixed {
+        static $expr = null;
+        static $site = null;
+        static $valueOf = null;
+        $expr ??= array (
+  'over' => 'block',
+  'types' => 
+  array (
+    0 => 'definition_list',
+  ),
+  'key' => 
+  array (
+    'f' => 'item.identity',
+  ),
+  'value' => 
+  array (
+    'v' => 'host_list',
+  ),
+  'field' => 'column',
+);
+        $site ??= self::lookupSite($expr, $this->vars);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->variable('host_list', $itemRecord);
+        return $this->lookup($expr, $record, $site, $valueOf);
+    };
+    $functions['0215a45e8cca7caa'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->variable('content_start', $record);
+    };
+    $functions['3239c09d5b98f5d7'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->variable('depth', $record);
+    };
+    $functions['92bd618ee1b84675'] = function (stdClass $record) use (&$functions): mixed {
+        return $this->moreColumn(array (
+  0 => 
+  array (
+    'v' => 'content_start',
+  ),
+  1 => 
+  array (
+    'v' => 'depth',
+  ),
+), $record, 'column');
+    };
+    $functions['9e5ad70f34b59db3'] = function (stdClass $record) use (&$functions): mixed {
+        $a = $this->variable('content_start', $record);
+        $b = self::lengthValue($this->variable('content', $record));
+        if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
+            return NAN;
+        }
+        $sum = 0;
+        $sum += self::integer($this->variable('content_start', $record));
+        $sum += self::integer(self::lengthValue($this->variable('content', $record)));
+        return $sum;
+    };
+    $functions['fbcccd60c90408ff'] = function (stdClass $record) use (&$functions): mixed {
+        return self::truthy(self::startsValue($this->variable('content', $record), '::')) ? 'term' : 'description';
+    };
+    $functions['84a5245fea3693d7'] = function (stdClass $record) use (&$functions): mixed {
+        $a = $this->variable('column', $record);
+        $b = 1;
+        if ((is_float($a) && is_nan($a))) {
+            return NAN;
+        }
+        $sum = 0;
+        $sum += self::integer($this->variable('column', $record));
+        $sum += self::integer(1);
+        return $sum;
+    };
+    $functions['e86ddb0c309682eb'] = function (stdClass $record) use (&$functions): mixed {
+        $a = $this->variable('host_column', $record);
+        $b = 1;
+        if ((is_float($a) && is_nan($a))) {
+            return NAN;
+        }
+        $sum = 0;
+        $sum += self::integer($this->variable('host_column', $record));
+        $sum += self::integer(1);
+        return $sum;
+    };
+
+    return $functions;
+};

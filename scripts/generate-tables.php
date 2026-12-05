@@ -15,12 +15,24 @@ $target = $root . '/src/Generated/Tables.php';
 require_once $root . '/scripts/TableGenerator.php';
 require_once $root . '/scripts/ImportTableGenerator.php';
 require_once $root . '/scripts/WriterTableGenerator.php';
+require_once $root . '/scripts/LintRuleGenerator.php';
 
+$lintFiles = LintRuleGenerator::generateFiles($root . '/spec/data');
 $files = [
     $target => TableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/ImportTables.php' => ImportTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterTables.php' => WriterTableGenerator::generate($root . '/spec/data'),
+    ...array_combine(
+        array_map(static fn (string $path): string => $root . '/' . $path, array_keys($lintFiles)),
+        array_values($lintFiles),
+    ),
 ];
+$generatedDirectory = $root . '/resources/generated/lint-rules';
+$unexpected = array_diff(glob($generatedDirectory . '/*.php') ?: [], array_keys($files));
+if ($unexpected !== []) {
+    fwrite(STDERR, 'Unexpected generated lint rule files: ' . implode(', ', $unexpected) . "\n");
+    exit(1);
+}
 if (in_array('--check', $argv, true)) {
     foreach ($files as $file => $code) {
         $current = is_file($file) ? file_get_contents($file) : '';
@@ -28,11 +40,22 @@ if (in_array('--check', $argv, true)) {
             fwrite(STDERR, basename($file) . " is out of date: run php scripts/generate-tables.php\n");
             exit(1);
         }
+        if (str_starts_with($file, $generatedDirectory . '/')) {
+            exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $syntax, $status);
+            if ($status !== 0) {
+                fwrite(STDERR, implode("\n", $syntax) . "\n");
+                exit(1);
+            }
+            $syntax = [];
+        }
     }
-    echo "Tables.php, ImportTables.php and WriterTables.php are current\n";
+    echo "Generated tables are current\n";
     exit(0);
 }
 foreach ($files as $file => $code) {
+    if (!is_dir(dirname($file))) {
+        mkdir(dirname($file), 0777, true);
+    }
     file_put_contents($file, $code);
     echo "wrote $file\n";
 }
