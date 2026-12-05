@@ -24,6 +24,7 @@ final class FlagScope6538Test extends TestCase
         'extensions' => '[]',
         'heading-ids' => 'lower',
         'heading-shift' => '1',
+        'id-prefix' => 'x-',
         'ignore' => 'other.crv',
         'include-root' => '.',
         'labels' => '{}',
@@ -39,6 +40,7 @@ final class FlagScope6538Test extends TestCase
         'soft-break' => 'space',
         'symbols' => '{}',
         'url-policy' => '{}',
+        'view' => 'render',
     ];
 
     /**
