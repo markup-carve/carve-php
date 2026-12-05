@@ -88,6 +88,8 @@ final class SnippetHeadingIdFixTest extends TestCase
                 "= H {{ \$v }}\n\n= H 2.4\n",
                 "= H {{ \$v }}\n\n```=html\n<a href=\"#H-2-4\">x</a>\n```\n",
                 "= Größe {{ \$v }}\n\n[x](#Gr%C3%B6%C3%9Fe-2-4)\n",
+                "= H {{ \$v }}\n\n```=html\n<a href=\"#H-2-4:~:text=foo\">x</a>\n```\n",
+                "= H {{ \$v }}\n\n[x#H-2-4]: #H%2D2%2D4\n",
             ] as $tail
         ) {
             self::assertSame($definition . $tail, Fixer::fix($definition . $tail, []));

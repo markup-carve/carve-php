@@ -114,7 +114,7 @@ final class HeadingIdFix
             }
             if ($node->type === 'raw_block' || $node->type === 'raw_inline') {
                 $value = $node->f['value'] ?? null;
-                preg_match_all('/#([^\s"\'<>]+)/', is_string($value) ? $value : '', $matches);
+                preg_match_all('/#((?:(?!:~:)[^\s"\'<>])+)/', is_string($value) ? $value : '', $matches);
                 foreach ($matches[1] as $fragment) {
                     $raw[self::decoded($fragment)] = true;
                 }
@@ -275,6 +275,22 @@ final class HeadingIdFix
     }
 
     /**
+     * The literal fragment at the destination of a reference definition, after its label.
+     */
+    private static function definitionFragment(string $part, string $old): int|false
+    {
+        if (preg_match('/\]:[ \t]*<?/', $part, $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return false;
+        }
+        $index = $match[0][1] + strlen($match[0][0]);
+        $next = $part[$index + strlen($old)] ?? '';
+
+        return str_starts_with(substr($part, $index), $old) && in_array($next, ['', ' ', "\t", "\n", "\r", '>'], true)
+            ? $index
+            : false;
+    }
+
+    /**
      * @return array{int, int, string}|null
      */
     private static function referenceEdit(string $source, Node $node, string $oldId, string $id): ?array
@@ -289,7 +305,7 @@ final class HeadingIdFix
             'link' => '](' . $old,
             default => $old,
         };
-        $index = strpos($part, $needle);
+        $index = $node->type === 'link_reference_definition' ? self::definitionFragment($part, $old) : strpos($part, $needle);
         if ($index === false || strpos($part, $needle, $index + strlen($needle)) !== false) {
             return null;
         }
