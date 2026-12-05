@@ -553,16 +553,22 @@ final class RenderState
     private static function captionTitle(Node $caption): string
     {
         $blocks = $caption->children ?? [];
-        $first = $blocks[0] ?? null;
-        if ($first instanceof Node && in_array($first->type, ['paragraph', 'heading'], true)) {
-            $inlines = $first->children ?? [];
+        foreach ($blocks as $blockIndex => $block) {
+            if (!in_array($block->type, ['paragraph', 'heading'], true)) {
+                continue;
+            }
+            $inlines = $block->children ?? [];
             foreach ($inlines as $i => $inline) {
                 if ($inline->type === 'caption_number') {
                     $tail = PlainText::written(array_slice($inlines, $i + 1));
                     $tail = preg_replace('/^[\s:;,.!?–—-]+/u', '', $tail) ?? $tail;
 
                     return implode(' ', array_filter(
-                        [$tail, self::captionBlocksText(array_slice($blocks, 1))],
+                        [
+                            self::captionBlocksText(array_slice($blocks, 0, $blockIndex)),
+                            $tail,
+                            self::captionBlocksText(array_slice($blocks, $blockIndex + 1)),
+                        ],
                         static fn (string $part): bool => $part !== '',
                     ));
                 }

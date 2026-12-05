@@ -17,6 +17,11 @@ use MarkupCarve\Carve\Generated\Tables;
 final class Options
 {
     /**
+     * @var array<string, array{type: string}>
+     */
+    private const FORWARD_OPTIONS = ['xrefDisplay' => ['type' => 'boolean']];
+
+    /**
      * @var array<string, mixed>
      */
     public array $values = [];
@@ -276,10 +281,10 @@ final class Options
      */
     private function set(string $name, mixed $value): void
     {
-        if (!isset(Tables::OPTIONS[$name])) {
+        $spec = self::optionSpec($name);
+        if ($spec === null) {
             throw new OptionError('unknown option ' . $name);
         }
-        $spec = Tables::OPTIONS[$name];
         if ($spec['type'] === 'boolean') {
             if (!is_bool($value)) {
                 throw new OptionError('option ' . $name . ': not a boolean');
@@ -310,6 +315,16 @@ final class Options
             'platforms' => self::platforms($value),
             default => $this->setRenderValue($name, $value),
         };
+    }
+
+    /**
+     * The current pinned catalog and options whose normative cases are already implemented ahead of its next pin.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function optionSpec(string $name): ?array
+    {
+        return Tables::OPTIONS[$name] ?? self::FORWARD_OPTIONS[$name] ?? null;
     }
 
     /**
