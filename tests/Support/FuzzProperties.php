@@ -80,31 +80,34 @@ final class FuzzProperties
     /**
      * @return array<array{string, string, string}>
      */
-    public function check(string $source): array
+    public function check(string $source, array $renderOptions = []): array
     {
         $this->finds = [];
         $this->size = strlen($source);
+        $parseOptions = array_intersect_key($renderOptions, array_flip(['extensions', 'headingIds']));
+        $formatOptions = array_intersect_key($renderOptions, array_flip(['extensions']));
+        $lintOptions = $parseOptions;
         // Results are dropped as soon as they are compared: memory_limit applies to one operation, not to the sum.
-        $parsed = $this->run('parse', static fn (): bool => Carve::parse($source) instanceof Node);
-        $html = $this->run('html', static fn (): string => Carve::toHtml($source));
+        $parsed = $this->run('parse', static fn (): bool => Carve::parse($source, $parseOptions) instanceof Node);
+        $html = $this->run('html', static fn (): string => Carve::toHtml($source, $renderOptions));
         if ($parsed === null || !is_string($html)) {
             return $this->finds;
         }
-        $json = $this->run('json', static fn (): string => Carve::toJson($source));
+        $json = $this->run('json', static fn (): string => Carve::toJson($source, $parseOptions));
         if (is_string($json)) {
             // The tree repeats data such as an abbreviation's expansion on every use, so its size sets the budget here.
             $treeSize = max($this->size, intdiv(strlen($json), self::TREE_BYTES_PER_BYTE));
-            $again = $this->run('json-render', static fn (): string => Carve::render(Carve::decodeTree($json)), $treeSize);
+            $again = $this->run('json-render', static fn (): string => Carve::render(Carve::decodeTree($json), $renderOptions), $treeSize);
             unset($json);
             if (is_string($again) && $again !== $html) {
                 $this->finds[] = ['json-render', 'json-render: decoded tree renders other HTML', $this->diff($html, $again)];
             }
             unset($again);
         }
-        $this->format($source, $html);
-        $this->run('lint', static fn (): array => Carve::lint($source));
+        $this->format($source, $html, $renderOptions, $formatOptions);
+        $this->run('lint', static fn (): array => Carve::lint($source, $lintOptions));
         foreach (['markdown', 'plain', 'ansi'] as $target) {
-            $this->run('write-' . $target, static fn (): string => Carve::writeTo($target, Carve::parse($source)));
+            $this->run('write-' . $target, static fn (): string => Carve::writeTo($target, Carve::parse($source, $parseOptions)));
         }
         // A DOM costs about 100 bytes per byte of HTML, so a large page would test memory_limit rather than the importer.
         if (strlen($html) <= self::IMPORT_HTML_BYTES) {
@@ -118,18 +121,24 @@ final class FuzzProperties
         return $this->finds;
     }
 
-    private function format(string $source, string $html): void
+    private function format(string $source, string $html, array $renderOptions, array $formatOptions): void
     {
-        $once = $this->run('fmt', static fn (): string => Carve::format($source));
+        // Formatting can move source-line annotations without changing the document's HTML.
+        if ($renderOptions['sourceLines'] ?? false) {
+            unset($renderOptions['sourceLines']);
+            $unannotated = $this->run('fmt-html-original', static fn (): string => Carve::toHtml($source, $renderOptions));
+            $html = $unannotated;
+        }
+        $once = $this->run('fmt', static fn (): string => Carve::format($source, $formatOptions));
         if (!is_string($once)) {
             return;
         }
-        $twice = $this->run('fmt', static fn (): string => Carve::format($once));
+        $twice = $this->run('fmt', static fn (): string => Carve::format($once, $formatOptions));
         if (is_string($twice) && $twice !== $once) {
             $this->finds[] = ['fmt-idempotent', 'fmt-idempotent: fmt(fmt(x)) differs from fmt(x)', $this->diff($once, $twice)];
         }
-        $after = $this->run('fmt-html', static fn (): string => Carve::toHtml($once));
-        if (is_string($after) && $after !== $html) {
+        $after = $this->run('fmt-html', static fn (): string => Carve::toHtml($once, $renderOptions));
+        if (is_string($after) && is_string($html) && $after !== $html) {
             $this->finds[] = ['fmt-html', 'fmt-html: fmt changes the HTML', $this->diff($html, $after)];
         }
     }
