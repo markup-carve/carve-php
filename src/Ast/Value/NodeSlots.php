@@ -232,7 +232,7 @@ final readonly class NodeSlots
     public function assertBlock(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, Node::class, self::BLOCK_TYPES, 'inline');
+            ListValidator::elements($nodes, Node::class, self::BLOCK_TYPES);
         }
     }
 

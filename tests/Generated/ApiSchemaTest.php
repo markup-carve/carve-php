@@ -137,6 +137,14 @@ final class ApiSchemaTest extends TestCase
 
     public function testNamedSlotsKeepTheirDeclaredKinds(): void
     {
+        $generic = new BlockExtension(
+            [],
+            'example.generic',
+            [],
+            '1',
+            slots: new NodeSlots(['body' => [new SnippetUse('inline-snippet', 'inline')]]),
+        );
+        self::assertSame('inline', $generic->slots->items['body'][0]->mode);
         $tab = new BlockExtension(
             [],
             'carve.tab',

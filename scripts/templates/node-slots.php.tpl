@@ -52,7 +52,7 @@ final readonly class NodeSlots
     public function assertBlock(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES, 'inline');
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
         }
     }
 
