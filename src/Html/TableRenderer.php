@@ -45,7 +45,7 @@ final class TableRenderer
         $grid = $this->r->state->tableGrids[spl_object_id($table)] ?? TableGrid::of($table);
         $columns = PlainText::nodes($table->f['columns'] ?? []);
         $lines = [];
-        $pad = HtmlRenderer::pad($depth + 1);
+        $pad = $this->r->state->pad($depth + 1);
         $caption = $table->f['caption'] ?? null;
         if ($caption instanceof Node) {
             $lines[] = $this->r->caption('caption', $caption, $depth + 1);
@@ -57,7 +57,7 @@ final class TableRenderer
         foreach ($this->groups($table, $grid) as [$tag, $rows, $groupNode]) {
             $rowLines = [];
             foreach ($rows as [$row, $group]) {
-                $rowLines[] = HtmlRenderer::pad($depth + 2) . '<tr' . $this->r->attrs($row) . '>' . $this->cells(
+                $rowLines[] = $this->r->state->pad($depth + 2) . '<tr' . $this->r->attrs($row) . '>' . $this->cells(
                     $row,
                     $group,
                     $grid,
@@ -84,7 +84,7 @@ final class TableRenderer
 
         if ($lines === []) {
             // An empty table is written with no blank line inside, unlike an empty container (oracle output).
-            return HtmlRenderer::pad($depth) . $open . "\n" . HtmlRenderer::pad($depth) . '</table>';
+            return $this->r->state->pad($depth) . $open . "\n" . $this->r->state->pad($depth) . '</table>';
         }
 
         return $this->r->container($open, '</table>', $lines, $depth);
@@ -107,7 +107,7 @@ final class TableRenderer
         if (!$any) {
             return null;
         }
-        $pad = HtmlRenderer::pad($depth);
+        $pad = $this->r->state->pad($depth);
         $out = $pad . '<colgroup>';
         foreach ($columns as $column) {
             $w = $column->f['width'] ?? null;
@@ -313,7 +313,7 @@ final class TableRenderer
         $lines = [];
         foreach ($visible as $block) {
             if ($block->type === 'cell_paragraph') {
-                $html = HtmlRenderer::pad($depth + 1) . '<p>' . $this->r->inline->leaf($block->children ?? [], $depth + 2) . '</p>';
+                $html = $this->r->state->pad($depth + 1) . '<p>' . $this->r->inline->leaf($block->children ?? [], $depth + 2) . '</p>';
             } elseif (HtmlRenderer::paragraphLike($block)) {
                 $html = $this->r->paragraph($block, $depth + 1, false);
             } else {
@@ -324,6 +324,6 @@ final class TableRenderer
             }
         }
 
-        return $first . "\n" . implode("\n", $lines) . "\n" . HtmlRenderer::pad($depth);
+        return $first . "\n" . implode("\n", $lines) . "\n" . $this->r->state->pad($depth);
     }
 }

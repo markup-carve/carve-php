@@ -22,6 +22,11 @@ final class RenderLog
      */
     public array $entries = [];
 
+    /**
+     * @var list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    private array $losses = [];
+
     public ?Node $currentNode = null;
 
     /**
@@ -71,16 +76,45 @@ final class RenderLog
         if ($this->held !== [] && !$this->holding) {
             $this->releaseBefore($node ?? $this->currentNode);
         }
-        $this->entries[] = [
-            'code' => $code,
-            'severity' => $severity,
-            'message' => Message::fill($code, $slots, $variant),
-            'channel' => 'render-loss',
-            'file' => $file,
-            'node' => $node ?? $this->currentNode,
-            'slots' => $slots,
-            'field' => $field,
-        ];
+        $this->losses[] = new RenderLoss(
+            $code,
+            $severity,
+            Message::fill($code, $slots, $variant),
+            $file,
+            $node ?? $this->currentNode,
+            $slots,
+            $field,
+        );
+    }
+
+    public function count(): int
+    {
+        return count($this->losses);
+    }
+
+    public function lastMessage(string $message): void
+    {
+        $last = array_key_last($this->losses);
+        if ($last !== null) {
+            $this->losses[$last]->message = $message;
+        }
+    }
+
+    public function finish(): void
+    {
+        foreach ($this->losses as $loss) {
+            $this->entries[] = [
+                'code' => $loss->code,
+                'severity' => $loss->severity,
+                'message' => $loss->message,
+                'channel' => 'render-loss',
+                'file' => $loss->file,
+                'node' => $loss->node,
+                'slots' => $loss->slots,
+                'field' => $loss->field,
+            ];
+        }
+        $this->losses = [];
     }
 
     /**
@@ -93,7 +127,7 @@ final class RenderLog
      */
     public function hold(int $from, Node $node): void
     {
-        foreach (array_splice($this->entries, $from) as $entry) {
+        foreach (array_splice($this->losses, $from) as $entry) {
             $this->held[$node->file ?? ''] ??= new HeldEntries();
             $this->held[$node->file ?? '']->insert([$node->start, $this->heldCount++, $entry]);
         }
@@ -108,7 +142,7 @@ final class RenderLog
     {
         foreach ($this->held as $heap) {
             foreach ($heap as $item) {
-                $this->entries[] = $item[2];
+                $this->losses[] = $item[2];
             }
         }
         $this->held = [];
@@ -121,7 +155,7 @@ final class RenderLog
         }
         $heap = $this->held[$node->file ?? ''] ?? null;
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $node->start) {
-            $this->entries[] = $heap->extract()[2];
+            $this->losses[] = $heap->extract()[2];
         }
     }
 
@@ -129,7 +163,7 @@ final class RenderLog
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $this->loss('extension-renderer-failed', 'warning', ['name' => $name], node: $node);
-        $this->entries[array_key_last($this->entries)]['message'] = 'the extension ' . $name
-            . ' renderer failed: ' . $error->getMessage() . '; its fallback is written unresolved';
+        $this->lastMessage('the extension ' . $name
+            . ' renderer failed: ' . $error->getMessage() . '; its fallback is written unresolved');
     }
 }

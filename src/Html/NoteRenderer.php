@@ -31,7 +31,7 @@ final class NoteRenderer
             return null;
         }
         $o = $this->r->o;
-        $pad = HtmlRenderer::pad($depth);
+        $pad = $this->r->state->pad($depth);
         $titleId = $directive !== null ? $state->admonitionIds[spl_object_id($directive)] ?? null : null;
         $label = $titleId !== null ? ' aria-labelledby="' . Escape::attr($o->idPrefix . $titleId) . '"' : ' aria-label="'
             . Escape::attr($o->label('endnotes')) . '"';
@@ -69,7 +69,7 @@ final class NoteRenderer
             ] : ['data-carve-inline-footnote', null];
         }
         $back = $this->backlinks($number);
-        $pad = HtmlRenderer::pad($depth);
+        $pad = $this->r->state->pad($depth);
         $lines = [];
         if ($note->type === 'inline_footnote') {
             $kids = $note->children ?? [];
@@ -138,7 +138,7 @@ final class NoteRenderer
             }
         }
         if (!$hosted) {
-            $lines[] = HtmlRenderer::pad($depth) . '  <p>' . $back . '</p>';
+            $lines[] = $this->r->state->pad($depth) . '  <p>' . $back . '</p>';
         }
 
         return $lines;

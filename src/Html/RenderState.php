@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use WeakMap;
 
 /**
  * What the renderer needs to know before it writes a byte (C2-H-102 to C2-H-110), read from a
@@ -23,6 +24,40 @@ use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
  */
 final class RenderState
 {
+    /**
+     * Indentation strings in this render.
+     *
+     * @var array<int, string>
+     */
+    private array $pads = [];
+
+    /**
+     * Paragraphs silenced by a profile in this render.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Node, true>
+     */
+    public WeakMap $silenced;
+
+    public ?SourceLineState $sourceLines = null;
+
+    public bool $notesPlaced = false;
+
+    private int $extensionIds = 0;
+
+    public function pad(int $depth): string
+    {
+        return $this->pads[$depth] ??= str_repeat('  ', $depth);
+    }
+
+    public function nextExtensionId(string $prefix, bool $reserve = true): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+        } while ($reserve && !$this->reserveExtensionId($id));
+
+        return $id;
+    }
+
     public int $derivedRemaining;
 
     public int $derivedBudget;
@@ -193,9 +228,19 @@ final class RenderState
      * @param \MarkupCarve\Carve\Options $o
      * @param \MarkupCarve\Carve\Html\Profile|null $profile
      * @param \MarkupCarve\Carve\Resolve\Facts|null $facts The lists of the resolve of this tree, in place of a walk.
+     * @param string|null $source The source used for optional line annotations.
      */
-    public function __construct(private Node $doc, private Options $o, private ?Profile $profile = null, ?Facts $facts = null)
-    {
+    public function __construct(
+        private Node $doc,
+        private Options $o,
+        private ?Profile $profile = null,
+        ?Facts $facts = null,
+        ?string $source = null,
+    ) {
+        $this->silenced = new WeakMap();
+        if ($o->sourceLines) {
+            $this->sourceLines = new SourceLineState($doc, $source);
+        }
         $length = $doc->f['srcByteLength'] ?? 0;
         $length = is_int($length) ? max(0, $length) : 0;
         $jsonLength = $doc->layout['jsonByteLength'] ?? null;

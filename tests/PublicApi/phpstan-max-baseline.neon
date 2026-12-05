@@ -301,18 +301,6 @@ parameters:
 			path: ../../src/Html/DiffRenderer.php
 
 		-
-			message: '#^Cannot access offset int on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Html/HtmlRenderer.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Html\\HtmlRenderer\:\:pad\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Html/HtmlRenderer.php
-
-		-
 			message: '#^Parameter \#1 \$nodes of static method MarkupCarve\\Carve\\Html\\HtmlRenderer\:\:plainAbbreviations\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
 			identifier: argument.type
 			count: 1
