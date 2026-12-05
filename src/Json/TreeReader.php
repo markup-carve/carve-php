@@ -332,8 +332,11 @@ final class TreeReader
     {
         foreach (['/document' => $root, '' => $envelope] as $prefix => $holder) {
             foreach ($holder->extensions ?? [] as $entry) {
-                if ($entry->name === 'carve.identity' && $entry->version === '1' && ($entry->required || $entry->slots !== [])) {
-                    throw new TreeError('identity-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
+                if (
+                    in_array($entry->name, ['carve.identity', 'carve.range'], true)
+                    && $entry->version === '1' && ($entry->required || $entry->slots !== [])
+                ) {
+                    throw new TreeError('extension-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
                 }
             }
         }

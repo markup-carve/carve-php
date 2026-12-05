@@ -24,6 +24,8 @@ final class AnnotationRanges
 
     private static ?stdClass $schema = null;
 
+    private static ?stdClass $rangeSchema = null;
+
     /**
      * @var array<string, array<string>>|null
      */
@@ -179,6 +181,9 @@ final class AnnotationRanges
             if (!isset($declared[$key])) {
                 throw new TreeError('data-undeclared', $keyPath);
             }
+            if ($key === 'carve.range' && $declared[$key]->version === '1') {
+                self::checkRangeValue($value, $keyPath);
+            }
             $stack = [[$value, $keyPath]];
             while ($stack !== []) {
                 [$item, $at] = array_pop($stack);
@@ -192,6 +197,23 @@ final class AnnotationRanges
                     $stack[] = [$child, $at . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$name)];
                 }
             }
+        }
+    }
+
+    private static function checkRangeValue(mixed $value, string $path): void
+    {
+        if (self::$rangeSchema === null) {
+            $text = (string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/schemas/carve-range.schema.json');
+            $schema = json_decode($text, false, 512, JSON_THROW_ON_ERROR);
+            if (!$schema instanceof stdClass) {
+                throw new TreeError('annotation-range-schema', $path);
+            }
+            self::$rangeSchema = $schema;
+        }
+        $schema = self::$rangeSchema;
+        $validator = new SchemaValidator($schema);
+        if (!$validator->valid($value, $schema)) {
+            throw new TreeError('annotation-range-schema', $path);
         }
     }
 
