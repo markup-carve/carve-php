@@ -103,7 +103,16 @@ final class RenderLog
     public function finish(): void
     {
         foreach ($this->losses as $loss) {
-            $this->entries[] = $loss->toLegacyEntry();
+            $this->entries[] = [
+                'code' => $loss->code,
+                'severity' => $loss->severity,
+                'message' => $loss->message,
+                'channel' => 'render-loss',
+                'file' => $loss->file,
+                'node' => $loss->node,
+                'slots' => $loss->slots,
+                'field' => $loss->field,
+            ];
         }
     }
 

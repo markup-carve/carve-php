@@ -32,22 +32,4 @@ final class RenderLoss
         public readonly ?string $field,
     ) {
     }
-
-    /**
-     * @return array{code: string, severity: string, message: string, channel: string, file: string|null,
-     *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null}
-     */
-    public function toLegacyEntry(): array
-    {
-        return [
-            'code' => $this->code,
-            'severity' => $this->severity,
-            'message' => $this->message,
-            'channel' => 'render-loss',
-            'file' => $this->file,
-            'node' => $this->node,
-            'slots' => $this->slots,
-            'field' => $this->field,
-        ];
-    }
 }
