@@ -92,11 +92,6 @@ final class RenderLog
         return count($this->losses);
     }
 
-    public function hasLosses(): bool
-    {
-        return $this->losses !== [];
-    }
-
     public function lastMessage(string $message): void
     {
         $last = array_key_last($this->losses);
@@ -105,23 +100,11 @@ final class RenderLog
         }
     }
 
-    /**
-     * @param array<string, true> $allowed
-     */
-    public function removeAllowed(array $allowed): void
-    {
-        if ($allowed === []) {
-            return;
-        }
-        $this->losses = array_values(array_filter(
-            $this->losses,
-            static fn (RenderLoss $loss): bool => !isset($allowed[$loss->code]),
-        ));
-    }
-
     public function finish(): void
     {
-        $this->entries = array_map(static fn (RenderLoss $loss): array => $loss->toLegacyEntry(), $this->losses);
+        foreach ($this->losses as $loss) {
+            $this->entries[] = $loss->toLegacyEntry();
+        }
     }
 
     /**

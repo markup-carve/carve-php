@@ -197,12 +197,17 @@ final class HtmlRenderer
                 gc_enable();
             }
         }
-        // C2-H-204: allowed losses count for neither strictLosses nor maxLosses.
-        $r->log->removeAllowed($opts->allowLosses);
-        if ($opts->strictLosses && $r->log->hasLosses()) {
+        $r->log->finish();
+        if ($opts->allowLosses !== []) {
+            // C2-H-204: allowed losses count for neither strictLosses nor maxLosses.
+            $r->log->entries = array_values(array_filter(
+                $r->log->entries,
+                static fn (array $entry): bool => !isset($opts->allowLosses[$entry['code']]),
+            ));
+        }
+        if ($opts->strictLosses && $r->log->entries !== []) {
             $html = '';
         }
-        $r->log->finish();
 
         return [$html, $r->log];
     }
@@ -569,6 +574,14 @@ final class HtmlRenderer
         $id = $this->headingId($heading);
 
         return $id === '' ? null : $id ?? '';
+    }
+
+    /**
+     * Indentation for internal callers outside a render. This pure form has no cross-call cache.
+     */
+    public static function pad(int $depth): string
+    {
+        return str_repeat('  ', $depth);
     }
 
     /**
@@ -1469,7 +1482,7 @@ final class HtmlRenderer
             return $this->state->pad($depth) . $open . '<p>' . $texts[0][0] . '</p></blockquote>';
         }
         if ($texts !== null) {
-            return $this->container($open, '</blockquote>', $this->paragraphLines($texts[0], $depth + 1), $depth);
+            return $this->container($open, '</blockquote>', self::paragraphLines($texts[0], $depth + 1), $depth);
         }
 
         return $this->container($open, '</blockquote>', $this->blocks($node->children ?? [], $depth + 1), $depth);
@@ -1682,9 +1695,11 @@ final class HtmlRenderer
      *
      * @return array<string>
      */
-    private function paragraphLines(array $texts, int $depth): array
+    private static function paragraphLines(array $texts, int $depth): array
     {
-        return array_map(fn (string $text): string => $this->state->pad($depth) . '<p>' . $text . '</p>', $texts);
+        $pad = self::pad($depth);
+
+        return array_map(static fn (string $text): string => $pad . '<p>' . $text . '</p>', $texts);
     }
 
     /**
@@ -1714,7 +1729,7 @@ final class HtmlRenderer
     private function itemTail(array $rest, array $degradedTail, int $depth): array
     {
         $kept = $degradedTail !== [];
-        $lines = $this->paragraphLines($degradedTail, $depth + 1);
+        $lines = self::paragraphLines($degradedTail, $depth + 1);
         foreach ($rest as $child) {
             if (!$this->allowed($child, $depth + 1)) {
                 // C2-H-165: a degraded block that leaves no text is dropped, with no line of its own.
@@ -1781,7 +1796,7 @@ final class HtmlRenderer
             return $this->state->pad($depth) . $open . $texts[0][0] . '</dd>';
         }
         if ($texts !== null) {
-            return $this->container($open, '</dd>', $this->paragraphLines($texts[0], $depth + 1), $depth);
+            return $this->container($open, '</dd>', self::paragraphLines($texts[0], $depth + 1), $depth);
         }
 
         return $this->container($open, '</dd>', $this->blocks($node->children ?? [], $depth + 1), $depth);
