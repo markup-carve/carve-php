@@ -112541,6 +112541,1599 @@
     "diagnosticsComplete": true
    },
    "from": []
+  },
+ {
+  "id": "CC-3017",
+  "clauses": [
+   "C2-T-054",
+   "C2-A-223"
+  ],
+  "why": "C2-T-054: `renderView` returns a copy of the resolved render view after include expansion, snippet expansion and ordinary resolution, before any document transform or HTML rendering (C2-N-091, C2-X-053). C2-A-223: Every root placed by an inline use carries it; when definition attributes wrap the copy, the span is the one root that carries it.",
+  "summary": "inline snippet copy exposes its use position",
+  "kind": "view",
+  "input": "{$v}: X\n\nA {{ $v }} B.\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "v",
+     "children": [
+      {
+       "type": "text",
+       "value": "X"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "A "
+      },
+      {
+       "type": "text",
+       "value": "X",
+       "origin": {
+        "kind": "snippet",
+        "name": "v",
+        "use": {
+         "startLine": 3,
+         "endLine": 3,
+         "startColumn": 3,
+         "endColumn": 11,
+         "startOffset": 11,
+         "endOffset": 19
+        }
+       }
+      },
+      {
+       "type": "text",
+       "value": " B."
+      }
+     ]
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3018",
+  "clauses": [
+   "C2-T-054",
+   "C2-A-223"
+  ],
+  "why": "C2-T-054: `renderView` returns a copy of the resolved render view after include expansion, snippet expansion and ordinary resolution, before any document transform or HTML rendering (C2-N-091, C2-X-053). C2-A-223: The paragraph made for a block use carries it.",
+  "summary": "block snippet copy marks its paragraph",
+  "kind": "view",
+  "input": "{$v}: X\n\n{{ $v }}\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "v",
+     "children": [
+      {
+       "type": "text",
+       "value": "X"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "X"
+      }
+     ],
+     "origin": {
+      "kind": "snippet",
+      "name": "v",
+      "use": {
+       "startLine": 3,
+       "endLine": 3,
+       "startColumn": 1,
+       "endColumn": 9,
+       "startOffset": 9,
+       "endOffset": 17
+      }
+     }
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3019",
+  "clauses": [
+   "C2-T-054",
+   "C2-A-223"
+  ],
+  "why": "C2-T-054: `renderView` returns a copy of the resolved render view after include expansion, snippet expansion and ordinary resolution, before any document transform or HTML rendering (C2-N-091, C2-X-053). C2-A-223: A nested use gives its own copy roots their own `origin`, with the outer use in `parent`, even when the nested use was the outer copy's only node.",
+  "summary": "nested snippet origins retain the outer chain",
+  "kind": "view",
+  "input": "{$inner}: B\n{$outer}: A {{ $inner }}\n\n{{ $outer }}\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "inner",
+     "children": [
+      {
+       "type": "text",
+       "value": "B"
+      }
+     ]
+    },
+    {
+     "type": "snippet_definition",
+     "name": "outer",
+     "children": [
+      {
+       "type": "text",
+       "value": "A "
+      },
+      {
+       "type": "snippet_use",
+       "name": "inner",
+       "mode": "inline"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "A "
+      },
+      {
+       "type": "text",
+       "value": "B",
+       "origin": {
+        "kind": "snippet",
+        "name": "inner",
+        "use": {
+         "startLine": 2,
+         "endLine": 2,
+         "startColumn": 13,
+         "endColumn": 25,
+         "startOffset": 24,
+         "endOffset": 36
+        },
+        "parent": {
+         "kind": "snippet",
+         "name": "outer",
+         "use": {
+          "startLine": 4,
+          "endLine": 4,
+          "startColumn": 1,
+          "endColumn": 13,
+          "startOffset": 38,
+          "endOffset": 50
+         }
+        }
+       }
+      }
+     ],
+     "origin": {
+      "kind": "snippet",
+      "name": "outer",
+      "use": {
+       "startLine": 4,
+       "endLine": 4,
+       "startColumn": 1,
+       "endColumn": 13,
+       "startOffset": 38,
+       "endOffset": 50
+      }
+     }
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3020",
+  "clauses": [
+   "C2-A-223",
+   "C2-N-093"
+  ],
+  "why": "C2-A-223: A use refused by the snippet limits makes no copy and adds no `origin`.",
+  "summary": "budget refusal leaves no copied origin",
+  "kind": "view",
+  "input": "{$v}: X\n\n{{ $v }}\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "v",
+     "children": [
+      {
+       "type": "text",
+       "value": "X"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "{{ $v }}"
+      }
+     ]
+    }
+   ]
+  },
+  "from": [],
+  "host": {
+   "limits": {
+    "snippetNodes": 0
+   }
+  }
+ },
+ {
+  "id": "CC-3021",
+  "clauses": [
+   "C2-T-054"
+  ],
+  "why": "C2-T-054: `carve ast --view render` calls it and writes that view as a bare JSON tree, including view-only `origin` fields (C2-A-223)",
+  "summary": "CLI exposes the render view",
+  "kind": "cli",
+  "args": [
+   "ast",
+   "--view",
+   "render"
+  ],
+  "stdin": "{$v}: X\n\n{{ $v }}\n",
+  "options": {},
+  "expected": {
+   "status": 0,
+   "stdoutJson": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "snippet_definition",
+      "name": "v",
+      "children": [
+       {
+        "type": "text",
+        "value": "X",
+        "pos": {
+         "startLine": 1,
+         "endLine": 1,
+         "startColumn": 7,
+         "endColumn": 8,
+         "startOffset": 6,
+         "endOffset": 7
+        }
+       }
+      ],
+      "pos": {
+       "startLine": 1,
+       "endLine": 1,
+       "startColumn": 1,
+       "endColumn": 8,
+       "startOffset": 0,
+       "endOffset": 7
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "X"
+       }
+      ],
+      "origin": {
+       "kind": "snippet",
+       "name": "v",
+       "use": {
+        "startLine": 3,
+        "endLine": 3,
+        "startColumn": 1,
+        "endColumn": 9,
+        "startOffset": 9,
+        "endOffset": 17
+       }
+      },
+      "pos": {
+       "startLine": 3,
+       "endLine": 3,
+       "startColumn": 1,
+       "endColumn": 9,
+       "startOffset": 9,
+       "endOffset": 17
+      }
+     }
+    ],
+    "srcByteLength": 18,
+    "stages": [
+     "referenceResolution",
+     "tableAlignment"
+    ]
+   }
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3022",
+  "clauses": [
+   "C2-T-054"
+  ],
+  "why": "C2-T-054: `--view parsed`, the default, keeps the existing `parse` result.",
+  "summary": "parsed view keeps authored snippet use",
+  "kind": "parse",
+  "input": "{$v}: X\n\n{{ $v }}\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "v",
+     "children": [
+      {
+       "type": "text",
+       "value": "X"
+      }
+     ]
+    },
+    {
+     "type": "snippet_use",
+     "name": "v",
+     "mode": "block"
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3023",
+  "clauses": [
+   "C2-A-223",
+   "C2-T-054"
+  ],
+  "why": "C2-A-223: A nested use gives its own copy roots their own `origin`, with the outer use in `parent`, even when the nested use was the outer copy's only node.",
+  "summary": "nested-only snippet preserves its outer origin in parent",
+  "kind": "view",
+  "input": "{$inner}: B\n{$outer}: {{ $inner }}\n\n{{ $outer }}\n",
+  "options": {},
+  "expected": {
+   "children": [
+    {
+     "type": "snippet_definition",
+     "name": "inner",
+     "children": [
+      {
+       "type": "text",
+       "value": "B"
+      }
+     ]
+    },
+    {
+     "type": "snippet_definition",
+     "name": "outer",
+     "children": [
+      {
+       "type": "snippet_use",
+       "name": "inner",
+       "mode": "inline"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "B",
+       "origin": {
+        "kind": "snippet",
+        "name": "inner",
+        "use": {
+         "startLine": 2,
+         "endLine": 2,
+         "startColumn": 11,
+         "endColumn": 23,
+         "startOffset": 22,
+         "endOffset": 34
+        },
+        "parent": {
+         "kind": "snippet",
+         "name": "outer",
+         "use": {
+          "startLine": 4,
+          "endLine": 4,
+          "startColumn": 1,
+          "endColumn": 13,
+          "startOffset": 36,
+          "endOffset": 48
+         }
+        }
+       }
+      }
+     ],
+     "origin": {
+      "kind": "snippet",
+      "name": "outer",
+      "use": {
+       "startLine": 4,
+       "endLine": 4,
+       "startColumn": 1,
+       "endColumn": 13,
+       "startOffset": 36,
+       "endOffset": 48
+      }
+     }
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3024",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: `snippet-in-heading-id` reports, as a warning, a heading with no authored id whose text holds a snippet use, at the first such use, once per heading.",
+  "summary": "a heading with a snippet use and no authored id is reported at the use",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n= Upgrade {{ $v }}\n",
+  "options": {},
+  "expected": {
+   "diagnostics": [
+    {
+     "code": "snippet-in-heading-id",
+     "line": 3,
+     "column": 11,
+     "endLine": 3,
+     "endColumn": 19,
+     "channel": "lint"
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3025",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: `snippet-in-heading-id` reports, as a warning, a heading with no authored id whose text holds a snippet use, at the first such use, once per heading.",
+  "summary": "near miss: an authored id above the heading is not reported",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n{#upgrade}\n= Upgrade {{ $v }}\n",
+  "options": {},
+  "expected": {
+   "notReported": [
+    "snippet-in-heading-id"
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3026",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: `snippet-in-heading-id` reports, as a warning, a heading with no authored id whose text holds a snippet use, at the first such use, once per heading.",
+  "summary": "two uses in one heading, the first nested in strong, report once",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n= A *{{ $v }}* and {{ $v }}\n",
+  "options": {},
+  "expected": {
+   "diagnostics": [
+    {
+     "code": "snippet-in-heading-id",
+     "line": 3,
+     "column": 6,
+     "endLine": 3,
+     "endColumn": 14,
+     "channel": "lint"
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3027",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: A use inside a node that gives the slug no text, such as an inline footnote or an index entry, does not count (C2-H-143).",
+  "summary": "near miss: a use inside an inline footnote of a heading",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n= Upgrade^[from {{ $v }}]\n",
+  "options": {},
+  "expected": {
+   "notReported": [
+    "snippet-in-heading-id"
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3028",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: With `headingIds` `off` the rule reports nothing.",
+  "summary": "near miss: headingIds off generates no id",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n= Upgrade {{ $v }}\n",
+  "options": {
+   "headingIds": "off"
+  },
+  "expected": {
+   "notReported": [
+    "snippet-in-heading-id"
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3029",
+  "clauses": [
+   "C2-N-097"
+  ],
+  "why": "C2-N-097: A use inside a node that gives the slug no text, such as an inline footnote or an index entry, does not count (C2-H-143).",
+  "summary": "near miss: a use inside an index entry of a heading",
+  "kind": "lint",
+  "input": "{$v}: 2.4.0\n\n= Upgrade :index[{{ $v }}]\n",
+  "options": {},
+  "expected": {
+   "notReported": [
+    "snippet-in-heading-id"
+   ]
+  },
+  "from": []
+ },
+{
+ "id": "CC-3030",
+ "clauses": [
+  "C2-A-224"
+ ],
+ "why": "C2-A-224: `carve.identity` may stand on any node and has one nonempty string `id` supplied by the host.",
+ "summary": "a declared host identity on a paragraph is accepted",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": "p-17"
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "accepted": true
+ },
+ "from": []
+},
+{
+ "id": "CC-3031",
+ "clauses": [
+  "C2-A-225"
+ ],
+ "why": "C2-A-225: A reader refuses the second occurrence of one `carve.identity.id` in a tree at the second node's `/data/carve.identity/id` path.",
+ "summary": "a second node with the same host identity is refused",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": "p-17"
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": "p-17"
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "Second."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "refusal": {
+   "error": "CarveTreeError",
+   "path": "/children/1/data/carve.identity/id"
+  }
+ },
+ "from": []
+},
+{
+ "id": "CC-3032",
+ "clauses": [
+  "C2-A-224"
+ ],
+ "why": "C2-A-224: `carve.identity` may stand on any node and has one nonempty string `id` supplied by the host.",
+ "summary": "an empty host identity is refused by the value schema",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": ""
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "refusal": {
+   "error": "CarveTreeError",
+   "path": "/children/0/data/carve.identity/id"
+  }
+ },
+ "from": []
+},
+{
+ "id": "CC-3033",
+ "clauses": [
+  "C2-A-228"
+ ],
+ "why": "C2-A-228: The core HTML renderer and Carve writer ignore it without reporting a loss (C2-A-192, C2-A-193).",
+ "summary": "HTML rendering ignores the host identity",
+ "kind": "render",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": "p-17"
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "html": "<p>First.</p>"
+ },
+ "from": []
+},
+{
+ "id": "CC-3042",
+ "clauses": [
+  "C2-A-224"
+ ],
+ "why": "C2-A-224: A reader keeps a declaration of another optional version and its data opaque under C2-X-004.",
+ "summary": "an unknown optional identity version keeps opaque data",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "2",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "opaque": 12
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "accepted": true
+ },
+ "from": []
+},
+{
+ "id": "CC-3043",
+ "clauses": [
+  "C2-A-224"
+ ],
+ "why": "C2-A-224: A host declares `carve.identity` as an optional extension with version `\"1\"` and no slots under C2-A-017 and C2-A-029.",
+ "summary": "identity version 1 cannot declare child slots",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": [
+     "extra"
+    ]
+   }
+  ],
+  "children": [
+   {
+    "type": "paragraph",
+    "data": {
+     "carve.identity": {
+      "id": "p-17"
+     }
+    },
+    "children": [
+     {
+      "type": "text",
+      "value": "First."
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "refusal": {
+   "error": "CarveTreeError",
+   "path": "/extensions"
+  }
+ },
+ "from": []
+},
+{
+ "id": "CC-3044",
+ "clauses": [
+  "C2-A-225"
+ ],
+ "why": "C2-A-225: The second occurrence is determined in the structural walk order of C2-A-025, independent of JSON member order.",
+ "summary": "a div child precedes its title for duplicate identity refusal",
+ "kind": "tree",
+ "tree": {
+  "type": "document",
+  "astVersion": "2.0",
+  "extensions": [
+   {
+    "name": "carve.identity",
+    "version": "1",
+    "required": false,
+    "slots": []
+   }
+  ],
+  "children": [
+   {
+    "type": "div",
+    "title": [
+     {
+      "type": "text",
+      "data": {
+       "carve.identity": {
+        "id": "x"
+       }
+      },
+      "value": "Title"
+     }
+    ],
+    "children": [
+     {
+      "type": "paragraph",
+      "data": {
+       "carve.identity": {
+        "id": "x"
+       }
+      },
+      "children": [
+       {
+        "type": "text",
+        "value": "Body"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "options": {},
+ "expected": {
+  "refusal": {
+   "error": "CarveTreeError",
+   "path": "/children/0/title/0/data/carve.identity/id"
+  }
+ },
+ "from": []
+},
+  {
+   "id": "CC-3035",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: With `xrefDisplay` on, `display: \"number\"` selects the default numbered text of a caption or panel; `display: \"title\"` selects the plain text of the target caption with its label word, number mark and adjacent punctuation removed; and `display: \"full\"` selects the numbered text followed by `: ` and that title when the title is nonempty.",
+   "summary": "number form of a numbered caption",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "math",
+        "display": true,
+        "value": "E=mc^2"
+       }
+      ],
+      "role": "math",
+      "attrs": {
+       "id": "e1"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Equation "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Mass"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "e1",
+        "namespace": "heading",
+        "display": "number"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Equation 1</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3036",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: With `xrefDisplay` on, `display: \"number\"` selects the default numbered text of a caption or panel; `display: \"title\"` selects the plain text of the target caption with its label word, number mark and adjacent punctuation removed; and `display: \"full\"` selects the numbered text followed by `: ` and that title when the title is nonempty.",
+   "summary": "title form of a numbered caption",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "math",
+        "display": true,
+        "value": "E=mc^2"
+       }
+      ],
+      "role": "math",
+      "attrs": {
+       "id": "e1"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Equation "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Mass"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "e1",
+        "namespace": "heading",
+        "display": "title"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Mass</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3037",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: With `xrefDisplay` on, `display: \"number\"` selects the default numbered text of a caption or panel; `display: \"title\"` selects the plain text of the target caption with its label word, number mark and adjacent punctuation removed; and `display: \"full\"` selects the numbered text followed by `: ` and that title when the title is nonempty.",
+   "summary": "full form of a numbered caption",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "math",
+        "display": true,
+        "value": "E=mc^2"
+       }
+      ],
+      "role": "math",
+      "attrs": {
+       "id": "e1"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Equation "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Mass"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "e1",
+        "namespace": "heading",
+        "display": "full"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Equation 1: Mass</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3038",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: For a heading, `title` and `full` select its plain text, and `number` also selects that text because core headings have no number.",
+   "summary": "number form of an unnumbered heading",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "heading",
+      "level": 1,
+      "attrs": {
+       "id": "intro"
+      },
+      "children": [
+       {
+        "type": "text",
+        "value": "Introduction"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "intro",
+        "namespace": "heading",
+        "display": "number"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true,
+    "sections": false
+   },
+   "expected": {
+    "html": "<h1 id=\"intro\">Introduction</h1>\n<p>See <a href=\"#intro\">Introduction</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3039",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: For a heading, `title` and `full` select its plain text, and `number` also selects that text because core headings have no number.",
+   "summary": "full form of an unnumbered heading",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "heading",
+      "level": 1,
+      "attrs": {
+       "id": "intro"
+      },
+      "children": [
+       {
+        "type": "text",
+        "value": "Introduction"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "intro",
+        "namespace": "heading",
+        "display": "full"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true,
+    "sections": false
+   },
+   "expected": {
+    "html": "<h1 id=\"intro\">Introduction</h1>\n<p>See <a href=\"#intro\">Introduction</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3040",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: `display: \"page\"` always selects the default text: page numbers belong to paged bridges.",
+   "summary": "page form stays with paged bridges",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "math",
+        "display": true,
+        "value": "E=mc^2"
+       }
+      ],
+      "role": "math",
+      "attrs": {
+       "id": "e1"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Equation "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Mass"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "e1",
+        "namespace": "heading",
+        "display": "page"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Equation 1</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3041",
+   "clauses": [
+    "C2-H-096",
+    "C2-A-116"
+   ],
+   "why": "C2-H-096: With `xrefDisplay` off, or with no `display` on the `xref`, this is the text for every resolved cross-reference.",
+   "summary": "display field is inert with xrefDisplay off",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "math",
+        "display": true,
+        "value": "E=mc^2"
+       }
+      ],
+      "role": "math",
+      "attrs": {
+       "id": "e1"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Equation "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Mass"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "e1",
+        "namespace": "heading",
+        "display": "title"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "expected": {
+    "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1: Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Equation 1</a>.</p>"
+   },
+   "from": []
+  }
+,
+  {
+   "id": "CC-3045",
+   "clauses": [
+    "C2-H-096",
+    "C2-H-095"
+   ],
+   "why": "C2-H-096: For a panel, the target caption is the panel's own caption and, when it has no number mark, its plain text is used without dropping an initial word or punctuation; an absent caption has an empty title.",
+   "summary": "title form of a numbered figure panel with its own caption",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "figure_group",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "image",
+          "src": "a.png",
+          "alt": "a"
+         }
+        ],
+        "role": "image",
+        "attrs": {
+         "id": "fig-x-a"
+        },
+        "caption": {
+         "type": "caption",
+         "children": [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "text",
+             "value": "(i) One"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "attrs": {
+       "id": "fig-x"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Figure "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Both"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "fig-x-a",
+        "namespace": "heading",
+        "display": "title"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"fig-x\" class=\"carve-figure-group\">\n  <figure id=\"fig-x-a\" class=\"carve-figure-panel\">\n    <img src=\"a.png\" alt=\"a\">\n    <figcaption>(i) One</figcaption>\n  </figure>\n  <figcaption>Figure 1: Both</figcaption>\n</figure>\n<p>See <a href=\"#fig-x-a\">(i) One</a>.</p>"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-3046",
+   "clauses": [
+    "C2-H-096",
+    "C2-H-095"
+   ],
+   "why": "C2-H-096: For a panel, the target caption is the panel's own caption and, when it has no number mark, its plain text is used without dropping an initial word or punctuation; an absent caption has an empty title.",
+   "summary": "full form of a numbered figure panel with its own caption",
+   "kind": "render",
+   "tree": {
+    "type": "document",
+    "astVersion": "2.0",
+    "children": [
+     {
+      "type": "figure_group",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "image",
+          "src": "a.png",
+          "alt": "a"
+         }
+        ],
+        "role": "image",
+        "attrs": {
+         "id": "fig-x-a"
+        },
+        "caption": {
+         "type": "caption",
+         "children": [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "text",
+             "value": "(i) One"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "attrs": {
+       "id": "fig-x"
+      },
+      "caption": {
+       "type": "caption",
+       "children": [
+        {
+         "type": "paragraph",
+         "children": [
+          {
+           "type": "text",
+           "value": "Figure "
+          },
+          {
+           "type": "caption_number",
+           "n": 1
+          },
+          {
+           "type": "text",
+           "value": ": Both"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "value": "See "
+       },
+       {
+        "type": "xref",
+        "key": "fig-x-a",
+        "namespace": "heading",
+        "display": "full"
+       },
+       {
+        "type": "text",
+        "value": "."
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "xrefDisplay": true
+   },
+   "expected": {
+    "html": "<figure id=\"fig-x\" class=\"carve-figure-group\">\n  <figure id=\"fig-x-a\" class=\"carve-figure-panel\">\n    <img src=\"a.png\" alt=\"a\">\n    <figcaption>(i) One</figcaption>\n  </figure>\n  <figcaption>Figure 1: Both</figcaption>\n</figure>\n<p>See <a href=\"#fig-x-a\">Figure 1a: (i) One</a>.</p>"
+   },
+   "from": []
   }
  ]
 }

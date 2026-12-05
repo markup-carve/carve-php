@@ -432,7 +432,9 @@ final class Profile
     {
         $key = PlainText::str($node->f['key'] ?? '');
 
-        return isset($node->f['href']) ? ($this->renderState?->xrefText($key) ?? $key) : '</#' . $key . '>';
+        $display = $this->o?->xrefDisplay ? PlainText::str($node->f['display'] ?? '') : '';
+
+        return isset($node->f['href']) ? ($this->renderState?->xrefText($key, $display) ?? $key) : '</#' . $key . '>';
     }
 
     /**

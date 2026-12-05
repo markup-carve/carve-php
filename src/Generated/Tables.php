@@ -5728,7 +5728,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '3897155777aa7ed8ce47132ee35c9b29a7d400ec',
+        'commit' => 'cc39813244323c2417b50c3c1c9a6f5e37a0f0a6',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6690,6 +6690,13 @@ final class Tables
                     'jar',
                 ],
             ],
+        ],
+        'xrefDisplay' => [
+            'kind' => 'render',
+            'readBy' => 'render',
+            'type' => 'boolean',
+            'values' => null,
+            'default' => false,
         ],
     ];
 

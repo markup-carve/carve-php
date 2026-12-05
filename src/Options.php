@@ -61,6 +61,8 @@ final class Options
 
     public bool $roundtrip = false;
 
+    public bool $xrefDisplay = false;
+
     /**
      * C2-H-075: the semantic span keys from inside out, with what a registered extension sets.
      *
@@ -339,6 +341,7 @@ final class Options
             'rawHtml' => $this->rawHtml = $value,
             'listTable' => $this->listTable = $value,
             'roundtrip' => $this->roundtrip = $value,
+            'xrefDisplay' => $this->xrefDisplay = $value,
             'sections' => $this->sections = $value,
             'smartTypography' => $this->smartTypography = $value,
             'sourceLines' => $this->sourceLines = $value,

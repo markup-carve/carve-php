@@ -74,6 +74,11 @@ final class RenderState
     private array $xrefText = [];
 
     /**
+     * @var array<string, string>
+     */
+    private array $xrefTitle = [];
+
+    /**
      * @var array<string, string|null>
      */
     private array $xrefHtmlText = [];
@@ -474,10 +479,11 @@ final class RenderState
 
     /**
      * @param string $id
+     * @param string $display
      *
      * @return string|null
      */
-    public function xrefText(string $id): ?string
+    public function xrefText(string $id, string $display = ''): ?string
     {
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
@@ -485,18 +491,28 @@ final class RenderState
             $text = $this->xrefText[$id] = PlainText::written($text->children ?? []);
         }
 
-        return $text;
+        if ($text === null || !isset($this->xrefTitle[$id])) {
+            return $text;
+        }
+        $title = $this->xrefTitle[$id];
+
+        return match ($display) {
+            'title' => $title,
+            'full' => $title === '' ? $text : $text . ': ' . $title,
+            default => $text,
+        };
     }
 
-    public function xrefHtmlText(string $id): ?string
+    public function xrefHtmlText(string $id, string $display = ''): ?string
     {
         $id = Resolver::nfc($id);
-        if (!array_key_exists($id, $this->xrefHtmlText)) {
-            $text = $this->xrefText($id);
-            $this->xrefHtmlText[$id] = $text === null ? null : Escape::text($text);
+        $cacheKey = $id . "\0" . $display;
+        if (!array_key_exists($cacheKey, $this->xrefHtmlText)) {
+            $text = $this->xrefText($id, $display);
+            $this->xrefHtmlText[$cacheKey] = $text === null ? null : Escape::text($text);
         }
 
-        return $this->xrefHtmlText[$id];
+        return $this->xrefHtmlText[$cacheKey];
     }
 
     /**
@@ -520,12 +536,59 @@ final class RenderState
             $label = Resolver::labelKey($mark[1], $this->o->symbols);
             $text = ltrim($label . ' ' . $mark[0]->f['n']);
             if ($id !== null) {
-                $this->xrefText[Resolver::nfc($id)] ??= $text;
+                $key = Resolver::nfc($id);
+                if (!isset($this->xrefText[$key])) {
+                    $this->xrefText[$key] = $text;
+                    $this->xrefTitle[$key] = self::captionTitle($caption);
+                }
             }
             if ($node->type === 'figure_group') {
                 $this->panelTargets($node, $text);
             }
         }
+    }
+
+    private static function captionTitle(Node $caption): string
+    {
+        $blocks = $caption->children ?? [];
+        $first = $blocks[0] ?? null;
+        if ($first instanceof Node && in_array($first->type, ['paragraph', 'heading'], true)) {
+            $inlines = $first->children ?? [];
+            foreach ($inlines as $i => $inline) {
+                if ($inline->type === 'caption_number') {
+                    $tail = PlainText::written(array_slice($inlines, $i + 1));
+                    $tail = preg_replace('/^[\s:;,.!?–—-]+/u', '', $tail) ?? $tail;
+
+                    return implode(' ', array_filter(
+                        [$tail, self::captionBlocksText(array_slice($blocks, 1))],
+                        static fn (string $part): bool => $part !== '',
+                    ));
+                }
+            }
+        }
+
+        return self::captionBlocksText($blocks);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $blocks
+     */
+    private static function captionBlocksText(array $blocks): string
+    {
+        $parts = [];
+        $pending = array_reverse($blocks);
+        while (($block = array_pop($pending)) instanceof Node) {
+            if (in_array($block->type, ['paragraph', 'heading'], true)) {
+                $parts[] = PlainText::written($block->children ?? []);
+
+                continue;
+            }
+            foreach (array_reverse($block->children ?? []) as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return implode(' ', $parts);
     }
 
     private function panelTargets(Node $group, string $text): void
@@ -538,7 +601,12 @@ final class RenderState
             $index++;
             $id = Resolver::idOf($child);
             if ($id !== null) {
-                $this->xrefText[Resolver::nfc($id)] ??= $text . self::panelLetter($index);
+                $key = Resolver::nfc($id);
+                if (!isset($this->xrefText[$key])) {
+                    $this->xrefText[$key] = $text . self::panelLetter($index);
+                    $caption = $child->f['caption'] ?? null;
+                    $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
+                }
             }
         }
     }

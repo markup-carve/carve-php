@@ -7,7 +7,8 @@
       "expands": true,
       "clauses": [
         "C2-A-012",
-        "C2-T-018"
+        "C2-T-018",
+        "C2-T-054"
       ]
     },
     {
@@ -678,6 +679,20 @@
       ]
     },
     {
+      "name": "view",
+      "commands": [
+        "ast"
+      ],
+      "kind": "enum",
+      "values": [
+        "parsed",
+        "render"
+      ],
+      "clauses": [
+        "C2-T-054"
+      ]
+    },
+    {
       "name": "write",
       "commands": [
         "fmt",
@@ -918,6 +933,23 @@
       "name": "render",
       "clauses": [
         "C2-H-137"
+      ]
+    },
+    {
+      "name": "renderDiff",
+      "clauses": [
+        "C2-T-055",
+        "C2-H-219",
+        "C2-H-220",
+        "C2-H-221",
+        "C2-H-222"
+      ]
+    },
+    {
+      "name": "renderView",
+      "clauses": [
+        "C2-T-054",
+        "C2-A-223"
       ]
     },
     {
