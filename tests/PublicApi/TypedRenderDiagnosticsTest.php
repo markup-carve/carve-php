@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\PublicApi;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\TestCase;
+
+final class TypedRenderDiagnosticsTest extends TestCase
+{
+    public function testTypedOptionsKeepDetailedRenderAndViewOutputs(): void
+    {
+        $source = "= Heading\n\nText *here*.\n";
+        $legacy = ['profile' => 'article', 'headingShift' => 1];
+        $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
+
+        self::assertEquals(Carve::renderWithDiagnostics($source, $legacy), Carve::renderWithDiagnostics($source, $typed));
+        self::assertSame(Carve::encodeTree(Carve::renderView($source, $legacy)), Carve::encodeTree(Carve::renderView($source, $typed)));
+        self::assertEquals(
+            Carve::renderWithDocumentTransforms($source, [], $legacy),
+            Carve::renderWithDocumentTransforms($source, [], $typed),
+        );
+    }
+
+    public function testDetailedRenderRefusesAnExplicitFormatOption(): void
+    {
+        try {
+            Carve::renderWithDiagnostics('Text.', new Options(alignTables: true));
+            self::fail('a formatter option must be refused by render');
+        } catch (OptionError $error) {
+            self::assertSame('/alignTables', $error->path);
+        }
+    }
+}

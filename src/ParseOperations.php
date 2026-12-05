@@ -145,11 +145,11 @@ trait ParseOperations
      * Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input Carve source, or a tree (see `render()`).
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
-    public static function renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult
+    public static function renderWithDiagnostics(Node|array|string $input, TypedOptions|array $options = []): RenderResult
     {
         return self::renderDetailed($input, [], $options);
     }
@@ -158,11 +158,13 @@ trait ParseOperations
      * C2-T-054: the resolved render tree before document transforms or HTML.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      */
-    public static function renderView(Node|array|string $input, array $options = []): Node
+    public static function renderView(Node|array|string $input, TypedOptions|array $options = []): Node
     {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -197,21 +199,26 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      */
-    public static function renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult
-    {
+    public static function renderWithDocumentTransforms(
+        Node|array|string $input,
+        array $transforms,
+        TypedOptions|array $options = [],
+    ): RenderResult {
         return self::renderDetailed($input, $transforms, $options);
     }
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      */
-    private static function renderDetailed(Node|array|string $input, array $transforms, array $options): RenderResult
+    private static function renderDetailed(Node|array|string $input, array $transforms, TypedOptions|array $options): RenderResult
     {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
