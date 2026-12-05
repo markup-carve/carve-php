@@ -22,11 +22,15 @@ final class SectionCarrierReport7550Test extends TestCase
         yield 'other list spacing' => ['data-carve-loose', ['import-carrier-ignored']];
         yield 'heading level belongs on heading' => ['data-carve-source-level="1"', ['import-carrier-ignored']];
         yield 'raw belongs on span' => ['data-carve-raw="html"', ['import-carrier-ignored']];
-        yield 'snippet belongs on a single block' => ['data-carve-snippet="1:inline:x"', ['import-carrier-ignored']];
+        yield 'snippet belongs on a single block' => ['data-carve-snippet="1:inline:$x"', ['import-carrier-ignored']];
         yield 'authored id' => ['data-carve-explicit-id', []];
         yield 'source marker' => ['data-carve-src="input"', []];
     }
 
+    /**
+     * @param string $carrier
+     * @param list<string> $codes
+     */
     #[DataProvider('carriers')]
     public function testSectionReportsOnlyUnsupportedCarriers(string $carrier, array $codes): void
     {
