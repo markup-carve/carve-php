@@ -15,6 +15,10 @@ use MarkupCarve\Carve\Node;
  */
 final class InlineRunner
 {
+    private function __construct(private string $source, private InlineContext $context)
+    {
+    }
+
     /**
      * The scans that narrow the formed images (C2-I-074), as in carve-js.
      *
@@ -31,8 +35,8 @@ final class InlineRunner
 
     /**
      * @param \MarkupCarve\Carve\Node $doc
-     * @param string $s
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param string $s
      *
      * @return void
      */
@@ -42,7 +46,7 @@ final class InlineRunner
         $gc = gc_enabled();
         gc_disable();
         try {
-            self::walk($doc, $s, $ctx);
+            (new self($s, $ctx))->walk($doc);
         } finally {
             if ($gc) {
                 gc_enable();
@@ -52,12 +56,10 @@ final class InlineRunner
 
     /**
      * @param \MarkupCarve\Carve\Node $doc
-     * @param string $s
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      *
      * @return void
      */
-    private static function walk(Node $doc, string $s, InlineContext $ctx): void
+    private function walk(Node $doc): void
     {
         // Parallel stacks of nodes and their mode bits (HARD_BREAKS, CAPTION), so no array is built per node.
         $nodes = [$doc];
@@ -70,12 +72,12 @@ final class InlineRunner
             // can still hold source spans, so do not schedule the freshly parsed nodes for another walk.
             $blockChildren = $node->children;
             if ($node->lines !== null) {
-                self::leaf($node, $s, $ctx, $bits);
+                $this->leaf($node, $bits);
             }
             $hard = $bits & Scanner::HARD_BREAKS;
             $caption = null;
             if ($node->f !== []) {
-                $hard = self::slots($node, $s, $ctx, $hard);
+                $hard = $this->slots($node, $hard);
                 $caption = $node->f['caption'] ?? null;
             }
             if ($blockChildren !== null) {
@@ -96,30 +98,28 @@ final class InlineRunner
      * The inline pass of one leaf that still holds content line spans.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param string $s
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $bits HARD_BREAKS and CAPTION from the walk.
      *
      * @return void
      */
-    private static function leaf(Node $node, string $s, InlineContext $ctx, int $bits): void
+    private function leaf(Node $node, int $bits): void
     {
         $type = $node->type;
         $mode = $bits | ($type === 'line' ? Scanner::LINE_BLOCK : 0) | ($type === 'cell_paragraph' ? Scanner::CELL : 0);
         if (isset($node->layout['wrapAt'])) {
-            $node->children = self::wrappedCell($s, $node, $ctx, $mode);
+            $node->children = self::wrappedCell($this->source, $node, $this->context, $mode);
             $node->lines = null;
 
             return;
         }
-        $node->children = self::parse($s, $node->lines ?? [], $ctx, 0, $mode);
+        $node->children = self::parse($this->source, $node->lines ?? [], $this->context, 0, $mode);
         $node->lines = null;
         if ($type === 'paragraph' && isset($node->f['role']) && !self::holdsRole($node->children, $node->f['role'])) {
             // C2-A-136: source shape may outlive an inline pair stopped by the depth limit.
             unset($node->f['role']);
         }
         if (isset($node->layout['lazyComments'])) {
-            self::appendLazyComments($node);
+            $this->appendLazyComments($node);
         }
         if ($node->children === [] && $type === 'line') {
             // C2-A-158: a line with no children has no position, also when it held spaces.
@@ -154,13 +154,11 @@ final class InlineRunner
      * The hardbreaks class of a div and the title slot. Returns the hard-break bit for the children.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param string $s
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $hard
      *
      * @return int
      */
-    private static function slots(Node $node, string $s, InlineContext $ctx, int $hard): int
+    private function slots(Node $node, int $hard): int
     {
         $attrs = $node->f['attrs'] ?? null;
         if ($node->type === 'div' && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
@@ -168,13 +166,13 @@ final class InlineRunner
         }
         $title = $node->f['title'] ?? null;
         if ($title instanceof Node) {
-            $node->f['title'] = self::title($node, $title, $s, $ctx, 0, $hard !== 0);
+            $node->f['title'] = self::title($node, $title, $this->source, $this->context, 0, $hard !== 0);
         }
 
         return $hard;
     }
 
-    private static function appendLazyComments(Node $node): void
+    private function appendLazyComments(Node $node): void
     {
         $comments = $node->layout['lazyComments'] ?? null;
         if (!is_array($comments)) {
@@ -199,8 +197,8 @@ final class InlineRunner
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param \MarkupCarve\Carve\Node $title
-     * @param string $s
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param string $s
      * @param int $depth
      * @param bool $hard
      *
