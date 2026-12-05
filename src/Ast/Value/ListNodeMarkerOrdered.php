@@ -118,6 +118,9 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
 
     private function validateStart(?int $start): ?int
     {
+        if ($start !== null && $start === 1) {
+            throw new InvalidArgumentException('Invalid start');
+        }
         if ($start !== null && $start < 0) {
             throw new InvalidArgumentException('Invalid start');
         }

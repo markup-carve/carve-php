@@ -655,6 +655,9 @@ PHP
         if (isset($schema['const'])) {
             $checks[] = $this->guard($prefix . "$var !== " . var_export($schema['const'], true), $name);
         }
+        if (isset($schema['not']['const'])) {
+            $checks[] = $this->guard($prefix . "$var === " . var_export($schema['not']['const'], true), $name);
+        }
         if (isset($schema['enum'])) {
             $checks[] = $this->guard($prefix . '!in_array(' . $var . ', ' . var_export($schema['enum'], true) . ', true)', $name);
         }

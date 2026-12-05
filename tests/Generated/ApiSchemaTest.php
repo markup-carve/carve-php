@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\MetadataRootFields;
 use MarkupCarve\Carve\Ast\Value\MetadataValueString;
 use MarkupCarve\Carve\Ast\Value\NodeData;
@@ -112,6 +113,7 @@ final class ApiSchemaTest extends TestCase
                 fn (): IncludeNode => new IncludeNode('p', invalid: ['bad']),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: ['']),
                 fn (): CarveAnnotation => new CarveAnnotation(['']),
+                fn (): ListNodeMarkerOrdered => new ListNodeMarkerOrdered('ordered', '1', '.', 1),
             ] as $invalid
         ) {
             try {
@@ -122,6 +124,7 @@ final class ApiSchemaTest extends TestCase
             }
         }
         self::assertSame(NodeType::Text, (new Text('ok'))->type());
+        self::assertSame(2, (new ListNodeMarkerOrdered('ordered', '1', '.', 2))->start);
         self::assertNotNull((new IncludeNode(
             'p',
             options: new IncludeNodeOptions(code: true),
