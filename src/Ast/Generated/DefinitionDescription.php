@@ -232,7 +232,7 @@ final readonly class DefinitionDescription extends Node
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

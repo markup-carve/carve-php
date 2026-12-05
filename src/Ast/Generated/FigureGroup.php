@@ -260,7 +260,7 @@ final readonly class FigureGroup extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

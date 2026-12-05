@@ -18,12 +18,12 @@ final readonly class MetadataValueMap extends MetadataValue
 {
     public string $kind;
 
-    public JsonValue $value;
+    public MetadataValueMapValue $value;
 
-    public function __construct(string $kind, JsonValue $value)
+    public function __construct(string $kind, MetadataValueMapValue $value)
     {
         $this->kind = $this->validateKind($kind);
-        $this->value = $this->validateValue($value);
+        $this->value = $value;
     }
 
     public function withKind(string $kind): self
@@ -34,7 +34,7 @@ final readonly class MetadataValueMap extends MetadataValue
         );
     }
 
-    public function withValue(JsonValue $value): self
+    public function withValue(MetadataValueMapValue $value): self
     {
         return new self(
             kind: $this->kind,
@@ -49,14 +49,5 @@ final readonly class MetadataValueMap extends MetadataValue
         }
 
         return $kind;
-    }
-
-    private function validateValue(JsonValue $value): JsonValue
-    {
-        if (!$value->isObject()) {
-            throw new InvalidArgumentException('Invalid value');
-        }
-
-        return $value;
     }
 }

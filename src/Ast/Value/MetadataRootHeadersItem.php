@@ -102,7 +102,7 @@ final readonly class MetadataRootHeadersItem
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

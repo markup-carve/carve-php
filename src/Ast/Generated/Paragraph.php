@@ -84,6 +84,30 @@ final readonly class Paragraph extends BlockNode
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->role = $this->validateRole($role);
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->caption !== null && $this->role === null) {
+            throw new InvalidArgumentException('Missing role for caption');
+        }
+        if ($this->role === 'image' || $this->role === 'math') {
+            $count = 0;
+            foreach ($this->children as $child) {
+                $primary = $this->role === 'image'
+                    ? $child instanceof Image
+                    : ($child instanceof Math && $child->display);
+                if ($primary) {
+                    ++$count;
+                } elseif (!$child instanceof SoftBreak && !$child instanceof Comment) {
+                    throw new InvalidArgumentException('Invalid paragraph role child');
+                }
+            }
+            if ($count !== 1) {
+                throw new InvalidArgumentException('Paragraph role requires one primary child');
+            }
+        }
     }
 
     public function type(): NodeType
@@ -307,7 +331,7 @@ final readonly class Paragraph extends BlockNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

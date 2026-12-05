@@ -113,7 +113,7 @@ final readonly class MetadataValueInlines extends MetadataValue
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $value;
     }

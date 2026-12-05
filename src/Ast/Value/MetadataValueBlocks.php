@@ -96,7 +96,7 @@ final readonly class MetadataValueBlocks extends MetadataValue
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $value;
     }

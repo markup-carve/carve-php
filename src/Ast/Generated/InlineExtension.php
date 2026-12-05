@@ -126,6 +126,15 @@ final readonly class InlineExtension extends InlineNode
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->source = $source;
+        $slots?->assertInline();
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if (str_contains($this->name, '.') && ($this->fallback === null || $this->version === null)) {
+            throw new InvalidArgumentException('Namespaced extension requires fallback and version');
+        }
     }
 
     public function type(): NodeType
@@ -550,7 +559,7 @@ final readonly class InlineExtension extends InlineNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }
@@ -637,7 +646,7 @@ final readonly class InlineExtension extends InlineNode
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $fallback;

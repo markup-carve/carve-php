@@ -108,6 +108,14 @@ final readonly class IncludeNode extends BlockNode
         $this->metadata = $metadata;
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->children !== null && $this->file === null) {
+            throw new InvalidArgumentException('Missing file for children');
+        }
     }
 
     public function type(): NodeType
@@ -466,7 +474,7 @@ final readonly class IncludeNode extends BlockNode
                 NodeType::AbbreviationDef,
                 NodeType::SnippetDefinition,
                 NodeType::CitationDefinition,
-            ]);
+            ], 'inline');
         }
 
         return $children;

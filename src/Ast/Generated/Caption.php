@@ -267,7 +267,7 @@ final readonly class Caption extends Node
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }
@@ -323,7 +323,7 @@ final readonly class Caption extends Node
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $short;

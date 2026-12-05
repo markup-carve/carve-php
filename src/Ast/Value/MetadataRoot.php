@@ -58,7 +58,7 @@ final readonly class MetadataRoot
      */
     public ?array $keywords;
 
-    public ?JsonValue $fields;
+    public ?MetadataRootFields $fields;
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $title
@@ -70,7 +70,7 @@ final readonly class MetadataRoot
      * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataRootFootersItem>|null $footers
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent>|null $abstract
      * @param array<int, string>|null $keywords
-     * @param \MarkupCarve\Carve\Ast\Value\JsonValue|null $fields
+     * @param \MarkupCarve\Carve\Ast\Value\MetadataRootFields|null $fields
      */
     public function __construct(
         ?array $title = null,
@@ -82,7 +82,7 @@ final readonly class MetadataRoot
         ?array $footers = null,
         ?array $abstract = null,
         ?array $keywords = null,
-        ?JsonValue $fields = null,
+        ?MetadataRootFields $fields = null,
     ) {
         $this->title = $this->validateTitle($title);
         $this->subtitle = $this->validateSubtitle($subtitle);
@@ -93,7 +93,7 @@ final readonly class MetadataRoot
         $this->footers = $this->validateFooters($footers);
         $this->abstract = $this->validateAbstract($abstract);
         $this->keywords = $this->validateKeywords($keywords);
-        $this->fields = $this->validateFields($fields);
+        $this->fields = $fields;
     }
 
     /**
@@ -261,7 +261,7 @@ final readonly class MetadataRoot
         );
     }
 
-    public function withFields(?JsonValue $fields): self
+    public function withFields(?MetadataRootFields $fields): self
     {
         return new self(
             title: $this->title,
@@ -328,7 +328,7 @@ final readonly class MetadataRoot
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $title;
@@ -385,7 +385,7 @@ final readonly class MetadataRoot
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $subtitle;
@@ -482,7 +482,7 @@ final readonly class MetadataRoot
                 NodeType::SnippetUse,
                 NodeType::Table,
                 NodeType::ThematicBreak,
-            ]);
+            ], 'inline');
         }
 
         return $abstract;
@@ -505,14 +505,5 @@ final readonly class MetadataRoot
         }
 
         return $keywords;
-    }
-
-    private function validateFields(?JsonValue $fields): ?JsonValue
-    {
-        if ($fields !== null && !$fields->isObject()) {
-            throw new InvalidArgumentException('Invalid fields');
-        }
-
-        return $fields;
     }
 }

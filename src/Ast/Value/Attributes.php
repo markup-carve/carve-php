@@ -119,7 +119,7 @@ final readonly class Attributes
             throw new InvalidArgumentException('Invalid keyValues');
         }
         if ($keyValues !== null) {
-            ListValidator::elements($keyValues, 'array');
+            ListValidator::elements($keyValues, 'array', [], null, '~^(?![iI][dD]$|[cC][lL][aA][sS][sS]$)[A-Za-z_][A-Za-z0-9_-]*$~uD');
         }
 
         return $keyValues;

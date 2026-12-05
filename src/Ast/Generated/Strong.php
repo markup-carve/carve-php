@@ -249,7 +249,7 @@ final readonly class Strong extends InlineNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

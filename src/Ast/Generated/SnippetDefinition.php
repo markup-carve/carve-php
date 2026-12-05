@@ -294,7 +294,7 @@ final readonly class SnippetDefinition extends BlockNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

@@ -352,6 +352,9 @@ final readonly class TableColumn extends Node
         if ($width !== null && $width > 1) {
             throw new InvalidArgumentException('Invalid width');
         }
+        if ($width !== null && $width <= 0) {
+            throw new InvalidArgumentException('Invalid width');
+        }
 
         return $width;
     }

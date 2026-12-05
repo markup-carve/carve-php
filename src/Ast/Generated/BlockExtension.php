@@ -126,6 +126,45 @@ final readonly class BlockExtension extends BlockNode
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->source = $source;
+        if ($name === 'carve.tab') {
+            $slots?->assertTab();
+        } else {
+            $slots?->assertBlock();
+        }
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->name === 'carve.tabs' || $this->name === 'carve.tab') {
+            if (
+                $this->version !== '1' || $this->children !== [] || $this->slots === null
+                || ($this->props !== null && !$this->props->isEmptyObject())
+            ) {
+                throw new InvalidArgumentException('Invalid tabs extension');
+            }
+            $slots = $this->slots->items;
+            if ($this->name === 'carve.tabs') {
+                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tabs')) {
+                    throw new InvalidArgumentException('Invalid tabs source');
+                }
+                if (array_keys($slots) !== ['tabs'] || $slots['tabs'] === []) {
+                    throw new InvalidArgumentException('Tabs need a nonempty tabs slot');
+                }
+                foreach ($slots['tabs'] as $tab) {
+                    if (!$tab instanceof BlockExtension || $tab->name !== 'carve.tab') {
+                        throw new InvalidArgumentException('Tabs slot contains a non-tab');
+                    }
+                }
+            } else {
+                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tab')) {
+                    throw new InvalidArgumentException('Invalid tab source');
+                }
+                if (!isset($slots['body']) || array_diff(array_keys($slots), ['body', 'title']) !== []) {
+                    throw new InvalidArgumentException('Tab needs body slot');
+                }
+            }
+        }
     }
 
     public function type(): NodeType
@@ -533,7 +572,7 @@ final readonly class BlockExtension extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }
@@ -584,7 +623,7 @@ final readonly class BlockExtension extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $fallback;
     }

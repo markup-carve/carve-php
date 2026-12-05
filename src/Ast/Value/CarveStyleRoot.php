@@ -34,7 +34,7 @@ final readonly class CarveStyleRoot
 
     public ?string $direction;
 
-    public ?JsonValue $namedStyles;
+    public ?CarveStyleRootNamedStyles $namedStyles;
 
     public ?CarveStyleRootPage $page;
 
@@ -48,7 +48,7 @@ final readonly class CarveStyleRoot
         ?bool $keepWithNext = null,
         ?string $language = null,
         ?string $direction = null,
-        ?JsonValue $namedStyles = null,
+        ?CarveStyleRootNamedStyles $namedStyles = null,
         ?CarveStyleRootPage $page = null,
     ) {
         $this->namedStyle = $this->validateNamedStyle($namedStyle);
@@ -60,7 +60,7 @@ final readonly class CarveStyleRoot
         $this->keepWithNext = $keepWithNext;
         $this->language = $this->validateLanguage($language);
         $this->direction = $this->validateDirection($direction);
-        $this->namedStyles = $this->validateNamedStyles($namedStyles);
+        $this->namedStyles = $namedStyles;
         $this->page = $page;
     }
 
@@ -217,7 +217,7 @@ final readonly class CarveStyleRoot
         );
     }
 
-    public function withNamedStyles(?JsonValue $namedStyles): self
+    public function withNamedStyles(?CarveStyleRootNamedStyles $namedStyles): self
     {
         return new self(
             namedStyle: $this->namedStyle,
@@ -324,14 +324,5 @@ final readonly class CarveStyleRoot
         }
 
         return $direction;
-    }
-
-    private function validateNamedStyles(?JsonValue $namedStyles): ?JsonValue
-    {
-        if ($namedStyles !== null && !$namedStyles->isObject()) {
-            throw new InvalidArgumentException('Invalid namedStyles');
-        }
-
-        return $namedStyles;
     }
 }

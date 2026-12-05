@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Ast\Value\MetadataRootFields;
+use MarkupCarve\Carve\Ast\Value\MetadataValueString;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use PHPUnit\Framework\TestCase;
@@ -53,7 +61,10 @@ final class ApiSchemaTest extends TestCase
                     $args[$field] = $this->sample($definition['properties'][$field], $field);
                 }
             }
-            $node = $reflection->newInstanceArgs(array_values($args));
+            if ($kind === 'image') {
+                $args['decorative'] = true;
+            }
+            $node = $reflection->newInstanceArgs($args);
             self::assertSame($type, $node->type(), $kind);
         }
     }
@@ -72,9 +83,22 @@ final class ApiSchemaTest extends TestCase
                 fn (): Position => new Position(0, 1, 1, 1, 0, 0),
                 fn (): Attributes => new Attributes(),
                 fn (): NodeSlots => new NodeSlots([]),
+                fn (): NodeSlots => new NodeSlots(['body' => [new Document([], '2.0')]]),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: []),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(shift: 1000000000),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(code: '<'),
+                fn (): Document => new Document([new SnippetUse('x', 'inline')], '2.0'),
+                fn (): Paragraph => new Paragraph([new SnippetUse('x', 'block')]),
+                fn (): InlineExtension => new InlineExtension([], 'x', slots: new NodeSlots(['body' => [new Paragraph([])]])),
+                fn (): Attributes => new Attributes(keyValues: [[17]]),
+                fn (): Attributes => new Attributes(keyValues: [['id', 'x']]),
+                fn (): MetadataRootFields => new MetadataRootFields(['' => new MetadataValueString('string', 'x')]),
+                fn (): MetadataRootFields => new MetadataRootFields(['x' => new Text('not metadata')]),
+                fn (): TableColumn => new TableColumn(width: 0.0),
+                fn (): Image => new Image(key: 'x'),
+                fn (): Image => new Image(alt: 'x', decorative: true),
+                fn (): Math => new Math(false, 'x', number: 1, numberPrefix: 'x'),
+                fn (): InlineExtension => new InlineExtension([], 'org.example'),
             ] as $invalid
         ) {
             try {
@@ -85,6 +109,20 @@ final class ApiSchemaTest extends TestCase
             }
         }
         self::assertSame(NodeType::Text, (new Text('ok'))->type());
+    }
+
+    public function testNamedSlotsKeepTheirDeclaredKinds(): void
+    {
+        $tab = new BlockExtension(
+            [],
+            'carve.tab',
+            [],
+            '1',
+            slots: new NodeSlots(['title' => [new Text('Title')], 'body' => [new Paragraph([])]]),
+        );
+        $tabs = new BlockExtension([], 'carve.tabs', [], '1', slots: new NodeSlots(['tabs' => [$tab]]));
+        self::assertSame($tab, $tabs->slots->items['tabs'][0]);
+        self::assertSame('x', (new Attributes(keyValues: [['data-x', 'x']]))->keyValues[0][1]);
     }
 
     public function testWithMethodsCopyOnlyTheEditedPath(): void

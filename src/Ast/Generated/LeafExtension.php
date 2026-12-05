@@ -291,7 +291,7 @@ final readonly class LeafExtension extends BlockNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

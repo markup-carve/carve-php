@@ -37,4 +37,11 @@ final readonly class JsonValue
 
         return $decoded instanceof stdClass && get_object_vars($decoded) !== [];
     }
+
+    public function isEmptyObject(): bool
+    {
+        $decoded = json_decode($this->json, false, 512, JSON_THROW_ON_ERROR);
+
+        return $decoded instanceof stdClass && get_object_vars($decoded) === [];
+    }
 }

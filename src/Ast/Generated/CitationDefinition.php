@@ -307,7 +307,7 @@ final readonly class CitationDefinition extends BlockNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

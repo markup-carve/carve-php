@@ -85,6 +85,17 @@ final readonly class Math extends InlineNode
         $this->metadata = $metadata;
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->number !== null && $this->numberPrefix === null) {
+            throw new InvalidArgumentException('Missing numberPrefix for number');
+        }
+        if (!$this->display && ($this->number !== null || $this->numberPrefix !== null)) {
+            throw new InvalidArgumentException('Inline math cannot have a number');
+        }
     }
 
     public function type(): NodeType

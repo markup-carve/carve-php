@@ -290,7 +290,7 @@ final readonly class Footnote extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

@@ -82,6 +82,17 @@ final class ApiGenerator
                     : '',
             );
         }
+        $this->emitValueRecords();
+        ksort($this->files);
+        $result = [];
+        foreach ($this->files as $path => $code) {
+            $result[$this->root . '/' . $path] = $code;
+        }
+        return $result;
+    }
+
+    private function emitValueRecords(): void
+    {
         $done = [];
         while (count($done) < count($this->records)) {
             foreach ($this->records as $name => $record) {
@@ -99,12 +110,6 @@ final class ApiGenerator
                 );
             }
         }
-        ksort($this->files);
-        $result = [];
-        foreach ($this->files as $path => $code) {
-            $result[$this->root . '/' . $path] = $code;
-        }
-        return $result;
     }
 
     private function checkCompanions(string $data): void
@@ -216,6 +221,12 @@ final readonly class JsonValue
         $decoded = json_decode($this->json, false, 512, JSON_THROW_ON_ERROR);
         return $decoded instanceof \stdClass && get_object_vars($decoded) !== [];
     }
+
+    public function isEmptyObject(): bool
+    {
+        $decoded = json_decode($this->json, false, 512, JSON_THROW_ON_ERROR);
+        return $decoded instanceof \stdClass && get_object_vars($decoded) === [];
+    }
 }
 PHP
             . "\n";
@@ -223,65 +234,36 @@ PHP
 
     private function emitNodeSlots(): string
     {
-        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . <<<'PHP'
-final readonly class NodeSlots
-{
-    /**
-     * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
-     */
-    public array $items;
-
-    /**
-     * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node>> $items
-     */
-    public function __construct(array $items)
-    {
-        if ($items === []) {
-            throw new \InvalidArgumentException('Extension slots cannot be empty');
-        }
-        foreach ($items as $name => $nodes) {
-            if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name) || !array_is_list($nodes)) {
-                throw new \InvalidArgumentException('Invalid extension slot');
-            }
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class);
-        }
-        $this->items = $items;
+        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . str_replace(
+            ['BLOCK_TYPES', 'INLINE_TYPES'],
+            [$this->slotTypeList('block_extension'), $this->slotTypeList('inline_extension')],
+            $this->readTemplate('node-slots.php.tpl'),
+        );
     }
-}
-PHP
-            . "\n";
+
+    private function slotTypeList(string $kind): string
+    {
+        $items = $this->schema['$defs'][$kind]['properties']['slots']['additionalProperties']['items'];
+        $refs = $items['anyOf'] ?? $items['oneOf'];
+        return implode(",\n                ", array_map(
+            fn (array $ref): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName(basename($ref['$ref'])),
+            $refs,
+        )) . ',';
     }
 
     private function emitListValidator(): string
     {
-        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . <<<'PHP'
-final class ListValidator
-{
-    /**
-     * @param iterable<array-key, scalar|object|array<array-key, scalar|object|null>|null> $items
-     * @param list<\MarkupCarve\Carve\Ast\NodeType|string> $allowed
-     */
-    public static function elements(iterable $items, string $expected, array $allowed = []): void
-    {
-        foreach ($items as $item) {
-            $type = get_debug_type($item);
-            $valid = match ($expected) {
-                'float' => $type === 'float' || $type === 'int',
-                'array', 'string', 'int', 'bool' => $type === $expected,
-                default => is_a($type, $expected, true),
-            };
-            if (!$valid) {
-                throw new \InvalidArgumentException('Invalid list element');
-            }
-            $identity = $item instanceof \MarkupCarve\Carve\Ast\Node ? $item->type() : $item;
-            if ($allowed !== [] && !in_array($identity, $allowed, true)) {
-                throw new \InvalidArgumentException('Invalid list value');
-            }
-        }
+        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc()
+            . $this->readTemplate('list-validator.php.tpl');
     }
-}
-PHP
-            . "\n";
+
+    private function readTemplate(string $name): string
+    {
+        $content = file_get_contents($this->root . '/scripts/templates/' . $name);
+        if ($content === false) {
+            throw new RuntimeException("Missing AST template $name");
+        }
+        return $content;
     }
 
     /** @param array<string, scalar|array|null> $schema */
@@ -289,6 +271,15 @@ PHP
     {
         if (isset($schema['oneOf'])) {
             return $this->header($namespace) . $this->pendingSurfaceDoc() . "abstract readonly class $name\n{\n}\n";
+        }
+        if (!isset($schema['properties']) && is_array($schema['additionalProperties'] ?? null)) {
+            return (new ApiMapGenerator(
+                $name,
+                $schema,
+                $this->header($namespace),
+                $this->pendingSurfaceDoc(),
+                $this->describe($schema['additionalProperties'], $name . 'Item')['php'],
+            ))->emit();
         }
         $fields = $this->fields($schema, $name, $typeBody !== null);
         $extends = $base === null ? '' : " extends $base";
@@ -326,7 +317,18 @@ PHP
             }
             $code .= "        \$this->{$field['name']} = $value;\n";
         }
+        if ($name === 'InlineExtension') {
+            $code .= "        \$slots?->assertInline();\n";
+        } elseif ($name === 'BlockExtension') {
+            $code .= "        if (\$name === 'carve.tab') {\n            \$slots?->assertTab();\n"
+                . "        } else {\n            \$slots?->assertBlock();\n        }\n";
+        }
+        $relations = (new ApiRelations($name, $schema))->emit();
+        if ($relations !== '') {
+            $code .= "        \$this->validateRelations();\n";
+        }
         $code .= "    }\n";
+        $code .= $relations;
         if ($typeBody !== null) {
             $code .= "\n    public function type(): \\MarkupCarve\\Carve\\Ast\\NodeType\n    {\n        $typeBody\n    }\n";
         }
@@ -536,6 +538,10 @@ PHP
         if ($field === 'slots') {
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\NodeSlots');
         }
+        if (is_array($schema['additionalProperties'] ?? null) && !isset($schema['properties'])) {
+            $this->records[$owner] ??= ['schema' => $schema];
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $owner);
+        }
         if (!isset($schema['properties']) || $schema['properties'] === []) {
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\JsonValue');
         }
@@ -562,26 +568,7 @@ PHP
     {
         $var = '$' . $name;
         $prefix = $optional ? "$var !== null && " : '';
-        $checks = [];
-        if (isset($schema['const'])) {
-            $checks[] = $this->guard($prefix . "$var !== " . var_export($schema['const'], true), $name);
-        }
-        if (isset($schema['enum'])) {
-            $checks[] = $this->guard($prefix . '!in_array(' . $var . ', ' . var_export($schema['enum'], true) . ', true)', $name);
-        }
-        foreach (['minimum' => '<', 'maximum' => '>'] as $bound => $operator) {
-            if (isset($schema[$bound])) {
-                $checks[] = $this->guard($prefix . "$var $operator " . var_export($schema[$bound], true), $name);
-            }
-        }
-        if (isset($schema['minLength']) && $schema['minLength'] === 1) {
-            $checks[] = $this->guard($prefix . "$var === ''", $name);
-        }
-        if (isset($schema['pattern'])) {
-            $regex = '~' . str_replace('~', '\\~', $schema['pattern']) . '~uD';
-            $checks[] = $this->guard($prefix . "preg_match(\n                " . var_export($regex, true)
-                . ",\n                $var,\n            ) !== 1", $name);
-        }
+        $checks = $this->scalarChecks($name, $schema, $optional);
         if (($schema['type'] ?? null) === 'object' && $info['php'] === '\\MarkupCarve\\Carve\\Ast\\Value\\JsonValue') {
             $method = ($schema['minProperties'] ?? 0) === 1 ? 'isNonEmptyObject' : 'isObject';
             $checks[] = $this->guard($prefix . '!' . $var . '->' . $method . '()', $name);
@@ -612,6 +599,36 @@ PHP
                 $checks[] = $this->guard($prefix . "count(array_unique($var)) !== count($var)", $name);
             }
             $checks = [...$checks, ...$this->listChecks($name, $info, $optional, $schema)];
+        }
+        return $checks;
+    }
+
+    /** @param array<string, scalar|array|null> $schema
+     *  @return list<string>
+     */
+    private function scalarChecks(string $name, array $schema, bool $optional): array
+    {
+        $var = '$' . $name;
+        $prefix = $optional ? "$var !== null && " : '';
+        $checks = [];
+        if (isset($schema['const'])) {
+            $checks[] = $this->guard($prefix . "$var !== " . var_export($schema['const'], true), $name);
+        }
+        if (isset($schema['enum'])) {
+            $checks[] = $this->guard($prefix . '!in_array(' . $var . ', ' . var_export($schema['enum'], true) . ', true)', $name);
+        }
+        foreach (['minimum' => '<', 'maximum' => '>', 'exclusiveMinimum' => '<=', 'exclusiveMaximum' => '>='] as $bound => $operator) {
+            if (isset($schema[$bound])) {
+                $checks[] = $this->guard($prefix . "$var $operator " . var_export($schema[$bound], true), $name);
+            }
+        }
+        if (isset($schema['minLength']) && $schema['minLength'] === 1) {
+            $checks[] = $this->guard($prefix . "$var === ''", $name);
+        }
+        if (isset($schema['pattern'])) {
+            $regex = '~' . str_replace('~', '\\~', $schema['pattern']) . '~uD';
+            $checks[] = $this->guard($prefix . "preg_match(\n                " . var_export($regex, true)
+                . ",\n                $var,\n            ) !== 1", $name);
         }
         return $checks;
     }
@@ -658,6 +675,19 @@ PHP
             $allowed = ", [\n                " . implode(",\n                ", $kinds) . ",\n            ]";
         } elseif (isset($schema['items']['enum'])) {
             $allowed = ', ' . var_export($schema['items']['enum'], true);
+        }
+        $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
+        $tuple = $schema['items']['prefixItems'] ?? null;
+        if ($mode !== null || $tuple !== null) {
+            $allowed = $allowed === '' ? ', []' : $allowed;
+            $allowed .= ', ' . ($mode === null ? 'null' : var_export($mode, true));
+            if ($tuple !== null) {
+                if (count($tuple) !== 2 || $tuple[0]['type'] !== 'string' || $tuple[1]['type'] !== 'string') {
+                    throw new RuntimeException("Unsupported tuple in $name");
+                }
+                $pattern = '~' . str_replace('~', '\\~', $tuple[0]['pattern']) . '~uD';
+                $allowed .= ', ' . var_export($pattern, true);
+            }
         }
         $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, $itemType::class$allowed);";
         if (in_array($itemType, ['string', 'int', 'float', 'bool', 'array'], true)) {

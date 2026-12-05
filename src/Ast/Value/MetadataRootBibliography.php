@@ -195,7 +195,7 @@ final readonly class MetadataRootBibliography
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $title;
@@ -252,7 +252,7 @@ final readonly class MetadataRootBibliography
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $containerTitle;

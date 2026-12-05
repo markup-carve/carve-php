@@ -261,7 +261,7 @@ final readonly class ListItem extends Node
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

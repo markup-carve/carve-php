@@ -104,6 +104,23 @@ final readonly class Link extends InlineNode
         $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->refForm = $this->validateRefForm($refForm);
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->key !== null && $this->namespace === null) {
+            throw new InvalidArgumentException('Missing namespace for key');
+        }
+        if ($this->key !== null && $this->refForm === null) {
+            throw new InvalidArgumentException('Missing refForm for key');
+        }
+        if ($this->namespace !== null && $this->key === null) {
+            throw new InvalidArgumentException('Missing key for namespace');
+        }
+        if ($this->refForm !== null && $this->key === null) {
+            throw new InvalidArgumentException('Missing key for refForm');
+        }
     }
 
     public function type(): NodeType
@@ -447,7 +464,7 @@ final readonly class Link extends InlineNode
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

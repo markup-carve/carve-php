@@ -374,7 +374,7 @@ final readonly class CodeBlock extends BlockNode
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $title;

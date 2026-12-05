@@ -283,7 +283,7 @@ final readonly class RubyPair extends Node
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $base;
     }
@@ -338,7 +338,7 @@ final readonly class RubyPair extends Node
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $annotation;
     }

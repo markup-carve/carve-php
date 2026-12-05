@@ -260,7 +260,7 @@ final readonly class Section extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }

@@ -363,7 +363,7 @@ final readonly class Directive extends BlockNode
             NodeType::SnippetUse,
             NodeType::Table,
             NodeType::ThematicBreak,
-        ]);
+        ], 'inline');
 
         return $children;
     }
@@ -437,7 +437,7 @@ final readonly class Directive extends BlockNode
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $title;

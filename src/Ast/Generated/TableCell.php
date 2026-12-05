@@ -518,7 +518,7 @@ final readonly class TableCell extends Node
             NodeType::Table,
             NodeType::ThematicBreak,
             NodeType::CellParagraph,
-        ]);
+        ], 'inline');
 
         return $children;
     }

@@ -418,7 +418,7 @@ final readonly class Document extends Node
             NodeType::AbbreviationDef,
             NodeType::SnippetDefinition,
             NodeType::CitationDefinition,
-        ]);
+        ], 'inline');
 
         return $children;
     }

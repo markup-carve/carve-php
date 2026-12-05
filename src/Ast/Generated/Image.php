@@ -119,6 +119,29 @@ final readonly class Image extends InlineNode
         $this->lang = $lang;
         $this->refForm = $this->validateRefForm($refForm);
         $this->longDescription = $this->validateLongDescription($longDescription);
+        $this->validateRelations();
+    }
+
+    private function validateRelations(): void
+    {
+        if ($this->key !== null && $this->namespace === null) {
+            throw new InvalidArgumentException('Missing namespace for key');
+        }
+        if ($this->key !== null && $this->refForm === null) {
+            throw new InvalidArgumentException('Missing refForm for key');
+        }
+        if ($this->namespace !== null && $this->key === null) {
+            throw new InvalidArgumentException('Missing key for namespace');
+        }
+        if ($this->refForm !== null && $this->key === null) {
+            throw new InvalidArgumentException('Missing key for refForm');
+        }
+        if (
+            ($this->decorative === true && $this->alt !== null)
+            || ($this->alt === null && $this->decorative !== true)
+        ) {
+            throw new InvalidArgumentException('Image alt and decorative are inconsistent');
+        }
     }
 
     public function type(): NodeType
@@ -641,7 +664,7 @@ final readonly class Image extends InlineNode
                 NodeType::Table,
                 NodeType::ThematicBreak,
                 NodeType::CellParagraph,
-            ]);
+            ], 'inline');
         }
 
         return $longDescription;

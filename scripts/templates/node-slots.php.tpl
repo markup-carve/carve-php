@@ -1,0 +1,59 @@
+final readonly class NodeSlots
+{
+    /**
+     * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
+     */
+    public array $items;
+
+    /**
+     * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node>> $items
+     */
+    public function __construct(array $items)
+    {
+        if ($items === []) {
+            throw new \InvalidArgumentException('Extension slots cannot be empty');
+        }
+        foreach ($items as $name => $nodes) {
+            if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name) || !array_is_list($nodes)) {
+                throw new \InvalidArgumentException('Invalid extension slot');
+            }
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
+                BLOCK_TYPES
+            ]);
+        }
+        $this->items = $items;
+    }
+
+    public function assertInline(): void
+    {
+        foreach ($this->items as $nodes) {
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
+                INLINE_TYPES
+            ], 'block');
+        }
+    }
+
+    public function assertBlock(): void
+    {
+        foreach ($this->items as $nodes) {
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
+                BLOCK_TYPES
+            ], 'inline');
+        }
+    }
+
+    public function assertTab(): void
+    {
+        foreach ($this->items as $name => $nodes) {
+            if ($name === 'title') {
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
+                    INLINE_TYPES
+                ], 'block');
+            } else {
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
+                    BLOCK_TYPES
+                ], 'inline');
+            }
+        }
+    }
+}

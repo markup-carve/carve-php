@@ -104,7 +104,7 @@ final readonly class CitationLocator
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }

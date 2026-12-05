@@ -504,7 +504,7 @@ final readonly class Citation extends Node
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $prefix;
@@ -561,7 +561,7 @@ final readonly class Citation extends Node
                 NodeType::Text,
                 NodeType::Underline,
                 NodeType::Xref,
-            ]);
+            ], 'block');
         }
 
         return $suffix;

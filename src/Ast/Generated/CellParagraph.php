@@ -249,7 +249,7 @@ final readonly class CellParagraph extends Node
             NodeType::Text,
             NodeType::Underline,
             NodeType::Xref,
-        ]);
+        ], 'block');
 
         return $children;
     }
