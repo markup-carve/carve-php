@@ -753,9 +753,20 @@ final class Carve
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, array $options = []): array
     {
-        return Linter::lint($source, self::normalize($options));
+        return Linter::lint($source, $source instanceof PreparedLint ? $options : self::normalize($options));
+    }
+
+    /**
+     * Resolve a source once and retain the tree and parse facts for a later lint call (C2-T-005).
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     */
+    public static function prepareLint(string $source, array $options = []): PreparedLint
+    {
+        return Linter::prepare($source, self::normalize($options));
     }
 
     /**

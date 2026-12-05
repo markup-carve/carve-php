@@ -5730,7 +5730,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '3897155777aa7ed8ce47132ee35c9b29a7d400ec',
+        'commit' => 'a37b640d82f6c969dcd328216a08f867a0b02314',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6472,6 +6472,13 @@ final class Tables
             'values' => null,
             'default' => 0,
         ],
+        'idPrefix' => [
+            'kind' => 'render',
+            'readBy' => 'render',
+            'type' => 'string',
+            'values' => null,
+            'default' => '',
+        ],
         'includes' => [
             'kind' => 'parse',
             'readBy' => 'parse',
@@ -6494,6 +6501,7 @@ final class Tables
                 'codeGroup' => 'Code examples',
                 'endnotes' => 'Footnotes',
                 'tocNav' => 'Table of contents',
+                'task' => 'Task',
                 'admonitionNote' => 'Note',
                 'admonitionTip' => 'Tip',
                 'admonitionWarning' => 'Warning',
@@ -6692,6 +6700,13 @@ final class Tables
                     'jar',
                 ],
             ],
+        ],
+        'xrefDisplay' => [
+            'kind' => 'render',
+            'readBy' => 'render',
+            'type' => 'boolean',
+            'values' => null,
+            'default' => false,
         ],
     ];
 
