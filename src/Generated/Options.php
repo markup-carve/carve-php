@@ -427,32 +427,6 @@ final readonly class Options extends OptionSelection
         return $input;
     }
 
-    /**
-     * @internal Conversion boundary for lint until the lint service consumes typed options.
-     *
-     * @return array{rules: array<string, string|bool>, platforms: list<string>, upgrade: bool,
-     *     extensions: list<ExtensionDefinition|string>, headingIds: string,
-     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
-     */
-    public function toLintArray(): array
-    {
-        $input = [
-            'rules' => array_map(
-                static fn (RuleState|bool $state): string|bool => $state instanceof RuleState ? $state->value : $state,
-                $this->rules,
-            ),
-            'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $this->platforms),
-            'upgrade' => $this->upgrade,
-            'extensions' => $this->extensions,
-            'headingIds' => $this->headingIds->value,
-        ];
-        if ($this->includes !== null) {
-            $input['includes'] = $this->includes->toArray();
-        }
-
-        return $input;
-    }
-
     /** The existing validator preserves OptionError text and paths until the facade switch. */
     private function createLegacy(): LegacyOptions
     {

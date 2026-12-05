@@ -5584,7 +5584,6 @@
             "toHtmlImportArray(): array",
             "toInternal(): MarkupCarve\\Carve\\Options",
             "toInternalFor(array $stages): MarkupCarve\\Carve\\Options",
-            "toLintArray(): array",
             "withHeadingShift(int $headingShift): MarkupCarve\\Carve\\Generated\\Options",
             "withProfile(MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile): MarkupCarve\\Carve\\Generated\\Options",
             "withRawHtml(bool $rawHtml): MarkupCarve\\Carve\\Generated\\Options"

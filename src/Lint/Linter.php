@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\LayoutResult;
@@ -81,22 +83,26 @@ final class Linter
     private static ?array $byType = null;
 
     /**
-     * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\PreparedLint|string $source
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\OptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(PreparedLint|string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
     {
+        if ($options instanceof TypedOptions) {
+            $options->assertFor(['parse', 'resolve', 'lint']);
+            $options = self::typedOptions($options);
+        }
         $prepared = null;
         if ($source instanceof PreparedLint) {
             if ($options !== []) {
                 throw new OptionError('option lint: options belong to prepareLint');
             }
             $prepared = $source->parsed;
-            $options = $source->options->toLintArray();
+            $options = self::typedOptions($source->options);
             $source = $source->source;
         }
         self::validate($options);
@@ -119,7 +125,7 @@ final class Linter
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
     {
         $typedOptions->assertFor(['parse', 'resolve', 'lint']);
-        $options = $typedOptions->toLintArray();
+        $options = self::typedOptions($typedOptions);
         self::validate($options);
         $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
             $source,
@@ -127,6 +133,30 @@ final class Linter
         ));
 
         return new PreparedLint($parsed, $source, $typedOptions);
+    }
+
+    /**
+     * @return array{rules: array<string, string|bool>, platforms: list<string>, upgrade: bool,
+     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>, headingIds: string,
+     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
+     */
+    private static function typedOptions(TypedOptions $options): array
+    {
+        $lintOptions = [
+            'rules' => array_map(
+                static fn (RuleState|bool $state): string|bool => $state instanceof RuleState ? $state->value : $state,
+                $options->rules,
+            ),
+            'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $options->platforms),
+            'upgrade' => $options->upgrade,
+            'extensions' => $options->extensions,
+            'headingIds' => $options->headingIds->value,
+        ];
+        if ($options->includes !== null) {
+            $lintOptions['includes'] = $options->includes->toArray();
+        }
+
+        return $lintOptions;
     }
 
     /**
