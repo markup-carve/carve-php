@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -146,12 +147,16 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input Carve source, or a tree (see `render()`).
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
-    public static function renderWithDiagnostics(Node|array|string $input, TypedOptions|array $options = []): RenderResult
-    {
-        return self::renderDetailed($input, [], $options);
+    public static function renderWithDiagnostics(
+        Node|array|string $input,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+    ): RenderResult {
+        return self::renderDetailed($input, [], $options, $host);
     }
 
     /**
@@ -159,12 +164,14 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      */
-    public static function renderView(Node|array|string $input, TypedOptions|array $options = []): Node
+    public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -200,25 +207,33 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      */
     public static function renderWithDocumentTransforms(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options = [],
+        ?PhpRender $host = null,
     ): RenderResult {
-        return self::renderDetailed($input, $transforms, $options);
+        return self::renderDetailed($input, $transforms, $options, $host);
     }
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      */
-    private static function renderDetailed(Node|array|string $input, array $transforms, TypedOptions|array $options): RenderResult
-    {
+    private static function renderDetailed(
+        Node|array|string $input,
+        array $transforms,
+        TypedOptions|array $options,
+        ?PhpRender $host = null,
+    ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -314,7 +329,8 @@ trait ParseOperations
      */
     private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, Options $opts): string
     {
-        $result = self::renderDetailed($input, [], $options);
+        $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
+        $result = self::renderDetailed($input, [], $options, $host);
         $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === 'render-loss'));
         if ($lost !== [] && $opts->strictLosses) {
             throw new RenderError($lost);

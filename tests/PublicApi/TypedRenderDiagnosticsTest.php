@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
@@ -59,5 +60,24 @@ final class TypedRenderDiagnosticsTest extends TestCase
         );
         $this->expectException(OptionError::class);
         Carve::includeDependencies($source, $typed);
+    }
+
+    public function testPhpRenderCompanionKeepsXhtmlForAllRenderPaths(): void
+    {
+        $source = "![x](a.png)\n";
+        $typed = new Options();
+        $host = new PhpRender(xhtml: true);
+        $legacy = ['xhtml' => true];
+
+        self::assertSame(Carve::render($source, $legacy), Carve::render($source, $typed, $host));
+        self::assertSame(Carve::toHtml($source, $legacy), Carve::toHtml($source, $typed, $host));
+        self::assertEquals(
+            Carve::renderWithDiagnostics($source, $legacy),
+            Carve::renderWithDiagnostics($source, $typed, $host),
+        );
+        self::assertEquals(
+            Carve::renderWithDocumentTransforms($source, [], $legacy),
+            Carve::renderWithDocumentTransforms($source, [], $typed, $host),
+        );
     }
 }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffRenderer;
@@ -38,14 +39,16 @@ trait OutputOperations
  *
  * @param string $source
  * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+ * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
  *
  * @return string
  */
-    public static function toHtml(string $source, TypedOptions|array $options = []): string
+    public static function toHtml(string $source, TypedOptions|array $options = [], ?PhpRender $host = null): string
     {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -70,7 +73,7 @@ trait OutputOperations
         }
         self::checkRenderInput($source, $opts);
         $unselected = $options === [] || ($options instanceof TypedOptions && $options->isUnselected());
-        if ($unselected && $opts->extensions === []) {
+        if ($unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle) {
             $html = CoreLayout::render($source);
             if ($html !== null) {
                 return $html;
@@ -305,17 +308,19 @@ trait OutputOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      *
      * @return string
      */
-    public static function render(Node|array|string $input, TypedOptions|array $options = []): string
+    public static function render(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): string
     {
         if (is_string($input)) {
-            return self::toHtml($input, $options);
+            return self::toHtml($input, $options, $host);
         }
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
