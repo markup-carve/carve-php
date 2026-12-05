@@ -185,6 +185,14 @@ final class NodeIdentity6806Test extends TestCase
         Carve::createEditorSession("Inserted.\n\nFirst.\n\nSecond.", [], $tree);
     }
 
+    public function testNumericLookingPriorTextMustMatchExactly(): void
+    {
+        $tree = self::tree('01');
+        $tree['children'][0]['children'][0]['data']['carve.identity'] = ['id' => 'text'];
+        $this->expectException(InvalidArgumentException::class);
+        Carve::createEditorSession('1', [], $tree);
+    }
+
     public function testColumnHostIdSurvivesCellContentEdit(): void
     {
         $source = "| a | b |\n";
@@ -233,6 +241,20 @@ final class NodeIdentity6806Test extends TestCase
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][0]['data']['carve.identity'] ?? null);
         self::assertSame('old', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
+        Carve::validateTree($after['ast']);
+    }
+
+    public function testMatchedColumnIsNotOverwrittenByIndexFallback(): void
+    {
+        $source = "| a | b |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][0]['data']['carve.identity'] = ['id' => 'a'];
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'b'];
+        $after = Carve::createEditorSession($source, [], $tree)->update([
+            ['from' => 1, 'to' => 1, 'insert' => ' n |'],
+            ['from' => 5, 'to' => 9, 'insert' => ''],
+        ]);
+        self::assertSame('a', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
         Carve::validateTree($after['ast']);
     }
 

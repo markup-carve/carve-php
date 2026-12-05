@@ -171,7 +171,7 @@ final class EditorSession
         }
         if (
             $revision === 0 && $this->priorAst !== null
-            && self::sourceShape($this->priorAst) != self::sourceShape($ast)
+            && self::sourceShape($this->priorAst) !== self::sourceShape($ast)
         ) {
             throw new InvalidArgumentException('Prior tree does not describe the editor source.');
         }
@@ -307,30 +307,109 @@ final class EditorSession
             }
             [$newPath, $newTable] = $destination;
             $columns = $oldTable['columns'] ?? [];
-            foreach (is_array($columns) ? $columns : [] as $column => $value) {
-                if (!is_int($column) || !is_array($value)) {
-                    continue;
-                }
-                $data = $value['data'] ?? null;
-                $host = is_array($data) ? ($data['carve.identity'] ?? null) : null;
-                if ($host === null) {
-                    continue;
-                }
-                $index = self::columnDestination(
+            $matchedColumns = self::matchedColumnDestinations($oldTable, $newTable, $oldPath, $newPath, $oldIds, $newPaths);
+            foreach (array_values(is_array($columns) ? $columns : []) as $column => $value) {
+                self::carryOneColumnId(
+                    $ast,
                     $oldTable,
                     $newTable,
                     $oldPath,
                     $newPath,
                     $column,
+                    $value,
                     $oldIds,
                     $newPaths,
-                    true,
+                    $matchedColumns,
                 );
-                if ($index !== null && is_array($newTable['columns'] ?? null) && isset($newTable['columns'][$index])) {
-                    self::setHostIdentity($ast, $newPath . '/columns/' . $index, $host);
-                }
             }
         }
+    }
+
+    /**
+     * Carry one column ID after cell-matched destinations are reserved.
+     *
+     * @param array<string, mixed> $ast
+     * @param array<mixed> $oldTable
+     * @param array<mixed> $newTable
+     * @param string $newPath
+     * @param string $oldPath
+     * @param int $column
+     * @param mixed $value
+     * @param array<string, string> $oldIds
+     * @param array<string, string> $newPaths
+     * @param array<int, int> $matched
+     */
+    private static function carryOneColumnId(
+        array &$ast,
+        array $oldTable,
+        array $newTable,
+        string $oldPath,
+        string $newPath,
+        int $column,
+        mixed $value,
+        array $oldIds,
+        array $newPaths,
+        array $matched,
+    ): void {
+        $data = is_array($value) ? ($value['data'] ?? null) : null;
+        $host = is_array($data) ? ($data['carve.identity'] ?? null) : null;
+        if ($host === null) {
+            return;
+        }
+        $index = $matched[$column] ?? self::columnDestination($oldTable, $newTable, $oldPath, $newPath, $column, $oldIds, $newPaths, true);
+        if (self::reservedByAnotherColumn($index, $column, $matched)) {
+            return;
+        }
+        if ($index !== null && is_array($newTable['columns'] ?? null) && isset($newTable['columns'][$index])) {
+            self::setHostIdentity($ast, $newPath . '/columns/' . $index, $host);
+        }
+    }
+
+    /**
+     * Tell whether another old column already claimed the destination.
+     *
+     * @param int|null $index
+     * @param int $column
+     * @param array<int, int> $matched
+     */
+    private static function reservedByAnotherColumn(?int $index, int $column, array $matched): bool
+    {
+        return !isset($matched[$column]) && in_array($index, $matched, true);
+    }
+
+    /**
+     * Reserve destinations established by surviving cells before trying an index fallback.
+     *
+     * @param array<mixed> $oldTable
+     * @param array<mixed> $newTable
+     * @param string $oldPath
+     * @param string $newPath
+     * @param array<string, string> $oldIds
+     * @param array<string, string> $newPaths
+     *
+     * @return array<int, int>
+     */
+    private static function matchedColumnDestinations(
+        array $oldTable,
+        array $newTable,
+        string $oldPath,
+        string $newPath,
+        array $oldIds,
+        array $newPaths,
+    ): array {
+        $columns = $oldTable['columns'] ?? [];
+        $matched = [];
+        foreach (is_array($columns) ? $columns : [] as $column => $_) {
+            if (!is_int($column)) {
+                continue;
+            }
+            $match = self::columnDestination($oldTable, $newTable, $oldPath, $newPath, $column, $oldIds, $newPaths, false);
+            if ($match !== null) {
+                $matched[$column] = $match;
+            }
+        }
+
+        return $matched;
     }
 
     /**
