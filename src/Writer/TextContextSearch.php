@@ -34,11 +34,11 @@ trait TextContextSearch
             return false;
         }
         $end = $line === false ? strlen($flat) : $line;
-        $run = self::asWritten(substr($flat, $at, $node - $at));
+        $run = Text::asWritten(substr($flat, $at, $node - $at));
         if (AttributeParser::readRun($run, 0, strlen($run), new Attrs()) >= 0) {
             return false;
         }
-        $spelled = self::withAtoms($run, $flat, $node, $end, $c);
+        $spelled = Text::withAtoms($run, $flat, $node, $end, $c);
         if ($spelled === null) {
             return false;
         }
@@ -47,7 +47,7 @@ trait TextContextSearch
         if ($node === false || $valid) {
             return $valid;
         }
-        if (!($c->flatBraces[$node] ?? true) && !self::closeAtOrBehind($flat, $node, $end, $c)) {
+        if (!($c->flatBraces[$node] ?? true) && !Text::closeAtOrBehind($flat, $node, $end, $c)) {
             return false;
         }
         $first = $c->flatFirst[$node] ?? -1;

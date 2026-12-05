@@ -153,9 +153,9 @@ trait TextContextRules1
             $this->recordSpelling($value, $c, $next, $escaped);
             if ($c->fragmentFrom > 0) {
                 // A later fragment of a continued cell adds its escapes, at their offsets in the text node.
-                $escaped = ($this->recorded[$c->textPath] ?? []) + self::shifted($escaped, $c->fragmentFrom);
-                $decided = ($this->recordedDecided[$c->textPath] ?? []) + self::shifted($decided, $c->fragmentFrom);
-                $own = ($this->recordedOwn[$c->textPath] ?? []) + self::shifted($own, $c->fragmentFrom);
+                $escaped = ($this->recorded[$c->textPath] ?? []) + Text::shifted($escaped, $c->fragmentFrom);
+                $decided = ($this->recordedDecided[$c->textPath] ?? []) + Text::shifted($decided, $c->fragmentFrom);
+                $own = ($this->recordedOwn[$c->textPath] ?? []) + Text::shifted($own, $c->fragmentFrom);
             }
             unset($this->recordedDecided[$c->textPath], $this->recordedOwn[$c->textPath]);
             if ($own !== []) {
@@ -230,7 +230,7 @@ trait TextContextRules1
         }
         $marks = $this->lineStartMark($value, $c, $next);
         $caretLine = $c->caretLine;
-        $braceLines = $marks === 0 && $value[0] === '{' && self::attributeLinesBeforeComment($c);
+        $braceLines = $marks === 0 && $value[0] === '{' && Text::attributeLinesBeforeComment($c);
         $c->escapedAt = [];
         $c->gluedBraces = [];
         $out = '';
@@ -266,15 +266,15 @@ trait TextContextRules1
 
                 continue;
             }
-            $after = self::afterByte($value, $i, $n, $next);
-            if ($byte === 0x3A && self::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
+            $after = Text::afterByte($value, $i, $n, $next);
+            if ($byte === 0x3A && Text::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
                 continue;
             }
             $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
                 || isset($liveTicks[$i]) || ($i === 0 && ($caretLine || $braceLines))
                 || ($ch === '#' && $this->captionTexts !== null && $this->captionMark($c, $after));
             $c->gluedBrace = false;
-            $repair = !$own && (($i === 0 && self::atomRunGoesOn($value, $c, $next)) || $i === $marks
+            $repair = !$own && (($i === 0 && Text::atomRunGoesOn($value, $c, $next)) || $i === $marks
                 || ($punctuation
                 && !($ch === '`' && $ticks !== null && !isset($ticks[$i]))
                 && !($c->inBracket && isset($balanced[$i])) && $this->needs($value, $i, $prev, $after, $c, $next)));
@@ -289,14 +289,14 @@ trait TextContextRules1
             // C2-W-088: nor is the escape of a mark that would close its node early (C2-W-125, case five).
             if (
                 $repair && !str_contains(self::ALWAYS, $ch) && !($ch === '[' && $c->inBracket && $i !== $marks)
-                && !self::closesOpenMark($ch, $after, $c) && !self::gluedBrace($c)
+                && !Text::closesOpenMark($ch, $after, $c) && !Text::gluedBrace($c)
             ) {
-                $c->escapeKinds[$i] = self::kindOf($value, $i, $i === $marks, $after);
+                $c->escapeKinds[$i] = Text::kindOf($value, $i, $i === $marks, $after);
             } elseif (!$escape && $c->kinds !== [] && $punctuation) {
-                $escape = self::potential($value, $i, $prev, $after, $c, $lineOpener);
+                $escape = Text::potential($value, $i, $prev, $after, $c, $lineOpener);
             }
             // A brace that starts a line is left to the line rules, where a block attribute line may form.
-            if (!$escape && $byte === 0x7B && self::copyLiteralBlock($value, $i, $lineEnd, $c, $out, $prev)) {
+            if (!$escape && $byte === 0x7B && Text::copyLiteralBlock($value, $i, $lineEnd, $c, $out, $prev)) {
                 continue;
             }
             if ($escape) {
@@ -321,15 +321,15 @@ trait TextContextRules1
     private function recordSpecialEscape(string $value, int $i, int $marks, int $byte, Context $c, array &$liveTicks): void
     {
         if ($byte === 0x7B) {
-            $liveTicks += self::liveTicks($value, $i, $c);
+            $liveTicks += Text::liveTicks($value, $i, $c);
         }
-        if (self::gluedBrace($c)) {
+        if (Text::gluedBrace($c)) {
             $c->gluedBraces[$i] = true;
             if (!$c->gluedNode && $this->recorded !== null) {
                 $this->gluedElsewhere = true;
             }
         }
-        if ($i === 0 && $marks === 0 && $byte === 0x3A && $this->recorded !== null && self::closerLine($c)) {
+        if ($i === 0 && $marks === 0 && $byte === 0x3A && $this->recorded !== null && Text::closerLine($c)) {
             $this->closesFence = true;
         }
     }
@@ -352,7 +352,7 @@ trait TextContextRules1
         return [
             $c->inBracket ? ($c->bracketPairs[$c->textPath] ?? []) : [],
             $c->inCell && str_contains($value, '`') ? $this->cellTicks($value, $c) : $this->tickEscapes($value, $c, $next, $marks),
-            $marks < 0 && $c->lineStart && $c->kinds !== [] ? self::lineOpenerAt($value, $c) : -1,
+            $marks < 0 && $c->lineStart && $c->kinds !== [] ? Text::lineOpenerAt($value, $c) : -1,
         ];
     }
 
@@ -410,11 +410,11 @@ trait TextContextRules1
         foreach ($matches[0] as [$run, $at]) {
             $runs[] = [$at, strlen($run)];
         }
-        $lead = self::leadTick($value, $c, $marks);
+        $lead = Text::leadTick($value, $c, $marks);
         if (count($runs) < 2) {
-            return self::singleRunEscapes($value, $runs[0], $c, $next, $lead);
+            return Text::singleRunEscapes($value, $runs[0], $c, $next, $lead);
         }
-        $c->neighborTick ??= self::hasNeighborTick($c);
+        $c->neighborTick ??= Text::hasNeighborTick($c);
         if ($c->neighborTick) {
             return null;
         }
@@ -424,7 +424,7 @@ trait TextContextRules1
         $end = strlen($value);
 
         return $this->tickRounds(
-            [...$runs, ...self::verbatimRunsBehind($value, $c)],
+            [...$runs, ...Text::verbatimRunsBehind($value, $c)],
             $firsts,
             $lead >= 0 ? [$lead => true] : [],
             fn (int $at): bool => $at >= $end,
@@ -473,7 +473,7 @@ trait TextContextRules1
     private function tickRounds(array $runs, array $firsts, array $escaped, ?Closure $fixed = null, array $shielded = []): array
     {
         $kind = $firsts === [];
-        while (($open = self::spanOpeners($runs, $escaped, $fixed, $shielded)) !== []) {
+        while (($open = Text::spanOpeners($runs, $escaped, $fixed, $shielded)) !== []) {
             if (!$kind) {
                 $kind = true;
                 $escaped += array_fill_keys($firsts, true);
@@ -519,7 +519,7 @@ trait TextContextRules1
         $tails = [];
         if (
             $c->leafNodes === null || !Inline::holds($c->leafNodes, '`')
-            || !self::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
+            || !Text::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;
         }
@@ -534,7 +534,7 @@ trait TextContextRules1
         foreach ($matches[0] as [$run, $at]) {
             $length = strlen($run);
             $runs[] = [$at, $length];
-            $owned = self::ownedTicks($owners, $at, $length);
+            $owned = Text::ownedTicks($owners, $at, $length);
             if ($owned !== [] && count($owned) < $length) {
                 // C2-W-125 case six: a tick of text glued behind the closing fence of a verbatim node always takes
                 // the backslash, which ends the fence there. A tick glued before an opening fence is not measured.
@@ -552,12 +552,12 @@ trait TextContextRules1
         }
         // C2-W-088: where the bare text pairs the runs otherwise than the verbatim nodes, its parse holds a code span
         // the tree does not, which reports the kind: every first tick of a text run takes the backslash.
-        if ($gluedSeen && !$c->tickReportedOnly && self::barePairsOtherwise($flat, $atoms, $shielded)) {
+        if ($gluedSeen && !$c->tickReportedOnly && Text::barePairsOtherwise($flat, $atoms, $shielded)) {
             $escaped += array_fill_keys($firsts, true);
             $this->tickKindRounds++;
         }
         if (!$c->inLineBlock) {
-            $escaped += self::fenceLineTicks($flat, $owners);
+            $escaped += Text::fenceLineTicks($flat, $owners);
         }
         $plan = [];
         $fixed = fn (int $at): bool => !isset($owners[$at]);
@@ -629,13 +629,13 @@ trait TextContextRules1
         $out = $this->escape($value, $c, $next);
         $c->pairEscapes = [];
         for ($round = 0; $start !== null && $round < 64; $round++) {
-            $asked = self::pairOpeners($out, $c->escapedAt, $value);
+            $asked = Text::pairOpeners($out, $c->escapedAt, $value);
             $asked = array_diff_key($asked, $forced);
             if ($asked === []) {
                 break;
             }
             if ($round === 0) {
-                $asked = self::settledPairEscapes($value, $c->escapedAt, $forced, $asked, $round);
+                $asked = Text::settledPairEscapes($value, $c->escapedAt, $forced, $asked, $round);
             }
             $forced += $asked;
             $again = clone $start;

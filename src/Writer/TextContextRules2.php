@@ -34,13 +34,13 @@ trait TextContextRules2
         }
         // C2-I-055, C2-I-060: a mark before `}` closes the node of that mark open around the text, so the mark takes the
         // backslash; with none open the closer is text.
-        if (self::closesOpenMark($ch, $after, $c)) {
-            return !self::emptyBracedCloser($value, $i, $c) && !self::bracedOpenerMark($value, $i, $c);
+        if (Text::closesOpenMark($ch, $after, $c)) {
+            return !Text::emptyBracedCloser($value, $i, $c) && !Text::bracedOpenerMark($value, $i, $c);
         }
 
         // C2-W-090: a sigil glued to the bracket or the backtick of a node may form a construct with it, as `![` an
         // image; whether it does depends on that node, so the read-back decides.
-        if ($i === strlen($value) - 1 && self::gluedSigil($ch, $next)) {
+        if ($i === strlen($value) - 1 && Text::gluedSigil($ch, $next)) {
             return !$this->bareSigils && $this->undecided();
         }
 
@@ -48,7 +48,7 @@ trait TextContextRules2
             '[' => $this->bracket($value, $i, $c),
             '{' => $this->braceOrUse($value, $i, $c, $after, $this->markEscaped($value, $i, $c, $next)),
             // C2-W-097: a backslash before ASCII punctuation, a space or a line end.
-            '\\' => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && self::isPunct(chr($after))),
+            '\\' => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
             ']' => $c->inBracket,
             // C2-W-098
             '|' => $c->inCell,
@@ -81,7 +81,7 @@ trait TextContextRules2
             // C2-I-118: near the depth cap the leaf keeps the backslash of every nested bracket.
             $flat = (string)$c->flat;
             if ($this->nestedCap === null || $this->nestedCap[0] !== $flat) {
-                $this->nestedCap = [$flat, self::openDepth($flat) >= Tables::INLINE_DEPTH];
+                $this->nestedCap = [$flat, Text::openDepth($flat) >= Tables::INLINE_DEPTH];
             }
             $this->depthCapSeen = $this->depthCapSeen || $this->nestedCap[1];
             if ($this->conservative || $this->nestedCap[1]) {
@@ -93,7 +93,7 @@ trait TextContextRules2
 
             return ($this->nestedBrackets[2][$i] ?? true) || $this->undecided();
         }
-        $c->brackets ??= $this->brackets((string)$c->flat, $c->labels, $c->flatFirst, self::sealed($c), self::caseFiveLinks($c));
+        $c->brackets ??= $this->brackets((string)$c->flat, $c->labels, $c->flatFirst, Text::sealed($c), Text::caseFiveLinks($c));
 
         return $c->brackets[$c->here + $i] ?? true;
     }
@@ -116,7 +116,7 @@ trait TextContextRules2
         // C2-I-118: near the depth cap a bracket that pairs nothing still counts, so the plan keeps its backslash
         // there rather than leave the bracket to the read-back.
         $conservative = $this->conservative;
-        $this->conservative = $conservative || self::openDepth($flat) >= Tables::INLINE_DEPTH;
+        $this->conservative = $conservative || Text::openDepth($flat) >= Tables::INLINE_DEPTH;
         try {
             return $this->bracketPlan($flat, $labels, $nodeFirst, $sealed, $caseFive);
         } finally {
@@ -157,13 +157,13 @@ trait TextContextRules2
             if ($ch === "\0") {
                 $node = $k;
                 $bareToNode = true;
-                $holder = self::holderAt($sealed, $k, $holder);
+                $holder = Text::holderAt($sealed, $k, $holder);
             } elseif ($ch === ']') {
                 $open[] = $k;
                 $first = $k;
                 $bareToNode = false;
-                self::recordCloser($closerCounts, $labelSizes, $k, $nonspace, $spaceRuns);
-            } elseif ($ch === '[' && self::caseFiveOpener($flat, $k, $open, $bareToNode, $node, $caseFive, $labels)) {
+                Text::recordCloser($closerCounts, $labelSizes, $k, $nonspace, $spaceRuns);
+            } elseif ($ch === '[' && Text::caseFiveOpener($flat, $k, $open, $bareToNode, $node, $caseFive, $labels)) {
                 $out[$k] = true;
                 $this->caseFive = true;
             } elseif ($ch === '[') {
@@ -173,7 +173,7 @@ trait TextContextRules2
                 $caret = ($flat[$k + 1] ?? '') === '^' || (($flat[$k + 1] ?? '') === "\0" && ($nodeFirst[$k + 1] ?? -1) === 0x5E);
                 $close = $caret ? $first : $pair;
                 // A footnote label ends at the first `]` written, a node's own closing bracket too.
-                $size = self::foldedSize($flat, $k, $close, $nonspace, $spaceRuns, $closerCounts);
+                $size = Text::foldedSize($flat, $k, $close, $nonspace, $spaceRuns, $closerCounts);
                 $out[$k] = $this->forms(
                     $flat,
                     $k,
@@ -189,7 +189,7 @@ trait TextContextRules2
                 }
             }
             if ($labelSizes !== []) {
-                self::countFoldedByte($ch, $nonspace, $spaceRuns, $nextIsSpace);
+                Text::countFoldedByte($ch, $nonspace, $spaceRuns, $nextIsSpace);
             }
         }
 
@@ -283,7 +283,7 @@ trait TextContextRules2
         // C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
         // non-breaking space, the read-back decides.
         if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$c->flatTypes[$at - 1] ?? ''])) {
-            $spelled = self::spelledFrom($c, $at);
+            $spelled = Text::spelledFrom($c, $at);
             if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) >= 0) {
                 return isset(self::HOSTS[$c->flatTypes[$at - 1] ?? '']) || $this->undecided();
             }
@@ -331,13 +331,13 @@ trait TextContextRules2
         }
         $next = $value[$i + 1] ?? '';
         $rest = substr($value, $i);
-        if (self::emptyPairAt($rest, $i === 0 && $span[2])) {
+        if (Text::emptyPairAt($rest, $i === 0 && $span[2])) {
             return false;
         }
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
-        $later = self::laterSpanText($span, $next);
+        $later = Text::laterSpanText($span, $next);
         // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
-        if ($i === 0 && $span[2] && self::escapedBehindNode($next, $later, $span[5])) {
+        if ($i === 0 && $span[2] && Text::escapedBehindNode($next, $later, $span[5])) {
             return true;
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
@@ -350,7 +350,7 @@ trait TextContextRules2
         $marks = '_~=+-^,#%';
         // C2-I-057, C2-W-125 case one: glued before the span's own closer, the opener takes that closer and holds
         // nothing, so the span does not form.
-        if (self::gluedBeforeOwnCloser($value, $i, $span, $later)) {
+        if (Text::gluedBeforeOwnCloser($value, $i, $span, $later)) {
             // C2-W-088: a backslash of C2-W-125 gives no kind.
             $c->gluedBrace = true;
             $c->gluedNode = false;
@@ -361,7 +361,7 @@ trait TextContextRules2
             return false;
         }
         // C2-I-036: a whole attribute block of the text behind no node is literal, an empty one too.
-        if (self::literalBlockEnd($value, $i, true) > $i) {
+        if (Text::literalBlockEnd($value, $i, true) > $i) {
             return false;
         }
         // A brace before another brace opens nothing itself; the later brace decides.
@@ -371,14 +371,14 @@ trait TextContextRules2
         // C2-I-043, C2-I-051, C2-I-060: a bare brace before `/` or `*` with no closer of that mark behind at least one
         // character in the span opens nothing: the span's closer drops it, so C2-W-088 places no backslash there.
         $closerProbe = $rest . $later . ($span[3] || $span[4] === 0x7D ? $span[0] . '}' : $span[0]);
-        if (($next === '*' || $next === '/') && self::lastCloser($closerProbe, $next) < 3) {
+        if (($next === '*' || $next === '/') && Text::lastCloser($closerProbe, $next) < 3) {
             return false;
         }
         if ($next === '' || str_contains(self::MARKS . '%{}', $next)) {
             return true;
         }
 
-        return self::blockTakesSpanCloser($probe, $c);
+        return Text::blockTakesSpanCloser($probe, $c);
     }
 
     /**
@@ -393,7 +393,7 @@ trait TextContextRules2
      */
     private function closerFollows(string $flat, int $from, string $mark, Context $c): bool
     {
-        $c->closers ??= self::closers($flat, $c);
+        $c->closers ??= Text::closers($flat, $c);
         [$offsets, $shifts, $closes, $forced, $opened, $written] = $c->closers;
         if (($forced[$mark] ?? -1) > $from) {
             return true;
@@ -403,7 +403,7 @@ trait TextContextRules2
             return $this->undecided();
         }
         // The run starts behind the mark, which is the first character of an atom at `$from`.
-        $start = self::writtenAt($from, $offsets, $shifts) + 1;
+        $start = Text::writtenAt($from, $offsets, $shifts) + 1;
         // C2-I-043, C2-I-057: a closer glued behind the opener takes it holding nothing, so `{^^}` forms nothing.
         if ($mark !== '%' && substr($written, $start, 2) === $mark . '}') {
             return false;
@@ -464,13 +464,13 @@ trait TextContextRules2
     private function sigil(string $value, int $i, int $prev, int $after, int $next, Context $c): bool
     {
         return match ($value[$i]) {
-            '@', '#' => !self::isLetterOrNumber($prev) && self::sigilName($value, $i, $c, $next),
-            ':' => !self::isLetterOrNumber($prev) && self::colonOpens($value, $i, $prev, $c, $next),
-            '<' => self::angle($value, $i, $after, $next, $c),
+            '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
+            ':' => !Text::isLetterOrNumber($prev) && Text::colonOpens($value, $i, $prev, $c, $next),
+            '<' => Text::angle($value, $i, $after, $next, $c),
             '>', '!' => $after === 0x3D,
-            '=' => self::ahead($value, $i + 1, 2, $c, $next) === '=>',
+            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>',
             '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
-            '(' => strtolower(self::ahead($value, $i, 4, $c, $next)) === '(tm)',
+            '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === '(tm)',
             // C2-I-023
             '%' => !$c->inLineBlock && $after === 0x25
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
@@ -492,7 +492,7 @@ trait TextContextRules2
      */
     private function plusMinus(string $value, int $i, Context $c, int $next): bool
     {
-        if (!self::plusMinusNeighbor($value, $i, $c, $next)) {
+        if (!Text::plusMinusNeighbor($value, $i, $c, $next)) {
             return true;
         }
         if ($i > 0 && ($value[$i - 1] === '+' || $value[$i - 1] === '-')) {
@@ -522,7 +522,7 @@ trait TextContextRules2
         if ($this->loneBehindBrace($value, $i, $ch, $c)) {
             return true;
         }
-        if (self::emptyBracedCloser($value, $i, $c)) {
+        if (Text::emptyBracedCloser($value, $i, $c)) {
             return false;
         }
         // C2-I-049: a run of two or more is text, counted without the mark a bare brace takes (C2-I-055).
@@ -577,8 +577,8 @@ trait TextContextRules2
             return false;
         }
         $span = $c->spanTexts[$c->textPath] ?? null;
-        $lone = $span === null || $span[0] === $ch || $span[1] || self::bareMarkBehind($value, $i + 1, $ch);
-        if ($lone && ($c->escapedAt[$i - 2] ?? false) === true && !self::pairedBehindEscapedBrace($value, $i, $ch)) {
+        $lone = $span === null || $span[0] === $ch || $span[1] || Text::bareMarkBehind($value, $i + 1, $ch);
+        if ($lone && ($c->escapedAt[$i - 2] ?? false) === true && !Text::pairedBehindEscapedBrace($value, $i, $ch)) {
             return $this->undecided();
         }
 

@@ -81,7 +81,7 @@ trait TextContextRules3
                 return ($table[$from] ?? '0') === '1';
             }
         }
-        $table = self::closerTable($value, $mark);
+        $table = Text::closerTable($value, $mark);
         $this->closerTables[$mark] = [[$value, $table], ...array_slice($tables, 0, 1)];
 
         return ($table[$from] ?? '0') === '1';
@@ -173,7 +173,7 @@ trait TextContextRules3
             // C2-I-049: the mark a bare brace takes as a braced opener does not count for the run behind it.
             $behindBraced = $braced !== null && $at > 1 && $text[$at - 1] === $ch && $text[$at - 2] === '{' && $braced($at - 1);
             if (
-                self::bracedToken($at, $before, $after, $braced, $bracedOpen[$ch], $open)
+                Text::bracedToken($at, $before, $after, $braced, $bracedOpen[$ch], $open)
                 || ($at > 0 && $text[$at - 1] === $ch && !$behindBraced) || ($text[$at + 1] ?? '') === $ch
                 || ($after >= 0 && Chars::isGlue($after))
             ) {
@@ -321,12 +321,12 @@ trait TextContextRules3
     {
         $c->behindMarker = [];
         $c->caretLine = false;
-        if (!self::canOpenBlockAtLineStart($value, $c)) {
+        if (!Text::canOpenBlockAtLineStart($value, $c)) {
             return -1;
         }
-        $tail = $c->lineTail ?? (in_array($next, [-1, 10], true) ? null : self::restOfLine($value, $c));
+        $tail = $c->lineTail ?? (in_array($next, [-1, 10], true) ? null : Text::restOfLine($value, $c));
         if ($tail === null && $next === 92) {
-            $tail = self::hardBreakTail($value, $c);
+            $tail = Text::hardBreakTail($value, $c);
         }
         $eol = $tail !== null || in_array($next, [-1, 10], true);
         $line = $tail !== null ? $value . $tail : ($eol ? $value : $value . 'x');
@@ -346,9 +346,9 @@ trait TextContextRules3
         if ($c->blockDepth >= Tables::BLOCK_DEPTH && !$c->inQuote && rtrim($line, " \t") === '+') {
             return 0;
         }
-        if (self::anyLine($value, $line, $eol, $c->last === -1, $next === 10)) {
+        if (Text::anyLine($value, $line, $eol, $c->last === -1, $next === 10)) {
             $c->openedLine = $line;
-            $c->behindMarker = self::markerLineOpeners($line, $c);
+            $c->behindMarker = Text::markerLineOpeners($line, $c);
 
             return 0;
         }
@@ -366,7 +366,7 @@ trait TextContextRules3
         }
         $mark = $this->lineMark($line, $eol, $c);
         if ($mark >= 0 && $mark < strlen($line) - 1) {
-            $c->behindMarker = self::nestedOpeners($line, $mark, $c);
+            $c->behindMarker = Text::nestedOpeners($line, $mark, $c);
         }
 
         return $mark;
@@ -470,7 +470,7 @@ trait TextContextRules3
      */
     private function lineMark(string $line, bool $eol, Context $c): int
     {
-        $mark = self::caretLineMark($line, $c)
+        $mark = Text::caretLineMark($line, $c)
             ?? ($c->last === -1 ? $this->firstLine($line, $c) : $this->laterLine($line, $eol, $c));
         if ($mark < 0 && $c->last !== -1 && $this->opensBehind($c->prevOpenedLine, $line)) {
             $mark = $this->firstLine($line, $c);
@@ -598,7 +598,7 @@ trait TextContextRules3
         if ($ch === '^') {
             // C2-B-146: the mark needs content behind it. C2-B-017, C2-B-147: below paragraph text a caption line is
             // text; only a paragraph that may still be a block image or display math takes one, which the read-back decides.
-            if (!$gap || (($line[1] ?? '') !== "\t" && trim(substr($line, 1), " \t") === '') || !self::mayTakeCaption($c)) {
+            if (!$gap || (($line[1] ?? '') !== "\t" && trim(substr($line, 1), " \t") === '') || !Text::mayTakeCaption($c)) {
                 return -1;
             }
 
