@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use BackedEnum;
 use ReflectionClass;
 use ReflectionClassConstant;
+use ReflectionEnum;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
@@ -16,15 +17,35 @@ use UnitEnum;
 final class PublicSignatureSnapshot
 {
     /**
-     * @return array<string, array{kind: string, constants: list<string>, methods: list<string>, properties: list<string>}>
+     * @return array<string, array{
+     *     kind: string, modifiers: list<string>, parent: ?string, interfaces: list<string>,
+     *     traits: list<string>, backing: ?string, constants: list<string>, methods: list<string>, properties: list<string>
+     * }>
      */
     public function capture(): array
     {
         $inventory = [];
         foreach (PublicSurface::CLASSES as $name => $_role) {
             $class = new ReflectionClass($name);
+            $parent = $class->getParentClass();
+            $interfaces = $class->getInterfaceNames();
+            $traits = $class->getTraitNames();
+            sort($interfaces);
+            sort($traits);
+            $modifiers = [];
+            $flags = ['final' => $class->isFinal(), 'abstract' => $class->isAbstract(), 'readonly' => $class->isReadOnly()];
+            foreach ($flags as $modifier => $enabled) {
+                if ($enabled) {
+                    $modifiers[] = $modifier;
+                }
+            }
             $inventory[$name] = [
                 'kind' => $class->isInterface() ? 'interface' : ($class->isEnum() ? 'enum' : 'class'),
+                'modifiers' => $modifiers,
+                'parent' => $parent === false ? null : $parent->getName(),
+                'interfaces' => $interfaces,
+                'traits' => $traits,
+                'backing' => enum_exists($name) ? (new ReflectionEnum($name))->getBackingType()?->getName() : null,
                 'constants' => $this->constants($name),
                 'methods' => $this->methods($name),
                 'properties' => $this->properties($name),
@@ -126,7 +147,7 @@ final class PublicSignatureSnapshot
             . ($method->isStatic() ? 'static ' : '');
         $return = $method->getReturnType();
 
-        return $prefix . $method->getName() . '(' . implode(', ', $parameters) . ')'
+        return $prefix . ($method->returnsReference() ? '&' : '') . $method->getName() . '(' . implode(', ', $parameters) . ')'
             . ($return === null ? '' : ': ' . $this->typeName($return, $className));
     }
 

@@ -259,7 +259,12 @@ final class TypeRatchet
         return json_encode($counts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     }
 
-    public function phpstanBaselineCount(string $text): int
+    /**
+     * @throws \RuntimeException
+     *
+     * @return array<string, int>
+     */
+    public function phpstanBaselineEntries(string $text): array
     {
         if (preg_match('~^[ \t]+-[ \t]*\S~m', $text) === 1) {
             throw new RuntimeException('PHPStan baseline entries must have a count');
@@ -269,21 +274,40 @@ final class TypeRatchet
             throw new RuntimeException('Could not read PHPStan baseline entries');
         }
         if (count($entries) === 1) {
-            if (str_contains($text, 'ignoreErrors: []')) {
-                return 0;
+            if (trim($text) === "parameters:\n\tignoreErrors: []") {
+                return [];
             }
 
             throw new RuntimeException('PHPStan baseline has no counted entries');
         }
-        $total = 0;
+        if (trim($entries[0]) !== "parameters:\n\tignoreErrors:") {
+            throw new RuntimeException('Unexpected PHPStan baseline header');
+        }
+        $result = [];
         foreach (array_slice($entries, 1) as $entry) {
-            $matches = preg_match_all('~^\s*count:\s*(\d+)\s*$~m', $entry, $counts);
-            if ($matches !== 1 || (int)$counts[1][0] < 1) {
-                throw new RuntimeException('Each PHPStan baseline entry needs exactly one positive count');
+            $fields = [];
+            foreach (array_filter(array_map('trim', explode("\n", $entry))) as $line) {
+                $pair = explode(': ', $line, 2);
+                if (count($pair) !== 2 || isset($fields[$pair[0]])) {
+                    throw new RuntimeException('Invalid PHPStan baseline entry');
+                }
+                $fields[$pair[0]] = $pair[1];
             }
-            $total += (int)$counts[1][0];
+            if (
+                count($fields) !== 4 || !isset($fields['message'], $fields['identifier'], $fields['count'], $fields['path'])
+                || !ctype_digit($fields['count']) || (int)$fields['count'] < 1
+            ) {
+                throw new RuntimeException('Each PHPStan baseline entry needs a message, identifier, path, and positive count');
+            }
+            $key = $fields['message'] . "\0" . $fields['identifier'] . "\0" . $fields['path'];
+            $result[$key] = ($result[$key] ?? 0) + (int)$fields['count'];
         }
 
-        return $total;
+        return $result;
+    }
+
+    public function phpstanBaselineCount(string $text): int
+    {
+        return array_sum($this->phpstanBaselineEntries($text));
     }
 }
