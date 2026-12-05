@@ -499,6 +499,9 @@ final class DiffRenderer
         if ($node['type'] === 'soft_break') {
             return "\n";
         }
+        if ($node['type'] === 'text' && ($this->options['profile'] ?? 'full') === 'full') {
+            return Escape::text($node['value'] ?? '');
+        }
 
         return self::inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted));
     }
