@@ -223,7 +223,6 @@ final class Stage4ClausesTest extends TestCase
                 "Text[^n].\n\n[^n]: note\n  - one\n- x" => ['paragraph', 'footnote', 'list'],
                 "Text[^n].\n\n[^n]: note\n  1. one\n2. x" => ['paragraph', 'footnote', 'list'],
                 "Text[^n].\n\n[^n]: note\n  - one\n* x" => ['paragraph', 'footnote', 'list'],
-                "Text[^n].\n\n[^n]: note\n\n  > - one\n- x" => ['paragraph', 'footnote', 'list'],
                 ":: t\n: d\n  - one\n- x" => ['definition_list', 'list'],
             ] as $source => $types
         ) {
@@ -231,6 +230,9 @@ final class Stage4ClausesTest extends TestCase
             $this->assertSame($types, array_column($tree['children'], 'type'), $source);
         }
         $tree = json_decode(Carve::toJson("Text[^n].\n\n[^n]: note\n  - one\nx"), true);
+        $this->assertSame(['paragraph', 'footnote'], array_column($tree['children'], 'type'));
+        // C2-B-020: without the quote mark, a marker below a list in a quote is a lazy line of its item.
+        $tree = json_decode(Carve::toJson("Text[^n].\n\n[^n]: note\n\n  > - one\n- x"), true);
         $this->assertSame(['paragraph', 'footnote'], array_column($tree['children'], 'type'));
         $tree = json_decode(Carve::toJson("> - a\n- b"), true);
         $this->assertSame(['block_quote'], array_column($tree['children'], 'type'));
