@@ -40,6 +40,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
      */
     private array $droppedTopBlocks = [];
 
+    /**
+     * The HTML reader's answer for repeated textless blocks that need a probe.
+     *
+     * @var array<string, bool>
+     */
+    private array $emptyFlowCache = [];
+
     private ?DjotBlockParser $parser = null;
 
     private ?Sink $sink = null;
@@ -87,7 +94,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
         // Carve generates its own section ids, so only an authored id is written.
         $html = $node instanceof Heading ? $this->renderAuthoredHeading($node) : parent::renderNode($node);
-        if ($top !== null && $this->parser?->notePositions !== [] && self::emptyFlowBlock($html)) {
+        if ($top !== null && $this->parser?->notePositions !== [] && $this->emptyFlowBlock($html)) {
             $this->droppedTopBlocks[] = $top;
         }
 
@@ -103,30 +110,52 @@ final class DjotHtmlRenderer extends HtmlRenderer
      */
     public function importedNotePositions(array $positions): array
     {
-        foreach ($positions as &$position) {
-            $sourceBefore = $position['before'];
-            foreach ($this->droppedTopBlocks as $dropped) {
-                if ($dropped >= $sourceBefore) {
-                    break;
-                }
-                $position['before']--;
-            }
+        foreach ($positions as $index => $position) {
+            $positions[$index]['before'] = $position['before'] - $this->droppedBefore($position['before']);
         }
 
         return $positions;
     }
 
-    private static function emptyFlowBlock(string $html): bool
+    private function droppedBefore(int $before): int
     {
-        if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1 || trim(strip_tags($html)) !== '') {
+        $low = 0;
+        $high = count($this->droppedTopBlocks);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($this->droppedTopBlocks[$middle] < $before) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
+    }
+
+    private function emptyFlowBlock(string $html): bool
+    {
+        if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1 || strip_tags(rtrim($html, "\n")) !== '') {
             return false;
         }
         // Attribute-free, textless HTML without a void element has no block the reader can retain.
         if (!str_contains($html, '=') && preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) !== 1) {
             return true;
         }
+        // An attributed inline span or a linked anchor keeps a paragraph even when it carries no text.
+        if (preg_match('/<(?:span|a)\b[^>]*\s[^>]*=/', $html) === 1 && !str_contains($html, 'data-carve-')) {
+            return false;
+        }
 
-        return HtmlImporter::import($html)->tree->children === [];
+        if (isset($this->emptyFlowCache[$html])) {
+            return $this->emptyFlowCache[$html];
+        }
+        $dropped = HtmlImporter::import($html)->tree->children === [];
+        if (count($this->emptyFlowCache) < 64) {
+            $this->emptyFlowCache[$html] = $dropped;
+        }
+
+        return $dropped;
     }
 
     /**

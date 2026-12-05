@@ -43,6 +43,7 @@ final class DjotNotePlacement7576Test extends TestCase
         yield 'nonempty span' => ['[x]{}'];
         yield 'empty attributed span' => ['[]{#x}'];
         yield 'empty link' => ['[](u)'];
+        yield 'whitespace code' => ['` `'];
     }
 
     #[DataProvider('survivingBlocks')]
