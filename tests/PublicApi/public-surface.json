@@ -4295,7 +4295,7 @@
             "static formatWithDiagnostics(string $source, array $options = array (\n), ?array $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static headingId(string $text, array $options = array (\n)): ?string",
             "static importDocument(string $input, array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
-            "static importHtml(string $html, array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
+            "static importHtml(string $html, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
             "static includeDependencies(MarkupCarve\\Carve\\Node|string $input, array $options = array (\n)): array",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): array",
             "static migrateTree(array|string $tree, array $options = array (\n)): array",

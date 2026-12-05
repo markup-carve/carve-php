@@ -152,13 +152,15 @@ trait OutputOperations
      * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
      *
      * @param string $html
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
-    public static function importHtml(string $html, array $options = []): ImportResult
+    public static function importHtml(string $html, TypedOptions|array $options = []): ImportResult
     {
-        return HtmlImporter::import($html, self::normalize($options));
+        $input = $options instanceof TypedOptions ? $options->toHtmlImportArray() : self::normalize($options);
+
+        return HtmlImporter::import($html, $input);
     }
 
     /**
