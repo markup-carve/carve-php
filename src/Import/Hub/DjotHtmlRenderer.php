@@ -88,7 +88,14 @@ final class DjotHtmlRenderer extends HtmlRenderer
     private function renderAuthoredHeading(Heading $node): string
     {
         $tag = 'h' . $node->getLevel();
-        $content = $this->renderChildren($node) . '</' . $tag . '>';
+        $body = $this->renderChildren($node);
+        if ($body === '' && $node->getParent() instanceof Document) {
+            $this->reportLoss('An empty Djot heading has no Carve spelling.');
+
+            // The heading is dropped. Its attributes cannot also be an HTML-import loss.
+            return '<' . $tag . '></' . $tag . ">\n";
+        }
+        $content = $body . '</' . $tag . '>';
         if (!$node->getParent() instanceof Document) {
             return '<' . $tag . $this->renderAttributesExcluding($node, []) . '>' . $content . "\n";
         }
