@@ -57,6 +57,11 @@ final class TypeRatchet
 
     private ?string $currentParentName = null;
 
+    /**
+     * @var array<string, true>
+     */
+    private array $publicTraits = [];
+
     public function __construct()
     {
         foreach (['source', 'public'] as $scope) {
@@ -71,6 +76,11 @@ final class TypeRatchet
      */
     public function count(string $directory): array
     {
+        foreach (array_keys(PublicSurface::CLASSES) as $className) {
+            foreach ((new ReflectionClass($className))->getTraitNames() as $traitName) {
+                $this->publicTraits[$traitName] = true;
+            }
+        }
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $finder = new NodeFinder();
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory));
@@ -115,7 +125,8 @@ final class TypeRatchet
         foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $class) {
             $name = $class->name === null || $class->namespacedName === null
                 ? null : $class->namespacedName->toString();
-            $isPublicClass = $name !== null && isset(PublicSurface::CLASSES[$name]);
+            $isPublicClass = $name !== null
+                && (isset(PublicSurface::CLASSES[$name]) || isset($this->publicTraits[$name]));
             $this->currentClassName = $name;
             $this->currentParentName = $class instanceof Class_ ? $class->extends?->toString() : null;
             $this->constantValues = [];
