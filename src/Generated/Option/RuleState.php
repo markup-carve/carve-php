@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 /**
- * Internal engine type.
+ * State of a configured lint rule.
  *
  */
 enum RuleState: string

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 /**
- * Internal engine type.
+ * Rendering of a soft line break.
  *
  */
 enum SoftBreak: string

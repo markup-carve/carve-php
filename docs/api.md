@@ -66,7 +66,7 @@ Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure
 
 ### `MarkupCarve\Carve\Generated\Option\Adapter`
 
-Enum. Internal engine type.
+Enum. HTML importer adapter selected by the typed options API.
 
 Fields: `string $name`, `string $value`.
 
@@ -76,7 +76,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\HeadingIds`
 
-Enum. Internal engine type.
+Enum. Heading ID policy selected by the typed options API.
 
 Fields: `string $name`, `string $value`.
 
@@ -86,7 +86,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\ImportFormat`
 
-Enum. Internal engine type.
+Enum. Source format for PHP import operations.
 
 Fields: `string $name`, `string $value`.
 
@@ -126,7 +126,7 @@ Fields: `bool $xhtml`, `bool $stripAuthoredStyle`.
 
 ### `MarkupCarve\Carve\Generated\Option\Platform`
 
-Enum. Internal engine type.
+Enum. Lint platform selected by the typed options API.
 
 Fields: `string $name`, `string $value`.
 
@@ -136,7 +136,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\RenderMode`
 
-Enum. Internal engine type.
+Enum. Rendering mode selected by the typed options API.
 
 Fields: `string $name`, `string $value`.
 
@@ -146,7 +146,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\RenderProfile`
 
-Enum. Internal engine type.
+Enum. Rendering profile selected by the typed options API.
 
 Fields: `string $name`, `string $value`.
 
@@ -164,7 +164,7 @@ Fields: `array $byName`.
 
 ### `MarkupCarve\Carve\Generated\Option\RuleState`
 
-Enum. Internal engine type.
+Enum. State of a configured lint rule.
 
 Fields: `string $name`, `string $value`.
 
@@ -188,7 +188,7 @@ Fields: `object|array|string|int|float|bool|null $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\SoftBreak`
 
-Enum. Internal engine type.
+Enum. Rendering of a soft line break.
 
 Fields: `string $name`, `string $value`.
 

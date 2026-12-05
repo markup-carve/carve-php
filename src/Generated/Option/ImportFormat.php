@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 /**
- * Internal engine type.
+ * Source format for PHP import operations.
  *
  */
 enum ImportFormat: string
