@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
 
@@ -166,5 +167,29 @@ final class NodeIdentity6806Test extends TestCase
         $at = strpos($source, 'b');
         $after = $session->update([['from' => $at, 'to' => $at + 1, 'insert' => 'c']]);
         self::assertSame('column-b', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
+    }
+
+    public function testAdjacentChangesReplacingTableDropColumnHostId(): void
+    {
+        $source = "| a | b |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $after = $session->update([
+            ['from' => 0, 'to' => 5, 'insert' => '| c |'],
+            ['from' => 5, 'to' => 9, 'insert' => ' d |'],
+        ]);
+        self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
+    }
+
+    public function testExtensionFallbackNodeKeepsHostId(): void
+    {
+        $source = ':spoiler[secret]';
+        $options = ['extensions' => [Spoiler::bundle()]];
+        $tree = json_decode(Carve::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $tree['extensions'][] = ['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []];
+        $tree['children'][0]['children'][0]['fallback'][0]['data']['carve.identity'] = ['id' => 'secret'];
+        $snapshot = Carve::createEditorSession($source, $options, $tree)->snapshot();
+        self::assertSame('secret', $snapshot['ast']['children'][0]['children'][0]['fallback'][0]['data']['carve.identity']['id'] ?? null);
     }
 }

@@ -24,6 +24,11 @@ use MarkupCarve\Carve\Node;
 final class EditorSession
 {
     /**
+     * @var array<string, list<string>>|null
+     */
+    private static ?array $slotPaths = null;
+
+    /**
      * @phpstan-var Snapshot
      * @var array<string, mixed>
      */
@@ -424,8 +429,13 @@ final class EditorSession
         if (!is_array($pos) || !is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
             return false;
         }
+        $covered = $pos['startOffset'];
         foreach ($changes as $change) {
-            if ($change['from'] <= $pos['startOffset'] && $change['to'] >= $pos['endOffset']) {
+            if ($change['from'] > $covered) {
+                return true;
+            }
+            $covered = max($covered, $change['to']);
+            if ($covered >= $pos['endOffset']) {
                 return false;
             }
         }
@@ -587,11 +597,68 @@ final class EditorSession
         if (is_array($node['attrs'] ?? null) && $node['attrs'] !== []) {
             $attrs[$path] = true;
         }
-        foreach (['title', 'children', 'caption', 'short', 'slots'] as $field) {
-            if (is_array($node[$field] ?? null)) {
-                self::childNodes($node[$field], $path . '/' . $field, $out, $signatures, $attrs);
-            }
+        foreach (self::slotsForType($node['type']) as $slot) {
+            self::slotNodes($node, explode('.', $slot), $path, $out, $signatures, $attrs);
         }
+    }
+
+    /**
+     * The structural slots declared for a node type.
+     *
+     * @return list<string>
+     */
+    private static function slotsForType(string $type): array
+    {
+        if (self::$slotPaths === null) {
+            $file = dirname(__DIR__, 2) . '/spec/data/node-slots.json';
+            $data = json_decode((string)file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+            $nodes = is_array($data) ? ($data['nodes'] ?? []) : [];
+            $slots = [];
+            foreach (is_array($nodes) ? $nodes : [] as $name => $paths) {
+                if (is_string($name) && is_array($paths)) {
+                    $slots[$name] = array_values(array_filter($paths, 'is_string'));
+                }
+            }
+            self::$slotPaths = $slots;
+        }
+
+        return self::$slotPaths[$type] ?? [];
+    }
+
+    /**
+     * Follow a declared node slot, including wildcard members.
+     *
+     * @param mixed $value
+     * @param list<string> $parts
+     * @param string $path
+     * @param list<MappedNode> $out
+     * @param array<string, string> $signatures
+     * @param array<string, true> $attrs
+     */
+    private static function slotNodes(mixed $value, array $parts, string $path, array &$out, array &$signatures, array &$attrs): void
+    {
+        if ($parts === []) {
+            if (is_array($value)) {
+                self::childNodes($value, $path, $out, $signatures, $attrs);
+            }
+
+            return;
+        }
+        $part = array_shift($parts);
+        if ($part === '*') {
+            foreach (is_array($value) ? $value : [] as $key => $child) {
+                self::slotNodes($child, $parts, $path . '/' . self::escapePath((string)$key), $out, $signatures, $attrs);
+            }
+
+            return;
+        }
+        $next = is_array($value) ? ($value[$part] ?? null) : null;
+        self::slotNodes($next, $parts, $path . '/' . self::escapePath($part), $out, $signatures, $attrs);
+    }
+
+    private static function escapePath(string $part): string
+    {
+        return str_replace(['~', '/'], ['~0', '~1'], $part);
     }
 
     /**
