@@ -692,6 +692,10 @@ final class TreeReader
     {
         if ($value instanceof stdClass && isset($value->type)) {
             $children[] = [$value, $path];
+        } elseif ($value instanceof stdClass) {
+            foreach (get_object_vars($value) as $key => $child) {
+                self::identityChildren($child, $path . '/' . self::escape((string)$key), $children);
+            }
         } elseif (is_array($value)) {
             foreach ($value as $i => $child) {
                 self::identityChildren($child, $path . '/' . $i, $children);

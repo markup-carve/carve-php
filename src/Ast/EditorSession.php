@@ -291,15 +291,18 @@ final class EditorSession
     {
         $oldIds = array_column($oldIdentity, 'id', 'path');
         $newPaths = array_column($identity, 'path', 'id');
-        foreach (self::tablePaths($prior) as $oldPath) {
-            $id = $oldIds[$oldPath] ?? null;
-            $parentMatched = $id !== null && isset($newPaths[$id]);
-            $newPath = $parentMatched ? $newPaths[$id] : $oldPath;
+        $oldTables = self::tablePaths($prior);
+        $sameCount = count($oldTables) === count(self::tablePaths($ast));
+        foreach ($oldTables as $oldPath) {
             $oldTable = self::nodeAt($prior, $oldPath);
-            $newTable = self::nodeAt($ast, $newPath);
-            if ($oldTable === null || ($newTable['type'] ?? null) !== 'table') {
+            if ($oldTable === null) {
                 continue;
             }
+            $destination = self::tableDestination($ast, $oldTable, $oldPath, $oldIds, $newPaths, $changes, $sameCount);
+            if ($destination === null) {
+                continue;
+            }
+            [$newPath, $newTable] = $destination;
             $columns = $oldTable['columns'] ?? [];
             foreach (is_array($columns) ? $columns : [] as $column => $value) {
                 if (!is_int($column) || !is_array($value)) {
@@ -318,13 +321,105 @@ final class EditorSession
                     $column,
                     $oldIds,
                     $newPaths,
-                    $parentMatched || self::continuingTable($oldTable, $changes),
+                    true,
                 );
-                if ($index !== null && isset($newTable['columns'][$index])) {
+                if ($index !== null && is_array($newTable['columns'] ?? null) && isset($newTable['columns'][$index])) {
                     self::setHostIdentity($ast, $newPath . '/columns/' . $index, $host);
                 }
             }
         }
+    }
+
+    /**
+     * Find the same table by its session ID, a surviving cell, or a partial edit at an unchanged table count.
+     *
+     * @param array<string, mixed> $ast
+     * @param array<mixed> $oldTable
+     * @param string $oldPath
+     * @param array<string, string> $oldIds
+     * @param array<string, string> $newPaths
+     * @param list<array{from: int, to: int, insert: string}> $changes
+     * @param bool $sameCount
+     *
+     * @return array{string, array<mixed>}|null
+     */
+    private static function tableDestination(
+        array $ast,
+        array $oldTable,
+        string $oldPath,
+        array $oldIds,
+        array $newPaths,
+        array $changes,
+        bool $sameCount,
+    ): ?array {
+        $id = $oldIds[$oldPath] ?? null;
+        $matched = $id === null ? null : ($newPaths[$id] ?? null);
+        $matched ??= self::tablePathFromCells($ast, $oldPath, $oldIds, $newPaths);
+        if ($matched === null && $sameCount && self::continuingTable($oldTable, $changes)) {
+            $candidate = self::nodeAt($ast, $oldPath);
+            if (is_array($candidate) && self::sameShiftedStart($oldTable, $candidate, $changes)) {
+                $matched = $oldPath;
+            }
+        }
+        $table = $matched === null ? null : self::nodeAt($ast, $matched);
+
+        if ($matched === null || !is_array($table) || ($table['type'] ?? null) !== 'table') {
+            return null;
+        }
+
+        return [$matched, $table];
+    }
+
+    /**
+     * @param array<string, mixed> $ast
+     * @param string $oldPath
+     * @param array<string, string> $oldIds
+     * @param array<string, string> $newPaths
+     */
+    private static function tablePathFromCells(array $ast, string $oldPath, array $oldIds, array $newPaths): ?string
+    {
+        $pattern = '~^' . preg_quote($oldPath, '~') . '/children/\d+/children/\d+/children/\d+$~';
+        $candidate = null;
+        foreach ($oldIds as $path => $id) {
+            $mapped = $newPaths[$id] ?? null;
+            if (
+                $mapped === null || !preg_match($pattern, $path)
+                || !preg_match('~^(.*)/children/\d+/children/\d+/children/\d+$~', $mapped, $match)
+            ) {
+                continue;
+            }
+            if (($candidate !== null && $candidate !== $match[1]) || (self::nodeAt($ast, $match[1])['type'] ?? null) !== 'table') {
+                return null;
+            }
+            $candidate = $match[1];
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * @param array<mixed> $old
+     * @param array<mixed> $next
+     * @param list<array{from: int, to: int, insert: string}> $changes
+     */
+    private static function sameShiftedStart(array $old, array $next, array $changes): bool
+    {
+        $oldPos = $old['pos'] ?? null;
+        $nextPos = $next['pos'] ?? null;
+        $start = is_array($oldPos) ? ($oldPos['startOffset'] ?? null) : null;
+        $nextStart = is_array($nextPos) ? ($nextPos['startOffset'] ?? null) : null;
+        if (!is_int($start) || !is_int($nextStart)) {
+            return false;
+        }
+        $delta = 0;
+        foreach ($changes as $change) {
+            if ($change['to'] > $start) {
+                break;
+            }
+            $delta += strlen($change['insert']) - ($change['to'] - $change['from']);
+        }
+
+        return $nextStart === $start + $delta;
     }
 
     /**

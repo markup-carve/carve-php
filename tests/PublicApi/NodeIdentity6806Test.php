@@ -63,6 +63,33 @@ final class NodeIdentity6806Test extends TestCase
         }
     }
 
+    public function testNestedMetadataFieldDuplicateHostIdIsRejected(): void
+    {
+        $tree = self::tree();
+        $tree['children'][0]['data']['carve.identity'] = ['id' => 'same'];
+        $tree['metadata']['fields']['topics'] = [
+            'kind' => 'list',
+            'value' => [
+                [
+                    'kind' => 'map',
+                    'value' => [
+
+                        'detail' => [
+                            'kind' => 'inlines',
+                            'value' => [['type' => 'text', 'value' => 'Detail', 'data' => ['carve.identity' => ['id' => 'same']]]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        try {
+            Carve::validateTree($tree);
+            self::fail('Nested metadata duplicate identity was accepted.');
+        } catch (TreeError $error) {
+            self::assertSame('/metadata/fields/topics/value/0/value/detail/value/0/data/carve.identity/id', $error->pointer);
+        }
+    }
+
     public function testVersionOneHasNoSlotsAndUnknownOptionalVersionIsOpaque(): void
     {
         $tree = self::tree();
@@ -180,6 +207,20 @@ final class NodeIdentity6806Test extends TestCase
             ['from' => 5, 'to' => 9, 'insert' => ' d |'],
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
+    }
+
+    public function testInsertedTableDoesNotReceiveEditedOldTablesColumnHostId(): void
+    {
+        $source = "| a | b |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $after = $session->update([
+            ['from' => 0, 'to' => 0, 'insert' => "| c | d |\n\n"],
+            ['from' => 6, 'to' => 7, 'insert' => 'e'],
+        ]);
+        self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
+        self::assertSame('old-b', $after['ast']['children'][1]['columns'][1]['data']['carve.identity']['id'] ?? null);
     }
 
     public function testExtensionFallbackNodeKeepsHostId(): void
