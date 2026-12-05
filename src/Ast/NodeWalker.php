@@ -11,8 +11,6 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 
 /**
  * Visits a readonly tree in the pinned schema's structural slot order.
- *
- * @internal
  */
 final readonly class NodeWalker
 {

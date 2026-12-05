@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Ast\Node;
 // Schema SHA-256: 851f9cd610a7f47f4326eb3e430b417ba388abaeb26062cedbc8de77f1a758e4
 
 /**
- * Generated AST type awaiting the stage C public-surface inventory.
+ * Internal generated-list validator.
  *
  * @internal
  */

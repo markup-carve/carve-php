@@ -50,7 +50,7 @@ final class PublicSurfaceTest extends TestCase
     {
         $leaks = array_values(array_filter(
             PublicSurface::referencedClasses(),
-            static fn (string $name): bool => !isset(PublicSurface::CLASSES[$name]) && !in_array($name, ['Closure', 'WeakMap'], true),
+            static fn (string $name): bool => !isset(PublicSurface::CLASSES[$name]) && !in_array($name, ['Closure', 'Generator', 'WeakMap'], true),
         ));
         $this->assertSame([], $leaks);
     }

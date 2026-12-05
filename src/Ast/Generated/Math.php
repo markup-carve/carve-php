@@ -17,9 +17,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 // Schema SHA-256: 851f9cd610a7f47f4326eb3e430b417ba388abaeb26062cedbc8de77f1a758e4
 
 /**
- * Generated AST type awaiting the stage C public-surface inventory.
- *
- * @internal
+ * Readonly AST type generated from the pinned 0.2 schema.
  */
 final readonly class Math extends InlineNode
 {
