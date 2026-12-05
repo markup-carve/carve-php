@@ -10,6 +10,8 @@ $root = dirname(__DIR__);
 $baselinePath = $root . '/tests/PublicApi/type-ratchet-baseline.json';
 $ratchet = new TypeRatchet();
 $counts = $ratchet->count($root . '/src');
+$currentPhpstanBaseline = (string)file_get_contents($root . '/tests/PublicApi/phpstan-max-baseline.neon');
+$currentPhpstanErrors = $ratchet->phpstanBaselineCount($currentPhpstanBaseline);
 $baseline = is_file($baselinePath) ? $ratchet->decodeCounts((string)file_get_contents($baselinePath)) : null;
 $arguments = $_SERVER['argv'] ?? [];
 if (!is_array($arguments)) {
@@ -42,10 +44,9 @@ if ($counts !== $baseline) {
 }
 $baseRef = getenv('TYPE_RATCHET_BASE_REF');
 if (is_string($baseRef) && $baseRef !== '') {
-    $baseBaseline = $root . '/tests/PublicApi/phpstan-max-baseline.neon';
     $baseItems = [
         'tests/PublicApi/type-ratchet-baseline.json' => (string)file_get_contents($baselinePath),
-        'tests/PublicApi/phpstan-max-baseline.neon' => (string)file_get_contents($baseBaseline),
+        'tests/PublicApi/phpstan-max-baseline.neon' => $currentPhpstanBaseline,
     ];
     foreach ($baseItems as $path => $current) {
         $process = proc_open(['git', 'show', "$baseRef:$path"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
@@ -65,12 +66,9 @@ if (is_string($baseRef) && $baseRef !== '') {
             exit(1);
         }
         if (str_ends_with($path, '.neon')) {
-            preg_match_all('~^\s*count:\s*(\d+)\s*$~m', $text, $oldCounts);
-            preg_match_all('~^\s*count:\s*(\d+)\s*$~m', $current, $newCounts);
-            $oldTotal = array_sum(array_map('intval', $oldCounts[1]));
-            $newTotal = array_sum(array_map('intval', $newCounts[1]));
-            if ($newTotal > $oldTotal) {
-                fwrite(STDERR, "PHPStan max baseline rose from $oldTotal to $newTotal\n");
+            $oldTotal = $ratchet->phpstanBaselineCount($text);
+            if ($currentPhpstanErrors > $oldTotal) {
+                fwrite(STDERR, "PHPStan max baseline rose from $oldTotal to $currentPhpstanErrors\n");
                 exit(1);
             }
 

@@ -7,6 +7,7 @@
     "MarkupCarve\\Carve\\Ast\\EditorSession": {
         "kind": "class",
         "methods": [
+            "__construct(string $source, array $options = [], Node|array|null $priorTree = null)",
             "snapshot(): array",
             "update(array $changes): array"
         ],
@@ -86,6 +87,7 @@
     "MarkupCarve\\Carve\\Diagnostics\\Diagnostic": {
         "kind": "class",
         "methods": [
+            "__construct(string $code, string $severity, string $channel, string $message, ?string $path = null, int $startOffset = -1, int $endOffset = -1, ?string $file = null, ?string $foreignType = null, ?array $includedBy = null, ?int $sourceLine = null, ?string $fidelity = null, ?string $confidence = null)",
             "toArray(): array"
         ],
         "properties": [
@@ -115,7 +117,9 @@
     },
     "MarkupCarve\\Carve\\Export\\CarveExportError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(array $diagnostics, int $suppressedDiagnostics = 0)"
+        ],
         "properties": [
             "readonly array $diagnostics",
             "readonly int $suppressedDiagnostics"
@@ -124,6 +128,7 @@
     "MarkupCarve\\Carve\\Export\\ExportHost": {
         "kind": "class",
         "methods": [
+            "__construct(string $target, Closure $fallback)",
             "fallback(): string"
         ],
         "properties": [
@@ -133,6 +138,7 @@
     "MarkupCarve\\Carve\\Export\\ExportResult": {
         "kind": "class",
         "methods": [
+            "__construct(string $output, array $diagnostics, int $suppressedDiagnostics = 0)",
             "codes(): array"
         ],
         "properties": [
@@ -162,6 +168,7 @@
     "MarkupCarve\\Carve\\Extension\\Bundle": {
         "kind": "class",
         "methods": [
+            "__construct(array $definitions, array $transforms = [])",
             "definitions(): array",
             "static merge(Bundle ...$bundles): Bundle",
             "transforms(): array",
@@ -183,6 +190,7 @@
     "MarkupCarve\\Carve\\Extension\\Claim": {
         "kind": "class",
         "methods": [
+            "__construct(string $form, string $name, Node $node, array $source, Closure $sourceName, Closure $divSource)",
             "copyNode(): Node"
         ],
         "properties": [
@@ -234,7 +242,9 @@
     },
     "MarkupCarve\\Carve\\Extension\\DocumentTransform": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $name, Closure $run)"
+        ],
         "properties": [
             "readonly Closure $run",
             "readonly string $name"
@@ -243,6 +253,7 @@
     "MarkupCarve\\Carve\\Extension\\ExtensionDefinition": {
         "kind": "class",
         "methods": [
+            "__construct(string $name, string $version, array $slots = [], ?array $matcher = null, ?array $parent = null, ?Closure $transform = null, ?Closure $renderer = null, ?Closure $buildTimeRenderer = null, ?array $semanticKeys = null, ?array $quotes = null, ?Closure $documentTransform = null, array $exporters = [], ?string $apostrophe = null)",
             "withBuildTimeRenderer(Closure $renderer): ExtensionDefinition",
             "withExporter(string $target, Closure $exporter): ExtensionDefinition",
             "withRenderer(Closure $renderer): ExtensionDefinition",
@@ -369,6 +380,7 @@
     "MarkupCarve\\Carve\\Extension\\RenderHost": {
         "kind": "class",
         "methods": [
+            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = null, string $mode = 'interactive', array $labels = [], bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = null, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '')",
             "attribute(string $name, string $value, ?string $element = null): string",
             "attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string",
             "isUrlAllowed(string $url): bool",
@@ -431,6 +443,7 @@
     "MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions": {
         "kind": "class",
         "methods": [
+            "__construct(bool $allowStyle = false, bool $allowLinks = false, bool $allowAnimation = false, bool $allowExternalImages = false, ?array $urlPolicy = null)",
             "static fromArray(array $options): SvgSanitizeOptions"
         ],
         "properties": [
@@ -483,7 +496,9 @@
     },
     "MarkupCarve\\Carve\\Import\\ImportLimitError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $limit = 'nodes')"
+        ],
         "properties": [
             "readonly string $limit"
         ]
@@ -491,6 +506,11 @@
     "MarkupCarve\\Carve\\Import\\ImportResult": {
         "kind": "class",
         "methods": [
+            "__construct(?Node $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = null, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
+            "__get(string $name): Node|array|null",
+            "__isset(string $name): bool",
+            "__serialize(): array",
+            "__unserialize(array $data): void",
             "codes(): array"
         ],
         "properties": [
@@ -525,7 +545,9 @@
     },
     "MarkupCarve\\Carve\\Json\\PatchError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $pointer, string $reason)"
+        ],
         "properties": [
             "readonly string $pointer",
             "readonly string $reason"
@@ -533,7 +555,9 @@
     },
     "MarkupCarve\\Carve\\Json\\TreeError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $reason, string $pointer, ?Throwable $previous = null)"
+        ],
         "properties": [
             "readonly string $pointer",
             "readonly string $reason"
@@ -541,7 +565,9 @@
     },
     "MarkupCarve\\Carve\\LayoutResult": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(Node $tree, array $layout, array $diagnostics, int $suppressedDiagnostics = 0)"
+        ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Node $tree",
             "readonly array $diagnostics",
@@ -551,7 +577,9 @@
     },
     "MarkupCarve\\Carve\\Layout\\LayoutError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $reason, string $pointer)"
+        ],
         "properties": [
             "readonly string $pointer",
             "readonly string $reason"
@@ -560,12 +588,13 @@
     "MarkupCarve\\Carve\\Node": {
         "kind": "class",
         "methods": [
+            "__construct(string $type, ?array $children = null)",
             "static at(string $type, int $start, int $end): Node",
             "static text(string $value, int $start, int $end): Node"
         ],
         "properties": [
-            "?MarkupCarve\\Carve\\Node $linkDefinition",
-            "?MarkupCarve\\Carve\\Node $noteDefinition",
+            "?Node $linkDefinition",
+            "?Node $noteDefinition",
             "?array $children",
             "?array $lines",
             "?string $file",
@@ -584,7 +613,9 @@
     },
     "MarkupCarve\\Carve\\OptionError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(string $message = '', int $code = 0, ?Throwable $previous = null, ?string $path = null)"
+        ],
         "properties": [
             "readonly ?string $path"
         ]
@@ -616,6 +647,7 @@
     "MarkupCarve\\Carve\\Output\\WriterRegistry": {
         "kind": "class",
         "methods": [
+            "__construct(iterable $writers = [])",
             "get(string $target): OutputWriter",
             "has(string $target): bool",
             "register(OutputWriter $writer)",
@@ -627,6 +659,7 @@
     "MarkupCarve\\Carve\\ParseResult": {
         "kind": "class",
         "methods": [
+            "__construct(Node $tree, array $diagnostics, int $suppressedDiagnostics = 0)",
             "codes(): array"
         ],
         "properties": [
@@ -638,6 +671,7 @@
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {
         "kind": "class",
         "methods": [
+            "__construct(array $options = [])",
             "blanked(): array",
             "render(Node|array $tree): array",
             "renderJson(Node|array $tree, int $flags = 0): string",
@@ -648,6 +682,7 @@
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve": {
         "kind": "class",
         "methods": [
+            "__construct(array $options = [])",
             "convert(array|string $doc, array $options = []): string",
             "convertWithDiagnostics(array|string $doc, array $options = []): WriteResult",
             "ignoredAttributes(): array",
@@ -661,7 +696,9 @@
     },
     "MarkupCarve\\Carve\\RenderError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(array $diagnostics = [])"
+        ],
         "properties": [
             "readonly array $diagnostics"
         ]
@@ -669,6 +706,7 @@
     "MarkupCarve\\Carve\\RenderResult": {
         "kind": "class",
         "methods": [
+            "__construct(string $html, array $diagnostics, int $suppressedDiagnostics = 0)",
             "codes(): array",
             "toArray(): array"
         ],
@@ -715,7 +753,9 @@
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {
         "kind": "class",
-        "methods": [],
+        "methods": [
+            "__construct(array $diagnostics)"
+        ],
         "properties": [
             "readonly array $diagnostics"
         ]
@@ -723,6 +763,7 @@
     "MarkupCarve\\Carve\\Writer\\WriteResult": {
         "kind": "class",
         "methods": [
+            "__construct(string $source, array $diagnostics)",
             "codes(): array"
         ],
         "properties": [

@@ -260,4 +260,32 @@ final class TypeRatchet
     {
         return json_encode($counts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     }
+
+    public function phpstanBaselineCount(string $text): int
+    {
+        if (preg_match('~^[ \t]+-[ \t]*\S~m', $text) === 1) {
+            throw new RuntimeException('PHPStan baseline entries must have a count');
+        }
+        $entries = preg_split('~^[ \t]+-[ \t]*$~m', $text);
+        if ($entries === false) {
+            throw new RuntimeException('Could not read PHPStan baseline entries');
+        }
+        if (count($entries) === 1) {
+            if (str_contains($text, 'ignoreErrors: []')) {
+                return 0;
+            }
+
+            throw new RuntimeException('PHPStan baseline has no counted entries');
+        }
+        $total = 0;
+        foreach (array_slice($entries, 1) as $entry) {
+            $matches = preg_match_all('~^\s*count:\s*(\d+)\s*$~m', $entry, $counts);
+            if ($matches !== 1 || (int)$counts[1][0] < 1) {
+                throw new RuntimeException('Each PHPStan baseline entry needs exactly one positive count');
+            }
+            $total += (int)$counts[1][0];
+        }
+
+        return $total;
+    }
 }

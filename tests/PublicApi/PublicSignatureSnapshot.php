@@ -20,7 +20,7 @@ final class PublicSignatureSnapshot
             $class = new ReflectionClass($name);
             $methods = [];
             foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                if ($method->getDeclaringClass()->getName() !== $name || str_starts_with($method->getName(), '__')) {
+                if ($method->getDeclaringClass()->getName() !== $name) {
                     continue;
                 }
                 $methods[] = PublicSurface::signature($method);
@@ -31,9 +31,11 @@ final class PublicSignatureSnapshot
                 if ($property->getDeclaringClass()->getName() !== $name) {
                     continue;
                 }
+                $type = $property->getType();
+                $typeName = $type === null ? '' : str_replace(['self', $name], $class->getShortName(), (string)$type) . ' ';
                 $properties[] = ($property->isStatic() ? 'static ' : '')
                     . ($property->isReadOnly() ? 'readonly ' : '')
-                    . ($property->getType() === null ? '' : $property->getType() . ' ')
+                    . $typeName
                     . '$' . $property->getName();
             }
             sort($properties);
