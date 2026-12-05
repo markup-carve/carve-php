@@ -9,7 +9,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Node;
 
 /**
- * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets.
+ * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Declared version 1 `carve.identity` host IDs
+ * follow uniquely matched nodes across reparses; parsing alone does not generate them.
  *
  * @phpstan-type MappedNode array{path: string, startByte: int, endByte: int, type: string, tokens: array<mixed>}
  * @phpstan-type Snapshot array{
@@ -55,13 +56,16 @@ final class EditorSession
     public function __construct(string $source, private readonly array $options = [], Node|array|null $priorTree = null)
     {
         self::validUtf8($source);
-        if ($priorTree !== null) {
-            $treeOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $treeOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        if ($priorTree instanceof Node) {
             Carve::validateTree($priorTree, $treeOptions);
+            $prior = $priorTree;
+        } elseif (is_array($priorTree)) {
+            $prior = Carve::decodeTree(json_encode($priorTree, JSON_THROW_ON_ERROR), $treeOptions);
+        } else {
+            $prior = null;
         }
-        $decodedPrior = $priorTree instanceof Node
-            ? json_decode(Carve::encodeTree($priorTree), true, 512, JSON_THROW_ON_ERROR)
-            : $priorTree;
+        $decodedPrior = $prior === null ? null : json_decode(Carve::encodeTree($prior), true, 512, JSON_THROW_ON_ERROR);
         $this->priorAst = is_array($decodedPrior) ? $decodedPrior : null;
         $this->session = bin2hex(random_bytes(16));
         $this->current = $this->build($source, 0, null);
@@ -259,6 +263,136 @@ final class EditorSession
         foreach ($identity as $entry) {
             self::carryHostId($ast, $prior, $paths[$entry['id']] ?? null, $entry['path']);
         }
+        self::carryColumnIds($ast, $prior, $oldIdentity, $identity);
+    }
+
+    /**
+     * Table columns have no source range. Their cells supply the column mapping after an edit.
+     *
+     * @param array<string, mixed> $ast
+     * @param array<string, mixed> $prior
+     * @param list<array{id: string, path: string}> $oldIdentity
+     * @param list<array{id: string, path: string}> $identity
+     */
+    private static function carryColumnIds(array &$ast, array $prior, array $oldIdentity, array $identity): void
+    {
+        $oldIds = array_column($oldIdentity, 'id', 'path');
+        $newPaths = array_column($identity, 'path', 'id');
+        foreach (self::tablePaths($prior) as $oldPath) {
+            $id = $oldIds[$oldPath] ?? null;
+            $parentMatched = $id !== null && isset($newPaths[$id]);
+            $newPath = $parentMatched ? $newPaths[$id] : $oldPath;
+            $oldTable = self::nodeAt($prior, $oldPath);
+            $newTable = self::nodeAt($ast, $newPath);
+            if ($oldTable === null || ($newTable['type'] ?? null) !== 'table') {
+                continue;
+            }
+            $columns = $oldTable['columns'] ?? [];
+            foreach (is_array($columns) ? $columns : [] as $column => $value) {
+                if (!is_int($column) || !is_array($value)) {
+                    continue;
+                }
+                $data = $value['data'] ?? null;
+                $host = is_array($data) ? ($data['carve.identity'] ?? null) : null;
+                if ($host === null) {
+                    continue;
+                }
+                $index = self::columnDestination($oldTable, $newTable, $oldPath, $newPath, $column, $oldIds, $newPaths, $parentMatched);
+                if ($index !== null && isset($newTable['columns'][$index])) {
+                    self::setHostIdentity($ast, $newPath . '/columns/' . $index, $host);
+                }
+            }
+        }
+    }
+
+    /**
+     * Find tables in structural child lists.
+     *
+     * @param array<string, mixed> $tree
+     *
+     * @return list<string>
+     */
+    private static function tablePaths(array $tree): array
+    {
+        $paths = [];
+        $pending = [[$tree, '']];
+        while ($pending !== []) {
+            [$node, $path] = array_pop($pending);
+            if (($node['type'] ?? null) === 'table') {
+                $paths[] = $path;
+            }
+            foreach ($node as $field => $value) {
+                if (is_array($value) && array_is_list($value)) {
+                    foreach ($value as $index => $child) {
+                        if (is_array($child) && isset($child['type'])) {
+                            $pending[] = [$child, $path . '/' . $field . '/' . $index];
+                        }
+                    }
+                } elseif ($field === 'slots' && is_array($value)) {
+                    foreach ($value as $slot => $children) {
+                        if (!is_array($children)) {
+                            continue;
+                        }
+                        foreach ($children as $index => $child) {
+                            if (is_array($child) && isset($child['type'])) {
+                                $pending[] = [$child, $path . '/slots/' . $slot . '/' . $index];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @param array<mixed> $oldTable
+     * @param array<mixed> $newTable
+     * @param string $oldPath
+     * @param string $newPath
+     * @param int $column
+     * @param array<string, string> $oldIds
+     * @param array<string, string> $newPaths
+     * @param bool $parentMatched
+     */
+    private static function columnDestination(
+        array $oldTable,
+        array $newTable,
+        string $oldPath,
+        string $newPath,
+        int $column,
+        array $oldIds,
+        array $newPaths,
+        bool $parentMatched,
+    ): ?int {
+        $groups = $oldTable['children'] ?? [];
+        foreach (is_array($groups) ? $groups : [] as $body => $group) {
+            $rows = is_array($group) ? ($group['children'] ?? []) : [];
+            foreach (is_array($rows) ? $rows : [] as $row => $_) {
+                if (!is_int($body) || !is_int($row)) {
+                    continue;
+                }
+                $cellPath = $oldPath . '/children/' . $body . '/children/' . $row . '/children/' . $column;
+                $id = $oldIds[$cellPath] ?? null;
+                $path = $id === null ? null : ($newPaths[$id] ?? null);
+                $pattern = '~^' . preg_quote($newPath, '~') . '/children/\d+/children/\d+/children/(\d+)$~';
+                if ($path !== null && preg_match($pattern, $path, $match)) {
+                    return (int)$match[1];
+                }
+            }
+        }
+
+        $oldColumns = $oldTable['columns'] ?? [];
+        $newColumns = $newTable['columns'] ?? [];
+
+        return self::sameColumn($oldColumns, $newColumns, $column, $parentMatched);
+    }
+
+    private static function sameColumn(mixed $old, mixed $next, int $column, bool $parentMatched): ?int
+    {
+        return $parentMatched && is_array($old) && is_array($next) && count($old) === count($next)
+            ? $column : null;
     }
 
     /**
@@ -430,6 +564,12 @@ final class EditorSession
     private static function stripPositions(array $value): array
     {
         unset($value['pos']);
+        if (is_array($value['data'] ?? null)) {
+            unset($value['data']['carve.identity']);
+            if ($value['data'] === []) {
+                unset($value['data']);
+            }
+        }
         foreach ($value as &$part) {
             if (is_array($part)) {
                 $part = self::stripPositions($part);

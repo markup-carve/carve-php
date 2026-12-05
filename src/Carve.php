@@ -146,7 +146,7 @@ final class Carve
     }
 
     /**
-     * Start a source-authoritative editor session with byte-range edits.
+     * Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
      *
      * @param string $source
      * @param array<string, mixed> $options

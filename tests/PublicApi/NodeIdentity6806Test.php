@@ -41,6 +41,26 @@ final class NodeIdentity6806Test extends TestCase
         }
     }
 
+    public function testNullAndMetadataDuplicateHostIdsAreRejected(): void
+    {
+        $tree = self::tree();
+        $tree['children'][0]['data']['carve.identity'] = null;
+        try {
+            Carve::validateTree($tree);
+            self::fail('Null identity was accepted.');
+        } catch (TreeError $error) {
+            self::assertSame('/children/0/data/carve.identity/id', $error->pointer);
+        }
+        $tree['children'][0]['data']['carve.identity'] = ['id' => 'same'];
+        $tree['metadata']['title'] = [['type' => 'text', 'value' => 'Title', 'data' => ['carve.identity' => ['id' => 'same']]]];
+        try {
+            Carve::validateTree($tree);
+            self::fail('Metadata duplicate identity was accepted.');
+        } catch (TreeError $error) {
+            self::assertSame('/metadata/title/0/data/carve.identity/id', $error->pointer);
+        }
+    }
+
     public function testVersionOneHasNoSlotsAndUnknownOptionalVersionIsOpaque(): void
     {
         $tree = self::tree();
@@ -73,5 +93,49 @@ final class NodeIdentity6806Test extends TestCase
         $tree['children'][0]['data']['carve.identity'] = ['id' => 'first'];
         self::assertSame('<p>First.</p>\n<p>Second.</p>', str_replace("\n", '\\n', Carve::render($tree)));
         self::assertSame("First.\n\nSecond.\n", Carve::write($tree));
+    }
+
+    public function testUnpositionedColumnKeepsHostIdAfterColumnInsertion(): void
+    {
+        $source = "|= A |= B |\n| x | y |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'column-b'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $body = strpos($source, "\n") + 1;
+        $after = $session->update([
+            ['from' => 0, 'to' => 0, 'insert' => '|= N '],
+            ['from' => $body, 'to' => $body, 'insert' => '| n '],
+        ]);
+        self::assertSame('column-b', $after['ast']['children'][0]['columns'][2]['data']['carve.identity']['id'] ?? null);
+    }
+
+    public function testPriorEnvelopeCarriesHostId(): void
+    {
+        $tree = self::tree('First.');
+        $tree['children'][0]['data']['carve.identity'] = ['id' => 'first'];
+        $envelope = ['astVersion' => '2.0', 'document' => $tree];
+        $ast = Carve::createEditorSession('First.', [], $envelope)->snapshot()['ast'];
+        self::assertSame('first', $ast['children'][0]['data']['carve.identity']['id'] ?? null);
+    }
+
+    public function testReplacingTableDoesNotReuseColumnHostId(): void
+    {
+        $source = "|= A |= B |\n| x | y |\n";
+        $tree = self::tree($source);
+        $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-column'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $after = $session->update([['from' => 0, 'to' => strlen($source), 'insert' => "|= C |= D |\n| z | w |\n"]]);
+        self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
+    }
+
+    public function testHostIdSurvivesIncrementalThenFullReparse(): void
+    {
+        $source = "First.\n\nSecond.\n";
+        $tree = self::tree($source);
+        $tree['children'][1]['data']['carve.identity'] = ['id' => 'second'];
+        $session = Carve::createEditorSession($source, [], $tree);
+        $session->update([['from' => 1, 'to' => 2, 'insert' => 'x']]);
+        $after = $session->update([['from' => 0, 'to' => 0, 'insert' => "Intro.\n\n"]]);
+        self::assertSame('second', $after['ast']['children'][2]['data']['carve.identity']['id'] ?? null);
     }
 }

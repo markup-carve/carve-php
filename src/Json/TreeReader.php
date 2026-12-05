@@ -604,8 +604,9 @@ final class TreeReader
         $pending = [[$root, $prefix]];
         while ($pending !== []) {
             [$node, $path] = array_pop($pending);
-            $identity = $node->data->{'carve.identity'} ?? null;
-            if ($identity !== null) {
+            $data = $node->data ?? null;
+            if ($data instanceof stdClass && property_exists($data, 'carve.identity')) {
+                $identity = $data->{'carve.identity'};
                 $idPath = $path . '/data/carve.identity/id';
                 if (
                     !$identity instanceof stdClass || array_keys(get_object_vars($identity)) !== ['id']
@@ -641,9 +642,6 @@ final class TreeReader
     {
         $children = [];
         foreach ($paths as $slot) {
-            if (str_starts_with($slot, 'metadata.')) {
-                continue;
-            }
             if ($slot === 'slots.*') {
                 foreach ($declared[$node->name ?? '']->slots ?? [] as $name) {
                     self::identityChildren($node->slots->{$name} ?? null, $path . '/slots/' . self::escape($name), $children);
@@ -651,16 +649,38 @@ final class TreeReader
 
                 continue;
             }
-            $value = $node;
-            $childPath = $path;
-            foreach (explode('.', $slot) as $part) {
-                $value = $value instanceof stdClass ? ($value->{$part} ?? null) : null;
-                $childPath .= '/' . self::escape($part);
-            }
-            self::identityChildren($value, $childPath, $children);
+            self::identitySlotValues($node, explode('.', $slot), $path, $children);
         }
 
         return $children;
+    }
+
+    /**
+     * Expand one structural slot path, including wildcard members.
+     *
+     * @param mixed $value
+     * @param list<string> $parts
+     * @param string $path
+     * @param list<array{\stdClass, string}> $children
+     */
+    private static function identitySlotValues(mixed $value, array $parts, string $path, array &$children): void
+    {
+        if ($parts === []) {
+            self::identityChildren($value, $path, $children);
+
+            return;
+        }
+        $part = array_shift($parts);
+        if ($part === '*') {
+            $entries = $value instanceof stdClass ? get_object_vars($value) : (is_array($value) ? $value : []);
+            foreach ($entries as $key => $child) {
+                self::identitySlotValues($child, $parts, $path . '/' . self::escape((string)$key), $children);
+            }
+
+            return;
+        }
+        $next = $value instanceof stdClass ? ($value->{$part} ?? null) : null;
+        self::identitySlotValues($next, $parts, $path . '/' . self::escape($part), $children);
     }
 
     /**
