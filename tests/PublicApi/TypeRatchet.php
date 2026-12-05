@@ -90,21 +90,19 @@ final class TypeRatchet
     {
         $publicMembers = [];
         foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $class) {
-            if ($class->name === null || $class->namespacedName === null) {
-                continue;
-            }
-            $name = $class->namespacedName->toString();
+            $name = $class->name === null || $class->namespacedName === null
+                ? null : $class->namespacedName->toString();
             foreach ($class->getMethods() as $method) {
                 if ($method->isStatic()) {
                     $this->counts['source']['static_methods']++;
                 }
-                if (isset(PublicSurface::CLASSES[$name]) && $method->isPublic()) {
+                if ($name !== null && isset(PublicSurface::CLASSES[$name]) && $method->isPublic()) {
                     $publicMembers[spl_object_id($method)] = true;
                     $this->countPublicMethod($method);
                 }
             }
             foreach ($class->getProperties() as $property) {
-                $this->countProperty($property, isset(PublicSurface::CLASSES[$name]) && $property->isPublic());
+                $this->countProperty($property, $name !== null && isset(PublicSurface::CLASSES[$name]) && $property->isPublic());
             }
         }
         foreach ($finder->findInstanceOf($nodes, FunctionLike::class) as $function) {

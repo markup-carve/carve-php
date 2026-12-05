@@ -20,4 +20,11 @@ final class TypeRatchetTest extends TestCase
         $this->expectException(RuntimeException::class);
         (new TypeRatchet())->phpstanBaselineCount("parameters:\n\tignoreErrors:\n\t\t- '#error#'\n");
     }
+
+    public function testStaticMethodsInAnonymousClassesCountAsSourceDebt(): void
+    {
+        $counts = (new TypeRatchet())->count(__DIR__ . '/fixtures');
+
+        self::assertSame(1, $counts['source']['static_methods']);
+    }
 }

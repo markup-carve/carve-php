@@ -4,45 +4,30 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use BackedEnum;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionMethod;
+use ReflectionParameter;
 use ReflectionProperty;
+use ReflectionType;
+use UnitEnum;
 
 final class PublicSignatureSnapshot
 {
     /**
-     * @return array<string, array{kind: string, methods: list<string>, properties: list<string>}>
+     * @return array<string, array{kind: string, constants: list<string>, methods: list<string>, properties: list<string>}>
      */
     public function capture(): array
     {
         $inventory = [];
         foreach (PublicSurface::CLASSES as $name => $_role) {
             $class = new ReflectionClass($name);
-            $methods = [];
-            foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                if ($method->getDeclaringClass()->getName() !== $name) {
-                    continue;
-                }
-                $methods[] = PublicSurface::signature($method);
-            }
-            sort($methods);
-            $properties = [];
-            foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
-                if ($property->getDeclaringClass()->getName() !== $name) {
-                    continue;
-                }
-                $type = $property->getType();
-                $typeName = $type === null ? '' : str_replace(['self', $name], $class->getShortName(), (string)$type) . ' ';
-                $properties[] = ($property->isStatic() ? 'static ' : '')
-                    . ($property->isReadOnly() ? 'readonly ' : '')
-                    . $typeName
-                    . '$' . $property->getName();
-            }
-            sort($properties);
             $inventory[$name] = [
                 'kind' => $class->isInterface() ? 'interface' : ($class->isEnum() ? 'enum' : 'class'),
-                'methods' => $methods,
-                'properties' => $properties,
+                'constants' => $this->constants($name),
+                'methods' => $this->methods($name),
+                'properties' => $this->properties($name),
             ];
         }
         ksort($inventory);
@@ -53,5 +38,129 @@ final class PublicSignatureSnapshot
     public function render(): string
     {
         return json_encode($this->capture(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    }
+
+    /**
+     * @param class-string $className
+     *
+     * @return list<string>
+     */
+    private function constants(string $className): array
+    {
+        $constants = [];
+        $class = new ReflectionClass($className);
+        foreach ($class->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC) as $constant) {
+            if ($constant->getDeclaringClass()->getName() !== $className) {
+                continue;
+            }
+            $value = $constant->getValue();
+            if ($value instanceof BackedEnum) {
+                $value = $value->value;
+            } elseif ($value instanceof UnitEnum) {
+                $value = $value->name;
+            }
+            $constants[] = ($constant->isFinal() ? 'final ' : '') . $constant->getName() . ' = '
+                . json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        }
+        sort($constants);
+
+        return $constants;
+    }
+
+    /**
+     * @param class-string $className
+     *
+     * @return list<string>
+     */
+    private function methods(string $className): array
+    {
+        $methods = [];
+        $class = new ReflectionClass($className);
+        foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->getDeclaringClass()->getName() === $className) {
+                $methods[] = $this->methodSignature($method, $className);
+            }
+        }
+        sort($methods);
+
+        return $methods;
+    }
+
+    /**
+     * @param class-string $className
+     *
+     * @return list<string>
+     */
+    private function properties(string $className): array
+    {
+        $properties = [];
+        $class = new ReflectionClass($className);
+        foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->getDeclaringClass()->getName() !== $className) {
+                continue;
+            }
+            $type = $property->getType();
+            $text = ($property->isStatic() ? 'static ' : '') . ($property->isReadOnly() ? 'readonly ' : '')
+                . ($type === null ? '' : $this->typeName($type, $className) . ' ') . '$' . $property->getName();
+            if ($property->hasDefaultValue()) {
+                $text .= ' = ' . var_export($property->getDefaultValue(), true);
+            }
+            $properties[] = $text;
+        }
+        sort($properties);
+
+        return $properties;
+    }
+
+    /**
+     * @param \ReflectionMethod $method
+     * @param class-string $className
+     */
+    private function methodSignature(ReflectionMethod $method, string $className): string
+    {
+        $parameters = [];
+        foreach ($method->getParameters() as $parameter) {
+            $parameters[] = $this->parameterSignature($parameter, $className);
+        }
+        $prefix = ($method->isFinal() ? 'final ' : '') . ($method->isAbstract() ? 'abstract ' : '')
+            . ($method->isStatic() ? 'static ' : '');
+        $return = $method->getReturnType();
+
+        return $prefix . $method->getName() . '(' . implode(', ', $parameters) . ')'
+            . ($return === null ? '' : ': ' . $this->typeName($return, $className));
+    }
+
+    /**
+     * @param \ReflectionParameter $parameter
+     * @param class-string $className
+     */
+    private function parameterSignature(ReflectionParameter $parameter, string $className): string
+    {
+        $type = $parameter->getType();
+        $text = ($type === null ? '' : $this->typeName($type, $className) . ' ')
+            . ($parameter->isPassedByReference() ? '&' : '')
+            . ($parameter->isVariadic() ? '...' : '') . '$' . $parameter->getName();
+        if ($parameter->isDefaultValueAvailable()) {
+            $default = $parameter->isDefaultValueConstant()
+                ? $parameter->getDefaultValueConstantName() : var_export($parameter->getDefaultValue(), true);
+            $text .= ' = ' . $default;
+        }
+
+        return $text;
+    }
+
+    /**
+     * @param \ReflectionType $type
+     * @param class-string $className
+     */
+    private function typeName(ReflectionType $type, string $className): string
+    {
+        $text = (string)preg_replace('~\bself\b~', $className, (string)$type);
+        $parent = (new ReflectionClass($className))->getParentClass();
+        if ($parent !== false) {
+            $text = (string)preg_replace('~\bparent\b~', $parent->getName(), $text);
+        }
+
+        return $text;
     }
 }
