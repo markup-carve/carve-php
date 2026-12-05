@@ -72,6 +72,15 @@ final class NodeIdentity6806Test extends TestCase
             self::assertSame('/extensions', $error->pointer);
         }
         $tree['extensions'][0]['slots'] = [];
+        $tree['extensions'][0]['required'] = true;
+        try {
+            Carve::validateTree($tree);
+            self::fail('Required identity was accepted.');
+        } catch (TreeError $error) {
+            self::assertSame('/extensions', $error->pointer);
+        }
+        $tree['extensions'][0]['slots'] = [];
+        $tree['extensions'][0]['required'] = false;
         $tree['extensions'][0]['version'] = '2';
         $tree['children'][0]['data']['carve.identity'] = ['opaque' => 12];
         Carve::validateTree($tree);

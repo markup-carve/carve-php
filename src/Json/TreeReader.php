@@ -216,8 +216,8 @@ final class TreeReader
     {
         self::checkSchema($decoded, $fast);
         [$root, $envelope] = self::checkedDocument($decoded);
-        $declared = self::declarations($root, $envelope, $options);
         self::checkIdentityDeclarations($root, $envelope);
+        $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
         self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs);
         if (($declared['carve.identity']->version ?? null) === '1') {
