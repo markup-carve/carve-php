@@ -254,6 +254,23 @@ trait TextContextRules1
 
                 continue;
             }
+            if ($i > 0 && $i !== $marks && $c->pairEscapes === [] && $c->behindMarker === []) {
+                $run = strspn($value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ', $i);
+                if ($marks > $i && $marks < $i + $run) {
+                    $run = $marks - $i;
+                }
+                if ($run > 1) {
+                    $c->gluedBrace = false;
+                    for ($at = $i; $at < $i + $run; $at++) {
+                        $c->escapedAt[$at] = false;
+                    }
+                    $out .= substr($value, $i, $run);
+                    $prev = ord($value[$i + $run - 1]);
+                    $i += $run - 1;
+
+                    continue;
+                }
+            }
             $punctuation = str_contains(self::PUNCT, $ch);
             if (
                 $i > 0 && $i !== $marks && !$punctuation
