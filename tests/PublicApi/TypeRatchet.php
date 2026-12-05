@@ -94,20 +94,23 @@ final class TypeRatchet
         foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $class) {
             $name = $class->name === null || $class->namespacedName === null
                 ? null : $class->namespacedName->toString();
+            $isPublicClass = $name !== null && isset(PublicSurface::CLASSES[$name]);
             foreach ($class->getMethods() as $method) {
                 if ($method->isStatic()) {
                     $this->counts['source']['static_methods']++;
                 }
-                if ($name !== null && isset(PublicSurface::CLASSES[$name]) && $method->isPublic()) {
+                if ($isPublicClass && $method->isPublic()) {
                     $publicMembers[spl_object_id($method)] = true;
                     $this->countPublicMethod($method);
+                } elseif ($isPublicClass && strtolower($method->name->toString()) === '__construct') {
+                    $this->countPromotedPublicParams($method);
                 }
             }
             foreach ($class->getProperties() as $property) {
-                $this->countProperty($property, $name !== null && isset(PublicSurface::CLASSES[$name]) && $property->isPublic());
+                $this->countProperty($property, $isPublicClass && $property->isPublic());
             }
             foreach ($class->getConstants() as $constant) {
-                $this->countConstant($constant, $name !== null && isset(PublicSurface::CLASSES[$name]) && $constant->isPublic());
+                $this->countConstant($constant, $name, $isPublicClass && $constant->isPublic());
             }
         }
         foreach ($finder->findInstanceOf($nodes, FunctionLike::class) as $function) {
@@ -127,6 +130,22 @@ final class TypeRatchet
         }
     }
 
+    private function countPromotedPublicParams(ClassMethod $method): void
+    {
+        $doc = $method->getDocComment()?->getText();
+        foreach ($method->getParams() as $param) {
+            if (!$param->isPromoted() || !$param->isPublic()) {
+                continue;
+            }
+            $name = $param->var instanceof Variable && is_string($param->var->name) ? $param->var->name : '';
+            $this->counts['public']['mixed'] += $this->mixedInType($param->type)
+                + $this->mixedInDoc($this->annotationType($doc, 'param', $name));
+            if ($this->hasArray($param->type) && !$this->documented($doc, 'param', $name)) {
+                $this->counts['public']['undocumented_array']++;
+            }
+        }
+    }
+
     private function countProperty(Property $property, bool $public): void
     {
         $doc = $property->getDocComment()?->getText();
@@ -142,7 +161,7 @@ final class TypeRatchet
         }
     }
 
-    private function countConstant(ClassConst $constant, bool $public): void
+    private function countConstant(ClassConst $constant, ?string $className, bool $public): void
     {
         $doc = $constant->getDocComment()?->getText();
         if ($public) {
@@ -152,7 +171,9 @@ final class TypeRatchet
             return;
         }
         foreach ($constant->consts as $value) {
-            if ($value->value instanceof Array_) {
+            $qualified = $className === null ? '' : $className . '::' . $value->name->toString();
+            $arrayValue = $value->value instanceof Array_ || ($qualified !== '' && defined($qualified) && is_array(constant($qualified)));
+            if ($arrayValue) {
                 $this->addUndocumented($public);
             }
         }
@@ -185,16 +206,23 @@ final class TypeRatchet
 
     private function documented(?string $doc, string $tag, string $parameter = ''): bool
     {
+        $type = $this->annotationType($doc, $tag, $parameter);
+
+        return $type !== null && preg_match('~(?:\b(?:array|list|non-empty-array|non-empty-list)\s*[<{]|\[\])~', $type) === 1;
+    }
+
+    private function annotationType(?string $doc, string $tag, string $parameter = ''): ?string
+    {
         if ($doc === null) {
-            return false;
+            return null;
         }
         $suffix = $parameter === '' ? '(?:\s|$)' : '\s+\$' . preg_quote($parameter, '~') . '(?:\s|$)';
         $pattern = $parameter === '' ? '([^\r\n*]+?)' : '([^\r\n]*?)';
         if (preg_match('~@' . $tag . '\s+' . $pattern . $suffix . '~', $doc, $match) !== 1) {
-            return false;
+            return null;
         }
 
-        return preg_match('~(?:\b(?:array|list|non-empty-array|non-empty-list)\s*[<{]|\[\])~', $match[1]) === 1;
+        return $match[1];
     }
 
     private function hasArray(?Node $type): bool
