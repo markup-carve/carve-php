@@ -75,4 +75,15 @@ final class IdPrefix7301Test extends TestCase
             }
         }
     }
+
+    public function testImageFenceName(): void
+    {
+        $source = "{name=cookie #image}\n```img\n<svg><rect/></svg>\n```\n";
+        $html = Carve::render($source, [
+            'extensions' => ['carve.imgFence.img'],
+            'renderers' => ['carve.imgFence.img' => 'standard'],
+            'idPrefix' => 'u-',
+        ]);
+        self::assertStringContainsString('id="u-image" name="u-cookie"', $html);
+    }
 }

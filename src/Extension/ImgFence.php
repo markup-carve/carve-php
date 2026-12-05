@@ -132,7 +132,7 @@ final class ImgFence
         $copy->f['attrs'] = $attrs;
 
         return '<img src="data:image/svg+xml,' . rawurlencode($svg) . '" alt="' . RenderHost::escapeAttribute($alt) . '"'
-            . $host->attributes($copy) . '>';
+            . $host->attributes($copy, element: 'img') . '>';
     }
 
     /**
