@@ -210,13 +210,38 @@ final class TreeReader
      * @param array<string, mixed> $options
      * @param bool $fast
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     *
      * @return \stdClass The document node.
      */
     private static function checked(mixed $decoded, array $options, bool $fast = true): stdClass
     {
         self::checkSchema($decoded, $fast);
+        [$root, $envelope] = self::checkedDocument($decoded);
+        $declared = self::declarations($root, $envelope, $options);
+        self::checkIdentityDeclarations($root, $envelope);
+        $standardTabs = self::hasStandardTabs($declared, $options);
+        self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs);
+        if (($declared['carve.identity']->version ?? null) === '1') {
+            self::checkIdentity($root, $declared, $envelope ? '/document' : '');
+        }
+        if (array_key_exists('annotations', $options)) {
+            AnnotationRanges::check($root, $options['annotations'], $declared);
+        }
+        if ($envelope) {
+            self::liftDeclarations($root, $envelope);
+        }
+
+        return $root;
+    }
+
+    /**
+     * Locate the document node after its schema has been checked.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     *
+     * @return array{\stdClass, \stdClass|null}
+     */
+    private static function checkedDocument(mixed $decoded): array
+    {
         if (!$decoded instanceof stdClass) {
             throw new TreeError('schema', '');
         }
@@ -228,25 +253,8 @@ final class TreeReader
         if ($envelope && $decoded->astVersion !== $root->astVersion) {
             throw new TreeError('envelope-version', '/document/astVersion');
         }
-        $declared = self::declarations($root, $envelope ? $decoded : null, $options);
-        $standardTabs = isset($declared['carve.tabs']);
-        $extensions = $options['extensions'] ?? [];
-        foreach (is_array($extensions) ? $extensions : [] as $extension) {
-            if ($extension === 'carve.tabs' || ($extension instanceof ExtensionDefinition && $extension->name === 'carve.tabs')) {
-                $standardTabs = true;
 
-                break;
-            }
-        }
-        self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs);
-        if (array_key_exists('annotations', $options)) {
-            AnnotationRanges::check($root, $options['annotations'], $declared);
-        }
-        if ($envelope) {
-            self::liftDeclarations($root, $decoded);
-        }
-
-        return $root;
+        return [$root, $envelope ? $decoded : null];
     }
 
     private static function checkSchema(mixed $decoded, bool $fast): void
@@ -294,6 +302,36 @@ final class TreeReader
     private static function sameDeclaration(stdClass $one, stdClass $other): bool
     {
         return $one->version === $other->version && $one->required === $other->required && $one->slots === $other->slots;
+    }
+
+    /**
+     * @param array<string, \stdClass> $declared
+     * @param array<string, mixed> $options
+     */
+    private static function hasStandardTabs(array $declared, array $options): bool
+    {
+        if (isset($declared['carve.tabs'])) {
+            return true;
+        }
+        $extensions = $options['extensions'] ?? [];
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
+            if ($extension === 'carve.tabs' || ($extension instanceof ExtensionDefinition && $extension->name === 'carve.tabs')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function checkIdentityDeclarations(stdClass $root, ?stdClass $envelope): void
+    {
+        foreach (['/document' => $root, '' => $envelope] as $prefix => $holder) {
+            foreach ($holder->extensions ?? [] as $entry) {
+                if ($entry->name === 'carve.identity' && $entry->version === '1' && ($entry->required || $entry->slots !== [])) {
+                    throw new TreeError('identity-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
+                }
+            }
+        }
     }
 
     public static function schema(): stdClass
@@ -544,6 +582,100 @@ final class TreeReader
                 throw new TreeError('annotation-id', $path . '/data/carve.annotation');
             }
             $seen[$id] = true;
+        }
+    }
+
+    /**
+     * C2-A-224 through C2-A-225: validate host ids in structural slot order.
+     *
+     * @param \stdClass $root
+     * @param array<string, \stdClass> $declared
+     * @param string $prefix
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private static function checkIdentity(stdClass $root, array $declared, string $prefix): void
+    {
+        $slots = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json'), true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($slots) || !is_array($slots['nodes'] ?? null)) {
+            throw new TreeError('identity-slots', '');
+        }
+        $seen = [];
+        $pending = [[$root, $prefix]];
+        while ($pending !== []) {
+            [$node, $path] = array_pop($pending);
+            $identity = $node->data->{'carve.identity'} ?? null;
+            if ($identity !== null) {
+                $idPath = $path . '/data/carve.identity/id';
+                if (
+                    !$identity instanceof stdClass || array_keys(get_object_vars($identity)) !== ['id']
+                    || !is_string($identity->id) || $identity->id === ''
+                ) {
+                    throw new TreeError('identity-value', $idPath);
+                }
+                if (isset($seen[$identity->id])) {
+                    throw new TreeError('identity-duplicate', $idPath);
+                }
+                $seen[$identity->id] = true;
+            }
+            $paths = $slots['nodes'][$node->type] ?? [];
+            $names = is_array($paths) ? array_values(array_filter($paths, 'is_string')) : [];
+            $children = self::identitySlots($node, $path, $declared, $names);
+            for ($i = count($children) - 1; $i >= 0; $i--) {
+                $pending[] = $children[$i];
+            }
+        }
+    }
+
+    /**
+     * The child nodes in declared structural slot order.
+     *
+     * @param \stdClass $node
+     * @param string $path
+     * @param array<string, \stdClass> $declared
+     * @param list<string> $paths
+     *
+     * @return list<array{\stdClass, string}>
+     */
+    private static function identitySlots(stdClass $node, string $path, array $declared, array $paths): array
+    {
+        $children = [];
+        foreach ($paths as $slot) {
+            if (str_starts_with($slot, 'metadata.')) {
+                continue;
+            }
+            if ($slot === 'slots.*') {
+                foreach ($declared[$node->name ?? '']->slots ?? [] as $name) {
+                    self::identityChildren($node->slots->{$name} ?? null, $path . '/slots/' . self::escape($name), $children);
+                }
+
+                continue;
+            }
+            $value = $node;
+            $childPath = $path;
+            foreach (explode('.', $slot) as $part) {
+                $value = $value instanceof stdClass ? ($value->{$part} ?? null) : null;
+                $childPath .= '/' . self::escape($part);
+            }
+            self::identityChildren($value, $childPath, $children);
+        }
+
+        return $children;
+    }
+
+    /**
+     * @param mixed $value
+     * @param string $path
+     * @param list<array{\stdClass, string}> $children
+     */
+    private static function identityChildren(mixed $value, string $path, array &$children): void
+    {
+        if ($value instanceof stdClass && isset($value->type)) {
+            $children[] = [$value, $path];
+        } elseif (is_array($value)) {
+            foreach ($value as $i => $child) {
+                self::identityChildren($child, $path . '/' . $i, $children);
+            }
         }
     }
 

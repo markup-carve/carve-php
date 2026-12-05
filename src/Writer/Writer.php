@@ -8061,7 +8061,8 @@ final class Writer
     {
         unset($tree['metadata'], $tree['attrs'], $tree['lang'], $tree['dir']);
         if (is_array($tree['data'] ?? null)) {
-            $tree['data'] = array_intersect_key($tree['data'], array_flip(['carve.source', 'carve.style', 'carve.annotation']));
+            $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
+            $tree['data'] = array_intersect_key($tree['data'], array_flip($standard));
             if ($tree['data'] === []) {
                 unset($tree['data']);
             }
@@ -8091,7 +8092,7 @@ final class Writer
             }
         }
         foreach (is_array($tree['data'] ?? null) ? array_keys($tree['data']) : [] as $name) {
-            if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation'], true)) {
+            if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'], true)) {
                 $w->lose('', 'document', 'data/' . $name);
             }
         }

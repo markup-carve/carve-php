@@ -15,7 +15,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static parseWithDiagnostics(string $source, array $options = []): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
 - `static parseWithLayout(string $source, array $options = []): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
 - `static supportsIncrementalParagraphReuse(): bool`
-- `static createEditorSession(string $source, array $options = []): EditorSession`: Start a source-authoritative editor session with byte-range edits.
+- `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a validated tree for the same source.
 - `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
@@ -263,6 +263,8 @@ Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
 ### `MarkupCarve\Carve\Ast\EditorSession`
 
 Class. Source-authoritative UTF-8 editor state. Edit ranges are byte offsets.
+
+A prior tree's declared `carve.identity` version 1 IDs follow uniquely matched nodes across reparses. The host supplies new IDs. Parsing alone does not generate them. Tree validation rejects empty or duplicate IDs, and the writer and HTML renderer ignore this namespace.
 
 - `snapshot(): array`
 - `update(array $changes): array`: Apply sorted, non-overlapping changes in the previous snapshot.

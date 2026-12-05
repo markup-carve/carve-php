@@ -150,10 +150,11 @@ final class Carve
      *
      * @param string $source
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
      */
-    public static function createEditorSession(string $source, array $options = []): EditorSession
+    public static function createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession
     {
-        return new EditorSession($source, $options);
+        return new EditorSession($source, $options, $priorTree);
     }
 
     /**

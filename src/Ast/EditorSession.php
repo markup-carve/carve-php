@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Node;
 
 /**
  * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets.
@@ -42,12 +43,26 @@ final class EditorSession
     private readonly string $session;
 
     /**
+     * @var array<mixed>|null
+     */
+    private readonly ?array $priorAst;
+
+    /**
      * @param string $source
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
      */
-    public function __construct(string $source, private readonly array $options = [])
+    public function __construct(string $source, private readonly array $options = [], Node|array|null $priorTree = null)
     {
         self::validUtf8($source);
+        if ($priorTree !== null) {
+            $treeOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+            Carve::validateTree($priorTree, $treeOptions);
+        }
+        $decodedPrior = $priorTree instanceof Node
+            ? json_decode(Carve::encodeTree($priorTree), true, 512, JSON_THROW_ON_ERROR)
+            : $priorTree;
+        $this->priorAst = is_array($decodedPrior) ? $decodedPrior : null;
         $this->session = bin2hex(random_bytes(16));
         $this->current = $this->build($source, 0, null);
     }
@@ -152,6 +167,11 @@ final class EditorSession
         $nodes = EditorTokens::add($nodes, $attrs, $source);
         $previousNodes = $revision === 0 ? [] : $this->current['nodes'];
         $identity = $this->identityFor($nodes, $signatures, $previousNodes, $changes);
+        $prior = $revision === 0 ? $this->priorAst : $this->current['ast'];
+        if (is_array($prior)) {
+            $oldIdentity = $revision === 0 ? $identity : $this->current['identity']['nodes'];
+            self::carryHostIdentity($ast, $prior, $oldIdentity, $identity);
+        }
 
         return [
             'parsedSourceBytes' => $fast['parsedBytes'] ?? strlen($source),
@@ -213,6 +233,115 @@ final class EditorSession
         $this->signatures = $signatures;
 
         return $identity;
+    }
+
+    /**
+     * Carry only host ids where the session matched the old and new node.
+     *
+     * @param array<string, mixed> $ast
+     * @param array<string, mixed> $prior
+     * @param list<array{id: string, path: string}> $oldIdentity
+     * @param list<array{id: string, path: string}> $identity
+     */
+    private static function carryHostIdentity(array &$ast, array $prior, array $oldIdentity, array $identity): void
+    {
+        $declaration = self::identityDeclaration($prior);
+        if ($declaration === null) {
+            return;
+        }
+        if (!is_array($ast['extensions'] ?? null)) {
+            $ast['extensions'] = [];
+        }
+        if (!in_array('carve.identity', array_column($ast['extensions'], 'name'), true)) {
+            $ast['extensions'][] = $declaration;
+        }
+        $paths = array_column($oldIdentity, 'path', 'id');
+        foreach ($identity as $entry) {
+            self::carryHostId($ast, $prior, $paths[$entry['id']] ?? null, $entry['path']);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $prior
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function identityDeclaration(array $prior): ?array
+    {
+        $entries = $prior['extensions'] ?? [];
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            if (is_array($entry) && ($entry['name'] ?? null) === 'carve.identity' && ($entry['version'] ?? null) === '1') {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $ast
+     * @param array<string, mixed> $prior
+     * @param string|null $oldPath
+     * @param string $path
+     */
+    private static function carryHostId(array &$ast, array $prior, ?string $oldPath, string $path): void
+    {
+        if ($oldPath === null) {
+            return;
+        }
+        $old = self::nodeAt($prior, $oldPath);
+        $next = self::nodeAt($ast, $path);
+        if (($old['type'] ?? null) !== ($next['type'] ?? null)) {
+            return;
+        }
+        $data = $old['data'] ?? null;
+        $host = is_array($data) ? ($data['carve.identity'] ?? null) : null;
+        if ($host !== null) {
+            self::setHostIdentity($ast, $path, $host);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $ast
+     * @param string $path
+     *
+     * @return array<mixed>|null
+     */
+    private static function nodeAt(array $ast, string $path): ?array
+    {
+        $value = $ast;
+        foreach (array_slice(explode('/', $path), 1) as $part) {
+            $part = str_replace(['~1', '~0'], ['/', '~'], $part);
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                return null;
+            }
+            $value = $value[$part];
+        }
+
+        return is_array($value) ? $value : null;
+    }
+
+    /**
+     * @param array<string, mixed> $ast
+     * @param mixed $identity
+     * @param string $path
+     */
+    private static function setHostIdentity(array &$ast, string $path, mixed $identity): void
+    {
+        $node = &$ast;
+        foreach (array_slice(explode('/', $path), 1) as $part) {
+            $part = str_replace(['~1', '~0'], ['/', '~'], $part);
+            if (!is_array($node) || !array_key_exists($part, $node)) {
+                return;
+            }
+            $node = &$node[$part];
+        }
+        if (is_array($node)) {
+            if (!is_array($node['data'] ?? null)) {
+                $node['data'] = [];
+            }
+            $node['data']['carve.identity'] = $identity;
+        }
     }
 
     /**
