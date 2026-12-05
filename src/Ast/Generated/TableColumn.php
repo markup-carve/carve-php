@@ -349,6 +349,9 @@ final readonly class TableColumn extends Node
 
     private function validateWidth(?float $width): ?float
     {
+        if ($width !== null && !is_finite($width)) {
+            throw new InvalidArgumentException('Invalid width');
+        }
         if ($width !== null && $width > 1) {
             throw new InvalidArgumentException('Invalid width');
         }

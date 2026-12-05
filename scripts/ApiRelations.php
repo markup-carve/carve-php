@@ -39,6 +39,9 @@ final class ApiRelations
 
     private function specific(): string
     {
+        if ($this->name === 'IncludeNode' && isset($this->schema['if'], $this->schema['then'])) {
+            return $this->includeRules();
+        }
         if (!isset($this->schema['allOf']) || $this->schema['allOf'] === []) {
             return '';
         }
@@ -50,6 +53,16 @@ final class ApiRelations
             'BlockExtension' => $this->blockExtensionRules(),
             default => throw new RuntimeException("Unsupported cross-field schema in {$this->name}"),
         };
+    }
+
+    private function includeRules(): string
+    {
+        return <<<'PHP'
+        if ($this->caption !== null && ($this->options === null || $this->options->code === null)) {
+            throw new \InvalidArgumentException('A captioned include requires a code option');
+        }
+PHP
+            . "\n";
     }
 
     private function imageRules(): string

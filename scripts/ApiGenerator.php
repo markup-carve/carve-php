@@ -235,7 +235,7 @@ PHP
     private function emitNodeSlots(): string
     {
         return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . str_replace(
-            ['BLOCK_TYPES', 'INLINE_TYPES'],
+            ['@@BLOCK_TYPES@@', '@@INLINE_TYPES@@'],
             [$this->slotTypeList('block_extension'), $this->slotTypeList('inline_extension')],
             $this->readTemplate('node-slots.php.tpl'),
         );
@@ -585,8 +585,9 @@ PHP
                 continue;
             }
             $element = $this->describe($option['items'], $this->name($name) . 'Item')['php'];
+            $arguments = $this->validatorArguments($option, []);
             $checks[] = "if (is_array($var)) {\n            "
-                . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements($var, '$element');\n        }";
+                . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements($var, '$element'$arguments);\n        }";
         }
         if ($info['item'] !== null) {
             $checks[] = $this->guard($prefix . "!array_is_list($var)", $name);
@@ -616,6 +617,9 @@ PHP
         }
         if (isset($schema['enum'])) {
             $checks[] = $this->guard($prefix . '!in_array(' . $var . ', ' . var_export($schema['enum'], true) . ', true)', $name);
+        }
+        if (($schema['type'] ?? null) === 'number') {
+            $checks[] = $this->guard($prefix . "!is_finite($var)", $name);
         }
         foreach (['minimum' => '<', 'maximum' => '>', 'exclusiveMinimum' => '<=', 'exclusiveMaximum' => '>='] as $bound => $operator) {
             if (isset($schema[$bound])) {
@@ -669,31 +673,43 @@ PHP
         if ($itemType === null || str_contains($itemType, '|')) {
             return [];
         }
-        $allowed = '';
-        if ($info['nodeTypes'] !== []) {
-            $kinds = array_map(fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName($kind), $info['nodeTypes']);
-            $allowed = ", [\n                " . implode(",\n                ", $kinds) . ",\n            ]";
-        } elseif (isset($schema['items']['enum'])) {
-            $allowed = ', ' . var_export($schema['items']['enum'], true);
-        }
-        $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
-        $tuple = $schema['items']['prefixItems'] ?? null;
-        if ($mode !== null || $tuple !== null) {
-            $allowed = $allowed === '' ? ', []' : $allowed;
-            $allowed .= ', ' . ($mode === null ? 'null' : var_export($mode, true));
-            if ($tuple !== null) {
-                if (count($tuple) !== 2 || $tuple[0]['type'] !== 'string' || $tuple[1]['type'] !== 'string') {
-                    throw new RuntimeException("Unsupported tuple in $name");
-                }
-                $pattern = '~' . str_replace('~', '\\~', $tuple[0]['pattern']) . '~uD';
-                $allowed .= ', ' . var_export($pattern, true);
-            }
-        }
-        $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, $itemType::class$allowed);";
+        $arguments = $this->validatorArguments($schema, $info['nodeTypes']);
+        $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, $itemType::class$arguments);";
         if (in_array($itemType, ['string', 'int', 'float', 'bool', 'array'], true)) {
-            $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, '$itemType'$allowed);";
+            $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, '$itemType'$arguments);";
         }
         return [$optional ? "if (\$$name !== null) {\n            $call\n        }" : $call];
+    }
+
+    /** @param array<string, scalar|array|null> $schema
+     *  @param list<string> $nodeTypes
+     */
+    private function validatorArguments(array $schema, array $nodeTypes): string
+    {
+        $items = $schema['items'] ?? [];
+        $allowed = '[]';
+        if ($nodeTypes !== []) {
+            $kinds = array_map(fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName($kind), $nodeTypes);
+            $allowed = "[\n                " . implode(",\n                ", $kinds) . ",\n            ]";
+        } elseif (isset($items['enum'])) {
+            $allowed = var_export($items['enum'], true);
+        }
+        $tuple = $items['prefixItems'] ?? null;
+        if ($tuple !== null && (count($tuple) !== 2 || $tuple[0]['type'] !== 'string' || $tuple[1]['type'] !== 'string')) {
+            throw new RuntimeException('Unsupported tuple item');
+        }
+        $regex = static fn (string $pattern): string => var_export('~' . str_replace('~', '\\~', $pattern) . '~uD', true);
+        $arguments = [
+            $allowed,
+            var_export($items['not']['properties']['mode']['const'] ?? null, true),
+            $tuple === null ? 'null' : $regex($tuple[0]['pattern']),
+            var_export($items['minLength'] ?? null, true),
+            isset($items['pattern']) ? $regex($items['pattern']) : 'null',
+        ];
+        while (count($arguments) > 1 && strtolower((string) end($arguments)) === 'null') {
+            array_pop($arguments);
+        }
+        return count($arguments) === 1 && $allowed === '[]' ? '' : ', ' . implode(', ', $arguments);
     }
 
     private function guard(string $condition, string $field): string

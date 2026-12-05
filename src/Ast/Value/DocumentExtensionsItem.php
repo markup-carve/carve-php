@@ -126,7 +126,7 @@ final readonly class DocumentExtensionsItem
         if (count(array_unique($slots)) !== count($slots)) {
             throw new InvalidArgumentException('Invalid slots');
         }
-        ListValidator::elements($slots, 'string');
+        ListValidator::elements($slots, 'string', [], null, null, null, '~^[a-z][a-z0-9_]*$~uD');
 
         return $slots;
     }

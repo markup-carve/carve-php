@@ -202,7 +202,7 @@ final readonly class IncludeNodeOptions
             throw new InvalidArgumentException('Invalid cols');
         }
         if (is_array($cols)) {
-            ListValidator::elements($cols, 'string');
+            ListValidator::elements($cols, 'string', [], null, null, 1);
         }
 
         return $cols;

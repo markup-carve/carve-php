@@ -6,9 +6,11 @@ namespace MarkupCarve\Carve\Test\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
@@ -18,6 +20,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\MetadataRootFields;
@@ -95,10 +98,15 @@ final class ApiSchemaTest extends TestCase
                 fn (): MetadataRootFields => new MetadataRootFields(['' => new MetadataValueString('string', 'x')]),
                 fn (): MetadataRootFields => new MetadataRootFields(['x' => new Text('not metadata')]),
                 fn (): TableColumn => new TableColumn(width: 0.0),
+                fn (): TableColumn => new TableColumn(width: NAN),
                 fn (): Image => new Image(key: 'x'),
                 fn (): Image => new Image(alt: 'x', decorative: true),
                 fn (): Math => new Math(false, 'x', number: 1, numberPrefix: 'x'),
                 fn (): InlineExtension => new InlineExtension([], 'org.example'),
+                fn (): IncludeNode => new IncludeNode('p', caption: new Caption([])),
+                fn (): IncludeNode => new IncludeNode('p', invalid: ['bad']),
+                fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: ['']),
+                fn (): CarveAnnotation => new CarveAnnotation(['']),
             ] as $invalid
         ) {
             try {
@@ -109,6 +117,11 @@ final class ApiSchemaTest extends TestCase
             }
         }
         self::assertSame(NodeType::Text, (new Text('ok'))->type());
+        self::assertNotNull((new IncludeNode(
+            'p',
+            options: new IncludeNodeOptions(code: true),
+            caption: new Caption([]),
+        ))->caption);
     }
 
     public function testNamedSlotsKeepTheirDeclaredKinds(): void

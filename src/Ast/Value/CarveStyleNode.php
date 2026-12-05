@@ -218,6 +218,9 @@ final readonly class CarveStyleNode
 
     private function validateIndentPt(?float $indentPt): ?float
     {
+        if ($indentPt !== null && !is_finite($indentPt)) {
+            throw new InvalidArgumentException('Invalid indentPt');
+        }
         if ($indentPt !== null && $indentPt < 0) {
             throw new InvalidArgumentException('Invalid indentPt');
         }
@@ -227,6 +230,9 @@ final readonly class CarveStyleNode
 
     private function validateSpacingBeforePt(?float $spacingBeforePt): ?float
     {
+        if ($spacingBeforePt !== null && !is_finite($spacingBeforePt)) {
+            throw new InvalidArgumentException('Invalid spacingBeforePt');
+        }
         if ($spacingBeforePt !== null && $spacingBeforePt < 0) {
             throw new InvalidArgumentException('Invalid spacingBeforePt');
         }
@@ -236,6 +242,9 @@ final readonly class CarveStyleNode
 
     private function validateSpacingAfterPt(?float $spacingAfterPt): ?float
     {
+        if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
+            throw new InvalidArgumentException('Invalid spacingAfterPt');
+        }
         if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
             throw new InvalidArgumentException('Invalid spacingAfterPt');
         }

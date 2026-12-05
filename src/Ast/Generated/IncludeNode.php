@@ -116,6 +116,9 @@ final readonly class IncludeNode extends BlockNode
         if ($this->children !== null && $this->file === null) {
             throw new InvalidArgumentException('Missing file for children');
         }
+        if ($this->caption !== null && ($this->options === null || $this->options->code === null)) {
+            throw new InvalidArgumentException('A captioned include requires a code option');
+        }
     }
 
     public function type(): NodeType
@@ -428,7 +431,7 @@ final readonly class IncludeNode extends BlockNode
             throw new InvalidArgumentException('Invalid invalid');
         }
         if ($invalid !== null) {
-            ListValidator::elements($invalid, 'string');
+            ListValidator::elements($invalid, 'string', [], null, null, null, '~^@~uD');
         }
 
         return $invalid;

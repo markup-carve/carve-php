@@ -61,6 +61,9 @@ final readonly class CarveStyleRootPage
 
     private function validateWidthPt(float $widthPt): float
     {
+        if (!is_finite($widthPt)) {
+            throw new InvalidArgumentException('Invalid widthPt');
+        }
         if ($widthPt <= 0) {
             throw new InvalidArgumentException('Invalid widthPt');
         }
@@ -70,6 +73,9 @@ final readonly class CarveStyleRootPage
 
     private function validateHeightPt(float $heightPt): float
     {
+        if (!is_finite($heightPt)) {
+            throw new InvalidArgumentException('Invalid heightPt');
+        }
         if ($heightPt <= 0) {
             throw new InvalidArgumentException('Invalid heightPt');
         }

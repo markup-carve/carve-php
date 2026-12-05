@@ -1,5 +1,15 @@
 final readonly class NodeSlots
 {
+    /** @var list<\MarkupCarve\Carve\Ast\NodeType> */
+    private const BLOCK_TYPES = [
+        @@BLOCK_TYPES@@
+    ];
+
+    /** @var list<\MarkupCarve\Carve\Ast\NodeType> */
+    private const INLINE_TYPES = [
+        @@INLINE_TYPES@@
+    ];
+
     /**
      * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
      */
@@ -17,9 +27,7 @@ final readonly class NodeSlots
             if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name) || !array_is_list($nodes)) {
                 throw new \InvalidArgumentException('Invalid extension slot');
             }
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
-                BLOCK_TYPES
-            ]);
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
         }
         $this->items = $items;
     }
@@ -27,18 +35,14 @@ final readonly class NodeSlots
     public function assertInline(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
-                INLINE_TYPES
-            ], 'block');
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, 'block');
         }
     }
 
     public function assertBlock(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
-                BLOCK_TYPES
-            ], 'inline');
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES, 'inline');
         }
     }
 
@@ -46,13 +50,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
-                    INLINE_TYPES
-                ], 'block');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, 'block');
             } else {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, [
-                    BLOCK_TYPES
-                ], 'inline');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES, 'inline');
             }
         }
     }

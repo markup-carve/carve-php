@@ -54,7 +54,7 @@ final readonly class CarveAnnotation
         if (count(array_unique($ids)) !== count($ids)) {
             throw new InvalidArgumentException('Invalid ids');
         }
-        ListValidator::elements($ids, 'string');
+        ListValidator::elements($ids, 'string', [], null, null, 1);
 
         return $ids;
     }

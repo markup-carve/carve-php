@@ -23,7 +23,7 @@ final readonly class MetadataValueNumber extends MetadataValue
     public function __construct(string $kind, float $value)
     {
         $this->kind = $this->validateKind($kind);
-        $this->value = $value;
+        $this->value = $this->validateValue($value);
     }
 
     public function withKind(string $kind): self
@@ -49,5 +49,14 @@ final readonly class MetadataValueNumber extends MetadataValue
         }
 
         return $kind;
+    }
+
+    private function validateValue(float $value): float
+    {
+        if (!is_finite($value)) {
+            throw new InvalidArgumentException('Invalid value');
+        }
+
+        return $value;
     }
 }

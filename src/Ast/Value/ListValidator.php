@@ -46,6 +46,8 @@ final class ListValidator
      * @param iterable<array-key, scalar|object|array<array-key, scalar|object|null>|null> $items
      * @param string $expected
      * @param list<\MarkupCarve\Carve\Ast\NodeType|string> $allowed
+     * @param string|null $itemPattern
+     * @param int|null $itemMinLength
      * @param string|null $tupleKeyPattern
      * @param string|null $forbiddenSnippetMode
      *
@@ -57,6 +59,8 @@ final class ListValidator
         array $allowed = [],
         ?string $forbiddenSnippetMode = null,
         ?string $tupleKeyPattern = null,
+        ?int $itemMinLength = null,
+        ?string $itemPattern = null,
     ): void {
         foreach ($items as $item) {
             $type = get_debug_type($item);
@@ -83,6 +87,12 @@ final class ListValidator
                 || (is_string($item[0]) && preg_match($tupleKeyPattern, $item[0]) !== 1))
             ) {
                 throw new InvalidArgumentException('Invalid attribute pair');
+            }
+            if ($itemMinLength !== null && (!is_string($item) || strlen($item) < $itemMinLength)) {
+                throw new InvalidArgumentException('Invalid list item length');
+            }
+            if ($itemPattern !== null && (!is_string($item) || preg_match($itemPattern, $item) !== 1)) {
+                throw new InvalidArgumentException('Invalid list item pattern');
             }
         }
     }

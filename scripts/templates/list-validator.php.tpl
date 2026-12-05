@@ -27,6 +27,8 @@ final class ListValidator
         array $allowed = [],
         ?string $forbiddenSnippetMode = null,
         ?string $tupleKeyPattern = null,
+        ?int $itemMinLength = null,
+        ?string $itemPattern = null,
     ): void
     {
         foreach ($items as $item) {
@@ -52,6 +54,12 @@ final class ListValidator
             if ($tupleKeyPattern !== null && (get_debug_type($item[0]) !== 'string' || get_debug_type($item[1]) !== 'string'
                 || (is_string($item[0]) && preg_match($tupleKeyPattern, $item[0]) !== 1))) {
                 throw new \InvalidArgumentException('Invalid attribute pair');
+            }
+            if ($itemMinLength !== null && (!is_string($item) || strlen($item) < $itemMinLength)) {
+                throw new \InvalidArgumentException('Invalid list item length');
+            }
+            if ($itemPattern !== null && (!is_string($item) || preg_match($itemPattern, $item) !== 1)) {
+                throw new \InvalidArgumentException('Invalid list item pattern');
             }
         }
     }

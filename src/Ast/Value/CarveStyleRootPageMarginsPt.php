@@ -78,6 +78,9 @@ final readonly class CarveStyleRootPageMarginsPt
 
     private function validateTop(float $top): float
     {
+        if (!is_finite($top)) {
+            throw new InvalidArgumentException('Invalid top');
+        }
         if ($top < 0) {
             throw new InvalidArgumentException('Invalid top');
         }
@@ -87,6 +90,9 @@ final readonly class CarveStyleRootPageMarginsPt
 
     private function validateRight(float $right): float
     {
+        if (!is_finite($right)) {
+            throw new InvalidArgumentException('Invalid right');
+        }
         if ($right < 0) {
             throw new InvalidArgumentException('Invalid right');
         }
@@ -96,6 +102,9 @@ final readonly class CarveStyleRootPageMarginsPt
 
     private function validateBottom(float $bottom): float
     {
+        if (!is_finite($bottom)) {
+            throw new InvalidArgumentException('Invalid bottom');
+        }
         if ($bottom < 0) {
             throw new InvalidArgumentException('Invalid bottom');
         }
@@ -105,6 +114,9 @@ final readonly class CarveStyleRootPageMarginsPt
 
     private function validateLeft(float $left): float
     {
+        if (!is_finite($left)) {
+            throw new InvalidArgumentException('Invalid left');
+        }
         if ($left < 0) {
             throw new InvalidArgumentException('Invalid left');
         }
