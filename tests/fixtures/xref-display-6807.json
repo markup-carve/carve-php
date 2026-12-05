@@ -774,6 +774,185 @@
       "expected": {
         "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>\n    <p>Prelude</p>\n    <p>Equation 1: Mass</p>\n  </figcaption>\n</figure>\n<p>See <a href=\"#e1\">Prelude Mass</a></p>"
       }
+    },
+    {
+      "id": "unicode-adjacent-punctuation",
+      "clauses": [
+        "C2-H-096",
+        "C2-A-116"
+      ],
+      "why": "C2-H-096: With `xrefDisplay` on, `display: \"number\"` selects the default numbered text of a caption or panel; `display: \"title\"` selects the plain text of the target caption with its label word, number mark and adjacent punctuation removed; and `display: \"full\"` selects the numbered text followed by `: ` and that title when the title is nonempty.",
+      "summary": "title form of a numbered caption",
+      "kind": "render",
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "math",
+                "display": true,
+                "value": "E=mc^2"
+              }
+            ],
+            "role": "math",
+            "attrs": {
+              "id": "e1"
+            },
+            "caption": {
+              "type": "caption",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Equation "
+                    },
+                    {
+                      "type": "caption_number",
+                      "n": 1
+                    },
+                    {
+                      "type": "text",
+                      "value": "： Mass"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "See "
+              },
+              {
+                "type": "xref",
+                "key": "e1",
+                "namespace": "heading",
+                "display": "title"
+              },
+              {
+                "type": "text",
+                "value": "."
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xrefDisplay": true
+      },
+      "expected": {
+        "html": "<figure id=\"e1\">\n  <p><span class=\"math display\" role=\"math\">\\[E=mc^2\\]</span></p>\n  <figcaption>Equation 1： Mass</figcaption>\n</figure>\n<p>See <a href=\"#e1\">Mass</a>.</p>"
+      },
+      "from": []
+    },
+    {
+      "id": "claimed-fence-panel",
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "extensions": [
+          {
+            "name": "ex.box",
+            "version": "1",
+            "required": false,
+            "slots": []
+          }
+        ],
+        "children": [
+          {
+            "type": "figure_group",
+            "attrs": {
+              "id": "group"
+            },
+            "children": [
+              {
+                "type": "block_extension",
+                "name": "ex.box",
+                "version": "1",
+                "children": [],
+                "attrs": {
+                  "id": "panel"
+                },
+                "fallback": [
+                  {
+                    "type": "code_block",
+                    "value": "x\n",
+                    "caption": {
+                      "type": "caption",
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "(i) One"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "source": {
+                  "form": "fence",
+                  "name": "box",
+                  "body": "x\n"
+                }
+              }
+            ],
+            "caption": {
+              "type": "caption",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Figure "
+                    },
+                    {
+                      "type": "caption_number"
+                    },
+                    {
+                      "type": "text",
+                      "value": ": Both"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "See "
+              },
+              {
+                "type": "xref",
+                "key": "panel",
+                "namespace": "heading",
+                "display": "title"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xrefDisplay": true
+      },
+      "expected": {
+        "html": "<figure id=\"group\" class=\"carve-figure-group\">\n  <figure id=\"panel\" class=\"carve-figure-panel\">\n    <pre><code>x\n</code></pre>\n    <figcaption>(i) One</figcaption>\n  </figure>\n  <figcaption>Figure 1: Both</figcaption>\n</figure>\n<p>See <a href=\"#panel\">(i) One</a></p>"
+      }
     }
   ]
 }

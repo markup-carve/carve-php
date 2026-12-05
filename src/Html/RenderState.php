@@ -561,7 +561,7 @@ final class RenderState
             foreach ($inlines as $i => $inline) {
                 if ($inline->type === 'caption_number') {
                     $tail = PlainText::written(array_slice($inlines, $i + 1));
-                    $tail = preg_replace('/^[\s:;,.!?–—-]+/u', '', $tail) ?? $tail;
+                    $tail = preg_replace('/^[\s\p{P}]+/u', '', $tail) ?? $tail;
 
                     return implode(' ', array_filter(
                         [
@@ -613,7 +613,7 @@ final class RenderState
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text . self::panelLetter($index);
                     if ($this->o->xrefDisplay) {
-                        $caption = $child->f['caption'] ?? null;
+                        $caption = ClaimedFence::caption($child);
                         $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
                     }
                 }

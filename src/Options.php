@@ -19,7 +19,7 @@ final class Options
     /**
      * @var array<string, array{type: string}>
      */
-    private const FORWARD_OPTIONS = ['xrefDisplay' => ['type' => 'boolean']];
+    private const FORWARD_OPTIONS = ['xrefDisplay' => ['type' => 'boolean', 'readBy' => ['render']]];
 
     /**
      * @var array<string, mixed>
@@ -199,7 +199,7 @@ final class Options
         foreach ($options as $name => $value) {
             try {
                 $reads = in_array($name, ['xhtml', 'stripAuthoredStyle'], true)
-                    ? ['render'] : (Tables::OPTIONS[$name]['readBy'] ?? null);
+                    ? ['render'] : self::optionReads((string)$name);
                 if ($stages !== null && $reads !== null && array_intersect((array)$reads, $stages) === []) {
                     throw new OptionError('option ' . $name . ' is not read by this call');
                 }
@@ -325,6 +325,14 @@ final class Options
     private static function optionSpec(string $name): ?array
     {
         return Tables::OPTIONS[$name] ?? self::FORWARD_OPTIONS[$name] ?? null;
+    }
+
+    /**
+     * @return array<string>|string|null
+     */
+    private static function optionReads(string $name): array|string|null
+    {
+        return Tables::OPTIONS[$name]['readBy'] ?? self::FORWARD_OPTIONS[$name]['readBy'] ?? null;
     }
 
     /**

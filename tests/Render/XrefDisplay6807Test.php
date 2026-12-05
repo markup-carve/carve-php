@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,5 +34,12 @@ final class XrefDisplay6807Test extends TestCase
     {
         $html = Carve::renderWithDiagnostics($case['tree'], $case['options'])->html;
         self::assertSame($case['expected']['html'], $html);
+    }
+
+    public function testRenderOptionIsRefusedByParse(): void
+    {
+        $this->expectException(OptionError::class);
+        $this->expectExceptionMessage('not read by this call');
+        Carve::parse('text', ['xrefDisplay' => true]);
     }
 }
