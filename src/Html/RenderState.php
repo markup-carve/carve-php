@@ -561,7 +561,7 @@ final class RenderState
             foreach ($inlines as $i => $inline) {
                 if ($inline->type === 'caption_number') {
                     $tail = PlainText::written(array_slice($inlines, $i + 1));
-                    $tail = preg_replace('/^[\s\p{P}]+/u', '', $tail) ?? $tail;
+                    $tail = preg_replace('/^[\s\p{Pd}\p{Po}]+/u', '', $tail) ?? $tail;
 
                     return implode(' ', array_filter(
                         [
@@ -586,7 +586,7 @@ final class RenderState
         $parts = [];
         $pending = array_reverse($blocks);
         while (($block = array_pop($pending)) instanceof Node) {
-            if (in_array($block->type, ['paragraph', 'heading'], true)) {
+            if (isset(Node::INLINE_PARENTS[$block->type])) {
                 $parts[] = PlainText::written($block->children ?? []);
 
                 continue;
