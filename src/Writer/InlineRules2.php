@@ -211,9 +211,9 @@ trait InlineRules2
     /**
      * @param mixed $following
      */
-    private static function followingLineTail(mixed $following): ?string
+    private function followingLineTail(mixed $following): ?string
     {
-        return is_array($following) ? self::spanLineTail($following) : null;
+        return is_array($following) ? $this->spanLineTail($following) : null;
     }
 
     /**
@@ -484,7 +484,7 @@ trait InlineRules2
      *
      * @return string|null
      */
-    private static function spanLineTail(array $node): ?string
+    private function spanLineTail(array $node): ?string
     {
         $type = self::str($node, 'type');
         if (!in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
@@ -499,7 +499,7 @@ trait InlineRules2
             'literal_inline' => '!',
             default => '',
         };
-        $spelled = $prefix . self::codeSpan($value);
+        $spelled = $prefix . $this->w->text->codeSpan($value);
 
         return substr($spelled, 0, (int)strpos($spelled, "\n"));
     }
@@ -533,7 +533,7 @@ trait InlineRules2
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
             $node = $nodes[$i];
             $nextType = is_array($node) ? self::str($node, 'type') : '';
-            $spanSpelling = is_array($node) ? self::simpleSpanSpelling($node) : null;
+            $spanSpelling = is_array($node) ? $this->simpleSpanSpelling($node) : null;
             if (in_array($nextType, ['soft_break', 'hard_break'], true)) {
                 break;
             }

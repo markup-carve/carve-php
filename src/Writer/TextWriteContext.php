@@ -68,6 +68,39 @@ final class TextWriteContext extends Text
 
     private int $imageSpellingBytes = 0;
 
+    /**
+     * @var array<string, string>
+     */
+    private array $codeSpellings = [];
+
+    private int $codeSpellingBytes = 0;
+
+    public function codeSpan(string $value): string
+    {
+        if (isset($this->codeSpellings[$value])) {
+            return $this->codeSpellings[$value];
+        }
+        $spelled = Inline::codeSpan($value);
+        $bytes = strlen($spelled);
+        if ($bytes > 1_048_576) {
+            return $spelled;
+        }
+        $entries = count($this->codeSpellings);
+        while ($entries >= 512 || $this->codeSpellingBytes + $bytes > 1_048_576) {
+            $oldest = array_key_first($this->codeSpellings);
+            if ($oldest === null) {
+                break;
+            }
+            $this->codeSpellingBytes -= strlen($this->codeSpellings[$oldest]);
+            unset($this->codeSpellings[$oldest]);
+            --$entries;
+        }
+        $this->codeSpellings[$value] = $spelled;
+        $this->codeSpellingBytes += $bytes;
+
+        return $spelled;
+    }
+
     public function imageSpelling(string $alt, ?string $tail): string
     {
         $key = ($tail ?? "\0") . "\0" . $alt;

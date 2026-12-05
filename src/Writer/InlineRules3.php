@@ -14,7 +14,7 @@ trait InlineRules3
      *
      * @return string|null
      */
-    private static function simpleSpanSpelling(array $node): ?string
+    private function simpleSpanSpelling(array $node): ?string
     {
         $type = self::str($node, 'type');
         if (!in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
@@ -26,7 +26,7 @@ trait InlineRules3
             default => '',
         };
 
-        return $prefix . self::codeSpan(self::str($node, 'value'))
+        return $prefix . $this->w->text->codeSpan(self::str($node, 'value'))
             . ($type === 'raw_inline' ? '{=' . self::str($node, 'format') . '}' : '');
     }
 
@@ -81,7 +81,7 @@ trait InlineRules3
         // writes nothing, so nothing glues to it.
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
         if ($type === 'text') {
-            $c->lineTail = self::followingLineTail($following);
+            $c->lineTail = $this->followingLineTail($following);
         }
         if (isset(self::PAIRED[$type]) && $followingType === $type && ($following['children'] ?? []) !== []) {
             $after = 0x7B;
@@ -542,7 +542,7 @@ trait InlineRules3
                 break;
             }
         }
-        $out = self::codeSpan($value) . BraceBlock::of($last, ['pipes' => $c->inCell]);
+        $out = $this->w->text->codeSpan($value) . BraceBlock::of($last, ['pipes' => $c->inCell]);
         $this->moved($c, $out);
 
         return [$out, $end - 1];

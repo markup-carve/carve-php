@@ -362,7 +362,7 @@ trait InlineRules8
     private function spanValue(array $node, string $path, Context $c, string $prefix): string
     {
         $value = $this->cellValue($node, $path, $c, self::str($node, 'value'), true);
-        $spelling = $prefix . self::codeSpan($value);
+        $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
             return $spelling;
         }
@@ -411,7 +411,7 @@ trait InlineRules8
             if (!$span) {
                 return $value;
             }
-            $lines = array_slice(explode("\n", self::codeSpan($value)), 1);
+            $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
             $last = count($lines) - 1;
             foreach ($lines as $at => $line) {
                 if ($at === $last) {

@@ -34,7 +34,7 @@ trait InlineRules4
         if (($type !== 'code' && $type !== 'math') || !is_array($node) || BraceBlock::of($node) !== '') {
             return;
         }
-        $spans = self::writtenSpans($nodes, $at);
+        $spans = $this->writtenSpans($nodes, $at);
         if (count($spans) < 2) {
             return;
         }
@@ -73,7 +73,7 @@ trait InlineRules4
      *
      * @return list<array{width: int, nodes: array<int, string>, closed: bool}>
      */
-    private static function writtenSpans(array $nodes, int $at): array
+    private function writtenSpans(array $nodes, int $at): array
     {
         $spans = [];
         $end = $at;
@@ -91,7 +91,7 @@ trait InlineRules4
                 $closed = $type === 'raw_inline' || BraceBlock::of($nodes[$end]) !== '';
                 $end++;
             } while ($type === 'code' && !$closed && is_array($nodes[$end] ?? null) && self::str($nodes[$end], 'type') === 'code');
-            $spans[] = ['width' => self::fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
+            $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
             if ($closed) {
                 break;
             }
@@ -107,9 +107,9 @@ trait InlineRules4
      *
      * @return int
      */
-    private static function fenceWidth(string $value): int
+    private function fenceWidth(string $value): int
     {
-        return strspn(self::codeSpan($value), '`');
+        return strspn($this->w->text->codeSpan($value), '`');
     }
 
     /**

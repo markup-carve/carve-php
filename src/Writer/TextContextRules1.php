@@ -637,6 +637,19 @@ trait TextContextRules1
 
             return $out;
         }
+        if (
+            $c->labelEscapes === [] && ($c->runPairEscapes[$c->textPath] ?? []) === []
+            && Text::unchangedText($value, $c)
+        ) {
+            $c->pairEscapes = [];
+            $out = $this->escape($value, $c, $next);
+            $c->pairEscapes = [];
+            if ($this->recorded !== null) {
+                unset($this->recordedPairs[$c->textPath]);
+            }
+
+            return $out;
+        }
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.
         $start = strpbrk($value, '_~=*') === false ? null : clone $c;
         $forced = ($c->runPairEscapes[$c->textPath] ?? []) + $c->labelEscapes;
