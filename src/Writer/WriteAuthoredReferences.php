@@ -1,0 +1,707 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Node as TreeNode;
+
+/**
+ * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @internal
+ */
+trait WriteAuthoredReferences
+{
+    /**
+     * C2-W-134: the nearest source and the report.
+     *
+     * @param array<string, mixed> $tree A decoded 2.0 tree.
+     * @param array<mixed>|null $layout A layout record (`source-layout.md`).
+     * @param array<string, mixed> $options
+     * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
+     *
+     * @return \MarkupCarve\Carve\Writer\WriteResult
+     */
+    public function writeWithDiagnostics(
+        array $tree,
+        ?array $layout = null,
+        array $options = [],
+        bool $readsSupplied = true,
+    ): WriteResult {
+        // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
+        if (
+            $layout === null && $options === [] && count($tree) === 3 && ($tree['type'] ?? null) === 'document'
+            && ($tree['astVersion'] ?? null) === '2.0' && ($tree['children'] ?? null) === []
+        ) {
+            return new WriteResult("\n", []);
+        }
+        // C2-W-011: a root field has no spelling and no effect on the text, so its loss decides no escape of a block.
+        $rootLost = new State($this->facts(null), false, false, $this->text, $this->compare);
+        $this->rootLosses($tree, $rootLost);
+        if ($rootLost->losses !== []) {
+            $written = $this->writeWithDiagnostics($this->withoutRootFields($tree), $layout, $options, $readsSupplied);
+
+            return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
+        }
+        $flat = FlatSlots::of($tree);
+        if ($flat !== null) {
+            $written = $this->writeWithDiagnostics($flat->tree, $flat->layout($layout), $options, $readsSupplied);
+
+            return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
+        }
+
+        // A write nested in another, as of an extension body, keeps its own group check.
+        $captured = $this->captured;
+        $inGroups = $this->inGroups;
+        $lossReported = $this->lossReported;
+        $outerReadsSupplied = $this->readsSupplied;
+        $readPrints = $this->readPrints;
+        $trimmedPrints = $this->trimmedPrints;
+        $this->readPrints ??= [];
+        $this->trimmedPrints ??= [];
+        $this->readsSupplied = $readsSupplied && $outerReadsSupplied;
+        $this->captured = null;
+        $this->inGroups = false;
+        try {
+            $parsedSource = $this->parsedSource;
+            [$losses, $fallbackNodes] = $this->normalizedAttributeValueLosses($tree);
+            $this->lossReported = $losses !== [];
+            // C2-W-088, C2-W-075 (carve-js#5201): the rounds write every reference from the tree, so the escapes
+            // outside a reference never depend on its authored spelling; the verbatim texts are taken after them.
+            $verbatim = $this->verbatimTexts($tree, $layout, $options);
+            $writeLayout = $verbatim === [] ? $layout : $this->withoutRawRefs($layout);
+            $outerVerbatim = $this->verbatimLayout;
+            $outerSettles = $this->lossSettles;
+            $this->verbatimLayout = $verbatim === [] ? null : $layout;
+            $this->lossSettles = fn (WriteResult $lossy): bool => $this->settledAfterRounds(
+                $lossy,
+                $verbatim,
+                $tree,
+                $layout,
+                $options,
+            )->diagnostics === [];
+            try {
+                $written = $this->compare->memoized(fn (): WriteResult => $this->text->withLeadMemo(
+                    fn (): WriteResult => $this->plan->scoped(
+                        fn (): WriteResult => $this->compare->withGlueMemo(
+                            fn (): WriteResult => $this->writeLossChecked($tree, $writeLayout, $options),
+                        ),
+                    ),
+                ));
+            } finally {
+                $this->verbatimLayout = $outerVerbatim;
+                $this->lossSettles = $outerSettles;
+            }
+            $written = $this->settledAfterRounds($written, $verbatim, $tree, $layout, $options);
+
+            $written = $this->withAttributeValueLosses($written, $losses, $fallbackNodes);
+            $written = $this->withUnreadLosses($written, $tree, $layout, $options);
+            if (!$this->readsSupplied) {
+                $written = $this->withReferenceKeyLosses($written, $tree, $options);
+            }
+            $written = ReferenceHrefLosses::apply($tree, $written, $options);
+            $written = $this->withFinalLineFeed($tree, $written);
+
+            return $this->uniqueLosses($tree, $written);
+        } finally {
+            $this->captured = $captured;
+            $this->inGroups = $inGroups;
+            $this->lossReported = $lossReported;
+            $this->readsSupplied = $outerReadsSupplied;
+            $this->readPrints = $readPrints;
+            $this->trimmedPrints = $trimmedPrints;
+        }
+    }
+
+    /**
+     * C2-W-117: the local write and the read-back can each find the same lost node.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private function uniqueLosses(array $tree, WriteResult $written): WriteResult
+    {
+        if (count($written->diagnostics) < 2) {
+            return $written;
+        }
+        $seen = [];
+        $diagnostics = [];
+        foreach ($written->diagnostics as $entry) {
+            $key = $entry->code . "\0" . $entry->path . "\0" . $entry->message;
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $diagnostics[] = $entry;
+            }
+        }
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+    }
+
+    /**
+     * C2-W-022 applies to the returned document, including one whose only block disappeared.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
+    {
+        return ($tree['type'] ?? null) === 'document' && $written->source === ''
+            ? new WriteResult("\n", $written->diagnostics) : $written;
+    }
+
+    /**
+     * The verbatim reference texts, then the authored blocks, for a write the rounds left lossy.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, array{string, bool}> $verbatim
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private function settledAfterRounds(
+        WriteResult $written,
+        array $verbatim,
+        array $tree,
+        ?array $layout,
+        array $options,
+    ): WriteResult {
+        // The loss is judged after the verbatim texts are restored, so a refused rounds form may still read back.
+        if ($verbatim !== [] && ($written->diagnostics === [] || $this->onlyRefused($written))) {
+            $written = $this->withVerbatimReferences($written, $verbatim, $tree, $layout, $options);
+        }
+
+        return $this->withAuthoredBlock($written, $tree, $layout, $options);
+    }
+
+    /**
+     * C2-W-088 (carve#6813, carve#6846, carve#6848): where the repair stops, the leaf blocks whose subtree does not
+     * read back take their authored source from the sidecar, cumulatively in document order, until the whole output
+     * reads back; failing that, the remaining blocks whose spelling differs from their authored slice follow. A tree
+     * without a sidecar `source` keeps the loss (C2-W-117). The fallback runs under `normalize` too (C2-W-127).
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private function withAuthoredBlock(WriteResult $written, array $tree, ?array $layout, array $options): WriteResult
+    {
+        $authored = $layout['source'] ?? null;
+        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
+            $authored = base64_decode($authored, true);
+        }
+        // Only the repair's own stop: a loss another clause reports (C2-W-016) stays.
+        if (!is_string($authored) || !$this->onlyRefused($written)) {
+            return $written;
+        }
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $parsed = Carve::parseWithLayout($written->source, $parseOptions);
+        // The offsets give the line prefixes the written blocks spell; equality ignores them.
+        $read = TreeEncoder::decodedWithOffsets($parsed->tree, $written->source);
+        $from = $this->blockSpans($layout);
+        $to = $this->blockSpans($parsed->layout);
+        $print = $this->trimmedPrint($tree, $layout, $options);
+        $authoredRead = null;
+        $failing = [];
+        $rest = [];
+        foreach ($this->leafPaths($tree, '') as $path => $leaf) {
+            if (!isset($from[$path], $to[$path])) {
+                continue;
+            }
+            $block = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written->source, $to[$path], $read, $path);
+            if (!TreeEquality::equal($leaf, $this->nodeAt($read, $path) ?? [])) {
+                $failing[$path] = $block;
+            } elseif ($block !== substr($written->source, $to[$path][0], $to[$path][1] - $to[$path][0])) {
+                $rest[$path] = $block;
+            }
+        }
+        // Each replacement is kept for the trials after it, also across the passes.
+        $taken = [];
+        foreach ([$failing, $rest] as $pass) {
+            $trials = 0;
+            foreach ($pass as $path => $block) {
+                $taken[$path] = $block;
+                if (++$trials > self::MAX_AUTHORED_TRIALS && $trials < count($pass)) {
+                    continue;
+                }
+                $trial = $this->withBlocks($written->source, $to, $taken);
+                if ($this->readsBack($trial, $print, $options)) {
+                    return new WriteResult($trial, []);
+                }
+            }
+        }
+
+        return $written;
+    }
+
+    private function onlyRefused(WriteResult $written): bool
+    {
+        $codes = array_map(fn (Diagnostic $d): string => $d->code, $written->diagnostics);
+
+        return array_unique($codes) === ['writer-refused'];
+    }
+
+    /**
+     * The authored source of a block as the writer writes it: a CR before an LF dropped (C2-B-010, C2-W-016), and no
+     * space or tab at a line end (C2-W-022), which leaves a hard break its backslash alone (C2-W-079).
+     */
+    private function authoredSlice(string $authored, int $from, int $to): string
+    {
+        $slice = str_replace("\r\n", "\n", substr($authored, $from, $to - $from));
+        $next = $authored[$to] ?? "\n";
+        if (str_ends_with($slice, "\r") && $next === "\n") {
+            $slice = substr($slice, 0, -1);
+        }
+        $slice = (string)preg_replace('/[ \t]+(?=\n)/', '', $slice);
+
+        return $next === "\n" || $next === "\r" ? rtrim($slice, " \t") : $slice;
+    }
+
+    /**
+     * C2-W-088 (carve-js `authoredContent`): the written block with its inline content taken as authored, each line
+     * without the container prefix or lazy quote markers and blanks it starts with, behind the prefix the written
+     * block spells. The authored slice of the block where no line of it starts behind a prefix or blanks, and where the
+     * positions do not give the content.
+     *
+     * @param string $authored
+     * @param array{int, int} $block The block in `$authored`.
+     * @param array<mixed>|null $authoredRead The read of `$authored` with offsets, taken when first needed.
+     * @param array<string, mixed> $options
+     * @param string $source
+     * @param array{int, int} $span The written block in `$source`.
+     * @param array<mixed> $writtenRead The read of `$source`, with offsets.
+     * @param string $path
+     */
+    private function authoredBlock(
+        string $authored,
+        array $block,
+        ?array &$authoredRead,
+        array $options,
+        string $source,
+        array $span,
+        array $writtenRead,
+        string $path,
+    ): string {
+        $slice = $this->authoredSlice($authored, $block[0], $block[1]);
+        if (($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
+            return $slice;
+        }
+        $authoredRead ??= $this->compare->read($authored, $options);
+
+        return $this->authoredContentBlock(
+            $authored,
+            $this->nodeAt($authoredRead, $path),
+            $source,
+            $span,
+            $this->nodeAt($writtenRead, $path),
+        )
+            ?? $slice;
+    }
+
+    /**
+     * @param string $authored
+     * @param array<mixed>|null $authoredLeaf
+     * @param string $source
+     * @param array{int, int} $span
+     * @param array<mixed>|null $writtenLeaf
+     */
+    private function authoredContentBlock(
+        string $authored,
+        ?array $authoredLeaf,
+        string $source,
+        array $span,
+        ?array $writtenLeaf,
+    ): ?string {
+        $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
+        $range = $writtenLeaf === null || ($writtenLeaf['type'] ?? null) !== ($authoredLeaf['type'] ?? null)
+            ? null : $this->inlineRange($writtenLeaf);
+        if ($content === null || $range === null || $range[0] < $span[0] || $range[1] > $span[1]) {
+            return null;
+        }
+        $prefix = str_contains($content, "\n") ? $this->firstPrefix($source, $writtenLeaf) : '';
+        if ($prefix === null) {
+            return null;
+        }
+
+        return substr($source, $span[0], $range[0] - $span[0]) . str_replace("\n", "\n" . $prefix, $content)
+            . substr($source, $range[1], $span[1] - $range[1]);
+    }
+
+    /**
+     * The inline content of a leaf as authored: its byte range, each line break without the container prefix that
+     * follows it, and a line no break shows without the quote markers the first line stands behind.
+     *
+     * @param string $authored
+     * @param array<mixed> $leaf
+     */
+    private function authoredContent(string $authored, array $leaf): ?string
+    {
+        $range = $this->inlineRange($leaf);
+        if ($range === null) {
+            return null;
+        }
+        [$from, $to] = $range;
+        $decode = fn (int $start, int $end): string => str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
+        $prefix = $this->firstPrefix($authored, $leaf) ?? '';
+        $newline = $from === 0 ? false : strrpos($authored, "\n", $from - 1 - strlen($authored));
+        $lineStart = $newline === false ? 0 : $newline + 1;
+        $depth = substr_count(substr($authored, $lineStart, $from - $lineStart), '>');
+        $quotes = $depth === 0 ? null : '/^(?:[ \t]*>[ \t]?){1,' . $depth . '}/';
+        $breaks = $this->lineBreaks(is_array($leaf['children'] ?? null) ? $leaf['children'] : []);
+        $text = '';
+        $at = $from;
+        foreach ($breaks as $node) {
+            $pos = TreeEncoder::offsets($node['pos'] ?? null);
+            if ($pos === null || $pos[0] < $at) {
+                return null;
+            }
+            $spelled = $decode($pos[0], $pos[1]);
+            $end = strpos($spelled, "\n");
+            if ($end === false) {
+                // C2-W-079: a final hard break spells only its backslash.
+                if ($pos[1] !== $to) {
+                    return null;
+                }
+                $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . $spelled;
+                $at = $to;
+
+                continue;
+            }
+            $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes)
+                . rtrim(substr($spelled, 0, $end), " \t\r") . "\n";
+            $prefix = substr($spelled, $end + 1);
+            $at = $pos[1];
+        }
+        $text .= $this->withoutPrefixes($decode($at, $to), $prefix, $quotes);
+        // C2-W-016: a lone CR at the end of a written line has no spelling.
+        if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
+            return null;
+        }
+        // C2-W-022, C2-W-024: no line ends with a blank, except the one space of a hard break (C2-I-011), and the
+        // writer indents the next line itself.
+        $text = (string)preg_replace_callback(
+            '/(\\\\*)[ \t]+\n/',
+            fn (array $m): string => strlen($m[1]) % 2 === 0 ? $m[1] . "\n" : $m[1] . " \n",
+            $text,
+        );
+
+        return (string)preg_replace('/\n[ \t]+/', "\n", $text);
+    }
+
+    /**
+     * The container prefix the first line break of `$leaf` spells behind its line end: '' where it has none, null where
+     * its position is not known.
+     *
+     * @param string $source
+     * @param array<mixed> $leaf
+     */
+    private function firstPrefix(string $source, array $leaf): ?string
+    {
+        $breaks = $this->lineBreaks(is_array($leaf['children'] ?? null) ? $leaf['children'] : []);
+        if ($breaks === []) {
+            return '';
+        }
+        $first = TreeEncoder::offsets($breaks[0]['pos'] ?? null);
+        if ($first === null) {
+            return null;
+        }
+        $spelled = str_replace("\r\n", "\n", substr($source, $first[0], $first[1] - $first[0]));
+        $end = strpos($spelled, "\n");
+
+        return $end === false ? '' : substr($spelled, $end + 1);
+    }
+
+    /**
+     * `$text` with `$prefix` taken off each line after the first that holds it; a line that does not drops the leading
+     * quote markers `$quotes` matches.
+     */
+    private function withoutPrefixes(string $text, string $prefix, ?string $quotes): string
+    {
+        if (!str_contains($text, "\n") || ($prefix === '' && $quotes === null)) {
+            return $text;
+        }
+        $lines = explode("\n", $text);
+        foreach ($lines as $at => $line) {
+            if ($at === 0) {
+                continue;
+            }
+            if ($prefix !== '' && str_starts_with($line, $prefix)) {
+                $lines[$at] = substr($line, strlen($prefix));
+            } elseif ($quotes !== null) {
+                $lines[$at] = (string)preg_replace($quotes, '', $line);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The bytes from the first inline node of `$leaf` to the end of its last.
+     *
+     * @param array<mixed> $leaf
+     *
+     * @return array{int, int}|null
+     */
+    private function inlineRange(array $leaf): ?array
+    {
+        $children = is_array($leaf['children'] ?? null) ? array_values($leaf['children']) : [];
+        $head = $children[0] ?? null;
+        $tail = $children[count($children) - 1] ?? null;
+        $first = is_array($head) ? TreeEncoder::offsets($head['pos'] ?? null) : null;
+        $last = is_array($tail) ? TreeEncoder::offsets($tail['pos'] ?? null) : null;
+
+        return $first === null || $last === null || $last[1] < $first[0] ? null : [$first[0], $last[1]];
+    }
+
+    /**
+     * The soft and hard breaks below `$nodes`, in document order.
+     *
+     * @param array<mixed> $nodes
+     *
+     * @return array<array<mixed>>
+     */
+    private function lineBreaks(array $nodes): array
+    {
+        $breaks = [];
+        foreach ($nodes as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            $type = $node['type'] ?? null;
+            if ($type === 'soft_break' || $type === 'hard_break') {
+                $breaks[] = $node;
+            }
+            foreach (is_array($node['children'] ?? null) ? $this->lineBreaks($node['children']) : [] as $below) {
+                $breaks[] = $below;
+            }
+        }
+
+        return $breaks;
+    }
+
+    /**
+     * `$source` with the block at each path of `$taken` replaced, the spans of `$to` read in `$source`.
+     *
+     * @param string $source
+     * @param array<string, array{int, int}> $to
+     * @param array<string, string> $taken
+     */
+    private function withBlocks(string $source, array $to, array $taken): string
+    {
+        $spans = [];
+        foreach ($taken as $path => $block) {
+            $spans[] = [$to[$path][0], $to[$path][1], $block];
+        }
+        usort($spans, fn (array $a, array $b): int => [$a[0], $b[1]] <=> [$b[0], $a[1]]);
+        $out = '';
+        $at = 0;
+        foreach ($spans as [$start, $end, $block]) {
+            $out .= substr($source, $at, $start - $at) . $block;
+            $at = $end;
+        }
+
+        return $out . substr($source, $at);
+    }
+
+    /**
+     * @param array<mixed>|null $layout
+     *
+     * @return array<string, array{int, int}>
+     */
+    private function blockSpans(?array $layout): array
+    {
+        $spans = [];
+        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+            if (!is_array($entry) || !is_string($entry['path'] ?? null)) {
+                continue;
+            }
+            if (is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)) {
+                $spans[$entry['path']] ??= [$entry['startByte'], $entry['endByte']];
+            }
+        }
+
+        return $spans;
+    }
+
+    /**
+     * The leaf blocks of `$node` by path, in document order.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function leafPaths(array $node, string $path): array
+    {
+        $leaves = [];
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $k => $child) {
+            if (!is_array($child)) {
+                continue;
+            }
+            $at = $path . '/children/' . $k;
+            if (is_string($child['type'] ?? null) && isset(TreeNode::INLINE_PARENTS[$child['type']])) {
+                $leaves[$at] = $child;
+            } else {
+                $leaves += $this->leafPaths($child, $at);
+            }
+        }
+
+        return $leaves;
+    }
+
+    /**
+     * @param array<mixed> $root
+     * @param string $path
+     *
+     * @return array<mixed>|null
+     */
+    private function nodeAt(array $root, string $path): ?array
+    {
+        $node = $root;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $next = $node[$step] ?? null;
+            if (!is_array($next)) {
+                return null;
+            }
+            $node = $next;
+        }
+
+        return $node;
+    }
+
+    /**
+     * C2-W-075: the verbatim text of each reference whose sidecar records one, by path, as the writer spells it there:
+     * the second field says whether the reference is an image, whose text starts behind its `!`.
+     *
+     * The paths are those of the read-back, which holds no line-end blank (C2-W-151).
+     *
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, array{string, bool}>
+     */
+    private function verbatimTexts(array $tree, ?array $layout, array $options): array
+    {
+        $facts = array_filter($this->facts($layout), fn (array $entry): bool => isset($entry['rawRef']));
+        // C2-W-127: `normalize` writes as if there were no sidecar.
+        if ($facts === [] || ($options['normalize'] ?? false) === true) {
+            return [];
+        }
+        $removed = [];
+        $tree = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        if ($removed !== []) {
+            $facts = $this->facts(LineEndBlanks::remapLayout($layout, $removed));
+        }
+        $texts = [];
+        foreach ($facts as $path => $entry) {
+            $raw = $entry['rawRef'] ?? null;
+            if (!is_string($raw)) {
+                continue;
+            }
+            $node = $tree;
+            $inCell = false;
+            foreach (explode('/', trim($path, '/')) as $part) {
+                $node = is_array($node[$part] ?? null) ? $node[$part] : null;
+                if ($node === null) {
+                    break;
+                }
+                $inCell = $inCell || ($node['type'] ?? null) === 'table_cell';
+            }
+            $type = $node['type'] ?? null;
+            if (($type === 'link' || $type === 'image') && isset($node['key'])) {
+                $texts[$path] = [Inline::verbatimReference($raw, $inCell), $type === 'image'];
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * @param array<mixed>|null $layout
+     *
+     * @return array<mixed>|null
+     */
+    private function withoutRawRefs(?array $layout): ?array
+    {
+        if (!is_array($layout['nodes'] ?? null)) {
+            return $layout;
+        }
+        foreach ($layout['nodes'] as &$entry) {
+            if (is_array($entry)) {
+                unset($entry['rawRef']);
+            }
+        }
+        unset($entry);
+
+        return $layout;
+    }
+
+    /**
+     * C2-W-075, C2-W-088 (carve-js `takeVerbatimReferences`): the references take their verbatim text together where the
+     * source reads back with them; otherwise each top-level block decides its own, together where it reads back and else
+     * one by one in document order. The others keep their spelling from the tree.
+     *
+     * Inline content does not reach across blocks, so one parse per round judges every block by its own subtree. Where
+     * the result does not read back as a whole, the trials run on the whole document instead.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, array{string, bool}> $verbatim
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     */
+    private function withVerbatimReferences(
+        WriteResult $written,
+        array $verbatim,
+        array $tree,
+        ?array $layout,
+        array $options,
+    ): WriteResult {
+        $source = $written->source;
+        $treePrint = $this->trimmedPrint($tree, $layout, $options);
+        // Like carve-js's all-reference trial, keep the direct verbatim write where it reads back. A tree-form escape
+        // records a round's canonical choice, which a new bare write could drop even if both forms read back.
+        if (!str_contains($source, '\\')) {
+            $direct = $this->bareSource($tree, $layout, $options, []);
+            if ($this->readsBack($direct, $treePrint, $options)) {
+                return new WriteResult($direct, []);
+            }
+        }
+        $spans = $this->verbatimSpans($source, $verbatim, $tree, $layout, $options);
+        if ($spans === []) {
+            return $this->alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
+        }
+        $all = $this->spliced($source, $spans);
+        $read = $this->readTree($all, $options);
+        if (TreeEquality::fingerprint($read) === $treePrint) {
+            return new WriteResult($all, []);
+        }
+        if (in_array(-1, array_column($spans, 3), true)) {
+            $found = $this->verbatimOneByOne($written, $spans, $treePrint, $options);
+
+            return $this->alignedVerbatimReferences($found, $verbatim, $treePrint, $layout, $options) ?? $found;
+        }
+        $removed = [];
+        $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $final = $this->verbatimByBlock($source, $spans, $read, $trimmed, $options);
+        if ($final === []) {
+            return $this->alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
+        }
+        $out = $this->spliced($source, $final);
+        if (TreeEquality::fingerprint($this->readTree($out, $options)) === $treePrint) {
+            return new WriteResult($out, []);
+        }
+
+        $found = $this->verbatimOneByOne($written, $spans, $treePrint, $options);
+
+        return $this->alignedVerbatimReferences($found, $verbatim, $treePrint, $layout, $options) ?? $found;
+    }
+}

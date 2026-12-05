@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use Closure;
-use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
+use MarkupCarve\Carve\Writer\PlanSession;
 use MarkupCarve\Carve\Writer\Text;
-use MarkupCarve\Carve\Writer\WriteMemo;
-use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteSession;
 
 /**
  * A `GroupWriter` over the PHP block writer: the group is written as a document of its own, with the escapes of the
@@ -20,6 +18,10 @@ use MarkupCarve\Carve\Writer\Writer;
  */
 final class TreeGroupWriter implements GroupWriter
 {
+    private WriteSession $writer;
+
+    private bool $injectedWriter;
+
     /**
      * @var int
      */
@@ -36,36 +38,19 @@ final class TreeGroupWriter implements GroupWriter
     private const INLINE_LEAVES = self::TEXT_LEAVES + ['snippet_definition' => true, 'cell_paragraph' => true, 'line' => true];
 
     /**
-     * @var array<string, array{array<string, true>, array<string, mixed>}>|null The glued pairs and the options that keep
-     *     extension callback identities alive until the outer write ends; null outside that write.
-     */
-    private static ?array $glueMemo = null;
-
-    /**
-     * @template T
-     *
-     * @param \Closure(): T $write
-     *
-     * @return T
-     */
-    public static function scoped(Closure $write): mixed
-    {
-        $outer = self::$glueMemo;
-        self::$glueMemo ??= [];
-        try {
-            return $write();
-        } finally {
-            self::$glueMemo = $outer;
-        }
-    }
-
-    /**
      * @param array<string, mixed> $options
      * @param array<mixed>|null $layout The layout of the whole document; each group takes the entries of its blocks.
      * @param bool $layoutIsGroup Whether the layout paths were already rebased to this group.
+     * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
-    public function __construct(private array $options = [], private ?array $layout = null, private bool $layoutIsGroup = false)
-    {
+    public function __construct(
+        private array $options = [],
+        private ?array $layout = null,
+        private bool $layoutIsGroup = false,
+        ?WriteSession $writer = null,
+    ) {
+        $this->writer = $writer ?? new WriteSession();
+        $this->injectedWriter = $writer !== null;
     }
 
     /**
@@ -74,6 +59,9 @@ final class TreeGroupWriter implements GroupWriter
      */
     public function write(WriterState $w, array $group): void
     {
+        if (!$this->injectedWriter && $this->writer->text !== $w->text) {
+            $this->writer = new WriteSession($w->text, $w->compare);
+        }
         $w->groupCandidate = null;
         $w->groupBare = null;
         self::loseWritten($w, $group);
@@ -92,16 +80,16 @@ final class TreeGroupWriter implements GroupWriter
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
         $layout = $this->layoutFor($map);
-        $key = WriteMemo::key([$tree, $escapes, $this->options, $layout === null ? null : $map]);
-        GroupWrite::start();
+        $key = PlanSession::key([$tree, $escapes, $this->options, $layout === null ? null : $map]);
+        $this->writer->text->group->start();
         try {
-            $candidate = $plain ? null : Writer::rangeCandidate($tree, $layout, $this->options, $escapes);
+            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $this->options, $escapes);
             $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout);
         } finally {
-            $glued = GroupWrite::take();
+            $glued = $this->writer->text->group->take();
         }
         $w->groupCandidate = $candidate;
-        $glued = self::rememberGlue($key, $glued, $this->options);
+        $glued = $this->rememberGlue($key, $glued, $this->options);
         if ($glued !== []) {
             self::glue($w, $group, $glued);
         }
@@ -135,10 +123,10 @@ final class TreeGroupWriter implements GroupWriter
      */
     private function bare(WriterState $w, array $tree, array $escapes, array $map, ?array $layout): string
     {
-        $state = Text::writeState();
-        $source = Writer::bareSource($tree, $layout, $this->options, $escapes);
-        $flag = Writer::repairFlag();
-        if ($flag !== null && !GroupWrite::diverged()) {
+        $state = $this->writer->text->writeState();
+        $source = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
+        $flag = $this->writer->repairFlag();
+        if ($flag !== null && !$this->writer->text->group->diverged()) {
             $w->groupBare = [$this, $tree, $escapes, $map, $state, $source, $flag];
         }
 
@@ -165,9 +153,9 @@ final class TreeGroupWriter implements GroupWriter
         }
         $bare = $w->groupBare;
         $known = $bare !== null && $bare[0] === $this && $bare[1] === $tree && $bare[2] === $escapes && $bare[3] === $map
-            && $bare[4] === Text::writeState() ? [$bare[5], $bare[6]] : null;
+            && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
-        return Writer::rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
     }
 
     /**
@@ -181,7 +169,7 @@ final class TreeGroupWriter implements GroupWriter
             return $this->layout;
         }
 
-        return Writer::groupLayout($this->layout, $map);
+        return $this->writer->groupLayout($this->layout, $map);
     }
 
     /**
@@ -393,18 +381,18 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @return array<string, true>
      */
-    private static function rememberGlue(string $key, array $glued, array $options): array
+    private function rememberGlue(string $key, array $glued, array $options): array
     {
-        if (self::$glueMemo === null) {
+        if ($this->writer->compare->glueMemo === null) {
             return $glued;
         }
-        if (isset(self::$glueMemo[$key])) {
-            return $glued === [] ? self::$glueMemo[$key][0] : $glued;
+        if (isset($this->writer->compare->glueMemo[$key])) {
+            return $glued === [] ? $this->writer->compare->glueMemo[$key][0] : $glued;
         }
-        if (count(self::$glueMemo) >= self::GLUE_MEMO_SIZE) {
-            self::$glueMemo = [];
+        if (count($this->writer->compare->glueMemo) >= self::GLUE_MEMO_SIZE) {
+            $this->writer->compare->glueMemo = [];
         }
-        self::$glueMemo[$key] = [$glued, $options];
+        $this->writer->compare->glueMemo[$key] = [$glued, $options];
 
         return $glued;
     }

@@ -1,0 +1,468 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Block\IncludeShape;
+use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Node;
+
+/**
+ * @internal
+ */
+trait TextFormatRules5
+{
+    /**
+     * C2-W-146: `unattached-caption` reads a line without its line comment, so a comment alone behind the caret and its
+     * blanks is no content the rule reports (carve-js#5201).
+     *
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return bool
+     */
+    protected static function onlyLineCommentBehind(Context $c): bool
+    {
+        if ($c->flat === null || $c->here < 0) {
+            return false;
+        }
+        $at = $c->here + 1 + strspn($c->flat, " \t", $c->here + 1);
+        $node = ($c->flat[$at] ?? '') === "\0" && ($c->flatTypes[$at] ?? '') === 'comment' ? $c->flatNodes[$at] ?? null : null;
+
+        return is_array($node) && ($node['form'] ?? null) === 'line';
+    }
+
+    protected static function canOpenBlockAtLineStart(string $value, Context $c): bool
+    {
+        // A line block has no paragraph block openers. Only a comment fence can
+        // still claim its following lines inside the block, and a caret line takes its backslash (C2-W-146).
+        return $c->lineStart && (!$c->inLineBlock || str_starts_with($value, '%%%') || $value[0] === '^');
+    }
+
+    /**
+     * A line of marks such as `* * *` is a list or quote marker before another block opener, which takes its own
+     * escape (C2-W-088).
+     *
+     * @param string $line
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return array<int, true>
+     */
+    protected static function markerLineOpeners(string $line, Context $c): array
+    {
+        return strlen($line) > 1 && str_contains('-*+>', $line[0]) ? self::nestedOpeners($line, 0, $c) : [];
+    }
+
+    /**
+     * C2-W-088: the escapes of the block openers that the parse of a line that opens a block starts behind its first
+     * opener, on the same line, at the character C2-W-090 escapes.
+     *
+     * @param string $line
+     * @param int $mark The offset the line's own opener takes.
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return array<int, true>
+     */
+    protected static function nestedOpeners(string $line, int $mark, Context $c): array
+    {
+        $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
+        $starts = [];
+        self::blockStarts(Carve::parse($line . "\n"), strlen($line), $starts);
+        $own = [];
+        foreach (array_keys($starts) as $at) {
+            if ($at <= $mark) {
+                continue;
+            }
+            if (ctype_alnum($line[$at])) {
+                $at += strcspn($line, self::PUNCT, $at);
+            } elseif (substr($line, $at, 2) === '--') {
+                $at++;
+            }
+            if (
+                $at < strlen($line) && self::isPunct($line[$at])
+                && ($at === 0 || $line[$at] !== $line[$at - 1] || $line[$at] === '-')
+            ) {
+                $own[$at] = true;
+            }
+        }
+
+        return $own;
+    }
+
+    /**
+     * The offsets on the first line where a block of `$node` other than a paragraph starts.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param int $length
+     * @param array<int, true> $starts
+     *
+     * @return void
+     */
+    protected static function blockStarts(Node $node, int $length, array &$starts): void
+    {
+        foreach ($node->children ?? [] as $child) {
+            if ($child->start < 0 || $child->start >= $length) {
+                continue;
+            }
+            if ($child->type !== 'paragraph') {
+                $starts[$child->start] = true;
+            }
+            if (!isset(Node::INLINE_PARENTS[$child->type])) {
+                self::blockStarts($child, $length, $starts);
+            }
+        }
+    }
+
+    /**
+     * The rest of the line behind the text as the bare write spells it, so the line test reads the whole line
+     * (C2-B-118, C2-B-166): a verbatim node by its spelling, a span by its mark and text, another node by its first
+     * character where its strings hold no backtick; no closing mark is a pipe. Null where the leaf does not tell.
+     *
+     * @param string $value
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return string|null
+     */
+    protected static function restOfLine(string $value, Context $c): ?string
+    {
+        if ($c->flat === null || $c->here < 0) {
+            return null;
+        }
+        $flat = $c->flat;
+        $n = strlen($flat);
+        $rest = '';
+        for ($i = $c->here + strlen($value); $i < $n; $i++) {
+            // The text up to the next node or line end is taken whole.
+            $run = strcspn($flat, "\0\n", $i);
+            $rest .= substr($flat, $i, $run);
+            $i += $run;
+            if ($i >= $n || $flat[$i] === "\n") {
+                break;
+            }
+            $spelled = $c->flatAtoms[$i] ?? self::nodeOnLine($i, $c);
+            if ($spelled === null) {
+                return null;
+            }
+            $break = strpos($spelled, "\n");
+            if ($break !== false) {
+                return $rest . substr($spelled, 0, $break);
+            }
+            $rest .= $spelled;
+        }
+
+        return $rest === '' ? null : $rest;
+    }
+
+    /**
+     * The spelling of the node at offset `$i` of the flat leaf as far as the line test needs it, a line feed where the
+     * line ends inside it; null where it does not tell.
+     *
+     * @param int $i
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     *
+     * @return string|null
+     */
+    protected static function nodeOnLine(int $i, Context $c): ?string
+    {
+        $node = $c->flatNodes[$i] ?? null;
+        if ($node === null) {
+            return null;
+        }
+        $spelled = self::nodeSpelling($node, $c->flatTypes[$i] ?? '', $c->flatFirst[$i] ?? -1);
+
+        // The brace block follows the node's spelling on its line.
+        return $spelled === null || !isset($node['attrs']) ? $spelled : $spelled . BraceBlock::of($node);
+    }
+
+    /**
+     * The spelling of a node on its line without its brace block, as `nodeOnLine()` reads it.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     * @param int $first
+     *
+     * @return string|null
+     */
+    protected static function nodeSpelling(array $node, string $type, int $first): ?string
+    {
+        if (in_array($type, self::TICK_ATOMS, true)) {
+            return $type === 'raw_inline' ? null : self::verbatimSpelling($node, $type);
+        }
+        if ($first <= 0 || $first >= 0x80) {
+            return null;
+        }
+        // C2-B-166: a line comment ends its line, and a row line keeps it as the row's comment.
+        if ($type === 'comment' && ($node['form'] ?? '') === 'line') {
+            // As Inline::comment() writes it: trailing blanks dropped, line feeds as spaces.
+            $value = is_string($node['value'] ?? null) ? str_replace("\n", ' ', rtrim($node['value'], " \t")) : '';
+
+            return ' %%' . ($value !== '' ? ' ' . $value : '') . "\n";
+        }
+        if (Inline::spanMark($type) !== null) {
+            $inner = self::spanText(array_diff_key($node, ['attrs' => true]));
+            if ($inner !== null) {
+                return chr($first) . $inner . 'x';
+            }
+        }
+        // A backtick the node spells before any break stands on the line, which is all a backtick fence asks; a code
+        // span inside spells its own.
+        $tick = self::tickOnLine($node);
+        if ($tick !== null) {
+            return chr($first) . ($tick ? 'x`' : 'x');
+        }
+
+        return Inline::holds($node, '`') ? null : chr($first) . 'x';
+    }
+
+    /**
+     * Whether the node spells a backtick on its first line: in a text, a verbatim node, an alt, the key of a
+     * reference, the destination of an inline link or an attribute value. Null where a break comes first.
+     *
+     * @param array<mixed> $node
+     *
+     * @return bool|null
+     */
+    protected static function tickOnLine(array $node): ?bool
+    {
+        $type = $node['type'] ?? '';
+        if ($type === 'soft_break' || $type === 'hard_break') {
+            return null;
+        }
+        if (in_array($type, self::TICK_ATOMS, true)) {
+            return true;
+        }
+        $found = self::tickInFields($node);
+        if ($found !== false) {
+            return $found;
+        }
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            $found = is_array($child) ? self::tickOnLine($child) : false;
+            if ($found !== false) {
+                return $found;
+            }
+        }
+
+        return Inline::holds(is_array($node['attrs'] ?? null) ? $node['attrs'] : [], '`') ? true : false;
+    }
+
+    /**
+     * The `tickOnLine()` of the string fields a node spells before its content ends.
+     *
+     * @param array<mixed> $node
+     *
+     * @return bool|null
+     */
+    protected static function tickInFields(array $node): ?bool
+    {
+        $target = isset($node['refForm']) ? $node['key'] ?? null : $node['href'] ?? null;
+        foreach ([$node['value'] ?? null, $node['alt'] ?? null, $target] as $field) {
+            $found = is_string($field) ? self::tickBeforeBreak($field) : false;
+            if ($found !== false) {
+                return $found;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param string $value
+     *
+     * @return bool|null Whether a backtick comes before the first line feed; null where the line feed comes first.
+     */
+    protected static function tickBeforeBreak(string $value): ?bool
+    {
+        $tick = strpos($value, '`');
+        if ($tick === false) {
+            return false;
+        }
+        $break = strpos($value, "\n");
+
+        return $break !== false && $break < $tick ? null : true;
+    }
+
+    /**
+     * The spelling of a code span, math or literal node; null for a raw node, whose format follows the span.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     *
+     * @return string|null
+     */
+    protected static function verbatimSpelling(array $node, string $type): ?string
+    {
+        $code = $node['value'] ?? null;
+        if (!is_string($code)) {
+            return null;
+        }
+        $format = $node['format'] ?? null;
+
+        return match ($type) {
+            'math' => (($node['display'] ?? false) === true ? '$$' : '$'),
+            'literal_inline' => '!',
+            default => '',
+        } . Inline::codeSpan($code) . ($type === 'raw_inline' && is_string($format) ? '{=' . $format . '}' : '');
+    }
+
+    /**
+     * The text a paired or braced span holds, a break as a line feed and other markup as `x`; null where a verbatim
+     * node or another node that holds a backtick stands in it.
+     *
+     * @param array<mixed> $node
+     *
+     * @return string|null
+     */
+    protected static function spanText(array $node): ?string
+    {
+        $flat = '';
+        $owners = [];
+        $shielded = [];
+        if (!self::planNodes([$node], '', $flat, $owners, false, $shielded)) {
+            return null;
+        }
+
+        return strtr(substr($flat, 1, -1), "\1", 'x');
+    }
+
+    /**
+     * The openers of C2-W-092 that read on any line of a paragraph: a fence run, a star line, a `{{` line, a table row
+     * and, on the first line of content that goes on, an attribute line.
+     *
+     * @param string $value
+     * @param string $line
+     * @param bool $eol
+     * @param bool $first Whether the line is the first of its paragraph.
+     * @param bool $attaches
+     *
+     * @return bool
+     */
+    protected static function anyLine(string $value, string $line, bool $eol, bool $first, bool $attaches): bool
+    {
+        $len = strlen($line);
+
+        return match ($value[0]) {
+            ':', '%', '`' => LineShapes::isFenceLine($line, 0, $len),
+            '*' => self::starLine($value),
+            '{' => $eol && $first && self::braceLine($value, $attaches),
+            '|' => !$eol || TableBuilder::split($line, 0, $len) !== null,
+            default => false,
+        };
+    }
+
+    /**
+     * C2-B-147, C2-B-157, C2-B-158: whether the leaf before the text holds nothing but blanks, line breaks, images,
+     * display math and comments, so that it may still be a block image or a math block.
+     */
+    protected static function mayTakeCaption(Context $c): bool
+    {
+        if ($c->flat === null || $c->here < 0) {
+            return false;
+        }
+        for ($k = 0; $k < $c->here; $k++) {
+            $ch = $c->flat[$k];
+            if ($ch === ' ' || $ch === "\t" || $ch === "\n") {
+                continue;
+            }
+            $type = $ch === "\0" ? $c->flatTypes[$k] ?? '' : '';
+            $display = $type === 'math'
+                && (($c->flatNodes[$k]['display'] ?? false) === true || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
+            if (!$display && !in_array($type, ['image', 'comment', 'soft_break', 'hard_break'], true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * C2-I-028: where every line of the leaf above a line comment is a whole attribute block, they read as attribute
+     * lines and the comment starts a block of its own; the bare parse holds the same text, so the first brace takes the
+     * backslash without a kind (C2-W-125 case one). Only line comments may follow.
+     */
+    protected static function attributeLinesBeforeComment(Context $c): bool
+    {
+        return $c->leafNodes !== null && $c->textPath === $c->leafPath . '/0' && self::attributeLinesAboveComment($c->leafNodes);
+    }
+
+    /**
+     * `attributeLinesBeforeComment()` for the inline nodes of a leaf.
+     *
+     * @param array<mixed> $nodes
+     */
+    public static function attributeLinesAboveComment(array $nodes): bool
+    {
+        $line = '';
+        $lines = 0;
+        $count = count($nodes);
+        for ($at = 0; $at < $count; $at++) {
+            $node = $nodes[$at];
+            $type = is_array($node) ? ($node['type'] ?? '') : '';
+            if ($type === 'text' && is_string($node['value'] ?? null)) {
+                $line .= $node['value'];
+            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+                $text = rtrim($line, " \t");
+                if ($text === '' || $text[0] !== '{' || !LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {
+                    return false;
+                }
+                $lines++;
+                $line = '';
+            } elseif ($type === 'comment' && ($node['form'] ?? '') === 'line' && $line === '' && $lines > 0) {
+                return self::onlyLineComments($nodes, $at);
+            } else {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the leaf nodes from `$at` on are line comments, each at the start of a line.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     */
+    protected static function onlyLineComments(array $nodes, int $at): bool
+    {
+        $count = count($nodes);
+        for ($start = true; $at < $count; $at++) {
+            $node = $nodes[$at];
+            $type = is_array($node) ? ($node['type'] ?? '') : '';
+            if ($type === 'soft_break' || $type === 'hard_break') {
+                $start = true;
+            } elseif ($start && $type === 'comment' && ($node['form'] ?? '') === 'line') {
+                $start = false;
+            } else {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * C2-B-156: `{{` and `}}` around a whole line. C2-B-090: an attribute line, which attaches only to a block below it,
+     * so only on the first line of content that goes on. Neither interrupts a paragraph (C2-N-002), so only a first line.
+     *
+     * @param string $value
+     * @param bool $attaches
+     *
+     * @return bool
+     */
+    protected static function braceLine(string $value, bool $attaches): bool
+    {
+        if (str_starts_with($value, '{{') && IncludeShape::parse($value, 0, strlen($value)) !== null) {
+            return true;
+        }
+
+        return $attaches && LineShapes::attributeLine($value, 0, strlen($value), new Attrs());
+    }
+
+    protected static function starLine(string $value): bool
+    {
+        return substr_count($value, '*') >= 3 && trim($value, "* \t") === '';
+    }
+}

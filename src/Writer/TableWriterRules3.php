@@ -1,0 +1,559 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Generator;
+use MarkupCarve\Carve\Block\TableBuilder;
+
+/**
+ * @internal
+ */
+trait TableWriterRules3
+{
+    /**
+     * C2-B-169: a backtick of a quoted title can pair with one in a later cell, so a written line splits otherwise.
+     *
+     * @param array<array<string>> $lines
+     */
+    private static function splitsOtherwise(array $lines): bool
+    {
+        foreach ($lines as $segments) {
+            $line = '|' . implode('|', $segments) . '|';
+            if (str_contains($line, '`') && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a link or image of the row has a title with a backtick.
+     *
+     * @param array<mixed> $node
+     */
+    private static function titleTicks(array $node): bool
+    {
+        if (is_string($node['tooltip'] ?? null) && str_contains($node['tooltip'], '`')) {
+            return true;
+        }
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && self::titleTicks($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-B-169: a bare backtick run of one cell can pair with a run of a later cell of its line and hide the pipes
+     * between them. The cells of a row that hold a backtick, up to two.
+     *
+     * @param array<mixed> $row
+     */
+    private static function tickedCells(array $row): int
+    {
+        $count = 0;
+        foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $cell) {
+            if (is_array($cell) && self::holdsTick($cell) && ++$count >= 2) {
+                break;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Whether each of `$cells` holds text only, with no sigil glued before a backtick, and no cell of the row has a
+     * backtick glued behind a span (C2-W-125 case six): where the opener of the span is such a run, the round reports
+     * its backtick kind; anything else is left to the rounds.
+     *
+     * The cell behind the hidden pipe starts with a letter, a digit or a backtick of its text: a span or punctuation
+     * there is compared again in the round, which can ask for more.
+     *
+     * @param array<mixed> $row
+     * @param string $path
+     * @param array<int, string> $cells The first character written behind the hidden pipe, by cell.
+     */
+    private function plainTicks(array $row, string $path, array $cells): bool
+    {
+        $nodes = [];
+        foreach ($this->spans->rows[$path] ?? self::rowCells($row, $path) as [$cell]) {
+            $nodes[] = $cell;
+        }
+        foreach ($cells as $at => $char) {
+            $next = self::cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
+            $text = is_array($next) && ($next['type'] ?? '') === 'text';
+            if (!ctype_alnum($char) && !($char === '`' && $text)) {
+                return false;
+            }
+        }
+        foreach ($nodes as $index => $cell) {
+            if (RepairPlanner::gluedTicks($cell) !== [] || (isset($cells[$index]) && !self::plainText($cell))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the cell is one paragraph of text with no sigil glued before a backtick.
+     *
+     * @param array<mixed> $cell
+     */
+    private static function plainText(array $cell): bool
+    {
+        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
+        if (count($blocks) !== 1) {
+            return false;
+        }
+        foreach (self::cellInlines($cell) as $child) {
+            $value = is_array($child) && ($child['type'] ?? '') === 'text' ? $child['value'] ?? null : null;
+            if (!is_string($value) || preg_match('/[!$]`/', $value) === 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The inline nodes of the first block of a cell.
+     *
+     * @return array<mixed>
+     */
+    private static function cellInlines(mixed $cell): array
+    {
+        $block = is_array($cell) && is_array($cell['children'] ?? null) ? $cell['children'][0] ?? null : null;
+
+        return is_array($block) && is_array($block['children'] ?? null) ? $block['children'] : [];
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function holdsTick(array $node): bool
+    {
+        if (in_array($node['type'] ?? '', ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
+            return true;
+        }
+        if (is_string($node['value'] ?? null) && str_contains($node['value'], '`')) {
+            return true;
+        }
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && self::holdsTick($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $row
+     * @param string $path
+     *
+     * @return \Generator<int, array{0: array<mixed>, 1: string}> Each cell and its path.
+     */
+    private static function rowCells(array $row, string $path): Generator
+    {
+        foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $at => $cell) {
+            if (is_array($cell)) {
+                yield [$cell, $path . '/children/' . $at];
+            }
+        }
+    }
+
+    /**
+     * C2-W-065, C2-W-098: a row attribute glued to the closing pipe.
+     *
+     * @param array<mixed> $row
+     * @param string $path
+     *
+     * @return string
+     */
+    private function rowAttributes(array $row, string $path): string
+    {
+        return BraceBlock::of($row);
+    }
+
+    /**
+     * The prefix and the content lines of a cell (C2-W-062, C2-W-063).
+     *
+     * @param array<mixed> $cell
+     * @param string $path
+     * @param bool $head
+     * @param bool $bodyHeader
+     * @param int $below The continuation rows recorded for the cell's row.
+     * @param int $covers The columns the cell covers in the written row.
+     *
+     * @return array{0: string, 1: array<int, array<int, string>>}
+     */
+    private function cell(array $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers): array
+    {
+        if (isset($cell['span'])) {
+            return $this->mark($cell, $path, $head, $bodyHeader);
+        }
+        $header = !$bodyHeader && ($cell['header'] ?? false) === true ? '=' : '';
+        $this->unspellable($cell, $path);
+        $prefix = $header . BraceBlock::of($cell, ['mark' => self::alignmentMark($cell), 'pipes' => true]);
+        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
+        $lines = $this->registerWraps($path, $below, $cell, $covers);
+        $content = $this->content($blocks, $path, $this->tickedRow);
+        $visibleContent = $this->w->repairTrace?->decode($content)['source'] ?? $content;
+        $this->loseLeadingBlank($visibleContent, $blocks, $path);
+
+        $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
+        $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
+        $last = end($inlines);
+        $terminalHardBreak = is_array($last) && ($last['type'] ?? '') === 'hard_break';
+
+        return [$prefix, $this->escapedLead($this->fragments($content, $lines, $path, $terminalHardBreak, $blocks))];
+    }
+
+    /**
+     * C2-W-063, C2-B-184: a cell whose first line holds only a span mark is written with an escape, since span marks
+     * are read from the first line of the row.
+     *
+     * @param array<int, array<int, string>> $fragments
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function escapedLead(array $fragments): array
+    {
+        $lead = $fragments[0][0] ?? '';
+        $visible = $this->w->repairTrace?->decode($lead)['source'] ?? $lead;
+        if ($visible === '^' || $visible === '<') {
+            $fragments[0][0] = '\\' . $lead;
+        }
+
+        return $fragments;
+    }
+
+    /**
+     * C2-B-171, C2-W-117: the padding of a pipe cell is trimmed, so a space or a tab that starts its content is lost
+     * by the text that holds it.
+     *
+     * @param string $content
+     * @param array<mixed> $blocks
+     * @param string $path
+     *
+     * @return void
+     */
+    private function loseLeadingBlank(string $content, array $blocks, string $path): void
+    {
+        if ($content === '' || ($content[0] !== ' ' && $content[0] !== "\t")) {
+            return;
+        }
+        $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
+        $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
+        foreach ($inlines as $at => $inline) {
+            if (!is_array($inline) || ($inline['type'] ?? '') !== 'text') {
+                break;
+            }
+            if (Inline::str($inline, 'value') !== '') {
+                $this->w->lose($path . '/children/0/children/' . $at, 'text', 'value');
+
+                return;
+            }
+        }
+        $this->w->lose($path, 'table_cell', 'children');
+    }
+
+    /**
+     * @param array<mixed> $cell
+     */
+    private static function alignmentMark(array $cell): string
+    {
+        $align = is_string($cell['align'] ?? null) ? (self::ALIGN_MARKS[$cell['align']] ?? '') : '';
+        $valign = is_string($cell['valign'] ?? null) ? (self::VALIGN_MARKS[$cell['valign']] ?? '') : '';
+
+        return $valign === '' ? $align : ($align === '' ? '?' : $align) . $valign;
+    }
+
+    private static function typeOf(mixed $node): string
+    {
+        return is_array($node) && is_string($node['type'] ?? null) ? $node['type'] : '';
+    }
+
+    /**
+     * C2-L-036: what the delimited form of a table without rows cannot hold: a head, a foot, a comment, the attributes
+     * of a body and what a body holds.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return void
+     */
+    private function loseEmptyGroups(array $node, string $path): void
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
+            if (!is_array($group)) {
+                continue;
+            }
+            $at = $path . '/children/' . $g;
+            $type = self::typeOf($group);
+            if ($type !== 'table_body') {
+                $this->w->lose($at, $type, null);
+
+                continue;
+            }
+            if (isset($group['attrs'])) {
+                $this->w->lose($at, $type, 'attrs');
+            }
+            foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $e => $entry) {
+                if (is_array($entry)) {
+                    $this->w->lose($at . '/children/' . $e, self::typeOf($entry), null);
+                }
+            }
+        }
+    }
+
+    /**
+     * C2-W-063: a mark is written bare, with the header mark in the head only.
+     *
+     * @param array<mixed> $cell
+     * @param string $path
+     * @param bool $head
+     * @param bool $bodyHeader
+     *
+     * @return array{0: string, 1: array<int, array<int, string>>}
+     */
+    private function mark(array $cell, string $path, bool $head, bool $bodyHeader): array
+    {
+        $this->markLoss($cell, $path, isset($this->blocked[$path]) ? $head || $bodyHeader : null);
+
+        return [$head ? '=' : '', [[$cell['span'] === 'colspan' ? '<' : '^']]];
+    }
+
+    /**
+     * C2-W-063, C2-A-092: a mark cell reads back with `header` false, no children and no other field, so the first
+     * field that differs from that is lost. One entry per cell, as the carve-js read-back comparison reports it.
+     *
+     * A mark that joins nothing reads back as a text cell (C2-B-173), a header cell where its row reads as one, so its
+     * `header` or else its `span` differs, the first in node order.
+     *
+     * @param array<mixed> $cell
+     * @param string $path
+     * @param bool|null $blockedHeader The header of the read-back cell of a mark that joins nothing, else null.
+     *
+     * @return void
+     */
+    private function markLoss(array $cell, string $path, ?bool $blockedHeader): void
+    {
+        if ($blockedHeader !== null) {
+            $field = ($cell['header'] ?? false) !== $blockedHeader ? 'header' : 'span';
+            $this->w->lose($path, 'table_cell', $field);
+            $cell = ['children' => $cell['children'] ?? null];
+        }
+        foreach ($cell as $field => $value) {
+            $kept = match ($field) {
+                'type', 'pos', 'span', 'children' => true,
+                'header' => $value === false,
+                default => false,
+            };
+            if (!$kept) {
+                $this->w->lose($path, 'table_cell', (string)$field);
+
+                break;
+            }
+        }
+        foreach (is_array($cell['children'] ?? null) ? $cell['children'] : [] as $at => $block) {
+            $this->w->lose($path . '/children/' . $at, self::typeOf($block), null);
+        }
+    }
+
+    /**
+     * The mark cells of one group that join nothing, by the rule the reader applies to the written marks (C2-B-172): a
+     * `<` needs a cell of one row that ends at its left, a `^` a cell of one column that ends above it, in the group.
+     *
+     * @param array<mixed> $items
+     * @param string $path
+     *
+     * @return array<string, true>
+     */
+    private function blockedMarks(array $items, string $path): array
+    {
+        $rows = [];
+        foreach ($items as $at => $item) {
+            if (is_array($item) && ($item['type'] ?? '') === 'table_row') {
+                $rows[$path . '/children/' . $at] = $item;
+            }
+        }
+        if (!$this->hasMarks($rows)) {
+            return [];
+        }
+        // The covering cells by number: their first row and column and their spans, so a wide table stays small.
+        $cover = ['row' => [], 'col' => [], 'colspan' => [], 'rowspan' => []];
+        $blocked = [];
+        $previous = [];
+        $r = 0;
+        foreach ($rows as $rowPath => $row) {
+            $current = [];
+            $c = 0;
+            foreach ($this->spans->rows[$rowPath] ?? self::rowCells($row, (string)$rowPath) as [$cell, $cellPath]) {
+                $span = $cell['span'] ?? null;
+                $target = self::markTarget($span, $cover, [$previous, $current], [$r, $c]);
+                if ($target === null) {
+                    if ($span !== null) {
+                        $blocked[$cellPath] = true;
+                    }
+                    $target = count($cover['row']);
+                    $cover['row'][] = $r;
+                    $cover['col'][] = $c;
+                    $cover['colspan'][] = 1;
+                    $cover['rowspan'][] = 1;
+                } else {
+                    $cover[$span === 'colspan' ? 'colspan' : 'rowspan'][$target]++;
+                }
+                $current[$c] = $target;
+                $c++;
+            }
+            $previous = $current;
+            $r++;
+        }
+
+        return $blocked;
+    }
+
+    /**
+     * @param array<array<mixed>> $rows By row path.
+     *
+     * @return bool
+     */
+    private function hasMarks(array $rows): bool
+    {
+        foreach ($rows as $rowPath => $row) {
+            foreach ($this->spans->rows[$rowPath] ?? self::rowCells($row, (string)$rowPath) as [$cell]) {
+                if (isset($cell['span'])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The covering cell a mark at row `$r` and column `$c` joins, as TableBuilder::spanTarget() reads it, or null.
+     *
+     * @param mixed $span
+     * @param array{row: array<int>, col: array<int>, colspan: array<int>, rowspan: array<int>} $cover
+     * @param array{0: array<int, int>, 1: array<int, int>} $lines The covering cell of each column of the row above
+     *   and of this row so far.
+     * @param array{0: int, 1: int} $at
+     *
+     * @return int|null
+     */
+    private static function markTarget(mixed $span, array $cover, array $lines, array $at): ?int
+    {
+        [$r, $c] = $at;
+        if ($span === 'colspan') {
+            $left = $lines[1][$c - 1] ?? null;
+
+            return $left !== null && $cover['rowspan'][$left] === 1 && $cover['col'][$left] + $cover['colspan'][$left] === $c
+                ? $left : null;
+        }
+        if ($span !== 'rowspan') {
+            return null;
+        }
+        $above = $lines[0][$c] ?? null;
+
+        return $above !== null && $cover['colspan'][$above] === 1 && $cover['row'][$above] + $cover['rowspan'][$above] === $r
+            ? $above : null;
+    }
+
+    /**
+     * C2-W-011: the cell fields no source spells.
+     *
+     * @param array<mixed> $cell
+     * @param string $path
+     *
+     * @return void
+     */
+    private function unspellable(array $cell, string $path): void
+    {
+        foreach (['scope', 'headerIds'] as $field) {
+            if (isset($cell[$field])) {
+                $this->w->lose($path, 'table_cell', $field);
+            }
+        }
+        if (($cell['valign'] ?? null) === 'baseline') {
+            $this->w->lose($path, 'table_cell', 'valign');
+        }
+    }
+
+    /**
+     * The content of a cell, whose only block is a cell paragraph (`FlatSlots`).
+     *
+     * @param array<mixed> $blocks
+     * @param string $path
+     * @param bool $kind
+     *
+     * @return string
+     */
+    private function content(array $blocks, string $path, bool $kind): string
+    {
+        $block = $blocks[0] ?? null;
+        if (!is_array($block)) {
+            return '';
+        }
+        $inlines = is_array($block['children'] ?? null) ? $block['children'] : [];
+        $c = new Context();
+        $c->writerState = $this->w;
+        $c->inCell = true;
+        $c->tickedTitles = $this->tickedTitles;
+        $c->cellKind = $kind;
+        $c->blockLines = false;
+        $c->counts = Inline::counts($inlines);
+        $outer = $this->w->takeSmartRun();
+        $content = $this->inline->content($inlines, $path . '/children/0/children', $c, -1);
+        if (Inline::endsInLoneEmptyText($inlines)) {
+            $this->w->lose($path . '/children/0', 'cell_paragraph', null);
+        }
+        if ($this->w->takeSmartRun()) {
+            SmartReadBack::leafReadBack($this->w, $inlines, $content, $path . '/children/0', 'cell');
+        }
+        $this->w->smartRun = $outer;
+
+        return $content;
+    }
+
+    /**
+     * The fragments of a cell by continuation line (C2-L-020); without wraps a line break has no spelling (C2-W-067).
+     *
+     * @param string $content
+     * @param array<array{0: int, 1: int}> $lines The continuation line and the covered column of each wrap.
+     * @param string $path
+     * @param bool $terminalHardBreak
+     * @param array<mixed> $blocks
+     *
+     * @return array<int, array<int, string>> By line and covered column.
+     */
+    private function fragments(string $content, array $lines, string $path, bool $terminalHardBreak, array $blocks): array
+    {
+        if ($lines !== []) {
+            // C2-B-184: the fragments join column by column, so the content holds them by covered column, then line.
+            usort($lines, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
+            $fragments = [];
+            foreach (explode("\n", $content) as $k => $fragment) {
+                [$line, $col] = $k === 0 ? [0, 0] : ($lines[$k - 1] ?? [$k, 0]);
+                $fragments[$line][$col] = $fragment;
+            }
+
+            return $fragments;
+        }
+        if (str_contains($content, "\n")) {
+            if (!$terminalHardBreak || !str_ends_with($content, "\\\n") || substr_count($content, "\n") !== 1) {
+                $this->loseLineFeed($blocks, $path);
+            }
+            $content = str_replace("\n", ' ', $content);
+        }
+
+        return [[$content]];
+    }
+}

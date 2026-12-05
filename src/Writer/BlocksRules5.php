@@ -1,0 +1,575 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Closure;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\Tables;
+
+/**
+ * @internal
+ */
+trait BlocksRules5
+{
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     * @param string $marker
+     * @param bool $tight
+     *
+     * @return void
+     */
+    private function listItem(array $node, string $path, string $prefix, string $marker, bool $tight): void
+    {
+        $this->checkAttrs($node, $path);
+        // C2-W-051: the attributes of an item are glued to its marker.
+        $head = $marker . BraceBlock::of($node);
+        // C2-W-025, C2-B-040: an uppercase marker with a dot takes two spaces.
+        $gap = strlen($marker) >= 2 && str_ends_with($marker, '.') && ctype_upper($marker[0]) ? '  ' : ' ';
+        $task = is_array($node['task'] ?? null) ? $node['task'] : null;
+        $box = $task === null ? '' : '[' . (is_string($task['mark'] ?? null) ? $task['mark'] : ' ') . '] ';
+        $this->w->boxLead = $task === null ? ($this->w->lead ?? $prefix) . $head . $gap : null;
+        // C2-B-043: a bare dot right behind a bare dot opens no list, so a list first in this body takes numbers.
+        $this->w->bareDotLead = $marker === '.' && $task === null ? ($this->w->lead ?? $prefix) . $head . $gap : null;
+        $this->body($node, $path, $prefix, $head . $gap . $box, strlen($marker) + strlen($gap), $tight);
+    }
+
+    /**
+     * C2-W-060, C2-W-114: terms and descriptions with no blank line between them.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function definitionList(array $node, string $path, string $prefix): void
+    {
+        $entries = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if ($entries === []) {
+            $this->w->lose($path, 'definition_list', null);
+
+            return;
+        }
+        $first = array_values(array_filter($entries, static fn ($e): bool => is_array($e) && ($e['type'] ?? '') !== 'comment'))[0] ?? null;
+        if (($first['type'] ?? '') !== 'definition_term') {
+            // C2-W-117: a list that opens with a description reads back as a paragraph.
+            $this->w->lose($path, 'definition_list', null);
+        }
+        $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
+        $this->untrackedDepth++;
+        try {
+            // C2-B-067: entries opened behind a marker-line lead stand at that lead's column.
+            $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
+        } finally {
+            $this->untrackedDepth--;
+        }
+    }
+
+    /**
+     * The longest colon run among the fenced containers below `node`, or 0 (C2-W-039).
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return int
+     */
+    private function runsBelow(array $node, string $path): int
+    {
+        if (isset($this->longestRunByPath[$path])) {
+            return $this->longestRunByPath[$path];
+        }
+        $longest = 0;
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $child) {
+            if (!is_array($child)) {
+                continue;
+            }
+            if (($child['type'] ?? '') === 'block_extension') {
+                $longest = max($longest, self::extensionRun($child));
+
+                continue;
+            }
+            $below = $this->runsBelow($child, $path . '/children/' . $at);
+            $longest = max($longest, $this->hasColonRun($child, $path . '/children/' . $at) ? max(3, $below + 1) : $below);
+        }
+
+        return $this->longestRunByPath[$path] = $longest;
+    }
+
+    /**
+     * The colon run of the source form of an extension node, or 0 where that form has none.
+     *
+     * @param array<mixed> $node
+     *
+     * @return int
+     */
+    private static function extensionRun(array $node): int
+    {
+        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        if (
+            ($source['form'] ?? '') !== 'div' || !is_string($source['body'] ?? null)
+            || ExtensionSource::titlePart('div', $source['title'] ?? null) === null
+        ) {
+            return 0;
+        }
+
+        return strlen(self::sourceRun('div', self::sourceLines('div', $source['body'])));
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function hasColonRun(array $node, string $path): bool
+    {
+        $type = $node['type'] ?? '';
+        if ($type === 'block_quote') {
+            return $this->w->fact($path, 'fenced') === true;
+        }
+
+        return in_array($type, ['div', 'admonition', 'directive', 'figure_group', 'line_block'], true);
+    }
+
+    /**
+     * A block between an opener and a closer of one colon run. C2-W-032: an empty body is one blank line.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     * @param string $opener
+     * @param bool $blankWhenEmpty
+     * @param \Closure(): void $write
+     *
+     * @return void
+     */
+    private function fenced(array $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
+    {
+        $run = str_repeat(':', max(3, $this->runsBelow($node, $path) + 1));
+        $this->w->emit($prefix, $run . $opener);
+        $mark = count($this->w->lines);
+        $this->fencedAncestors++;
+        $priorRun = $this->fenceRun;
+        $this->fenceRun = strlen($run);
+        // C2-B-015: a list marker interrupts a paragraph only where the paragraph's container is an open list's item.
+        $priorOwner = $this->bodyOwner;
+        $this->bodyOwner = 'fenced';
+        try {
+            $write();
+        } finally {
+            $this->fencedAncestors--;
+            $this->fenceRun = $priorRun;
+            $this->bodyOwner = $priorOwner;
+        }
+        if (count($this->w->lines) === $mark && $blankWhenEmpty) {
+            $this->w->emit($prefix, '');
+        }
+        if (!isset($this->w->openFences[$path])) {
+            $this->w->emit($prefix, $run);
+        }
+    }
+
+    /**
+     * C2-W-031, C2-W-082: a quote with `>` lines, or as a quote fence where the sidecar records that form.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function blockQuote(array $node, string $path, string $prefix): void
+    {
+        $this->attributeLine($node, $path, $prefix);
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if ($this->w->fact($path, 'fenced') === true) {
+            $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
+        } elseif ($children === []) {
+            $this->w->emit($prefix, '>');
+        } else {
+            $this->w->lead = ($this->w->lead ?? $prefix) . '> ';
+            $this->w->leadSkip = strlen($this->w->lead) - strlen($prefix) - 2;
+            $this->blocks($children, $path . '/children', $prefix . '> ');
+            if ($this->w->lead !== null) {
+                $this->w->emit($prefix, '');
+            }
+        }
+        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+    }
+
+    /**
+     * C2-B-119: the quoted title of an opener is one line of inline content.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return string
+     */
+    private function titleTail(array $node, string $path): string
+    {
+        $title = null;
+        if (is_array($node['title'] ?? null)) {
+            $c = $this->context($node['title'], false);
+            $c->blockLines = false;
+            $outer = $this->w->takeSmartRun();
+            $title = $this->inline->content($node['title'], $path . '/title', $c, 0x22);
+            if ($this->w->takeSmartRun()) {
+                SmartReadBack::leafReadBack($this->w, $node['title'], $title, $path, 'title');
+            }
+            $this->w->smartRun = $outer;
+        }
+
+        return $this->openerTail($node, $path, $title, $title === null ? '' : self::titleQuotes($title));
+    }
+
+    /**
+     * C2-W-040: a double quote the title reader would take as the closing one takes a backslash. Markup such as a link
+     * title or an attribute value writes it bare; the inline writer already escapes one of text.
+     */
+    public static function titleQuotes(string $spelled): string
+    {
+        if (!str_contains($spelled, '"')) {
+            return $spelled;
+        }
+        $out = '';
+        $from = 0;
+        $length = strlen($spelled);
+        for ($at = 0; $at < $length; $at++) {
+            if ($spelled[$at] === '\\') {
+                $at++;
+            } elseif ($spelled[$at] === '"') {
+                $out .= substr($spelled, $from, $at - $from) . '\\';
+                $from = $at;
+            }
+        }
+
+        return $out . substr($spelled, $from);
+    }
+
+    /**
+     * C2-W-039, C2-W-120: the name of a plain div is its first class, where that class can be a name.
+     *
+     * @param array<mixed> $node
+     *
+     * @return string|null
+     */
+    private function divName(array $node): ?string
+    {
+        $first = self::classes($node)[0] ?? null;
+        if ($first === null || !BraceBlock::isName($first)) {
+            return null;
+        }
+
+        if (isset(Tables::DIV_NAME_KINDS[$first])) {
+            return null;
+        }
+        foreach ($this->w->extensions as $extension) {
+            $definitions = is_string($extension) ? Standard::definitions($extension) ?? [] : [$extension];
+            foreach ($definitions as $definition) {
+                if ($definition instanceof ExtensionDefinition && $definition->matcher === ['form' => 'div', 'name' => $first]) {
+                    return null;
+                }
+            }
+        }
+
+        return $first;
+    }
+
+    /**
+     * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068).
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function usesHardBreakOpener(array $node, string $path): bool
+    {
+        $classes = self::classes($node);
+        if (end($classes) !== 'hardbreaks' || isset($node['title']) || isset($node['groupLabel'])) {
+            return false;
+        }
+
+        return $this->w->fact($path, 'hardBreakOpener') !== false && !self::softBreakBelow($node);
+    }
+
+    /**
+     * C2-L-034: with no fact the opener is used only when every line break in the div is a hard break.
+     *
+     * @param array<mixed> $node
+     *
+     * @return bool
+     */
+    private static function softBreakBelow(array $node): bool
+    {
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child) && (($child['type'] ?? '') === 'soft_break' || self::softBreakBelow($child))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function div(array $node, string $path, string $prefix): void
+    {
+        $classes = self::classes($node);
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if ($this->usesHardBreakOpener($node, $path)) {
+            $this->attributeLine($node, $path, $prefix, ['skipClasses' => [count($classes) - 1]]);
+            $this->fenced($node, $path, $prefix, ' \\', true, function () use ($children, $path, $prefix): void {
+                $this->bareBreaks = true;
+                $this->blocks($children, $path . '/children', $prefix);
+                $this->bareBreaks = false;
+            });
+
+            return;
+        }
+        $named = $this->divName($node);
+        $name = $this->w->prewritten === $path && $named !== null && BraceBlock::of($node, ['skipClasses' => [0]]) === ''
+            ? null : $named;
+        $this->attributeLine($node, $path, $prefix, $name === null ? [] : ['skipClasses' => [0]]);
+        $opener = ($name === null ? '' : ' ' . $name) . $this->titleTail($node, $path);
+        $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
+    }
+
+    /**
+     * C2-W-039: an admonition and a directive are named by their kind.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function namedDiv(array $node, string $path, string $prefix): void
+    {
+        $this->attributeLine($node, $path, $prefix);
+        if (isset($node['tocTarget'])) {
+            $this->w->lose($path, 'directive', 'tocTarget');
+        }
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $opener = ' ' . Inline::str($node, 'kind') . $this->titleTail($node, $path);
+        $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
+    }
+
+    /**
+     * C2-W-059: the comments between a figure group and its caption stand between the closer and the caption line.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function figureGroup(array $node, string $path, string $prefix): void
+    {
+        if ($this->figureGroupDepth > 0) {
+            $this->w->lose($path, 'figure_group', null);
+        }
+        $this->attributeLine($node, $path, $prefix);
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $count = count($children);
+        $after = 0;
+        while (
+            self::hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
+            && ($children[$count - 1 - $after]['type'] ?? '') === 'comment'
+        ) {
+            $after++;
+        }
+        $inside = array_slice($children, 0, $count - $after);
+        $this->fenced($node, $path, $prefix, ' figure', true, function () use ($inside, $path, $prefix): void {
+            $this->figureGroupDepth++;
+            try {
+                $this->blocks($inside, $path . '/children', $prefix);
+            } finally {
+                $this->figureGroupDepth--;
+            }
+        });
+        for ($at = $count - $after; $at < $count; $at++) {
+            if (is_array($children[$at])) {
+                $this->comment($children[$at], $path . '/children/' . $at, $prefix);
+            }
+        }
+        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+    }
+
+    /**
+     * C2-W-059, C2-A-082: a code block with a caption, the comments that follow it, then the caption.
+     *
+     * @param array<mixed> $nodes
+     * @param int $at
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return int
+     */
+    private function captionedCode(array $nodes, int $at, string $path, string $prefix): int
+    {
+        $node = is_array($nodes[$at]) ? $nodes[$at] : [];
+        if (($node['type'] ?? null) === 'code_block') {
+            $this->codeBlock($node, $path . '/' . $at, $prefix, false);
+        } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
+            return $at;
+        }
+        $last = $at;
+        for (
+            $next = $nodes[$last + 1] ?? null; is_array($next) && ($next['type'] ?? '') === 'comment'
+            && ($next['form'] ?? '') === 'line'; $next = $nodes[$last + 1] ?? null
+        ) {
+            $last++;
+            $this->comment($next, $path . '/' . $last, $prefix);
+        }
+        $this->caption(self::writtenCaption($node), $path . '/' . $at . '/caption', $prefix);
+
+        return $last;
+    }
+
+    /**
+     * C2-W-032, C2-W-080: one line of source per `line`; an empty line block has its closer below its opener.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function lineBlock(array $node, string $path, string $prefix): void
+    {
+        $this->attributeLine($node, $path, $prefix);
+        $lines = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $this->fenced($node, $path, $prefix, ' |', false, function () use ($lines, $path, $prefix): void {
+            $this->bareBreaks = true;
+            foreach ($lines as $at => $line) {
+                if (is_array($line) && ($line['type'] ?? '') === 'comment') {
+                    $this->comment($line, $path . '/children/' . $at, $prefix);
+
+                    continue;
+                }
+                $inlines = is_array($line) && is_array($line['children'] ?? null) ? $line['children'] : [];
+                $lazy = $this->takeLazyComments($inlines, $path . '/children/' . $at . '/children/');
+                // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
+                $blanks = [];
+                while ($inlines !== [] && self::blankText(end($inlines))) {
+                    array_pop($inlines);
+                    $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                }
+                $c = $this->context($inlines, true);
+                $c->inLineBlock = true;
+                $outer = $this->w->takeSmartRun();
+                $text = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
+                // C2-B-123: bare, a line of three or more colons closes the line block. C2-W-090 escapes its first
+                // colon, also behind the spaces that C2-B-130 keeps as content (carve#6944); a tab there has no spelling.
+                if (preg_match('/^[ \t]*:{3,}[ \t]*$/', $text) === 1) {
+                    $lead = strspn($text, ' ');
+                    if ($text[$lead] === ':') {
+                        $text = substr($text, 0, $lead) . '\\' . substr($text, $lead);
+                    } else {
+                        $this->w->lose($path . '/children/' . $at . '/children/0', 'text', null);
+                        $this->w->lose('', 'document', null);
+                    }
+                }
+                $text = self::endContent($text, $inlines, $c);
+                if ($this->w->takeSmartRun()) {
+                    SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
+                }
+                $this->w->smartRun = $outer;
+                $this->w->emit($prefix, $text);
+                if ($lazy !== []) {
+                    foreach ($lazy as $lazyPath => $comment) {
+                        $this->lazyComment($comment, $lazyPath, $prefix);
+                    }
+                    // The spaces before the comment do not end the line in the tree.
+                    foreach ($blanks as $blank) {
+                        $this->w->lose($blank, 'text', 'value');
+                    }
+                }
+            }
+            $this->bareBreaks = false;
+        });
+    }
+
+    /**
+     * Takes the run of line comments that ends a line of a line block off its inlines, by path in source order: each is
+     * a lazy line below the line (carve#6472). CC-327, C2-B-135: any other line comment of the line reads back as text.
+     *
+     * @param array<mixed> $inlines
+     * @param string $path
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function takeLazyComments(array &$inlines, string $path): array
+    {
+        $isLine = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? '') === 'comment'
+            && ($node['form'] ?? '') === 'line';
+        $lazy = [];
+        for ($last = end($inlines); is_array($last) && $isLine($last); $last = end($inlines)) {
+            $lazy[$path . (count($inlines) - 1)] = $last;
+            array_pop($inlines);
+        }
+        foreach ($inlines as $at => $inline) {
+            if ($isLine($inline)) {
+                $this->w->lose($path . $at, 'comment', null);
+            }
+        }
+
+        return array_reverse($lazy, true);
+    }
+
+    /**
+     * C2-B-024: a line comment at the end of a line of a stanza is a lazy comment-only line, which its containers do not
+     * own. At the top level every line is owned, so it has no spelling there.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function lazyComment(array $node, string $path, string $prefix): void
+    {
+        if ($prefix === '') {
+            $this->w->lose($path, 'comment', null);
+
+            return;
+        }
+        $value = Inline::str($node, 'value');
+        if (str_contains($value, "\n")) {
+            $this->w->lose($path, 'comment', 'value');
+            $value = str_replace("\n", ' ', $value);
+        }
+        $kept = rtrim($value, " \t");
+        if ($kept !== $value) {
+            $this->w->lose($path, 'comment', 'value');
+        }
+        $this->w->emit('', $kept === '' ? '%%' : '%% ' . $kept);
+    }
+
+    /**
+     * @param array<mixed> $children
+     *
+     * @return bool
+     */
+    private static function onlyBlankText(array $children): bool
+    {
+        foreach ($children as $child) {
+            if (!self::blankText($child)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

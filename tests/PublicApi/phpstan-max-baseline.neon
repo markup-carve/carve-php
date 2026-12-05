@@ -2113,24 +2113,6 @@ parameters:
 			path: ../../src/Writer/BlankLines.php
 
 		-
-			message: '#^Cannot access offset string on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: ../../src/Writer/Blocks.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Blocks\:\:containers\(\) should return array\<string\> but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Blocks.php
-
-		-
-			message: '#^Parameter \#1 \$value of function count expects array\|Countable, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Blocks.php
-
-		-
 			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$f \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -2347,43 +2329,7 @@ parameters:
 			path: ../../src/Writer/RepairPlanner.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareCandidate\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareSource\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 5
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:isolatedBlock\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:markedCandidate\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
 			message: '#^Parameter \#1 \$trial of method MarkupCarve\\Carve\\Writer\\RepairPlanner\:\:yieldsToKey\(\) expects array\<int, array\{string, int\}\>, array\<array\{string, int\}\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
-			message: '#^Parameter \#2 \$stop of static method MarkupCarve\\Carve\\Json\\TreeEquality\:\:fingerprintParts\(\) expects array\<string, true\>, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
-			message: '#^Parameter \#3 \$expected of static method MarkupCarve\\Carve\\Writer\\ReadbackRound\:\:compare\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Writer/RepairPlanner.php
@@ -2413,109 +2359,7 @@ parameters:
 			path: ../../src/Writer/TableWriter.php
 
 		-
-			message: '#^Cannot access offset 0 on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Cannot access offset 1 on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Cannot access offset 2 on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Cannot access offset string on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Cannot use array destructuring on mixed\.$#'
-			identifier: offsetAccess.nonArray
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Text\:\:bounds\(\) should return array\{int, int\} but returns array\{mixed, mixed\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Text\:\:nextOf\(\) should return int\|false but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Text.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Writer\\Width\:\:clusters\(\) should return array\<string\> but returns array\.$#'
 			identifier: return.type
 			count: 1
 			path: ../../src/Writer/Width.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:linkKeys\(\) should return array\<string, true\> but returns array\<true\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:pendingByLeaf\(\) should return array\<int, array\<int\>\> but returns array\<list\<int\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:scopedKeep\(\) should return array\<int, true\>\|null but returns array\<true\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$passes of static method MarkupCarve\\Carve\\Writer\\Writer\:\:groupPasses\(\) expects array\<int, MarkupCarve\\Carve\\Writer\\RepairPlanner\>, array\<MarkupCarve\\Carve\\Writer\\RepairPlanner\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareSource\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:canonicalRepeatedGroups\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:writeInternal\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php
-
-		-
-			message: '#^Parameter \#3 \$map of static method MarkupCarve\\Carve\\Writer\\Writer\:\:isolatedLayout\(\) expects array\<int, int\>, array\<int\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Writer.php

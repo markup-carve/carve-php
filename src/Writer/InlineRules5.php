@@ -1,0 +1,570 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Inline\Chars;
+
+/**
+ * @internal
+ */
+trait InlineRules5
+{
+    /**
+     * C2-W-125 case six: the glued backtick takes its backslash in every write of the rounds, their trials too
+     * (carve-js `escapeGluedBacktick`). The trace records that its write placed this or a text prefix.
+     *
+     * @param string $prefix
+     * @param string $value
+     * @param mixed $before
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private static function traceGluedTick(string $prefix, string $value, mixed $before, Context $c): void
+    {
+        if ($prefix !== '' && $c->writerState?->repairTrace !== null) {
+            $c->writerState->repairTrace->repaired = true;
+        }
+        if ($prefix === '' && self::gluesTick($value, $before)) {
+            $c->writerState?->repairTrace?->escapeAt($c->textPath, 0);
+        }
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param mixed $before
+     *
+     * @return string
+     */
+    private function text(array $node, Context $c, int $next, mixed $before): string
+    {
+        $value = is_string($node['value'] ?? null) ? $node['value'] : '';
+        if ($c->lineStart) {
+            $this->reportLeadingValueLoss($value, $c, $next);
+        }
+        // C2-W-117: outside a cell a line feed in text reads back as a soft break, so the value does not survive.
+        if (!$c->inCell && str_contains($value, "\n")) {
+            $this->w->lose($c->textPath, 'text', 'value');
+        }
+        // C2-W-022: no space or tab of text stands at the end of a line.
+        if ($next === 10 && !$c->bareBreaks) {
+            $value = rtrim($value, " \t");
+        } elseif ($next === -1 && !$c->openEnd) {
+            $value = rtrim($value, " \t");
+        }
+        $prefix = ($before !== null || $c->last === 0x5D) && !isset($c->markTexts[$c->textPath])
+            ? $this->textPrefixAfter($value, $c, $before) : '';
+
+        if ($c->writerState?->repairTrace !== null) {
+            self::traceGluedTick($prefix, $value, $before, $c);
+        } elseif ($prefix !== '' || self::gluesTick($value, $before)) {
+            $this->w->text->unrecorded = true;
+        }
+        $this->textPrefix = strlen($prefix);
+        $this->textValue = $value;
+
+        $label = $this->w->labelEscapes[$c->textPath] ?? [];
+        if ($this->w->planMode) {
+            $c->pairEscapes = ($this->w->planEscapes[$c->textPath] ?? []) + $label;
+            $written = $this->w->text->escape($value, $c, $next);
+            $c->pairEscapes = [];
+        } else {
+            $c->labelEscapes = $label;
+            try {
+                $written = $this->w->text->escapePairs($value, $c, $next);
+            } finally {
+                $c->labelEscapes = [];
+            }
+        }
+        if ($this->w->labelProbe !== null) {
+            $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
+        }
+
+        return $prefix . $written;
+    }
+
+    private function textPrefixAfter(string &$value, Context $c, mixed $before): string
+    {
+        $prefix = '';
+        // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name.
+        if (
+            is_array($before) && in_array($before['type'] ?? '', ['mention', 'tag'], true) && $value !== ''
+            && str_contains('_-.', $value[0]) && self::lengthens(self::str($before, $before['type'] === 'tag' ? 'name' : 'target'), $value)
+        ) {
+            $prefix = '\\' . $value[0];
+            $value = substr($value, 1);
+            $c->here += $c->here >= 0 ? 1 : 0;
+            $c->last = Chars::at($prefix, 1);
+            $c->lineStart = false;
+        }
+        // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
+        $plusMinus = is_array($before) && ($before['type'] ?? '') === 'smart_punctuation' && ($before['source'] ?? '') === '+-';
+        if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
+            $prefix .= '\\' . $value[0];
+            $value = substr($value, 1);
+            $c->here += $c->here >= 0 ? 1 : 0;
+            $c->last = Chars::at($prefix, strlen($prefix) - 1);
+        }
+        // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
+        // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
+        // tail (C2-I-066, C2-I-072).
+        if ($c->last === 0x5D && str_starts_with($value, '(') && self::tailCanFollow($before) && self::tailCloses($c)) {
+            $prefix .= '\\(';
+            $value = substr($value, 1);
+            $c->here += $c->here >= 0 ? 1 : 0;
+            $c->last = 0x28;
+        }
+
+        return $prefix;
+    }
+
+    /**
+     * Whether a link tail can follow the closing bracket that ends the written form of `$before`.
+     */
+    private static function tailCanFollow(mixed $before): bool
+    {
+        if (!is_array($before)) {
+            return true;
+        }
+
+        return match ($before['type'] ?? '') {
+            // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
+            'footnote_ref', 'inline_extension' => false,
+            // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
+            'inline_footnote' => self::holds($before, '['),
+            'link', 'image' => !is_string($before['key'] ?? null) || ($before['refForm'] ?? 'full') === 'shortcut',
+            default => true,
+        };
+    }
+
+    /**
+     * C2-I-066 to C2-I-069: whether the `(` of the text at `$c->here` opens a link tail that closes on its line; where
+     * the leaf's offsets are unknown, it may.
+     *
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private static function tailCloses(Context $c): bool
+    {
+        return $c->flat === null || $c->here < 0 || AltSource::tailEnd($c->flat, $c->here) >= 0;
+    }
+
+    /**
+     * C2-I-092: whether the name a reader takes from the name and the text behind it is longer than the name. A name is
+     * runs of letters, digits, `_` and `-` joined by single dots, and a trailing dot or hyphen is text.
+     *
+     * @param string $name
+     * @param string $value
+     *
+     * @return bool
+     */
+    private static function lengthens(string $name, string $value): bool
+    {
+        $whole = $name . $value;
+        $run = strspn($whole, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.');
+        if ($run < strlen($whole) && Text::endsNoName(Chars::at($whole, $run))) {
+            return true;
+        }
+        preg_match('/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/', $whole, $m);
+
+        return strlen(rtrim($m[0] ?? '', '.-')) > strlen($name);
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param string $slot
+     *
+     * @return string
+     */
+    private function children(array $node, string $path, Context $c, int $next, string $slot = 'children'): string
+    {
+        $nodes = is_array($node[$slot] ?? null) ? $node[$slot] : (is_array($node['children'] ?? null) ? $node['children'] : []);
+        if ($slot === 'fallback' && !is_array($node['fallback'] ?? null)) {
+            $slot = 'children';
+        }
+
+        return $this->content($nodes, $path . '/' . $slot, $c, $next);
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param mixed $before
+     *
+     * @return string|null
+     */
+    private function own(array $node, string $type, string $path, Context $c, int $next, mixed $before): ?string
+    {
+        if ($type === 'ruby') {
+            return $this->ruby($node, $path, $c, $before);
+        }
+        if ($type === 'soft_break') {
+            $c->runLog[] = new RunEntry($path, "\n", 1, [], '');
+        }
+        if (isset(self::PAIRED[$type])) {
+            return $this->paired($node, $type, $path, $c, $next);
+        }
+        if (isset(self::BRACED[$type])) {
+            return $this->braced($node, self::BRACED[$type], $path, $c);
+        }
+        // The most common node with content, ahead of the field spellings it is none of.
+        if ($type === 'link') {
+            return $this->link($node, $path, $c);
+        }
+
+        return $this->spelledFromFields($node, $type, $path, $c, $next) ?? $this->spelledWithContent($node, $type, $path, $c, $next);
+    }
+
+    /**
+     * C2-W-116: the nodes whose one spelling is made of their fields.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next First character written behind the node, -1 at the end of the content.
+     *
+     * @return string|null
+     */
+    private function spelledFromFields(array $node, string $type, string $path, Context $c, int $next): ?string
+    {
+        if ($type === 'soft_break' || $type === 'hard_break') {
+            $this->loseBreakInLine($type, $path, $c, $next);
+        }
+
+        return match ($type) {
+            'soft_break' => "\n",
+            'hard_break' => $c->bareBreaks && !$c->lineStart ? "\n" : "\\\n",
+            'footnote_ref' => $this->footnoteRef(self::str($node, 'key'), $path, $c),
+            'symbol' => $this->sigil($type, $path, $next, ':' . self::str($node, 'name') . ':'),
+            'tag' => $this->sigil($type, $path, $next, '#' . self::str($node, 'name')),
+            'non_breaking_space' => $this->noBreakSpace($path, $c, $next),
+            'smart_punctuation' => $this->smart($node, $path),
+            // C2-W-116: the mark of a caption number (C2-B-150); its number is a resolution result.
+            'caption_number' => '#',
+            'mention' => $this->sigil($type, $path, $next, $this->mention($node, $path)),
+            'xref' => $this->xref($node, $path),
+            'abbreviation' => $this->abbreviation($node, $path),
+            default => self::atom($node),
+        };
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     *
+     * @return string|null
+     */
+    private function spelledWithContent(array $node, string $type, string $path, Context $c, int $next): ?string
+    {
+        return match ($type) {
+            'link' => $this->link($node, $path, $c),
+            'image' => $this->image($node, $path, $c),
+            'span' => $this->bracketed('[', $node, $path, $c),
+            'inline_footnote' => $this->bracketed('^[', $node, $path, $c),
+            'code' => $this->spanValue($node, $path, $c, ''),
+            'literal_inline' => $this->spanValue($node, $path, $c, '!'),
+            'math' => $this->spanValue($node, $path, $c, ($node['display'] ?? false) === true ? '$$' : '$'),
+            'raw_inline' => $this->spanValue($node, $path, $c, '') . '{=' . self::str($node, 'format') . '}',
+            'autolink' => $this->autolink($node, $path),
+            'comment' => $this->comment($node, $path, $c),
+            'critic_comment' => $this->criticComment($node, $path, $c),
+            default => $this->extensionOrCitation($node, $type, $path, $c, $next),
+        };
+    }
+
+    /**
+     * C2-A-175: ruby has no spelling; it is each base with its annotation in parentheses.
+     *
+     * @param array<mixed> $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param mixed $before
+     *
+     * @return string
+     */
+    private function ruby(array $node, string $path, Context $c, mixed $before): string
+    {
+        $this->w->lose($path, 'ruby', null);
+        $out = '';
+        [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
+        // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
+        // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
+        $c->inRuby = true;
+        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+            $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
+            $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
+            $c->last = 0;
+            if (
+                $k === 0 && is_array($before) && is_array($base[0] ?? null)
+                && self::str($before, 'type') === self::str($base[0], 'type')
+                && ($before['children'] ?? []) !== []
+                && isset(self::PAIRED[self::str($before, 'type')])
+            ) {
+                $c->last = ord(self::PAIRED[self::str($before, 'type')]);
+            }
+            $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
+            $c->last = 0;
+            $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
+        }
+        [$c->inRuby, $c->inBracket] = [$inRuby, $inBracket];
+        $this->moved($c, $out);
+
+        return $out;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     *
+     * @return string|null
+     */
+    private function extensionOrCitation(array $node, string $type, string $path, Context $c, int $next): ?string
+    {
+        if ($type === 'inline_extension') {
+            return $this->extension($node, $path, $c, $next);
+        }
+
+        return $type === 'citation_group' ? $this->citations($node, $path) : null;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $field
+     * @param string $default
+     *
+     * @return string
+     */
+    public static function strOr(array $node, string $field, string $default): string
+    {
+        return is_string($node[$field] ?? null) ? $node[$field] : $default;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param string $field
+     *
+     * @return string
+     */
+    public static function str(array $node, string $field): string
+    {
+        return is_string($node[$field] ?? null) ? $node[$field] : '';
+    }
+
+    /**
+     * Whether the pair takes its bare form. A form `Writer\Check` decided stands for the content, and the neighbors as
+     * written still brace the bare form, which the write reports as glued (carve-js `gluedPart`). Without one the pair
+     * is braced inside its own kind, for its content, or for its neighbors.
+     *
+     * @param mixed $form
+     * @param array<mixed> $children
+     * @param string $type
+     * @param bool $inside
+     * @param string $inner
+     * @param array{int, int} $around The characters before and after the pair.
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function bareForm(
+        mixed $form,
+        array $children,
+        string $type,
+        bool $inside,
+        string $inner,
+        array $around,
+        string $path,
+        Context $c,
+    ): bool {
+        $mark = self::PAIRED[$type];
+        if (is_bool($form)) {
+            if ($form) {
+                return false;
+            }
+            if (self::bareFits($inner, $mark, $around[0], $around[1])) {
+                return true;
+            }
+            $this->w->text->group->note($path);
+
+            return false;
+        }
+
+        return !$inside && !self::holdsKind($children, $type)
+            && !$this->holdsMark($children, $mark, true, $path . '/children', $this->bracedPaired, bareBreaks: $c->bareBreaks)
+            && self::transparentCommentFlanksAllowBare($children, $mark)
+            && self::bareFits($inner, $mark, $around[0], $around[1]);
+    }
+
+    /**
+     * C2-W-069, C2-W-070: emphasis and strong, bare where that reads back and braced otherwise.
+     *
+     * @param array<mixed> $node
+     * @param string $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     *
+     * @return string
+     */
+    private function paired(array $node, string $type, string $path, Context $c, int $next): string
+    {
+        $mark = self::PAIRED[$type];
+        // The attached attribute block immediately follows this closer; the next sibling follows the block.
+        if (isset($node['attrs']) && BraceBlock::of($node) !== '') {
+            $next = 0x7B;
+        }
+        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        if ($children === []) {
+            $this->w->lose($path, $type, null);
+
+            return '';
+        }
+        $prev = $c->last;
+        $c->last = ord($mark);
+        $c->lineStart = false;
+        $open = $c->open;
+        $marks = $c->marks;
+        $c->open[$type] = ($c->open[$type] ?? 0) + 1;
+        $c->marks .= $mark;
+        $spanTexts = $c->spanTexts;
+        // Only the escape decisions read the facts, and a traced write spells its texts bare.
+        if ($c->writerState?->repairTrace === null) {
+            $braced = isset($open[$type])
+                || $this->bracedAlways($node, $prev, $next, $path . '/children', $this->bracedPaired, $c->bareBreaks);
+            // A span not braced whatever its texts is written bare; where it still takes the braced form, the
+            // read-back reports a closer its texts left bare (C2-W-069, C2-W-125).
+            $behind = $braced ? 0x7D : $next;
+            self::noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
+        }
+        $inner = $this->content($children, $path . '/children', $c, ord($mark));
+        $c->spanTexts = $spanTexts;
+        $c->open = $open;
+        $c->marks = $marks;
+        $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
+        $form = $node[self::BRACED_FORM] ?? null;
+        $bare = $this->bareForm($form, $children, $type, isset($open[$type]), $visibleInner, [$prev, $next], $path, $c);
+        if ($bare) {
+            if ($this->w->plan !== null) {
+                $this->w->planForms[$path] = false;
+            }
+            unset($this->bracedPaired[$path]);
+
+            return $mark . $inner . $mark;
+        }
+        $this->bracedPaired[$path] = true;
+        if ($this->w->plan !== null) {
+            $this->w->planForms[$path] = true;
+        }
+
+        return '{' . $mark . $inner . $mark . '}';
+    }
+
+    /**
+     * The facts the escape of `{` reads in the text children of a span, which have no place in the flattened leaf.
+     *
+     * @param array<mixed> $children
+     * @param string $path
+     * @param string $mark
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param bool $braced Whether the span is written braced whatever its escapes.
+     * @param int $next The character behind the span's bare closer.
+     *
+     * @return void
+     */
+    private static function noteSpanTexts(
+        array $children,
+        string $path,
+        string $mark,
+        Context $c,
+        bool $braced = true,
+        int $next = 0x7D,
+    ): void {
+        $last = count($children) - 1;
+        foreach ($children as $k => $child) {
+            if (is_array($child) && ($child['type'] ?? '') === 'text') {
+                $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
+            }
+        }
+    }
+
+    /**
+     * C2-I-047 to C2-I-050: the bare marks open and close at their places and are no run.
+     *
+     * @param string $inner
+     * @param string $mark
+     * @param int $prev
+     * @param int $next
+     *
+     * @return bool
+     */
+    private static function bareFits(string $inner, string $mark, int $prev, int $next): bool
+    {
+        if ($inner === '' || $inner[0] === $mark || ($inner[strlen($inner) - 1] === $mark && !self::bracedOpenerEnd($inner))) {
+            return false;
+        }
+        $first = Chars::at($inner, 0);
+        $last = Chars::before($inner, strlen($inner));
+        if (Chars::isSpace($first) || Chars::isGlue($first) || Chars::isSpace($last) || $first === 0x5C && ($inner[1] ?? '') === ' ') {
+            return false;
+        }
+        if ($prev === ord($mark) || Chars::isWord($prev) || $next === ord($mark) || Chars::isWord($next) || Chars::isGlue($next)) {
+            return false;
+        }
+
+        // An even run spells escaped backslashes and leaves the closer active.
+        $slashes = 0;
+        for ($i = strlen($inner) - 1; $i >= 0 && $inner[$i] === '\\'; $i--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 0;
+    }
+
+    /**
+     * C2-I-026, C2-W-069: a braced comment does not supply a flank for a bare pair mark. The source spelling of
+     * the comment ends in `}`, which would otherwise hide whitespace or a mark on the visible child beside it.
+     *
+     * @param array<mixed> $children
+     * @param string $mark
+     *
+     * @return bool
+     */
+    private static function transparentCommentFlanksAllowBare(array $children, string $mark): bool
+    {
+        return self::commentFlankAllowsBare($children, $mark, true)
+            && self::commentFlankAllowsBare($children, $mark, false);
+    }
+
+    /**
+     * A visible child is the first one past any transparent comments at an edge of a paired span.
+     *
+     * @param array<mixed> $children
+     * @param bool $leading
+     *
+     * @return array<mixed>|null
+     */
+    private static function visibleChildPastComments(array $children, bool $leading): ?array
+    {
+        $count = count($children);
+        for ($offset = 0; $offset < $count; $offset++) {
+            $node = $children[$leading ? $offset : $count - $offset - 1];
+            if (!self::isBracedComment($node)) {
+                return is_array($node) ? $node : null;
+            }
+        }
+
+        return null;
+    }
+}

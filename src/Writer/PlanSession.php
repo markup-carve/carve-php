@@ -16,8 +16,12 @@ use Exception;
  *
  * @internal
  */
-final class WriteMemo
+final class PlanSession
 {
+    public function __construct(private TextWriteContext $text)
+    {
+    }
+
     /**
      * @var array<string, int> Entries kept per kind at most.
      */
@@ -48,13 +52,13 @@ final class WriteMemo
     /**
      * @var array<string, int> The weighed bytes each kind holds.
      */
-    private static array $held = [];
+    private array $held = [];
 
     /**
      * @var array<string, array<string, array{mixed, WriteState|null, bool}>>|null By kind, oldest first; null outside
      *   `scoped()`.
      */
-    private static ?array $entries = null;
+    private ?array $entries = null;
 
     /**
      * @template T
@@ -63,17 +67,17 @@ final class WriteMemo
      *
      * @return T
      */
-    public static function scoped(Closure $write): mixed
+    public function scoped(Closure $write): mixed
     {
-        $outer = [self::$entries, self::$held];
-        if (self::$entries === null) {
-            self::$entries = [];
-            self::$held = [];
+        $outer = [$this->entries, $this->held];
+        if ($this->entries === null) {
+            $this->entries = [];
+            $this->held = [];
         }
         try {
             return $write();
         } finally {
-            [self::$entries, self::$held] = $outer;
+            [$this->entries, $this->held] = $outer;
         }
     }
 
@@ -86,24 +90,24 @@ final class WriteMemo
      *
      * @return array{T, bool}
      */
-    public static function remember(string $kind, array $inputs, Closure $write): array
+    public function remember(string $kind, array $inputs, Closure $write): array
     {
-        if (self::$entries === null) {
+        if ($this->entries === null) {
             return $write();
         }
-        $key = self::key([$inputs, Text::writeState()]);
-        $entry = self::$entries[$kind][$key] ?? null;
+        $key = self::key([$inputs, $this->text->writeState()]);
+        $entry = $this->entries[$kind][$key] ?? null;
         if ($entry !== null) {
-            unset(self::$entries[$kind][$key]);
-            self::$entries[$kind][$key] = $entry;
+            unset($this->entries[$kind][$key]);
+            $this->entries[$kind][$key] = $entry;
             if ($entry[1] !== null) {
-                Text::restoreWriteState($entry[1]);
+                $this->text->restoreWriteState($entry[1]);
             }
 
             return [$entry[0], $entry[2]];
         }
         [$result, $flag] = $write();
-        self::keep($kind, $key, [$result, Text::writeState(), $flag]);
+        $this->keep($kind, $key, [$result, $this->text->writeState(), $flag]);
 
         return [$result, $flag];
     }
@@ -121,23 +125,23 @@ final class WriteMemo
      *
      * @return array{T, int}
      */
-    public static function probe(array $inputs, int $budget, Closure $run): array
+    public function probe(array $inputs, int $budget, Closure $run): array
     {
-        if (self::$entries === null) {
+        if ($this->entries === null) {
             return $run();
         }
-        $key = self::key([$inputs, Text::writeState()]);
-        $kept = self::$entries['probe'][$key] ?? null;
+        $key = self::key([$inputs, $this->text->writeState()]);
+        $kept = $this->entries['probe'][$key] ?? null;
         if ($kept !== null && is_array($kept[0]) && is_int($kept[0][1] ?? null) && $kept[0][1] <= $budget) {
             if ($kept[1] !== null) {
-                Text::restoreWriteState($kept[1]);
+                $this->text->restoreWriteState($kept[1]);
             }
 
             return [$kept[0][0], $kept[0][1]];
         }
         $result = $run();
         if ($result[1] <= $budget) {
-            self::keep('probe', $key, [$result, Text::writeState(), false]);
+            $this->keep('probe', $key, [$result, $this->text->writeState(), false]);
         }
 
         return $result;
@@ -154,17 +158,17 @@ final class WriteMemo
      *
      * @return T
      */
-    public static function read(string $kind, array $inputs, Closure $read): mixed
+    public function read(string $kind, array $inputs, Closure $read): mixed
     {
-        if (self::$entries === null) {
+        if ($this->entries === null) {
             return $read();
         }
         $key = self::key($inputs);
-        if (isset(self::$entries[$kind][$key])) {
-            return self::$entries[$kind][$key][0];
+        if (isset($this->entries[$kind][$key])) {
+            return $this->entries[$kind][$key][0];
         }
         $value = $read();
-        self::keep($kind, $key, [$value, null, false]);
+        $this->keep($kind, $key, [$value, null, false]);
 
         return $value;
     }
@@ -176,15 +180,15 @@ final class WriteMemo
      * @param string $key
      * @param array{mixed, WriteState|null, bool} $entry
      */
-    private static function keep(string $kind, string $key, array $entry): void
+    private function keep(string $kind, string $key, array $entry): void
     {
         $bytes = self::entryBytes($kind, $entry);
         $size = self::WEIGHTS[$kind] * $bytes;
-        if ($bytes > self::MAX_SOURCE || $size > self::BYTES[$kind] || self::$entries === null) {
+        if ($bytes > self::MAX_SOURCE || $size > self::BYTES[$kind] || $this->entries === null) {
             return;
         }
-        $kept = self::$entries[$kind] ?? [];
-        $held = (self::$held[$kind] ?? 0) + $size;
+        $kept = $this->entries[$kind] ?? [];
+        $held = ($this->held[$kind] ?? 0) + $size;
         $kept[$key] = $entry;
         $count = count($kept);
         while ($count-- > self::LIMITS[$kind] || $held > self::BYTES[$kind]) {
@@ -192,8 +196,8 @@ final class WriteMemo
             $held -= self::WEIGHTS[$kind] * self::entryBytes($kind, $kept[$oldest]);
             unset($kept[$oldest]);
         }
-        self::$entries[$kind] = $kept;
-        self::$held[$kind] = $held;
+        $this->entries[$kind] = $kept;
+        $this->held[$kind] = $held;
     }
 
     /**

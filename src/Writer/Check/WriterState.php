@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
+use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\TextWriteContext;
 
 /**
  * What the comparison and the rounds read and change of the writer (the fields of carve-js `Writer` in write-state.ts
@@ -14,6 +16,25 @@ use LogicException;
  */
 final class WriterState
 {
+    public TextWriteContext $text;
+
+    public CompareSession $compare;
+
+    /**
+     * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}|null
+     */
+    public ?array $kindBlockCache = null;
+
+    /**
+     * @var array<int, list<int>>
+     */
+    public array $subsetOrders = [];
+
+    /**
+     * @var array{string, int, array<int, true>}|null
+     */
+    public ?array $noteSpans = null;
+
     /**
      * The columns of a place: a paragraph is written at `line * PLACE_COLUMNS + column` (carve-js `PLACE_COLUMNS`).
      *
@@ -189,9 +210,11 @@ final class WriterState
      */
     public array $abbreviations = [];
 
-    public function __construct(public Spell $spell)
+    public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
+        $this->text = $text ?? new TextWriteContext();
+        $this->compare = $compare ?? new CompareSession($this->text);
     }
 
     /**

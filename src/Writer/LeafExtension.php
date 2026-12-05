@@ -125,7 +125,7 @@ final class LeafExtension
         $mark = $this->w->markLosses();
         $plan = $this->w->plan;
         $this->w->plan = null;
-        $state = Text::writeState();
+        $state = $this->w->text->writeState();
         try {
             $this->w->labelProbe = [];
             $this->label($children, $path);
@@ -134,7 +134,7 @@ final class LeafExtension
             $this->visit($children, $path, $escaped);
         } finally {
             $this->w->labelProbe = null;
-            Text::restoreWriteState($state);
+            $this->w->text->restoreWriteState($state);
             $this->w->plan = $plan;
             $this->w->rollBackLosses($mark);
         }

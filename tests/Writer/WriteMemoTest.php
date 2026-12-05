@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Writer\Text;
-use MarkupCarve\Carve\Writer\WriteMemo;
+use MarkupCarve\Carve\Writer\PlanSession;
+use MarkupCarve\Carve\Writer\TextWriteContext;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,54 +16,60 @@ final class WriteMemoTest extends TestCase
 {
     public function testAHitGivesTheResultAndTheTextStateOfTheWrite(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $writes = 0;
-        $write = static function () use (&$writes): array {
+        $write = static function () use (&$writes, $text): array {
             $writes++;
-            Text::$undecided = true;
+            $text->undecided = true;
 
             return ['written', true];
         };
-        $outer = Text::writeState();
+        $outer = $text->writeState();
         try {
-            [$first, $second] = WriteMemo::scoped(static function () use ($write): array {
-                $first = WriteMemo::remember('bare', ['tree', 'escapes'], $write);
-                Text::$undecided = false;
+            [$first, $second] = $memo->scoped(static function () use ($write, $memo, $text): array {
+                $first = $memo->remember('bare', ['tree', 'escapes'], $write);
+                $text->undecided = false;
 
-                return [$first, WriteMemo::remember('bare', ['tree', 'escapes'], $write)];
+                return [$first, $memo->remember('bare', ['tree', 'escapes'], $write)];
             });
             $this->assertSame(['written', true], $first);
             $this->assertSame(['written', true], $second);
             $this->assertSame(1, $writes);
-            $this->assertTrue(Text::$undecided);
+            $this->assertTrue($text->undecided);
         } finally {
-            Text::restoreWriteState($outer);
+            $text->restoreWriteState($outer);
         }
     }
 
     public function testOtherInputsOrAnotherTextStateWriteAgain(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $writes = 0;
         $write = static function () use (&$writes): array {
             $writes++;
 
             return [$writes, false];
         };
-        $outer = Text::writeState();
+        $outer = $text->writeState();
         try {
-            WriteMemo::scoped(static function () use ($write): void {
-                WriteMemo::remember('bare', ['tree', 'a'], $write);
-                WriteMemo::remember('bare', ['tree', 'b'], $write);
-                Text::$conservative = true;
-                WriteMemo::remember('bare', ['tree', 'a'], $write);
+            $memo->scoped(static function () use ($write, $memo, $text): void {
+                $memo->remember('bare', ['tree', 'a'], $write);
+                $memo->remember('bare', ['tree', 'b'], $write);
+                $text->conservative = true;
+                $memo->remember('bare', ['tree', 'a'], $write);
             });
             $this->assertSame(3, $writes);
         } finally {
-            Text::restoreWriteState($outer);
+            $text->restoreWriteState($outer);
         }
     }
 
     public function testInputsWithClosuresAreKeyedByTheirObjects(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $writes = 0;
         $write = static function () use (&$writes): array {
             $writes++;
@@ -72,81 +78,89 @@ final class WriteMemoTest extends TestCase
         };
         $generator = static fn (string $page): string => '/w/' . $page;
         $other = static fn (string $page): string => '/v/' . $page;
-        WriteMemo::scoped(static function () use ($write, $generator, $other): void {
-            WriteMemo::remember('bare', [['extensions' => [$generator]]], $write);
-            WriteMemo::remember('bare', [['extensions' => [$generator]]], $write);
-            WriteMemo::remember('bare', [['extensions' => [$other]]], $write);
+        $memo->scoped(static function () use ($write, $generator, $other, $memo): void {
+            $memo->remember('bare', [['extensions' => [$generator]]], $write);
+            $memo->remember('bare', [['extensions' => [$generator]]], $write);
+            $memo->remember('bare', [['extensions' => [$other]]], $write);
         });
         $this->assertSame(2, $writes);
     }
 
     public function testOutsideAScopeNothingIsKept(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $writes = 0;
         $write = static function () use (&$writes): array {
             $writes++;
 
             return ['x', false];
         };
-        WriteMemo::remember('bare', ['tree'], $write);
-        WriteMemo::remember('bare', ['tree'], $write);
+        $memo->remember('bare', ['tree'], $write);
+        $memo->remember('bare', ['tree'], $write);
         $this->assertSame(2, $writes);
     }
 
     public function testAProbeHitGivesItsResultAndChargeWithinTheBudget(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $runs = 0;
-        $run = static function () use (&$runs): array {
+        $run = static function () use (&$runs, $text): array {
             $runs++;
-            Text::$undecided = true;
+            $text->undecided = true;
 
             return [['escapes'], 40];
         };
-        $outer = Text::writeState();
+        $outer = $text->writeState();
         try {
-            $results = WriteMemo::scoped(static function () use ($run): array {
-                $first = WriteMemo::probe(['inlines'], 100, $run);
-                Text::$undecided = false;
-                $second = WriteMemo::probe(['inlines'], 40, $run);
+            $results = $memo->scoped(static function () use ($run, $memo, $text): array {
+                $first = $memo->probe(['inlines'], 100, $run);
+                $text->undecided = false;
+                $second = $memo->probe(['inlines'], 40, $run);
 
                 return [$first, $second];
             });
             $this->assertSame([[['escapes'], 40], [['escapes'], 40]], $results);
             $this->assertSame(1, $runs);
-            $this->assertTrue(Text::$undecided);
+            $this->assertTrue($text->undecided);
         } finally {
-            Text::restoreWriteState($outer);
+            $text->restoreWriteState($outer);
         }
     }
 
     public function testAProbePastTheBudgetLeftRunsAgainAndIsNotKept(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $runs = 0;
         $run = static function () use (&$runs): array {
             $runs++;
 
             return [[], 40];
         };
-        WriteMemo::scoped(static function () use ($run): void {
-            WriteMemo::probe(['inlines'], 100, $run);
-            WriteMemo::probe(['inlines'], 39, $run);
-            WriteMemo::probe(['other'], 39, $run);
-            WriteMemo::probe(['other'], 100, $run);
+        $memo->scoped(static function () use ($run, $memo): void {
+            $memo->probe(['inlines'], 100, $run);
+            $memo->probe(['inlines'], 39, $run);
+            $memo->probe(['other'], 39, $run);
+            $memo->probe(['other'], 100, $run);
         });
         $this->assertSame(4, $runs);
     }
 
     public function testAProbeHoldingTooManyValuesIsNotKept(): void
     {
+        $text = new TextWriteContext();
+        $memo = new PlanSession($text);
         $runs = 0;
         $run = static function () use (&$runs): array {
             $runs++;
 
             return [array_fill(0, 70_000, true), 0];
         };
-        WriteMemo::scoped(static function () use ($run): void {
-            WriteMemo::probe(['inlines'], 100, $run);
-            WriteMemo::probe(['inlines'], 100, $run);
+        $memo->scoped(static function () use ($run, $memo): void {
+            $memo->probe(['inlines'], 100, $run);
+            $memo->probe(['inlines'], 100, $run);
         });
         $this->assertSame(2, $runs);
     }
