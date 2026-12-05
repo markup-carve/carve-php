@@ -83,9 +83,10 @@ final class CodeGroup
         $controls = '';
         $bodies = '';
         foreach (self::panels($node, $host) as $at => $panel) {
-            $id = self::attr($group . '-tab-' . ($at + 1));
-            $controls .= '<input type="radio" name="' . self::attr($group) . '" id="' . $id . '" class="'
-                . self::attr($this->radioClass) . '"' . ($panel['selected'] ? ' checked' : '') . '><label for="' . $id
+            $id = $group . '-tab-' . ($at + 1);
+            $writtenId = $host->attribute('id', $id);
+            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="' . $writtenId . '" class="'
+                . self::attr($this->radioClass) . '"' . ($panel['selected'] ? ' checked' : '') . '><label for="' . $writtenId
                 . '" class="' . self::attr($this->labelClass) . '">' . RenderHost::escapeText($panel['label']) . '</label>';
             $bodies .= '<div class="' . self::attr($this->panelClass) . '" role="group" aria-label="'
                 . self::attr($panel['label']) . '">' . $this->code($panel, $host) . '</div>';
@@ -100,14 +101,16 @@ final class CodeGroup
         $controls = '';
         $bodies = '';
         foreach (self::panels($node, $host) as $at => $panel) {
-            $tab = self::attr($group . '-tab-' . ($at + 1));
-            $body = self::attr($group . '-panel-' . ($at + 1));
+            $tab = $group . '-tab-' . ($at + 1);
+            $body = $group . '-panel-' . ($at + 1);
             $selected = $panel['selected'];
+            $writtenTab = $host->attribute('id', $tab);
+            $writtenBody = $host->attribute('id', $body);
             // `type="button"`: a bare button inside a form would submit it.
-            $controls .= '<button type="button" role="tab" id="' . $tab . '" aria-selected="' . ($selected ? 'true' : 'false')
-                . '" aria-controls="' . $body . '" class="' . self::attr($this->labelClass) . '"'
+            $controls .= '<button type="button" role="tab" id="' . $writtenTab . '" aria-selected="' . ($selected ? 'true' : 'false')
+                . '" aria-controls="' . $writtenBody . '" class="' . self::attr($this->labelClass) . '"'
                 . ($selected ? '' : ' tabindex="-1"') . '>' . RenderHost::escapeText($panel['label']) . '</button>';
-            $bodies .= '<div role="tabpanel" id="' . $body . '" aria-labelledby="' . $tab . '" class="'
+            $bodies .= '<div role="tabpanel" id="' . $writtenBody . '" aria-labelledby="' . $writtenTab . '" class="'
                 . self::attr($this->panelClass) . '"' . ($selected ? '' : ' hidden') . '>' . $this->code($panel, $host) . '</div>';
         }
 

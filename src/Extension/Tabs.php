@@ -135,8 +135,11 @@ final class Tabs
             $title = PlainText::nodes($tabSlots['title'] ?? []);
             $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
             $id = $group . '-' . $at;
-            $controls .= '<input type="radio" name="' . $group . '" id="' . $id . '"' . ($at === $selected ? ' checked' : '') . '>';
-            $controls .= '<label for="' . $id . '">' . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title))
+            $writtenId = $host->attribute('id', $id);
+            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="'
+                . $writtenId . '"' . ($at === $selected ? ' checked' : '') . '>';
+            $shownTitle = $title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title);
+            $controls .= '<label for="' . $writtenId . '">' . $shownTitle
                 . '</label>';
             $panels .= '<div class="tab-panel" role="group" aria-label="' . RenderHost::escapeAttribute($label) . '">'
                 . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
@@ -164,10 +167,12 @@ final class Tabs
             $id = $group . '-' . $at;
             $panel = $id . '-panel';
             $active = $at === $selected;
-            $controls .= '<button type="button" role="tab" id="' . $id . '" aria-selected="' . ($active ? 'true' : 'false')
-                . '" aria-controls="' . $panel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
+            $writtenId = $host->attribute('id', $id);
+            $writtenPanel = $host->attribute('id', $panel);
+            $controls .= '<button type="button" role="tab" id="' . $writtenId . '" aria-selected="' . ($active ? 'true' : 'false')
+                . '" aria-controls="' . $writtenPanel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
                 . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title)) . '</button>';
-            $panels .= '<div class="tab-panel" role="tabpanel" id="' . $panel . '" aria-labelledby="' . $id . '"'
+            $panels .= '<div class="tab-panel" role="tabpanel" id="' . $writtenPanel . '" aria-labelledby="' . $writtenId . '"'
                 . ($active ? '' : ' hidden') . '>' . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
         }
 

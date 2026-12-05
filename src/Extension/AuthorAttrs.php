@@ -48,24 +48,25 @@ final class AuthorAttrs
      * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param array<string> $consumed Lowercase keys the renderer reads and does not write.
+     * @param string|null $element
      *
      * @return string
      */
-    public static function write(?Attrs $attrs, RenderHost $host, array $consumed = []): string
+    public static function write(?Attrs $attrs, RenderHost $host, array $consumed = [], ?string $element = null): string
     {
         if ($attrs === null) {
             return '';
         }
         $out = '';
         if ($attrs->id !== null) {
-            $out .= ' id="' . RenderHost::escapeAttribute($attrs->id) . '"';
+            $out .= ' id="' . $host->attribute('id', $attrs->id) . '"';
         }
         if ($attrs->classes !== []) {
             // C2-H-012: a repeated class is written once, at its first place.
             $out .= ' class="' . RenderHost::escapeAttribute(implode(' ', array_unique($attrs->classes, SORT_STRING))) . '"';
         }
         foreach ($attrs->pairs as [$name, $value]) {
-            $out .= self::pair($name, $value, $host, $consumed);
+            $out .= self::pair($name, $value, $host, $consumed, $element);
         }
 
         return $out;
@@ -76,8 +77,9 @@ final class AuthorAttrs
      * @param string $value
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param array<string> $consumed
+     * @param string|null $element
      */
-    private static function pair(string $name, string $value, RenderHost $host, array $consumed): string
+    private static function pair(string $name, string $value, RenderHost $host, array $consumed, ?string $element): string
     {
         $lower = strtolower($name);
         if (
@@ -95,7 +97,7 @@ final class AuthorAttrs
             return ' ' . $name . '=""';
         }
 
-        return ' ' . $name . '="' . RenderHost::escapeAttribute(self::authoredValue($lower, $value)) . '"';
+        return ' ' . $name . '="' . $host->attribute($name, self::authoredValue($lower, $value), $element) . '"';
     }
 
     /**

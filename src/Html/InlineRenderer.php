@@ -783,7 +783,9 @@ final class InlineRenderer
         $this->moved = $saved;
         $this->linkDepth--;
 
-        return '<a' . $this->aw->build($structural, null, $merged, $lang, dir: AttrWriter::dirOf($node)) . '>' . $inner . '</a>' . $moved;
+        $attributes = $this->aw->build($structural, null, $merged, $lang, dir: AttrWriter::dirOf($node), element: 'a');
+
+        return '<a' . $attributes . '>' . $inner . '</a>' . $moved;
     }
 
     /**
@@ -1057,7 +1059,9 @@ final class InlineRenderer
             $structural[] = ['data-carve-autolink', null];
         }
 
-        return '<a' . $this->aw->build($structural, null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>' . $text . '</a>';
+        $attributes = $this->aw->build($structural, null, $attrs, $lang, dir: AttrWriter::dirOf($node), element: 'a');
+
+        return '<a' . $attributes . '>' . $text . '</a>';
     }
 
     /**
@@ -1094,7 +1098,15 @@ final class InlineRenderer
             $structural = array_merge($structural, self::refCarriers($node, $key));
         }
 
-        $attributes = $this->aw->build($structural, null, $merged, $lang, sourceLine: $sourceLine, dir: AttrWriter::dirOf($node));
+        $attributes = $this->aw->build(
+            $structural,
+            null,
+            $merged,
+            $lang,
+            sourceLine: $sourceLine,
+            dir: AttrWriter::dirOf($node),
+            element: 'img',
+        );
 
         return '<img' . $attributes . ($this->o->xhtml ? ' />' : '>');
     }
@@ -1124,7 +1136,8 @@ final class InlineRenderer
             $structural[] = ['data-carve-snippet-mark', (string)$use];
         }
         $attrs = $node->f['attrs'] ?? null;
-        $mark = '<a' . $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null) . '><sup>' . $number . '</sup></a>';
+        $attributes = $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null, element: 'a');
+        $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
 
@@ -1179,7 +1192,9 @@ final class InlineRenderer
             $structural[] = ['data-carve-xref', null];
         }
 
-        return '<a' . $this->aw->build($structural, null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>' . $text . '</a>';
+        $attributes = $this->aw->build($structural, null, $attrs, $lang, dir: AttrWriter::dirOf($node), element: 'a');
+
+        return '<a' . $attributes . '>' . $text . '</a>';
     }
 
     /**
@@ -1247,7 +1262,7 @@ final class InlineRenderer
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
-        $built = $this->aw->build($structural, null, $attrs, $lang, [$class], dir: AttrWriter::dirOf($node));
+        $built = $this->aw->build($structural, null, $attrs, $lang, [$class], dir: AttrWriter::dirOf($node), element: 'a');
         // C2-H-011: on a mention or a tag the class stands first.
         // C2-H-011: one negated class between fixed text, linear; once per linked mention or tag.
         if (preg_match('/ class="[^"]*"/', $built, $m) === 1) {

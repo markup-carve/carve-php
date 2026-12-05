@@ -48,7 +48,7 @@ final class Wikilinks
             $attrs->classes = [...$classes, ...$attrs->classes];
             $attrs->pairs = [$generated[0], ...$kept, ...array_slice($generated, 1)];
 
-            return '<a href="' . RenderHost::escapeAttribute($href) . '"' . AuthorAttrs::write($attrs, $host) . '>'
+            return '<a href="' . $host->attribute('href', $href) . '"' . AuthorAttrs::write($attrs, $host, element: 'a') . '>'
                 . RenderHost::escapeText(self::linkText($node, $host, $page, $anchor)) . '</a>';
         };
         $definition = Standard::definitions('carve.wiki')[0] ?? null;

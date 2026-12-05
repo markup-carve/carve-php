@@ -57,6 +57,7 @@ final class Command
         'platforms' => true,
         'to' => true,
         'heading-ids' => true,
+        'id-prefix' => true,
         'ignore' => true,
         'output' => true,
         'profile' => true,
@@ -106,7 +107,7 @@ final class Command
      * @var array<string, list<string>>
      */
     private const ENGINE_FLAGS = [
-        'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree'],
+        'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree', 'id-prefix'],
         'ast' => ['tree', 'view'],
         'lint' => ['tree'],
         'import' => ['directory', 'math', 'highlight', 'abbreviations'],
@@ -123,6 +124,7 @@ final class Command
         'heading-shift' => 'headingShift',
         'allow-loss' => 'allowLosses',
         'max-render-losses' => 'maxLosses',
+        'id-prefix' => 'idPrefix',
     ];
 
     /**
@@ -195,7 +197,7 @@ Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, m
 Input: a file path or - for standard input; no file reads standard input.
 
 Every command: --help, --version; every switch --NAME also has --no-NAME
-Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N,
+Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N, --id-prefix PREFIX,
   --labels JSON, --mode interactive|static, --profile PROFILE,
   --raw-html, --roundtrip, --sections, --smart-typography, --xhtml (-x),
   --no-color (ANSI), --strip-authored-style (HTML),
@@ -1201,6 +1203,9 @@ HELP;
         }
         if (isset($options['stripAuthoredStyle']) && $to !== 'html') {
             throw new OptionError('option --strip-authored-style is only read by HTML rendering');
+        }
+        if (isset($options['idPrefix']) && $to !== 'html') {
+            throw new OptionError('option --id-prefix is only read by HTML rendering');
         }
         $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
 

@@ -533,9 +533,9 @@ final class Toc
         if ($title !== []) {
             $id = $name === '' ? '' : ($host->nextId)('toc-title');
             if ($id !== '') {
-                $name = ' aria-labelledby="' . RenderHost::escapeAttribute($id) . '"';
+                $name = ' aria-labelledby="' . $host->attribute('aria-labelledby', $id) . '"';
             }
-            $head .= '<p class="admonition-title"' . ($id === '' ? '' : ' id="' . RenderHost::escapeAttribute($id) . '"') . '>'
+            $head .= '<p class="admonition-title"' . ($id === '' ? '' : ' id="' . $host->attribute('id', $id) . '"') . '>'
                 . ($host->inlines)($title) . "</p>\n";
         }
         $label = $props['label'] ?? null;
