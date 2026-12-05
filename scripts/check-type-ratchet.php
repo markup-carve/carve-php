@@ -11,7 +11,7 @@ $baselinePath = $root . '/tests/PublicApi/type-ratchet-baseline.json';
 $ratchet = new TypeRatchet();
 $counts = $ratchet->count($root . '/src');
 $currentPhpstanBaseline = (string)file_get_contents($root . '/tests/PublicApi/phpstan-max-baseline.neon');
-$currentPhpstanErrors = $ratchet->phpstanBaselineCount($currentPhpstanBaseline);
+$currentPhpstanEntries = $ratchet->phpstanBaselineEntries($currentPhpstanBaseline);
 $baseline = is_file($baselinePath) ? $ratchet->decodeCounts((string)file_get_contents($baselinePath)) : null;
 $arguments = $_SERVER['argv'] ?? [];
 if (!is_array($arguments)) {
@@ -66,10 +66,12 @@ if (is_string($baseRef) && $baseRef !== '') {
             exit(1);
         }
         if (str_ends_with($path, '.neon')) {
-            $oldTotal = $ratchet->phpstanBaselineCount($text);
-            if ($currentPhpstanErrors > $oldTotal) {
-                fwrite(STDERR, "PHPStan max baseline rose from $oldTotal to $currentPhpstanErrors\n");
-                exit(1);
+            $previousEntries = $ratchet->phpstanBaselineEntries($text);
+            foreach ($currentPhpstanEntries as $entry => $count) {
+                if ($count > ($previousEntries[$entry] ?? 0)) {
+                    fwrite(STDERR, "PHPStan max baseline has a new or increased diagnostic\n");
+                    exit(1);
+                }
             }
 
             continue;
