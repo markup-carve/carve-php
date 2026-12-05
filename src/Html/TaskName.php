@@ -23,7 +23,15 @@ final class TaskName
 
     public function isBlank(string $text): bool
     {
-        return trim($text) === '' || Support::trim($text) === '';
+        if (trim($text, " \t\n\v\f\r") === '') {
+            return true;
+        }
+        // Every non-ASCII JS whitespace character begins with one of these UTF-8 bytes.
+        if (strcspn($text, "\xC2\xE1\xE2\xE3\xEF") === strlen($text)) {
+            return false;
+        }
+
+        return Support::trim($text) === '';
     }
 
     public function fallback(Node $item, bool $otherContent): string
