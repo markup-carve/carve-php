@@ -551,7 +551,15 @@ final class BlockReader
     {
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
-            if ($name === 'id' || Attrs::isCarrier($name) || Attrs::dropped($name, $value) !== null) {
+            if (
+                $name === 'id' || $name === 'data-carve-explicit-id' || $name === 'data-carve-generated-id'
+                || $name === 'data-carve-src' || Attrs::dropped($name, $value) !== null
+            ) {
+                continue;
+            }
+            if (Attrs::isCarrier($name)) {
+                $this->context->ignoredCarrier($node, $name, 'a section reads only the id carriers');
+
                 continue;
             }
             $this->context->report($node, 'import-attribute-dropped', 'Attribute ' . $name . ' of a section dropped');
