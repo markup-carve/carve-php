@@ -51,6 +51,9 @@ For a resolved tree before document transforms or HTML rendering, call `Carve::r
 Admitted snippet copy roots carry `origin` in this transient view. Use `carve ast --view render` to inspect it as JSON;
 `Carve::encodeTree()` and `encodeEnvelope()` reject view-only origins.
 
+For a readable comparison of two document trees, call `Carve::renderDiff($before, $after, $options)`. It returns an HTML
+fragment with inserted and deleted content marked by `<ins class="carve-diff">` and `<del class="carve-diff">`.
+
 ## Carve output
 
 | 0.1 | 0.2 |
