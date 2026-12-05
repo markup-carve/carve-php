@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Generated\WriterTables;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\RoundTrace;
 
 /**
@@ -22,6 +21,9 @@ use MarkupCarve\Carve\Writer\RoundTrace;
  */
 final class Round
 {
+    use RoundIdleTrials;
+    use RoundTrialRetest;
+
     /**
      * @var int The trials a pass tests together at most: the subsets grow as 2^n (write-passes.ts `MAX_RETESTED_TRIALS`).
      */
@@ -80,6 +82,7 @@ final class Round
         self::extendForms($w, $check, $group);
         self::extendClosers($w, $check, $group);
         Compare::escapeCappedRun($check);
+        CloserBatch::extend($check);
         self::dropEscapesAfterConstruct($w, $group, $first, $check);
         self::retestTrials($w, $group, $first, $check);
         PassMemo::logTrials($w, $check->escapes);
@@ -95,7 +98,7 @@ final class Round
         $w->lastCheck = $check;
 
         if ($step !== null) {
-            $step->escape = self::openerOnly($check);
+            $step->escape = CloserBatch::openerOnly($check);
         }
         $changed = self::applyChanges($w, $check);
         self::trace($w, $document, $check, $traceSource, $beforeEscapes);
@@ -158,22 +161,6 @@ final class Round
     public static function source(WriterState $w, bool $first): string
     {
         return ($first ? '' : "\n") . implode("\n", $w->lines) . "\n";
-    }
-
-    /**
-     * The escape of a round that asks for nothing but the escape of one construct's opener (write-chain.ts).
-     */
-    public static function openerOnly(Check $check): ?Escape
-    {
-        if (
-            count($check->escapes) !== 1 || count($check->forms) + count($check->retracted) + count($check->trials) > 0
-            || $check->losses !== [] || $check->misaligned || count($check->constructs) !== 1
-        ) {
-            return null;
-        }
-        $escape = $check->escapes[0];
-
-        return Check::has($check->constructs, $escape) ? $escape : null;
     }
 
     /**
@@ -335,225 +322,6 @@ final class Round
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     */
-    private static function dropIdleTrial(WriterState $w, Check $check, array $group, bool $first): bool
-    {
-        $trial = count($check->trials) === 1 ? $check->trials[0] : null;
-        if ($trial === null || self::isAsked($w, $group, $first, $trial->node, $trial->at)) {
-            return false;
-        }
-        foreach ($check->escapes as $place => $escape) {
-            if ($escape->node === $trial->node && $escape->at === $trial->at) {
-                array_splice($check->escapes, $place, 1);
-
-                break;
-            }
-        }
-        unset($check->marks[spl_object_id($trial->node)][$trial->at]);
-
-        return true;
-    }
-
-    /**
-     * C2-W-088, C2-W-125: the escape of a closer that ended a node early, or that the content took from the text behind
-     * it, or that lengthens a node, waits for the parse after the escape of the reported construct.
-     */
-    private static function deferRepairs(Check $check): void
-    {
-        if ($check->constructs === []) {
-            return;
-        }
-        $kept = [];
-        foreach ($check->escapes as $escape) {
-            $deferred = !Check::has($check->constructs, $escape) && (Check::has($check->closers, $escape)
-                || Check::has($check->behind, $escape)
-                || (Check::has($check->lengthening, $escape) && !Check::has($check->pairedLengthening, $escape)));
-            if ($deferred) {
-                unset($check->marks[spl_object_id($escape->node)][$escape->at]);
-
-                continue;
-            }
-            $kept[] = $escape;
-        }
-        $check->escapes = $kept;
-        $check->earlyClosers = array_values(array_filter(
-            $check->earlyClosers,
-            static fn (array $closer): bool => in_array($closer[1], $check->escapes, true),
-        ));
-    }
-
-    /**
-     * C2-W-125, C2-W-088: a content-start trial among several is tested on its own in the group, like a lone one.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
-     * @param bool $first
-     */
-    private static function dropIdleLeads(WriterState $w, array $group, bool $first, Check $check): bool
-    {
-        $count = count($check->trials);
-        if ($count < 2 || $count > 4 || $check->leadTrials === []) {
-            return false;
-        }
-        $dropped = false;
-        foreach ($check->trials as $trial) {
-            if (!Check::has($check->leadTrials, $trial) || self::isAsked($w, $group, $first, $trial->node, $trial->at)) {
-                continue;
-            }
-            $place = array_search($trial, $check->escapes, true);
-            if ($place !== false) {
-                array_splice($check->escapes, $place, 1);
-            }
-            unset($check->marks[spl_object_id($trial->node)][$trial->at]);
-            $dropped = true;
-        }
-        if ($dropped) {
-            $check->trials = array_values(array_filter(
-                $check->trials,
-                static fn (Escape $trial): bool => in_array($trial, $check->escapes, true),
-            ));
-        }
-
-        return $dropped;
-    }
-
-    /**
-     * C2-W-125: a trial that changes nothing beside the other escapes of the round is taken out, where the parse reads
-     * no node the tree lacks (carve#6687).
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     */
-    private static function dropIdleTrials(WriterState $w, Check $check, array $group, bool $first): bool
-    {
-        $count = count($check->trials);
-        if ($count < 2 || $count > self::MAX_RETESTED_TRIALS || !self::readsNoOtherNode($check->w->parsed, $group)) {
-            return false;
-        }
-        $saved = self::save($w);
-        $base = [];
-        foreach ($w->escapes as $id => $offsets) {
-            $base[$id] = array_values(array_filter($offsets, static function (int $at) use ($check, $id): bool {
-                foreach ($check->retracted as $escape) {
-                    if (spl_object_id($escape->node) === $id && $escape->at === $at) {
-                        return false;
-                    }
-                }
-
-                return true;
-            }));
-        }
-        $withEscapes = static function (array $escapes) use ($base): array {
-            $all = $base;
-            foreach ($escapes as $escape) {
-                self::insert($all, $escape);
-            }
-
-            return $all;
-        };
-        $dropped = false;
-        $all = self::groupTree($w, $group, $first, $withEscapes($check->escapes));
-        // The later trial goes first, so the earlier one, which the rounds of C2-W-088 reach first, is kept.
-        foreach (array_reverse($check->trials) as $trial) {
-            $others = array_values(array_filter($check->escapes, static fn (Escape $escape): bool => $escape !== $trial));
-            $without = self::groupTree($w, $group, $first, $withEscapes($others));
-            if (!Compare::treesEqual($all, $without)) {
-                continue;
-            }
-            $all = $without;
-            $check->escapes = $others;
-            unset($check->marks[spl_object_id($trial->node)][$trial->at]);
-            $check->trials = array_values(array_filter($check->trials, static fn (Escape $other): bool => $other !== $trial));
-            $dropped = true;
-        }
-        self::restore($w, $saved);
-
-        return $dropped;
-    }
-
-    /**
-     * Whether each leaf block of `parsed` holds, beside text and breaks, only inline nodes that equal nodes of the same
-     * leaf of the tree, in their order.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     */
-    private static function readsNoOtherNode(?Node $parsed, array $group): bool
-    {
-        if ($parsed === null) {
-            return false;
-        }
-        $read = self::leafBlocks($parsed->children());
-        $tree = self::leafBlocks($group);
-        if (count($read) !== count($tree)) {
-            return false;
-        }
-        foreach ($read as $index => $leaf) {
-            $held = $tree[$index]->children();
-            $heldCount = count($held);
-            $at = 0;
-            foreach ($leaf->children() as $node) {
-                if ($node->type === 'text' || $node->isBreak()) {
-                    continue;
-                }
-                while ($at < $heldCount && !Compare::treesEqual($held[$at], $node)) {
-                    $at++;
-                }
-                if ($at++ === $heldCount) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     *
-     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
-     */
-    private static function leafBlocks(array $nodes): array
-    {
-        $leaves = [];
-        $pending = array_reverse($nodes);
-        while (($node = array_pop($pending)) !== null) {
-            if (Compare::isInlineParent($node)) {
-                $leaves[] = $node;
-            } else {
-                array_push($pending, ...array_reverse($node->children()));
-            }
-        }
-
-        return $leaves;
-    }
-
-    /**
-     * C2-W-125, case eight: the trials of a round that escaped an early note closer read the note it undoes.
-     */
-    private static function dropEarlyTrials(Check $check): void
-    {
-        if (!$check->earlyCloser) {
-            return;
-        }
-        foreach ($check->trials as $trial) {
-            $place = array_search($trial, $check->escapes, true);
-            if ($place !== false) {
-                array_splice($check->escapes, $place, 1);
-            }
-            unset($check->marks[spl_object_id($trial->node)][$trial->at]);
-        }
-        $check->trials = [];
-    }
-
-    /**
      * C2-W-075: a reference whose recorded text did not read back is written from the tree, and so is each reference of
      * the group recorded with the same text.
      *
@@ -691,261 +459,6 @@ final class Round
     }
 
     /**
-     * C2-W-092, C2-W-152: a line whose opener this round escapes takes no second backslash on that opener.
-     */
-    private static function dropLineDuplicates(Check $check): void
-    {
-        if ($check->lineEscapes === []) {
-            return;
-        }
-        $trials = [];
-        foreach ($check->trials as $trial) {
-            $trials[spl_object_id($trial)] = true;
-        }
-        for ($place = count($check->escapes) - 1; $place >= 0; $place--) {
-            $escape = $check->escapes[$place];
-            $line = $check->lineEscapes[spl_object_id($escape->node)] ?? null;
-            $opener = $line !== null && in_array($escape->at, Compare::openerOffsets($escape->node->value ?? ''), true);
-            if (!$opener || isset($line[$escape->at])) {
-                continue;
-            }
-            if (isset($trials[spl_object_id($escape)]) || isset($check->ownEscapes[spl_object_id($escape->node)][$escape->at])) {
-                array_splice($check->escapes, $place, 1);
-            }
-        }
-    }
-
-    /**
-     * The group written with the escapes `escapes` and parsed (carve-js `groupTree`).
-     *
-     * @phpstan-impure
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     * @param array<int, list<int>> $escapes
-     */
-    private static function groupTree(WriterState $w, array $group, bool $first, array $escapes): Node
-    {
-        self::useEscapes($w, $escapes, $group);
-        $w->lines = [];
-        $w->starts = [];
-        $w->writeGroup($group);
-
-        return Compare::parseChunk($w, self::source($w, $first));
-    }
-
-    /**
-     * C2-W-125: once every other form lost a node, a trial that gives the tree with every placed escape is taken.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     * @param array<int, list<int>> $placed
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     */
-    private static function givesTree(WriterState $w, array $group, bool $first, array $placed, Node $node, int $at): bool
-    {
-        $all = $placed;
-        self::insert($all, new Escape($node, $at));
-        $parsed = self::groupTree($w, $group, $first, $all)->children();
-        if (count($parsed) !== count($group)) {
-            return false;
-        }
-        foreach ($parsed as $index => $block) {
-            if (Compare::writerEqual($w, $group[$index], $block)) {
-                continue;
-            }
-            $read = Compare::withLostContentRead($w, $group[$index]);
-            if ($read === null || !TreeEquality::same($read, $block->toArray())) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether a trial escape changes the tree with earlier escapes in place, or gives it in a form of `wholeTrials`.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     * @param bool $first
-     */
-    private static function isAsked(WriterState $w, array $group, bool $first, Node $node, int $at): bool
-    {
-        $saved = self::save($w);
-        $order = [];
-        self::textOrder($group, $order);
-        $rank = $order[spl_object_id($node)] ?? -1;
-        $left = [];
-        foreach ($w->escapes as $id => $offsets) {
-            $own = $order[$id] ?? -1;
-            if ($own < $rank) {
-                $left[$id] = $offsets;
-            } elseif ($id === spl_object_id($node)) {
-                $left[$id] = array_values(array_filter($offsets, static fn (int $offset): bool => $offset < $at));
-            }
-        }
-        $escaped = $left;
-        $escaped[spl_object_id($node)] = [...($left[spl_object_id($node)] ?? []), $at];
-        $w->escaped[spl_object_id($node)] = $node;
-        $without = self::groupTree($w, $group, $first, $left);
-        $asked = !Compare::treesEqual(self::groupTree($w, $group, $first, $escaped), $without);
-        if (!$asked) {
-            PassMemo::noteRead($w, PassMemo::READ_WHOLE_TRIALS);
-            $asked = $w->wholeTrials && self::givesTree($w, $group, $first, $saved['escapes'], $node, $at);
-            if (!$w->wholeTrials) {
-                $kept = $saved['escapes'];
-                PassMemo::noteWholeTest($w, static fn (): bool => self::givesTree($w, $group, $first, $kept, $node, $at));
-            }
-        }
-        self::restore($w, $saved);
-
-        return $asked;
-    }
-
-    /**
-     * Text nodes in source order, so a trial sees the escapes already placed to its left.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param array<int, int> $order
-     */
-    private static function textOrder(array $nodes, array &$order): void
-    {
-        foreach ($nodes as $node) {
-            if ($node->type === 'text') {
-                $order[spl_object_id($node)] = count($order);
-            }
-            foreach ($node->slotLists() as $slot) {
-                self::textOrder($slot, $order);
-            }
-        }
-    }
-
-    /**
-     * The trial log a retest of the round reads, or null where the round asks for a change, loses nothing, or finds
-     * the log empty or closed (none, retested or past its cap). The pass notes which of them it read (`PassMemo`).
-     *
-     * @return non-empty-list<\MarkupCarve\Carve\Writer\Check\Escape>|null
-     */
-    private static function retestLog(WriterState $w, Check $check): ?array
-    {
-        $log = $w->trialLog;
-        if ($check->changes() > 0 || $check->losses === []) {
-            return null;
-        }
-        if ($log === null || $w->trialsRetested || count($log) > self::MAX_RETESTED_TRIALS) {
-            PassMemo::noteLogClosed($w);
-
-            return null;
-        }
-        PassMemo::noteRead($w, PassMemo::READ_TRIAL_LOG);
-
-        return $log === [] ? null : $log;
-    }
-
-    /**
-     * C2-W-125: where the pass loses a node, the trials of its log are tested again together with the other escapes
-     * the pass asked for, fewest first, and the first set that gives the tree is taken.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
-     * @param bool $first
-     */
-    private static function retestTrials(WriterState $w, array $group, bool $first, Check $check): void
-    {
-        $log = self::retestLog($w, $check);
-        if ($log === null) {
-            return;
-        }
-        $w->trialsRetested = true;
-        $saved = self::save($w);
-        $base = $w->escapes;
-        $log = array_values(array_filter(
-            $log,
-            static fn (Escape $entry): bool => !in_array($entry->at, $base[spl_object_id($entry->node)] ?? [], true),
-        ));
-        if ($log === []) {
-            return;
-        }
-        $found = -1;
-        foreach (self::subsetOrder(count($log)) as $subset) {
-            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
-                break;
-            }
-            $escapes = $base;
-            foreach ($log as $bit => $entry) {
-                if (($subset & (1 << $bit)) !== 0) {
-                    self::insert($escapes, $entry);
-                }
-            }
-            $parsed = self::groupTree($w, $group, $first, $escapes);
-            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
-                break;
-            }
-            if (self::groupEqual($w, $group, $parsed->children())) {
-                $found = $subset;
-
-                break;
-            }
-        }
-        self::restore($w, $saved);
-        if ($found < 0) {
-            return;
-        }
-        foreach ($log as $bit => $escape) {
-            if (($found & (1 << $bit)) !== 0) {
-                $check->escapes[] = $escape;
-            }
-        }
-    }
-
-    /**
-     * @return list<int>
-     */
-    private static function subsetOrder(int $length): array
-    {
-        if (!isset(self::$subsetOrders[$length])) {
-            $order = range(0, (1 << $length) - 1);
-            usort($order, static fn (int $a, int $b): int => (self::bitCount($a) <=> self::bitCount($b)) ?: $a <=> $b);
-            self::$subsetOrders[$length] = $order;
-        }
-
-        return self::$subsetOrders[$length];
-    }
-
-    private static function bitCount(int $value): int
-    {
-        $count = 0;
-        for ($rest = $value; $rest !== 0; $rest &= $rest - 1) {
-            $count++;
-        }
-
-        return $count;
-    }
-
-    /**
-     * C2-W-088: backtick trials that the test kept stopped a code span of the parse, which reports the backtick kind.
-     */
-    private static function keepCodeTrial(Check $check): void
-    {
-        if ($check->trials === []) {
-            return;
-        }
-        foreach ($check->trials as $trial) {
-            if (!Check::has($check->codeTrials, $trial) || !in_array($trial, $check->escapes, true)) {
-                return;
-            }
-        }
-        $check->trials = [];
-    }
-
-    /**
      * C2-W-088 (CC-1568): every opener of each reported kind; a backslash of a C2-W-125 closer repair gives no kind.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
@@ -1062,13 +575,14 @@ final class Round
      */
     public static function addEscapes(WriterState $w, array $added): void
     {
+        $touched = [];
         foreach ($added as $escape) {
             $id = spl_object_id($escape->node);
             $w->escapes[$id][] = $escape->at;
             $w->escaped[$id] = $escape->node;
+            $touched[$id] = true;
         }
-        foreach ($added as $escape) {
-            $id = spl_object_id($escape->node);
+        foreach (array_keys($touched) as $id) {
             sort($w->escapes[$id]);
         }
     }
