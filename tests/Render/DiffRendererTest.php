@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Details;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -27,10 +28,10 @@ final class DiffRendererTest extends TestCase
     }
 
     /**
-      * @param string $before
+     * @param string $before
      * @param string $after
-@param array<string, mixed> $options
-      * @param string $html
+     * @param array<string, mixed> $options
+     * @param string $html
      */
     #[DataProvider('stagedCases')]
     public function testStagedCase(string $before, string $after, array $options, string $html): void
@@ -73,5 +74,26 @@ final class DiffRendererTest extends TestCase
         );
         self::assertStringContainsString('&lt;b&gt;host&lt;/b&gt;', $html);
         self::assertStringNotContainsString('<b>host</b>', $html);
+    }
+
+    public function testGeneratedHostIdsAndLinksStayPaired(): void
+    {
+        $parseOptions = ['extensions' => [Details::bundle()]];
+        $options = $parseOptions + [
+            'renderers' => [
+                'carve.details' => static function ($node, $host): string {
+                    $id = ($host->nextId)('box');
+
+                    return '<a id="' . $id . '" href="#' . $id . '">box</a>';
+                },
+            ],
+        ];
+        $html = Carve::renderDiff(
+            Carve::parse('', $parseOptions),
+            Carve::parse("::: details\nx\n:::\n\n::: details\ny\n:::\n", $parseOptions),
+            $options,
+        );
+        self::assertSame(1, substr_count($html, 'id="box-1" href="#box-1"'));
+        self::assertSame(1, substr_count($html, 'id="box-2" href="#box-2"'));
     }
 }

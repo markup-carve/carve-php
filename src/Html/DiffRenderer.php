@@ -16,6 +16,31 @@ use UnexpectedValueException;
 final class DiffRenderer
 {
     /**
+     * Live attributes that must keep canonical values.
+     *
+     * @var string
+     */
+    private const LIVE_ATTRIBUTE = '/(\s)(id|name|href|for|aria-labelledby|aria-describedby|'
+        . 'aria-controls|aria-owns|headers)=(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
+
+    /**
+     * HTML tag scanner that accepts quoted attributes.
+     *
+     * @var string
+     */
+    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>~';
+
+    /**
+     * Live attribute names in the after render.
+     *
+     * @var list<string>
+     */
+    private const LIVE_NAMES = [
+        'id', 'name', 'href', 'for', 'aria-labelledby', 'aria-describedby',
+        'aria-controls', 'aria-owns', 'headers',
+    ];
+
+    /**
      * @var string
      */
     private const INS = '<ins class="carve-diff">';
@@ -1254,15 +1279,62 @@ final class DiffRenderer
 
     private function reconcile(string $html, string $canonical): string
     {
-        // Fragment rendering may restart a generated id counter. The after render owns all live identity values.
-        preg_match_all('/\\s(id|name)="([^"]*)"/', $canonical, $expected);
-        $at = 0;
+        $expected = self::identityValues($canonical);
+        $actual = self::identityValues($html);
+        $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        return preg_replace_callback('/\\s(id|name)="([^"]*)"/', static function (array $m) use ($expected, &$at): string {
-            $value = $expected[2][$at] ?? $m[2];
-            $at++;
+        return self::mapLiveTags($html, static function (string $tag) use ($expected, $actual, &$seen): string {
+            return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($expected, $actual, &$seen): string {
+                $name = strtolower($match[2]);
+                $index = $seen[$name]++;
+                if (count($expected[$name]) !== count($actual[$name])) {
+                    return $match[0];
+                }
+                $quote = str_contains($match[0], '="') ? '"' : (str_contains($match[0], "='") ? "'" : '');
 
-            return ' ' . $m[1] . '="' . $value . '"';
+                return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+            }, $tag) ?? $tag;
+        });
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function identityValues(string $html): array
+    {
+        $values = array_fill_keys(self::LIVE_NAMES, []);
+        self::mapLiveTags($html, static function (string $tag) use (&$values): string {
+            preg_match_all(self::LIVE_ATTRIBUTE, $tag, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($matches as $match) {
+                $values[strtolower($match[2])][] = $match[3] ?? $match[4] ?? $match[5] ?? '';
+            }
+
+            return $tag;
+        });
+
+        return $values;
+    }
+
+    private static function mapLiveTags(string $html, Closure $visit): string
+    {
+        $hidden = [];
+
+        return preg_replace_callback(self::HTML_TAG, static function (array $match) use ($visit, &$hidden): string {
+            $tag = $match[0];
+            if (str_starts_with($tag, '</del')) {
+                array_pop($hidden);
+
+                return $tag;
+            }
+            $inside = $hidden[count($hidden) - 1] ?? false;
+            if (str_starts_with($tag, '<del')) {
+                $generated = str_contains($tag, 'class="carve-diff"');
+                $hidden[] = $inside || $generated;
+
+                return $inside || $generated ? $tag : $visit($tag);
+            }
+
+            return $inside ? $tag : $visit($tag);
         }, $html) ?? $html;
     }
 }
