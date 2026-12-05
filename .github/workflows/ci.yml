@@ -67,9 +67,11 @@ jobs:
       - name: Public and internal type inventory is current
         run: composer internal-types
       - name: Public reflection and type ratchet are current
+        env:
+          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: |
           php scripts/api-reference.php --check
-          TYPE_RATCHET_BASE_REF="origin/${{ github.base_ref || 'main' }}" php scripts/check-type-ratchet.php
+          php scripts/check-type-ratchet.php
       - name: Run tests
         run: bash scripts/ci-run-shards.sh tests
       - name: Install into a scratch consumer and call every public entry
