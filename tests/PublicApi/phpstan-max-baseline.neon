@@ -1,0 +1,2533 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:build\(\) should return array\{source\: string, revision\: int, ast\: array\<string, mixed\>, layout\: array\<string, mixed\>, identity\: array\{version\: 1, session\: string, nodes\: list\<array\{id\: string, path\: string\}\>\}, nodes\: list\<array\{path\: string, startByte\: int, endByte\: int, type\: string, tokens\: array\<mixed\>\}\>, parsedSourceBytes\: int, reusedPreviousTree\: bool, \.\.\.\} but returns array\{parsedSourceBytes\: int, reusedPreviousTree\: bool, revision\: int, encoding\: ''utf\-8'', source\: string, ast\: array\<mixed\>, layout\: array\<string, mixed\>, nodes\: list\<array\{path\: string, startByte\: int, endByte\: int, type\: string, tokens\: array\<mixed\>\}\>, \.\.\.\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:identityDeclaration\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:reparseParagraph\(\) should return array\{ast\: array\<string, mixed\>, layout\: array\<string, mixed\>, parsedBytes\: int\}\|null but returns array\{ast\: non\-empty\-array\<string, mixed\>, layout\: array\<mixed\>, parsedBytes\: int\<1, max\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:reusableBlock\(\) should return array\{node\: array\<string, mixed\>, start\: int, end\: int, line\: int\}\|null but returns array\{node\: non\-empty\-array\<mixed\>, start\: int, end\: int, line\: int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:singleParagraph\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Parameter \#1 \$ast of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:carryHostIdentity\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:nodes\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Parameter \#2 \$prior of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:carryHostIdentity\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Ast/EditorSession.php
+
+		-
+			message: '#^Parameter \#1 \$cells of static method MarkupCarve\\Carve\\Block\\TableBuilder\:\:join\(\) expects array\<int, MarkupCarve\\Carve\\Block\\TableCell\>, array\<MarkupCarve\\Carve\\Block\\TableCell\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Block/TableBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$cells of static method MarkupCarve\\Carve\\Block\\TableBuilder\:\:rowNode\(\) expects array\<int, MarkupCarve\\Carve\\Block\\TableCell\>, array\<MarkupCarve\\Carve\\Block\\TableCell\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Block/TableBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$cover of static method MarkupCarve\\Carve\\Block\\TableBuilder\:\:join\(\) expects array\<int, MarkupCarve\\Carve\\Block\\TableCell\>, array\<MarkupCarve\\Carve\\Block\\TableCell\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Block/TableBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$cover of static method MarkupCarve\\Carve\\Block\\TableBuilder\:\:spanTarget\(\) expects array\<int, array\<int, MarkupCarve\\Carve\\Block\\TableCell\>\>, array\<array\<MarkupCarve\\Carve\\Block\\TableCell\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Block/TableBuilder.php
+
+		-
+			message: '#^Anonymous function should return array but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Cannot access offset ''id'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Cannot access offset ''text'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Cli\\Command\:\:extensionSettings\(\) should return array\<string, array\<string, mixed\>\> but returns array\<string, array\<mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Parameter \#1 \$catalog of static method MarkupCarve\\Carve\\Cli\\Command\:\:flagSources\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Parameter \#1 \$string of function substr expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Parameter \#4 \$sources of static method MarkupCarve\\Carve\\Cli\\Command\:\:reportSourceName\(\) expects array\<string, string\>, array\<string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Cli/Command.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Cli\\HeadingIdFix\:\:nodes\(\) should return list\<MarkupCarve\\Carve\\Node\> but returns non\-empty\-list\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Cli/HeadingIdFix.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Cli/HeadingIdFix.php
+
+		-
+			message: '#^Cannot access offset ''key'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Cannot access property \$children on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Cannot access property \$f on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Export\\Exporter\:\:extensionOutput\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Export\\Exporter\:\:footnoteDefinitions\(\) should return array\<MarkupCarve\\Carve\\Node\> but returns list\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Parameter \#1 \$children of closure expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:resolvedTree\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\|MarkupCarve\\Carve\\Node given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Exporter.php
+
+		-
+			message: '#^Cannot access offset ''attrs'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Cannot access offset ''generatedId'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Cannot access property \$children on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Cannot access property \$f on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Export\\Markdown\:\:bodyAligns\(\) should return array\<int, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Export\\Markdown\:\:marker\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Parameter \#1 \$children of closure expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Parameter \#1 \$heading of method MarkupCarve\\Carve\\Export\\Markdown\:\:gfmSlug\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: ../../src/Export/Markdown.php
+
+		-
+			message: '#^Parameter \#1 \$order of static method MarkupCarve\\Carve\\Extension\\Citations\:\:list\(\) expects array\<string\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Extension/Citations.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: ../../src/Extension/Citations.php
+
+		-
+			message: '#^Parameter \#1 \$title of static method MarkupCarve\\Carve\\Extension\\NavTree\:\:copiedTitle\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Extension/NavTree.php
+
+		-
+			message: '#^Parameter \#4 \$ancestors of static method MarkupCarve\\Carve\\Extension\\NavTree\:\:rewrite\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Extension/Toc.php
+
+		-
+			message: '#^Parameter \#1 of closure expects array\<MarkupCarve\\Carve\\Node\>, list given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Extension/ViewWalk.php
+
+		-
+			message: '#^Anonymous function should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 2
+			path: ../../src/Html/DiffRenderer.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_filter expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Html/DiffRenderer.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(mixed\)\: bool\)\|null, Closure\(array\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Html/DiffRenderer.php
+
+		-
+			message: '#^Cannot access offset int on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Html/HtmlRenderer.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Html\\HtmlRenderer\:\:pad\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Html/HtmlRenderer.php
+
+		-
+			message: '#^Parameter \#1 \$nodes of static method MarkupCarve\\Carve\\Html\\HtmlRenderer\:\:plainAbbreviations\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Html/HtmlRenderer.php
+
+		-
+			message: '#^Parameter \#2 \$groups of static method MarkupCarve\\Carve\\Import\\Alignments\:\:placed\(\) expects array\<int, array\<int, array\<array\<string, mixed\>\>\>\>, array\<array\<array\<array\<string, mixed\>\>\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Alignments.php
+
+		-
+			message: '#^Parameter \#2 \$groups of static method MarkupCarve\\Carve\\Import\\Alignments\:\:store\(\) expects array\<int, array\<int, array\<array\<string, mixed\>\>\>\>, array\<array\<array\<array\<string, mixed\>\>\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Alignments.php
+
+		-
+			message: '#^Parameter \#3 \$groups of static method MarkupCarve\\Carve\\Import\\Alignments\:\:columns\(\) expects array\<int, array\<int, array\<array\<string, mixed\>\>\>\>, array\<array\<array\<array\<string, mixed\>\>\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Alignments.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\BlockReader\:\:importedTail\(\) should return array\<int, array\<array\<string, mixed\>\>\> but returns array\<array\<array\<string, mixed\>\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/BlockReader.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\BlockReader\:\:sourcedInline\(\) should return array\{array\<array\<string, mixed\>\>, array\<int, true\>\} but returns array\{array\<array\<string, mixed\>\>, array\<true\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/BlockReader.php
+
+		-
+			message: '#^Parameter \#5 \$droppedNodes of static method MarkupCarve\\Carve\\Import\\Whitespace\:\:breaks\(\) expects array\<int, true\>\|null, array\<true\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/BlockReader.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:attrs\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/FigureGroups.php
+
+		-
+			message: '#^Parameter \#4 \$lineMap of method MarkupCarve\\Carve\\Import\\Hub\\DjotBlockParser\:\:view\(\) expects array\<int, int\>\|null, array\<int\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Hub/DjotBlockParser.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\GfmAdmonitionCarriers\:\:restoreNode\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Hub/GfmAdmonitionCarriers.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\Hub\\GfmAssessmentFinish\:\:degraded\(\) should return array\<int, string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/Hub/GfmAssessmentFinish.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\Hub\\GfmAssessmentFinish\:\:verifiedDestinations\(\) should return array\<int, true\> but returns array\<true\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/Hub/GfmAssessmentFinish.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\GfmDefinitionCarriers\:\:slotOf\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Hub/GfmDefinitionCarriers.php
+
+		-
+			message: '#^Cannot call method parent\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: ../../src/Import/Hub/GfmReferences.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\Hub\\GfmTableFootnotePipes\:\:sourceContext\(\) should return array\{array\<string, bool\>, array\<int, bool\>\} but returns array\{array\<string, true\>, array\<true\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/Hub/GfmTableFootnotePipes.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\MarkdownDialect\:\:restoreCarrier\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Hub/MarkdownDialect.php
+
+		-
+			message: '#^Parameter \$finish of static method MarkupCarve\\Carve\\Import\\HtmlImporter\:\:import\(\) expects \(Closure\(array\<array\<string, mixed\>\>\)\: array\<array\<string, mixed\>\>\)\|null, Closure\(array\)\: array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/HubImporter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\ImportResult\:\:__get\(\) should return array\<string, mixed\>\|MarkupCarve\\Carve\\Node\|null but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/ImportResult.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Import\\ImportResult\:\:\$document \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: ../../src/Import/ImportResult.php
+
+		-
+			message: '#^Parameter \#5 \$droppedNodes of static method MarkupCarve\\Carve\\Import\\Whitespace\:\:breaks\(\) expects array\<int, true\>\|null, array\<true\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/InlineReader.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:nodes\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/InlinedReferences.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:str\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/InlinedReferences.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\ListReader\:\:repairLeadingDescriptions\(\) should return array\<array\<string, mixed\>\> but returns list\<array\<mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/ListReader.php
+
+		-
+			message: '#^Parameter \#1 \$child of static method MarkupCarve\\Carve\\Import\\ReferenceForms\:\:exactWrapped\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/ReferenceForms.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:str\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/ReferenceForms.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\ReferenceForms\:\:probe\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/ReferenceForms.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\ReferenceForms\:\:simpleSpelling\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/ReferenceForms.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\TableReader\:\:cellBreaks\(\) should return array\<array\<string, mixed\>\> but returns list\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/TableReader.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Import\\Templates\:\:read\(\) should return array\<array\<string, mixed\>\>\|null but returns list\<array\<mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Import/Templates.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:nodes\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Import/Templates.php
+
+		-
+			message: '#^Parameter \#2 \$options of method MarkupCarve\\Carve\\Include\\Expander\:\:tableMode\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Include/Expander.php
+
+		-
+			message: '#^Parameter \#2 \$options of static method MarkupCarve\\Carve\\Include\\Expander\:\:conflictReason\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Include/Expander.php
+
+		-
+			message: '#^Parameter \#2 \$options of static method MarkupCarve\\Carve\\Include\\Selection\:\:source\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Include/Expander.php
+
+		-
+			message: '#^Parameter \#4 \$options of method MarkupCarve\\Carve\\Include\\Expander\:\:fillTable\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Include/Expander.php
+
+		-
+			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Include\\IncludeResolver@anonymous/Include/FileResolver\.php\:30\:\:resolve\(\) should return array\{error\: string, id\?\: string\}\|array\{text\: string, id\: string\} but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Parameter \#1 \$path of function dirname expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Parameter \#1 \$path of static method MarkupCarve\\Carve\\Include\\FileResolver\:\:canonicalMissing\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Include/FileResolver.php
+
+		-
+			message: '#^Parameter \#1 \$pattern of function preg_match expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Inline/Finisher.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 2
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Binary operation "\." between ''/ranges/'' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 3
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Binary operation "\.\=" between mixed and string results in an error\.$#'
+			identifier: assignOp.invalid
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$carve\.annotation on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$data on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$end on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$id on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$ids on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$path on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Cannot access property \$start on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:annotationText\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:checkRanges\(\) should return array\<string, stdClass\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(mixed\)\: mixed\)\|null, Closure\(string\)\: mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#1 \$data of static method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:checkData\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#1 \$endpoint of static method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:under\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#2 \$array of function array_map expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#2 \$endpoint of static method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:checkEndpoint\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Parameter \#2 \$pointer of static method MarkupCarve\\Carve\\Json\\AnnotationRanges\:\:nodeAt\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 6
+			path: ../../src/Json/AnnotationRanges.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$additional \(bool\|stdClass\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$allOf \(array\<bool\|stdClass\>\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$anyOf \(array\<bool\|stdClass\>\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$dependentRequired \(array\<string, array\<string\>\>\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$else \(bool\|stdClass\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$exclusiveMinimum \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$if \(bool\|stdClass\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$maxItems \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$maxProperties \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$maximum \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$minItems \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$minLength \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$minProperties \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$minimum \(float\|int\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$not \(bool\|stdClass\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$oneOf \(array\<bool\|stdClass\>\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$patternProperties \(array\<array\{string, bool\|stdClass\}\>\) does not accept non\-empty\-array\<array\{string, mixed\}\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$propertyNames \(bool\|stdClass\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$required \(array\<string\>\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\CompiledSchema\:\:\$then \(bool\|stdClass\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/CompiledSchema.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 6
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$\$ref on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$const on mixed\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$document on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$mode on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$properties on mixed\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#1 \$items of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:nodeTypes\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#1 \$key of function array_key_exists expects int\|string, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#1 \$pattern of static method MarkupCarve\\Carve\\Json\\SchemaValidator\:\:regex\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#1 \$properties of static method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:required\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#2 \$haystack of function in_array expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#2 \$items of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:allowedMode\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#2 \$rule of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:property\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#2 \$schema of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:object\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Parameter \#2 \$schema of method MarkupCarve\\Carve\\Json\\SchemaValidator\:\:valid\(\) expects bool\|stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/FastTreeValidator.php
+
+		-
+			message: '#^Binary operation "\." between ''/'' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Cannot access property \$const on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 4
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\SchemaValidator\:\:resolve\(\) should return bool\|stdClass but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Json\\SchemaValidator\:\:\$refs \(array\<string, bool\|stdClass\>\) does not accept array\<string, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/SchemaValidator.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$end \(int\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/TreeDecoder.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$start \(int\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/TreeDecoder.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decoded\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeEncoder.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedForWriter\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeEncoder.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedWithOffsets\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeEncoder.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedWithPositions\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeEncoder.php
+
+		-
+			message: '#^Parameter \#1 \$origin of method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:renderOrigin\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Json/TreeEncoder.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeMigration\:\:explicitTableGroups\(\) should return array\<int, array\<string, mixed\>\>\|null but returns list\<array\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeMigration\:\:input\(\) should return array\{array\<string, mixed\>, bool, array\<string, mixed\>\} but returns array\{non\-empty\-array\<mixed\>, bool, array\<mixed\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeMigration\:\:migrated\(\) should return array\{array\<string, mixed\>, array\<int, array\<string, string\>\>\} but returns array\{array\<mixed\>, array\<int, array\<string, string\>\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Parameter \#1 \$attrs of static method MarkupCarve\\Carve\\Json\\TreeMigration\:\:attributePairs\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Parameter \#1 \$old of static method MarkupCarve\\Carve\\Json\\TreeMigration\:\:node\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Parameter \#2 \$marker of static method MarkupCarve\\Carve\\Json\\TreeMigration\:\:listStart\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeMigration.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 13
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Binary operation "\-" between int\<0, max\> and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Binary operation "\." between ''/document…''\|''/extensions/'' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 6
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access an offset on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access offset 0 on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$body on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$carve\.annotation on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$children on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$cols on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$fields on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$ids on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$keyValues on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$lines on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$name on mixed\.$#'
+			identifier: property.nonObject
+			count: 9
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$required on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$rows on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$rowspan on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$slots on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$tabs on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$value on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$version on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\TreeReader\:\:declarations\(\) should return array\<string, stdClass\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$fields of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:checkMetadata\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$object of function get_object_vars expects object, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$one of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:sameDeclaration\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$part of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:escape\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$source of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:sourceName\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strtolower expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#1 \$value of function count expects array\|Countable, mixed given\.$#'
+			identifier: argument.type
+			count: 4
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#2 \$haystack of function in_array expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#2 \$other of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:sameDeclaration\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Parameter \#3 \$type of static method MarkupCarve\\Carve\\Json\\TreeReader\:\:nodeListModes\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 16
+			path: ../../src/Json/TreeReader.php
+
+		-
+			message: '#^Cannot access property \$const on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 3
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\ViewCheck\:\:objectFields\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Json\\ViewCheck\:\:resolve\(\) should return bool\|stdClass but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Static property MarkupCarve\\Carve\\Json\\ViewCheck\:\:\$refs \(array\<string, bool\|stdClass\>\) does not accept array\<string, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Json/ViewCheck.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 2
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Binary operation "\." between ''/nodes/'' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Binary operation "\." between mixed and ''/'' results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Cannot access property \$col on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Cannot access property \$line on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Cannot access property \$path on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Cannot access property \$row on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Parameter \#1 \$entry of static method MarkupCarve\\Carve\\Layout\\LayoutReader\:\:entry\(\) expects stdClass, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Layout/LayoutReader.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:firstHeadRow\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Parameter \#1 \$a of static method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:sameName\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function substr_count expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Parameter \#1 \$value of static method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:entryTotal\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Parameter \#2 \$b of static method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:sameName\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: ../../src/Lint/DataAttributes.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and 1 results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 3
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Cannot access an offset on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Cannot access property \$number on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Cannot access property \$own_closed on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Cannot access property \$width on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataModel\:\:boundaryAt\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataModel\:\:closedColons\(\) should return array\<string, true\> but returns array\<true\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$array of function usort expects array\<stdClass\>, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$at of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:boundaryAt\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:imageLine\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Context\:\:lineOf\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$path of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:pathParent\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 12
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#1 \$text of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:quoteMarks\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#2 \$offset of function substr expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#2 \$quotes of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 7
+			path: ../../src/Lint/DataModel.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\+" between mixed and \(float\|int\) results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\+" between mixed and int\<0, max\> results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\-" between int and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\-" between int\<0, max\> and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and 1 results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and int results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\." between mixed and "\\000" results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset ''key'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset \(float\<\-1\.0, max\>\|int\<0, max\>\) on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset \(float\<min, max\>\|int\) on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset 0 on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 5
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset non\-falsy\-string on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 3
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access property \$ancestor_path on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access property \$quote_depth on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access property \$start on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access property \$text on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot call method bindTo\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:catalogNames\(\) should return array\<string, bool\> but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:data\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:pattern\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:reportValues\(\) should return array\<string, int\|string\> but returns array\<int\|string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:textBase\(\) should return int but returns mixed\.$#'
+			identifier: return.type
+			count: 3
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_slice expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 7
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function stripos expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$match of method MarkupCarve\\Carve\\Lint\\DataRules\:\:saveGroups\(\) expects array\<string, mixed\>, array\<array\<int, int\|string\|null\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$match of method MarkupCarve\\Carve\\Lint\\DataRules\:\:saveGroups\(\) expects array\<string, mixed\>, array\<array\<int, int\|string\|null\>\|string\|null\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\Lint\\DataRules\:\:compactNode\(\) expects array\<string, mixed\>, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$path of method MarkupCarve\\Carve\\Lint\\DataRules\:\:quoteOwnerColumn\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$path of method MarkupCarve\\Carve\\Lint\\Layout\:\:markerColumn\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$string of function ltrim expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$text of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:quoteMarks\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#1 \$text of static method MarkupCarve\\Carve\\Lint\\DataRules\:\:mightBeDescription\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$needle of function str_contains expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 4
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$offset of function substr expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$part of method MarkupCarve\\Carve\\Lint\\DataRules\:\:fieldArrayPart\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$part of method MarkupCarve\\Carve\\Lint\\DataRules\:\:loadField\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$path of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:ancestors\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$quotes of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 4
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 4
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#2 \.\.\.\$replacements of function array_replace expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#3 \$from of method MarkupCarve\\Carve\\Lint\\DataRules\:\:pickCandidate\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#3 \$offset of function strpos expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#4 \$path of method MarkupCarve\\Carve\\Lint\\Context\:\:report\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#4 \$start of static method MarkupCarve\\Carve\\Lint\\DataRules\:\:earlyPasses\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#5 \$end of static method MarkupCarve\\Carve\\Lint\\DataRules\:\:earlyPasses\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#6 \$lineText of static method MarkupCarve\\Carve\\Lint\\DataRules\:\:earlyPasses\(\) expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#7 \$lineBody of static method MarkupCarve\\Carve\\Lint\\DataRules\:\:earlyPasses\(\) expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Parameter \#7 \$ruleValues of method MarkupCarve\\Carve\\Lint\\DataRules\:\:reportEntry\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 6
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$generatedExprs \(array\<string, Closure\>\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$generatedExprs \(array\<string, Closure\>\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$generatedRuleCache \(array\<string, array\<string, Closure\>\>\) does not accept non\-empty\-array\<string, array\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$generatedRuleCache \(array\<string, array\<string, Closure\>\>\) does not accept non\-empty\-array\<string, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$vars \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Static property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$data \(array\<string, mixed\>\|null\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Trying to invoke mixed but it''s not a callable\.$#'
+			identifier: callable.nonCallable
+			count: 2
+			path: ../../src/Lint/DataRules.php
+
+		-
+			message: '#^Cannot access offset ''key'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Lint/DataRunState.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 6
+			path: ../../src/Lint/DataRunState.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRunState\:\:\$firstFootnoteStart \(array\<string, int\>\) does not accept array\<string, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Lint/DataRunState.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\Includes\:\:recording\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/Includes.php
+
+		-
+			message: '#^Parameter \#2 \$options of method MarkupCarve\\Carve\\Lint\\Includes\:\:part\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/Includes.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\Linter\:\:layoutEntries\(\) should return array\<string, array\<string, mixed\>\> but returns array\<string, array\<mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/Linter.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_diff expects an array of values castable to string, list given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/Linter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Lint\\SnippetFootnotes\:\:children\(\) should return list\<array\{array\<string, mixed\>, string, bool\}\> but returns list\<array\{non\-empty\-array\<mixed\>, non\-falsy\-string, bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Lint/SnippetFootnotes.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Lint\\Support\:\:bounds\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/SnippetFootnotes.php
+
+		-
+			message: '#^Cannot access offset ''name'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Lint/Snippets.php
+
+		-
+			message: '#^Cannot access property \$f on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: ../../src/Lint/Snippets.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Lint/Snippets.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Lint/Snippets.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Options\:\:\$extensions \(array\<MarkupCarve\\Carve\\Extension\\ExtensionDefinition\>\) does not accept list\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Options.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:treeFields\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/ProseMirror/Kit.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer\:\:list\(\) should return array\<array\<string, mixed\>\> but returns list\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorRenderer.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:resolvedTree\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\|MarkupCarve\\Carve\\Node given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorRenderer.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:cellContent\(\) should return array\<int, array\<string, mixed\>\> but returns array\<array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:strip\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:carveOf\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:carveOf\(\) expects array\<string, mixed\>, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:content\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:write\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/ProseMirror/ProseMirrorToCarve.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Resolve\\Slug\:\:ascii\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Resolve/Slug.php
+
+		-
+			message: '#^Cannot access offset ''name'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access offset ''snippetAuthored'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access offset ''snippetTransform'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access property \$children on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access property \$f on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access property \$layout on mixed\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 7
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Snippet\\Expander\:\:kids\(\) should return array\<MarkupCarve\\Carve\\Node\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Snippet\\Expander\:\:registry\(\) should return array\<string, array\{MarkupCarve\\Carve\\Node, MarkupCarve\\Carve\\Node\|null\}\> but returns array\<array\{mixed, mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Parameter \#1 \$list of method MarkupCarve\\Carve\\Snippet\\Expander\:\:walkRange\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Parameter \#1 \$use of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:spelled\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Parameter \#1 of callable callable\(MarkupCarve\\Carve\\Node\)\: void expects MarkupCarve\\Carve\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 3
+			path: ../../src/Snippet/Expander.php
+
+		-
+			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Writer\\BlankLines\:\:node\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Writer/BlankLines.php
+
+		-
+			message: '#^Cannot access offset string on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Writer/Blocks.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Blocks\:\:containers\(\) should return array\<string\> but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Blocks.php
+
+		-
+			message: '#^Parameter \#1 \$value of function count expects array\|Countable, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Blocks.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$f \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Writer/Blocks.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Binary operation "\+" between array\{title\: mixed\} and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Cannot access offset ''title'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Cannot access offset int\<0, max\> on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Cannot access property \$value on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Cannot call method slotLists\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Parameter \#1 \$node of class MarkupCarve\\Carve\\Writer\\Check\\Escape constructor expects MarkupCarve\\Carve\\Writer\\Check\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\Writer\\Check\\WriterState\:\:escapesOf\(\) expects MarkupCarve\\Carve\\Writer\\Check\\Node, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Parameter \#1 \$nodes of closure expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Chain.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Binary operation "\+" between array\{title\: mixed\} and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Cannot access offset ''title'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Cannot access property \$type on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Cannot call method slotLists\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Parameter \#1 \$nodes of closure expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Parameter \#1 \$object of function spl_object_id expects object, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Parameter \#3 \$texts of class MarkupCarve\\Carve\\Writer\\Check\\ChainProgression constructor expects list\<MarkupCarve\\Carve\\Writer\\Check\\Node\>, list given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/ChainProgression.php
+
+		-
+			message: '#^Property MarkupCarve\\Carve\\Writer\\Check\\Node\:\:\$writtenTree \(array\<string, mixed\>\|null\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../../src/Writer/Check/Node.php
+
+		-
+			message: '#^Parameter \#2 \$escape of static method MarkupCarve\\Carve\\Writer\\Check\\Round\:\:insert\(\) expects MarkupCarve\\Carve\\Writer\\Check\\Escape, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Round.php
+
+		-
+			message: '#^Parameter \#2 \$ranges of static method MarkupCarve\\Carve\\Writer\\Check\\Unheld\:\:writtenTexts\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Check/Unheld.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\ControlLines\:\:controls\(\) should return array\<int, array\<string, mixed\>\> but returns array\<int, array\<mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/ControlLines.php
+
+		-
+			message: '#^Parameter \#2 \$found of static method MarkupCarve\\Carve\\Writer\\ControlLines\:\:controls\(\) expects array\<int, array\<string, mixed\>\>, array\<int, array\<mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/ControlLines.php
+
+		-
+			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\Writer\\Inline\:\:loseTextFields\(\) expects array\<string, mixed\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Inline.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\LineEndBlanks\:\:trimmed\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/LineEndBlanks.php
+
+		-
+			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeBracedOrPair\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/PlanModel.php
+
+		-
+			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeGenericContainer\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/PlanModel.php
+
+		-
+			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeLink\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/PlanModel.php
+
+		-
+			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeSpanOrExtension\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/PlanModel.php
+
+		-
+			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeTextOrBreak\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/PlanModel.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\PlanPlaces\:\:slots\(\) should return array\<string, array\<mixed\>\> but returns array\<list\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/PlanPlaces.php
+
+		-
+			message: '#^Binary operation "\<\<" between mixed and 32 results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Writer/RepairAlignment.php
+
+		-
+			message: '#^Binary operation "\|" between \(float\|int\) and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: ../../src/Writer/RepairAlignment.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\RepairPlanner\:\:childrenOf\(\) should return array\<int, array\<mixed\>\> but returns array\<array\<mixed, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareCandidate\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareSource\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 5
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:isolatedBlock\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:markedCandidate\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#1 \$trial of method MarkupCarve\\Carve\\Writer\\RepairPlanner\:\:yieldsToKey\(\) expects array\<int, array\{string, int\}\>, array\<array\{string, int\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#2 \$stop of static method MarkupCarve\\Carve\\Json\\TreeEquality\:\:fingerprintParts\(\) expects array\<string, true\>, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Parameter \#3 \$expected of static method MarkupCarve\\Carve\\Writer\\ReadbackRound\:\:compare\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/RepairPlanner.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\TableWriter\:\:cellLines\(\) should return array\{array\<string\>, array\<int, array\<int, array\<int, string\>\>\>, int\} but returns array\{list\<string\>, array\<array\<int, array\<int, string\>\>\>, int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/TableWriter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\TableWriter\:\:cellsPairedAcross\(\) should return array\<int, string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/TableWriter.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\TableWriter\:\:groups\(\) should return array\<array\{string, array\<array\<string, mixed\>\>\}\> but returns list\<array\{''table_body''\|''table_foot''\|''table_head'', list\<non\-empty\-array\<mixed\>\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/TableWriter.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Json\\TreeDecoder\:\:fromArray\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/TableWriter.php
+
+		-
+			message: '#^Cannot access offset 0 on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Cannot access offset 1 on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Cannot access offset 2 on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Cannot access offset string on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Cannot use array destructuring on mixed\.$#'
+			identifier: offsetAccess.nonArray
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Text\:\:bounds\(\) should return array\{int, int\} but returns array\{mixed, mixed\}\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Text\:\:nextOf\(\) should return int\|false but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Text.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Width\:\:clusters\(\) should return array\<string\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Width.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:linkKeys\(\) should return array\<string, true\> but returns array\<true\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:pendingByLeaf\(\) should return array\<int, array\<int\>\> but returns array\<list\<int\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Method MarkupCarve\\Carve\\Writer\\Writer\:\:scopedKeep\(\) should return array\<int, true\>\|null but returns array\<true\>\.$#'
+			identifier: return.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$passes of static method MarkupCarve\\Carve\\Writer\\Writer\:\:groupPasses\(\) expects array\<int, MarkupCarve\\Carve\\Writer\\RepairPlanner\>, array\<MarkupCarve\\Carve\\Writer\\RepairPlanner\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:bareSource\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:canonicalRepeatedGroups\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:writeInternal\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Writer\\Writer\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
+
+		-
+			message: '#^Parameter \#3 \$map of static method MarkupCarve\\Carve\\Writer\\Writer\:\:isolatedLayout\(\) expects array\<int, int\>, array\<int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../../src/Writer/Writer.php
