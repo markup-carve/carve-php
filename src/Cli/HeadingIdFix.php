@@ -83,6 +83,11 @@ final class HeadingIdFix
             if (is_string($id)) {
                 $taken[$id] = true;
             }
+            if ($node->type === 'raw_block' || $node->type === 'raw_inline') {
+                $value = $node->f['value'] ?? null;
+                preg_match_all('/(?<![\w-])id\s*=\s*["\']?([^\s"\'<>]+)/i', is_string($value) ? $value : '', $matches);
+                $taken += array_fill_keys($matches[1], true);
+            }
             $id = $node->f['generatedId'] ?? null;
             if ($node->type !== 'heading' || !is_string($id)) {
                 continue;
@@ -114,9 +119,9 @@ final class HeadingIdFix
             }
             if ($node->type === 'raw_block' || $node->type === 'raw_inline') {
                 $value = $node->f['value'] ?? null;
-                preg_match_all('/#((?:(?!:~:)[^\s"\'<>])+)/', is_string($value) ? $value : '', $matches);
-                foreach ($matches[1] as $fragment) {
-                    $raw[self::decoded($fragment)] = true;
+                preg_match_all('~[^\s"\'`<>=#()[\]{},;:&./?!\\\\]+~', is_string($value) ? $value : '', $matches);
+                foreach ($matches[0] as $word) {
+                    $raw[self::decoded($word)] = true;
                 }
             }
         }
