@@ -31,5 +31,9 @@ options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-o
 An unknown name, or options for an extension the list does not name, is a usage error.
 `-` reads standard input.
 
+`snippet-in-heading-id` reports a snippet use that contributes to an unauthored heading id. `carve fix` adds an id
+line based on the heading's authored text and updates direct links and cross-references to the old id. It leaves the
+heading alone when the new id is taken, another heading's id could shift, or a reference cannot be safely rewritten.
+
 Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss; `2` a usage or
 input error. `import` reports the `lang` or `dir` of a whole HTML page as a write loss, but still writes the source.

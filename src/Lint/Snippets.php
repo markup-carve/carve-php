@@ -16,16 +16,17 @@ use MarkupCarve\Carve\Snippet\Syntax;
 final class Snippets
 {
     /**
-     * The findings of the two rules on `$document`, as arguments of Context::report().
+     * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
      * @param \MarkupCarve\Carve\Node $document
      * @param string $source
+     * @param array<string, mixed> $options
      *
      * @return array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}>
      */
-    public static function findings(Node $document, string $source): array
+    public static function findings(Node $document, string $source, array $options = []): array
     {
-        if (!str_contains($source, '{$')) {
+        if (!str_contains($source, '{$') && !str_contains($source, '{{')) {
             return [];
         }
         $out = [];
@@ -48,8 +49,92 @@ final class Snippets
                 }
             }
         }
+        if (($options['headingIds'] ?? 'keep-case') !== 'off' && str_contains($source, '{{')) {
+            self::headingIds($document, '', $out);
+        }
 
         return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param string $path
+     * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
+     */
+    private static function headingIds(Node $node, string $path, array &$out): void
+    {
+        if ($node->type === 'heading' && !self::hasId($node)) {
+            $use = self::firstHeadingSnippetUse($node);
+            if ($use !== null) {
+                $name = $use->f['name'] ?? null;
+                if (is_string($name)) {
+                    $out[] = ['snippet-in-heading-id', $use->start, $use->end, $path, ['name' => $name]];
+                }
+            }
+        }
+        foreach ($node->children ?? [] as $index => $child) {
+            self::headingIds($child, $path . '/children/' . $index, $out);
+        }
+        foreach ($node->f as $key => $value) {
+            if ($value instanceof Node) {
+                self::headingIds($value, $path . '/' . $key, $out);
+            } elseif (is_array($value) && array_is_list($value)) {
+                self::headingList($value, $path . '/' . $key, $out);
+            } elseif ($key === 'slots' && is_array($value)) {
+                foreach ($value as $name => $slot) {
+                    if (is_array($slot)) {
+                        self::headingList($slot, $path . '/slots/' . $name, $out);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param string $path
+     * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
+     */
+    private static function headingList(array $nodes, string $path, array &$out): void
+    {
+        foreach ($nodes as $index => $child) {
+            if ($child instanceof Node) {
+                self::headingIds($child, $path . '/' . $index, $out);
+            }
+        }
+    }
+
+    public static function hasId(Node $node): bool
+    {
+        $attrs = $node->f['attrs'] ?? null;
+
+        return $attrs instanceof Attrs && $attrs->id !== null;
+    }
+
+    public static function firstHeadingSnippetUse(Node $heading): ?Node
+    {
+        $first = null;
+        $pending = $heading->children ?? [];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (
+                in_array($node->type, [
+                    'footnote_ref', 'inline_footnote', 'xref', 'symbol', 'raw_inline',
+                    'critic_comment', 'comment', 'citation_group',
+                ], true)
+                || ($node->type === 'inline_extension' && ($node->f['name'] ?? '') === 'index')
+            ) {
+                continue;
+            }
+            if ($node->type === 'snippet_use' && $node->start >= 0 && ($first === null || $node->start < $first->start)) {
+                $first = $node;
+            }
+            if ($node->children !== null) {
+                array_push($pending, ...$node->children);
+            }
+        }
+
+        return $first;
     }
 
     /**

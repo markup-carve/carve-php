@@ -7303,6 +7303,9 @@ final class Tables
         'snippet-depth' => [
             'Snippet "$${name}" was not expanded: snippets nest deeper than ${limit} here. Wrote it as text.',
         ],
+        'snippet-in-heading-id' => [
+            'The id of this heading comes from text with the snippet "$${name}", so it changes when the snippet does. Put an id line such as {#my-id} above the heading.',
+        ],
         'snippet-node-budget' => [
             'Snippet "$${name}" was not expanded: the snippet copies of this render reached their budget of ${limit} nodes. Wrote it as text.',
         ],

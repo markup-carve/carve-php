@@ -19,28 +19,7 @@ final class Fixer
         $counts = [];
         $fixable = self::catalogFixes();
         while (true) {
-            $edits = [];
-            foreach (Carve::lint($source, $options) as $entry) {
-                if (!isset($fixable[$entry->code]) || $entry->startOffset < 0 || $entry->file !== null) {
-                    continue;
-                }
-                $replacement = self::replacement($source, $entry);
-                if ($replacement !== null && ($entry->code !== 'djot-plus-bullet' || self::opensList($source, $entry, $replacement))) {
-                    $start = $entry->startOffset;
-                    $end = $entry->endOffset;
-                    if ($entry->code === 'heading-closing-hashes') {
-                        $sourceLength = strlen($source);
-                        while ($start > 0 && ($source[$start - 1] === ' ' || $source[$start - 1] === "\t")) {
-                            $start--;
-                        }
-                        while ($end < $sourceLength && ($source[$end] === ' ' || $source[$end] === "\t")) {
-                            $end++;
-                        }
-                    }
-                    $edits[] = [$start, $end, $replacement, $entry->code];
-                }
-            }
-            $selected = self::nonconflicting($edits);
+            $selected = self::nonconflicting(self::edits($source, $options, $fixable));
             if ($selected === []) {
                 break;
             }
@@ -52,12 +31,78 @@ final class Fixer
                 break;
             }
             foreach ($selected as [, , , $code]) {
-                $counts[$code] = ($counts[$code] ?? 0) + 1;
+                if ($code !== '') {
+                    $counts[$code] = ($counts[$code] ?? 0) + 1;
+                }
             }
             $source = $next;
         }
 
         return $source;
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param array<string, true> $fixable
+     *
+     * @return array<array{int, int, string, string}>
+     */
+    private static function edits(string $source, array $options, array $fixable): array
+    {
+        $edits = [];
+        $headings = [];
+        foreach (Carve::lint($source, $options) as $entry) {
+            if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
+                $headings[$entry->startOffset] = true;
+            }
+            $edit = self::regularEdit($source, $entry, $fixable);
+            if ($edit !== null) {
+                $edits[] = $edit;
+            }
+        }
+        if ($edits !== [] || $headings === []) {
+            return $edits;
+        }
+        // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
+        foreach (array_intersect_key(HeadingIdFix::plans($source, $options), $headings) as $plan) {
+            foreach ($plan as $index => [$start, $end, $text]) {
+                $edits[] = [$start, $end, $text, $index === 0 ? 'snippet-in-heading-id' : ''];
+            }
+        }
+
+        return $edits;
+    }
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
+     * @param array<string, true> $fixable
+     *
+     * @return array{int, int, string, string}|null
+     */
+    private static function regularEdit(string $source, Diagnostic $entry, array $fixable): ?array
+    {
+        if (!isset($fixable[$entry->code]) || $entry->startOffset < 0 || $entry->file !== null) {
+            return null;
+        }
+        $replacement = self::replacement($source, $entry);
+        if ($replacement === null || $entry->code === 'djot-plus-bullet' && !self::opensList($source, $entry, $replacement)) {
+            return null;
+        }
+        $start = $entry->startOffset;
+        $end = $entry->endOffset;
+        if ($entry->code === 'heading-closing-hashes') {
+            $sourceLength = strlen($source);
+            while ($start > 0 && ($source[$start - 1] === ' ' || $source[$start - 1] === "\t")) {
+                $start--;
+            }
+            while ($end < $sourceLength && ($source[$end] === ' ' || $source[$end] === "\t")) {
+                $end++;
+            }
+        }
+
+        return [$start, $end, $replacement, $entry->code];
     }
 
     private static function opensList(string $source, Diagnostic $entry, string $replacement): bool
@@ -101,6 +146,7 @@ final class Fixer
                 $fixable[$rule['id']] = true;
             }
         }
+        $fixable['snippet-in-heading-id'] = true;
 
         return $fixable;
     }
