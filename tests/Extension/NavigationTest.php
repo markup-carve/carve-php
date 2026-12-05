@@ -26,6 +26,37 @@ final class NavigationTest extends TestCase
      */
     private const DOC = "= Intro\n\nText.\n\n== Usage\n\n=== Deep\n\n== Next\n";
 
+    public function testHeadingUsesWhoseTargetsAreOmittedByTheProfile(): void
+    {
+        $source = "= Foo\n\nSee [Foo][] and [other][Foo] and </#Foo>.\n";
+        $expected = '<p>See [Foo][] and [other][Foo] and &lt;/#Foo&gt;.</p>';
+        foreach ([Navigation::headingNumbers(), Navigation::headingPermalinks()] as $extension) {
+            $html = Carve::render($source, ['profile' => 'comment', 'extensions' => [$extension]]);
+            self::assertStringContainsString($expected, $html);
+            self::assertStringNotContainsString('href="#Foo"', $html);
+        }
+        foreach (
+            [
+                [Navigation::headingNumbers(), Navigation::headingPermalinks()],
+                [Navigation::headingPermalinks(), Navigation::headingNumbers()],
+            ] as $extensions
+        ) {
+            $html = Carve::render("= Foo\n\n> In [Foo][] and </#Foo>.\n", [
+                'profile' => 'comment',
+                'extensions' => $extensions,
+            ]);
+            self::assertStringContainsString('In [Foo][] and &lt;/#Foo&gt;.', $html);
+        }
+        foreach (['full', 'article'] as $profile) {
+            $html = Carve::render($source, [
+                'profile' => $profile,
+                'extensions' => [Navigation::headingNumbers(), Navigation::headingPermalinks()],
+            ]);
+            self::assertStringContainsString('<a href="#Foo">Foo</a>', $html);
+            self::assertStringContainsString('<a href="#Foo">Section 1 - Foo</a>', $html);
+        }
+    }
+
     /**
      * The 0.2 extension conformance rows EXT-104 through EXT-106 (EXT-105 and EXT-106 as carve next2 697d37a66 checks them).
      *

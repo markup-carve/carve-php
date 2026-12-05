@@ -712,11 +712,12 @@ final class InlineRenderer
      */
     private function link(Node $node, ?Attrs $attrs, ?string $lang, int $depth): string
     {
+        $unresolved = $this->unresolvedOrFrozenLink($node, $attrs, $lang, $depth);
+        if ($unresolved !== null) {
+            return $unresolved;
+        }
         $key = $node->f['key'] ?? null;
         $href = $node->f['href'] ?? null;
-        if (is_string($key) && !is_string($href)) {
-            return $this->unresolved($node, $attrs, $lang, $depth);
-        }
         // C2-H-177: a reference to a degraded heading writes as unresolved, without changing resolution.
         if (
             is_string($key) && $this->profile !== null && !isset($this->state->linkDefs[$key])
@@ -748,6 +749,49 @@ final class InlineRenderer
         $this->linkDepth--;
 
         return '<a' . $this->aw->build($structural, null, $merged, $lang, dir: AttrWriter::dirOf($node)) . '>' . $inner . '</a>' . $moved;
+    }
+
+    /**
+     * C2-H-177: a transformed heading use retains its authored spelling when the profile omits headings.
+     */
+    private function unresolvedOrFrozenLink(Node $node, ?Attrs $attrs, ?string $lang, int $depth): ?string
+    {
+        $key = $node->f['key'] ?? null;
+        if (is_string($key) && !is_string($node->f['href'] ?? null)) {
+            return $this->unresolved($node, $attrs, $lang, $depth);
+        }
+
+        return $this->frozenUnresolvedLink($node, $attrs, $lang, $depth);
+    }
+
+    private function frozenUnresolvedLink(Node $node, ?Attrs $attrs, ?string $lang, int $depth): ?string
+    {
+        if ($this->profile === null || $this->profile->allowsBlockType('heading')) {
+            return null;
+        }
+        $data = $node->f['data'] ?? null;
+        if (!is_array($data)) {
+            return null;
+        }
+        foreach ($data as $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            if (str_starts_with($value, 'heading-xref' . "\0")) {
+                return Escape::text('</#' . substr($value, 13) . '>');
+            }
+            if (str_starts_with($value, 'heading-reference' . "\0")) {
+                $source = clone $node;
+                $source->f['key'] = substr($value, 19);
+                $source->f['refForm'] = match ($value[18] ?? '') {
+                    'c' => 'collapsed', 's' => 'shortcut', default => 'full',
+                };
+
+                return $this->unresolved($source, $attrs, $lang, $depth);
+            }
+        }
+
+        return null;
     }
 
     /**

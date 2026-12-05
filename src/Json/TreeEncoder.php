@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use stdClass;
 
 /**
@@ -83,6 +84,10 @@ final class TreeEncoder
 
     private bool $compactEmptyCells = false;
 
+    private bool $renderView = false;
+
+    private ?Node $root = null;
+
     /**
      * Whether a `pos` that TreeDecoder packed is left out, and how many bytes the JSON would have held for those.
      */
@@ -138,6 +143,41 @@ final class TreeEncoder
         self::canonicalJson($encoder->encode($root, $source), $out);
 
         return $out;
+    }
+
+    public static function renderViewJson(Node $root, ?string $source): string
+    {
+        $encoder = new self();
+        $encoder->renderView = true;
+        $out = '';
+        self::canonicalJson($encoder->encode($root, $source), $out);
+
+        return $out;
+    }
+
+    public static function materializeRenderOrigins(Node $root, ?string $source): void
+    {
+        $encoder = new self();
+        $encoder->sources = $root->includeSources;
+        if ($source !== null) {
+            $encoder->sources[''] = $source;
+            $encoder->setSource('');
+        }
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (is_array($node->layout['renderOrigin'] ?? null) && is_string($node->layout['renderOrigin']['name'] ?? null)) {
+                $node->f['origin'] = $encoder->renderOrigin($node->layout['renderOrigin']);
+                unset($node->layout['renderOrigin']);
+            }
+            SnippetExpander::eachList($node, static function (array &$nodes) use (&$pending): void {
+                foreach ($nodes as $child) {
+                    if ($child instanceof Node) {
+                        $pending[] = $child;
+                    }
+                }
+            });
+        }
     }
 
     /**
@@ -420,6 +460,7 @@ final class TreeEncoder
      */
     public function encode(Node $root, ?string $source): array
     {
+        $this->root = $root;
         $length = $source !== null ? strlen($source) : ($root->f['srcByteLength'] ?? 0);
         $length = is_int($length) && $length > 0 ? $length : 0;
         [, $this->omittedAbbreviationExpansions] = self::expansionDecisions($root, $length);
@@ -568,6 +609,7 @@ final class TreeEncoder
      */
     private function node(Node $node, bool $positions): array
     {
+        $this->checkViewOrigin($node);
         if ($this->compactEmptyCells && $this->emptyTableCell($node)) {
             $node->children = [];
 
@@ -592,10 +634,23 @@ final class TreeEncoder
         if ($children !== null) {
             $out['children'] = $children;
         }
+        $this->addPosition($node, $out, $positions);
+
+        return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string, mixed> $out
+     * @param bool $positions
+     */
+    private function addPosition(Node $node, array &$out, bool $positions): void
+    {
         if ($positions && $node->start >= 0 && $node->type !== 'document' && $this->packs($node)) {
             $out['pos'] = $node->start << 32 | $node->end;
         } elseif ($positions && $node->start >= 0 && $node->type !== 'document') {
-            $file = $node->file ?? '';
+            $file = $this->renderView && is_string($node->layout['lineFile'] ?? null)
+                ? $node->layout['lineFile'] : ($node->file ?? '');
             if ($file !== $this->currentFile && isset($this->sources[$file])) {
                 $this->setSource($file);
             }
@@ -605,6 +660,79 @@ final class TreeEncoder
             }
         } elseif (!$positions) {
             $this->treePos($node, $out);
+        }
+    }
+
+    private function checkViewOrigin(Node $node): void
+    {
+        if (!$this->renderView && isset($node->f['origin'])) {
+            throw new TreeError('render-view origin is not an interchange field', self::originPath($this->root, $node));
+        }
+    }
+
+    private static function originPath(?Node $root, Node $target): string
+    {
+        if ($root === null) {
+            return '/origin';
+        }
+        $pending = [[$root, '']];
+        while ($pending !== []) {
+            [$node, $path] = array_pop($pending);
+            if ($node === $target) {
+                return $path . '/origin';
+            }
+            self::collectPaths($node->children, $path . '/children', $pending);
+            foreach ($node->f as $key => $value) {
+                self::collectPaths($value, $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key), $pending);
+            }
+        }
+
+        return '/origin';
+    }
+
+    /**
+     * Adds the paths of any nested node values to the exceptional origin search.
+     *
+     * @param mixed $value
+     * @param string $path
+     * @param list<array{\MarkupCarve\Carve\Node, string}> $pending
+     */
+    private static function collectPaths(mixed $value, string $path, array &$pending): void
+    {
+        if ($value instanceof Node) {
+            $pending[] = [$value, $path];
+        } elseif (is_array($value)) {
+            foreach ($value as $key => $item) {
+                self::collectPaths($item, $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key), $pending);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $origin
+     *
+     * @return array<string, mixed>
+     */
+    private function renderOrigin(array $origin): array
+    {
+        $use = $origin['use'] ?? null;
+        $position = null;
+        if ($use instanceof Node) {
+            $position = TreeDecoder::position($use);
+            if ($position === null && $use->start >= 0) {
+                $file = $use->file ?? '';
+                if ($file !== $this->currentFile && isset($this->sources[$file])) {
+                    $this->setSource($file);
+                }
+                $position = $this->pos($use->start, $use->end);
+                if ($file !== '') {
+                    $position['file'] = $file;
+                }
+            }
+        }
+        $out = ['kind' => 'snippet', 'name' => $origin['name'], 'use' => $position];
+        if (isset($origin['parent']) && is_array($origin['parent']) && is_string($origin['parent']['name'] ?? null)) {
+            $out['parent'] = $this->renderOrigin($origin['parent']);
         }
 
         return $out;

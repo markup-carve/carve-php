@@ -75,7 +75,7 @@ final class Navigation
                 NavTree::chrome($link, self::PERMALINKS);
                 $node->children = $prepend ? [$link, $space, ...($node->children ?? [])] : [...($node->children ?? []), $space, $link];
             }, true);
-            NavTree::freezeCrossReferences($view, $texts);
+            NavTree::freezeCrossReferences($view, $texts, self::PERMALINKS);
 
             return $view;
         };
@@ -123,7 +123,7 @@ final class Navigation
             $texts = NavTree::headingTexts($view, $sources);
             $byId = self::number($view, $minLevel, $crossref === 'number-title' ? [$texts, $sources] : null);
             $numbered = null;
-            $titles = NavTree::titleCopies($texts);
+            $titles = NavTree::titleCopies($texts, self::NUMBERS);
             if ($crossref !== 'title' && $byId !== []) {
                 $numbered = static function (Node $node, string $key) use ($byId, $label, $crossref, $titles): ?array {
                     $target = $byId[$key] ?? null;
@@ -134,10 +134,10 @@ final class Navigation
                         ? [NavTree::text($label . ' ' . $target['number'])]
                         : [NavTree::text($label . ' ' . $target['number'] . ' - '), ...$titles('n:' . $key, $target['title'])];
 
-                    return [NavTree::link('#' . $key, $children, NavTree::attrs($node))];
+                    return [NavTree::crossReferenceLink($node, $key, $children, self::NUMBERS)];
                 };
             }
-            NavTree::freezeCrossReferences($view, $texts, $numbered, $titles);
+            NavTree::freezeCrossReferences($view, $texts, self::NUMBERS, $numbered, $titles);
 
             return $view;
         };
