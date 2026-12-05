@@ -638,7 +638,7 @@ final class TreeEncoder
 
     /**
      * @param \MarkupCarve\Carve\Node $node
-@param array<string, mixed> $out
+     * @param array<string, mixed> $out
      * @param bool $positions
      */
     private function addPosition(Node $node, array &$out, bool $positions): void
