@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\LintRules;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -38,10 +39,7 @@ use stdClass;
  */
 final class DataRules
 {
-    /**
-     * @var string The result of `valueMore` for an operator it does not take.
-     */
-    private const NONE = "\0none";
+    use LintRules;
 
     /**
      * The line rules whose cheap source check runs before the rule, by the method that holds it.
@@ -63,65 +61,6 @@ final class DataRules
         'deprecated-spaced-thematic-break' => 'lead',
         'thematic-break-spelling' => 'lead',
         'description-separator-below-content-column' => 'text',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const COMPILE_MORE_METHODS = [
-        'v' => 'compileVariable',
-        'match' => 'compileMatch',
-        'slice' => 'compileSlice',
-        'lookup' => 'compileLookup',
-        'if' => 'compileIf',
-        'some' => 'compileListPredicate',
-        'count' => 'compileListPredicate',
-        'lt' => 'compileArithmetic',
-        'le' => 'compileArithmetic',
-        'gt' => 'compileArithmetic',
-        'ge' => 'compileArithmetic',
-        'sub' => 'compileArithmetic',
-        'add' => 'compileArithmetic',
-        'len' => 'compileLength',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const COMPILE_METHODS = [
-        'f' => 'compileField',
-        'has' => 'compileHas',
-        'all' => 'compileLogical',
-        'any' => 'compileLogical',
-        'not' => 'compileNot',
-        'eq' => 'compileComparison',
-        'ne' => 'compileComparison',
-        'in' => 'compileComparison',
-        'matches' => 'compileComparison',
-        'starts' => 'compileComparison',
-        'contains' => 'compileComparison',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const BINARY_METHODS = [
-        'eq' => 'binaryEq',
-        'ne' => 'binaryNe',
-        'lt' => 'binaryLt',
-        'le' => 'binaryLe',
-        'gt' => 'binaryGt',
-        'ge' => 'binaryGe',
-        'add' => 'binaryAdd',
-        'sub' => 'binarySub',
-        'in' => 'binaryIn',
-        'contains' => 'binaryContains',
-        'starts' => 'binaryStarts',
-        'matches' => 'binaryMatches',
-        'concat' => 'binaryConcat',
-        'slice' => 'binarySlice',
-        'extend_left' => 'binaryExtendLeft',
-        'skip_right' => 'binarySkipRight',
     ];
 
     /**
@@ -1837,9 +1776,11 @@ final class DataRules
         if ($rule['pre'] !== [] && !self::passes($rule['pre'], $record)) {
             return;
         }
+        $this->loadGeneratedRule($rule['key']);
         if (!$this->ruleWhenPasses($rule, $record)) {
             return;
         }
+        $this->loadGeneratedReport($rule['key']);
         if (!isset($rule['each'])) {
             $this->report($rule, $record);
 
@@ -1881,7 +1822,7 @@ final class DataRules
     private function ruleWhenPasses(array $rule, stdClass $record): bool
     {
         return !isset($rule['when']) || self::truthy(($this->compiledWhen[$rule['key']]
-            ??= $this->compile($rule['when'], $this->vars))($record));
+            ??= $this->generatedClosure($rule['when']))($record));
     }
 
     /**
@@ -1971,7 +1912,7 @@ final class DataRules
         array $ruleValues,
         string $key,
     ): bool {
-        $when = isset($entry['when']) ? ($this->compiledReport[$key][$i] ??= $this->compile($entry['when'], $this->vars)) : null;
+        $when = isset($entry['when']) ? ($this->compiledReport[$key][$i] ??= $this->generatedClosure($entry['when'])) : null;
         if ($when !== null && !self::truthy($when($record))) {
             return false;
         }
@@ -2454,6 +2395,30 @@ final class DataRules
         $this->lateField($record, $part);
     }
 
+    protected function simpleRelatedField(stdClass $record, string $outer, string $inner): mixed
+    {
+        $related = $record->$outer ?? null;
+        if (is_object($related)) {
+            return $related->$inner ?? null;
+        }
+
+        return is_array($related) ? ($related[$inner] ?? null) : null;
+    }
+
+    private function variable(string $name, stdClass $record): mixed
+    {
+        if (array_key_exists($name, $this->letValues)) {
+            return $this->letValues[$name];
+        }
+        $groups = $this->groups;
+        $base = $this->base;
+        $value = $this->value($this->vars[$name] ?? null, $record);
+        $this->groups = $groups;
+        $this->base = $base;
+
+        return $this->letValues[$name] = $value;
+    }
+
     /**
      * @phpstan-param array<mixed> $value
      */
@@ -2614,6 +2579,41 @@ final class DataRules
             ? (string)$value : '';
     }
 
+    protected static function lengthValue(mixed $value): int
+    {
+        return is_string($value) ? strlen($value) : (is_array($value) ? count($value) : 0);
+    }
+
+    protected static function startsValue(mixed $a, mixed $b): bool
+    {
+        return is_string($a) && is_string($b) && str_starts_with($a, $b);
+    }
+
+    protected static function containsValue(mixed $a, mixed $b): bool
+    {
+        return is_array($a) ? in_array($b, $a, true) : (is_string($a) && is_string($b) && str_contains($a, $b));
+    }
+
+    protected static function compareValue(string $op, mixed $a, mixed $b): bool
+    {
+        if ($a === null || $b === null) {
+            return false;
+        }
+
+        return match ($op) {
+            'lt' => $a < $b,
+            'le' => $a <= $b,
+            'gt' => $a > $b,
+            'ge' => $a >= $b,
+            default => false,
+        };
+    }
+
+    protected static function sliceValue(mixed $text, mixed $from, mixed $to, bool $hasTo): string
+    {
+        return is_string($text) ? self::slice($text, self::integer($from), $hasTo ? self::integer($to) : null) : '';
+    }
+
     /**
      * @return array<mixed>
      */
@@ -2632,538 +2632,10 @@ final class DataRules
     }
 
     /**
-     * `value()` as a closure for the operators a predicate mostly uses, with the same order of evaluation and the same
-     * results; any other expression is left to `value()`.
-     *
-     * @param mixed $expr
-     * @param array<mixed> $let The `let` of the rule the expression belongs to.
-     *
-     * @return \Closure(\stdClass): mixed
-     */
-    private function compile(mixed $expr, array $let): Closure
-    {
-        if (!is_array($expr) || array_is_list($expr)) {
-            return static fn (stdClass $record): mixed => $expr;
-        }
-        $op = array_key_first($expr);
-        $arg = $expr[$op];
-        $method = is_string($op) ? (self::COMPILE_METHODS[$op] ?? null) : null;
-        if ($method !== null) {
-            $compiled = $this->{$method}($op, $arg, $expr, $let);
-            if ($compiled !== null) {
-                return $compiled;
-            }
-        }
-
-        return $this->compileMore($op, $arg, $expr, $let);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileField(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'f' && is_string($arg)) {
-            if ($arg === 'text') {
-                return function (stdClass $record): mixed {
-                    if (property_exists($record, 'text') && $record->text === null) {
-                        $record->text = substr($this->context->source, $record->start, $record->end - $record->start);
-                    }
-
-                    return $record->text ?? null;
-                };
-            }
-            $lazyFields = [
-                'ancestors', 'ancestor_ids', 'text', 'node', 'layout', 'raw_ref', 'key_text',
-                'column', 'mark_column', 'opener_column', 'opener_text', 'after_quote_mark', 'prev_type',
-                'lazy', 'quote_marks',
-            ];
-            if (!str_contains($arg, '.') && !in_array($arg, $lazyFields, true)) {
-                return static fn (stdClass $record): mixed => $record->$arg ?? null;
-            }
-            $parts = explode('.', $arg);
-            if (
-                count($parts) === 2
-                && in_array(
-                    $parts[0],
-                    ['parent', 'owner', 'item_owner', 'line', 'last_line', 'prev', 'prev2', 'next', 'next2', 'item'],
-                    true,
-                )
-                && !in_array($parts[1], $lazyFields, true)
-            ) {
-                [$outer, $inner] = $parts;
-
-                return static function (stdClass $record) use ($outer, $inner): mixed {
-                    $related = $record->$outer ?? null;
-
-                    if (is_object($related)) {
-                        return $related->$inner ?? null;
-                    }
-
-                    return is_array($related) ? ($related[$inner] ?? null) : null;
-                };
-            }
-
-            return fn (stdClass $record): mixed => $this->field($arg, $record);
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileHas(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'has' && is_string($arg)) {
-            return fn (stdClass $record): bool => $this->field($arg, $record) !== null;
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileLogical(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if (($op === 'all' || $op === 'any') && is_array($arg)) {
-            $items = array_map(fn (mixed $item): Closure => $this->compile($item, $let), array_values($arg));
-            $all = $op === 'all';
-
-            return static function (stdClass $record) use ($items, $all): bool {
-                foreach ($items as $item) {
-                    if (self::truthy($item($record)) !== $all) {
-                        return !$all;
-                    }
-                }
-
-                return $all;
-            };
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileNot(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'not' && $arg !== null) {
-            $inner = $this->compile($arg, $let);
-
-            return static fn (stdClass $record): bool => !self::truthy($inner($record));
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileComparison(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if (
-            in_array($op, ['eq', 'ne', 'in', 'matches', 'starts', 'contains'], true)
-            && is_array($arg) && array_key_exists(1, $arg)
-        ) {
-            $left = $this->compile($arg[0], $let);
-            $right = $this->compile($arg[1], $let);
-            if ($op === 'eq') {
-                return static fn (stdClass $record): bool => $left($record) === $right($record);
-            }
-            if ($op === 'ne') {
-                return static fn (stdClass $record): bool => $left($record) !== $right($record);
-            }
-            if ($op === 'starts') {
-                return static function (stdClass $record) use ($left, $right): bool {
-                    $a = $left($record);
-                    $b = $right($record);
-
-                    return is_string($a) && is_string($b) && str_starts_with($a, $b);
-                };
-            }
-            if ($op === 'contains') {
-                return static function (stdClass $record) use ($left, $right): bool {
-                    $a = $left($record);
-                    $b = $right($record);
-
-                    return is_array($a) ? in_array($b, $a, true) : (is_string($a) && is_string($b) && str_contains($a, $b));
-                };
-            }
-            if ($op === 'in') {
-                return static fn (stdClass $record): bool => in_array($left($record), self::set($right($record)), true);
-            }
-            $flags = is_string($arg[2] ?? null) ? $arg[2] : '';
-            $textExpr = $arg[0];
-            if (is_string($arg[1])) {
-                // A literal pattern needs one match for both its result and captured offsets.
-                $pattern = self::pattern($arg[1], $flags);
-
-                return function (stdClass $record) use ($left, $pattern, $textExpr): bool {
-                    $value = $left($record);
-                    if (
-                        !is_string($value)
-                        || self::matchOne($pattern, $value, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1
-                    ) {
-                        return false;
-                    }
-                    $this->saveGroups($parts, $this->textBase($textExpr, $record));
-
-                    return true;
-                };
-            }
-
-            return fn (stdClass $record): bool => $this->matches($left($record), $right($record), $flags, $textExpr, $record);
-        }
-
-        return null;
-    }
-
-    /**
-     * The rest of `compile()`: variables, lookups, lists, conditions and arithmetic.
-     *
-     * @param string|int $op
-     * @param mixed $arg
-     * @param array<mixed> $expr
-     * @param array<mixed> $let
-     *
-     * @return \Closure(\stdClass): mixed
-     */
-    private function compileMore(string|int $op, mixed $arg, array $expr, array $let): Closure
-    {
-        $method = is_string($op) ? (self::COMPILE_MORE_METHODS[$op] ?? null) : null;
-        if ($method !== null) {
-            $compiled = $this->{$method}($op, $arg, $expr, $let);
-            if ($compiled !== null) {
-                return $compiled;
-            }
-        }
-
-        return fn (stdClass $record): mixed => $this->value($expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileVariable(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'v' && is_string($arg)) {
-            $inner = null;
-
-            return function (stdClass $record) use ($arg, $let, &$inner): mixed {
-                if (array_key_exists($arg, $this->letValues)) {
-                    return $this->letValues[$arg];
-                }
-                $inner ??= $this->compile($let[$arg] ?? null, $let);
-                $groups = $this->groups;
-                $base = $this->base;
-                $value = $inner($record);
-                $this->groups = $groups;
-                $this->base = $base;
-
-                return $this->letValues[$arg] = $value;
-            };
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileMatch(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'match' && is_string($arg)) {
-            $side = ($expr['at'] ?? null) === 'end' ? 1 : 0;
-
-            return fn (stdClass $record): mixed => $this->groups[$arg][$side] ?? null;
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileSlice(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'slice' && is_array($arg) && array_key_exists(1, $arg)) {
-            $text = $this->compile($arg[0], $let);
-            $from = $this->compile($arg[1], $let);
-            $to = array_key_exists(2, $arg) ? $this->compile($arg[2], $let) : null;
-
-            return static function (stdClass $record) use ($text, $from, $to): string {
-                $value = $text($record);
-                $start = $from($record);
-
-                $end = $to === null ? null : self::integer($to($record));
-
-                return is_string($value) ? self::slice($value, self::integer($start), $end) : '';
-            };
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileLookup(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'lookup' && is_array($arg)) {
-            $site = self::lookupSite($arg, $let);
-            $value = isset($arg['value']) ? $this->compile($arg['value'], $let) : null;
-
-            return fn (stdClass $record): mixed => $this->lookup($arg, $record, $site, $value);
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileIf(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'if' && is_array($arg) && array_key_exists(2, $arg)) {
-            $test = $this->compile($arg[0], $let);
-            $then = $this->compile($arg[1], $let);
-            $else = $this->compile($arg[2], $let);
-
-            return static fn (stdClass $record): mixed => self::truthy($test($record)) ? $then($record) : $else($record);
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileListPredicate(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if (($op === 'some' || $op === 'count') && is_array($arg) && is_string($arg['in'] ?? null)) {
-            $in = $arg['in'];
-            $from = is_int($arg['from'] ?? null) ? $arg['from'] : 0;
-            $where = $this->compile($arg['where'] ?? null, $let);
-            $some = $op === 'some';
-
-            return function (stdClass $record) use ($in, $from, $where, $some): mixed {
-                $list = $this->field($in, $record);
-                if (!is_array($list)) {
-                    return $some ? false : 0;
-                }
-                $found = 0;
-                foreach (array_slice($list, $from) as $item) {
-                    $copy = clone $record;
-                    $copy->item = $item;
-                    if ($where($copy)) {
-                        if ($some) {
-                            return true;
-                        }
-                        $found++;
-                    }
-                }
-
-                return $some ? false : $found;
-            };
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileArithmetic(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if (
-            in_array($op, ['lt', 'le', 'gt', 'ge', 'sub', 'add'], true)
-            && is_array($arg) && array_key_exists(1, $arg)
-        ) {
-            $left = $this->compile($arg[0], $let);
-            $right = $this->compile($arg[1], $let);
-            if ($op === 'add') {
-                $parts = array_map(fn (mixed $part): Closure => $this->compile($part, $let), array_values($arg));
-
-                return static function (stdClass $record) use ($left, $right, $parts): int|float {
-                    $a = $left($record);
-                    $b = $right($record);
-                    if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
-                        return NAN;
-                    }
-                    $sum = 0;
-                    foreach ($parts as $part) {
-                        $sum += self::integer($part($record));
-                    }
-
-                    return $sum;
-                };
-            }
-
-            return static function (stdClass $record) use ($op, $left, $right): mixed {
-                $a = $left($record);
-                $b = $right($record);
-
-                return match ($op) {
-                    'lt' => $a !== null && $b !== null && $a < $b,
-                    'le' => $a !== null && $b !== null && $a <= $b,
-                    'gt' => $a !== null && $b !== null && $a > $b,
-                    'ge' => $a !== null && $b !== null && $a >= $b,
-                    default => self::integer($a) - self::integer($b),
-                };
-            };
-        }
-
-        return null;
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     * @phpstan-param array<mixed> $let
-     */
-    private function compileLength(string $op, mixed $arg, array $expr, array $let): ?Closure
-    {
-        if ($op === 'len' && $arg !== null) {
-            $inner = $this->compile($arg, $let);
-
-            return static function (stdClass $record) use ($inner): int {
-                $value = $inner($record);
-
-                return is_string($value) ? strlen($value) : (is_array($value) ? count($value) : 0);
-            };
-        }
-
-        return null;
-    }
-
-    private function value(mixed $expr, stdClass $record): mixed
-    {
-        if (!is_array($expr) || array_is_list($expr)) {
-            return $expr;
-        }
-        $op = array_key_first($expr);
-
-        return match ($op) {
-            'f' => $this->valueField($expr, $record),
-            'v' => $this->valueVariable($expr, $record),
-            'match' => $this->valueMatch($expr, $record),
-            'has' => $this->valueHas($expr, $record),
-            'all' => $this->valueAll($expr, $record),
-            'any' => $this->valueAny($expr, $record),
-            'not' => $this->valueNot($expr, $record),
-            'if' => $this->valueIf($expr, $record),
-            'some' => $this->valueSome($expr, $record),
-            'count' => $this->valueCount($expr, $record),
-            default => $this->valueOther($op, $expr, $record),
-        };
-    }
-
-    /**
      * @phpstan-param array<mixed> $expr
      */
-    private function valueOther(string|int|null $op, array $expr, stdClass $record): mixed
+    protected function valueIndexOf(array $expr, stdClass $record): mixed
     {
-        return match ($op) {
-            'lookup' => $this->valueLookup($expr, $record),
-            'index_of' => $this->valueIndexOf($expr, $record),
-            'json_escape' => $this->valueJsonEscape($expr, $record),
-            default => $this->valueFallback($op, $expr, $record),
-        };
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueField(array $expr, stdClass $record): mixed
-    {
-        $op = 'f';
-        if (is_string($expr['f'] ?? null)) {
-            return $this->field($expr['f'], $record);
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueVariable(array $expr, stdClass $record): mixed
-    {
-        $op = 'v';
-        if (is_string($expr['v'] ?? null)) {
-            $name = $expr['v'];
-            if (array_key_exists($name, $this->letValues)) {
-                return $this->letValues[$name];
-            }
-            $original = [$this->groups, $this->base];
-            $value = $this->value($this->vars[$name] ?? null, $record);
-            [$this->groups, $this->base] = $original;
-
-            return $this->letValues[$name] = $value;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueMatch(array $expr, stdClass $record): mixed
-    {
-        $op = 'match';
-        if (is_string($expr['match'] ?? null)) {
-            return $this->groups[$expr['match']][($expr['at'] ?? null) === 'end' ? 1 : 0] ?? null;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueHas(array $expr, stdClass $record): mixed
-    {
-        $op = 'has';
-        if (is_string($expr['has'] ?? null)) {
-            return $this->field($expr['has'], $record) !== null;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueLookup(array $expr, stdClass $record): mixed
-    {
-        $op = 'lookup';
-        if (is_array($expr['lookup'] ?? null)) {
-            return $this->lookup($expr['lookup'], $record);
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueIndexOf(array $expr, stdClass $record): mixed
-    {
-        $op = 'index_of';
         if (is_array($expr['index_of'] ?? null)) {
             $parts = $expr['index_of'];
             $haystack = $this->value($parts[0] ?? null, $record);
@@ -3182,187 +2654,13 @@ final class DataRules
             return $at === false ? -1 : $at;
         }
 
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueJsonEscape(array $expr, stdClass $record): mixed
-    {
-        $op = 'json_escape';
-        if (isset($expr['json_escape'])) {
-            // C2-B-218: source text reads with U+FFFD for malformed UTF-8.
-            $encoded = json_encode(
-                Utf8::repair(self::string($this->value($expr['json_escape'], $record))),
-                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-            );
-
-            return substr($encoded, 1, -1);
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueAll(array $expr, stdClass $record): mixed
-    {
-        $op = 'all';
-        if (is_array($expr['all'] ?? null)) {
-            foreach ($expr['all'] as $item) {
-                if (!self::truthy($this->value($item, $record))) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueAny(array $expr, stdClass $record): mixed
-    {
-        $op = 'any';
-        if (is_array($expr['any'] ?? null)) {
-            foreach ($expr['any'] as $item) {
-                if (self::truthy($this->value($item, $record))) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueNot(array $expr, stdClass $record): mixed
-    {
-        $op = 'not';
-        if (isset($expr['not'])) {
-            return !self::truthy($this->value($expr['not'], $record));
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueIf(array $expr, stdClass $record): mixed
-    {
-        $op = 'if';
-        if (is_array($expr['if'] ?? null) && array_key_exists(2, $expr['if'])) {
-            return $this->value($expr['if'][self::truthy($this->value($expr['if'][0], $record)) ? 1 : 2], $record);
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueSome(array $expr, stdClass $record): mixed
-    {
-        $op = 'some';
-        if (is_array($expr['some'] ?? null) && isset($expr['some']['in'])) {
-            $list = $this->listOf($expr['some']['in'], $record);
-            if (!is_array($list)) {
-                return false;
-            }
-            $from = is_int($expr['some']['from'] ?? null) ? $expr['some']['from'] : 0;
-            foreach (array_slice($list, $from) as $item) {
-                $copy = clone $record;
-                $copy->item = $item;
-                if ($this->value($expr['some']['where'], $copy)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueCount(array $expr, stdClass $record): mixed
-    {
-        $op = 'count';
-        if (is_array($expr['count'] ?? null) && isset($expr['count']['in'])) {
-            $list = $this->listOf($expr['count']['in'], $record);
-            if (!is_array($list)) {
-                return 0;
-            }
-            $from = is_int($expr['count']['from'] ?? null) ? $expr['count']['from'] : 0;
-            $found = 0;
-            foreach (array_slice($list, $from) as $item) {
-                $copy = clone $record;
-                $copy->item = $item;
-                if ($this->value($expr['count']['where'], $copy)) {
-                    $found++;
-                }
-            }
-
-            return $found;
-        }
-
-        return $this->valueFallback($op, $expr, $record);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $expr
-     */
-    private function valueFallback(string|int|null $op, array $expr, stdClass $record): mixed
-    {
-        if (
-            is_string($op) && isset(self::BINARY_METHODS[$op])
-            && is_array($expr[$op]) && array_key_exists(1, $expr[$op])
-        ) {
-            $parts = $expr[$op];
-            $a = $this->value($parts[0], $record);
-            $b = $this->value($parts[1], $record);
-
-            return $this->binaryValue($op, $a, $b, $parts, $record);
-        }
-        if (isset($expr['len'])) {
-            $value = $this->value($expr['len'], $record);
-
-            return is_string($value) ? strlen($value) : (is_array($value) ? count($value) : 0);
-        }
-        if (isset($expr['trim_end'])) {
-            return rtrim(self::string($this->value($expr['trim_end'], $record)), " \t");
-        }
-        if (isset($expr['words'])) {
-            return str_replace('_', ' ', self::string($this->value($expr['words'], $record)));
-        }
-        if (isset($expr['text_from'])) {
-            $from = self::integer($this->value($expr['text_from'], $record));
-            $line = $record->line->text ?? $record->text ?? '';
-            $start = $record->line->start ?? $record->start ?? 0;
-
-            return rtrim(substr($line, $from - $start), " \t");
-        }
-        $more = $this->valueMore($op, $expr, $record);
-
-        return $more === self::NONE ? null : $more;
+        return -1;
     }
 
     /**
      * @phpstan-param array<mixed> $parts
      */
-    private function binaryValue(string $op, mixed $a, mixed $b, array $parts, stdClass $record): mixed
+    protected function binaryValue(string $op, mixed $a, mixed $b, array $parts, stdClass $record): mixed
     {
         return match ($op) {
             'eq' => $this->binaryEq($a, $b, $parts, $record),
@@ -3539,78 +2837,40 @@ final class DataRules
         return is_string($in) ? $this->field($in, $record) : $this->value($in, $record);
     }
 
-    /**
-     * The operators of C2-W-150 and C2-B-004 that the main evaluator does not take; NONE for another operator.
-     *
-     * @param string|int|null $op
-     * @param array<mixed> $expr
-     * @param \stdClass $record
-     */
-    private function valueMore(string|int|null $op, array $expr, stdClass $record): mixed
-    {
-        if (!is_string($op)) {
-            return self::NONE;
-        }
-        $arg = $expr[$op] ?? null;
-
-        return match ($op) {
-            'lower' => $this->moreLower($arg, $record, $op),
-            'nfc' => $this->moreNfc($arg, $record, $op),
-            'fold' => $this->moreFold($arg, $record, $op),
-            'fold_space' => $this->moreFoldSpace($arg, $record, $op),
-            'plain_list', 'quoted_list' => $this->moreList($arg, $record, $op),
-            'percent_decode' => $this->morePercentDecode($arg, $record, $op),
-            'join' => $this->moreJoin($arg, $record, $op),
-            'nth' => $this->moreNth($arg, $record, $op),
-            default => $this->valueMoreOther($op, $arg, $record),
-        };
-    }
-
-    private function valueMoreOther(string $op, mixed $arg, stdClass $record): mixed
-    {
-        return match ($op) {
-            'column' => $this->moreColumn($arg, $record, $op),
-            'find' => $this->moreFind($arg, $record, $op),
-            'run' => $this->moreRun($arg, $record, $op),
-            'attribute_line' => $this->moreAttributeLine($arg, $record, $op),
-            default => self::NONE,
-        };
-    }
-
-    private function moreLower(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreLower(mixed $arg, stdClass $record, string $op): mixed
     {
         return mb_strtolower(self::string($this->value($arg, $record)), 'UTF-8');
     }
 
-    private function moreNfc(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreNfc(mixed $arg, stdClass $record, string $op): mixed
     {
         return self::nfc(self::string($this->value($arg, $record)));
     }
 
-    private function moreFold(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreFold(mixed $arg, stdClass $record, string $op): mixed
     {
         // C2-W-150: NFC, Unicode full case folding, NFC again.
         return self::nfc(mb_convert_case(self::nfc(self::string($this->value($arg, $record))), MB_CASE_FOLD, 'UTF-8'));
     }
 
-    private function moreFoldSpace(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreFoldSpace(mixed $arg, stdClass $record, string $op): mixed
     {
         return Resolver::fold(self::string($this->value($arg, $record)));
     }
 
-    private function moreList(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreList(mixed $arg, stdClass $record, string $op): mixed
     {
         $items = $this->value($arg, $record);
 
         return is_array($items) ? self::listPhrase(array_map(self::display(...), $items), $op === 'quoted_list') : '';
     }
 
-    private function morePercentDecode(mixed $arg, stdClass $record, string $op): mixed
+    protected function morePercentDecode(mixed $arg, stdClass $record, string $op): mixed
     {
         return self::percentDecode(self::string($this->value($arg, $record)));
     }
 
-    private function moreJoin(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreJoin(mixed $arg, stdClass $record, string $op): mixed
     {
         $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
         $glue = is_array($arg) ? self::string($this->value($arg[1] ?? null, $record)) : '';
@@ -3618,7 +2878,7 @@ final class DataRules
         return is_array($list) ? implode($glue, array_map(self::display(...), $list)) : '';
     }
 
-    private function moreNth(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreNth(mixed $arg, stdClass $record, string $op): mixed
     {
         $list = is_array($arg) ? $this->value($arg[0] ?? null, $record) : null;
         $index = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
@@ -3632,7 +2892,7 @@ final class DataRules
         return $list[$index] ?? null;
     }
 
-    private function moreColumn(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreColumn(mixed $arg, stdClass $record, string $op): mixed
     {
         $offset = is_array($arg) ? self::integer($this->value($arg[0] ?? null, $record)) : 0;
         $quotes = is_array($arg) ? self::integer($this->value($arg[1] ?? null, $record)) : 0;
@@ -3640,7 +2900,7 @@ final class DataRules
         return $this->context->layout->columnOf($offset, $quotes);
     }
 
-    private function moreFind(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreFind(mixed $arg, stdClass $record, string $op): mixed
     {
         if (!is_array($arg) || !isset($arg['in'])) {
             return null;
@@ -3662,7 +2922,7 @@ final class DataRules
         return null;
     }
 
-    private function moreRun(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreRun(mixed $arg, stdClass $record, string $op): mixed
     {
         return match ($arg) {
             'extensions' => $this->context->options['extensions'] ?? [],
@@ -3671,7 +2931,7 @@ final class DataRules
         };
     }
 
-    private function moreAttributeLine(mixed $arg, stdClass $record, string $op): mixed
+    protected function moreAttributeLine(mixed $arg, stdClass $record, string $op): mixed
     {
         $text = self::string($this->value($arg, $record));
 
@@ -3761,7 +3021,7 @@ final class DataRules
      * @param string|null $site
      * @param \Closure|null $valueOf The compiled `value` of the lookup.
      */
-    private function lookup(array $expr, stdClass $record, ?string $site = null, ?Closure $valueOf = null): mixed
+    protected function lookup(array $expr, stdClass $record, ?string $site = null, ?Closure $valueOf = null): mixed
     {
         $over = $expr['over'] ?? null;
         $field = is_string($expr['field'] ?? null) ? $expr['field'] : '';
@@ -3816,7 +3076,7 @@ final class DataRules
     private function dependentLookup(array $expr, stdClass $record, string $field, string $over, string $site, string $key): mixed
     {
         // The key reads the record being tested (C2-W-141), so its index holds for this record only.
-        $keyOf = $this->compiledKeys[$site] ??= $this->compile($expr['key'], $this->vars);
+        $keyOf = $this->compiledKeys[$site] ??= $this->generatedClosure($expr['key']);
 
         return $this->pick($expr, $record, $field, $this->lookupIndex($over, $expr, $record, $keyOf)[$key] ?? [], null);
     }
@@ -3831,7 +3091,7 @@ final class DataRules
                 && is_string($expr['key']['f'] ?? null) && str_starts_with($expr['key']['f'], 'item.')
                 ? substr($expr['key']['f'], 5) : null;
             $keyOf = $simpleKey === null && isset($expr['key'])
-                ? ($this->compiledKeys[$site] ??= $this->compile($expr['key'], $this->vars)) : null;
+                ? ($this->compiledKeys[$site] ??= $this->generatedClosure($expr['key'])) : null;
             $this->lookupIndexes[$site] = $this->lookupIndex($over, $expr, $record, $keyOf, $simpleKey);
         }
 
@@ -3977,8 +3237,8 @@ final class DataRules
             return [
                 'dependent' => true,
                 'guard' => [
-                    'test' => $this->compile($if[0], $this->vars),
-                    'key' => $this->compile($if[1], $this->vars),
+                    'test' => $this->generatedClosure($if[0]),
+                    'key' => $this->generatedClosure($if[1]),
                     'miss' => serialize($if[2]),
                 ],
             ];
