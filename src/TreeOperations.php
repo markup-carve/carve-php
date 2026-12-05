@@ -60,13 +60,14 @@ trait TreeOperations
      * @param array<string, mixed> $options
      * @param string $name
      * @param string $from
+     * @param bool $default Value when the flag is absent.
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
-    private static function hubFlag(array &$options, string $name, string $from): bool
+    private static function hubFlag(array &$options, string $name, string $from, bool $default = false): bool
     {
         if (!array_key_exists($name, $options)) {
-            return false;
+            return $default;
         }
         $value = $options[$name];
         if (!is_bool($value)) {

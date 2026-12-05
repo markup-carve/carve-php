@@ -5294,7 +5294,9 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from = MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::Html, ?int $maxDepth = NULL, ?array $preserveHeadingIds = NULL, ?bool $math = NULL, ?bool $highlight = NULL, ?bool $fencedDivs = NULL, ?bool $attributes = NULL, ?bool $inlineFootnotes = NULL, ?bool $abbreviations = NULL)",
-            "toArray(): array"
+            "assertTypedOptions(bool $typed): void",
+            "toArray(): array",
+            "usesSimpleGfm(MarkupCarve\\Carve\\Generated\\Options $options): bool"
         ],
         "properties": [
             "readonly ?array $preserveHeadingIds",
@@ -5577,6 +5579,7 @@
             "assertFor(array $stages): void",
             "isUnselected(): bool",
             "static defaults(): MarkupCarve\\Carve\\Generated\\Options",
+            "toDocumentImportArray(?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host): array",
             "toFormatArray(): array",
             "toHtmlImportArray(): array",
             "toInternal(): MarkupCarve\\Carve\\Options",

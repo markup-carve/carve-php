@@ -410,18 +410,15 @@ trait OutputOperations
      */
     public static function importDocument(string $input, TypedOptions|array $options = [], ?PhpImport $host = null): ImportResult
     {
-        if ($options instanceof TypedOptions) {
-            $options = array_merge($options->toHtmlImportArray(), $host?->toArray() ?? []);
-        } elseif ($host !== null) {
-            throw new OptionError('option import: a PHP companion requires typed Options', path: '/import');
-        }
+        $plainGfm = $options instanceof TypedOptions
+            ? $host?->usesSimpleGfm($options) === true
+            : ($options['from'] ?? null) === 'gfm' && count($options) === 1;
+        $host?->assertTypedOptions($options instanceof TypedOptions);
+        $options = $options instanceof TypedOptions ? $options->toDocumentImportArray($host) : $options;
         $from = $options['from'] ?? 'html';
-        if ($from === 'gfm' && count($options) === 1) {
-            HubImporter::requireLibrary('gfm');
-            $simple = SimpleGfm::import($input);
-            if ($simple !== null) {
-                return $simple;
-            }
+        $simple = SimpleGfm::importWhenDefault($input, $plainGfm);
+        if ($simple !== null) {
+            return $simple;
         }
         unset($options['from']);
         $headingIds = null;
@@ -448,8 +445,7 @@ trait OutputOperations
         $fencedDivs = self::hubFlag($options, 'fencedDivs', $from);
         $attributes = self::hubFlag($options, 'attributes', $from);
         $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $from);
-        $abbreviations = array_key_exists('abbreviations', $options)
-            ? self::hubFlag($options, 'abbreviations', $from) : $from === 'gfm';
+        $abbreviations = self::hubFlag($options, 'abbreviations', $from, $from === 'gfm');
         $options = self::normalize($options);
         Options::from($options);
 

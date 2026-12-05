@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\OptionDefault;
 use MarkupCarve\Carve\Generated\Option\OptionSelection;
 use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Renderers;
@@ -390,6 +391,16 @@ final readonly class Options extends OptionSelection
         }
 
         return $input;
+    }
+
+    /**
+     * @internal Normalize the normative and PHP-only import switches together.
+     *
+     * @return array<string, bool|int|string|list<string>|array<string, string>>
+     */
+    public function toDocumentImportArray(?PhpImport $host): array
+    {
+        return array_merge($this->toHtmlImportArray(), $host?->toArray() ?? []);
     }
 
     /**

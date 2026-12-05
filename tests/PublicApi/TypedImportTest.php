@@ -47,4 +47,14 @@ final class TypedImportTest extends TestCase
             Carve::importDocument($markdown, new Options(), new PhpImport(from: ImportFormat::Gfm)),
         );
     }
+
+    public function testDefaultTypedGfmKeepsTheSingleTableImportPath(): void
+    {
+        $table = "| a | b |\n|---|---|\n| c | d |\n";
+        $legacy = Carve::importDocument($table, ['from' => 'gfm']);
+        $typed = Carve::importDocument($table, new Options(), new PhpImport(from: ImportFormat::Gfm));
+
+        self::assertEquals($legacy, $typed);
+        self::assertSame("|= a |= b |\n| c | d |\n", $typed->source);
+    }
 }
