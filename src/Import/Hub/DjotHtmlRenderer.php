@@ -17,6 +17,7 @@ use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
 
 /**
@@ -30,6 +31,15 @@ use MarkupCarve\Carve\Import\ReferenceKeys;
  */
 final class DjotHtmlRenderer extends HtmlRenderer
 {
+    private int $topBlock = 0;
+
+    /**
+     * Source ordinals of top-level blocks the HTML reader drops.
+     *
+     * @var list<int>
+     */
+    private array $droppedTopBlocks = [];
+
     private ?DjotBlockParser $parser = null;
 
     private ?Sink $sink = null;
@@ -68,6 +78,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderNode(Node $node): string
     {
+        $top = $node->getParent() instanceof Document ? $this->topBlock++ : null;
         if ($node instanceof RawInline) {
             return Sink::rawInline($node->getFormat(), $node->getContent());
         }
@@ -75,11 +86,47 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return $this->sink->rawBlock($node->getFormat(), $node->getContent()) . "\n";
         }
         // Carve generates its own section ids, so only an authored id is written.
-        if ($node instanceof Heading) {
-            return $this->renderAuthoredHeading($node);
+        $html = $node instanceof Heading ? $this->renderAuthoredHeading($node) : parent::renderNode($node);
+        if ($top !== null && $this->parser?->notePositions !== [] && self::emptyFlowBlock($html)) {
+            $this->droppedTopBlocks[] = $top;
         }
 
-        return parent::renderNode($node);
+        return $html;
+    }
+
+    /**
+     * Translate a Djot source-block boundary to the blocks that survive HTML import.
+     *
+     * @param array<array{key: string, before: int}> $positions
+     *
+     * @return array<array{key: string, before: int}>
+     */
+    public function importedNotePositions(array $positions): array
+    {
+        foreach ($positions as &$position) {
+            $sourceBefore = $position['before'];
+            foreach ($this->droppedTopBlocks as $dropped) {
+                if ($dropped >= $sourceBefore) {
+                    break;
+                }
+                $position['before']--;
+            }
+        }
+
+        return $positions;
+    }
+
+    private static function emptyFlowBlock(string $html): bool
+    {
+        if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1 || trim(strip_tags($html)) !== '') {
+            return false;
+        }
+        // Attribute-free, textless HTML without a void element has no block the reader can retain.
+        if (!str_contains($html, '=') && preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) !== 1) {
+            return true;
+        }
+
+        return HtmlImporter::import($html)->tree->children === [];
     }
 
     /**
