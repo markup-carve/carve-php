@@ -48,4 +48,21 @@ final class TypedOptionSelectionTest extends TestCase
             self::assertSame('/profile', $error->path);
         }
     }
+
+    public function testExplicitNullIsRefusedWhereTheLegacyValidatorRequiresAnObject(): void
+    {
+        $cases = [
+            ['/labels', static fn (): Options => new Options(labels: null)],
+            ['/renderers', static fn (): Options => new Options(renderers: null)],
+            ['/urlPolicy', static fn (): Options => new Options(urlPolicy: null)],
+        ];
+        foreach ($cases as [$path, $construct]) {
+            try {
+                $construct();
+                self::fail('an explicit null must be refused');
+            } catch (OptionError $error) {
+                self::assertSame($path, $error->path);
+            }
+        }
+    }
 }

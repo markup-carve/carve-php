@@ -147,6 +147,15 @@ final readonly class Options extends OptionSelection
         bool|OptionDefault $xrefDisplay = OptionDefault::Unset,
         string|OptionDefault $idPrefix = OptionDefault::Unset,
     ) {
+        if ($labels === null) {
+            throw new OptionError('option labels: not a map', path: '/labels');
+        }
+        if ($renderers === null) {
+            throw new OptionError('option renderers: not a map', path: '/renderers');
+        }
+        if ($urlPolicy === null) {
+            throw new OptionError('option urlPolicy: not an object', path: '/urlPolicy');
+        }
         $this->assignImportAndFormat($adapter, $alignTables, $allowLosses, $labels, $listTable, $maxLosses, $maxNodes, $normalize, $strictLosses);
         $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
         $this->assignRender($codeBlockRenderer, $headingShift, $mode, $profile, $rawHtml, $renderers, $roundtrip, $sections,
