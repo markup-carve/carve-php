@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 
@@ -62,6 +63,21 @@ final class TypedOptionSelectionTest extends TestCase
                 self::fail('an explicit null must be refused');
             } catch (OptionError $error) {
                 self::assertSame($path, $error->path);
+            }
+        }
+    }
+
+    public function testEveryPinnedOptionTracksAnExplicitDefaultSelection(): void
+    {
+        $defaults = new Options();
+        foreach (array_keys(Tables::OPTIONS) as $name) {
+            $value = $name === 'maxNodes' ? 1 : $defaults->{$name};
+            $options = new Options(...[$name => $value]);
+            try {
+                $options->toInternalFor(['unread-stage']);
+                self::fail('option ' . $name . ' was discarded');
+            } catch (OptionError $error) {
+                self::assertSame('/' . $name, $error->path);
             }
         }
     }
