@@ -519,6 +519,7 @@ final class DataAttributes
             }
         }
         $span = $owner->type === 'span';
+        $quote = $span && self::quoteOutermost($semantic, $kept);
         $count = count($parts);
         foreach ($parts as $at => $part) {
             $part->owner = $owner;
@@ -530,7 +531,7 @@ final class DataAttributes
             foreach ($semantic as [$name, $element]) {
                 if ($name === $part->key) {
                     $part->semantic = true;
-                    $part->semantic_value = $element !== null;
+                    $part->semantic_value = $element !== null || ($quote && $part->key === 'cite');
 
                     break;
                 }
@@ -545,6 +546,24 @@ final class DataAttributes
                 }
             }
         }
+    }
+
+    /**
+     * A citation value belongs to q only when q is the outermost present semantic layer.
+     *
+     * @param array<array{0: string, 1: string|null}> $semantic
+     * @param array<string, true> $kept
+     */
+    private static function quoteOutermost(array $semantic, array $kept): bool
+    {
+        $outer = null;
+        foreach ($semantic as [$key]) {
+            if (isset($kept[$key])) {
+                $outer = $key;
+            }
+        }
+
+        return $outer === 'q';
     }
 
     /**

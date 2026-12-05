@@ -173,9 +173,11 @@ or `ring`). `{contrast}` writes the value on its own color instead. Any other va
 
 ## Semantic spans
 
-`SemanticSpan::bundle()` adds the span keys `samp`, `var`, `cite` and `dfn` to the core `abbr`, `time` and `kbd`
-(C2-H-075), nesting from inside out in the 0.1 order. A `dfn` value becomes `title`. Lint reads the same keys for
-`semantic-attribute-outside-span` and `semantic-attribute-value-ignored`.
+`SemanticSpan::bundle()` adds the span keys `samp`, `var`, `cite`, `dfn` and `q` to the core `abbr`, `time` and `kbd`
+(C2-H-075, C2-X-066), nesting from inside out with `q` outermost. A `dfn` value becomes `title`. Beside `q`, a
+nonempty `cite` value becomes the quote's `cite` attribute. A bare or empty `cite` remains an inner `<cite>` element;
+without `q`, `cite` keeps its element meaning. Lint reads the same keys for `semantic-attribute-outside-span` and
+`semantic-attribute-value-ignored`.
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -183,6 +185,8 @@ use MarkupCarve\Carve\Extension\SemanticSpan;
 
 Carve::render('[x]{samp} [w]{dfn=term}', ['extensions' => [SemanticSpan::bundle()]]);
 // <p><samp>x</samp> <dfn title="term">w</dfn></p>
+Carve::render('[hello]{q cite="https://example.org/a"}', ['extensions' => [SemanticSpan::bundle()]]);
+// <p><q cite="https://example.org/a">hello</q></p>
 ```
 
 ## Wiki links
