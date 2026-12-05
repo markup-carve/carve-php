@@ -255,28 +255,35 @@ trait OutputOperations
      * C2-W-100: parse and write again.
      *
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param array<string, mixed>|null $layout
      *
      * @return string
      */
-    public static function format(string $source, array $options = [], ?array $layout = null): string
+    public static function format(string $source, TypedOptions|array $options = [], ?array $layout = null): string
     {
-        return Writer::format($source, self::normalize($options), $layout);
+        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+
+        return Writer::format($source, $input, $layout);
     }
 
     /**
      * `format()` with the writer losses as diagnostics (C2-W-134).
      *
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param array<string, mixed>|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public static function formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult
-    {
-        return Writer::formatWithDiagnostics($source, self::normalize($options), $layout);
+    public static function formatWithDiagnostics(
+        string $source,
+        TypedOptions|array $options = [],
+        ?array $layout = null,
+    ): WriteResult {
+        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+
+        return Writer::formatWithDiagnostics($source, $input, $layout);
     }
 
     /**

@@ -386,6 +386,28 @@ final readonly class Options extends OptionSelection
         return $input;
     }
 
+    /**
+     * @internal Conversion boundary for the formatter until its service takes typed options.
+     *
+     * @return array{alignTables?: bool, normalize?: bool, extensions?: list<ExtensionDefinition|string>}
+     */
+    public function toFormatArray(): array
+    {
+        $this->assertFor(['format']);
+        $input = [];
+        if ($this->selected(1)) {
+            $input['alignTables'] = $this->alignTables;
+        }
+        if ($this->selected(13)) {
+            $input['normalize'] = $this->normalize;
+        }
+        if ($this->selected(4)) {
+            $input['extensions'] = $this->extensions;
+        }
+
+        return $input;
+    }
+
     /** The existing validator preserves OptionError text and paths until the facade switch. */
     private function createLegacy(): LegacyOptions
     {
