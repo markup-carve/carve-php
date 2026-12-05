@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 trait TextFormatRules1
 {
+    protected static function unchangedText(string $value, Context $c): bool
+    {
+        return $value === '' || ((!$c->lineStart || ctype_alpha($value[0])) && strpbrk($value, self::PUNCT) === false);
+    }
+
     public static function isPunct(string $c): bool
     {
         return $c !== '' && strlen($c) === 1 && str_contains(self::PUNCT, $c);

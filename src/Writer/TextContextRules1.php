@@ -222,7 +222,7 @@ trait TextContextRules1
         $n = strlen($value);
         $c->escapeKinds = [];
         $c->ownAt = [];
-        if ($n === 0 || ((!$c->lineStart || ctype_alpha($value[0])) && strpbrk($value, self::PUNCT) === false)) {
+        if (Text::unchangedText($value, $c)) {
             // The escapes of the text before must not stand for this one in the record (C2-W-091).
             $c->escapedAt = [];
 
@@ -254,32 +254,16 @@ trait TextContextRules1
 
                 continue;
             }
-            if ($i > 0 && $i !== $marks && $c->pairEscapes === [] && $c->behindMarker === []) {
-                $run = strspn($value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ', $i);
-                if ($marks > $i && $marks < $i + $run) {
-                    $run = $marks - $i;
-                }
-                if ($run > 1) {
-                    $c->gluedBrace = false;
-                    for ($at = $i; $at < $i + $run; $at++) {
-                        $c->escapedAt[$at] = false;
-                    }
-                    $out .= substr($value, $i, $run);
-                    $prev = ord($value[$i + $run - 1]);
-                    $i += $run - 1;
-
-                    continue;
-                }
-            }
             $punctuation = str_contains(self::PUNCT, $ch);
             if (
                 $i > 0 && $i !== $marks && !$punctuation
                 && !isset($c->pairEscapes[$i]) && !isset($c->behindMarker[$i])
             ) {
                 $c->gluedBrace = false;
-                $c->escapedAt[$i] = false;
-                $out .= $ch;
-                $prev = $byte;
+                $run = $this->plainRun($value, $i, $marks, $c);
+                $out .= substr($value, $i, $run);
+                $prev = ord($value[$i + $run - 1]);
+                $i += $run - 1;
 
                 continue;
             }
@@ -325,6 +309,20 @@ trait TextContextRules1
         }
 
         return $out;
+    }
+
+    private function plainRun(string $value, int $i, int $marks, Context $c): int
+    {
+        $run = $c->pairEscapes === [] && $c->behindMarker === []
+            ? max(1, strspn($value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ', $i)) : 1;
+        if ($marks > $i && $marks < $i + $run) {
+            $run = $marks - $i;
+        }
+        for ($at = $i; $at < $i + $run; $at++) {
+            $c->escapedAt[$at] = false;
+        }
+
+        return $run;
     }
 
     /**
