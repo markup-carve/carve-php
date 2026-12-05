@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\CoreLayout;
+use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
@@ -933,6 +934,18 @@ final class Carve
         }
 
         return $html;
+    }
+
+    /**
+     * C2-H-219: render the change between two document trees as an HTML fragment.
+     *
+     * @param \MarkupCarve\Carve\Node $before
+     * @param \MarkupCarve\Carve\Node $after
+     * @param array<string, mixed> $options Render options as for render().
+     */
+    public static function renderDiff(Node $before, Node $after, array $options = []): string
+    {
+        return DiffRenderer::render($before, $after, $options);
     }
 
     /**
