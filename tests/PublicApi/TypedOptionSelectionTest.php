@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\PublicApi;
+
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\TestCase;
+
+final class TypedOptionSelectionTest extends TestCase
+{
+    public function testAnOmittedOptionIsNotValidatedAsAnExplicitOption(): void
+    {
+        self::assertSame('full', (new Options())->toInternalFor(['parse'])->profile);
+    }
+
+    public function testAnExplicitDefaultValueStillRequiresItsOperation(): void
+    {
+        try {
+            (new Options(profile: RenderProfile::Full))->toInternalFor(['parse']);
+            self::fail('a render option must be refused by parse');
+        } catch (OptionError $error) {
+            self::assertSame('/profile', $error->path);
+            self::assertSame('option profile is not read by this call', $error->getMessage());
+        }
+    }
+
+    public function testAWithEditRetainsEarlierExplicitSelections(): void
+    {
+        $options = (new Options(profile: RenderProfile::Full))->withHeadingShift(0);
+        try {
+            $options->toInternalFor(['parse']);
+            self::fail('the earlier render option must remain selected');
+        } catch (OptionError $error) {
+            self::assertSame('/headingShift', $error->path);
+        }
+        self::assertSame(0, $options->toInternalFor(['render'])->headingShift);
+    }
+}

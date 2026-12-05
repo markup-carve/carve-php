@@ -158,6 +158,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Generated\Option\HeadingIds' => 'entry',
         'MarkupCarve\Carve\Generated\Option\ImportFormat' => 'entry',
         'MarkupCarve\Carve\Generated\Option\Includes' => 'entry',
+        'MarkupCarve\Carve\Generated\Option\OptionDefault' => 'entry',
         'MarkupCarve\Carve\Generated\Option\PhpImport' => 'entry',
         'MarkupCarve\Carve\Generated\Option\PhpRender' => 'entry',
         'MarkupCarve\Carve\Generated\Option\Platform' => 'entry',

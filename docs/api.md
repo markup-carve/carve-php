@@ -57,7 +57,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
 
-Fields: `array $labels`, `UrlPolicy $urlPolicy`, `Renderers $renderers`, `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -101,6 +101,14 @@ Class. Include resolver and limits; the legacy validator preserves the normative
 Fields: `Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
 
 - `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\OptionDefault`
+
+Enum. Distinguishes an omitted named option from an explicitly supplied default value.
+
+Fields: `string $name`.
+
+- `static cases(): array`
 
 ### `MarkupCarve\Carve\Generated\Option\PhpImport`
 
