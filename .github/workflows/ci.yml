@@ -106,7 +106,9 @@ jobs:
         run: composer install --prefer-dist --no-progress
       - name: Fuzz smoke (crash, hang, memory and time properties)
         timeout-minutes: 10
-        run: composer fuzz -- smoke
+        run: |
+          composer fuzz -- options-check
+          composer fuzz -- smoke
       # Dom\HTMLDocument and grapheme_str_split exist from PHP 8.4; 8.2 runs the fallbacks in the tests above.
       - name: Run PHPStan
         run: composer stan

@@ -8,9 +8,10 @@ declare(strict_types=1);
  *   php scripts/fuzz.php run [--seed=N] [--count=N] [--kinds=bytes,soup,doc,mutant,nest] [--out=DIR] [--timeout=S]
  *   php scripts/fuzz.php scale        time every nesting shape and generated documents at doubling sizes
  *   php scripts/fuzz.php replay SEED KIND INDEX [--print]
- *   php scripts/fuzz.php check FILE   run the properties on one file
+ *   php scripts/fuzz.php check FILE [--draw=NAME]   run the properties on one file with one render draw
  *   php scripts/fuzz.php minimize SEED KIND INDEX SIGNATURE-PREFIX [DETAIL]   the smallest input with that find
  *   php scripts/fuzz.php smoke        a short run for CI: exits 1 on any crash, hang, memory or time find
+ *   php scripts/fuzz.php options-check   validate and enumerate the render option draws
  *
  * CARVE_FUZZ_SLOW multiplies the time budget of a find (500 ms of CPU time per 32 KB of input).
  *
@@ -19,6 +20,7 @@ declare(strict_types=1);
  */
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
 use MarkupCarve\Carve\Test\Support\FuzzProperties;
 
@@ -76,6 +78,103 @@ function options(array $argv): array
 }
 
 /**
+ * One entry per public render value, plus host values and combinations that need a concrete shape.
+ * @return array<string, array<string, mixed>>
+ */
+function renderDraws(): array
+{
+    $draws = ['default' => []];
+    foreach (Tables::OPTIONS as $name => $spec) {
+        if (array_intersect(['render', 'resolve'], (array)$spec['readBy']) === []) {
+            continue;
+        }
+        $values = match ($spec['type']) {
+            'boolean' => [false, true],
+            'enum' => $spec['values'],
+            default => [],
+        };
+        foreach ($values as $value) {
+            $draws[$name . '=' . (is_bool($value) ? ($value ? 'true' : 'false') : $value)] = [$name => $value];
+        }
+    }
+    $draws += [
+        'allowLosses' => ['allowLosses' => ['heading-shift-above-6']],
+        'codeBlockRenderer' => ['codeBlockRenderer' => static fn ($node, string $html): string => $html],
+        'headingShift' => ['headingShift' => 2],
+        'labels' => ['labels' => ['footnoteBacklink' => 'Return to note']],
+        'maxLosses' => ['maxLosses' => 0],
+        'renderers' => ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard']],
+        'social' => ['social' => ['mentionUrl' => 'https://example.test/u/{name}']],
+        'symbols' => ['symbols' => ['ok' => '<b>ok</b>']],
+        'urlPolicy' => ['urlPolicy' => ['allow' => ['https']]],
+        'extensions' => ['extensions' => ['carve.tabs']],
+        'xhtml' => ['xhtml' => true],
+        'stripAuthoredStyle' => ['stripAuthoredStyle' => true],
+        'xrefDisplay' => ['xrefDisplay' => true],
+        'idPrefix' => ['idPrefix' => 'fuzz-'],
+        'combined-layout' => ['roundtrip' => true, 'headingShift' => 2, 'headingIds' => 'ascii-lower', 'xhtml' => true],
+        'combined-safe' => [
+            'profile' => 'comment', 'rawHtml' => false, 'stripAuthoredStyle' => true,
+            'urlPolicy' => ['allow' => ['https']],
+        ],
+        'combined-extension' => ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard'], 'mode' => 'static'],
+    ];
+
+    return $draws;
+}
+
+/** @return array{string, array<string, mixed>} */
+function renderDraw(int $seed, string $kind, int $index): array
+{
+    $draws = renderDraws();
+    $offset = (int)sprintf('%u', crc32($seed . ':' . $kind));
+    $at = ($offset + $index) % count($draws);
+    $name = array_keys($draws)[$at];
+
+    return [$name, $draws[$name]];
+}
+
+/** @param array<string, mixed> $renderOptions */
+function printableRenderOptions(array $renderOptions): string
+{
+    $values = array_map(static fn (mixed $value): mixed => $value instanceof Closure ? 'identity callback' : $value, $renderOptions);
+
+    return json_encode($values, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+}
+
+function checkRenderDraws(): int
+{
+    $draws = renderDraws();
+    $covered = [];
+    foreach ($draws as $name => $values) {
+        foreach (array_keys($values) as $key) {
+            $covered[$key] = true;
+        }
+        try {
+            Carve::toHtml("Hello\n", $values);
+        } catch (Throwable $error) {
+            fwrite(STDERR, $name . ': ' . $error->getMessage() . "\n");
+            return 1;
+        }
+    }
+    foreach (Tables::OPTIONS as $name => $spec) {
+        if (array_intersect(['render', 'resolve'], (array)$spec['readBy']) !== [] && !isset($covered[$name])) {
+            fwrite(STDERR, 'render option has no draw: ' . $name . "\n");
+            return 1;
+        }
+    }
+    foreach (['xhtml', 'stripAuthoredStyle', 'xrefDisplay', 'idPrefix'] as $name) {
+        if (!isset($covered[$name])) {
+            fwrite(STDERR, 'render option has no draw: ' . $name . "\n");
+            return 1;
+        }
+    }
+    printf("%d valid draws cover %d render options\n", count($draws), count($covered));
+
+    return 0;
+}
+
+/**
  * The driver polls the status file, so it is replaced whole: a plain write is seen empty between truncate and write.
  */
 function writeStatus(string $status, string $line): void
@@ -96,9 +195,11 @@ function worker(int $seed, string $kind, int $start, int $count, string $status,
     for ($i = $start; $i < $start + $count; $i++) {
         $input = $gen->next($kind);
         writeStatus($status, $i . ' ' . microtime(true));
-        foreach ($props->check($input) as [$property, $signature, $detail]) {
+        [$draw, $renderOptions] = renderDraw($seed, $kind, $i);
+        foreach ($props->check($input, $renderOptions) as [$property, $signature, $detail]) {
             fwrite($out, json_encode(['seed' => $seed, 'kind' => $kind, 'index' => $i, 'property' => $property,
-                'signature' => $signature, 'detail' => $detail, 'size' => strlen($input)], JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
+                'signature' => $signature, 'detail' => $detail, 'draw' => $draw,
+                'options' => printableRenderOptions($renderOptions), 'size' => strlen($input)], JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
         }
         // memory_limit counts the chunks the allocator keeps after earlier inputs: after 75 deep inputs a worker held
         // 124 MB of them for 7 MB in use, and the next input died at 128M although it needs 35 MB alone.
@@ -156,9 +257,10 @@ function drive(int $seed, string $kind, int $count, string $dir, float $timeout)
             break;
         }
         $at = preg_match('/^(\d+) /', $line, $m) ? (int)$m[1] : $start;
+        [$draw, $renderOptions] = renderDraw($seed, $kind, $at);
         $finds[] = ['seed' => $seed, 'kind' => $kind, 'index' => $at, 'property' => 'worker',
             'signature' => $hung ? 'hang' : deathSignature($stderr, $code), 'detail' => substr(trim($stderr), 0, 300),
-            'size' => strlen(inputAt($seed, $kind, $at))];
+            'draw' => $draw, 'options' => printableRenderOptions($renderOptions), 'size' => strlen(inputAt($seed, $kind, $at))];
         $start = $at + 1;
     }
     foreach (file($findsFile, FILE_IGNORE_NEW_LINES) ?: [] as $row) {
@@ -237,8 +339,8 @@ function run(array $opts): int
     $severe = 0;
     foreach ($groups as $signature => $g) {
         $s = $g['smallest'];
-        printf("%s %5d  %s  [replay %d %s %d, %d bytes]\n", $g['severe'] ? '!!' : '  ', $g['count'], $signature, $s['seed'],
-            $s['kind'], $s['index'], $s['size']);
+        printf("%s %5d  %s  [replay %d %s %d, options %s, %d bytes]\n", $g['severe'] ? '!!' : '  ', $g['count'], $signature, $s['seed'],
+            $s['kind'], $s['index'], $s['options'], $s['size']);
         $severe += $g['severe'] ? 1 : 0;
     }
     printf("%d causes (%d crash class) in %.1f s; %s\n", count($groups), $severe, microtime(true) - $started, $file);
@@ -345,21 +447,23 @@ function excess(Closure $small, Closure $large): float
 /**
  * Delta debugging over lines, then bytes, keeping any find whose signature starts with `$prefix`.
  */
-function minimize(string $input, string $prefix, string $detail = ''): string
+function minimize(string $input, string $prefix, string $detail = '', string $draw = 'default'): string
 {
     $props = new FuzzProperties();
+    $renderOptions = renderDraws()[$draw];
     $worker = (bool)preg_match('/^(hang|signal|memory|stack|fatal|worker)/', $prefix);
-    $keeps = static function (string $candidate) use ($props, $prefix, $detail, $worker): bool {
+    $keeps = static function (string $candidate) use ($props, $prefix, $detail, $worker, $renderOptions, $draw): bool {
         if ($worker) {
             // A hang or a dead worker is tested as it was found: in a process of its own, under the worker's limits.
             $file = tempnam(sys_get_temp_dir(), 'carve-fuzz-min');
             file_put_contents((string)$file, $candidate);
-            $cmd = array_merge(['timeout', '30', PHP_BINARY], PHP_FLAGS, [__FILE__, 'check', (string)$file]);
+            $cmd = array_merge(['timeout', '30', PHP_BINARY], PHP_FLAGS, [__FILE__, 'check', (string)$file,
+                '--draw=' . $draw, '--signature-prefix=' . $prefix, '--detail=' . $detail]);
             $proc = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 
             return is_resource($proc) && proc_close($proc) !== 0;
         }
-        foreach ($props->check($candidate) as [, $signature, $found]) {
+        foreach ($props->check($candidate, $renderOptions) as [, $signature, $found]) {
             if (str_starts_with($signature, $prefix) && str_contains($found, $detail)) {
                 return true;
             }
@@ -403,27 +507,42 @@ if ($command === 'worker') {
 }
 if ($command === 'replay' || $command === 'check') {
     $input = $command === 'check' ? (string)file_get_contents($argv[2]) : inputAt((int)$argv[2], $argv[3], (int)$argv[4]);
+    $draw = $command === 'check' ? ($opts['draw'] ?? 'default') : renderDraw((int)$argv[2], $argv[3], (int)$argv[4])[0];
+    if (!isset(renderDraws()[$draw])) {
+        fwrite(STDERR, 'unknown render draw: ' . $draw . "\n");
+        exit(2);
+    }
     if (isset($opts['print'])) {
         echo $input;
         exit(0);
     }
     echo json_encode($input, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    echo 'draw ', $draw, ' options ', printableRenderOptions(renderDraws()[$draw]), "\n";
     FuzzProperties::install();
-    foreach ((new FuzzProperties())->check($input) as $find) {
+    $matched = false;
+    foreach ((new FuzzProperties())->check($input, renderDraws()[$draw]) as $find) {
         echo implode(' | ', $find), "\n";
+        $matched = $matched || (isset($opts['signature-prefix']) && str_starts_with($find[1], $opts['signature-prefix'])
+            && str_contains($find[2], $opts['detail'] ?? ''));
     }
-    exit(0);
+    exit($matched ? 1 : 0);
 }
 if ($command === 'minimize') {
     // php scripts/fuzz.php minimize SEED KIND INDEX SIGNATURE-PREFIX: the smallest input whose finds keep the signature.
     FuzzProperties::install();
     $input = inputAt((int)$argv[2], $argv[3], (int)$argv[4]);
-    $small = minimize($input, $argv[5], $argv[6] ?? '');
-    echo json_encode($small, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n", 'hex ', bin2hex($small), "\n";
+    $draw = renderDraw((int)$argv[2], $argv[3], (int)$argv[4])[0];
+    $small = minimize($input, $argv[5], $argv[6] ?? '', $draw);
+    echo 'draw ', $draw, ' options ', printableRenderOptions(renderDraws()[$draw]), "\n";
+    echo json_encode($small, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    echo 'hex ', bin2hex($small), "\n";
     exit(0);
 }
 if ($command === 'scale') {
     exit(scale($opts));
+}
+if ($command === 'options-check') {
+    exit(checkRenderDraws());
 }
 if ($command === 'smoke') {
     // A fixed seed, so a red smoke run names an input that the change under test broke; runners get 4 times the time.
