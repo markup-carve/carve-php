@@ -79,5 +79,13 @@ final class TypedRenderDiagnosticsTest extends TestCase
             Carve::renderWithDocumentTransforms($source, [], $legacy),
             Carve::renderWithDocumentTransforms($source, [], $typed, $host),
         );
+        $streamed = '';
+        self::assertSame(
+            'complete',
+            Carve::tryRenderHtmlStreaming($source, static function (string $html) use (&$streamed): void {
+                $streamed = $html;
+            }, $typed, $host),
+        );
+        self::assertSame(Carve::render($source, $legacy), $streamed);
     }
 }

@@ -370,13 +370,18 @@ trait OutputOperations
      *
      * @param string $source
      * @param callable(string): void $sink
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
      *
      * @return 'complete'
      */
-    public static function tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string
-    {
-        $html = self::render($source, $options);
+    public static function tryRenderHtmlStreaming(
+        string $source,
+        callable $sink,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+    ): string {
+        $html = self::render($source, $options, $host);
         $sink($html);
 
         return 'complete';

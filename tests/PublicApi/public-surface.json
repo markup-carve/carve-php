@@ -4318,7 +4318,7 @@
             "static toHtml(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
             "static toJson(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): string",
             "static treeFingerprint(MarkupCarve\\Carve\\Node $tree): string",
-            "static tryRenderHtmlStreaming(string $source, callable $sink, array $options = array (\n)): string",
+            "static tryRenderHtmlStreaming(string $source, callable $sink, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
             "static validateLayout(string $json, ?array $tree = NULL): array",
             "static validateTree(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): void",
             "static version(): ?string",
