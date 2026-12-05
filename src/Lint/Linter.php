@@ -7,8 +7,14 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
 
 /**
@@ -80,13 +86,24 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, array $options = []): array
     {
+        $prepared = null;
+        if ($source instanceof PreparedLint) {
+            if ($options !== []) {
+                throw new OptionError('option lint: options belong to prepareLint');
+            }
+            $prepared = $source->parsed;
+            $options = self::typedOptions($source->options);
+            $source = $source->source;
+        }
         self::validate($options);
         $parseDiagnostics = [];
-        $own = self::lintSource($source, $options, $parseDiagnostics);
+        $own = self::lintSource($source, $options, $parseDiagnostics, $prepared);
         // A second parse is needed only when an include opener can exist.
         if (!isset($options['includes']) || !str_contains($source, '{{ ')) {
             if (isset($options['includes'])) {
@@ -101,20 +118,61 @@ final class Linter
         return self::ordered(Includes::lint($source, $options['includes'], $rest, $own));
     }
 
+    public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
+    {
+        $options = self::typedOptions($typedOptions);
+        self::validate($options);
+        $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
+            $source,
+            array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
+        ));
+
+        return new PreparedLint($parsed, $source, $typedOptions);
+    }
+
+    /**
+     * @return array{rules: array<string, string|bool>, platforms: list<string>, upgrade: bool,
+     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>, headingIds: string,
+     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
+     */
+    private static function typedOptions(TypedOptions $options): array
+    {
+        $lintOptions = [
+            'rules' => array_map(
+                static fn (RuleState|bool $state): string|bool => $state instanceof RuleState ? $state->value : $state,
+                $options->rules,
+            ),
+            'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $options->platforms),
+            'upgrade' => $options->upgrade,
+            'extensions' => $options->extensions,
+            'headingIds' => $options->headingIds->value,
+        ];
+        if ($options->includes !== null) {
+            $lintOptions['includes'] = $options->includes->toArray();
+        }
+
+        return $lintOptions;
+    }
+
     /**
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics Set to the diagnostics of the parse.
+     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lintSource(string $source, array $options, array &$parseDiagnostics = []): array
-    {
+    public static function lintSource(
+        string $source,
+        array $options,
+        array &$parseDiagnostics = [],
+        ?LayoutResult $prepared = null,
+    ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
         gc_disable();
         try {
-            return self::lintRun($source, $options, $parseDiagnostics);
+            return self::lintRun($source, $options, $parseDiagnostics, $prepared);
         } finally {
             if ($gc) {
                 gc_enable();
@@ -146,12 +204,13 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics
+     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, array &$parseDiagnostics): array
+    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
     {
-        $parsed = TableBuilder::compactEmptyParagraphs(static fn () => Carve::parseWithLayout(
+        $parsed = $prepared ?? TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
             $source,
             array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
         ));
@@ -173,7 +232,7 @@ final class Linter
         // The encoder below releases the tree as it goes.
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
-        $tree = (new TreeEncoder())->encodeForLint($document, $source);
+        $tree = (new TreeEncoder())->encodeForLint($document, $source, $prepared === null);
         unset($document);
         [$authoredNotes, $unresolvedSnippetNotes] = self::authoredSnippetNotes($tree, $source);
         $snippetNotes += $authoredNotes;

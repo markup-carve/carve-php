@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -125,9 +126,14 @@ trait OutputOperations
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, array $options = []): array
     {
         return Linter::lint($source, self::normalize($options));
+    }
+
+    public static function prepareLint(string $source, ?TypedOptions $options = null): PreparedLint
+    {
+        return Linter::prepare($source, $options ?? TypedOptions::defaults());
     }
 
     /**

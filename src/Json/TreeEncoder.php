@@ -574,12 +574,12 @@ final class TreeEncoder
      *
      * @return array<string, mixed>
      */
-    public function encodeForLint(Node $root, string $source): array
+    public function encodeForLint(Node $root, string $source, bool $release = true): array
     {
         $this->compactEmptyCells = true;
         $this->packedPos = true;
 
-        return $this->encodeReleasing($root, $source);
+        return $release ? $this->encodeReleasing($root, $source) : $this->encode($root, $source);
     }
 
     /**
