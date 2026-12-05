@@ -86,6 +86,8 @@ final class TreeEncoder
 
     private bool $renderView = false;
 
+    private ?Node $root = null;
+
     /**
      * Whether a `pos` that TreeDecoder packed is left out, and how many bytes the JSON would have held for those.
      */
@@ -458,6 +460,7 @@ final class TreeEncoder
      */
     public function encode(Node $root, ?string $source): array
     {
+        $this->root = $root;
         $length = $source !== null ? strlen($source) : ($root->f['srcByteLength'] ?? 0);
         $length = is_int($length) && $length > 0 ? $length : 0;
         [, $this->omittedAbbreviationExpansions] = self::expansionDecisions($root, $length);
@@ -663,7 +666,45 @@ final class TreeEncoder
     private function checkViewOrigin(Node $node): void
     {
         if (!$this->renderView && isset($node->f['origin'])) {
-            throw new TreeError('render-view origin is not an interchange field', '/origin');
+            throw new TreeError('render-view origin is not an interchange field', self::originPath($this->root, $node));
+        }
+    }
+
+    private static function originPath(?Node $root, Node $target): string
+    {
+        if ($root === null) {
+            return '/origin';
+        }
+        $pending = [[$root, '']];
+        while ($pending !== []) {
+            [$node, $path] = array_pop($pending);
+            if ($node === $target) {
+                return $path . '/origin';
+            }
+            self::collectPaths($node->children, $path . '/children', $pending);
+            foreach ($node->f as $key => $value) {
+                self::collectPaths($value, $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key), $pending);
+            }
+        }
+
+        return '/origin';
+    }
+
+    /**
+     * Adds the paths of any nested node values to the exceptional origin search.
+     *
+     * @param mixed $value
+     * @param string $path
+     * @param list<array{\MarkupCarve\Carve\Node, string}> $pending
+     */
+    private static function collectPaths(mixed $value, string $path, array &$pending): void
+    {
+        if ($value instanceof Node) {
+            $pending[] = [$value, $path];
+        } elseif (is_array($value)) {
+            foreach ($value as $key => $item) {
+                self::collectPaths($item, $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key), $pending);
+            }
         }
     }
 

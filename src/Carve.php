@@ -190,6 +190,22 @@ final class Carve
     public static function renderView(Node|array|string $input, array $options = []): Node
     {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): Node => self::renderViewWith($input, $opts),
+        );
+    }
+
+    /**
+     * Builds the transient render view inside the render typography context.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Options $opts
+     */
+    private static function renderViewWith(Node|array|string $input, Options $opts): Node
+    {
         if (is_string($input)) {
             self::checkRenderInput($input, $opts);
             [$doc] = self::parsed($input, $opts, true, true);

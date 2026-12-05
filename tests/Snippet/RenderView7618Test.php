@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
 
@@ -43,6 +44,16 @@ final class RenderView7618Test extends TestCase
         $this->assertSame('v', $view->children[1]->f['origin']['name']);
 
         $this->expectException(TreeError::class);
+        $this->expectExceptionMessage('/children/1/origin');
+        Carve::encodeTree($view);
+    }
+
+    public function testInterchangeErrorPointsToAnInlineCopy(): void
+    {
+        $view = Carve::renderView("{\$v}: X\n\nA {{ \$v }} B.\n");
+
+        $this->expectException(TreeError::class);
+        $this->expectExceptionMessage('/children/1/children/1/origin');
         Carve::encodeTree($view);
     }
 
@@ -61,5 +72,20 @@ final class RenderView7618Test extends TestCase
         $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
         $this->assertArrayNotHasKey('file', $paragraph['pos']);
         $this->assertSame(3, $paragraph['pos']['startLine']);
+    }
+
+    public function testViewResolvesReferencesWithRenderTypography(): void
+    {
+        $source = "# \"Q\"\n\n[„Q“][]\n";
+        $tree = json_decode(Carve::renderViewJson($source, ['extensions' => [SmartQuotes::bundle('de')]]), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame('#Q', $tree['children'][1]['children'][0]['href']);
+    }
+
+    public function testHtmlRoundtripCarriersStayOutOfView(): void
+    {
+        $source = "{\$v}: X\n\nA {{ \$v }} B.\n";
+
+        $this->assertSame(Carve::renderViewJson($source), Carve::renderViewJson($source, ['roundtrip' => true]));
     }
 }
