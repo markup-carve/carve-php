@@ -14,7 +14,7 @@ use InvalidArgumentException;
  *
  * @internal
  */
-final readonly class CarveSource
+final readonly class CarveSource implements DataValue
 {
     public string $format;
 

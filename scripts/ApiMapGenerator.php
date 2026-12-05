@@ -30,11 +30,11 @@ final class ApiMapGenerator
         return $this->header . $this->surfaceDoc . <<<PHP
 final readonly class $name
 {
-    /** @var array<string, $type> */
+    /** @var array<array-key, $type> */
     public array \$items;
 
     /**
-     * @param array<string, $type> \$items
+     * @param array<array-key, $type> \$items
      *
      * @throws \\InvalidArgumentException
      */

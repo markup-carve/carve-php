@@ -15,12 +15,12 @@ namespace MarkupCarve\Carve\Ast\Value;
 final readonly class CarveStyleRootNamedStyles
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStylesItem>
+     * @var array<array-key, \MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStylesItem>
      */
     public array $items;
 
     /**
-     * @param array<string, \MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStylesItem> $items
+     * @param array<array-key, \MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStylesItem> $items
      */
     public function __construct(array $items)
     {

@@ -21,10 +21,13 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
+use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\MetadataRootFields;
 use MarkupCarve\Carve\Ast\Value\MetadataValueString;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +100,8 @@ final class ApiSchemaTest extends TestCase
                 fn (): Attributes => new Attributes(keyValues: [['id', 'x']]),
                 fn (): MetadataRootFields => new MetadataRootFields(['' => new MetadataValueString('string', 'x')]),
                 fn (): MetadataRootFields => new MetadataRootFields(['x' => new Text('not metadata')]),
+                fn (): DocumentData => new DocumentData(['carve.source' => new JsonValue('42')]),
+                fn (): NodeData => new NodeData(['not.namespaced' => new JsonValue('42'), 'bad' => new JsonValue('1')]),
                 fn (): TableColumn => new TableColumn(width: 0.0),
                 fn (): TableColumn => new TableColumn(width: NAN),
                 fn (): Image => new Image(key: 'x'),
@@ -122,6 +127,9 @@ final class ApiSchemaTest extends TestCase
             options: new IncludeNodeOptions(code: true),
             caption: new Caption([]),
         ))->caption);
+        self::assertSame('42', (new DocumentData(['example.meta' => new JsonValue('42')]))->items['example.meta']->json);
+        $field = new MetadataValueString('string', 'x');
+        self::assertSame($field, (new MetadataRootFields(['0' => $field]))->items[0]);
     }
 
     public function testNamedSlotsKeepTheirDeclaredKinds(): void
@@ -136,6 +144,12 @@ final class ApiSchemaTest extends TestCase
         $tabs = new BlockExtension([], 'carve.tabs', [], '1', slots: new NodeSlots(['tabs' => [$tab]]));
         self::assertSame($tab, $tabs->slots->items['tabs'][0]);
         self::assertSame('x', (new Attributes(keyValues: [['data-x', 'x']]))->keyValues[0][1]);
+        try {
+            new BlockExtension([], 'carve.tab', [], '1', slots: new NodeSlots(['body' => [new Text('wrong slot')]]));
+            self::fail('Expected a tab body to reject an inline child');
+        } catch (InvalidArgumentException) {
+            self::assertTrue(true);
+        }
     }
 
     public function testWithMethodsCopyOnlyTheEditedPath(): void

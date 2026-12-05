@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListValidator;
 use MarkupCarve\Carve\Ast\Value\Metadata;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 
@@ -33,7 +33,7 @@ final readonly class SnippetDefinition extends BlockNode
 
     public ?SnippetDefinitionAttrs $attrs;
 
-    public ?JsonValue $data;
+    public ?NodeData $data;
 
     public ?Position $pos;
 
@@ -52,7 +52,7 @@ final readonly class SnippetDefinition extends BlockNode
      * @param string $name
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
-     * @param \MarkupCarve\Carve\Ast\Value\JsonValue|null $data
+     * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs|null $attrs
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $lang
@@ -63,7 +63,7 @@ final readonly class SnippetDefinition extends BlockNode
         string $name,
         array $children,
         ?SnippetDefinitionAttrs $attrs = null,
-        ?JsonValue $data = null,
+        ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
@@ -73,7 +73,7 @@ final readonly class SnippetDefinition extends BlockNode
         $this->name = $this->validateName($name);
         $this->children = $this->validateChildren($children);
         $this->attrs = $attrs;
-        $this->data = $this->validateData($data);
+        $this->data = $data;
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
@@ -134,7 +134,7 @@ final readonly class SnippetDefinition extends BlockNode
         );
     }
 
-    public function withData(?JsonValue $data): self
+    public function withData(?NodeData $data): self
     {
         return new self(
             name: $this->name,
@@ -297,15 +297,6 @@ final readonly class SnippetDefinition extends BlockNode
         ], 'block');
 
         return $children;
-    }
-
-    private function validateData(?JsonValue $data): ?JsonValue
-    {
-        if ($data !== null && !$data->isObject()) {
-            throw new InvalidArgumentException('Invalid data');
-        }
-
-        return $data;
     }
 
     /**

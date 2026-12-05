@@ -57,6 +57,7 @@ final class ApiGenerator
         $this->files['src/Ast/BlockContent.php'] = $this->emitContent('BlockContent');
         $this->files['src/Ast/InlineContent.php'] = $this->emitContent('InlineContent');
         $this->files['src/Ast/Value/JsonValue.php'] = $this->emitJsonValue();
+        $this->files['src/Ast/Value/DataValue.php'] = $this->emitDataValue();
         $this->files['src/Ast/Value/NodeSlots.php'] = $this->emitNodeSlots();
         $this->files['src/Ast/Value/ListValidator.php'] = $this->emitListValidator();
         foreach ($this->schema['definitions'] as $name => $definition) {
@@ -199,7 +200,7 @@ final class ApiGenerator
     private function emitJsonValue(): string
     {
         return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . <<<'PHP'
-final readonly class JsonValue
+final readonly class JsonValue implements DataValue
 {
     public function __construct(public string $json)
     {
@@ -232,11 +233,22 @@ PHP
             . "\n";
     }
 
+    private function emitDataValue(): string
+    {
+        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc()
+            . "interface DataValue\n{\n}\n";
+    }
+
     private function emitNodeSlots(): string
     {
         return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc() . str_replace(
-            ['@@BLOCK_TYPES@@', '@@INLINE_TYPES@@'],
-            [$this->slotTypeList('block_extension'), $this->slotTypeList('inline_extension')],
+            ['@@BLOCK_TYPES@@', '@@INLINE_TYPES@@', '@@TAB_BODY_TYPES@@', '@@TAB_TITLE_TYPES@@'],
+            [
+                $this->slotTypeList('block_extension'),
+                $this->slotTypeList('inline_extension'),
+                $this->tabSlotTypeList('body'),
+                $this->tabSlotTypeList('title'),
+            ],
             $this->readTemplate('node-slots.php.tpl'),
         );
     }
@@ -249,6 +261,21 @@ PHP
             fn (array $ref): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName(basename($ref['$ref'])),
             $refs,
         )) . ',';
+    }
+
+    private function tabSlotTypeList(string $slot): string
+    {
+        foreach ($this->schema['$defs']['block_extension']['allOf'] as $rule) {
+            if (($rule['if']['properties']['name']['const'] ?? null) !== 'carve.tab') {
+                continue;
+            }
+            $refs = $rule['then']['properties']['slots']['properties'][$slot]['items']['oneOf'];
+            return implode(",\n        ", array_map(
+                fn (array $ref): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName(basename($ref['$ref'])),
+                $refs,
+            )) . ',';
+        }
+        throw new RuntimeException('Missing carve.tab slot schema');
     }
 
     private function emitListValidator(): string
@@ -272,6 +299,9 @@ PHP
         if (isset($schema['oneOf'])) {
             return $this->header($namespace) . $this->pendingSurfaceDoc() . "abstract readonly class $name\n{\n}\n";
         }
+        if (isset($schema['patternProperties']) && !isset($schema['properties'])) {
+            return (new ApiDataGenerator($name, $schema, $this->header($namespace), $this->pendingSurfaceDoc()))->emit();
+        }
         if (!isset($schema['properties']) && is_array($schema['additionalProperties'] ?? null)) {
             return (new ApiMapGenerator(
                 $name,
@@ -283,6 +313,10 @@ PHP
         }
         $fields = $this->fields($schema, $name, $typeBody !== null);
         $extends = $base === null ? '' : " extends $base";
+        if ($namespace === 'MarkupCarve\\Carve\\Ast\\Value'
+            && in_array($name, ['CarveAnnotation', 'CarveSource', 'CarveStyleRoot', 'CarveStyleNode'], true)) {
+            $interfaces = ' implements DataValue';
+        }
         $code = $this->header($namespace) . $this->pendingSurfaceDoc() . "final readonly class $name$extends$interfaces\n{\n";
         $args = [];
         $params = [];
@@ -537,6 +571,12 @@ PHP
     {
         if ($field === 'slots') {
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\NodeSlots');
+        }
+        if ($field === 'data' && isset($schema['patternProperties'])) {
+            $style = basename($schema['patternProperties']['^carve\\.style$']['$ref']);
+            $name = $style === 'carveStyleRoot' ? 'DocumentData' : 'NodeData';
+            $this->records[$name] ??= ['schema' => $schema];
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
         }
         if (is_array($schema['additionalProperties'] ?? null) && !isset($schema['properties'])) {
             $this->records[$owner] ??= ['schema' => $schema];

@@ -10,6 +10,16 @@ final readonly class NodeSlots
         @@INLINE_TYPES@@
     ];
 
+    /** @var list<\MarkupCarve\Carve\Ast\NodeType> */
+    private const TAB_BODY_TYPES = [
+        @@TAB_BODY_TYPES@@
+    ];
+
+    /** @var list<\MarkupCarve\Carve\Ast\NodeType> */
+    private const TAB_TITLE_TYPES = [
+        @@TAB_TITLE_TYPES@@
+    ];
+
     /**
      * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
      */
@@ -50,9 +60,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, 'block');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_TITLE_TYPES, 'block');
             } else {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES, 'inline');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_BODY_TYPES, 'inline');
             }
         }
     }

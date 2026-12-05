@@ -130,6 +130,75 @@ final readonly class NodeSlots
     ];
 
     /**
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const TAB_BODY_TYPES = [
+        NodeType::Admonition,
+        NodeType::BlockExtension,
+        NodeType::BlockQuote,
+        NodeType::CodeBlock,
+        NodeType::Comment,
+        NodeType::DefinitionList,
+        NodeType::Directive,
+        NodeType::Div,
+        NodeType::FigureGroup,
+        NodeType::Heading,
+        NodeType::IncludeNode,
+        NodeType::LeafExtension,
+        NodeType::LineBlock,
+        NodeType::ListNode,
+        NodeType::Paragraph,
+        NodeType::RawBlock,
+        NodeType::Section,
+        NodeType::SnippetUse,
+        NodeType::Table,
+        NodeType::ThematicBreak,
+    ];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const TAB_TITLE_TYPES = [
+        NodeType::Abbreviation,
+        NodeType::Autolink,
+        NodeType::CaptionNumber,
+        NodeType::CitationGroup,
+        NodeType::Code,
+        NodeType::Comment,
+        NodeType::CriticComment,
+        NodeType::Delete,
+        NodeType::Emphasis,
+        NodeType::FootnoteRef,
+        NodeType::HardBreak,
+        NodeType::Highlight,
+        NodeType::Image,
+        NodeType::InlineExtension,
+        NodeType::InlineFootnote,
+        NodeType::Insert,
+        NodeType::Link,
+        NodeType::LiteralInline,
+        NodeType::Math,
+        NodeType::Mention,
+        NodeType::NonBreakingSpace,
+        NodeType::RawInline,
+        NodeType::Ruby,
+        NodeType::SmallCaps,
+        NodeType::SmartPunctuation,
+        NodeType::SnippetUse,
+        NodeType::SoftBreak,
+        NodeType::Span,
+        NodeType::Strike,
+        NodeType::Strong,
+        NodeType::Subscript,
+        NodeType::Superscript,
+        NodeType::Symbol,
+        NodeType::Tag,
+        NodeType::Text,
+        NodeType::Underline,
+        NodeType::Xref,
+    ];
+
+    /**
      * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
      */
     public array $items;
@@ -171,9 +240,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, Node::class, self::INLINE_TYPES, 'block');
+                ListValidator::elements($nodes, Node::class, self::TAB_TITLE_TYPES, 'block');
             } else {
-                ListValidator::elements($nodes, Node::class, self::BLOCK_TYPES, 'inline');
+                ListValidator::elements($nodes, Node::class, self::TAB_BODY_TYPES, 'inline');
             }
         }
     }

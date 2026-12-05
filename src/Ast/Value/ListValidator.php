@@ -33,9 +33,10 @@ final class ListValidator
             throw new InvalidArgumentException('Too many map entries');
         }
         foreach ($items as $key => $value) {
+            $name = (string)$key;
             if (
-                !is_string($key) || strlen($key) < $minLength
-                || ($pattern !== null && preg_match($pattern, $key) !== 1) || !is_a($value, $type)
+                strlen($name) < $minLength
+                || ($pattern !== null && preg_match($pattern, $name) !== 1) || !is_a($value, $type)
             ) {
                 throw new InvalidArgumentException('Invalid map entry');
             }

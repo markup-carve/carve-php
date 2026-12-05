@@ -15,12 +15,12 @@ namespace MarkupCarve\Carve\Ast\Value;
 final readonly class MetadataRootFields
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Value\MetadataValue>
+     * @var array<array-key, \MarkupCarve\Carve\Ast\Value\MetadataValue>
      */
     public array $items;
 
     /**
-     * @param array<string, \MarkupCarve\Carve\Ast\Value\MetadataValue> $items
+     * @param array<array-key, \MarkupCarve\Carve\Ast\Value\MetadataValue> $items
      */
     public function __construct(array $items)
     {

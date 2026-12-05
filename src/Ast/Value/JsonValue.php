@@ -14,7 +14,7 @@ use stdClass;
  *
  * @internal
  */
-final readonly class JsonValue
+final readonly class JsonValue implements DataValue
 {
     public function __construct(public string $json)
     {

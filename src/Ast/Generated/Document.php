@@ -9,9 +9,9 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\DocumentResourcesItem;
-use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListValidator;
 use MarkupCarve\Carve\Ast\Value\MetadataRoot;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -52,7 +52,7 @@ final readonly class Document extends Node
 
     public ?Attributes $attrs;
 
-    public ?JsonValue $data;
+    public ?DocumentData $data;
 
     public ?Position $pos;
 
@@ -75,7 +75,7 @@ final readonly class Document extends Node
      * @param array<int, string>|null $stages
      * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null $resources
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
-     * @param \MarkupCarve\Carve\Ast\Value\JsonValue|null $data
+     * @param \MarkupCarve\Carve\Ast\Value\DocumentData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $lang
@@ -90,7 +90,7 @@ final readonly class Document extends Node
         ?array $stages = null,
         ?array $resources = null,
         ?Attributes $attrs = null,
-        ?JsonValue $data = null,
+        ?DocumentData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?MetadataRoot $metadata = null,
@@ -104,7 +104,7 @@ final readonly class Document extends Node
         $this->stages = $this->validateStages($stages);
         $this->resources = $this->validateResources($resources);
         $this->attrs = $attrs;
-        $this->data = $this->validateData($data);
+        $this->data = $data;
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
@@ -262,7 +262,7 @@ final readonly class Document extends Node
         );
     }
 
-    public function withData(?JsonValue $data): self
+    public function withData(?DocumentData $data): self
     {
         return new self(
             children: $this->children,
@@ -505,15 +505,6 @@ final readonly class Document extends Node
         }
 
         return $resources;
-    }
-
-    private function validateData(?JsonValue $data): ?JsonValue
-    {
-        if ($data !== null && !$data->isObject()) {
-            throw new InvalidArgumentException('Invalid data');
-        }
-
-        return $data;
     }
 
     /**

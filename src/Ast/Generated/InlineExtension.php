@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListValidator;
 use MarkupCarve\Carve\Ast\Value\Metadata;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 
@@ -57,7 +58,7 @@ final readonly class InlineExtension extends InlineNode
 
     public ?Attributes $attrs;
 
-    public ?JsonValue $data;
+    public ?NodeData $data;
 
     public ?Position $pos;
 
@@ -84,7 +85,7 @@ final readonly class InlineExtension extends InlineNode
      * @param array<int, \MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem>|null $payload
      * @param array<int, string>|null $resourceIds
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
-     * @param \MarkupCarve\Carve\Ast\Value\JsonValue|null $data
+     * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param \MarkupCarve\Carve\Ast\Value\InlineExtensionSource|null $source
@@ -102,7 +103,7 @@ final readonly class InlineExtension extends InlineNode
         ?array $payload = null,
         ?array $resourceIds = null,
         ?Attributes $attrs = null,
-        ?JsonValue $data = null,
+        ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
@@ -119,7 +120,7 @@ final readonly class InlineExtension extends InlineNode
         $this->payload = $this->validatePayload($payload);
         $this->resourceIds = $this->validateResourceIds($resourceIds);
         $this->attrs = $attrs;
-        $this->data = $this->validateData($data);
+        $this->data = $data;
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
@@ -352,7 +353,7 @@ final readonly class InlineExtension extends InlineNode
         );
     }
 
-    public function withData(?JsonValue $data): self
+    public function withData(?NodeData $data): self
     {
         return new self(
             children: $this->children,
@@ -694,15 +695,6 @@ final readonly class InlineExtension extends InlineNode
         }
 
         return $resourceIds;
-    }
-
-    private function validateData(?JsonValue $data): ?JsonValue
-    {
-        if ($data !== null && !$data->isObject()) {
-            throw new InvalidArgumentException('Invalid data');
-        }
-
-        return $data;
     }
 
     /**

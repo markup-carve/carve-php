@@ -14,7 +14,7 @@ use InvalidArgumentException;
  *
  * @internal
  */
-final readonly class CarveAnnotation
+final readonly class CarveAnnotation implements DataValue
 {
     /**
      * @var list<string>

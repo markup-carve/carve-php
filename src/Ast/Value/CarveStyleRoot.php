@@ -14,7 +14,7 @@ use InvalidArgumentException;
  *
  * @internal
  */
-final readonly class CarveStyleRoot
+final readonly class CarveStyleRoot implements DataValue
 {
     public ?string $namedStyle;
 
