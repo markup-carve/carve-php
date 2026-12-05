@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Snippet;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TreeError;
+use PHPUnit\Framework\TestCase;
+
+final class RenderView7618Test extends TestCase
+{
+    public function testNestedBlockCopyMarksOnlyItsParagraphAndNestedRoot(): void
+    {
+        $source = "{\$inner}: B\n{\$outer}: A {{ \$inner }}\n\n{{ \$outer }}\n";
+        $tree = json_decode(Carve::renderViewJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $paragraph = $tree['children'][2];
+
+        $this->assertSame('outer', $paragraph['origin']['name']);
+        $this->assertSame(4, $paragraph['pos']['startLine']);
+        $this->assertArrayNotHasKey('origin', $paragraph['children'][0]);
+        $this->assertArrayNotHasKey('pos', $paragraph['children'][0]);
+        $this->assertSame('inner', $paragraph['children'][1]['origin']['name']);
+        $this->assertSame($paragraph['origin'], $paragraph['children'][1]['origin']['parent']);
+        $this->assertArrayNotHasKey('pos', $paragraph['children'][1]);
+    }
+
+    public function testBlockUsePositionBelongsToParagraph(): void
+    {
+        $source = "{\$v}: X\n\n{{ \$v }}\n";
+        $tree = json_decode(Carve::renderViewJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $paragraph = $tree['children'][1];
+
+        $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
+        $this->assertArrayNotHasKey('pos', $paragraph['children'][0]);
+        $this->assertArrayNotHasKey('origin', $paragraph['children'][0]);
+        $this->assertSame('snippet_use', json_decode(Carve::toJson($source), true)['children'][1]['type']);
+    }
+
+    public function testTransientOriginCannotEnterInterchangeTree(): void
+    {
+        $view = Carve::renderView("{\$v}: X\n\n{{ \$v }}\n");
+        $this->assertSame('v', $view->children[1]->f['origin']['name']);
+
+        $this->expectException(TreeError::class);
+        Carve::encodeTree($view);
+    }
+}
