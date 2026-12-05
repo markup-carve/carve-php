@@ -554,7 +554,7 @@ final class RenderState
     {
         $blocks = $caption->children ?? [];
         foreach ($blocks as $blockIndex => $block) {
-            if (!in_array($block->type, ['paragraph', 'heading'], true)) {
+            if (!isset(Node::INLINE_PARENTS[$block->type])) {
                 continue;
             }
             $inlines = $block->children ?? [];
