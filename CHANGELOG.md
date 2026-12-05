@@ -11,6 +11,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ### Fixes
 
+- A list marker without the quote mark below a quoted list in a description or footnote stays a lazy line of the quoted item instead of ending the description or footnote (C2-B-020).
 - Lint warns when a snippet contributes to a generated heading id; `carve fix` pins a safe id and updates its references (C2-N-097).
 - HTML import refuses unknown or retired options, including `alignmentClasses` and `maxDiagnostics`, instead of silently ignoring them. Calls with a misspelled option now fail; use `maxLosses` for the diagnostic cap. Djot import accepts `preserveHeadingIds`, ProseMirror JSON accepts encoding flags, the CLI omits invented coordinates on source-less trees, and Markdown import exposes abbreviation switches.
 
