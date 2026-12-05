@@ -6,7 +6,7 @@ name: Conformance gates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, typed-api]
   push:
     branches: [main]
   schedule:
