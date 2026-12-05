@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Generated;
+
+use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\Position;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+
+/**
+ * The additive public AST surface follows every kind and field in the pinned schema.
+ */
+final class ApiSchemaTest extends TestCase
+{
+    public function testEveryPinnedKindHasAReadonlyConstructibleClass(): void
+    {
+        $schema = json_decode(
+            (string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/ast-schema.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $defs = $schema['$defs'];
+        self::assertCount(76, $defs);
+        self::assertCount(76, NodeType::cases());
+
+        foreach ($defs as $kind => $definition) {
+            $type = NodeType::from($kind);
+            $class = 'MarkupCarve\\Carve\\Ast\\Generated\\' . $type->name;
+            $reflection = new ReflectionClass($class);
+            self::assertTrue($reflection->isReadOnly(), $kind);
+            self::assertTrue($reflection->isSubclassOf(Node::class), $kind);
+            foreach ($definition['properties'] as $field => $shape) {
+                if ($field !== 'type') {
+                    self::assertTrue($reflection->hasProperty($field), "$kind.$field");
+                }
+            }
+            $args = [];
+            foreach ($definition['required'] as $field) {
+                if ($field !== 'type') {
+                    $args[$field] = $this->sample($definition['properties'][$field], $field);
+                }
+            }
+            $node = $reflection->newInstanceArgs(array_values($args));
+            self::assertSame($type, $node->type(), $kind);
+        }
+    }
+
+    public function testConstructionChecksKindsBoundsAndPositions(): void
+    {
+        $position = new Position(1, 1, 1, 3, 0, 2);
+        $tree = new Document([], '2.0', pos: $position);
+        self::assertSame($position, $tree->pos);
+
+        foreach (
+            [
+                fn (): Heading => new Heading([], 0),
+                fn (): Heading => new Heading([new Paragraph([])], 1),
+                fn (): Document => new Document([], '3.0'),
+                fn (): Position => new Position(0, 1, 1, 1, 0, 0),
+                fn (): Attributes => new Attributes(),
+                fn (): NodeSlots => new NodeSlots([]),
+                fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: []),
+                fn (): IncludeNodeOptions => new IncludeNodeOptions(shift: 1000000000),
+                fn (): IncludeNodeOptions => new IncludeNodeOptions(code: '<'),
+            ] as $invalid
+        ) {
+            try {
+                $invalid();
+                self::fail('Expected generated constructor to reject an invalid tree or position');
+            } catch (InvalidArgumentException) {
+                self::assertTrue(true);
+            }
+        }
+        self::assertSame(NodeType::Text, (new Text('ok'))->type());
+    }
+
+    public function testWithMethodsCopyOnlyTheEditedPath(): void
+    {
+        $heading = new Heading([new Text('one')], 1);
+        $document = new Document([$heading], '2.0');
+        $changed = $document->withChildren([$heading->withLevel(2)]);
+
+        self::assertNotSame($document, $changed);
+        self::assertSame(1, $heading->level);
+        self::assertSame(1, $document->children[0]->level);
+        self::assertSame(2, $changed->children[0]->level);
+        self::assertSame($heading->children[0], $changed->children[0]->children[0]);
+    }
+
+    public function testCheckedInFilesMatchPinnedSchema(): void
+    {
+        $root = dirname(__DIR__, 2);
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/scripts/generate-api.php') . ' --check 2>&1', $output, $status);
+        self::assertSame(0, $status, implode("\n", $output));
+    }
+
+    /**
+     * @param array<string, scalar|array|object|null> $shape
+     * @param string $field
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return object|array<int, scalar|object|null>|scalar
+     */
+    private function sample(array $shape, string $field): object|array|string|float|int|bool
+    {
+        if ($field === 'marker') {
+            return new ListNodeMarkerBullet('bullet', '-');
+        }
+        if (isset($shape['const'])) {
+            return $shape['const'];
+        }
+        if (isset($shape['enum'])) {
+            return $shape['enum'][0];
+        }
+
+        return match ($shape['type'] ?? null) {
+            'array' => $this->sampleList($shape),
+            'integer' => max(1, $shape['minimum'] ?? 0),
+            'number' => 1.0,
+            'boolean' => true,
+            'string' => $this->sampleString($shape, $field),
+            default => throw new InvalidArgumentException("No minimal value for $field"),
+        };
+    }
+
+    /**
+     * @param array<string, scalar|array|object|null> $shape
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Generated\Text>
+     */
+    private function sampleList(array $shape): array
+    {
+        return ($shape['minItems'] ?? 0) === 1 ? [new Text('x')] : [];
+    }
+
+    /**
+     * @param array<string, scalar|array|object|null> $shape
+     * @param string $field
+     */
+    private function sampleString(array $shape, string $field): string
+    {
+        if ($field === 'astVersion') {
+            return '2.0';
+        }
+        if ($field === 'name' && isset($shape['pattern'])) {
+            $regex = '~' . str_replace('~', '\\~', $shape['pattern']) . '~uD';
+
+            return preg_match($regex, 'x') === 1 ? 'x' : 'org.example';
+        }
+
+        return 'x';
+    }
+}
