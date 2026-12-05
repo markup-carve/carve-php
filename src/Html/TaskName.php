@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Resolve\Walk;
 
 /**
  * The accessible name of a task checkbox (C2-H-032, C2-H-174).
+ *
+ * @internal
  */
 final class TaskName
 {
