@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -40,5 +41,17 @@ final class PreparedLintTest extends TestCase
         self::assertSame(['duplicate-id'], array_map(static fn ($entry): string => $entry->code, $direct));
         self::assertEquals($direct, Carve::lint($handle));
         self::assertEquals($direct, Carve::lint($handle));
+    }
+
+    public function testPreparedLintKeepsIncludeFindingsInTheSameOrder(): void
+    {
+        $source = "{{ part.crv }}\n";
+        $resolver = static fn (array $request): array => ['text' => "[missing][]\n", 'id' => 'mem:' . $request['path']];
+        $direct = Carve::lint($source, ['includes' => ['resolver' => $resolver]]);
+        $handle = Carve::prepareLint($source, new Options(includes: new Includes($resolver)));
+        $before = Carve::encodeTree($handle->document());
+
+        self::assertEquals($direct, Carve::lint($handle));
+        self::assertSame($before, Carve::encodeTree($handle->document()));
     }
 }
