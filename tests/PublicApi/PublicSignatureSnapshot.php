@@ -81,7 +81,7 @@ final class PublicSignatureSnapshot
                 $value = $value->name;
             }
             $constants[] = ($constant->isFinal() ? 'final ' : '') . $constant->getName() . ' = '
-                . json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                . json_encode($value, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         }
         sort($constants);
 

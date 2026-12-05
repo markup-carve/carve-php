@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\NullableType;
+use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Property;
@@ -104,6 +106,9 @@ final class TypeRatchet
             foreach ($class->getProperties() as $property) {
                 $this->countProperty($property, $name !== null && isset(PublicSurface::CLASSES[$name]) && $property->isPublic());
             }
+            foreach ($class->getConstants() as $constant) {
+                $this->countConstant($constant, $name !== null && isset(PublicSurface::CLASSES[$name]) && $constant->isPublic());
+            }
         }
         foreach ($finder->findInstanceOf($nodes, FunctionLike::class) as $function) {
             $this->countFunctionArrays($function, isset($publicMembers[spl_object_id($function)]));
@@ -134,6 +139,22 @@ final class TypeRatchet
         }
         if ($public) {
             $this->counts['public']['mixed'] += $this->mixedInDoc($doc) + $this->mixedInType($property->type);
+        }
+    }
+
+    private function countConstant(ClassConst $constant, bool $public): void
+    {
+        $doc = $constant->getDocComment()?->getText();
+        if ($public) {
+            $this->counts['public']['mixed'] += $this->mixedInDoc($doc) + $this->mixedInType($constant->type);
+        }
+        if ($this->documented($doc, 'var')) {
+            return;
+        }
+        foreach ($constant->consts as $value) {
+            if ($value->value instanceof Array_) {
+                $this->addUndocumented($public);
+            }
         }
     }
 
