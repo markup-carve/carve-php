@@ -18,6 +18,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static createEditorSession(string $source, array $options = []): EditorSession`: Start a source-authoritative editor session with byte-range edits.
 - `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
+- `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
+- `static renderViewJson(Node|array|string $input, array $options = []): string`: Canonical JSON of the transient view, including origin metadata.
 - `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static toHtml(string $source, array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
 - `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.

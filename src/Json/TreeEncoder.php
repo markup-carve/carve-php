@@ -646,7 +646,8 @@ final class TreeEncoder
         if ($positions && $node->start >= 0 && $node->type !== 'document' && $this->packs($node)) {
             $out['pos'] = $node->start << 32 | $node->end;
         } elseif ($positions && $node->start >= 0 && $node->type !== 'document') {
-            $file = $node->file ?? '';
+            $file = $this->renderView && is_string($node->layout['lineFile'] ?? null)
+                ? $node->layout['lineFile'] : ($node->file ?? '');
             if ($file !== $this->currentFile && isset($this->sources[$file])) {
                 $this->setSource($file);
             }

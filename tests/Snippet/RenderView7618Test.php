@@ -45,4 +45,21 @@ final class RenderView7618Test extends TestCase
         $this->expectException(TreeError::class);
         Carve::encodeTree($view);
     }
+
+    public function testIncludedDefinitionUsesMainFileForBlockParagraphPosition(): void
+    {
+        $source = "{{ a.crv }}\n\n{{ \$v }}\n";
+        $options = [
+            'includes' => [
+                'file' => 'main.crv',
+                'resolver' => static fn (): array => ['id' => 'a.crv', 'text' => "\n\n\n\n{\$v}: X\n"],
+            ],
+        ];
+        $tree = json_decode(Carve::renderViewJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $paragraph = $tree['children'][1];
+
+        $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
+        $this->assertArrayNotHasKey('file', $paragraph['pos']);
+        $this->assertSame(3, $paragraph['pos']['startLine']);
+    }
 }
