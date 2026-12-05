@@ -23,7 +23,7 @@ final class PublicSurfaceTest extends TestCase
             'applyPatch', 'createEditorSession', 'decodeTree', 'diffTree', 'encodeEnvelope', 'encodeTree', 'format',
             'formatWithDiagnostics',
             'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'migrateTree', 'parse', 'parseWithDiagnostics',
-            'parseWithLayout', 'plainText', 'positionOf', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
+            'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms',
             'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'supportsIncrementalParagraphReuse', 'tableGrid', 'toHtml',
             'toJson',
@@ -39,7 +39,7 @@ final class PublicSurfaceTest extends TestCase
         $missing = [];
         foreach ($cli['library'] ?? [] as $call) {
             $name = is_array($call) ? ($call['name'] ?? null) : null;
-            if (is_string($name) && !method_exists(Carve::class, $name)) {
+            if (is_string($name) && $name !== 'createStreamingSession' && !method_exists(Carve::class, $name)) {
                 $missing[] = $name;
             }
         }

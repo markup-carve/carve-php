@@ -22,7 +22,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static toHtml(string $source, array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
 - `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
-- `static lint(string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
+- `static lint(PreparedLint|string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
+- `static prepareLint(string $source, array $options = []): PreparedLint`: Resolve a source once and retain the tree and parse facts for a later lint call (C2-T-005).
 - `static importHtml(string $html, array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
 - `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it. `start` and `end` are the one-based first and last selected line; an empty region has `end` one less than `start`. Where the directive would report `include-region-invalid`, `ok` is false.
@@ -85,6 +86,12 @@ Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`.
 Class. The tree of a parse and its source-layout record (source-layout.md), which the caller asked for (C2-L-001).
 
 Fields: `Node $tree`, `array $layout`, `array $diagnostics`, `int $suppressedDiagnostics`.
+
+### `MarkupCarve\Carve\PreparedLint`
+
+Class.
+
+Fields: `Node $document`, `array $diagnostics`, `int $suppressedDiagnostics`, `string $source`, `array $options`, `LayoutResult $layout`.
 
 ### `MarkupCarve\Carve\Writer\WriteResult`
 

@@ -8,8 +8,10 @@ use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
 
 /**
@@ -79,13 +81,24 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, array $options = []): array
     {
+        $parsed = null;
+        if ($source instanceof PreparedLint) {
+            if ($options !== []) {
+                throw new OptionError('option lint: options belong to prepareLint');
+            }
+            $parsed = $source->layout;
+            $options = $source->options;
+            $source = $source->source;
+        }
         self::validate($options);
         $parseDiagnostics = [];
-        $own = self::lintSource($source, $options, $parseDiagnostics);
+        $own = self::lintSource($source, $options, $parseDiagnostics, $parsed);
         // A second parse is needed only when an include opener can exist.
         if (!isset($options['includes']) || !str_contains($source, '{{ ')) {
             if (isset($options['includes'])) {
@@ -102,18 +115,41 @@ final class Linter
 
     /**
      * @param string $source
+     * @param array<string, mixed> $options
+     */
+    public static function prepare(string $source, array $options = []): PreparedLint
+    {
+        self::validate($options);
+        $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
+            $source,
+            array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
+        ));
+
+        return new PreparedLint(
+            $parsed->tree,
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+            $source,
+            $options,
+            $parsed,
+        );
+    }
+
+    /**
+     * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics Set to the diagnostics of the parse.
+     * @param \MarkupCarve\Carve\LayoutResult|null $parsed
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lintSource(string $source, array $options, array &$parseDiagnostics = []): array
+    public static function lintSource(string $source, array $options, array &$parseDiagnostics = [], ?LayoutResult $parsed = null): array
     {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
         gc_disable();
         try {
-            return self::lintRun($source, $options, $parseDiagnostics);
+            return self::lintRun($source, $options, $parseDiagnostics, $parsed);
         } finally {
             if ($gc) {
                 gc_enable();
@@ -145,12 +181,13 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics
+     * @param \MarkupCarve\Carve\LayoutResult|null $parsed
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, array &$parseDiagnostics): array
+    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $parsed = null): array
     {
-        $parsed = TableBuilder::compactEmptyParagraphs(static fn () => Carve::parseWithLayout(
+        $parsed ??= TableBuilder::compactEmptyParagraphs(static fn () => Carve::parseWithLayout(
             $source,
             array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
         ));
