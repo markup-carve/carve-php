@@ -17,8 +17,11 @@ final class PreparedLintTest extends TestCase
         $prepared = Carve::prepareLint($source, $options);
 
         $this->assertEquals(Carve::parse($source)->children, $prepared->document->children);
-        $this->assertEquals(Carve::lint($source, $options), Carve::lint($prepared));
-        $this->assertEquals(Carve::lint($prepared), Carve::lint($prepared));
+        $first = Carve::lint($prepared);
+        $this->assertNotEmpty($first);
+        $this->assertEquals(Carve::lint($source, $options), $first);
+        $this->assertEquals($first, Carve::lint($prepared));
+        $this->assertNotEmpty($prepared->document->children);
     }
 
     public function testPreparedCallRejectsNewLintOptions(): void

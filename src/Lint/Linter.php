@@ -92,7 +92,11 @@ final class Linter
             if ($options !== []) {
                 throw new OptionError('option lint: options belong to prepareLint');
             }
-            $parsed = $source->layout;
+            // encodeForLint releases nodes as it walks; keep the public handle reusable.
+            $parsed = unserialize(serialize($source->layout));
+            if (!$parsed instanceof LayoutResult) {
+                throw new OptionError('option lint: invalid prepared layout');
+            }
             $options = $source->options;
             $source = $source->source;
         }
