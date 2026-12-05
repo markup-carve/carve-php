@@ -285,15 +285,15 @@ final class BlocksInlineTest extends TestCase
     {
         $bundle = SemanticSpan::bundle();
         // EXT-154 through EXT-157 (C2-X-066).
-        $this->assertSame('<p><q>hello</q></p>', self::html('[hello]{q}', $bundle));
+        $this->assertSame('<p><q>hello</q></p>', self::html("[hello]{q}\n", $bundle));
         $this->assertSame(
             '<p><q cite="https://example.org/a">hello</q></p>',
-            self::html('[hello]{q cite="https://example.org/a"}', $bundle),
+            self::html("[hello]{q cite=\"https://example.org/a\"}\n", $bundle),
         );
-        $this->assertSame('<p><q><cite>hello</cite></q></p>', self::html('[hello]{q cite}', $bundle));
+        $this->assertSame('<p><q><cite>hello</cite></q></p>', self::html("[hello]{q cite}\n", $bundle));
         $this->assertSame(
             '<p><cite>hello</cite></p>',
-            self::html('[hello]{cite="https://example.org/a"}', $bundle),
+            self::html("[hello]{cite=\"https://example.org/a\"}\n", $bundle),
         );
     }
 
