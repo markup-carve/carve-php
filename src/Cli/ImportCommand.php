@@ -25,6 +25,8 @@ use RuntimeException;
  *     from: string|null, options: array<string, mixed>, files: list<string>,
  *     output: string|null, directory: string|null, report: string|null
  * }
+ *
+ * @internal
  */
 final class ImportCommand
 {

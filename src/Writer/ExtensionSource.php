@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Json\TreeEquality;
  * C2-X-023, C2-X-027, C2-X-049: whether the source form of an extension node's record reads back as the node. This is
  * the one place the writer parses what it writes, once per extension node, because the clauses define the spelling by
  * that parse.
+ *
+ * @internal
  */
 final class ExtensionSource
 {

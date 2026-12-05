@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * Where inline content is being written: the last character written, whether the next one starts a line of a block
  * that tests its lines for openers (C2-W-092), and the host it stands in.
+ *
+ * @internal
  */
 final class Context
 {

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-H-185: whether a Carve label can hold a reference key. A backslash before a character stays in the key (C2-I-079).
+ *
+ * @internal
  */
 final class ReferenceKeys
 {

@@ -9,6 +9,8 @@ use Closure;
 /**
  * The trees of the repair parses a writer keeps (carve-js `ParseCache` in write-check.ts). `trees` and `recent` decide
  * what a parse is charged (C2-W-133); `kept` only spares a parse and is shared with a cache made for a trial test.
+ *
+ * @internal
  */
 final class ParseCache
 {

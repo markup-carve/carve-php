@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Inline\Chars;
  * @phpstan-type Entry array{token: int, cls: int, below: int, slash: int, star: int}
  * @phpstan-type Stack array{tokens: \MarkupCarve\Carve\Writer\PlanTokens, entries: array<int, Entry>, top: array<int, int>, floor: int,
  *   lastSlash: int, lastStar: int, live: int, demoted: bool, fullAt: int, peak: int}
+ *
+ * @internal
  */
 final class PlanPairs
 {

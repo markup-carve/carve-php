@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * List markers (C2-B-033 to C2-B-049, line-shapes.json bullet and ordered) and task boxes.
+ *
+ * @internal
  */
 final class Markers
 {

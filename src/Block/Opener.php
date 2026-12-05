@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 /**
  * The fields of a code fence or div opener line (C2-B-108, C2-B-119).
+ *
+ * @internal
  */
 final class Opener
 {

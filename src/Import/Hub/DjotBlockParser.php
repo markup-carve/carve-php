@@ -31,6 +31,8 @@ use WeakMap;
 /**
  * The library block parser with the djot.js autolinks of `DjotInlineParser` and the djot.js list markers of
  * `DjotListParser`.
+ *
+ * @internal
  */
 final class DjotBlockParser extends BlockParser
 {

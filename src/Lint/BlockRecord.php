@@ -9,6 +9,8 @@ use stdClass;
 /**
  * One block as the data rules read it; declared fields for the same reason as {@see LineRecord}. Fields made on first
  * read that may be null (`layout`) stay dynamic, so `property_exists()` still tells whether they were made.
+ *
+ * @internal
  */
 final class BlockRecord extends stdClass
 {

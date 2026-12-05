@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 /**
  * Internal: edits of the parsed HTML in place. A removed child keeps its slot until `finish()`, so no edit scans its
  * siblings. Nodes are keyed by object id, so the caller keeps every node it edits alive until `finish()`.
+ *
+ * @internal
  */
 final class Edits
 {

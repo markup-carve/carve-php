@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * Tables (C2-M-037 to C2-M-041) and the backward resolution of alignments (C2-M-040, C2-B-213).
+ *
+ * @internal
  */
 final class TableReader
 {

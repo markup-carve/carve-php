@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Writer\Check;
  * C2-W-069, C2-W-070: whether an emphasis or strong node is written braced whatever stands around it (carve-js
  * write-inline.ts `bracedPair` with `kindsBelow`, `edgeComment`, `edgeSpace`, `pairingMark` and `edgeMark`). The
  * rounds ask for the braced form of the others where their bare form does not read back (`forms`).
+ *
+ * @internal
  */
 final class PairForm
 {

@@ -19,6 +19,11 @@ use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 use MarkupCarve\Carve\Carve;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class GfmAbbreviationParser extends AbstractBlockContinueParser implements BlockStartParserInterface
 {
     private GfmAbbreviation $block;

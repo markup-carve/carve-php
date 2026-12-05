@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 /**
  * carve#7096: a GFM HTML comment block imports as a Carve comment, as the 0.1 importer wrote it, so it stays invisible.
+ *
+ * @internal
  */
 final class GfmComments
 {

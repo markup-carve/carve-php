@@ -12,6 +12,8 @@ use WeakMap;
 /**
  * A recognized list-table extension as the table node the Markdown writer already handles (carve#2392, ported from
  * carve-js `src/export/list-table.ts`).
+ *
+ * @internal
  */
 final class ListTableMarkdown
 {

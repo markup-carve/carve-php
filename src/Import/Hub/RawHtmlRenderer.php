@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * Raw HTML of Markdown stays raw, as the 0.1 importer kept it: a block behind a placeholder, inline HTML as `data-carve-raw`.
+ *
+ * @internal
  */
 final class RawHtmlRenderer implements NodeRendererInterface
 {

@@ -13,6 +13,8 @@ use Exception;
  * a hit restores the state the write left.
  *
  * @phpstan-import-type WriteState from \MarkupCarve\Carve\Writer\Text
+ *
+ * @internal
  */
 final class WriteMemo
 {

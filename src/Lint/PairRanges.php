@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 /**
  * The pair ranges of the bare-pair rules (carve-js `lint/structure.ts`), shared with the writer, which loads this
  * class without the rest of lint.
+ *
+ * @internal
  */
 final class PairRanges
 {

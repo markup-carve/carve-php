@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 /**
  * What a resolve found while it walked the tree, handed to the renderer so it need not walk the tree
  * again. Valid only for the tree it was built from, unchanged since.
+ *
+ * @internal
  */
 final class Facts
 {

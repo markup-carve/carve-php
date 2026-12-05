@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * The choices of a group a pass can take back (carve-js `SavedGroup`); the losses are a mark, not a copy.
+ *
+ * @internal
  */
 final class GroupSnapshot
 {

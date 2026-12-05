@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 /**
  * The platform autolink rules of carve-js `lint/structure.ts` (C2-W-109): they read the source a host scans, so a
  * token's boundaries and a bare URL around it are read there, across the edges of the nodes the parse split it into.
+ *
+ * @internal
  */
 final class PlatformRules
 {

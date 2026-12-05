@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve;
 
 /**
  * C2-B-218: UTF-8 decoding by maximal subparts while positions keep the original byte offsets.
+ *
+ * @internal
  */
 final class Utf8
 {

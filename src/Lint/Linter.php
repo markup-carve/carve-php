@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Writer\HeapPages;
 /**
  * Lint of a 0.2 source (C2-W-103 to C2-W-113): the rules of `data/lint-rules.json` over the tree and the source lines, with
  * the control comments of C2-B-215 and C2-B-216.
+ *
+ * @internal
  */
 final class Linter
 {

@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * Source positions of the text characters and inline nodes in a bare writer candidate.
  * The temporary markers are removed before the candidate is read back.
+ *
+ * @internal
  */
 final class RepairTrace
 {

@@ -41,6 +41,8 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
  *     ranges: array<string, array{int, int}>
  * }
  * @phpstan-type MarkedBare array{string, MarkedCandidate}
+ *
+ * @internal
  */
 final class Writer
 {

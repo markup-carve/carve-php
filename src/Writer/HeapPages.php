@@ -10,6 +10,8 @@ namespace MarkupCarve\Carve\Writer;
  * PHP keeps a page of freed small blocks reserved for their size until `gc_mem_caches()`. A tree encoded right
  * after a parse, or a source joined right after a write, otherwise spreads over the pages the parse or write left
  * partly used and takes new 2 MB chunks for the rest: 8 MB of allocated heap on a deeply nested 128 KB paragraph.
+ *
+ * @internal
  */
 final class HeapPages
 {

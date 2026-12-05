@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Node;
  * The cell grid of a table: every row of every group in order, and the column each cell starts in.
  * With span marks in the tree (C2-B-172) every cell, a mark cell included, holds one slot; without
  * them the counts of a supplied tree place the cells.
+ *
+ * @internal
  */
 final class TableGrid
 {

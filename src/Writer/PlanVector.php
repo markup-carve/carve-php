@@ -13,6 +13,7 @@ use Traversable;
 /**
  * Fixed-width integer fields of a planned leaf.
  *
+ * @internal
  * @implements \ArrayAccess<int, int>
  * @implements \IteratorAggregate<int, int>
  */

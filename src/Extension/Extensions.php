@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Writer\ExtensionSource;
 
 /**
  * C2-X-005: the pass that claims core nodes after the core parse and replaces each with the node its transform gives.
+ *
+ * @internal
  */
 final class Extensions
 {

@@ -12,6 +12,8 @@ use Djot\Renderer\HeadingIdTracker;
 
 /**
  * The library labels a heading by its rendered text, djot.js by its string content.
+ *
+ * @internal
  */
 final class DjotHeadingIdTracker extends HeadingIdTracker
 {

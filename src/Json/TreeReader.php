@@ -10,6 +10,11 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use stdClass;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class TreeReader
 {
     /**

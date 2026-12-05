@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 /**
  * The brace block of a node (C2-W-047 to C2-W-050): the id, the classes, the language, the keys.
+ *
+ * @internal
  */
 final class BraceBlock
 {

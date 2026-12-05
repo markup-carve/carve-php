@@ -14,6 +14,8 @@ use Djot\Node\Node;
 /**
  * The space after a Djot braced comment at a block start or after a line break, which the HTML bridge trims: a marker
  * absent from the input carries it through, and the import spells it behind an empty braced comment.
+ *
+ * @internal
  */
 final class DjotCommentSpaces
 {

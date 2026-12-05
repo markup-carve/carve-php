@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Internal: one cell of a list table and its spans.
+ *
+ * @internal
  */
 final class ListTableCell
 {

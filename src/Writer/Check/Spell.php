@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * The spelling of tree nodes as the writer writes them with the escapes and forms of the rounds so far: what the
  * comparison of carve-js reads from its inline writer (`writeInline`, `writeInlines`, `spelledEnd` in write-inline.ts).
+ *
+ * @internal
  */
 interface Spell
 {

@@ -12,6 +12,11 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\MarkdownConverter;
 use MarkupCarve\Carve\Carve;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class GfmAbbreviationExpansion
 {
     /**

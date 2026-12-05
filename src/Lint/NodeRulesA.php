@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 /**
  * The node rules of carve-js `lint/structure.ts`, first half.
+ *
+ * @internal
  */
 final class NodeRulesA
 {

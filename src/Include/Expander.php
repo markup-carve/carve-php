@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use Throwable;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Expander
 {
     private int $bytes = 0;

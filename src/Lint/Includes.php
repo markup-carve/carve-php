@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Snippet\Expander;
 /**
  * C2-N-085 to C2-N-087: every Carve include the expansion accepted is linted over the source it parsed; each finding names
  * its file, a range in that file and a tree path through the includes that reached it.
+ *
+ * @internal
  */
 final class Includes
 {

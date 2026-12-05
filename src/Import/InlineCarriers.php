@@ -12,6 +12,8 @@ use SplObjectStorage;
 /**
  * The inline elements a render writes for a node of its own: links and images (C2-M-050, C2-M-051), footnote
  * references (C2-M-062), the conventions of C2-M-035 and the inline carriers of C2-H-186.
+ *
+ * @internal
  */
 final class InlineCarriers
 {

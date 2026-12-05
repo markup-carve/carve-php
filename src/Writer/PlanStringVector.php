@@ -13,6 +13,7 @@ use Traversable;
 /**
  * Interned node paths and types for the parallel code-unit fields of a leaf.
  *
+ * @internal
  * @implements \ArrayAccess<int, string>
  * @implements \IteratorAggregate<int, string>
  */

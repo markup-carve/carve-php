@@ -15,6 +15,8 @@ use WeakReference;
  * Opt-in dollar math with the 0.1 rules (carve#7155): `$$x$$` is display math anywhere in a paragraph, `$x$` inline
  * math whose body neither starts nor ends with whitespace and whose closer no digit follows. Code spans and escapes in
  * the body hide their dollars; a body that is one code span is the span's content; a bare-number body stays text.
+ *
+ * @internal
  */
 final class MathInlineParser implements InlineParserInterface
 {

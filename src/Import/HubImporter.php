@@ -27,6 +27,8 @@ use MarkupCarve\Carve\OptionError;
 /**
  * Markdown, GFM and Djot import through the HTML hub (ruling of 17 November): a library renders HTML and the HTML
  * importer reads it. The hub only adds what the library HTML cannot carry on its own.
+ *
+ * @internal
  */
 final class HubImporter
 {

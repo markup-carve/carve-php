@@ -11,6 +11,8 @@ use League\CommonMark\Extension\CommonMark\Node\Block\BlockQuote;
  * Marks each top-level quote whose source can be a GitHub alert, as the carve-js hub decides it: the first line is the
  * marker alone, not escaped and not ending in a hard break, and a later line has content (carve#7027). The HTML no
  * longer shows an escape or a hard break, so the hub converts only marked quotes.
+ *
+ * @internal
  */
 final class AlertQuotes
 {

@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Writer\Text;
  * `Spell` over the PHP inline writer: the nodes are written as one inline list of a paragraph, with the escapes of the
  * writer state keyed by the paths the nodes take in that list. `IN_CELL`, `IN_BRACKET`, `IN_EMPHASIS` and `IN_STRONG`
  * set the matching context; the note flag has no context of its own in the PHP writer, which reads it from the tree.
+ *
+ * @internal
  */
 final class TreeSpell implements Spell
 {

@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Inline;
  *
  * The parentheses of the content are matched once, inside each run of characters without whitespace,
  * so a tail is found without rescanning the text behind it (a run of `[a](` stays linear).
+ *
+ * @internal
  */
 final class LinkTail
 {

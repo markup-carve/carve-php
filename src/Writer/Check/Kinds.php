@@ -15,6 +15,8 @@ use WeakMap;
  * @phpstan-type Starts array<int, array{int, list<int>}>
  * @phpstan-type BlockCache array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}
  * @phpstan-type BraceContext array{ranges: list<array{int, int}>, starts: Starts, comments: array<int, true>}
+ *
+ * @internal
  */
 final class Kinds
 {

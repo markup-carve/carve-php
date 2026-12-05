@@ -32,6 +32,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
  *     array<string, true>|null, array<string, array<int, true>>, int, bool, bool, bool, bool, bool, bool, bool, bool, bool,
  *     array<string, array<int, true>>, bool
  * }
+ *
+ * @internal
  */
 final class Text
 {

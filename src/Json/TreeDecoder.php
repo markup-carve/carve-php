@@ -12,6 +12,8 @@ use stdClass;
  * Turns the JSON form of a tree (ast-schema.json) back into Node objects. Byte offsets come from
  * `pos.startOffset` and `pos.endOffset`; a node without `pos` keeps -1. This is no validating reader
  * (C2-A-167): it trusts its input and serves tests and supplied trees.
+ *
+ * @internal
  */
 final class TreeDecoder
 {

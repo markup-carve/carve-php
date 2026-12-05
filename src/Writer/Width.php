@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Inline\Chars;
  * C2-W-119: the display width of a table segment, the sum of the widths of its grapheme clusters, 2 for a cluster with a
  * wide or fullwidth code point and 1 otherwise. Clusters and widths come from ICU where `ext-intl` is loaded, so they
  * follow the Unicode version of the host's ICU; without it a cluster is a code point and the marks glued to it.
+ *
+ * @internal
  */
 final class Width
 {

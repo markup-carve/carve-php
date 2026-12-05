@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Lint;
  * The few facts of the source layout (`source-layout.md`) that lint reads, measured from the source on demand: the marker
  * and content columns of an item, a description or a footnote (C2-L-016 to C2-L-018), the blank lines after a block
  * (C2-L-026), the form of a table (C2-L-023) and the raw reference of a link (C2-L-022).
+ *
+ * @internal
  */
 final class Layout
 {

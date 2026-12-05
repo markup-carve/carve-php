@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Options;
 
 /**
  * The state of one lint run over one source. Offsets are bytes of the source.
+ *
+ * @internal
  */
 final class Context
 {

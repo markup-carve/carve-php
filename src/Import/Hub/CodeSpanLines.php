@@ -13,6 +13,8 @@ use League\CommonMark\Parser\InlineParserContext;
 /**
  * The library's code span parser, keeping the line endings the span consumed, which its literal turns into spaces:
  * `GfmAssessments` counts them for the source line of what follows (carve#7059).
+ *
+ * @internal
  */
 final class CodeSpanLines implements InlineParserInterface
 {

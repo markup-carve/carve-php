@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Node;
  * Builds the source-layout record (source-layout.md) of a parsed tree: the ranges, the blank lines of C2-L-047 and the
  * facts the parser recorded on its nodes. The measured facts of the section "Measured facts carried over" other than
  * the blank lines are not measured, which C2-L-014 allows: an absent fact means unknown.
+ *
+ * @internal
  */
 final class LayoutBuilder
 {

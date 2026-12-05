@@ -8,6 +8,8 @@ use League\CommonMark\Node\Block\AbstractBlock;
 
 /**
  * A container directive of `micromark-extension-directive`: `:::name[label]{attributes}` up to a closing `:::`.
+ *
+ * @internal
  */
 final class Directive extends AbstractBlock
 {

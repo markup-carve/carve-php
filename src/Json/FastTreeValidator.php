@@ -6,6 +6,11 @@ namespace MarkupCarve\Carve\Json;
 
 use stdClass;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class FastTreeValidator
 {
     private SchemaValidator $fallback;

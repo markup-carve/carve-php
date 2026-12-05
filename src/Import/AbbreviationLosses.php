@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Inline\Chars;
  *   word: string, before: int, last: int, paths: array<string, true>,
  *   abbreviations: array<string, string>, inWord: bool, tooLong: bool, split: bool
  * }
+ *
+ * @internal
  */
 final class AbbreviationLosses
 {

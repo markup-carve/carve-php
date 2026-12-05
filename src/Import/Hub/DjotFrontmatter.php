@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 /**
  * A leading Djot site envelope is source metadata, outside the HTML bridge. It is masked to keep source offsets.
+ *
+ * @internal
  */
 final class DjotFrontmatter
 {

@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Resolve\PlainText;
 /**
  * Internal: the parts the reference apparatus extensions (glossary, index, citations) share: a matcher node, a document
  * transform that resolves it against the whole view, and a renderer that writes the core content the transform built.
+ *
+ * @internal
  */
 final class Apparatus
 {

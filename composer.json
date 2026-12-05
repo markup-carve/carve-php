@@ -57,11 +57,13 @@
         "check": [
             "@cs-check",
             "@complexity",
+            "@internal-types",
             "@stan",
             "@test"
         ],
         "cs-check": "phpcs --colors --parallel=16",
         "complexity": "@php scripts/check-complexity.php",
+        "internal-types": "@php scripts/check-internal-types.php",
         "cs-fix": "phpcbf --colors --parallel=16",
         "fuzz": "@php -d pcov.enabled=0 scripts/fuzz.php",
         "stan": "phpstan analyze --memory-limit=1G",

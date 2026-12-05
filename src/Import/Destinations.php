@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * C2-M-050: the spelling of the destination and the title of an imported link or image.
+ *
+ * @internal
  */
 final class Destinations
 {

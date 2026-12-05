@@ -14,6 +14,8 @@ use League\CommonMark\Parser\InlineParserContext;
 /**
  * A task box at the start of a list item's first paragraph in any container, as the GFM text defines a task list item
  * (carve-js#6112), but only with a space or tab after the pair on that line (carve-php#2366).
+ *
+ * @internal
  */
 final class TaskMarkerParser implements InlineParserInterface
 {

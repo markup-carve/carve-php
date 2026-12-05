@@ -10,6 +10,8 @@ use stdClass;
  * @phpstan-import-type TypedRules from \MarkupCarve\Carve\Lint\DataRules
  * @phpstan-import-type UntypedRules from \MarkupCarve\Carve\Lint\DataRules
  * @phpstan-import-type GenericBlocks from \MarkupCarve\Carve\Lint\DataRules
+ *
+ * @internal
  */
 final class DataRunState
 {

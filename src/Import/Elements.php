@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Generated\ImportTables;
 
 /**
  * The table "Elements" (C2-M-056, C2-M-057) and the raw content of C2-M-065 to C2-M-067.
+ *
+ * @internal
  */
 final class Elements
 {

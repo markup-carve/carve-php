@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Import\Hub;
  * In GFM a definition line is paragraph text, so the line below it continues that paragraph unless it starts a block
  * that can interrupt one. The block reader starts a definition as its own block; rewrite the next line so it still
  * reads as paragraph text, and leave a definition underlined as a setext heading to GFM.
+ *
+ * @internal
  */
 final class GfmAbbreviationFollowers
 {

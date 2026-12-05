@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * Line shapes of line-shapes.json that one line decides alone (C2-B-001). Each test reads the
  * bytes `[$j, $le)` of the source and never past the line end.
+ *
+ * @internal
  */
 final class LineShapes
 {

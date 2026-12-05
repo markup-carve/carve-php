@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * One comparison of written blocks with their parse: what it asks the next write to change (carve-js `Check`,
  * write-check.ts). Sets of escapes are keyed by `spl_object_id` of the `Escape`, sets of nodes by that of the `Node`.
+ *
+ * @internal
  */
 final class Check
 {

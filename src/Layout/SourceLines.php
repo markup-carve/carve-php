@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Layout;
 /**
  * Line reading for the source-layout record: line bounds, quote prefixes (C2-B-003) and blank lines inside quotes
  * (C2-L-053).
+ *
+ * @internal
  */
 final class SourceLines
 {

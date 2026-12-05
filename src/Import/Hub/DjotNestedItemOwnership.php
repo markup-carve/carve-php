@@ -15,6 +15,8 @@ use Djot\Parser\Utility\IndentationHelper;
 
 /**
  * Restore parent-column paragraphs that the Djot library keeps in a nested list after a closed fence.
+ *
+ * @internal
  */
 final class DjotNestedItemOwnership
 {

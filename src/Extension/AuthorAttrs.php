@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Html\UrlPolicy;
 /**
  * Internal: the authored attributes a standard extension writes on its own element, filtered like the carve-js
  * `authorAttrs` (no event handlers, no unsafe names, URL values through the policy, no active CSS).
+ *
+ * @internal
  */
 final class AuthorAttrs
 {

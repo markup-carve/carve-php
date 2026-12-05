@@ -12,6 +12,8 @@ use League\CommonMark\Parser\InlineParserContext;
 
 /**
  * GFM's bare URL boundary includes bracketed path text. The library URL parser stops at the first path bracket.
+ *
+ * @internal
  */
 final class GfmUrlParser implements InlineParserInterface
 {

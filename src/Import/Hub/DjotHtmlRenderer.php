@@ -25,6 +25,8 @@ use MarkupCarve\Carve\Import\ReferenceKeys;
  * renders it.
  * Raw content and headings are written here rather than by render listeners: with any listener the library builds an
  * event for every node.
+ *
+ * @internal
  */
 final class DjotHtmlRenderer extends HtmlRenderer
 {

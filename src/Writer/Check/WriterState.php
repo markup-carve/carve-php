@@ -9,6 +9,8 @@ use LogicException;
 /**
  * What the comparison and the rounds read and change of the writer (the fields of carve-js `Writer` in write-state.ts
  * that write-check.ts uses). Maps by node are keyed by `spl_object_id` of the `Node`.
+ *
+ * @internal
  */
 final class WriterState
 {

@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * The cursor of a comparison of two inline lists: the next node of each, and the offset in a text of each.
+ *
+ * @internal
  */
 final class Cursor
 {

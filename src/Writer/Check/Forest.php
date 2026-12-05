@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Writer\BraceBlock;
  * The simple span forest of write-check.ts (`simpleSpanForest` and its `forest*` tests): a paragraph whose spans hold
  * only key-value attributes and the text `[ ` has one source, so the escapes of its bracket openers are placed before
  * the first round.
+ *
+ * @internal
  */
 final class Forest
 {

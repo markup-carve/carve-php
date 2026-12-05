@@ -39,6 +39,8 @@ use WeakMap;
 /**
  * The source constructs of a GFM import in the order and with the names carve-js reads from micromark (carve#7059):
  * each becomes one `import-assessment` entry with its source line, refined by `GfmAssessmentFinish` after the import.
+ *
+ * @internal
  */
 final class GfmAssessments
 {

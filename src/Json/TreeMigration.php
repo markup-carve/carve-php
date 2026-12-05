@@ -10,6 +10,11 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use Throwable;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class TreeMigration
 {
     /**

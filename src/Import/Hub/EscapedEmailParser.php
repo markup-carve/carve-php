@@ -16,6 +16,8 @@ use League\CommonMark\Parser\InlineParserContext;
 /**
  * The 0.1 GFM importer read an escaped plus as `+` inside a GFM email literal, so `foo\+@bar.example.com` kept its
  * email link. The literal is read the way micromark reads it; inside a link or image the escape is text.
+ *
+ * @internal
  */
 final class EscapedEmailParser implements InlineParserInterface
 {

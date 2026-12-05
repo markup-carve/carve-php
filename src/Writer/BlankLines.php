@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Writer;
  * holding nothing, or only spaces and tabs, is written as an empty line or as the end of the block, so the tree that
  * reads back splits the block or loses the break. Each such soft break is reported, and so is one that only spaces and
  * tabs follow.
+ *
+ * @internal
  */
 final class BlankLines
 {

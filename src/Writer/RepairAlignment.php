@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 /**
  * Maps positions from a marker-probed write to the authoritative unmarked write.
+ *
+ * @internal
  */
 final class RepairAlignment
 {

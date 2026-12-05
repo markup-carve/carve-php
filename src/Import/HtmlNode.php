@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 /**
  * One node of the parsed HTML, the same for both parsers: an element, a text, a comment or a doctype. The importer reads
  * this tree, never the input text (C2-M-003).
+ *
+ * @internal
  */
 final class HtmlNode
 {

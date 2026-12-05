@@ -12,6 +12,8 @@ use WeakMap;
 /**
  * Inline content: the inline elements (C2-M-044 to C2-M-049), the elements without a counterpart read as spans
  * (C2-M-056) and raw content in a run (C2-M-065).
+ *
+ * @internal
  */
 final class InlineReader
 {

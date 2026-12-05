@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * C2-W-158: the writer's entries on a supplied tree in document order of their paths (C2-L-011). A field of a node
  * stands before the nodes in its slots; entries the order does not decide keep the order in which they were found.
+ *
+ * @internal
  */
 final class EntryOrder
 {

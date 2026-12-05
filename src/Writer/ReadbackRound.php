@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * One positioned read-back of a bare writer candidate (C2-W-088 and C2-W-090).
+ *
+ * @internal
  */
 final class ReadbackRound
 {

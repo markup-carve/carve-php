@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Attrs;
 
 /**
  * Internal: the rows of a list table with what its cells read.
+ *
+ * @internal
  */
 final class ListTableData
 {

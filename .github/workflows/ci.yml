@@ -62,6 +62,8 @@ jobs:
         run: composer install --prefer-dist --no-progress
       - name: Generated tables are current
         run: composer tables-check
+      - name: Public and internal type inventory is current
+        run: composer internal-types
       - name: Run tests
         run: bash scripts/ci-run-shards.sh tests
       - name: Install into a scratch consumer and call every public entry

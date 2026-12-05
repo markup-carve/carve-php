@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Attrs;
 /**
  * The two shapes of named snippets: the definition marker `{$name}:` (C2-B-236) and the use `{{ $name }}`
  * (C2-I-128, C2-B-237).
+ *
+ * @internal
  */
 final class Syntax
 {

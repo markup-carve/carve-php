@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Import\ImportInputError;
  * position an inline parser regex matches in a block (1.3 to 2.7 KB each), so one long paragraph of punctuation would
  * exhaust the memory limit. Never starts a block: league asks it about every line that can hold inline content but a
  * table row (see TableBudgetStartParser), and never about lines inside code or HTML blocks.
+ *
+ * @internal
  */
 final class InlineBudgetParser implements BlockStartParserInterface
 {

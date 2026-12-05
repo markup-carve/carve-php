@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Writer\RoundTrace;
  * @phpstan-type Texts array<int, \MarkupCarve\Carve\Writer\Check\Node>
  * @phpstan-type Starts list<array{\MarkupCarve\Carve\Writer\Check\Node, int}>
  * @phpstan-type Saved array{escapes: array<int, list<int>>, escaped: Texts, lines: list<string>, starts: Starts}
+ *
+ * @internal
  */
 final class Round
 {

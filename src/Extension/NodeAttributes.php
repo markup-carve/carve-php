@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Internal: the attribute edits the standard extension renderers share.
+ *
+ * @internal
  */
 final class NodeAttributes
 {

@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Writer;
  * round that reads the bare form, where it can pair with a bracket before the node, so that round still reports the
  * kind `[` and escapes every potential opener of it in the leaf. Kept out of `RepairPlanner` so that it is loaded only
  * where a round reports a `[`.
+ *
+ * @internal
  */
 final class BracketKind
 {

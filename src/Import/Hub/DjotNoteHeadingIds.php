@@ -13,6 +13,8 @@ use WeakMap;
 /**
  * carve#7053: a heading in a note keeps the id djot.js 0.3.2 gives it. djot.js numbers heading ids in source order,
  * notes where they are defined; Carve generates note heading ids after the body's (C2-H-025).
+ *
+ * @internal
  */
 final class DjotNoteHeadingIds
 {

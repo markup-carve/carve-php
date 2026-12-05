@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Writer\PlanSmart;
 /**
  * The smart punctuation repairs of the comparison (C2-I-104, C2-I-105, C2-W-125 cases two and seven), part of the
  * port of carve-js write-check.ts.
+ *
+ * @internal
  */
 final class Smart
 {

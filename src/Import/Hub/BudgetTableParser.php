@@ -14,6 +14,8 @@ use League\CommonMark\Parser\InlineParserEngineInterface;
 
 /**
  * A league/commonmark table parser that refuses a row past the inline budget before keeping it.
+ *
+ * @internal
  */
 final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
 {

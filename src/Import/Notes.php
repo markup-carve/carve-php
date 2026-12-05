@@ -10,6 +10,8 @@ use WeakMap;
 /**
  * The footnote section (C2-M-061 to C2-M-064, C2-H-089, C2-H-194): its notes are recorded before the references to
  * them are read.
+ *
+ * @internal
  */
 final class Notes
 {

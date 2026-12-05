@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * The messages of the parse findings the block pass notes (C2-B-105, C2-B-111, C2-B-122, C2-B-181), read from the source.
+ *
+ * @internal
  */
 final class ParseMessages
 {

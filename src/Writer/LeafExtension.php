@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * C2-B-238, C2-W-160: a leaf extension written on one line, `::name[label]` and its glued attribute blocks.
+ *
+ * @internal
  */
 final class LeafExtension
 {

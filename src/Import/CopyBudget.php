@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Snippet\Expander;
 
 /**
  * C2-M-119: what the copies of inline elements at the line ends of stanzas may still cost in one import.
+ *
+ * @internal
  */
 final class CopyBudget
 {

@@ -6,6 +6,11 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Node\Inline\AbstractInline;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class MarkdownDialectInline extends AbstractInline
 {
     /**

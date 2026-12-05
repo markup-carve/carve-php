@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 /**
  * One node of the lint walk, in source walk order, for the data rule model. Declared fields take well under half
  * the memory of the same fields in an array, and the walk holds one per node.
+ *
+ * @internal
  */
 final class WalkedNode
 {

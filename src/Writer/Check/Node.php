@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 /**
  * A node of a tree the comparison reads, as an object: the comparison keys what it asks for by node identity, as
  * carve-js does by object (write-check.ts), not by path. `path` is the node's place in the array tree it mirrors.
+ *
+ * @internal
  */
 final class Node
 {

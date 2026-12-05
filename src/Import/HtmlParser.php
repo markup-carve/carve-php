@@ -21,6 +21,8 @@ use DOMText;
 /**
  * C2-M-002, C2-M-003: parses HTML with the parser of the 0.1 importer: `Dom\HTMLDocument` (the HTML Standard's
  * algorithm) where PHP has it, the libxml `DOMDocument` otherwise, and copies the result into one tree of `HtmlNode`.
+ *
+ * @internal
  */
 final class HtmlParser
 {

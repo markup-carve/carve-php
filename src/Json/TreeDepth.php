@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * The depth test of `TreeReader::read()` (C2-A-171) on a tree in array form, apart from the reader: an import checks
  * the depth of every tree it builds and reads only some of them.
+ *
+ * @internal
  */
 final class TreeDepth
 {

@@ -16,6 +16,8 @@ use League\CommonMark\Util\RegexHelper;
 /**
  * The 0.1 recovery of an inline link or image whose destination CommonMark refuses (carve#7054): an unmatched `(`
  * before a title or the closing `)` is part of the destination. Read the tail again with those openers escaped.
+ *
+ * @internal
  */
 final class LinkRecovery
 {

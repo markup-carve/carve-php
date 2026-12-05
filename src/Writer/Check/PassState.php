@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * The fields of the writer a pass of the repair decides (carve-js `Snapshot` of the `state` fields, write-passes.ts).
  * A field of `WriterState` or `Shared` that a pass changes and that is not a cache belongs here.
+ *
+ * @internal
  */
 final class PassState
 {

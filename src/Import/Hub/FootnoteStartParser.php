@@ -13,6 +13,8 @@ use League\CommonMark\Reference\Reference;
 /**
  * league/commonmark's footnote start parser advances the cursor by the label's bytes, not its characters, so a
  * non-ASCII label cut the start of the note; this one counts characters and refuses a label whose closer is escaped.
+ *
+ * @internal
  */
 final class FootnoteStartParser implements BlockStartParserInterface
 {

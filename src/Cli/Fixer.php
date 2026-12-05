@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Fixer
 {
     /**

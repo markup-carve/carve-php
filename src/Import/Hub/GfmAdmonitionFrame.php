@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 /**
  * One open carrier and the HTML siblings collected inside it.
+ *
+ * @internal
  */
 final class GfmAdmonitionFrame
 {

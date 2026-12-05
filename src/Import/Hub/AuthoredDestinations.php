@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * The library percent-encodes a destination. Carve holds what the author wrote (C2-A-112), so an import reads it again
  * from its source.
+ *
+ * @internal
  */
 final class AuthoredDestinations
 {

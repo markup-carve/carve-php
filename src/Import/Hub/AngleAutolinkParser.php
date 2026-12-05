@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Inline\Scanner;
  * An angle autolink decodes its character references once, as cmark-gfm and the 0.1 importer read it (carve#7111); the
  * library keeps them as text. It keeps its authored form (C2-H-186 `data-carve-autolink`) where Carve reads an autolink
  * there (C2-I-073); every other one is a link (carve#7476).
+ *
+ * @internal
  */
 final class AngleAutolinkParser implements InlineParserInterface
 {

@@ -11,6 +11,8 @@ use stdClass;
 /**
  * The reader of a source-layout record: the schema (`data/layout-schema.json`), then the checks of C2-L-058: entry
  * order and paths (C2-L-011), ranges (C2-L-012), wraps (C2-L-020), runs (C2-L-027) and the encoding (C2-L-056).
+ *
+ * @internal
  */
 final class LayoutReader
 {

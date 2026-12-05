@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 /**
  * One inline node of the text that stands for the blocks of a caption or a cell (`FlatSlots`).
+ *
+ * @internal
  */
 final class SlotInline
 {

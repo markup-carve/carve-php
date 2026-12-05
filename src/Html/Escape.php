@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Html;
 
 /**
  * Escaping of text content and attribute values (C2-H-002, C2-H-003, C2-H-172, C2-H-176).
+ *
+ * @internal
  */
 final class Escape
 {

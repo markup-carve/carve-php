@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Options;
 
 /**
  * The caps of a record: include failures (C2-T-024), then render losses (C2-H-204, C2-H-205).
+ *
+ * @internal
  */
 final class Cap
 {

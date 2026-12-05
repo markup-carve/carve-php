@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * The balanced 0.1 Markdown comments that carry an admonition through GFM's HTML bridge (carve#7217).
+ *
+ * @internal
  */
 final class GfmAdmonitionCarriers
 {

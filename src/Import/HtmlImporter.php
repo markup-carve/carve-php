@@ -23,6 +23,8 @@ use WeakMap;
 
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
+ *
+ * @internal
  */
 final class HtmlImporter
 {

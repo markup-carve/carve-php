@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * The catalog text of a code (`lint-rules.json`) with its `${name}` slots filled.
+ *
+ * @internal
  */
 final class Message
 {

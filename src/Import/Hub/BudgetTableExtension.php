@@ -19,6 +19,8 @@ use League\Config\ConfigurationBuilderInterface;
 
 /**
  * league/commonmark's table extension with its rows checked against the inline budget. The hub sets no `table/wrap`.
+ *
+ * @internal
  */
 final class BudgetTableExtension implements ConfigurableExtensionInterface
 {

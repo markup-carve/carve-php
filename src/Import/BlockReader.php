@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * Blocks: the flow of C2-M-011 to C2-M-013, the block elements (C2-M-023 to C2-M-030), the conventions of C2-M-035 on
  * blocks, and the elements without a counterpart read as divs (C2-M-056 to C2-M-060).
+ *
+ * @internal
  */
 final class BlockReader
 {

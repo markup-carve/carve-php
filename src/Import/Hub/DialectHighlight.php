@@ -14,6 +14,8 @@ use League\CommonMark\Node\Node;
 /**
  * The released opt-in highlight dialect: an `==x==` pair inside one plain text run becomes a highlight, and an
  * intraword pair the 0.1 importer wrote as `=x=` stays that literal text.
+ *
+ * @internal
  */
 final class DialectHighlight
 {

@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Resolve\Slug;
  * inline text holds letters, digits, single spaces, `.`, `,`, `*strong*`, `/emphasis/`, code spans and links. No tree
  * is built. Any document outside the subset returns null and takes the full pipeline, which must render the subset
  * byte-identically.
+ *
+ * @internal
  */
 final class CoreLayout
 {

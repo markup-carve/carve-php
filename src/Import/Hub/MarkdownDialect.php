@@ -14,6 +14,8 @@ use Throwable;
  * Resolves the opt-in Markdown spellings through the Carve renderer and the HTML hub.
  *
  * @phpstan-type FenceEntry array{line: string, size: int, children: list<\MarkupCarve\Carve\Import\HtmlNode>}
+ *
+ * @internal
  */
 final class MarkdownDialect
 {

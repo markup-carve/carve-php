@@ -14,6 +14,8 @@ use SplObjectStorage;
 /**
  * carve#7098: a known inline tag of GFM that pairs with its closer in the same paragraph, heading or table cell is
  * HTML the importer maps (C2-M-044), as the 0.1 importer read it; any other inline HTML stays raw.
+ *
+ * @internal
  */
 final class GfmSemanticTags
 {

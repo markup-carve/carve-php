@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * C2-W-146: one text node or soft break of a content as written, for the pair test of a run. An object, not a keyed
  * array: a long paragraph holds one per node, and the array costs about three times the memory (carve-php#5664).
+ *
+ * @internal
  */
 final class RunEntry
 {

@@ -17,6 +17,8 @@ use ReflectionFunction;
  * takes no callback, runs no other code and changes no copy after making it, so each copy still holds the values of its
  * template when the check reads the view. A transform that calls one of them is not trusted itself, so its copies are
  * checked one by one.
+ *
+ * @internal
  */
 final class CopyLedger
 {

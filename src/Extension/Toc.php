@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Internal: `carve.toc` and `carve.tocPlacement` with their renderer, the same in both channels (C2-X-052).
+ *
+ * @internal
  */
 final class Toc
 {

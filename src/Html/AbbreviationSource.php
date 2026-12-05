@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * The canonical source carried by an abbreviation template (C2-H-179, C2-W-047 to C2-W-055).
+ *
+ * @internal
  */
 final class AbbreviationSource
 {

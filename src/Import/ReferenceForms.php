@@ -13,6 +13,8 @@ use UnexpectedValueException;
 
 /**
  * C2-H-186: a form carrier is kept only when its written form reads back with its key.
+ *
+ * @internal
  */
 final class ReferenceForms
 {

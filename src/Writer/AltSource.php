@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * C2-W-097: spell image alternative text without letting its brackets or raw openers close the image early.
+ *
+ * @internal
  */
 final class AltSource
 {

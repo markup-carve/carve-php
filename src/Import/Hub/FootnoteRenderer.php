@@ -15,6 +15,8 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 /**
  * GFM footnotes in the HTML of `cmark-gfm` and micromark, the shape the HTML importer reads as notes (C2-M-061), without
  * the pointer at the notes label, which C2-M-061 drops.
+ *
+ * @internal
  */
 final class FootnoteRenderer implements NodeRendererInterface
 {

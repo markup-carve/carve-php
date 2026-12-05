@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class PlanSmart
 {
     /**

@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Options;
 /**
  * Writes the attributes of one element in the order of C2-H-009 and filters authored values
  * (C2-H-013, C2-H-017, C2-H-161, C2-H-162, C2-H-116).
+ *
+ * @internal
  */
 final class AttrWriter
 {

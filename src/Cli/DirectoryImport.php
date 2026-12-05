@@ -19,6 +19,8 @@ use Throwable;
 
 /**
  * Staged Markdown tree conversion. The target is published only after all entries and links are checked.
+ *
+ * @internal
  */
 final class DirectoryImport
 {

@@ -14,6 +14,8 @@ use League\CommonMark\Util\RegexHelper;
 /**
  * Micromark keeps a character escape or reference out of the surrounding text token, so a dialect pair never spans
  * one. League merges the text, so fence each such character off with boundaries.
+ *
+ * @internal
  */
 final class DialectBoundaryParser implements InlineParserInterface
 {

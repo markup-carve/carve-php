@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * The read-back rounds of C2-W-088, including the ordered C2-W-125 trials.
+ *
+ * @internal
  */
 final class RepairPlanner
 {

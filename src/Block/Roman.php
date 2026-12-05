@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 /**
  * C2-B-036: the standard form of a roman numeral from 1 to 3999, in one letter case.
+ *
+ * @internal
  */
 final class Roman
 {

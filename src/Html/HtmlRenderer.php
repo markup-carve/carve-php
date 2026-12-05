@@ -30,6 +30,8 @@ use WeakMap;
 /**
  * Renders a resolved tree to an HTML fragment (C2-H). Block elements and their layout live here,
  * inline content in InlineRenderer, tables in TableRenderer, the footnote section in NoteRenderer.
+ *
+ * @internal
  */
 final class HtmlRenderer
 {

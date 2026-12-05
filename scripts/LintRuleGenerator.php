@@ -65,7 +65,11 @@ namespace MarkupCarve\Carve\Generated;
 use Closure;
 use stdClass;
 
-/** Generated from spec/data/lint-model.json. Do not edit. */
+/**
+ * Generated from spec/data/lint-model.json. Do not edit.
+ *
+ * @internal
+ */
 trait LintRules
 {
     /** @var array<string, array<string, Closure>> */

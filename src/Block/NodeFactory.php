@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Makes the tree node of an open or closed block frame.
+ *
+ * @internal
  */
 final class NodeFactory
 {

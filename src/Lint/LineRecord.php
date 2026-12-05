@@ -9,6 +9,8 @@ use stdClass;
 /**
  * One source line as the data rules read it. Declared fields keep a large document's records far smaller than a
  * dynamic property table, which PHP makes for every declared field once one dynamic field is added.
+ *
+ * @internal
  */
 final class LineRecord extends stdClass
 {

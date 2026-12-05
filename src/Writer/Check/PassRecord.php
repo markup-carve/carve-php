@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * One pass of a group repair, with what it started from and ended with (carve-js `PassRecord`).
+ *
+ * @internal
  */
 final class PassRecord
 {

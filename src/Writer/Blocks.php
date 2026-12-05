@@ -22,6 +22,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
 /**
  * The block nodes as Carve source: the layout of C2-W-017 to C2-W-034 and the canonical forms of C2-W-035 to C2-W-060.
  * A block writes its lines behind `prefix`, the prefix of its containers.
+ *
+ * @internal
  */
 final class Blocks
 {

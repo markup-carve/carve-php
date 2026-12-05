@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Resolve\Walk;
 /**
  * Render profiles (C2-H-129, C2-H-163 to C2-H-167): which nodes a profile accepts and the degraded
  * form of the others.
+ *
+ * @internal
  */
 final class Profile
 {

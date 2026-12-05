@@ -10,6 +10,8 @@ use Djot\Parser\Block\FencedBlockParser;
  * djot.js opens a code fence only on a single-word info string; the library also accepts the djot-php `lang [Label]`
  * form, which strict Djot reads as a code span. Likewise a div opener takes only a class word, not the djot-php
  * attribute block (`:::{.note}` is an attributed span in djot.js).
+ *
+ * @internal
  */
 final class DjotFencedBlockParser extends FencedBlockParser
 {

@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
 /**
  * The inline nodes as Carve source (C2-W-069 to C2-W-080, C2-W-116). A line break of the content is a line feed in the
  * string; the block that holds the content places the lines.
+ *
+ * @internal
  */
 final class Inline
 {

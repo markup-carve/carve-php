@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Carve;
 
 /**
  * C2-H-187: the abbreviation template of a render holds the Carve source of a run of definitions.
+ *
+ * @internal
  */
 final class Templates
 {

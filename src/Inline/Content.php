@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Inline;
 /**
  * One content (C2-I-002, C2-I-003): its source spans joined by one line feed, and the map from an
  * offset in that text back to the source.
+ *
+ * @internal
  */
 final class Content
 {

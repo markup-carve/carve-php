@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Shift
 {
     public static function apply(Node $root, Findings $findings): void

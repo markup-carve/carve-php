@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 /**
  * Compare inline lists in source order. A read-back construct may hide later nodes; stepping
  * over its spelling lets the same repair round report escapes behind the first mismatch.
+ *
+ * @internal
  */
 final class CompareRound
 {

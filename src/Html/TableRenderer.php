@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Resolve\TableGrid;
 
 /**
  * Tables (C2-H-055 to C2-H-061, C2-H-152, C2-H-153).
+ *
+ * @internal
  */
 final class TableRenderer
 {
