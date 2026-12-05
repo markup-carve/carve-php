@@ -90,6 +90,21 @@ final class NodeIdentity6806Test extends TestCase
         }
     }
 
+    public function testMetadataMapDuplicateUsesCanonicalKeyOrder(): void
+    {
+        $tree = self::tree('First.');
+        $tree['metadata']['fields'] = [
+            'z' => ['kind' => 'inlines', 'value' => [['type' => 'text', 'value' => 'Z', 'data' => ['carve.identity' => ['id' => 'same']]]]],
+            'a' => ['kind' => 'inlines', 'value' => [['type' => 'text', 'value' => 'A', 'data' => ['carve.identity' => ['id' => 'same']]]]],
+        ];
+        try {
+            Carve::validateTree($tree);
+            self::fail('Duplicate identity was accepted.');
+        } catch (TreeError $error) {
+            self::assertSame('/metadata/fields/z/value/0/data/carve.identity/id', $error->pointer);
+        }
+    }
+
     public function testVersionOneHasNoSlotsAndUnknownOptionalVersionIsOpaque(): void
     {
         $tree = self::tree();

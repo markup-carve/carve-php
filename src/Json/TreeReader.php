@@ -673,6 +673,9 @@ final class TreeReader
         $part = array_shift($parts);
         if ($part === '*') {
             $entries = $value instanceof stdClass ? get_object_vars($value) : (is_array($value) ? $value : []);
+            if ($value instanceof stdClass) {
+                uksort($entries, static fn (string|int $left, string|int $right): int => strcmp((string)$left, (string)$right));
+            }
             foreach ($entries as $key => $child) {
                 self::identitySlotValues($child, $parts, $path . '/' . self::escape((string)$key), $children);
             }
@@ -693,7 +696,9 @@ final class TreeReader
         if ($value instanceof stdClass && isset($value->type)) {
             $children[] = [$value, $path];
         } elseif ($value instanceof stdClass) {
-            foreach (get_object_vars($value) as $key => $child) {
+            $entries = get_object_vars($value);
+            uksort($entries, static fn (string|int $left, string|int $right): int => strcmp((string)$left, (string)$right));
+            foreach ($entries as $key => $child) {
                 self::identityChildren($child, $path . '/' . self::escape((string)$key), $children);
             }
         } elseif (is_array($value)) {
