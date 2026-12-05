@@ -1,0 +1,733 @@
+{
+    "MarkupCarve\\Carve\\Ast\\EditorChangeError": {
+        "kind": "class",
+        "methods": [],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorSession": {
+        "kind": "class",
+        "methods": [
+            "snapshot(): array",
+            "update(array $changes): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Attrs": {
+        "kind": "class",
+        "methods": [
+            "applyTo(Node $node): void",
+            "exact(string $key): ?string",
+            "get(string $key): ?string",
+            "isEmpty(): bool",
+            "merge(Attrs $other): void",
+            "remove(string $key): void",
+            "removeExact(string $key): void",
+            "setKey(string $key, string $value): void"
+        ],
+        "properties": [
+            "?array $idRange",
+            "?string $id",
+            "?string $lang",
+            "array $classes",
+            "array $pairs"
+        ]
+    },
+    "MarkupCarve\\Carve\\Carve": {
+        "kind": "class",
+        "methods": [
+            "static applyPatch(Node $tree, array $patch, array $options = []): Node",
+            "static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession",
+            "static decodeTree(string $json, array $options = []): Node",
+            "static diffTree(Node $a, Node $b): array",
+            "static encodeEnvelope(Node $tree): string",
+            "static encodeTree(Node $tree): string",
+            "static format(string $source, array $options = [], ?array $layout = null): string",
+            "static formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult",
+            "static headingId(string $text, array $options = []): ?string",
+            "static importDocument(string $input, array $options = []): ImportResult",
+            "static importHtml(string $html, array $options = []): ImportResult",
+            "static includeDependencies(Node|string $input, array $options = []): array",
+            "static lint(string $source, array $options = []): array",
+            "static migrateTree(array|string $tree, array $options = []): array",
+            "static parse(string $source, array $options = []): Node",
+            "static parseWithDiagnostics(string $source, array $options = []): ParseResult",
+            "static parseWithLayout(string $source, array $options = []): LayoutResult",
+            "static plainText(Node|array $nodes): string",
+            "static positionOf(string $source, mixed $offset): array",
+            "static render(Node|array|string $input, array $options = []): string",
+            "static renderDiff(Node $before, Node $after, array $options = []): string",
+            "static renderView(Node|array|string $input, array $options = []): Node",
+            "static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult",
+            "static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult",
+            "static safeCodeFence(string $content, string $marker = '`'): string",
+            "static selectIncludeRegion(string $source, string $name, string $mode): array",
+            "static sourceFingerprint(string $source): string",
+            "static supportsIncrementalParagraphReuse(): bool",
+            "static tableGrid(Node $table): array",
+            "static toHtml(string $source, array $options = []): string",
+            "static toJson(string $source, array $options = []): string",
+            "static treeFingerprint(Node $tree): string",
+            "static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string",
+            "static validateLayout(string $json, ?array $tree = null): array",
+            "static validateTree(Node|array $tree, array $options = []): void",
+            "static version(): ?string",
+            "static write(Node|array $tree, ?array $layout = null, array $options = []): string",
+            "static writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string",
+            "static writeWithDiagnostics(Node|array $tree, ?array $layout = null, array $options = []): WriteResult",
+            "static writers(): WriterRegistry"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\CarveException": {
+        "kind": "interface",
+        "methods": [],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\Diagnostic": {
+        "kind": "class",
+        "methods": [
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?array $includedBy",
+            "readonly ?int $sourceLine",
+            "readonly ?string $confidence",
+            "readonly ?string $fidelity",
+            "readonly ?string $file",
+            "readonly ?string $foreignType",
+            "readonly ?string $path",
+            "readonly int $endOffset",
+            "readonly int $startOffset",
+            "readonly string $channel",
+            "readonly string $code",
+            "readonly string $message",
+            "readonly string $severity"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\AnsiExporter": {
+        "kind": "class",
+        "methods": [
+            "export(Node|array $tree, array $options = []): ExportResult",
+            "target(): string",
+            "write(Node|array $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Export\\CarveExportError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\ExportHost": {
+        "kind": "class",
+        "methods": [
+            "fallback(): string"
+        ],
+        "properties": [
+            "readonly string $target"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\ExportResult": {
+        "kind": "class",
+        "methods": [
+            "codes(): array"
+        ],
+        "properties": [
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics",
+            "readonly string $output"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\MarkdownExporter": {
+        "kind": "class",
+        "methods": [
+            "export(Node|array $tree, array $options = []): ExportResult",
+            "target(): string",
+            "write(Node|array $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Export\\PlainTextExporter": {
+        "kind": "class",
+        "methods": [
+            "export(Node|array $tree, array $options = []): ExportResult",
+            "target(): string",
+            "write(Node|array $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Bundle": {
+        "kind": "class",
+        "methods": [
+            "definitions(): array",
+            "static merge(Bundle ...$bundles): Bundle",
+            "transforms(): array",
+            "withoutRenderers(): Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Citations": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $mode = 'numbered', ?array $bibliography = null): Bundle",
+            "static citeDefinition(): ExtensionDefinition",
+            "static claim(Claim $claim): ?Node",
+            "static standardDefinitions(string $mode): array",
+            "static transform(Node $view, string $mode, ?array $bibliography): Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Claim": {
+        "kind": "class",
+        "methods": [
+            "copyNode(): Node"
+        ],
+        "properties": [
+            "readonly Closure $divSource",
+            "readonly Closure $sourceName",
+            "readonly MarkupCarve\\Carve\\Node $node",
+            "readonly array $source",
+            "readonly string $form",
+            "readonly string $name"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\CodeCallouts": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle",
+            "static renderCode(Node $node, RenderHost $host): string",
+            "static renderList(Node $node, RenderHost $host): string",
+            "static transform(Node $view): Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\CodeGroup": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $mode = 'css', string $wrapperClass = 'code-group', string $panelClass = 'code-group-panel', string $labelClass = 'code-group-label', string $radioClass = 'code-group-radio', string $idPrefix = 'codegroup', ?string $groupLabel = null, ?Closure $highlighter = null): Bundle",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\ColorSwatch": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $position = 'before', string $shape = 'square', bool $tint = false, bool $reveal = false): Bundle",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Details": {
+        "kind": "class",
+        "methods": [
+            "static attrs(Node $node, RenderHost $host, ?string $base = null): string",
+            "static bundle(): Bundle",
+            "static container(string $head, string $inner, array $body, string $tail, RenderHost $host): string",
+            "static definition(string $name, string $source, Closure $render, Closure $static): ExtensionDefinition",
+            "static disclosure(Node $node, RenderHost $host, string $label, ?string $base = null): string",
+            "static titledFallback(array $title, array $body): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\DocumentTransform": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly Closure $run",
+            "readonly string $name"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\ExtensionDefinition": {
+        "kind": "class",
+        "methods": [
+            "withBuildTimeRenderer(Closure $renderer): ExtensionDefinition",
+            "withExporter(string $target, Closure $exporter): ExtensionDefinition",
+            "withRenderer(Closure $renderer): ExtensionDefinition",
+            "withoutRenderers(): ExtensionDefinition"
+        ],
+        "properties": [
+            "readonly ?Closure $buildTimeRenderer",
+            "readonly ?Closure $documentTransform",
+            "readonly ?Closure $renderer",
+            "readonly ?Closure $transform",
+            "readonly ?array $matcher",
+            "readonly ?array $parent",
+            "readonly ?array $quotes",
+            "readonly ?array $semanticKeys",
+            "readonly ?string $apostrophe",
+            "readonly array $exporters",
+            "readonly array $slots",
+            "readonly string $name",
+            "readonly string $version"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\ExtensionProvider": {
+        "kind": "interface",
+        "methods": [
+            "definitions(): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\FencedRender": {
+        "kind": "class",
+        "methods": [
+            "static abc(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static bareFallback(Node $node): Node",
+            "static bundle(array|string $language, ?string $cssClass = null, ?string $tag = null, string $contentMode = 'text', bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static chart(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static d2(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static graphviz(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static mermaid(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static name(string $word): string",
+            "static plantuml(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static presets(array $builders = []): Bundle",
+            "static source(Node $node): string",
+            "static transform(Claim $claim): ?Node",
+            "static vegaLite(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle",
+            "static wavedrom(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Glossary": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle",
+            "static renderTerm(Node $node, RenderHost $host): string",
+            "static termDefinition(): ExtensionDefinition",
+            "static transform(Node $view): Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\ImgFence": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle",
+            "static definition(string $language): ExtensionDefinition",
+            "static render(Node $node, RenderHost $host): string",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\IndexTerms": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $backrefLabel = 'Back to'): Bundle",
+            "static markerDefinition(): ExtensionDefinition",
+            "static renderMarker(Node $node, RenderHost $host): string",
+            "static transform(Node $view, string $backrefLabel): Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\ListTable": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle",
+            "static render(Node $node, RenderHost $host): string",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\MathBlock": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $language = 'math', ?Closure $build = null): Bundle",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Name": {
+        "kind": "enum",
+        "methods": [
+            "create(array $options = []): array",
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static",
+            "static values(): array"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\Navigation": {
+        "kind": "class",
+        "methods": [
+            "static autolink(array $allowedSchemes = array (\n  0 => 'https',\n  1 => 'http',\n  2 => 'mailto',\n)): ExtensionDefinition",
+            "static externalLinks(string $target = '_blank', string $rel = 'noopener noreferrer', bool $nofollow = false, array $internalHosts = []): ExtensionDefinition",
+            "static headingNumbers(int $minLevel = 1, string $label = 'Section', string $crossref = 'number-title'): ExtensionDefinition",
+            "static headingPermalinks(string $symbol = '\u00b6', string $cssClass = 'permalink', string $ariaLabel = 'Permalink', array $levels = array (\n  0 => 1,\n  1 => 2,\n  2 => 3,\n  3 => 4,\n  4 => 5,\n  5 => 6,\n), bool $prepend = false, bool $showOnHover = false, bool $copyToClipboard = false): ExtensionDefinition",
+            "static headingReference(string $cssClass = 'heading-ref'): ExtensionDefinition",
+            "static linkPolicy(?array $allowedSchemes = null, array $deniedSchemes = array (\n  0 => 'javascript',\n  1 => 'vbscript',\n  2 => 'data',\n  3 => 'file',\n), ?array $allowedDomains = null, array $deniedDomains = [], bool $allowExternal = true, bool $allowInternal = true, array $rel = [], ?string $baseHost = null): ExtensionDefinition",
+            "static tableOfContents(int $minLevel = 1, int $maxLevel = 6, string $listType = 'ul', string $cssClass = 'toc', string $position = 'top', bool $collapsible = false, string $summary = 'Table of Contents', bool $open = false): ExtensionDefinition",
+            "static tocPlacement(): ExtensionDefinition"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\RenderHost": {
+        "kind": "class",
+        "methods": [
+            "attribute(string $name, string $value, ?string $element = null): string",
+            "attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string",
+            "isUrlAllowed(string $url): bool",
+            "label(string $key, string $default = ''): string",
+            "static escapeAttribute(string $value): string",
+            "static escapeText(string $value): string"
+        ],
+        "properties": [
+            "readonly Closure $blocks",
+            "readonly Closure $idTaken",
+            "readonly Closure $inlines",
+            "readonly Closure $nextId",
+            "readonly Closure $plainText",
+            "readonly array $labels",
+            "readonly bool $captioned",
+            "readonly bool $sourceLines",
+            "readonly bool $stripAuthoredStyle",
+            "readonly int $blockDepth",
+            "readonly string $groupLabel",
+            "readonly string $idPrefix",
+            "readonly string $mode",
+            "readonly string $profile"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\SemanticSpan": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\SmartQuotes": {
+        "kind": "class",
+        "methods": [
+            "static bundle(string $locale = 'en', ?string $openDoubleQuote = null, ?string $closeDoubleQuote = null, ?string $openSingleQuote = null, ?string $closeSingleQuote = null): Bundle",
+            "static isLocaleSupported(string $locale): bool",
+            "static locales(): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Spoiler": {
+        "kind": "class",
+        "methods": [
+            "static bundle(): Bundle",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Standard": {
+        "kind": "class",
+        "methods": [
+            "static definitions(string $name): ?array",
+            "static inline(Claim $claim): Node",
+            "static rendered(string $name): bool",
+            "static renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure",
+            "static row(string $name): ?string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions": {
+        "kind": "class",
+        "methods": [
+            "static fromArray(array $options): SvgSanitizeOptions"
+        ],
+        "properties": [
+            "?array $urlPolicy",
+            "bool $allowAnimation",
+            "bool $allowExternalImages",
+            "bool $allowLinks",
+            "bool $allowStyle"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\SvgSanitizer": {
+        "kind": "class",
+        "methods": [
+            "static sanitize(string $source, SvgSanitizeOptions|array $opts = []): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Tabs": {
+        "kind": "class",
+        "methods": [
+            "static extensions(bool $renderer = false, string $mode = 'css'): array",
+            "static render(Node $node, RenderHost $host): string",
+            "static renderAria(Node $node, RenderHost $host): string",
+            "static renderStatic(Node $node, RenderHost $host): string",
+            "static transform(Claim $claim): ?Node"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Transforms": {
+        "kind": "class",
+        "methods": [
+            "static defaultAttributes(array $defaults): Bundle",
+            "static inlineFootnotesToParentheses(): Bundle",
+            "static tabNormalize(int $width = 2): Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\Wikilinks": {
+        "kind": "class",
+        "methods": [
+            "static bundle(?Closure $urlGenerator = null, string $cssClass = 'wikilink', bool $newWindow = false): Bundle",
+            "static slug(string $page): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Import\\ImportInputError": {
+        "kind": "class",
+        "methods": [],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Import\\ImportLimitError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly string $limit"
+        ]
+    },
+    "MarkupCarve\\Carve\\Import\\ImportResult": {
+        "kind": "class",
+        "methods": [
+            "codes(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Node $tree",
+            "readonly array $diagnostics",
+            "readonly array $document",
+            "readonly bool $hasRefusingLoss",
+            "readonly bool $hasUnallowedLoss",
+            "readonly int $suppressedDiagnostics",
+            "readonly string $source"
+        ]
+    },
+    "MarkupCarve\\Carve\\Include\\FileResolver": {
+        "kind": "class",
+        "methods": [
+            "static closure(string $root, bool $allowAbsolute = true): Closure",
+            "static forRoot(string $root, bool $allowAbsolute = true): IncludeResolver"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Include\\IncludeResolver": {
+        "kind": "interface",
+        "methods": [
+            "resolve(array $request): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\InputError": {
+        "kind": "class",
+        "methods": [],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Json\\PatchError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly string $pointer",
+            "readonly string $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\TreeError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly string $pointer",
+            "readonly string $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\LayoutResult": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Node $tree",
+            "readonly array $diagnostics",
+            "readonly array $layout",
+            "readonly int $suppressedDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\Layout\\LayoutError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly string $pointer",
+            "readonly string $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\Node": {
+        "kind": "class",
+        "methods": [
+            "static at(string $type, int $start, int $end): Node",
+            "static text(string $value, int $start, int $end): Node"
+        ],
+        "properties": [
+            "?MarkupCarve\\Carve\\Node $linkDefinition",
+            "?MarkupCarve\\Carve\\Node $noteDefinition",
+            "?array $children",
+            "?array $lines",
+            "?string $file",
+            "?string $sourceName",
+            "array $f",
+            "array $includeChain",
+            "array $includeSources",
+            "array $layout",
+            "bool $slotView",
+            "int $end",
+            "int $ownStart",
+            "int $start",
+            "string $treePos",
+            "string $type"
+        ]
+    },
+    "MarkupCarve\\Carve\\OptionError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly ?string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Output\\CarveWriter": {
+        "kind": "class",
+        "methods": [
+            "target(): string",
+            "write(Node $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Output\\HtmlWriter": {
+        "kind": "class",
+        "methods": [
+            "target(): string",
+            "write(Node $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Output\\OutputWriter": {
+        "kind": "interface",
+        "methods": [
+            "target(): string",
+            "write(Node $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Output\\WriterRegistry": {
+        "kind": "class",
+        "methods": [
+            "get(string $target): OutputWriter",
+            "has(string $target): bool",
+            "register(OutputWriter $writer)",
+            "targets(): array",
+            "write(string $target, Node $tree, array $options = []): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\ParseResult": {
+        "kind": "class",
+        "methods": [
+            "codes(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Node $tree",
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {
+        "kind": "class",
+        "methods": [
+            "blanked(): array",
+            "render(Node|array $tree): array",
+            "renderJson(Node|array $tree, int $flags = 0): string",
+            "renderSource(string $source, array $options = []): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve": {
+        "kind": "class",
+        "methods": [
+            "convert(array|string $doc, array $options = []): string",
+            "convertWithDiagnostics(array|string $doc, array $options = []): WriteResult",
+            "ignoredAttributes(): array",
+            "pointerFor(string $treePath): ?string",
+            "static carveTypeFor(string $proseMirrorName): ?string",
+            "static proseMirrorNames(): array",
+            "toTree(array|string $doc): array",
+            "toTreeWithOrigins(array|string $doc): array"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\RenderError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly array $diagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\RenderResult": {
+        "kind": "class",
+        "methods": [
+            "codes(): array",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics",
+            "readonly string $html"
+        ]
+    },
+    "MarkupCarve\\Carve\\Resolve\\PlainText": {
+        "kind": "class",
+        "methods": [
+            "static node(Node $node, ?array $symbols = null): string",
+            "static nodes(mixed $value): array",
+            "static of(array $nodes, ?array $symbols = null): string",
+            "static quotedGlyph(Node $node, array $quotes): string",
+            "static str(mixed $value): string",
+            "static usesChildren(string $type): bool",
+            "static withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed",
+            "static written(array $nodes): string"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Snippet\\Expander": {
+        "kind": "class",
+        "methods": [
+            "static budgetFor(int $bytes): int",
+            "static budgetLeft(Node $doc): ?array",
+            "static budgetOf(Node $doc): int",
+            "static carrierText(Node $node): string",
+            "static carry(Node $from, Node $view): void",
+            "static eachList(Node $node, callable $visit, bool $children = true): void",
+            "static expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void",
+            "static holds(Node $doc, bool $definitions): bool",
+            "static losses(Node $doc): array",
+            "static mark(Node $node): ?int",
+            "static markDefinitions(Node $doc): void",
+            "static refuseTransformed(Node $view): void",
+            "static registry(Node $doc, ?callable $duplicate = null): array"
+        ],
+        "properties": [
+            "static ?array $testLimits"
+        ]
+    },
+    "MarkupCarve\\Carve\\Writer\\CarveWriteError": {
+        "kind": "class",
+        "methods": [],
+        "properties": [
+            "readonly array $diagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\Writer\\WriteResult": {
+        "kind": "class",
+        "methods": [
+            "codes(): array"
+        ],
+        "properties": [
+            "readonly array $diagnostics",
+            "readonly string $source"
+        ]
+    }
+}

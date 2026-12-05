@@ -1,0 +1,7 @@
+includes:
+	- ../../phpstan.neon
+	- phpstan-max-baseline.neon
+
+parameters:
+	level: max
+	reportUnmatchedIgnoredErrors: true

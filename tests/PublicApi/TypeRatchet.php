@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\PublicApi;
+
+use PhpParser\Node;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\NullableType;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Property;
+use PhpParser\Node\UnionType;
+use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\ParserFactory;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use SplFileInfo;
+
+final class TypeRatchet
+{
+    /**
+     * @var list<string>
+     */
+    private const METRICS = ['mixed', 'undocumented_array', 'static_methods'];
+
+    /**
+     * @var array<string, array<string, int>>
+     */
+    private array $counts = [];
+
+    public function __construct()
+    {
+        foreach (['source', 'public'] as $scope) {
+            $this->counts[$scope] = array_fill_keys(self::METRICS, 0);
+        }
+    }
+
+    /**
+     * @throws \RuntimeException
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function count(string $directory): array
+    {
+        $parser = (new ParserFactory())->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory));
+        foreach ($files as $file) {
+            if (!$file instanceof SplFileInfo || !$file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $source = (string)file_get_contents($file->getPathname());
+            $this->countMixedTokens($source);
+            $nodes = $parser->parse($source);
+            if ($nodes === null) {
+                throw new RuntimeException('Could not parse ' . $file->getPathname());
+            }
+            $nodes = (new NodeTraverser(new NameResolver()))->traverse($nodes);
+            $this->countDeclarations($finder, $nodes);
+        }
+
+        return $this->counts;
+    }
+
+    private function countMixedTokens(string $source): void
+    {
+        foreach (token_get_all($source) as $token) {
+            if (!is_array($token)) {
+                continue;
+            }
+            if ($token[0] === T_STRING && strtolower($token[1]) === 'mixed') {
+                $this->counts['source']['mixed']++;
+            } elseif ($token[0] === T_DOC_COMMENT) {
+                $this->counts['source']['mixed'] += preg_match_all('~\bmixed\b~i', $token[1]);
+            }
+        }
+    }
+
+    /**
+     * @param \PhpParser\NodeFinder $finder
+     * @param array<\PhpParser\Node> $nodes
+     */
+    private function countDeclarations(NodeFinder $finder, array $nodes): void
+    {
+        $publicMembers = [];
+        foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $class) {
+            if ($class->name === null || $class->namespacedName === null) {
+                continue;
+            }
+            $name = $class->namespacedName->toString();
+            foreach ($class->getMethods() as $method) {
+                if ($method->isStatic()) {
+                    $this->counts['source']['static_methods']++;
+                }
+                if (isset(PublicSurface::CLASSES[$name]) && $method->isPublic()) {
+                    $publicMembers[spl_object_id($method)] = true;
+                    $this->countPublicMethod($method);
+                }
+            }
+            foreach ($class->getProperties() as $property) {
+                $this->countProperty($property, isset(PublicSurface::CLASSES[$name]) && $property->isPublic());
+            }
+        }
+        foreach ($finder->findInstanceOf($nodes, FunctionLike::class) as $function) {
+            $this->countFunctionArrays($function, isset($publicMembers[spl_object_id($function)]));
+        }
+    }
+
+    private function countPublicMethod(ClassMethod $method): void
+    {
+        if ($method->isStatic()) {
+            $this->counts['public']['static_methods']++;
+        }
+        $this->counts['public']['mixed'] += $this->mixedInDoc($method->getDocComment()?->getText());
+        $this->counts['public']['mixed'] += $this->mixedInType($method->getReturnType());
+        foreach ($method->getParams() as $param) {
+            $this->counts['public']['mixed'] += $this->mixedInType($param->type);
+        }
+    }
+
+    private function countProperty(Property $property, bool $public): void
+    {
+        $doc = $property->getDocComment()?->getText();
+        $undocumented = $this->hasArray($property->type) && !$this->documented($doc, 'var');
+        if ($undocumented) {
+            $this->counts['source']['undocumented_array']++;
+            if ($public) {
+                $this->counts['public']['undocumented_array']++;
+            }
+        }
+        if ($public) {
+            $this->counts['public']['mixed'] += $this->mixedInDoc($doc) + $this->mixedInType($property->type);
+        }
+    }
+
+    private function countFunctionArrays(FunctionLike $function, bool $public): void
+    {
+        $doc = $function->getDocComment()?->getText();
+        if ($this->hasArray($function->getReturnType()) && !$this->documented($doc, 'return')) {
+            $this->addUndocumented($public);
+        }
+        foreach ($function->getParams() as $param) {
+            if (!$this->hasArray($param->type)) {
+                continue;
+            }
+            $name = $param->var instanceof Variable && is_string($param->var->name) ? $param->var->name : '';
+            if (!$this->documented($doc, 'param', $name)) {
+                $this->addUndocumented($public);
+            }
+        }
+    }
+
+    private function addUndocumented(bool $public): void
+    {
+        $this->counts['source']['undocumented_array']++;
+        if ($public) {
+            $this->counts['public']['undocumented_array']++;
+        }
+    }
+
+    private function documented(?string $doc, string $tag, string $parameter = ''): bool
+    {
+        if ($doc === null) {
+            return false;
+        }
+        $suffix = $parameter === '' ? '(?:\s|$)' : '\s+\$' . preg_quote($parameter, '~') . '(?:\s|$)';
+        $pattern = $parameter === '' ? '([^\r\n*]+?)' : '([^\r\n]*?)';
+        if (preg_match('~@' . $tag . '\s+' . $pattern . $suffix . '~', $doc, $match) !== 1) {
+            return false;
+        }
+
+        return preg_match('~(?:\b(?:array|list|non-empty-array|non-empty-list)\s*[<{]|\[\])~', $match[1]) === 1;
+    }
+
+    private function hasArray(?Node $type): bool
+    {
+        if ($type instanceof Identifier) {
+            return strtolower($type->name) === 'array';
+        }
+        if ($type instanceof NullableType) {
+            return $this->hasArray($type->type);
+        }
+        if ($type instanceof UnionType) {
+            foreach ($type->types as $part) {
+                if ($this->hasArray($part)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function mixedInType(?Node $type): int
+    {
+        if ($type instanceof Identifier) {
+            return strtolower($type->name) === 'mixed' ? 1 : 0;
+        }
+        if ($type instanceof NullableType) {
+            return $this->mixedInType($type->type);
+        }
+        if ($type instanceof UnionType) {
+            return array_sum(array_map($this->mixedInType(...), $type->types));
+        }
+
+        return 0;
+    }
+
+    private function mixedInDoc(?string $doc): int
+    {
+        if ($doc === null) {
+            return 0;
+        }
+        $count = preg_match_all('~\bmixed\b~i', $doc);
+        if ($count === false) {
+            throw new RuntimeException('Could not count mixed annotations');
+        }
+
+        return $count;
+    }
+
+    /**
+     * @throws \RuntimeException
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function decodeCounts(string $json): array
+    {
+        $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($decoded)) {
+            throw new RuntimeException('Invalid type ratchet baseline');
+        }
+        $counts = [];
+        foreach (['source', 'public'] as $scope) {
+            if (!isset($decoded[$scope]) || !is_array($decoded[$scope])) {
+                throw new RuntimeException("Missing $scope type ratchet counts");
+            }
+            foreach (self::METRICS as $metric) {
+                $count = $decoded[$scope][$metric] ?? null;
+                if (!is_int($count) || $count < 0) {
+                    throw new RuntimeException("Invalid $scope.$metric type ratchet count");
+                }
+                $counts[$scope][$metric] = $count;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param array<string, array<string, int>> $counts
+     */
+    public function renderCounts(array $counts): string
+    {
+        return json_encode($counts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    }
+}
