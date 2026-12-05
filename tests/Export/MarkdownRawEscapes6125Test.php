@@ -37,7 +37,7 @@ final class MarkdownRawEscapes6125Test extends TestCase
 
     public function testRawHtmlEscapesRulesPipesAndEmphasis(): void
     {
-        self::assertSame("\\*\\*\\*\n| a |\n\\*x\\*\n", self::markdown("```=html\n***\n| a |\n*x*\n```"));
+        self::assertSame("\\*\\*\\*\n\\| a |\n\\*x\\*\n", self::markdown("```=html\n***\n| a |\n*x*\n```"));
         self::assertSame("a | b\n---\\|---\n", self::markdown("```=html\na | b\n---|---\n```"));
     }
 
@@ -54,10 +54,16 @@ final class MarkdownRawEscapes6125Test extends TestCase
         self::assertSame("\\-\n", self::markdown("\\-\n"));
     }
 
-    public function testLonePlusAsFirstListItemContentKeepsFrozenOutput(): void
+    public function testLonePlusAsFirstListItemContentKeepsLineProtection(): void
     {
-        self::assertSame("- a\n  - +\n", self::markdown("- a\n  - ``` =html\n   +\n\n"));
+        self::assertSame("- a\n  - \\+\n", self::markdown("- a\n  - ``` =html\n   +\n\n"));
         self::assertSame("- \\+\n", self::markdown("- \\+\n"));
+    }
+
+    public function testLeadingPipeIsProtectedWithoutDelimiterRow(): void
+    {
+        self::assertSame("\\| a |\n", self::markdown("| a \\|\n"));
+        self::assertSame("\\| a |\n", self::markdown("```=html\n| a |\n```"));
     }
 
     public function testInlineRawHtmlEscapesEmphasis(): void
