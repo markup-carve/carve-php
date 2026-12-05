@@ -73,7 +73,7 @@ final class Candidate17TreeCallsTest extends TestCase
         try {
             $after = Carve::applyPatch($tree($source), $case['patch'], $fingerprint === null ? [] : ['fingerprint' => $fingerprint]);
         } catch (PatchError $error) {
-            self::assertSame($expected['refusal']['path'], $error->pointer);
+            self::assertSame($expected['refusal']['path'], $error->path);
 
             return;
         }
