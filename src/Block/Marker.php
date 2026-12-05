@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Attrs;
 
 /**
  * A list marker as read from its line (C2-B-033 to C2-B-046).
+ *
+ * @internal
  */
 final class Marker
 {

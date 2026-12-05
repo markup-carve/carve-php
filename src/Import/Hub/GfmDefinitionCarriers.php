@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * The balanced 0.1 Markdown roundtrip comments that carry a definition list through GFM's HTML bridge (carve#7260).
+ *
+ * @internal
  */
 final class GfmDefinitionCarriers
 {

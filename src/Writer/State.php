@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
  * sidecar facts by path (C2-L-046) and the losses (C2-W-011).
+ *
+ * @internal
  */
 final class State
 {

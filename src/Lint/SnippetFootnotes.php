@@ -11,6 +11,11 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class SnippetFootnotes
 {
     /**

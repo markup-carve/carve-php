@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Writer;
  * A source form that cannot be assigned to the tree's marks remains undecided for repair.
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
+ *
+ * @internal
  */
 final class PlanModel
 {

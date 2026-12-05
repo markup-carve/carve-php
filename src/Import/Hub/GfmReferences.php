@@ -29,6 +29,8 @@ use MarkupCarve\Carve\Options;
  * carve#7070: GFM reference links keep their authored form, and every definition the document holds is written, used
  * or not, as the 0.1 importer wrote them. A reference carries its key and form to the HTML importer (C2-H-186); the
  * hub replaces the rebuilt definitions with these, in source order.
+ *
+ * @internal
  */
 final class GfmReferences
 {

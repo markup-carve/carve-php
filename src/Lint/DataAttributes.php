@@ -11,6 +11,8 @@ use stdClass;
 /**
  * The attribute records of the lint model (C2-W-148): each part of an attribute block that a node took, with the facts
  * of its owner (`attribute_fields`, `attribute_owner_fields`). Ported from carve-js `lint/data-attributes.ts`.
+ *
+ * @internal
  */
 final class DataAttributes
 {

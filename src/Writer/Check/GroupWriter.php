@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * The block writer the rounds write a group with (carve-js `writeBlocks` into `w.lines`): the blocks of the group in
  * their current spelling, with the escapes and forms of the writer state.
+ *
+ * @internal
  */
 interface GroupWriter
 {

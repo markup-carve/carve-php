@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Json\TreeEquality;
  * `repairGroup` to `finishRounds`: the rounds run by kind first, then with the closer kinds, by the reported openers
  * only, with the whole-tree trials, and last by openers again, each through the pass memo (`PassMemo`). The pair
  * rounds of C2-W-146 run around them. Not ported yet: the star and note cases of `prunableOpener`.
+ *
+ * @internal
  */
 final class Passes
 {

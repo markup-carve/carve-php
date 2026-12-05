@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Internal: visits every child list of a render view, each list before the nodes in it, and never a fallback.
+ *
+ * @internal
  */
 final class ViewWalk
 {

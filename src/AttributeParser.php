@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * Reads one attribute block `{...}` (C2-I-028 to C2-I-034, attribute-block.json).
+ *
+ * @internal
  */
 final class AttributeParser
 {

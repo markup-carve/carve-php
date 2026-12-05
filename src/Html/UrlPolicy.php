@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Options;
 
 /**
  * The scheme test of C2-H-159 and C2-H-160, public for every consumer that writes a URL sink (C2-H-173).
+ *
+ * @internal
  */
 final class UrlPolicy
 {

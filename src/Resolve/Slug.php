@@ -10,6 +10,8 @@ use Normalizer;
 
 /**
  * Heading slugs (C2-H-143 to C2-H-148).
+ *
+ * @internal
  */
 final class Slug
 {

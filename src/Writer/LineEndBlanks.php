@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
  * write is compared with: a parse never gives them. Mirrors carve-js `write-trim.ts`.
+ *
+ * @internal
  */
 final class LineEndBlanks
 {

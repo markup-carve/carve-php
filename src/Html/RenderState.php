@@ -18,6 +18,8 @@ use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
  * What the renderer needs to know before it writes a byte (C2-H-102 to C2-H-110), read from a
  * resolved tree: the notes in number order, the ids of note marks, the admonition ids, the texts of
  * cross-reference targets and the link definitions.
+ *
+ * @internal
  */
 final class RenderState
 {

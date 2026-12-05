@@ -8,6 +8,8 @@ use Djot\Parser\Block\TableParser;
 
 /**
  * The library table parser with string attribute keys.
+ *
+ * @internal
  */
 final class DjotTableParser extends TableParser
 {

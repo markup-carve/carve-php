@@ -12,6 +12,11 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class MarkdownDialectFenceParser extends AbstractBlockContinueParser implements BlockStartParserInterface
 {
     private MarkdownDialectFence $block;

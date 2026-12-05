@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Node;
 /**
  * The child nodes of a node in resolution order (C2-A-025): `title`, then `children`, then `caption`,
  * then every other node-bearing slot. Opaque JSON is never searched (C2-A-029).
+ *
+ * @internal
  */
 final class Walk
 {

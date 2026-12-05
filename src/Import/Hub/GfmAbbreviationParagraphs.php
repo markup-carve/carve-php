@@ -13,6 +13,8 @@ use League\CommonMark\Node\Node;
 /**
  * A definition line inside a GFM paragraph interrupts it in the block reader. Rejoin the paragraph's text lines and
  * place the definitions that followed its first text line after it, as the carve-js bridge does.
+ *
+ * @internal
  */
 final class GfmAbbreviationParagraphs
 {

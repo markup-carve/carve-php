@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * C2-M-052 to C2-M-055: the attributes of an element as `attrs`, `lang` and `dir` of its node.
+ *
+ * @internal
  */
 final class Attrs
 {

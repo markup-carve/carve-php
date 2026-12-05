@@ -10,6 +10,8 @@ use Normalizer;
 
 /**
  * Internal: the 0.1 `LinkPolicy` decision, with a host read as a WHATWG URL parser reads it, and the autolink scan.
+ *
+ * @internal
  */
 final class LinkPolicy
 {

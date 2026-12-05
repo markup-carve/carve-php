@@ -10,6 +10,8 @@ use SplObjectStorage;
 
 /**
  * The state of one import: the option, the diagnostics record (C2-M-080) and what the first passes collect.
+ *
+ * @internal
  */
 final class ImportContext
 {

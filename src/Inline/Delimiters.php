@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Node;
  *
  * Item shapes: [0, value, ts, te, literal] text; [1, Node, ts, te, host, child TokenList or null] node;
  * [3, Attrs, ts, te] attribute block, attached later.
+ *
+ * @internal
  */
 final class Delimiters
 {

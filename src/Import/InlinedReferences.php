@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * C2-H-185: the references of a finished tree whose carrier is ignored after all, since no source spells their key.
+ *
+ * @internal
  */
 final class InlinedReferences
 {

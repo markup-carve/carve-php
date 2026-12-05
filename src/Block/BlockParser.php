@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Utf8;
 /**
  * The block pass (C2-B): one scan over the lines, a stack of open containers, one open leaf and
  * the facts about the lines directly above (C2-B-001).
+ *
+ * @internal
  */
 final class BlockParser
 {

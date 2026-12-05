@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * The direct shape: the block pass builds the tree nodes as it goes.
+ *
+ * @internal
  */
 final class TreeSink implements Sink
 {

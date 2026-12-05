@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Inline\Chars;
 /**
  * The source units of one inline leaf, with the node and offset that wrote each unit.
  * Mirrors the Leaf model in carve-js write-plan-model.ts.
+ *
+ * @internal
  */
 final class PlanLeaf
 {

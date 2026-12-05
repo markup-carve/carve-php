@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * C2-A-161, C2-A-162: whether two trees, as decoded JSON arrays, are the same document.
+ *
+ * @internal
  */
 final class TreeEquality
 {

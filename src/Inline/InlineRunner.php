@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Runs the inline pass over every leaf the block pass left with content line spans (C2-I-001).
+ *
+ * @internal
  */
 final class InlineRunner
 {

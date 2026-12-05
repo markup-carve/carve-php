@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Inline\Scanner;
  * C2-B-197: the block image line. Its shape is that of the inline image form on one line: the alt closes
  * where the bracket stack of the inline scan closes it, behind the atoms of the line (C2-I-005), and the
  * label and the tail follow the inline clauses (C2-I-066 to C2-I-079). Mirrors carve-js `image-line.ts`.
+ *
+ * @internal
  */
 final class ImageLine
 {

@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  *
  * @phpstan-type Context array{flagged: array<string, true>, other: array<string, true>, denied: bool,
  *   writer: array{array<string, true>, bool}, unverified: array<string, true>, verified: array<int, true>}
+ *
+ * @internal
  */
 final class GfmAssessmentFinish
 {

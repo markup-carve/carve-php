@@ -19,6 +19,8 @@ use stdClass;
  * type with checks of its own (tables, includes, extensions, autolinks, smart punctuation, abbreviation expansions),
  * annotation ids, or nesting near the JSON depth limit. The schema closures follow `SchemaValidator` keyword for
  * keyword on the keywords `CompiledSchema` reads.
+ *
+ * @internal
  */
 final class ViewCheck
 {

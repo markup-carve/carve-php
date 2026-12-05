@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 /**
  * C2-M-118, C2-B-127: a figure group nested anywhere inside another one becomes the div that source reads for it,
  * reported at its `<figure>`.
+ *
+ * @internal
  */
 final class FigureGroups
 {

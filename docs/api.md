@@ -527,3 +527,72 @@ Enum. The configuration names of the extensions a host can switch on, as the fra
 - `static tryFrom(string|int $value): ?static`
 - `static values(): array`
 - `create(array $options = []): array`: Builds the extensions this name stands for.
+
+### `MarkupCarve\Carve\Attrs`
+
+Class. The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang` field (C2-A-037).
+
+- `isEmpty(): bool`
+- `merge(Attrs $other): void`: C2-A-035, C2-I-039: classes add up, a later id, language or key replaces an earlier one; key names compare without ASCII case and keep the first spelling and place.
+- `setKey(string $key, string $value): void`
+- `get(string $key): ?string`
+- `exact(string $key): ?string`: A key a construct consumes, matched in the letter case written (C2-B-227, carve-php#5788).
+- `removeExact(string $key): void`: Removes a key matched in the letter case written.
+- `remove(string $key): void`
+- `applyTo(Node $node): void`
+
+### `MarkupCarve\Carve\Export\ExportHost`
+
+Class. The current target's core fallback writer for a registered extension.
+
+- `fallback(): string`
+
+### `MarkupCarve\Carve\Snippet\Expander`
+
+Class. C2-N-090 to C2-N-096: the snippet registry and the one expansion pass over the render's own tree, after includes and before resolution and document transforms. What the pass leaves for the renderer goes in the `layout` of the nodes: `snippetCarrier` on the element that carries the roundtrip carriers, `snippetMark` on copied note references and links, and on the document `snippetLosses` and `snippetBudget`.
+
+- `static budgetOf(Node $doc): int`: C2-H-201: the derived-text budget of one render of `$doc`.
+- `static budgetFor(int $bytes): int`: C2-H-201: the derived-text budget for a source of `$bytes` bytes.
+- `static expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void`: C2-N-091: expands the snippet uses of `$doc` in place, which must be the render's own tree, once.
+- `static losses(Node $doc): array`: The findings the pass left on `$doc`: code, node and message.
+- `static carry(Node $from, Node $view): void`: C2-N-093, C2-N-094: the findings and the budget of the pass go on with the view a document transform returned, also with a new root.
+- `static budgetLeft(Node $doc): ?array`: C2-N-094: the derived-text budget the pass left on `$doc`, its remainder and whether it was reported, or null.
+- `static carrierText(Node $node): string`: C2-H-215: the carriers of the expanded use whose element `$node` is, or ''.
+- `static mark(Node $node): ?int`: C2-H-215: the `N` of the innermost expanded use around a copied note reference or link, or null.
+- `static registry(Node $doc, ?callable $duplicate = null): array`: C2-N-090: the registry of the expanded tree in document order: each name with its first definition and the expanded include whose file holds it. Each later definition of a name goes to `$duplicate`.
+- `static holds(Node $doc, bool $definitions): bool`: Whether `$doc` holds a snippet use, or with `$definitions` a snippet definition, anywhere.
+- `static eachList(Node $node, callable $visit, bool $children = true): void`: Calls `$visit` with each list of child nodes of `$node`, by reference, so a list can change in place.
+- `static refuseTransformed(Node $view): void`: C2-N-095: in a view a document transform returned, a snippet use is written as its source text and a snippet definition the transform added enters no registry; each reports `snippet-unexpanded-transform`.
+- `static markDefinitions(Node $doc): void`: C2-N-095: marks the definitions of the view the transforms receive, so a definition a transform adds is told apart. A copy of the view keeps the marks.
+
+### `MarkupCarve\Carve\Extension\ImgFence`
+
+Class. C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when rendering.
+
+- `static bundle(): Bundle`
+- `static definition(string $language): ExtensionDefinition`
+- `static transform(Claim $claim): ?Node`
+- `static render(Node $node, RenderHost $host): string`
+
+### `MarkupCarve\Carve\Extension\Standard`
+
+Class. The named standard matchers in the 0.2 extension catalog.
+
+- `static definitions(string $name): ?array`
+- `static renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure`
+- `static row(string $name): ?string`: The row whose renderer choice a node without a row of its own follows, as `carve.codeCallouts` for `carve.codeCallouts.code` (C2-X-072).
+- `static rendered(string $name): bool`: Whether `'standard'` names a renderer for the row: its own, or that of a node it registers.
+- `static inline(Claim $claim): Node`: C2-X-057: the plain text of the parsed content is the inline fallback.
+
+### `MarkupCarve\Carve\Resolve\PlainText`
+
+Class. The plain text of inline content (C2-H-143): the text heading slugs, cross-reference text, task labels and caption sequence keys are made from.
+
+- `static withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed`: Runs `$run` with plain text writing smart punctuation as a render with `$smart` and `$quotes` writes it (C2-H-143: the glyph a node is written as; C2-H-078: its source while smart typography is off).
+- `static written(array $nodes): string`: The plain text a render writes as generated text (cross-reference text, task names, index back-link names): the source of smart punctuation while smart typography is off, as 0.1 wrote it. Ids and keys keep `of()`.
+- `static quotedGlyph(Node $node, array $quotes): string`: C2-X-075, C2-I-105: the glyph a smart punctuation node is written as under `$quotes`. A quote or the apostrophe that carries the glyph of its kind takes that of `$quotes`; an authored glyph stays.
+- `static usesChildren(string $type): bool`: C2-H-143: only nodes in the default arm take their children's plain text.
+- `static of(array $nodes, ?array $symbols = null): string`
+- `static node(Node $node, ?array $symbols = null): string`
+- `static nodes(mixed $value): array`
+- `static str(mixed $value): string`

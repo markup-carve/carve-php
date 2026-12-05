@@ -8,6 +8,8 @@ use Normalizer;
 
 /**
  * Helpers the rules share. A node is an array of the JSON tree (`Carve::toJson`).
+ *
+ * @internal
  */
 final class Support
 {

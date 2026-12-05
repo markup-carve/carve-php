@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
  * @phpstan-type CommentDepth array{brackets: int, textBrackets: int, textBraces: int, bracesByMark: array<int, int>}
+ *
+ * @internal
  */
 final class PlanResolver
 {

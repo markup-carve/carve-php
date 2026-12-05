@@ -18,6 +18,11 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\Walk;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class ReferenceHrefLosses
 {
     /**

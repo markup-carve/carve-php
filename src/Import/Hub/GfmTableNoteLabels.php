@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * The note definitions a table cell's escaped-pipe label can match: those outside code, raw HTML and table rows
  * (carve-js `gfmTableLabels`, carve#7386).
+ *
+ * @internal
  */
 final class GfmTableNoteLabels
 {

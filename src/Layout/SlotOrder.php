@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Layout;
  * C2-L-011: the document order of two pointers. Each index compares as a number, the slots of one node stand in the
  * order `title`, `children`, `caption`, then the others, and the named slots of an extension node in the order of its
  * declaration (C2-X-020), which only the tree knows. Without the tree two other slots of one node are not ordered.
+ *
+ * @internal
  */
 final class SlotOrder
 {

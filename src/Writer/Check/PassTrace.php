@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * What the pass being run read and charged, so a later pass can stand in for it (carve-js `PassTrace`, write-passes.ts).
+ *
+ * @internal
  */
 final class PassTrace
 {

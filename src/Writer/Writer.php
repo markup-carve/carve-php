@@ -41,6 +41,8 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
  *     ranges: array<string, array{int, int}>
  * }
  * @phpstan-type MarkedBare array{string, MarkedCandidate}
+ *
+ * @internal
  */
 final class Writer
 {
@@ -441,9 +443,9 @@ final class Writer
                 $written = self::withReferenceKeyLosses($written, $tree, $options);
             }
             $written = ReferenceHrefLosses::apply($tree, $written, $options);
+            $written = self::withFinalLineFeed($tree, $written);
 
-            return count($written->diagnostics) < 2 ? $written
-                : new WriteResult($written->source, EntryOrder::sort($tree, $written->diagnostics));
+            return self::uniqueLosses($tree, $written);
         } finally {
             self::$captured = $captured;
             self::$inGroups = $inGroups;
@@ -452,6 +454,42 @@ final class Writer
             self::$readPrints = $readPrints;
             self::$trimmedPrints = $trimmedPrints;
         }
+    }
+
+    /**
+     * C2-W-117: the local write and the read-back can each find the same lost node.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private static function uniqueLosses(array $tree, WriteResult $written): WriteResult
+    {
+        if (count($written->diagnostics) < 2) {
+            return $written;
+        }
+        $seen = [];
+        $diagnostics = [];
+        foreach ($written->diagnostics as $entry) {
+            $key = $entry->code . "\0" . $entry->path . "\0" . $entry->message;
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $diagnostics[] = $entry;
+            }
+        }
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+    }
+
+    /**
+     * C2-W-022 applies to the returned document, including one whose only block disappeared.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private static function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
+    {
+        return ($tree['type'] ?? null) === 'document' && $written->source === ''
+            ? new WriteResult("\n", $written->diagnostics) : $written;
     }
 
     /**
@@ -1906,7 +1944,19 @@ final class Writer
         // The bare form without escapes, its group ranges and `$bareRepaired`: the checks below write it once.
         $plainBare = null;
         $wanted = null;
-        $localBare = self::localBareCandidate($tree, $layout, $options, $result, $parsed, $localOwn, $plainBare, $wanted);
+        $localBare = self::localBareCandidate(
+            $tree,
+            $layout,
+            $options,
+            $result,
+            $parsed,
+            $localOwn,
+            $plainBare,
+            $wanted,
+            $depthCapSeen,
+            $risk,
+            $undecided,
+        );
         if ($localBare !== null) {
             return $localBare;
         }
@@ -2182,6 +2232,9 @@ final class Writer
      * @param array<string, array<int, true>> $localOwn
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      * @param string|null $wanted
+     * @param bool $depthCapSeen
+     * @param bool $risk
+     * @param bool $undecided
      */
     private static function localBareCandidate(
         array $tree,
@@ -2192,6 +2245,9 @@ final class Writer
         array $localOwn,
         ?array &$plainBare,
         ?string &$wanted,
+        bool $depthCapSeen,
+        bool $risk,
+        bool $undecided,
     ): ?WriteResult {
         if (
             $result->diagnostics !== [] || self::$inGroups || isset($options['linkKeys'])
@@ -2217,7 +2273,45 @@ final class Writer
             }
         }
 
-        return null;
+        // A capped, parsed paragraph whose bare form did not settle already needs the group rounds. Run them before
+        // the additional local kind checks; a settled group is checked against the whole tree before it is returned.
+        return self::cappedEarlyPasses($tree, $layout, $options, $parsed, $plainBare, $depthCapSeen, $risk, $undecided);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param array<mixed>|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
+     * @param bool $depthCapSeen
+     * @param bool $risk
+     * @param bool $undecided
+     */
+    private static function cappedEarlyPasses(
+        array $tree,
+        ?array $layout,
+        array $options,
+        ?string $parsed,
+        ?array $plainBare,
+        bool $depthCapSeen,
+        bool $risk,
+        bool $undecided,
+    ): ?WriteResult {
+        $children = $tree['children'] ?? null;
+        if (
+            $parsed === null || !$depthCapSeen || !$risk || $undecided || !is_array($children)
+            || count($children) !== 1 || !is_array($children[0] ?? null)
+            || ($children[0]['type'] ?? null) !== 'paragraph' || isset($options['extensions'])
+        ) {
+            return null;
+        }
+        $rounds = self::passesResult($tree, $layout, $options, $parsed, [], $plainBare);
+        if (!is_string($rounds) || !self::readsBack($rounds, self::trimmedPrint($tree, $layout, $options), $options)) {
+            return null;
+        }
+
+        return new WriteResult($rounds, []);
     }
 
     private static function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult

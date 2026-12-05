@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * The node counts and destinations of an imported tree for `GfmAssessmentFinish`. Counts are read off the encoded tree;
  * the tree is decoded only when a destination or a writer loss path has to be read.
+ *
+ * @internal
  */
 final class GfmCensus
 {

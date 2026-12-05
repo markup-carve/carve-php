@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve;
 
 /**
  * C2-B-218: NUL and malformed UTF-8 read as U+FFFD while offsets keep the source byte positions.
+ *
+ * @internal
  */
 final class NulReplacer
 {

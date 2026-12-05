@@ -12,6 +12,8 @@ use Closure;
  */
 /**
  * @phpstan-type Escapes array<string, array<int, true>>
+ *
+ * @internal
  */
 final class RoundTrace
 {

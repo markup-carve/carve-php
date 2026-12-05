@@ -12,6 +12,8 @@ use WeakMap;
  *
  * @phpstan-type ProbeTaken list<array{\MarkupCarve\Carve\Writer\Check\Node, int}>
  * @phpstan-type Probe array{found: bool|null, taken: ProbeTaken, leads: ProbeTaken}
+ *
+ * @internal
  */
 final class Shared
 {

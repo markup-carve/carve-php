@@ -20,6 +20,8 @@ use WeakMap;
 /**
  * A footnote reference only where its definition exists, as in cmark-gfm. Otherwise the bracket opens as usual, so
  * escapes in the label still apply; the library wrote an orphan's source back as text (carve-php#6246).
+ *
+ * @internal
  */
 final class FootnoteRefParser implements InlineParserInterface
 {

@@ -21,6 +21,8 @@ use WeakMap;
  * The resolve stage (C2-A-133): footnote numbers, heading ids, caption numbers, reference
  * destinations, abbreviation expansions and table results. Every result is recomputed, so a tree
  * may be resolved again.
+ *
+ * @internal
  */
 final class Resolver
 {

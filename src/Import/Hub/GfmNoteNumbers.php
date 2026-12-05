@@ -11,6 +11,8 @@ use League\CommonMark\Reference\Reference;
 /**
  * Numbers the notes by first call. The library's listener counts repeated calls in the label itself (`a__2`), which
  * a label may also spell.
+ *
+ * @internal
  */
 final class GfmNoteNumbers
 {

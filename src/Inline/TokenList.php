@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Inline;
 
 /**
  * The tokens or items of the content of one bracket construct or delimiter span (see Scanner).
+ *
+ * @internal
  */
 final class TokenList
 {

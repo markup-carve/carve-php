@@ -36,6 +36,8 @@ use stdClass;
  *     pre: array<mixed>, early: list<array{0: string, 1: string, 2: mixed}>, key: string,
  *     let?: mixed, each?: mixed,
  * } & array<string, mixed>
+ *
+ * @internal
  */
 final class DataRules
 {

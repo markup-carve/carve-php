@@ -14,6 +14,8 @@ use Djot\Node\Node;
 
 /**
  * Djot to HTML with `php-collective/djot`; raw content of every format is carried as in Markdown.
+ *
+ * @internal
  */
 final class DjotHtml
 {

@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 /**
  * The node rules in the order of carve-js `NODE_RULES`, which decides the order of findings at one offset.
+ *
+ * @internal
  */
 final class NodeRules
 {

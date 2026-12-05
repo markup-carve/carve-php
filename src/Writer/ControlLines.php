@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Json\TreeEquality;
 /**
  * C2-W-144: the blank lines below a next-line control comment are left out where the tree reads back the same and no
  * comment comes to suppress a line it did not suppress in the source of the tree.
+ *
+ * @internal
  */
 final class ControlLines
 {

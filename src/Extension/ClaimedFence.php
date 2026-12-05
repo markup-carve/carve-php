@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class ClaimedFence
 {
     public static function captioned(Node $node): ?Node

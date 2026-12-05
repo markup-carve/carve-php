@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Internal: the tree edits the navigation extensions share (the carve-js `navigation/common.ts`).
+ *
+ * @internal
  */
 final class NavTree
 {

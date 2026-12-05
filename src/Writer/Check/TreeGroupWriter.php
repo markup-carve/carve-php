@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Writer\Writer;
 /**
  * A `GroupWriter` over the PHP block writer: the group is written as a document of its own, with the escapes of the
  * state keyed by the paths the group's nodes take there. The paragraphs' places come from the marked write.
+ *
+ * @internal
  */
 final class TreeGroupWriter implements GroupWriter
 {

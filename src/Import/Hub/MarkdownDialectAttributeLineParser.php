@@ -13,6 +13,11 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class MarkdownDialectAttributeLineParser extends AbstractBlockContinueParser implements BlockStartParserInterface
 {
     private MarkdownDialectAttributeLine $block;

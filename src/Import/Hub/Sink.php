@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 /**
  * What a hub import keeps outside the library HTML: the frontmatter and the raw blocks behind their placeholders.
+ *
+ * @internal
  */
 final class Sink
 {

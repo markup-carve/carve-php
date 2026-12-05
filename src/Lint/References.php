@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  * C2-N-020, C2-N-054, C2-N-055: the reference findings of a lint run with includes, read from the expanded tree. Each file
  * is linted alone, so a reference that resolves against another file of the expansion, or against the definitions a region
  * selection appends, would read as unresolved, and the definition it uses as unused.
+ *
+ * @internal
  */
 final class References
 {

@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Resolve\TableGrid;
 /**
  * Tables as Carve source (C2-W-061 to C2-W-068, C2-W-118, C2-W-135, C2-W-136): a pipe table, or a delimited table where
  * the sidecar records that form or the table has no rows.
+ *
+ * @internal
  */
 final class TableWriter
 {

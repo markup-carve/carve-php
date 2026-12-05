@@ -10,6 +10,8 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 
 /**
  * Math as the Carve render spells it, which the HTML importer reads back as a typed formula.
+ *
+ * @internal
  */
 final class MathRenderer implements NodeRendererInterface
 {

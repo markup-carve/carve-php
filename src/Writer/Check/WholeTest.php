@@ -8,6 +8,8 @@ use Closure;
 
 /**
  * A trial a pass without `wholeTrials` read the switch for, which a pass with it would test (carve-js `WholeTest`).
+ *
+ * @internal
  */
 final class WholeTest
 {

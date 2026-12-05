@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * One immutable text or markup boundary in a reported-kind block.
+ *
+ * @internal
  */
 final class KindLeaf
 {

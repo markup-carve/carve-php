@@ -13,6 +13,8 @@ use League\CommonMark\Parser\MarkdownParserStateInterface;
 
 /**
  * league/commonmark's table start, with the table's rows checked against the inline budget as they are added.
+ *
+ * @internal
  */
 final class TableBudgetStartParser implements BlockStartParserInterface
 {

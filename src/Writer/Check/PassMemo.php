@@ -15,6 +15,8 @@ use Closure;
  * The snapshot holds the fields of `WriterState` and `Shared` a pass decides (carve-js `state`); `linkPlaced` is only
  * added to (`added`), `kindRounds` is the mode, and `closerKinds`, `wholeTrials`, `trialLog` and `trialsRetested` are
  * the switches a pass may leave unread. A field added to either class that a pass changes must be placed here.
+ *
+ * @internal
  */
 final class PassMemo
 {

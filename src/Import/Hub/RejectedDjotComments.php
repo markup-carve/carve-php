@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 /**
  * Keep refused block-position Djot comments visible before the library scans list and quote ownership.
+ *
+ * @internal
  */
 final class RejectedDjotComments
 {

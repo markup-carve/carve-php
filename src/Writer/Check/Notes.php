@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Notes
 {
     /**

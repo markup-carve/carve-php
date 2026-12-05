@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
  * @phpstan-type Place array{paragraph: bool, inItem: bool, inQuote: bool, inDescriptionList: bool, nested: bool,
  *   item: 'plain'|'task'|null, before: string|null, followed: bool, attributed: bool, documentStart: bool,
  *   line: bool, term: bool, capped: bool}
+ *
+ * @internal
  */
 final class PlanLines
 {

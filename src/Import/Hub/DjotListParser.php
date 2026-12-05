@@ -14,6 +14,8 @@ use Djot\Parser\Utility\IndentationHelper;
  * The library list markers as djot.js 0.3.2 reads them: a marker ends at any white space, a task box is `[ ]`, `[x]` or
  * `[X]` one space after a bullet and before white space, and no attributes are glued to a marker (`-{.c}` is text).
  * A single roman letter keeps both styles open until a later item of the list narrows them, and is roman at the end.
+ *
+ * @internal
  */
 final class DjotListParser extends ListParser
 {

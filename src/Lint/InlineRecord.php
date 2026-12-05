@@ -8,6 +8,8 @@ use stdClass;
 
 /**
  * One inline node as the data rules read it; declared fields for the same reason as {@see LineRecord}.
+ *
+ * @internal
  */
 final class InlineRecord extends stdClass
 {

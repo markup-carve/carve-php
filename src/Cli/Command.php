@@ -28,6 +28,8 @@ use stdClass;
 /**
  * The `carve` command: `render` (the default), `ast`, `diagnostics`, `lint`, `fmt` and `import` (`ImportCommand`),
  * with the option names, output and exit codes of the carve-js 0.2 command line.
+ *
+ * @internal
  */
 final class Command
 {

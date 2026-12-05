@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * Counts parsed HTML nodes and their depth before import and covered table slots as the table reader builds cells.
+ *
+ * @internal
  */
 final class HtmlNodeBudget
 {

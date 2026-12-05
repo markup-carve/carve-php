@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * Where the siblings a span took so far end, and the spelling and start of the last of them (carve-js `Taken`).
+ *
+ * @internal
  */
 final class Taken
 {

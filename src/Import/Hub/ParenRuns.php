@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * Parentheses of an inline content matched once per run of non-space characters, so every `](` of a line asks for its
  * destination in constant time instead of scanning the rest of the line again.
+ *
+ * @internal
  */
 final class ParenRuns
 {

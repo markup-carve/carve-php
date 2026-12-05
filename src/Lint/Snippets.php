@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
  * C2-N-096 and C2-B-236: the snippet rules, which read the authored tree and its registry.
+ *
+ * @internal
  */
 final class Snippets
 {

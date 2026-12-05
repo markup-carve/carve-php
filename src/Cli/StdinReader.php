@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class StdinReader
 {
     /**

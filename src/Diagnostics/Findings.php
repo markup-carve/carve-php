@@ -10,6 +10,8 @@ use SplObjectStorage;
 
 /**
  * The parse findings of one parse. Each is noted with the node it is about; pointers are found once, at the end.
+ *
+ * @internal
  */
 final class Findings
 {

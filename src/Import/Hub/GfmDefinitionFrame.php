@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Import\HtmlNode;
 
 /**
  * One open carried definition list and its current description, if any.
+ *
+ * @internal
  */
 final class GfmDefinitionFrame
 {

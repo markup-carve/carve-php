@@ -10,6 +10,8 @@ use League\CommonMark\Util\RegexHelper;
 /**
  * CommonMark's backslash escapes and character references, read in one pass. The library's `RegexHelper::unescape`
  * decodes references after removing escapes, so `\&lt;` became `<` (carve#7028).
+ *
+ * @internal
  */
 final class Entities
 {

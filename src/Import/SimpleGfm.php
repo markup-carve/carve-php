@@ -10,6 +10,11 @@ use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class SimpleGfm
 {
     /**

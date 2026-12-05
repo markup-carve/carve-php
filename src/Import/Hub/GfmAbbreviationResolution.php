@@ -6,6 +6,11 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use MarkupCarve\Carve\Inline\Chars;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class GfmAbbreviationResolution
 {
     /**

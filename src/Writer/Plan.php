@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Writer;
  * The fields correspond to carve-js write-plan.ts Plan.
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
+ *
+ * @internal
  */
 final class Plan
 {

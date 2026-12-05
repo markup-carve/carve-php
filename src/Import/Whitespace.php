@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * The section "Whitespace" of import-html.md (C2-M-015 to C2-M-021) on a list of inline nodes in JSON form.
+ *
+ * @internal
  */
 final class Whitespace
 {

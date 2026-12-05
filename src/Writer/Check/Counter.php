@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Node as CarveNode;
 
 /**
  * C2-I-118: paired inline events of one paragraph, before the finisher builds its inline tree.
+ *
+ * @internal
  */
 final class Counter
 {

@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Resolve\Slug;
 
 /**
  * The single-file form of the directory importer's unique heading-fragment case repair.
+ *
+ * @internal
  */
 final class HeadingFragmentFixup
 {

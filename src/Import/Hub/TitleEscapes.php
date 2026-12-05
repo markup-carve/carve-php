@@ -18,6 +18,8 @@ use League\CommonMark\Node\StringContainerInterface;
  * league/commonmark unescapes (and decodes) a line of a link reference title before it looks for the closing
  * delimiter, so an escaped delimiter at the end of the line closes the title there. Such an escape is parsed as a mark
  * of the same byte length, so source offsets hold, and restored once the document is parsed.
+ *
+ * @internal
  */
 final class TitleEscapes
 {

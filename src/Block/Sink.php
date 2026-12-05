@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 /**
  * Receives the blocks of the block pass in document order.
+ *
+ * @internal
  */
 interface Sink
 {

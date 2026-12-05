@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
  * that only the formatter or the linter read; an unknown name or a bad value throws OptionError.
+ *
+ * @internal
  */
 final class Options
 {

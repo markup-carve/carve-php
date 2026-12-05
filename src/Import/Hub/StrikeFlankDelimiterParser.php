@@ -16,6 +16,8 @@ use League\CommonMark\Parser\InlineParserContext;
  * cmark-gfm flanks for `*` and `_` beside `~` (carve#7058): its strikethrough extension makes `~` a skip character, so
  * a run's neighbor is the first character past any `~`, and the line edge when only `~` lies between. Runs with no `~`
  * neighbor are left to the library delimiter parser.
+ *
+ * @internal
  */
 final class StrikeFlankDelimiterParser implements InlineParserInterface, EnvironmentAwareInterface
 {

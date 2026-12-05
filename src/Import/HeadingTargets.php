@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Resolve\Slug;
 
 /**
  * Exact fragment targets and unique case-only heading aliases in rendered HTML.
+ *
+ * @internal
  */
 final class HeadingTargets
 {

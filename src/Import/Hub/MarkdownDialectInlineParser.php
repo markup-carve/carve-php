@@ -8,6 +8,11 @@ use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class MarkdownDialectInlineParser implements InlineParserInterface
 {
     private ?string $indexedLine = null;

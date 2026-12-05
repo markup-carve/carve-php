@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * Preserve authored abbr tags through the HTML hub. CommonMark treats them as raw HTML, although the HTML importer
  * can already read their semantic form. Definitions are recognized by GfmAbbreviationParser.
+ *
+ * @internal
  */
 final class GfmAbbreviations
 {

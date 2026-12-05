@@ -17,6 +17,8 @@ use UnexpectedValueException;
 
 /**
  * Inline nodes to HTML (C2-H-072 to C2-H-101).
+ *
+ * @internal
  */
 final class InlineRenderer
 {

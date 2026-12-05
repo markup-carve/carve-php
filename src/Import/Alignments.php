@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 /**
  * C2-M-040, C2-B-213 read backward: a render writes on every cell the alignment it resolves from the cell, the head and
  * the column, so the import gives each alignment back to the place it came from.
+ *
+ * @internal
  */
 final class Alignments
 {

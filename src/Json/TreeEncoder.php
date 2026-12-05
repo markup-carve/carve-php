@@ -12,6 +12,8 @@ use stdClass;
 /**
  * Encodes a tree to the JSON of ast-schema.json. Positions are derived here from the byte
  * offsets the parser kept (C2-A-140, C2-A-141): lines and columns from 1, columns in code points.
+ *
+ * @internal
  */
 final class TreeEncoder
 {

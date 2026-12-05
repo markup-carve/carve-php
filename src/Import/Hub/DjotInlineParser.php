@@ -34,6 +34,8 @@ use WeakMap;
  *
  * The library keeps some fast paths to its own class (`$this::class === self::class`), so steps that need them run on a
  * plain library instance.
+ *
+ * @internal
  */
 final class DjotInlineParser extends InlineParser
 {

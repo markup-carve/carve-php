@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Import\ReferenceKeys;
 
 /**
  * The keys of imported notes and of the references to them.
+ *
+ * @internal
  */
 final class NoteKeys
 {

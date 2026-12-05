@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Writer\SpanMarks;
 /**
  * C2-M-112: with `listTable` on, a table whose cells hold blocks a pipe row cannot spell becomes the list table that
  * `carve.listTable` reads (C2-B-188).
+ *
+ * @internal
  */
 final class ListTableImport
 {

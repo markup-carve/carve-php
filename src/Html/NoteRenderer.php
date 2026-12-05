@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * The footnote section (C2-H-089 to C2-H-094, C2-H-158, C2-H-169).
+ *
+ * @internal
  */
 final class NoteRenderer
 {

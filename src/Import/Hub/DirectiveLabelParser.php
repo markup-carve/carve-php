@@ -13,6 +13,8 @@ use League\CommonMark\Parser\InlineParserEngineInterface;
 
 /**
  * Holds a directive label for one line, then hands it to the inline parser.
+ *
+ * @internal
  */
 final class DirectiveLabelParser extends AbstractBlockContinueParser implements BlockContinueParserWithInlinesInterface
 {

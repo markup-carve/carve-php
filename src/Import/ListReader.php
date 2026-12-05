@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * Lists and description lists (C2-M-031 to C2-M-036).
+ *
+ * @internal
  */
 final class ListReader
 {

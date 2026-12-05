@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Include;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Section
 {
     /**

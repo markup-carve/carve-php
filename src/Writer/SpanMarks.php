@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Writer;
  * C2-W-145: a span count that no mark cell covers, as an import or a bridge gives it (C2-A-093), is written with the
  * marks a parse reads back as that count. The rows are written from cells with the marks added; an added mark keeps
  * the path of its covering cell, so a loss names the supplied tree.
+ *
+ * @internal
  */
 final class SpanMarks
 {

@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * A container directive of an admonition kind is the Carve admonition carrier; any other a classed div.
+ *
+ * @internal
  */
 final class DirectiveRenderer implements NodeRendererInterface
 {

@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Node;
  * C2-W-012, C2-W-117: blocks in a caption or a table cell have no spelling, so the writer writes their text. The slot
  * holds that text as one paragraph in the tree that is written, so it gets the escapes of any other content. Mirrors
  * carve-js `write-flatten.ts`.
+ *
+ * @internal
  */
 final class FlatSlots
 {

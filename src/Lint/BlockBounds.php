@@ -8,6 +8,8 @@ use stdClass;
 
 /**
  * The source span of a block no rule reads, kept for line ownership and colon containers.
+ *
+ * @internal
  */
 final class BlockBounds extends stdClass
 {

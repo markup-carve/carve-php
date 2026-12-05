@@ -9,6 +9,8 @@ use Closure;
 /**
  * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
  * marked spelling of the group's expected tree.
+ *
+ * @internal
  */
 final class Unheld
 {

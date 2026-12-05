@@ -11,6 +11,8 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 
 /**
  * Prefixes authored inline HTML with a mark, so it stays apart from tags CommonMark generates for links and images.
+ *
+ * @internal
  */
 final class GfmAuthoredHtmlRenderer implements NodeRendererInterface
 {

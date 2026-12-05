@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * C2-B-156, C2-B-201 to C2-B-206: the include directive `{{ path#section @key:value }}`.
+ *
+ * @internal
  */
 final class IncludeShape
 {

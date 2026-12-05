@@ -12,6 +12,8 @@ use UnexpectedValueException;
 /**
  * @phpstan-type DiffNode array{type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed}
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
+ *
+ * @internal
  */
 final class DiffRenderer
 {

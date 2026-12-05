@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * The render-loss entries of one render (C2-H-132, C2-A-173).
+ *
+ * @internal
  */
 final class RenderLog
 {

@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * Shares equal decoded AST subtrees while the formatter owns the tree. The writer may still vary one copy through
  * PHP's copy-on-write arrays without changing the others.
+ *
+ * @internal
  */
 final class SharedTree
 {

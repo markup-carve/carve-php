@@ -15,6 +15,8 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 /**
  * carve#7486: a tight item's paragraphs are written without tags and its notes render elsewhere, so a paragraph that
  * follows a paragraph and a note gets its own `<p>`.
+ *
+ * @internal
  */
 final class NoteParagraphs implements NodeRendererInterface
 {

@@ -9,6 +9,8 @@ use Closure;
 /**
  * Keep an escaped table pipe visible to inline footnote recognition. CommonMark's table parser strips the escape
  * before inline parsing; the decoded call resolves only to a definition carve-js `gfmTableLabels` also finds.
+ *
+ * @internal
  */
 final class GfmTableFootnotePipes
 {

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Attrs;
 
 /**
  * A row or a comment-only line of an open pipe table, in source order (C2-A-086).
+ *
+ * @internal
  */
 final class TableItem
 {

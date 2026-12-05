@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Writer\ReadbackRound;
  * blocks are parsed again and compared with the tree they were written from. Where the parse reads a construct that
  * the tree does not hold, the opener of that construct takes a backslash; where a construct of the tree did not form,
  * it takes its other spelling (C2-W-005). What neither repairs is a loss. Offsets are bytes of a text's value.
+ *
+ * @internal
  */
 final class Compare
 {

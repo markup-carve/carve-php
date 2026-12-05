@@ -8,6 +8,11 @@ use JsonException;
 use stdClass;
 
 // The schema, pointer, slot and byte-boundary checks form one reader gate.
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class AnnotationRanges
 {
     /**

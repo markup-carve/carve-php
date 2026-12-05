@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Node;
  * Pipe tables (C2-B-166 to C2-B-187) and delimited tables (C2-B-180, C2-B-181, C2-B-209).
  * Rows are recorded on the table frame while the lines are read; the nodes are made at close,
  * when the head, the spans and the footer are known (C2-B-191).
+ *
+ * @internal
  */
 final class TableBuilder
 {

@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * Block attribute runs read with the djot.js attribute state machine. A line whose run is still open opens a block
  * in djot.js, so it is no lazy continuation of a paragraph.
+ *
+ * @internal
  */
 final class DjotAttributeOpener
 {

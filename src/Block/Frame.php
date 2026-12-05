@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Attrs;
 
 /**
  * An open block on the block pass stack (C2-B-001): what its opener set.
+ *
+ * @internal
  */
 final class Frame
 {

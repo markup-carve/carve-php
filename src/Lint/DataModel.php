@@ -18,6 +18,8 @@ use Throwable;
  * @phpstan-type RowSpan array{int, int, string}
  * @phpstan-type HolderKind array{type: string, inline: bool}
  * @phpstan-type Pathless array{array<int, mixed>, array<int, mixed>}
+ *
+ * @internal
  */
 final class DataModel
 {

@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * Internal: one note of the adapter note pass (C2-M-104), its references and their fragments.
+ *
+ * @internal
  */
 final class AdapterNote
 {

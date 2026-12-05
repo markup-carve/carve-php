@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 /**
  * Typed reads of a node in JSON form, as the importer builds it.
+ *
+ * @internal
  */
 final class J
 {

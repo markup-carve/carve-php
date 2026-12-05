@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * Character classes of the inline chapter on UTF-8 bytes: word characters (general category L or N),
  * whitespace with the no-break space, and the marks that glue to a delimiter (C2-I-050).
+ *
+ * @internal
  */
 final class Chars
 {

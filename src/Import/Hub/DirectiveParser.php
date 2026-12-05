@@ -16,6 +16,8 @@ use League\CommonMark\Parser\MarkdownParserStateInterface;
 /**
  * Container directives as `micromark-extension-directive` reads them: `:::name[label]{attributes}`, the content as
  * Markdown, up to a `:::` run at least as long as the opener.
+ *
+ * @internal
  */
 final class DirectiveParser extends AbstractBlockContinueParser implements BlockStartParserInterface
 {

@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * The respelling of one node over the rounds: the next step of `RESPELL_STEPS` and the escapes the steps so far asked
  * for (carve-js `Attempt`).
+ *
+ * @internal
  */
 final class Attempt
 {

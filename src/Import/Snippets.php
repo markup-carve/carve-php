@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
  * C2-H-215 to C2-H-217: the snippet carriers of a `roundtrip` render, read back as snippet uses.
+ *
+ * @internal
  */
 final class Snippets
 {

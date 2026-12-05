@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * C2-W-092: the first line of a paragraph that goes on is tested for every block opener, as a one-line paragraph is.
  * A line that ends in a hard break is tested with its backslash, which keeps it from being a row (C2-B-167).
+ *
+ * @internal
  */
 final class FirstLine
 {

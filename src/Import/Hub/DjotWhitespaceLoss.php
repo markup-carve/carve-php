@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * carve#7228: Djot soft-break whitespace that native Carve source cannot spell is dropped and reported.
+ *
+ * @internal
  */
 final class DjotWhitespaceLoss
 {

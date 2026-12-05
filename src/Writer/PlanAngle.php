@@ -6,6 +6,11 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Inline\Chars;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class PlanAngle
 {
     private static function code(PlanLeaf $leaf, int $at): int

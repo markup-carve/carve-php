@@ -14,6 +14,8 @@ use League\CommonMark\Node\Inline\Text;
 /**
  * carve#7142: the note section holds the first definition of every label in source order, as 0.1 imported it; the
  * library's listeners drop unused definitions and order the rest by first call. A call to an undefined label is text.
+ *
+ * @internal
  */
 final class GfmNotes
 {

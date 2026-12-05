@@ -8,6 +8,8 @@ use League\CommonMark\Node\Inline\AbstractStringContainer;
 
 /**
  * Dollar math of the 0.1 importer: `$x$` inline, `$$x$$` display, both inline in their paragraph.
+ *
+ * @internal
  */
 final class Math extends AbstractStringContainer
 {

@@ -13,6 +13,8 @@ use stdClass;
  * fingerprints that bind a patch to the tree it was made against.
  *
  * Values are JSON values as `json_decode()` without `$associative` gives them: an object is a `stdClass`.
+ *
+ * @internal
  */
 final class TreePatch
 {

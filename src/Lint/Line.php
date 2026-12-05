@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 /**
  * One source line: its text without the line ending, its byte range and what the tree says about it.
+ *
+ * @internal
  */
 final class Line
 {

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\OptionError;
 
 /**
  * A code fence that the fenced content cannot close.
+ *
+ * @internal
  */
 final class CodeFence
 {

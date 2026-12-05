@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Utf8;
  * Token shapes: [0, value, ts, te, literal] text; [1, Node, ts, te, host, inner TokenList or null] node;
  * [2, sub, ts, te, mark, flags] delimiter, flags of CAN_OPEN, CAN_CLOSE, POISON and FALLBACK; [3, Attrs, ts, te]
  * attribute block.
+ *
+ * @internal
  */
 final class Scanner
 {

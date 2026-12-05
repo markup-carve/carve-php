@@ -15,6 +15,8 @@ use League\Config\ConfigurationBuilderInterface;
  * The library's footnote extension without its start parser, which would accept a definition `FootnoteStartParser`
  * refused, with `GfmNotes` for its orphan and gather passes and `GfmNoteNumbers` for its numbering. The hub registers the
  * start parser and the renderers.
+ *
+ * @internal
  */
 final class GfmFootnoteExtension implements ConfigurableExtensionInterface
 {

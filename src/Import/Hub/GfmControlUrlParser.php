@@ -11,6 +11,8 @@ use League\CommonMark\Parser\InlineParserContext;
 
 /**
  * Recover the control-led HTTP literal that cmark-gfm accepts (carve#4929).
+ *
+ * @internal
  */
 final class GfmControlUrlParser implements InlineParserInterface
 {

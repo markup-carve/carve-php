@@ -14,6 +14,7 @@ use Traversable;
  * The delimiter token list of one leaf. Fixed-width fields keep a long leaf's
  * tokens beside the source rather than one PHP array or object per delimiter.
  *
+ * @internal
  * @implements \ArrayAccess<int, \MarkupCarve\Carve\Writer\PlanToken>
  * @implements \IteratorAggregate<int, \MarkupCarve\Carve\Writer\PlanToken>
  */

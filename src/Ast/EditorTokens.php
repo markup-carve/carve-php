@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Generated\Tables;
  * The syntax tokens of the editor session's mapped nodes, as carve-js `mappedNodes` finds them, in bytes.
  *
  * @phpstan-import-type MappedNode from \MarkupCarve\Carve\Ast\EditorSession
+ *
+ * @internal
  */
 final class EditorTokens
 {

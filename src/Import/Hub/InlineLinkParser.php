@@ -23,6 +23,8 @@ use League\CommonMark\Util\RegexHelper;
  * The library's link parser, with an inline link's destination and title read again from its source: escapes and
  * references in one pass (carve#7028), an explicit empty title kept (carve#7071), and the destination as authored
  * (carve#7461). With `$recovers`, it first tries the 0.1 recovery of a destination CommonMark refuses (carve#7054).
+ *
+ * @internal
  */
 final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareInterface
 {

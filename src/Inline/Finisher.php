@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Node;
  * The last step of the scan, attachment (C2-I-009, C2-I-036), then smart typography (C2-I-104 to
  * C2-I-117) and abbreviations (C2-I-098 to C2-I-100) on the text the scan left, and the joining of
  * adjacent text (C2-A-040).
+ *
+ * @internal
  */
 final class Finisher
 {

@@ -8,6 +8,8 @@ use stdClass;
 
 /**
  * A run of text and soft breaks as the data rules read it; declared fields for the same reason as {@see LineRecord}.
+ *
+ * @internal
  */
 final class TextRunRecord extends stdClass
 {

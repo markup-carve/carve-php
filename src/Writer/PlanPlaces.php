@@ -9,6 +9,8 @@ namespace MarkupCarve\Carve\Writer;
  * Mirrors `notePlaces` and `innerPlace` in carve-js write-plan.ts.
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
+ *
+ * @internal
  */
 final class PlanPlaces
 {

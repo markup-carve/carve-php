@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class Selection
 {
     /**

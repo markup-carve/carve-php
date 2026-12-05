@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Generated\Tables;
  *     started: bool,
  *     scopes: int,
  * }
+ *
+ * @internal
  */
 final class NodeRulesB
 {

@@ -12,6 +12,8 @@ use League\CommonMark\Node\Inline\Text;
 /**
  * The 0.1 importer carried quote marks past the block depth cap as text with each mark spaced from the next, as the
  * native reader writes them (`>>> x` becomes `> > > x`).
+ *
+ * @internal
  */
 final class CappedQuoteChains
 {

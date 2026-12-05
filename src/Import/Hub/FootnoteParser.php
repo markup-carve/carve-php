@@ -15,6 +15,8 @@ use League\CommonMark\Reference\ReferenceInterface;
 /**
  * The library's footnote parser strips the first continuation line's whole indent from every later line;
  * cmark-gfm strips four columns, so a shallower lazy line kept its text and a list item kept its content column.
+ *
+ * @internal
  */
 final class FootnoteParser extends AbstractBlockContinueParser
 {

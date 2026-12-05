@@ -11,6 +11,8 @@ use SplObjectStorage;
 /**
  * C2-H-208: `headingShift` adds N to the level of every heading of the render view, at every depth. It runs after
  * includes and resolution and before the first document transform.
+ *
+ * @internal
  */
 final class HeadingShift
 {

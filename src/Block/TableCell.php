@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Attrs;
 
 /**
  * One cell of a pipe table row while the table is open (C2-B-171 to C2-B-173).
+ *
+ * @internal
  */
 final class TableCell
 {

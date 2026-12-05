@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Inline\Chars;
 /**
  * The respelling of a node that did not read back (C2-W-088, C2-W-125), a port of carve-js write-check.ts:
  * `respell`, the 26 `RESPELL_STEPS` in their order, and the probes of a content on its own.
+ *
+ * @internal
  */
 final class Respell
 {

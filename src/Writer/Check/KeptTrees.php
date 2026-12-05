@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * Trees of short sources whose count `ParseCache` gave up: they only spare a parse (carve-js `KeptTrees`).
+ *
+ * @internal
  */
 final class KeptTrees
 {

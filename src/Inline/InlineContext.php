@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Node;
 /**
  * What the inline pass knows from the block pass (C2-I-001, C2-I-125): the keys of the link
  * definitions, the footnote labels and the abbreviation definitions of the whole document.
+ *
+ * @internal
  */
 final class InlineContext
 {

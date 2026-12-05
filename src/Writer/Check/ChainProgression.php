@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 /**
  * carve#7184: the escapes a chain of single-escape rounds asks for next, where its last steps repeat with a fixed
  * shift (carve-js `write-chain-progression.ts`).
+ *
+ * @internal
  */
 final class ChainProgression
 {

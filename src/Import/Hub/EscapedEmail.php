@@ -8,6 +8,8 @@ use League\CommonMark\Node\Inline\AbstractInline;
 
 /**
  * The escaped plus of a GFM email literal, until the parsed tree shows whether the literal's text stayed whole.
+ *
+ * @internal
  */
 final class EscapedEmail extends AbstractInline
 {

@@ -12,6 +12,8 @@ namespace MarkupCarve\Carve\Import;
  *     byText: array<string, array{ranges: list<array{int, int}>, next: int}>,
  *     all: array{ranges: list<array{int, int, string}>, next: int}
  * }
+ *
+ * @internal
  */
 final class SourceLocations
 {

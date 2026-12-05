@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Node;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class TableInclude
 {
     /**

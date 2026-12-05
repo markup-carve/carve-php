@@ -16,6 +16,8 @@ use MarkupCarve\Carve\NulReplacer;
  * C2-W-078: a smart punctuation node with a run character beside it is written as its source only where the leaf reads
  * back with it (C2-I-104 to C2-I-117). The leaf is read back and aligned with its children as the carve-js repair
  * compares them (`compareList` in write-check.ts), so each difference is reported at the same path.
+ *
+ * @internal
  */
 final class SmartReadBack
 {

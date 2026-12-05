@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 /**
  * carve#7250: C2-M-052 keeps the attributes of a `<br>` on its hard break. Where the import removes the break instead,
  * it reports what it dropped (C2-M-082), at the `<br>` the break was read from.
+ *
+ * @internal
  */
 final class Breaks
 {

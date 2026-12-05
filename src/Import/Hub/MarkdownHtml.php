@@ -30,6 +30,8 @@ use MarkupCarve\Carve\Generated\Tables;
 /**
  * Markdown (CommonMark 0.31) and GFM to HTML with `league/commonmark`, with the hub's carriers for raw HTML, math,
  * container directives and frontmatter.
+ *
+ * @internal
  */
 final class MarkdownHtml
 {

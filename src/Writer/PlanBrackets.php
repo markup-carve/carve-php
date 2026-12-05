@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 
+/**
+ * Internal engine type.
+ *
+ * @internal
+ */
 final class PlanBrackets
 {
     /**

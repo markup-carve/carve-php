@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * C2-W-125 case five: the brackets of link text without a partner there, which the rounds write bare in their first
  * round only (carve-js `loneLinkBrackets`, `linkFallback`).
+ *
+ * @internal
  */
 final class LinkFallback
 {
