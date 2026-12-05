@@ -491,7 +491,7 @@ final class RenderState
             $text = $this->xrefText[$id] = PlainText::written($text->children ?? []);
         }
 
-        if ($text === null || !isset($this->xrefTitle[$id])) {
+        if ($display === '' || $text === null || !isset($this->xrefTitle[$id])) {
             return $text;
         }
         $title = $this->xrefTitle[$id];
@@ -506,7 +506,7 @@ final class RenderState
     public function xrefHtmlText(string $id, string $display = ''): ?string
     {
         $id = Resolver::nfc($id);
-        $cacheKey = $id . "\0" . $display;
+        $cacheKey = $display === '' ? $id : $id . "\0" . $display;
         if (!array_key_exists($cacheKey, $this->xrefHtmlText)) {
             $text = $this->xrefText($id, $display);
             $this->xrefHtmlText[$cacheKey] = $text === null ? null : Escape::text($text);
@@ -539,7 +539,9 @@ final class RenderState
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text;
-                    $this->xrefTitle[$key] = self::captionTitle($caption);
+                    if ($this->o->xrefDisplay) {
+                        $this->xrefTitle[$key] = self::captionTitle($caption);
+                    }
                 }
             }
             if ($node->type === 'figure_group') {
@@ -604,8 +606,10 @@ final class RenderState
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text . self::panelLetter($index);
-                    $caption = $child->f['caption'] ?? null;
-                    $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
+                    if ($this->o->xrefDisplay) {
+                        $caption = $child->f['caption'] ?? null;
+                        $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
+                    }
                 }
             }
         }
