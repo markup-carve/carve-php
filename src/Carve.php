@@ -220,20 +220,6 @@ final class Carve
     }
 
     /**
-     * Canonical JSON of the transient view, including origin metadata.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param array<string, mixed> $options
-     */
-    public static function renderViewJson(Node|array|string $input, array $options = []): string
-    {
-        $view = self::renderView($input, $options);
-        $source = is_string($input) ? $input : ($input instanceof Node ? self::sourceOf($input) : null);
-
-        return TreeEncoder::renderViewJson($view, $source);
-    }
-
-    /**
      * C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input

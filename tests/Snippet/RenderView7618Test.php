@@ -6,15 +6,27 @@ namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
 
 final class RenderView7618Test extends TestCase
 {
+    /**
+     * Encodes a transient view with its source positions for assertions.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     */
+    private static function viewJson(string $source, array $options = []): string
+    {
+        return TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source);
+    }
+
     public function testNestedBlockCopyMarksOnlyItsParagraphAndNestedRoot(): void
     {
         $source = "{\$inner}: B\n{\$outer}: A {{ \$inner }}\n\n{{ \$outer }}\n";
-        $tree = json_decode(Carve::renderViewJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(self::viewJson($source), true, 512, JSON_THROW_ON_ERROR);
         $paragraph = $tree['children'][2];
 
         $this->assertSame('outer', $paragraph['origin']['name']);
@@ -29,7 +41,7 @@ final class RenderView7618Test extends TestCase
     public function testBlockUsePositionBelongsToParagraph(): void
     {
         $source = "{\$v}: X\n\n{{ \$v }}\n";
-        $tree = json_decode(Carve::renderViewJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(self::viewJson($source), true, 512, JSON_THROW_ON_ERROR);
         $paragraph = $tree['children'][1];
 
         $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
@@ -66,7 +78,7 @@ final class RenderView7618Test extends TestCase
                 'resolver' => static fn (): array => ['id' => 'a.crv', 'text' => "\n\n\n\n{\$v}: X\n"],
             ],
         ];
-        $tree = json_decode(Carve::renderViewJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(self::viewJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
         $paragraph = $tree['children'][1];
 
         $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
@@ -77,7 +89,7 @@ final class RenderView7618Test extends TestCase
     public function testViewResolvesReferencesWithRenderTypography(): void
     {
         $source = "# \"Q\"\n\n[„Q“][]\n";
-        $tree = json_decode(Carve::renderViewJson($source, ['extensions' => [SmartQuotes::bundle('de')]]), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(self::viewJson($source, ['extensions' => [SmartQuotes::bundle('de')]]), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame('#Q', $tree['children'][1]['children'][0]['href']);
     }
@@ -86,6 +98,6 @@ final class RenderView7618Test extends TestCase
     {
         $source = "{\$v}: X\n\nA {{ \$v }} B.\n";
 
-        $this->assertSame(Carve::renderViewJson($source), Carve::renderViewJson($source, ['roundtrip' => true]));
+        $this->assertSame(self::viewJson($source), self::viewJson($source, ['roundtrip' => true]));
     }
 }

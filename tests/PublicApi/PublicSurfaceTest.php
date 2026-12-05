@@ -23,7 +23,7 @@ final class PublicSurfaceTest extends TestCase
             'applyPatch', 'createEditorSession', 'decodeTree', 'diffTree', 'encodeEnvelope', 'encodeTree', 'format',
             'formatWithDiagnostics',
             'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'migrateTree', 'parse', 'parseWithDiagnostics',
-            'parseWithLayout', 'plainText', 'positionOf', 'render', 'renderView', 'renderViewJson', 'renderWithDiagnostics',
+            'parseWithLayout', 'plainText', 'positionOf', 'render', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms',
             'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'supportsIncrementalParagraphReuse', 'tableGrid', 'toHtml',
             'toJson',

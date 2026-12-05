@@ -1001,7 +1001,9 @@ HELP;
         if ($view === 'render' && ($parsed['values']['envelope'] ?? false)) {
             throw new OptionError('--envelope needs --view parsed');
         }
-        $encoded = $view === 'render' ? Carve::renderViewJson($source, $options) : Carve::toJson($source, $options);
+        $encoded = $view === 'render'
+            ? TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source)
+            : Carve::toJson($source, $options);
         $tree = json_decode($encoded, true, 4096, JSON_THROW_ON_ERROR);
         if (!is_array($tree)) {
             throw new InputError('the AST is not a document', 'ast-json-invalid');
