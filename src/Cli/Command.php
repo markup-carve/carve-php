@@ -178,6 +178,9 @@ final class Command
      */
     public static function main(array $args, $in, $out, $err): int
     {
+        if (MergeCommand::applies($args)) {
+            return MergeCommand::main(array_slice($args, 1), $out, $err);
+        }
         if (in_array('--version', $args, true)) {
             fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
 
@@ -192,8 +195,9 @@ Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
        carve import --from FORMAT [flags] [file]
+       carve merge [--json] BASE OURS THEIRS
 
-Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, migrate-ast
+Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, merge, migrate-ast
 Input: a file path or - for standard input; no file reads standard input.
 
 Every command: --help, --version; every switch --NAME also has --no-NAME

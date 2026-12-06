@@ -60,7 +60,8 @@ fragment with inserted and deleted content marked by `<ins class="carve-diff">` 
 |---|---|
 | `CarveConverter::toCarve($source, $alignTables)` | `Carve::format($source, ['alignTables' => $alignTables])` |
 | `CarveConverter::carve()` with `->convert($source)` | `Carve::format($source)`, or `Carve::write($tree)` for a tree |
-| `toCarvePatch()`, `stampCarve()` | gone |
+| `toCarvePatch()` | `Carve::formatSourcePatch($source, $options)`: the exact `format()` output as a version 2 source patch |
+| `stampCarve()` | gone |
 
 ## Other output formats
 
@@ -185,7 +186,8 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 | `Ast\AnnotationRanges::create()/read()` | Keep annotation ranges in a host sidecar and pass them as the `annotations` option to `Carve::decodeTree()` or `validateTree()`; `encodeTree()` encodes the document only |
 | `Ast\Provenance::create()/read()` | No multi-source provenance counterpart in 0.2 (C2-A-196); retain the 0.1 record in host storage if needed |
 | `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\PatchError` |
-| `AstMerge::merge()` | No three-way merge in 0.2 (C2-T-044); reconcile the two candidate trees in the host before applying a patch |
+| `AstMerge::merge()` | `Carve::mergeTree($base, $ours, $theirs)`: a `Merge\MergeResult` with a merged tree without positions, or typed `MergeConflict`s and no tree (C2-T-063, C2-T-064) |
+| `SourcePatch` | `Carve::createSourcePatch(SourceSnapshot, $target)`, `Carve::applySourcePatch()`, `Carve::formatSourcePatch()`: version 2 patches with SHA-256 fingerprints and UTF-8 byte edits (C2-T-066 to C2-T-069); version 1 patches must be rebuilt |
 | `AstPatch::createReversible()/applyReversible()` | Reversible patches are removed (C2-T-044); keep a prior tree snapshot in the host and use `Carve::diffTree()` / `applyPatch()` |
 | `Stamp::read()/needsReview()` | No stamp API in 0.2; store source fingerprint and review state in the host |
 | `Exception\AstDecodeException`, `Exception\AstEnvelope*Exception` | `Json\TreeError` from `Carve::decodeTree()`, with `reason` and a JSON `pointer` |
@@ -260,11 +262,11 @@ A script that called `carve -w doc.crv` to see warnings now gets exit `2`; use `
 | `lint --extension NAME` | `lint --extensions '["NAME"]'`, names from the [catalog](extensions.md) |
 | `carve migrate --from FORMAT FILE` | `carve import --from markdown\|gfm\|djot\|html FILE` |
 | `carve migrate --report FILE`, `--check-loss`, `--mode`, `--djot-php` | gone: `import` prints each diagnostic as `carve[CODE]:` on standard error; `--strict-losses` fails the run on a loss |
-| `carve merge base ours theirs` | gone |
+| `carve merge base ours theirs` | `carve merge [--json] BASE OURS THEIRS` (C2-T-065) |
 | `carve trace FILE` | gone |
 
-`carve merge`, `carve trace` and `carve migrate` are not commands in 0.2: the word is read as a file name and the run
-fails with `input-unreadable`.
+`carve trace` and `carve migrate` are not commands in 0.2: the word is read as a file name and the run fails with
+`input-unreadable`.
 
 New in 0.2: the commands `ast`, `diagnostics`, `fix`, `flatten`, `migrate-ast` and `import`, `format` as an alias of
 `fmt`, and `--no-NAME` for every switch. `fmt` adds `--diff`, `--normalize` and `--from-ast`; `lint` and `fix` add

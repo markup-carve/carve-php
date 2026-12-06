@@ -15,10 +15,6 @@ final class PublicSurfaceTest extends TestCase
      * @var array<string, true>
      */
     private const PINNED_LAG = [
-        'applySourcePatch' => true,
-        'createSourcePatch' => true,
-        'formatSourcePatch' => true,
-        'mergeTree' => true,
         'smartTypographyTree' => true,
     ];
 
@@ -31,9 +27,11 @@ final class PublicSurfaceTest extends TestCase
         $names = array_map(static fn (ReflectionMethod $m): string => $m->getName(), $methods);
         sort($names);
         $this->assertSame([
-            'applyPatch', 'createEditorSession', 'decodeTree', 'diffTree', 'encodeEnvelope', 'encodeTree', 'format',
-            'formatWithDiagnostics',
-            'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'migrateTree', 'parse', 'parseWithDiagnostics',
+            'applyPatch', 'applySourcePatch', 'createEditorSession', 'createSourcePatch', 'decodeTree', 'diffTree', 'encodeEnvelope',
+            'encodeTree', 'format',
+            'formatSourcePatch', 'formatWithDiagnostics',
+            'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'mergeTree', 'migrateTree', 'parse',
+            'parseWithDiagnostics',
             'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms',
             'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'supportsIncrementalParagraphReuse', 'tableGrid', 'toHtml',
