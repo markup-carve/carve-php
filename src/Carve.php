@@ -18,9 +18,11 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\WriteResult;
 use SplObjectStorage;
@@ -396,7 +398,7 @@ final class Carve
      */
     public static function treeFingerprint(Document $tree): string
     {
-        return Engine::treeFingerprint(TypedSources::internal($tree));
+        return TreePatch::fingerprint(self::encodeTree($tree));
     }
 
     /**
@@ -407,7 +409,7 @@ final class Carve
      */
     public static function diffTree(Document $a, Document $b): array
     {
-        return Engine::diffTree(TypedSources::internal($a), TypedSources::internal($b));
+        return TreePatch::diff(self::encodeTree($a), self::encodeTree($b));
     }
 
     /**
@@ -437,7 +439,7 @@ final class Carve
      */
     public static function encodeTree(Document $tree): string
     {
-        return Engine::encodeTree(TypedSources::internal($tree));
+        return TreeEncoder::canonical((new ReadonlyInput())->tree($tree));
     }
 
     /**
@@ -503,7 +505,7 @@ final class Carve
     {
         $list = $nodes instanceof TypedNode ? [$nodes] : $nodes;
 
-        return Engine::plainText(array_map(static fn (TypedNode $node): Node => TypedTree::toInternal($node), $list));
+        return (new TypedPlainText())->of($list);
     }
 
     /**
