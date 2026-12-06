@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Blocks;
 
 /**
@@ -57,7 +58,7 @@ trait CompareRules6
     private static function stepOverBox(array $es, Cursor $at): void
     {
         $left = self::BOX_LENGTH;
-        while (($node = $es[$at->i] ?? null)?->type === 'text') {
+        while (($node = $es[$at->i] ?? null)?->kind === NodeType::Text) {
             $value = $node->value ?? '';
             $length = strlen($value);
             $end = min($left, $length);
@@ -90,7 +91,7 @@ trait CompareRules6
         while ($at->i < $esCount) {
             self::setAnchor($es, $as, $at);
             $e = $es[$at->i];
-            $more = $e->type === 'text'
+            $more = $e->kind === NodeType::Text
                 ? self::matchText($c, $e, $es, $as, $at, $owner)
                 : self::matchNode($c, $e, $es, $as, $at, $owner);
             if (
@@ -238,7 +239,7 @@ trait CompareRules6
     {
         $c->misaligned = true;
         // C2-W-092: the first line of a paragraph read as a block opener.
-        if ($e->type === 'paragraph' && $e->children() !== []) {
+        if ($e->kind === NodeType::Paragraph && $e->children() !== []) {
             self::escapeLineStart($c, $e->children(), 0, $e);
         } else {
             $c->losses[] = [$e, null];
@@ -278,14 +279,14 @@ trait CompareRules6
     private static function missingBlock(Check $c, Node $e): void
     {
         // C2-W-016: a paragraph whose line holds only a CR, and spaces, is a blank line once the line ending takes the CR.
-        $first = $e->type === 'paragraph' ? ($e->children()[0] ?? null) : null;
-        if ($first?->type === 'text' && self::endsLineWithCr($first->value ?? '', 0)) {
+        $first = $e->kind === NodeType::Paragraph ? ($e->children()[0] ?? null) : null;
+        if ($first?->kind === NodeType::Text && self::endsLineWithCr($first->value ?? '', 0)) {
             $c->losses[] = [$first, 'value'];
 
             return;
         }
         // C2-W-092: a paragraph that reads as a line of the block above. C2-W-059: a comment stands behind a blank line.
-        if ($e->type === 'paragraph' && $e->children() !== []) {
+        if ($e->kind === NodeType::Paragraph && $e->children() !== []) {
             self::escapeLineStart($c, $e->children(), 0, $e);
         } elseif (self::hasOtherForm($c, $e)) {
             self::changeForm($c, $e);
@@ -297,11 +298,11 @@ trait CompareRules6
     private static function hasSpanMarks(Node $table): bool
     {
         foreach ($table->children() as $group) {
-            if ($group->type === 'comment') {
+            if ($group->kind === NodeType::Comment) {
                 continue;
             }
             foreach ($group->children() as $row) {
-                if ($row->type !== 'table_row') {
+                if ($row->kind !== NodeType::TableRow) {
                     continue;
                 }
                 foreach ($row->children() as $cell) {
@@ -324,11 +325,11 @@ trait CompareRules6
     {
         $rows = [];
         foreach ($table->children() as $group) {
-            if ($group->type === 'comment') {
+            if ($group->kind === NodeType::Comment) {
                 continue;
             }
             foreach ($group->children() as $row) {
-                if ($row->type === 'table_row') {
+                if ($row->kind === NodeType::TableRow) {
                     $rows[] = $row;
                 }
             }
@@ -382,10 +383,10 @@ trait CompareRules6
     private static function compareChildren(Check $c, Node $e, Node $a, bool $absorbed): void
     {
         // C2-N-081: the children of an include are a result of its expansion, which the source does not hold.
-        if ($e->type === 'include') {
+        if ($e->kind === NodeType::IncludeNode) {
             return;
         }
-        if ($e->type === 'table' && self::compareRegrouped($c, $e, $a)) {
+        if ($e->kind === NodeType::Table && self::compareRegrouped($c, $e, $a)) {
             return;
         }
         self::compareBlocks($c, $e->children(), $a->children(), $e, $absorbed);
@@ -416,11 +417,11 @@ trait CompareRules6
      */
     private static function escapeTaskBox(Check $c, Node $e, Node $a): bool
     {
-        if ($e->type !== 'list_item' || $e->field('task') !== null || $a->field('task') === null) {
+        if ($e->kind !== NodeType::ListItem || $e->field('task') !== null || $a->field('task') === null) {
             return false;
         }
         $lead = (($e->children()[0] ?? null)?->children() ?? [])[0] ?? null;
-        if ($lead?->type !== 'text' || !str_starts_with($lead->value ?? '', '[') || !self::escapeAt($c, $lead, 0)) {
+        if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !self::escapeAt($c, $lead, 0)) {
             return false;
         }
         $c->boxed = $lead;
@@ -439,7 +440,7 @@ trait CompareRules6
         }
         if ($e->type !== $a->type) {
             // A line-block line can be read as a comment fence instead of as text.
-            if ($e->type === 'line' && $a->type === 'comment') {
+            if ($e->kind === NodeType::Line && $a->kind === NodeType::Comment) {
                 self::escapeLineStart($c, $e->children(), 0, $e);
             } else {
                 self::blockMismatch($c, $e);
@@ -449,13 +450,13 @@ trait CompareRules6
         }
         $marks = $c->spanMarks;
         $flags = $c->flags;
-        if ($e->type === 'table') {
+        if ($e->kind === NodeType::Table) {
             $c->spanMarks = self::hasSpanMarks($e) || self::hasSpanMarks($a);
         }
-        if ($e->type === 'table_cell') {
+        if ($e->kind === NodeType::TableCell) {
             $c->flags |= Spell::IN_CELL;
         }
-        if ($e->type === 'paragraph' && $e->field('attrs') === null && $a->field('attrs') !== null) {
+        if ($e->kind === NodeType::Paragraph && $e->field('attrs') === null && $a->field('attrs') !== null) {
             self::escapeLineStart($c, $e->children(), 0, $e);
         }
         if (!self::escapeTaskBox($c, $e, $a)) {
@@ -467,7 +468,7 @@ trait CompareRules6
             $outerStop = $c->stopNode;
             $c->stopNode = null;
             self::compareInlines($c, $e->children(), $a->children(), $e);
-            if ($c->stopNode !== null && $c->w->kindRounds && $e->type === 'paragraph') {
+            if ($c->stopNode !== null && $c->w->kindRounds && $e->kind === NodeType::Paragraph) {
                 Unheld::report($c, $a);
             }
             $c->stopNode = $outerStop ?? $c->stopNode;
@@ -496,7 +497,7 @@ trait CompareRules6
             return;
         }
         $line = $block->line - $offset;
-        if ($block->type === 'paragraph') {
+        if ($block->kind === NodeType::Paragraph) {
             $starts['containers'][$line] = $container;
             $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $block->column - 1] = true;
 
@@ -517,7 +518,7 @@ trait CompareRules6
         $container = $node->line === null ? -1 : $node->line - $offset;
         foreach ($node->children() as $block) {
             // C2-W-088: a row has the line kind `|`; its cells open nothing at the start of a line.
-            if ($block->type === 'table_cell') {
+            if ($block->kind === NodeType::TableCell) {
                 continue;
             }
             self::readStart($block, $offset, $container, $starts);
@@ -542,7 +543,7 @@ trait CompareRules6
         $node = $nodes[$from] ?? null;
         $value = self::joinedValue(self::leadingTexts($nodes, $from));
         if ($value === '') {
-            return $node !== null && $node->type !== 'text';
+            return $node !== null && $node->kind !== NodeType::Text;
         }
         // A pipe needs another pipe to close a row (C2-B-166); one pipe opens no block.
         if ($value[0] === '|' && strpos($value, '|', 1) === false) {
@@ -574,6 +575,6 @@ trait CompareRules6
      */
     public static function isPending(Check $c, ?Node $node): bool
     {
-        return $node?->type === 'text' && isset($c->marks[spl_object_id($node)]);
+        return $node?->kind === NodeType::Text && isset($c->marks[spl_object_id($node)]);
     }
 }

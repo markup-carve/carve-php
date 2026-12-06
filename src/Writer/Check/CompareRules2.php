@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @internal
@@ -55,7 +56,7 @@ trait CompareRules2
     {
         $texts = [];
         foreach ($written ? $node->writtenInlines() : $node->children() as $child) {
-            array_push($texts, ...($child->type === 'text' ? [$child] : self::textsBelow($child, $written)));
+            array_push($texts, ...($child->kind === NodeType::Text ? [$child] : self::textsBelow($child, $written)));
         }
 
         return $texts;
@@ -77,7 +78,7 @@ trait CompareRules2
             }
             $next = $nodes[$at + 1] ?? null;
             if (
-                !$node->isBreak() || $next?->type !== 'text' || !self::hasOpenerShape($nodes, $at + 1)
+                !$node->isBreak() || $next?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $at + 1)
                 || !self::opensBlockAlone($c, $nodes, $at + 1)
             ) {
                 continue;
@@ -110,7 +111,7 @@ trait CompareRules2
             return $known;
         }
         $blocks = self::parseChunk($c->w, $line)->children();
-        $opens = count($blocks) !== 1 || $blocks[0]->type !== 'paragraph';
+        $opens = count($blocks) !== 1 || $blocks[0]->kind !== NodeType::Paragraph;
         $c->w->shared->lineOpens[$line] = $opens;
 
         return $opens;
@@ -166,13 +167,13 @@ trait CompareRules2
      */
     private static function openerShift(Node $a): int
     {
-        if ($a->type === 'image' || $a->type === 'literal_inline' || $a->type === 'inline_footnote') {
+        if ($a->kind === NodeType::Image || $a->kind === NodeType::LiteralInline || $a->kind === NodeType::InlineFootnote) {
             return 1;
         }
-        if ($a->type === 'math') {
+        if ($a->kind === NodeType::Math) {
             return $a->field('display') === true ? 2 : 1;
         }
-        if ($a->type !== 'smart_punctuation') {
+        if ($a->kind !== NodeType::SmartPunctuation) {
             return 0;
         }
         $source = $a->string('source') ?? '';
@@ -196,13 +197,13 @@ trait CompareRules2
         $value = $e->value ?? '';
         // C2-I-023: a line comment takes the spaces before it.
         $start = $at + strspn($value, " \t", min($at, strlen($value)));
-        if ($a->type === 'inline_footnote' && self::escapeEarlyNoteCloser($c, $es, $i, $start)) {
+        if ($a->kind === NodeType::InlineFootnote && self::escapeEarlyNoteCloser($c, $es, $i, $start)) {
             return;
         }
         // C2-W-099: the shifted character is one of the source run, which may go on in the text nodes behind `e`.
         $holder = $e;
         $shifted = $start + self::openerShift($a);
-        for ($k = $i + 1; ($es[$k] ?? null)?->type === 'text'; $k++) {
+        for ($k = $i + 1; ($es[$k] ?? null)?->kind === NodeType::Text; $k++) {
             $length = strlen($holder->value ?? '');
             if ($shifted < $length) {
                 break;
@@ -235,7 +236,7 @@ trait CompareRules2
         // The `[` of the opener can start the next text node of a supplied tree.
         $split = $start + 1 === strlen($value);
         $bracket = $split
-            ? (($es[$i + 1] ?? null)?->type === 'text' ? (($es[$i + 1]->value ?? '')[0] ?? '') : '')
+            ? (($es[$i + 1] ?? null)?->kind === NodeType::Text ? (($es[$i + 1]->value ?? '')[0] ?? '') : '')
             : ($value[$start + 1] ?? '');
         if (($value[$start] ?? '') !== '^' || $bracket !== '[' || !self::anyCaretPair(array_slice($es, $i + 1))) {
             return false;
@@ -294,7 +295,7 @@ trait CompareRules2
         $esCount = count($es);
         for ($k = $i; $k < $esCount; $k++) {
             $text = $es[$k];
-            if ($text->type !== 'text' || !self::anyCaretPair(array_slice($es, $k + 1))) {
+            if ($text->kind !== NodeType::Text || !self::anyCaretPair(array_slice($es, $k + 1))) {
                 continue;
             }
             $value = $text->value ?? '';
@@ -332,7 +333,7 @@ trait CompareRules2
         $esCount = count($es);
         for ($k = $i; $k < $esCount; $k++) {
             $text = $es[$k];
-            $at = $text->type === 'text' ? self::unpairedCloser($c, $text, $k === $i ? $from : 0, $depth) : -1;
+            $at = $text->kind === NodeType::Text ? self::unpairedCloser($c, $text, $k === $i ? $from : 0, $depth) : -1;
             if ($at >= 0) {
                 return [$text, $at];
             }
@@ -364,12 +365,12 @@ trait CompareRules2
      */
     public static function leadingCaret(Node $node): bool
     {
-        if ($node->type !== 'link' && $node->type !== 'span') {
+        if ($node->kind !== NodeType::Link && $node->kind !== NodeType::Span) {
             return false;
         }
         $first = $node->children()[0] ?? null;
 
-        return $first?->type === 'text' && str_starts_with($first->value ?? '', '^');
+        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^');
     }
 
     /**
@@ -378,7 +379,7 @@ trait CompareRules2
      */
     public static function holdsCaretPair(Node $node): bool
     {
-        return self::leadingCaret($node) || ($node->type !== 'inline_footnote' && self::anyCaretPair($node->children()));
+        return self::leadingCaret($node) || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
     }
 
     /**
@@ -386,10 +387,10 @@ trait CompareRules2
      */
     private static function isChainOpener(Node $a): bool
     {
-        if ($a->type === 'footnote_ref') {
+        if ($a->kind === NodeType::FootnoteRef) {
             return true;
         }
-        if (!in_array($a->type, ['link', 'image', 'span', 'inline_footnote'], true)) {
+        if (!in_array($a->kind, [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote], true)) {
             return false;
         }
 
@@ -401,11 +402,11 @@ trait CompareRules2
      */
     private static function holdsCloser(Node $node): bool
     {
-        if ($node->type === 'image' && str_contains($node->string('alt') ?? '', ']')) {
+        if ($node->kind === NodeType::Image && str_contains($node->string('alt') ?? '', ']')) {
             return true;
         }
         foreach ($node->children() as $child) {
-            if ($child->type === 'text' ? str_contains($child->value ?? '', ']') : self::holdsCloser($child)) {
+            if ($child->kind === NodeType::Text ? str_contains($child->value ?? '', ']') : self::holdsCloser($child)) {
                 return true;
             }
         }
@@ -425,7 +426,7 @@ trait CompareRules2
         if (strpos($value, ']', min($end, strlen($value))) === false) {
             return;
         }
-        if ($a->type === 'footnote_ref') {
+        if ($a->kind === NodeType::FootnoteRef) {
             self::escapeLabels($c, $node, $at, $end);
 
             return;

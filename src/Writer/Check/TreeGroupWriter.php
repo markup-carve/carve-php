@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\PlanSession;
@@ -73,7 +74,7 @@ final class TreeGroupWriter implements GroupWriter
         }
         // A lone paragraph with no field beside its content starts the source, so its place needs no marked write.
         $roots = is_array($tree['children']) ? $tree['children'] : [];
-        $plain = count($group) === 1 && $group[0]->type === 'paragraph' && is_array($roots[0] ?? null)
+        $plain = count($group) === 1 && $group[0]->kind === NodeType::Paragraph && is_array($roots[0] ?? null)
             && array_diff(array_keys($roots[0]), ['type', 'pos', 'children']) === [];
         $map = [];
         foreach ($group as $at => $node) {
@@ -189,12 +190,12 @@ final class TreeGroupWriter implements GroupWriter
         $pending = array_map(static fn (Node $node): array => [$node, 0], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $flags] = $item;
-            $paired = $node->type === 'emphasis' || $node->type === 'strong';
-            $flags |= match ($node->type) {
-                'emphasis' => Spell::IN_EMPHASIS,
-                'strong' => Spell::IN_STRONG,
-                'link' => Spell::IN_BRACKET,
-                'inline_footnote' => Spell::IN_NOTE,
+            $paired = $node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong;
+            $flags |= match ($node->kind) {
+                NodeType::Emphasis => Spell::IN_EMPHASIS,
+                NodeType::Strong => Spell::IN_STRONG,
+                NodeType::Link => Spell::IN_BRACKET,
+                NodeType::InlineFootnote => Spell::IN_NOTE,
                 default => 0,
             };
             $children = $node->children();
@@ -204,7 +205,7 @@ final class TreeGroupWriter implements GroupWriter
                 if (($flags & Spell::IN_NOTE) === 0 && self::caretLeads($w, $child, $before)) {
                     self::placeEscape($w, $child->children()[0], 0);
                 }
-                if ($child->type === 'text') {
+                if ($child->kind === NodeType::Text) {
                     $next = $children[$at + 1] ?? null;
                     $after = $children[$at + 2] ?? null;
                     self::doubleLastBackslash($w, $child, $next, $flags);
@@ -244,17 +245,18 @@ final class TreeGroupWriter implements GroupWriter
     private static function placeTextEscapes(WriterState $w, Node $text, ?Node $before, ?Node $next, ?Node $after, int $flags): void
     {
         $value = $text->value ?? '';
-        $code = in_array($before?->type, ['code', 'literal_inline', 'math'], true) && $before->field('attrs') === null;
+        $code = in_array($before?->kind, [NodeType::Code, NodeType::LiteralInline, NodeType::Math], true)
+            && $before->field('attrs') === null;
         if ($code && str_starts_with($value, '`')) {
             self::placeEscape($w, $text, 0);
         }
         self::braceBeforeCommentCloser($w, $text, $next, $after, $flags);
         $closing = strpos($value, ']');
-        if ($closing === false || ($before?->type !== 'strong' && $before?->type !== 'emphasis')) {
+        if ($closing === false || ($before?->kind !== NodeType::Strong && $before?->kind !== NodeType::Emphasis)) {
             return;
         }
         foreach ($before->children() as $child) {
-            if ($child->type === 'text' && preg_match('/^\^\[[^\]]*\[/', $child->value ?? '') === 1) {
+            if ($child->kind === NodeType::Text && preg_match('/^\^\[[^\]]*\[/', $child->value ?? '') === 1) {
                 self::placeEscape($w, $text, $closing);
 
                 return;
@@ -269,7 +271,7 @@ final class TreeGroupWriter implements GroupWriter
     private static function braceBeforeCommentCloser(WriterState $w, Node $text, ?Node $comment, ?Node $after, int $flags): void
     {
         if (
-            $comment?->type !== 'comment' || $comment->field('form') !== 'line' || $after !== null
+            $comment?->kind !== NodeType::Comment || $comment->field('form') !== 'line' || $after !== null
             || ($flags & (Spell::IN_NOTE | Spell::IN_BRACKET)) === 0
         ) {
             return;
@@ -314,9 +316,9 @@ final class TreeGroupWriter implements GroupWriter
         if (!str_ends_with($value, '{')) {
             return;
         }
-        $pairedNext = match ($next?->type) {
-            'strong' => !self::bracedPair($w, $next, ($flags & Spell::IN_STRONG) !== 0) && !self::bracedBy($after, '*'),
-            'emphasis' => !self::bracedPair($w, $next, ($flags & Spell::IN_EMPHASIS) !== 0) && !self::bracedBy($after, '/'),
+        $pairedNext = match ($next?->kind) {
+            NodeType::Strong => !self::bracedPair($w, $next, ($flags & Spell::IN_STRONG) !== 0) && !self::bracedBy($after, '*'),
+            NodeType::Emphasis => !self::bracedPair($w, $next, ($flags & Spell::IN_EMPHASIS) !== 0) && !self::bracedBy($after, '/'),
             default => false,
         };
         if ($pairedNext || $pairedEnd) {
@@ -334,7 +336,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     private static function bracedBy(?Node $after, string $mark): bool
     {
-        if ($after?->type !== 'text' || ($after->value ?? '') === '') {
+        if ($after?->kind !== NodeType::Text || ($after->value ?? '') === '') {
             return false;
         }
 
@@ -351,10 +353,10 @@ final class TreeGroupWriter implements GroupWriter
     private static function caretLeads(WriterState $w, Node $node, ?Node $before): bool
     {
         $first = $node->children()[0] ?? null;
-        if ($first?->type !== 'text' || !str_starts_with($first->value ?? '', '^')) {
+        if ($first?->kind !== NodeType::Text || !str_starts_with($first->value ?? '', '^')) {
             return false;
         }
-        if ($node->type === 'link') {
+        if ($node->kind === NodeType::Link) {
             $form = $node->field('refForm');
             $key = $node->field('key');
             $keyIsContent = ($form === 'collapsed' || $form === 'shortcut') && is_string($key) && str_starts_with($key, '^');
@@ -362,10 +364,10 @@ final class TreeGroupWriter implements GroupWriter
             return !$keyIsContent && !isset($w->caseEightLinks[spl_object_id($node)])
                 && $w->recordedRaw($node) === null;
         }
-        if ($node->type !== 'span') {
+        if ($node->kind !== NodeType::Span) {
             return false;
         }
-        $value = $before?->type === 'text' ? $before->value ?? '' : '';
+        $value = $before?->kind === NodeType::Text ? $before->value ?? '' : '';
         $bang = str_ends_with($value, '!') && !in_array(strlen($value) - 1, $w->escapesOf($before), true);
 
         return !$bang;
@@ -411,11 +413,11 @@ final class TreeGroupWriter implements GroupWriter
             if ($at > 0 && Compare::joinsNextCode($nodes, $at - 1)) {
                 $w->lose($node, null);
             }
-            if ($node->type === 'ruby' || $node->type === 'small_caps') {
+            if ($node->kind === NodeType::Ruby || $node->kind === NodeType::SmallCaps) {
                 $w->lose($node, null);
                 self::markLostContent($w, $node);
             }
-            if ($node->type === 'ruby') {
+            if ($node->kind === NodeType::Ruby) {
                 foreach ($node->slot('pairs') ?? [] as $pair) {
                     self::loseWritten($w, $pair->slot('base') ?? []);
                     self::loseWritten($w, $pair->slot('annotation') ?? []);
@@ -436,7 +438,7 @@ final class TreeGroupWriter implements GroupWriter
     private static function markLostContent(WriterState $w, Node $node): void
     {
         foreach ($node->writtenInlines() as $child) {
-            if ($child->type === 'text') {
+            if ($child->kind === NodeType::Text) {
                 $w->shared->lostContent[spl_object_id($child)] = true;
                 $w->shared->held[] = $child;
             }
@@ -618,7 +620,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     public static function markForms(WriterState $w, Node $node, array &$array, array $open, bool $note = false): void
     {
-        if ($node->type === 'emphasis' || $node->type === 'strong') {
+        if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
             $id = spl_object_id($node);
             $anyway = PairForm::bracedAnyway($node, isset($open[$node->type]));
             if ($anyway && $note && !isset($w->bracedAnyway[$id])) {
@@ -653,7 +655,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     private static function noteTexts(Node $node, string $path, array &$texts): void
     {
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;
         }
         foreach ($node->slotLists() as $name => $list) {
@@ -691,7 +693,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     private static function paragraphs(Node $node, string $path, array &$paragraphs): void
     {
-        if ($node->type === 'paragraph') {
+        if ($node->kind === NodeType::Paragraph) {
             $paragraphs[$path] = $node;
 
             return;

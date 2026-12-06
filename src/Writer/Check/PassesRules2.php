@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -179,7 +180,7 @@ trait PassesRules2
     {
         $pending = $w->parsed?->children() ?? [];
         while (($node = array_pop($pending)) !== null) {
-            if (($node->type === 'emphasis' || $node->type === 'strong') && $node->start === $at + 2) {
+            if (($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) && $node->start === $at + 2) {
                 return true;
             }
             array_push($pending, ...$node->children());
@@ -299,7 +300,7 @@ trait PassesRules2
         $states = '';
         foreach ($nodes as $node) {
             $id = spl_object_id($node);
-            $escapes = $node->type === 'text' ? ($w->escapes[$id] ?? null) : null;
+            $escapes = $node->kind === NodeType::Text ? ($w->escapes[$id] ?? null) : null;
             $form = $w->forms[$id] ?? null;
             $attempt = $w->attempts[$id] ?? null;
             $lost = isset($w->lost[$id]);

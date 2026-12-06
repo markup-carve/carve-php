@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
@@ -53,12 +54,18 @@ final class Node
     public ?int $column = null;
 
     /**
-     * @param string $type
+     * The kind of `type`; null for a type the AST does not name.
+     */
+    public readonly ?NodeType $kind;
+
+    /**
+     * @param string $type The `type` of the array node.
      * @param string $path
      * @param array<string, mixed> $fields The fields that are not node lists, `pos` included.
      */
     public function __construct(public string $type, public string $path, public array $fields)
     {
+        $this->kind = NodeType::tryFrom($type);
         $this->value = is_string($fields['value'] ?? null) ? $fields['value'] : null;
         $pos = TreeEncoder::offsets($fields['pos'] ?? null);
         if ($pos !== null) {
@@ -163,12 +170,12 @@ final class Node
     /**
      * A node `type` made by the comparison around the nodes `children`.
      *
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      */
-    public static function of(string $type, array $children): self
+    public static function of(NodeType $type, array $children): self
     {
-        $node = new self($type, '', ['type' => $type]);
+        $node = new self($type->value, '', ['type' => $type->value]);
         $node->slots = self::packedSlots(['children' => $children]);
 
         return $node;
@@ -242,7 +249,7 @@ final class Node
      */
     public function writtenInlines(): array
     {
-        if ($this->type !== 'ruby') {
+        if ($this->kind !== NodeType::Ruby) {
             return $this->children();
         }
         $nodes = [];
@@ -309,7 +316,7 @@ final class Node
 
     public function isBreak(): bool
     {
-        return $this->type === 'soft_break' || $this->type === 'hard_break';
+        return $this->kind === NodeType::SoftBreak || $this->kind === NodeType::HardBreak;
     }
 
     /**

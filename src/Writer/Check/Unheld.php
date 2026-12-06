@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
@@ -45,7 +46,7 @@ final class Unheld
             if ($node->end === null || $node->end <= $from) {
                 continue;
             }
-            if ($node->type !== 'text' && $node->type !== 'soft_break' && $node->start !== null && $node->start >= $from) {
+            if ($node->kind !== NodeType::Text && $node->kind !== NodeType::SoftBreak && $node->start !== null && $node->start >= $from) {
                 return true;
             }
             array_push($pending, ...$node->children());
@@ -117,14 +118,14 @@ final class Unheld
     ): bool {
         $at = $node->start;
         if (
-            $at === null || $at < $behind || $node->type === 'text' || $node->type === 'soft_break'
+            $at === null || $at < $behind || $node->kind === NodeType::Text || $node->kind === NodeType::SoftBreak
             || self::heldAt($held, $types[$node->type] ?? null, $at - $shift)
         ) {
             return false;
         }
-        $shift = match ($node->type) {
-            'image', 'literal_inline', 'inline_footnote' => 1,
-            'math' => $node->field('display') === true ? 2 : 1,
+        $shift = match ($node->kind) {
+            NodeType::Image, NodeType::LiteralInline, NodeType::InlineFootnote => 1,
+            NodeType::Math => $node->field('display') === true ? 2 : 1,
             default => 0,
         };
         $opener = self::ownerOf($texts, $source, $at + $shift)
@@ -192,11 +193,11 @@ final class Unheld
         while (($item = array_pop($pending)) !== null) {
             [$node, $owner] = $item;
             $range = $ranges[$rebase($node->path)] ?? null;
-            if ($node->type === 'text' && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+            if ($node->kind === NodeType::Text && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
-            foreach ($node->type === 'ruby' ? [] : $node->slotLists() as $children) {
+            foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
                 foreach ($children as $child) {
                     $pending[] = [$child, $node];
                 }

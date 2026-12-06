@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\RoundTrace;
 
 /**
@@ -244,7 +245,7 @@ trait RoundRules1
         $pending = array_map(static fn (Node $node): array => [$node, false], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $inside] = $item;
-            $inside = $inside || $node->type === 'link';
+            $inside = $inside || $node->kind === NodeType::Link;
             if ($inside && isset($asked[spl_object_id($node)])) {
                 return true;
             }
@@ -473,7 +474,7 @@ trait RoundRules1
             $heldCount = count($held);
             $at = 0;
             foreach ($leaf->children() as $node) {
-                if ($node->type === 'text' || $node->isBreak()) {
+                if ($node->kind === NodeType::Text || $node->isBreak()) {
                     continue;
                 }
                 while ($at < $heldCount && !Compare::treesEqual($held[$at], $node)) {

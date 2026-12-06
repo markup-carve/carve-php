@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
 /**
@@ -24,7 +25,7 @@ final class Forest
      */
     public static function simpleSpanForest(array $nodes): array
     {
-        if (count($nodes) !== 1 || $nodes[0]->type !== 'paragraph') {
+        if (count($nodes) !== 1 || $nodes[0]->kind !== NodeType::Paragraph) {
             return [];
         }
         $escapes = [];
@@ -37,7 +38,7 @@ final class Forest
                 return [];
             }
             foreach ($node->children() as $child) {
-                $pending[] = [$child, $inside || $node->type === 'span'];
+                $pending[] = [$child, $inside || $node->kind === NodeType::Span];
             }
         }
         if (!self::forestNodesCanForm($scanned, $escapes)) {
@@ -57,10 +58,10 @@ final class Forest
         if (!self::forestFieldsCanForm($node)) {
             return false;
         }
-        if ($node->type === 'span') {
+        if ($node->kind === NodeType::Span) {
             return true;
         }
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             // Text of a simple span forest, with its potential openers.
             if (!$inside || $node->value !== '[ ') {
                 return false;
@@ -70,7 +71,8 @@ final class Forest
             return true;
         }
 
-        return $node->type === 'paragraph' || (!$inside && ($node->type === 'emphasis' || $node->type === 'strong'));
+        return $node->kind === NodeType::Paragraph
+            || (!$inside && ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong));
     }
 
     /**
@@ -84,7 +86,7 @@ final class Forest
         $hasOpener = [];
         for ($at = count($scanned) - 1; $at >= 0; $at--) {
             $node = $scanned[$at];
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 $found = isset($escapes[spl_object_id($node)]);
             } else {
                 $found = false;
@@ -92,7 +94,7 @@ final class Forest
                     $found = $found || ($hasOpener[spl_object_id($child)] ?? false);
                 }
             }
-            if ($node->type !== 'paragraph' && $node->type !== 'text' && !$found) {
+            if ($node->kind !== NodeType::Paragraph && $node->kind !== NodeType::Text && !$found) {
                 return false;
             }
             $hasOpener[spl_object_id($node)] = $found;
@@ -111,14 +113,14 @@ final class Forest
                 return false;
             }
         }
-        if ($node->start !== null || ($node->type !== 'span' && $node->field('attrs') !== null)) {
+        if ($node->start !== null || ($node->kind !== NodeType::Span && $node->field('attrs') !== null)) {
             return false;
         }
-        if ($node->type === 'paragraph' && ($node->field('role') !== null || $node->hasSlot('caption'))) {
+        if ($node->kind === NodeType::Paragraph && ($node->field('role') !== null || $node->hasSlot('caption'))) {
             return false;
         }
 
-        return $node->type !== 'span' || self::forestSpanAttrsCanForm($node);
+        return $node->kind !== NodeType::Span || self::forestSpanAttrsCanForm($node);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @phpstan-import-type Saved from \MarkupCarve\Carve\Writer\Check\Round
  * @phpstan-import-type Starts from \MarkupCarve\Carve\Writer\Check\Round
@@ -60,7 +62,7 @@ trait RoundRules3
         $pending = $group;
         while ($missing !== [] && ($node = array_pop($pending)) !== null) {
             $id = spl_object_id($node);
-            if ($node->type === 'text' && isset($missing[$id])) {
+            if ($node->kind === NodeType::Text && isset($missing[$id])) {
                 $w->escaped[$id] = $node;
                 unset($missing[$id]);
             }

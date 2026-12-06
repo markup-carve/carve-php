@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -61,7 +62,8 @@ trait KindsRules1
                 continue;
             }
             // C2-W-080: below a hard-break opener and in a line block a hard break is the bare line ending.
-            $bare = $bareBreaks || $node->type === 'line_block' || ($node->type === 'div' && $w->spell->usesHardBreakOpener($w, $node));
+            $bare = $bareBreaks || $node->kind === NodeType::LineBlock
+                || ($node->kind === NodeType::Div && $w->spell->usesHardBreakOpener($w, $node));
             foreach ($node->children() as $child) {
                 $pending[] = [$child, $bare];
             }
@@ -104,15 +106,15 @@ trait KindsRules1
     private static function flatten(array $nodes, array &$out, bool $bareBreaks): void
     {
         foreach ($nodes as $node) {
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 $before = $out[count($out) - 1] ?? null;
                 $out[] = self::leaf($node, $before === null || ($before->text === null && $before->kind === 'break'));
             } elseif ($node->isBreak()) {
                 // C2-I-047: the backslash of a written hard break is no whitespace, so a delimiter before it can open.
-                $out[] = self::markup('break', false, null, $node->type === 'hard_break' && !$bareBreaks);
+                $out[] = self::markup('break', false, null, $node->kind === NodeType::HardBreak && !$bareBreaks);
             } else {
                 // The source of a smart dash is hyphens that the written text joins (C2-W-099).
-                $dash = $node->type === 'smart_punctuation' && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
+                $dash = $node->kind === NodeType::SmartPunctuation && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
                 $out[] = self::markup('markup', $dash, null, false);
                 self::flatten($node->children(), $out, $bareBreaks);
                 // The closer of a paired node starts with its mark in either form.

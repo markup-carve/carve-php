@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use LogicException;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @internal
@@ -51,7 +52,7 @@ trait CompareRules7
         int $place,
         array $starts,
     ): void {
-        if ($node?->type !== 'text') {
+        if ($node?->kind !== NodeType::Text) {
             return;
         }
         $value = $node->value ?? '';
@@ -183,7 +184,7 @@ trait CompareRules7
             return false;
         }
         foreach ($e->children() as $node) {
-            if (($node->type === 'soft_break' && $c->w->isLost($node)) || self::holdsLostBreak($c, $node)) {
+            if (($node->kind === NodeType::SoftBreak && $c->w->isLost($node)) || self::holdsLostBreak($c, $node)) {
                 return true;
             }
         }
@@ -222,7 +223,7 @@ trait CompareRules7
         $missing = $es[count($as)] ?? null;
         // The blocks below differ in number, so a line of one of them may have opened a block (C2-W-092).
         $c->misaligned = true;
-        if ($owner->type === 'line_block' && $missing !== null) {
+        if ($owner->kind === NodeType::LineBlock && $missing !== null) {
             self::escapeLineStart($c, $missing->children(), 0, $missing);
         } elseif ($missing !== null) {
             self::missingBlock($c, $missing);
@@ -242,13 +243,13 @@ trait CompareRules7
      */
     private static function escapeTableCloser(WriterState $w, Check $check, array $group, Node $parsed): bool
     {
-        $paragraph = count($group) === 1 && $group[0]->type === 'paragraph' ? $group[0] : null;
+        $paragraph = count($group) === 1 && $group[0]->kind === NodeType::Paragraph ? $group[0] : null;
         if ($paragraph === null) {
             return false;
         }
         $table = false;
         foreach ($parsed->children() as $node) {
-            $table = $table || $node->type === 'table';
+            $table = $table || $node->kind === NodeType::Table;
         }
         $piped = false;
         foreach ($paragraph->children() as $node) {
@@ -259,7 +260,7 @@ trait CompareRules7
         }
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 $at = strrpos($node->value ?? '', '|');
                 if ($at !== false && !in_array($at, $w->escapesOf($node), true)) {
                     $check->escapes[] = new Escape($node, $at);
@@ -297,8 +298,8 @@ trait CompareRules7
         self::escapeOpeners($check, $parsed, $first ? 1 : 2);
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
-            && $group[0]->type === 'paragraph' && count($parsed->children()) === 1
-            && $parsed->children()[0]->type === 'paragraph' && $w->linkKeys === []
+            && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1
+            && $parsed->children()[0]->kind === NodeType::Paragraph && $w->linkKeys === []
             && ($w->options['extensions'] ?? []) === []
         ) {
             $eventPairs = Counter::pairs($w->lines);

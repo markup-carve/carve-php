@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
@@ -61,7 +62,7 @@ final class TreeSpell implements Spell
     public function inlineForResync(WriterState $w, Node $node, int $flags): string
     {
         if (
-            $node->type === 'code' && $node->children() === []
+            $node->kind === NodeType::Code && $node->children() === []
             && (($flags & self::IN_CELL) === 0 || !str_contains($node->value ?? '', "\n"))
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === []
         ) {
@@ -114,7 +115,7 @@ final class TreeSpell implements Spell
             return null;
         }
         $id = spl_object_id($node);
-        $plain = $w->shared->plainTexts[$node] ??= $node->type === 'text'
+        $plain = $w->shared->plainTexts[$node] ??= $node->kind === NodeType::Text
             && $node->children() === []
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === [];
         $value = $node->value ?? '';
@@ -365,7 +366,7 @@ final class TreeSpell implements Spell
     private static function softBreakBelow(Node $node): bool
     {
         foreach ($node->children() as $child) {
-            if ($child->type === 'soft_break' || self::softBreakBelow($child)) {
+            if ($child->kind === NodeType::SoftBreak || self::softBreakBelow($child)) {
                 return true;
             }
         }
@@ -432,7 +433,7 @@ final class TreeSpell implements Spell
      */
     private static function collectPaths(Node $node, string $path, array &$paths): void
     {
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             $paths[spl_object_id($node)][] = $path;
         }
         foreach ($node->slotLists() as $name => $list) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
  *
@@ -414,7 +416,7 @@ final class Chain
         /** @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes */
         $collect = static function (array $nodes) use (&$collect, &$texts, $escape): bool {
             foreach ($nodes as $node) {
-                if ($node->type === 'text') {
+                if ($node instanceof Node && $node->kind === NodeType::Text) {
                     $texts[] = $node;
                     if ($node === $escape->node) {
                         return true;
