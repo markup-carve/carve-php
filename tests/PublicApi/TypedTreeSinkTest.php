@@ -499,6 +499,8 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(['x'], $table->attrs?->classes);
         self::assertSame('left', $table->columns[0]->align);
         self::assertSame('right', $table->columns[1]->align);
+        self::assertSame('left', $table->columns[0]->resolvedAlign);
+        self::assertSame('right', $table->columns[1]->resolvedAlign);
         self::assertSame(0.4, $table->columns[0]->width);
         self::assertSame(0.6, $table->columns[1]->width);
 
@@ -507,6 +509,20 @@ final class TypedTreeSinkTest extends TestCase
         (new BlockParser($sink))->parse($invalid);
         self::assertNotNull($sink->root);
         self::assertSame('aligns', $sink->root->children[0]->attrs?->keyValues[0][0]);
+    }
+
+    public function testTypedHeaderMarksResolveColumnAlignment(): void
+    {
+        $source = "|={>^} Qty |={?v} Note |\n| 1 |{<~} a |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame('right', $table->columns[0]->resolvedAlign);
+        self::assertSame('top', $table->columns[0]->resolvedValign);
+        self::assertSame('bottom', $table->columns[1]->resolvedValign);
     }
 
     public function testTypedTableSpanMarksUpdateTheCoveredCells(): void

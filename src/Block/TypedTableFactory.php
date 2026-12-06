@@ -56,7 +56,7 @@ final class TypedTableFactory
         $bodyPlan = new TypedTableBodyPlan($frame->attrs, $spans->footStart() - $spans->headRows());
         $spans->prepare($rows, $bodyPlan->starts($spans->headRows()));
         [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart(), $bodyPlan->sections());
-        $columns = $this->columns($width, $frame->attrs);
+        $columns = (new TypedTableAlignment())->resolve($groups, $this->columns($width, $frame->attrs));
         $bodyPlan->consume();
         if ($headCount !== null) {
             $frame->attrs?->removeExact('header-rows');
@@ -95,7 +95,7 @@ final class TypedTableFactory
         }
         $plan = new TypedTableBodyPlan($frame->attrs, $footStart - $head);
         $groups = $this->recordGroups($rows, $head, $footStart, $plan->sections());
-        $columns = $this->columns($width, $frame->attrs);
+        $columns = (new TypedTableAlignment())->resolve($groups, $this->columns($width, $frame->attrs));
         $plan->consume();
         $frame->attrs?->removeExact('table');
         if ($declaredHead !== null) {
