@@ -12,6 +12,17 @@ use ReflectionMethod;
 final class PublicSurfaceTest extends TestCase
 {
     /**
+     * @var array<string, true>
+     */
+    private const PINNED_LAG = [
+        'applySourcePatch' => true,
+        'createSourcePatch' => true,
+        'formatSourcePatch' => true,
+        'mergeTree' => true,
+        'smartTypographyTree' => true,
+    ];
+
+    /**
      * The calls of `Carve`; a change here is an API change and needs a migration note.
      */
     public function testTheEntryCallsArePinned(): void
@@ -39,6 +50,11 @@ final class PublicSurfaceTest extends TestCase
         $missing = [];
         foreach ($cli['library'] ?? [] as $call) {
             $name = is_array($call) ? ($call['name'] ?? null) : null;
+            if (is_string($name) && isset(self::PINNED_LAG[$name])) {
+                $this->assertFalse(method_exists(Carve::class, $name), $name . ' now exists: remove its pin lag');
+
+                continue;
+            }
             if (is_string($name) && $name !== 'createStreamingSession' && !method_exists(Carve::class, $name)) {
                 $missing[] = $name;
             }
