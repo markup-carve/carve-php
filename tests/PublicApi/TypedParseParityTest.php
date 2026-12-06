@@ -22,30 +22,46 @@ final class TypedParseParityTest extends TestCase
     {
         $checked = 0;
         foreach ($this->inputs() as $id => $source) {
-            $public = Carve::parseWithDiagnostics($source);
-            $sink = new TypedTreeSink($source);
-            (new BlockParser($sink))->parse($source);
-            self::assertNotNull($sink->root, $id);
-
-            $expected = json_decode(TreeEncoder::json($public->tree, $source), true);
-            $actual = $this->encode($sink->root);
-            $this->sortKeys($expected);
-            $this->sortKeys($actual);
-            self::assertSame($expected, $actual, $id);
-
-            // The facade caps parse findings; the typed collector reports them all.
-            $diagnostics = $sink->findings->finish($sink->root);
-            if (count($diagnostics) > 100) {
-                $diagnostics = array_slice($diagnostics, 0, count($public->diagnostics));
-            }
-            self::assertSame(
-                array_map(static fn ($entry): array => $entry->toArray(), $public->diagnostics),
-                array_map(static fn ($entry): array => $entry->toArray(), $diagnostics),
-                $id,
-            );
+            $this->assertParity($id, $source);
             $checked++;
         }
         self::assertGreaterThan(2000, $checked);
+    }
+
+    /**
+     * A body header row or cell is copied when it is promoted; its duplicate-id finding must follow the copy.
+     */
+    public function testPromotedBodyHeadersKeepTheirDuplicateIdFindings(): void
+    {
+        $table = '{header-rows=0 body-rows=1 body-header-rows=1}' . "\n";
+        $this->assertParity('row', "{#x}\nPara\n\n" . $table . "| a | b |{#x}\n| c | d |\n");
+        $this->assertParity('cell', "{#x}\nPara\n\n" . $table . "|{#x} a |\n| c |\n");
+        $this->assertParity('cells', $table . "|{#x} a |{#x} b |\n| c | d |\n");
+    }
+
+    private function assertParity(string $id, string $source): void
+    {
+        $public = Carve::parseWithDiagnostics($source);
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+        self::assertNotNull($sink->root, $id);
+
+        $expected = json_decode(TreeEncoder::json($public->tree, $source), true);
+        $actual = $this->encode($sink->root);
+        $this->sortKeys($expected);
+        $this->sortKeys($actual);
+        self::assertSame($expected, $actual, $id);
+
+        // The facade caps parse findings; the typed collector reports them all.
+        $diagnostics = $sink->findings->finish($sink->root);
+        if (count($diagnostics) > 100) {
+            $diagnostics = array_slice($diagnostics, 0, count($public->diagnostics));
+        }
+        self::assertSame(
+            array_map(static fn ($entry): array => $entry->toArray(), $public->diagnostics),
+            array_map(static fn ($entry): array => $entry->toArray(), $diagnostics),
+            $id,
+        );
     }
 
     /**

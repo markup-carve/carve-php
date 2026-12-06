@@ -104,6 +104,18 @@ final class TypedFindings
         $this->authored[] = $frame;
     }
 
+    /**
+     * A node registered with an authored id was copied into the closed tree (a promoted body header row or cell).
+     */
+    public function replaced(Node $old, Node $new): void
+    {
+        foreach ($this->authored as $frame) {
+            if ($frame->handle === $old) {
+                $frame->handle = $new;
+            }
+        }
+    }
+
     public function duplicateAuthoredIds(Document $root): void
     {
         $ids = [];

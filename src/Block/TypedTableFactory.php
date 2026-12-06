@@ -365,10 +365,20 @@ final class TypedTableFactory
     {
         $cells = [];
         foreach ($row->children as $cell) {
-            $cells[] = $cell instanceof ClosedCell && $cell->span === null ? $cell->withHeader(true) : $cell;
+            if ($cell instanceof ClosedCell && $cell->span === null) {
+                $header = $cell->withHeader(true);
+                if ($cell->attrs?->id !== null) {
+                    $this->findings?->replaced($cell, $header);
+                }
+                $cell = $header;
+            }
+            $cells[] = $cell;
         }
 
         $closed = $row->withChildren($cells);
+        if ($row->attrs?->id !== null) {
+            $this->findings?->replaced($row, $closed);
+        }
         if (isset($this->joinedRowRanges[spl_object_id($row)])) {
             $this->joinedRowRanges[spl_object_id($closed)] = $this->joinedRowRanges[spl_object_id($row)];
         }
