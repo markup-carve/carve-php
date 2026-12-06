@@ -39,6 +39,16 @@ final class TypedParseParityTest extends TestCase
         $this->assertParity('cells', $table . "|{#x} a |{#x} b |\n| c | d |\n");
     }
 
+    /**
+     * Nested nodes with one id: the parent wins the lookup, so the child is the duplicate, whatever the source order.
+     */
+    public function testNestedDuplicateIdsReportTheChild(): void
+    {
+        $this->assertParity('child first', "[*x*{#dup}]{#dup}\n");
+        $this->assertParity('blocks', "{#d}\n:::\n[*z*{#d}]{#d}\n:::\n");
+        $this->assertParity('siblings', "[x]{#d} [y]{#d}\n");
+    }
+
     private function assertParity(string $id, string $source): void
     {
         $public = Engine::parseWithDiagnostics($source);

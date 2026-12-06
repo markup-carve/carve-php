@@ -138,9 +138,9 @@ final class TypedFindings
             return;
         }
         $targets = [];
-        foreach ($this->notes as $note) {
-            if ($note->frame->handle instanceof Node) {
-                $targets[] = $note->frame->handle;
+        foreach ($ids as $entry) {
+            if ($entry->frame->handle instanceof Node) {
+                $targets[] = $entry->frame->handle;
             }
         }
         $paths = (new TypedNodePaths())->collect($root, $targets);
