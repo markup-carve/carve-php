@@ -68,6 +68,12 @@ final class TypedFrameBuilder
     public function place(Node|self $child, int $start, int $key): void
     {
         $at = count($this->children);
+        if ($at === 0 || $this->starts[$at - 1] <= $key) {
+            $this->children[] = $child;
+            $this->starts[] = $start;
+
+            return;
+        }
         while ($at > 0 && $this->starts[$at - 1] > $key) {
             $at--;
         }
