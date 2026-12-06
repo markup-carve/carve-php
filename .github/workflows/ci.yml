@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -26,7 +28,9 @@ jobs:
       - name: Install lowest supported dependencies
         run: composer update --prefer-lowest --prefer-stable --no-progress
       - name: Run import tests
-        run: vendor/bin/phpunit tests/Import
+        run: |
+          python3 scripts/import-fixture-ratchet.py
+          php -d memory_limit=1G vendor/bin/phpunit tests/Import tests/Conformance/ImportFixturesTest.php
 
   # The libxml fallback on libxml below 2.14 (HTML4 parser), as Debian 12 and Ubuntu 24.04 ship it; the runners have 2.14+.
   import-old-libxml:

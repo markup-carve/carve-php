@@ -68,6 +68,14 @@
       ]
     },
     {
+      "name": "merge",
+      "specified": true,
+      "expands": false,
+      "clauses": [
+        "C2-T-065"
+      ]
+    },
+    {
       "name": "migrate-ast",
       "specified": true,
       "expands": false,
@@ -288,6 +296,7 @@
         "fmt",
         "import",
         "lint",
+        "merge",
         "migrate-ast",
         "render"
       ],
@@ -355,12 +364,14 @@
       "name": "json",
       "commands": [
         "diagnostics",
-        "lint"
+        "lint",
+        "merge"
       ],
       "kind": "switch",
       "default": false,
       "clauses": [
-        "C2-T-021"
+        "C2-T-021",
+        "C2-T-065"
       ]
     },
     {
@@ -385,6 +396,17 @@
       "clauses": [
         "C2-T-010",
         "C2-M-112"
+      ]
+    },
+    {
+      "name": "llms",
+      "commands": [
+        "lint"
+      ],
+      "kind": "switch",
+      "default": false,
+      "clauses": [
+        "C2-T-062"
       ]
     },
     {
@@ -681,6 +703,7 @@
         "fmt",
         "import",
         "lint",
+        "merge",
         "migrate-ast",
         "render"
       ],
@@ -726,7 +749,9 @@
       "status": 2,
       "errors": [
         "CarveLayoutError",
+        "CarveMergeError",
         "CarvePatchError",
+        "CarveSourcePatchError",
         "CarveTreeError"
       ],
       "clauses": [
@@ -793,6 +818,14 @@
       ]
     },
     {
+      "name": "merge-conflict",
+      "status": 1,
+      "errors": [],
+      "clauses": [
+        "C2-T-065"
+      ]
+    },
+    {
       "name": "output-unwritable",
       "status": 2,
       "errors": [],
@@ -831,7 +864,8 @@
       ],
       "clauses": [
         "C2-W-134",
-        "C2-T-030"
+        "C2-T-030",
+        "C2-T-065"
       ]
     }
   ],
@@ -841,6 +875,19 @@
       "clauses": [
         "C2-T-044",
         "C2-T-045"
+      ]
+    },
+    {
+      "name": "applySourcePatch",
+      "clauses": [
+        "C2-T-068"
+      ]
+    },
+    {
+      "name": "createSourcePatch",
+      "clauses": [
+        "C2-T-066",
+        "C2-T-067"
       ]
     },
     {
@@ -887,6 +934,12 @@
       ]
     },
     {
+      "name": "formatSourcePatch",
+      "clauses": [
+        "C2-T-069"
+      ]
+    },
+    {
       "name": "formatWithDiagnostics",
       "clauses": [
         "C2-W-134"
@@ -915,6 +968,13 @@
         "C2-W-109",
         "C2-N-085",
         "C2-T-042"
+      ]
+    },
+    {
+      "name": "mergeTree",
+      "clauses": [
+        "C2-T-063",
+        "C2-T-064"
       ]
     },
     {
@@ -986,6 +1046,12 @@
       "clauses": [
         "C2-A-172",
         "C2-H-130"
+      ]
+    },
+    {
+      "name": "smartTypographyTree",
+      "clauses": [
+        "C2-T-061"
       ]
     },
     {
