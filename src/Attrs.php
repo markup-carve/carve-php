@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
@@ -191,7 +192,7 @@ final class Attrs
         $existing = $node->attrs();
         if ($existing instanceof self) {
             $existing->merge($this);
-            if ($node->type !== 'span') {
+            if ($node->kind !== NodeType::Span) {
                 $existing->mergeSemanticVariants();
             }
 
@@ -199,7 +200,7 @@ final class Attrs
         }
         $copy = clone $this;
         $copy->lang = null;
-        if ($node->type !== 'span') {
+        if ($node->kind !== NodeType::Span) {
             $copy->mergeSemanticVariants();
         }
         $node->f['attrs'] = $copy;

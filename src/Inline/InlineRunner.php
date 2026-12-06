@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
@@ -81,7 +82,7 @@ final class InlineRunner
                 $caption = $node->f['caption'] ?? null;
             }
             if ($blockChildren !== null) {
-                $child = $node->type === 'caption' ? $hard | Scanner::CAPTION : $hard;
+                $child = $node->kind === NodeType::Caption ? $hard | Scanner::CAPTION : $hard;
                 foreach ($blockChildren as $kid) {
                     $nodes[$top] = $kid;
                     $modes[$top++] = $child;
@@ -104,8 +105,8 @@ final class InlineRunner
      */
     private function leaf(Node $node, int $bits): void
     {
-        $type = $node->type;
-        $mode = $bits | ($type === 'line' ? Scanner::LINE_BLOCK : 0) | ($type === 'cell_paragraph' ? Scanner::CELL : 0);
+        $kind = $node->kind;
+        $mode = $bits | ($kind === NodeType::Line ? Scanner::LINE_BLOCK : 0) | ($kind === NodeType::CellParagraph ? Scanner::CELL : 0);
         if (isset($node->layout['wrapAt'])) {
             $node->children = self::wrappedCell($this->source, $node, $this->context, $mode);
             $node->lines = null;
@@ -114,14 +115,14 @@ final class InlineRunner
         }
         $node->children = self::parse($this->source, $node->lines ?? [], $this->context, 0, $mode);
         $node->lines = null;
-        if ($type === 'paragraph' && isset($node->f['role']) && !self::holdsRole($node->children, $node->f['role'])) {
+        if ($kind === NodeType::Paragraph && isset($node->f['role']) && !self::holdsRole($node->children, $node->f['role'])) {
             // C2-A-136: source shape may outlive an inline pair stopped by the depth limit.
             unset($node->f['role']);
         }
         if (isset($node->layout['lazyComments'])) {
             $this->appendLazyComments($node);
         }
-        if ($node->children === [] && $type === 'line') {
+        if ($node->children === [] && $kind === NodeType::Line) {
             // C2-A-158: a line with no children has no position, also when it held spaces.
             $node->start = -1;
             $node->end = -1;
@@ -142,7 +143,7 @@ final class InlineRunner
             return false;
         }
         foreach (array_slice($children, 1) as $child) {
-            if ($child->type !== 'soft_break' && $child->type !== 'comment') {
+            if ($child->kind !== NodeType::SoftBreak && $child->kind !== NodeType::Comment) {
                 return false;
             }
         }
@@ -161,7 +162,7 @@ final class InlineRunner
     private function slots(Node $node, int $hard): int
     {
         $attrs = $node->attrs();
-        if ($node->type === 'div' && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
+        if ($node->kind === NodeType::Div && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
             $hard = Scanner::HARD_BREAKS;
         }
         $title = $node->f['title'] ?? null;
@@ -185,7 +186,7 @@ final class InlineRunner
             ) {
                 continue;
             }
-            $comment = Node::at('comment', $part[0], $part[1]);
+            $comment = Node::span(NodeType::Comment, $part[0], $part[1]);
             $comment->f['form'] = 'line';
             $comment->f['value'] = $part[2];
             $node->children[] = $comment;
@@ -206,26 +207,14 @@ final class InlineRunner
      */
     private static function title(Node $node, Node $title, string $s, InlineContext $ctx, int $depth, bool $hard): array
     {
-        if ($title->lines === null) {
+        $lines = $title->lines;
+        if ($lines === null) {
             return $title->children ?? [];
         }
 
-        return $node->type === 'code_block'
-            ? self::plainTitle($s, $title->lines)
-            : self::parse($s, $title->lines, $ctx, $depth, self::mode('title', $hard, false));
-    }
-
-    /**
-     * @param string $type
-     * @param bool $hard
-     * @param bool $caption
-     *
-     * @return int
-     */
-    private static function mode(string $type, bool $hard, bool $caption): int
-    {
-        return ($type === 'line' ? Scanner::LINE_BLOCK : 0) | ($hard ? Scanner::HARD_BREAKS : 0)
-        | ($caption ? Scanner::CAPTION : 0) | ($type === 'cell_paragraph' ? Scanner::CELL : 0);
+        return $node->kind === NodeType::CodeBlock
+            ? self::plainTitle($s, $lines)
+            : self::parse($s, $lines, $ctx, $depth, $hard ? Scanner::HARD_BREAKS : 0);
     }
 
     /**
@@ -271,12 +260,12 @@ final class InlineRunner
                     return [];
                 }
                 if (strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
-                    return [Node::text($value, $start, $start + strlen($value))];
+                    return [$ctx->text($value, $start, $start + strlen($value))];
                 }
             }
         }
         if ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
-            $plain = self::plainLines($s, $spans, $mode);
+            $plain = self::plainLines($s, $spans, $mode, $ctx);
             if ($plain !== null) {
                 return $plain;
             }
@@ -288,7 +277,7 @@ final class InlineRunner
         }
         $len = strlen($t);
         if ($ctx->abbreviations === [] && strcspn($t, Scanner::SPECIALS) === $len && !Finisher::replaces($t)) {
-            return [Node::text($t, $content->src(0), $content->src($len))];
+            return [$ctx->text($t, $content->src(0), $content->src($len))];
         }
         [$scanner, $tokens] = self::scan($content, $ctx, $depth, $mode);
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
@@ -324,7 +313,7 @@ final class InlineRunner
             if ($value === '' || strcspn($value, "`\r\n") !== strlen($value)) {
                 return null;
             }
-            $node = Node::at('code', $start, $end);
+            $node = Node::span(NodeType::Code, $start, $end);
             $node->f['value'] = $value;
 
             return $node;
@@ -339,7 +328,7 @@ final class InlineRunner
         if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
             return null;
         }
-        $node = Node::at($mark === '*' ? 'strong' : 'emphasis', $start, $end);
+        $node = Node::span($mark === '*' ? NodeType::Strong : NodeType::Emphasis, $start, $end);
         $node->children = [Node::text($inner, $start + 1, $end - 1)];
 
         return $node;
@@ -443,12 +432,13 @@ final class InlineRunner
      * @param string $s
      * @param array<int> $spans
      * @param int $mode
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      *
      * @return array<\MarkupCarve\Carve\Node>|null Null when a line needs the scanner.
      */
-    private static function plainLines(string $s, array $spans, int $mode): ?array
+    private static function plainLines(string $s, array $spans, int $mode, InlineContext $ctx): ?array
     {
-        $type = ($mode & Scanner::HARD_BREAKS) !== 0 ? 'hard_break' : 'soft_break';
+        $type = ($mode & Scanner::HARD_BREAKS) !== 0 ? NodeType::HardBreak : NodeType::SoftBreak;
         $out = [];
         $end = -1;
         $n = count($spans);
@@ -473,17 +463,10 @@ final class InlineRunner
                 return null;
             }
             if ($k > 0) {
-                $break = new Node($type);
-                $break->start = $end;
-                $break->end = $start;
-                $out[] = $break;
+                $out[] = $ctx->node($type, $end, $start);
             }
             $end = $start + strlen($value);
-            $text = new Node('text');
-            $text->f = ['value' => $value];
-            $text->start = $start;
-            $text->end = $end;
-            $out[] = $text;
+            $out[] = $ctx->text($value, $start, $end);
         }
 
         return $out;
@@ -549,7 +532,7 @@ final class InlineRunner
                 $joins[intdiv($i, 2)] = [0, 0];
             }
             foreach ($piece as $node) {
-                if ($node->type === 'text') {
+                if ($node->kind === NodeType::Text) {
                     self::appendText($out, $node);
                 } else {
                     $out[] = $node;
@@ -602,7 +585,7 @@ final class InlineRunner
     private static function appendText(array &$out, Node $node): void
     {
         $last = $out === [] ? null : $out[count($out) - 1];
-        if ($last === null || $last->type !== 'text') {
+        if ($last === null || $last->kind !== NodeType::Text) {
             $out[] = $node;
 
             return;

@@ -15,13 +15,27 @@ use MarkupCarve\Carve\Node;
  */
 final class TypedNodeBuilder
 {
+    /**
+     * One blank node per kind for this parse; a clone costs about a third of a constructor call.
+     *
+     * @var array<string, \MarkupCarve\Carve\Node>
+     */
+    private array $blanks = [];
+
     public function container(NodeType $type): Node
     {
-        return new Node($type->value, []);
+        $node = clone ($this->blanks[$type->value] ??= Node::of($type));
+        $node->children = [];
+
+        return $node;
     }
 
     public function leaf(NodeType $type, int $start, int $end): Node
     {
-        return Node::at($type->value, $start, $end);
+        $node = clone ($this->blanks[$type->value] ??= Node::of($type));
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
     }
 }

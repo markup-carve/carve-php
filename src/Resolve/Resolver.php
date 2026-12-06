@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -243,13 +244,6 @@ final class Resolver
     ];
 
     /**
-     * carve#7116, carve#7174: the document resolvePublishedIds() resolves and the published id of each of its headings.
-     *
-     * @var array{0: \MarkupCarve\Carve\Node, 1: \WeakMap<\MarkupCarve\Carve\Node, string>}|null
-     */
-    private static ?array $published = null;
-
-    /**
      * @param \MarkupCarve\Carve\Node $doc
      *
      * @return string|null The `headingIds` value `$doc` was last resolved with.
@@ -259,8 +253,19 @@ final class Resolver
         return self::$resolvedHeadingIds[$doc] ?? null;
     }
 
-    private function __construct(private Node $doc, private Options $o, private ?Findings $findings)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published carve#7116, carve#7174: the published id of each
+     *     heading, for resolvePublishedIds().
+     */
+    private function __construct(
+        private Node $doc,
+        private Options $o,
+        private ?Findings $findings,
+        private ?WeakMap $published = null,
+    ) {
     }
 
     /**
@@ -274,12 +279,7 @@ final class Resolver
      */
     public static function resolvePublishedIds(Node $doc, WeakMap $published): void
     {
-        self::$published = [$doc, $published];
-        try {
-            self::resolve($doc, null, Options::from([]));
-        } finally {
-            self::$published = null;
-        }
+        self::run($doc, null, Options::from([]), false, null, $published);
     }
 
     /**
@@ -293,6 +293,21 @@ final class Resolver
      */
     public static function resolve(Node $doc, ?string $s, Options $opts, bool $keep = false, ?Findings $findings = null): self
     {
+        return self::run($doc, $s, $opts, $keep, $findings, null);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param string|null $s
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $keep
+     * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published
+     *
+     * @return self
+     */
+    private static function run(Node $doc, ?string $s, Options $opts, bool $keep, ?Findings $findings, ?WeakMap $published): self
+    {
         $gc = gc_enabled();
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
@@ -302,7 +317,7 @@ final class Resolver
                 self::$resolvedHeadingIds ??= new WeakMap();
                 self::$resolvedHeadingIds[$doc] = $opts->headingIds;
             }
-            $r = new self($doc, $opts, $findings);
+            $r = new self($doc, $opts, $findings, $published);
             $r->source = $s;
             $doc->f['astVersion'] = '2.0';
             if ($s !== null) {
@@ -366,11 +381,11 @@ final class Resolver
             if (!is_string($key)) {
                 continue;
             }
-            if ($child->type === 'link_reference_definition') {
+            if ($child->kind === NodeType::LinkReferenceDefinition) {
                 $first = $this->linkDefs[$key] ??= $child;
-            } elseif ($child->type === 'footnote') {
+            } elseif ($child->kind === NodeType::Footnote) {
                 $first = $this->footnoteDefs[$key] ??= $child;
-            } elseif ($child->type === 'abbreviation_def') {
+            } elseif ($child->kind === NodeType::AbbreviationDef) {
                 $first = $this->abbrDefs[$key] ??= $child;
             } else {
                 continue;
@@ -442,7 +457,7 @@ final class Resolver
             }
             $this->nodeScope[spl_object_id($node)] = $scope;
             $file = $node->f['file'] ?? null;
-            if ($node->type === 'include' && $node->children !== null && is_string($file)) {
+            if ($node->kind === NodeType::IncludeNode && $node->children !== null && is_string($file)) {
                 $inside = spl_object_id($node);
                 $this->scopeParent[$inside] = $scope;
                 $this->collectIncludedDefinition($node->children, $inside, $file);
@@ -478,9 +493,9 @@ final class Resolver
                 continue;
             }
             $seen[$child->type][$key] = true;
-            match ($child->type) {
-                'link_reference_definition' => $this->includeLinkDefs[$scope][$key] ??= $child,
-                'footnote' => $this->includeFootnoteDefs[$scope][$key] ??= $child,
+            match ($child->kind) {
+                NodeType::LinkReferenceDefinition => $this->includeLinkDefs[$scope][$key] ??= $child,
+                NodeType::Footnote => $this->includeFootnoteDefs[$scope][$key] ??= $child,
                 default => $this->includeAbbrDefs[$scope][$key] ??= $child,
             };
         }
@@ -529,7 +544,7 @@ final class Resolver
                 continue;
             }
             $node = $this->nodes[$i];
-            if ($node->type === 'inline_footnote') {
+            if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
                 $node->f['number'] = count($this->notes);
                 $from = $this->end[$i];
@@ -594,7 +609,7 @@ final class Resolver
             $i = $n++;
             $f = $node->f;
             $type = $node->type;
-            if ($type === 'footnote') {
+            if ($node->kind === NodeType::Footnote) {
                 $this->pos[spl_object_id($node)] = $i;
             }
             $kids = Walk::children($node);
@@ -606,7 +621,7 @@ final class Resolver
                 }
             }
             $caption = $f['caption'] ?? null;
-            if ($type === 'block_extension') {
+            if ($node->kind === NodeType::BlockExtension) {
                 $caption = ClaimedFence::caption($node);
             }
             $needsEnd = isset(self::NEEDS_END[$type]) || $caption !== null;
@@ -650,7 +665,7 @@ final class Resolver
         for ($k = count($kids); $k > 0;) {
             $kid = $kids[--$k];
             // Plain text holds no slot and no result and is never listed; most nodes are text.
-            if ($kid->type !== 'text' || isset($kid->f['attrs'])) {
+            if ($kid->kind !== NodeType::Text || isset($kid->f['attrs'])) {
                 $stack[$top++] = $kid;
             }
         }
@@ -658,7 +673,7 @@ final class Resolver
 
     private function reserveFromAttrs(Node $node, Attrs $attrs): void
     {
-        if ($node->type !== 'include' && $attrs->id !== null) {
+        if ($node->kind !== NodeType::IncludeNode && $attrs->id !== null) {
             $this->reserve($attrs->id, $node, $attrs->idRange);
         }
     }
@@ -674,7 +689,7 @@ final class Resolver
      */
     private function reserve(string $id, Node $node, ?array $range): void
     {
-        if ($node->type === 'frontmatter' && $range !== null) {
+        if ($node->kind === NodeType::Frontmatter && $range !== null) {
             // CC-1603: a metadata key is reported from the start of its block.
             $range = [$node->start, $range[1]];
         }
@@ -705,7 +720,7 @@ final class Resolver
      */
     private function duplicateRange(Node $node, ?string $file): array
     {
-        if ($node->type !== 'footnote' || $node->start < 0) {
+        if ($node->kind !== NodeType::Footnote || $node->start < 0) {
             return [-1, -1];
         }
         $source = $file === null ? $this->source : ($this->doc->includeSources[$file] ?? null);
@@ -738,36 +753,36 @@ final class Resolver
      */
     private function listNode(Node $node, int $i): void
     {
-        $type = $node->type;
-        $numbered = $type === 'figure_group' || ClaimedFence::caption($node) instanceof Node
-            && ($type !== 'include' || $node->children === null);
-        switch ($type) {
-            case 'footnote_ref':
-            case 'inline_footnote':
+        $kind = $node->kind;
+        $numbered = $kind === NodeType::FigureGroup || ClaimedFence::caption($node) instanceof Node
+            && ($kind !== NodeType::IncludeNode || $node->children === null);
+        switch ($kind) {
+            case NodeType::FootnoteRef:
+            case NodeType::InlineFootnote:
                 unset($node->f['number']);
                 $this->noteMarks[] = $i;
-                if ($type === 'inline_footnote') {
+                if ($kind === NodeType::InlineFootnote) {
                     $this->pos[spl_object_id($node)] = $i;
                 }
 
                 break;
-            case 'heading':
+            case NodeType::Heading:
                 $this->listHeading($node, $i);
 
                 break;
-            case 'caption_number':
+            case NodeType::CaptionNumber:
                 unset($node->f['n']);
 
                 break;
-            case 'comment':
+            case NodeType::Comment:
                 $this->comments = true;
 
                 break;
-            case 'image':
+            case NodeType::Image:
                 $this->longDescriptions = $this->longDescriptions || is_array($node->f['longDescription'] ?? null);
 
                 break;
-            case 'math':
+            case NodeType::Math:
                 if (isset($node->f['numberPrefix'])) {
                     unset($node->f['number']);
                     $numbered = true;
@@ -778,7 +793,7 @@ final class Resolver
         if ($numbered) {
             $this->numbered[] = $i;
         }
-        if ($type === 'table' || is_string($node->f['key'] ?? null)) {
+        if ($kind === NodeType::Table || is_string($node->f['key'] ?? null)) {
             $this->keyed[] = $i;
         }
     }
@@ -802,7 +817,7 @@ final class Resolver
     {
         $ranges = $this->body;
         foreach ($this->notes as $note) {
-            if ($note->type === 'footnote') {
+            if ($note->kind === NodeType::Footnote) {
                 $at = $this->pos[spl_object_id($note)];
                 $ranges[] = [$at, $this->end[$at]];
             }
@@ -827,7 +842,7 @@ final class Resolver
             return;
         }
         $parse = $this->o->headingIds === self::PARSE_IDS;
-        $published = self::$published !== null && self::$published[0] === $this->doc ? self::$published[1] : null;
+        $published = $this->published;
         $list = $this->headings;
         $count = count($list);
         for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
@@ -959,7 +974,7 @@ final class Resolver
             $this->captionsIn($from, $to);
         }
         foreach ($this->notes as $note) {
-            if ($note->type === 'footnote') {
+            if ($note->kind === NodeType::Footnote) {
                 $at = $this->pos[spl_object_id($note)];
                 $this->captionsIn($at, $this->end[$at]);
             }
@@ -984,14 +999,14 @@ final class Resolver
         for ($c = Walk::firstAtOrAfter($list, $at); $c < $count && $list[$c] < $to; $c++) {
             $i = $list[$c];
             $node = $this->nodes[$i];
-            $type = $node->type;
-            $caption = $type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null;
+            $kind = $node->kind;
+            $caption = $kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->f['caption'] ?? null;
             if ($caption instanceof Node) {
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
                     if (!isset($panels[spl_object_id($node)])) {
                         $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols));
-                        $id = $node->type === 'include' ? null : self::idOf($node);
+                        $id = $node->kind === NodeType::IncludeNode ? null : self::idOf($node);
                         if ($id !== null) {
                             $this->xrefIds[self::nfc($id)] ??= $id;
                         }
@@ -1002,12 +1017,12 @@ final class Resolver
                 }
             }
             if (
-                $type === 'math' && $i >= $ownedUntil && ($node->f['display'] ?? false) === true
+                $kind === NodeType::Math && $i >= $ownedUntil && ($node->f['display'] ?? false) === true
                 && is_string($node->f['numberPrefix'] ?? null)
             ) {
                 $node->f['number'] = $this->next($node->f['numberPrefix']);
             }
-            if ($type === 'figure_group') {
+            if ($kind === NodeType::FigureGroup) {
                 $this->markPanels($node, $panels);
             }
         }
@@ -1038,8 +1053,10 @@ final class Resolver
 
     public static function isPanel(Node $node): bool
     {
-        return $node->type === 'table' || in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'math', 'block_extension'], true)
-            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
+        $kinds = [NodeType::Paragraph, NodeType::CodeBlock, NodeType::BlockQuote, NodeType::Math, NodeType::BlockExtension];
+
+        return $node->kind === NodeType::Table || in_array($node->kind, $kinds, true)
+            && ($node->kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
     }
 
     /**
@@ -1067,7 +1084,7 @@ final class Resolver
         foreach ($caption->children ?? [] as $block) {
             $before = [];
             foreach ($block->children ?? [] as $inline) {
-                if ($inline->type === 'caption_number') {
+                if ($inline->kind === NodeType::CaptionNumber) {
                     return [$inline, $before];
                 }
                 $before[] = $inline;
@@ -1099,8 +1116,8 @@ final class Resolver
     {
         foreach ($this->keyed as $i) {
             $node = $this->nodes[$i];
-            $type = $node->type;
-            if ($type === 'table') {
+            $kind = $node->kind;
+            if ($kind === NodeType::Table) {
                 $this->table($node);
 
                 continue;
@@ -1109,15 +1126,15 @@ final class Resolver
             if (!is_string($key)) {
                 continue;
             }
-            switch ($type) {
-                case 'link':
-                case 'image':
+            switch ($kind) {
+                case NodeType::Link:
+                case NodeType::Image:
                     if (($node->f['namespace'] ?? null) === 'link') {
                         $this->linkReference($node, $key);
                     }
 
                     break;
-                case 'xref':
+                case NodeType::Xref:
                     unset($node->f['href']);
                     $target = $this->xrefIds[self::nfc($key)] ?? null;
                     if ($target !== null) {
@@ -1125,7 +1142,7 @@ final class Resolver
                     }
 
                     break;
-                case 'abbreviation':
+                case NodeType::Abbreviation:
                     unset($node->f['expansion']);
                     $definition = $this->definition($node, $key, 'abbr');
                     if ($definition !== null) {
@@ -1147,7 +1164,7 @@ final class Resolver
      */
     private function linkReference(Node $node, string $key): void
     {
-        $field = $node->type === 'image' ? 'src' : 'href';
+        $field = $node->kind === NodeType::Image ? 'src' : 'href';
         // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
         unset($node->f[$field], $node->f['tooltip']);
         $definition = $this->definition($node, $key, 'link');
@@ -1161,7 +1178,7 @@ final class Resolver
             return;
         }
         // The key is read only to meet a heading id; without headings a long key costs its parse for nothing.
-        if ($node->type === 'image' || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
+        if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
             return;
         }
         $plain = $this->plainKeys[$key] ??= self::nfc(Chars::fold(PlainText::of(
@@ -1245,7 +1262,7 @@ final class Resolver
         $marks = [];
         $verticalMarks = [];
         foreach ($grid->rows as [$row, $group]) {
-            if ($group->type !== 'table_head') {
+            if ($group->kind !== NodeType::TableHead) {
                 continue;
             }
             foreach ($row->children ?? [] as $cell) {

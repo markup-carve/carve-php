@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
@@ -29,12 +30,12 @@ final class Shift
     private static function sequence(array $nodes, int $context, Findings $findings): int
     {
         foreach ($nodes as $node) {
-            if ($node->type === 'heading') {
+            if ($node->kind === NodeType::Heading) {
                 $context = is_int($node->f['level'] ?? null) ? $node->f['level'] : $context;
 
                 continue;
             }
-            if ($node->type === 'include' && $node->children !== null) {
+            if ($node->kind === NodeType::IncludeNode && $node->children !== null) {
                 $options = is_array($node->f['options'] ?? null) ? $node->f['options'] : [];
                 $shift = $options['shift'] ?? null;
                 $minimum = is_string($shift) ? self::minimum($node->children) : null;
@@ -63,7 +64,7 @@ final class Shift
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'heading' && is_int($node->f['level'] ?? null)) {
+            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
                 $minimum = min($minimum ?? 7, $node->f['level']);
             }
             foreach ($node->children ?? [] as $child) {
@@ -86,7 +87,7 @@ final class Shift
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'heading' && is_int($node->f['level'] ?? null)) {
+            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
                 $value = $node->f['level'] + $amount;
                 $node->f['level'] = max(1, min(6, $value));
                 if ($node->f['level'] !== $value) {

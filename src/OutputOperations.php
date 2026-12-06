@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -19,6 +20,7 @@ use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Include\Selection;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -81,8 +83,9 @@ trait OutputOperations
         }
         $gc = self::collectorOff();
         try {
-            [$doc, , $hasInclude] = self::stages($source);
-            self::expand($doc, new Findings(), $opts, $hasInclude);
+            $tally = new InlineTally();
+            [$doc, , $hasInclude] = self::stages($source, tally: $tally);
+            self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
                 Extensions::apply(
@@ -185,12 +188,15 @@ trait OutputOperations
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options));
+        if ($input instanceof Node) {
+            $input->syncKinds();
+        }
         $doc = is_string($input) ? self::parse($input, $options) : $input;
         $out = [];
         $stack = [[$doc, $opts->includeFile]];
         while ($stack !== []) {
             [$node, $from] = array_pop($stack);
-            if ($node->type === 'include') {
+            if ($node->kind === NodeType::IncludeNode) {
                 $file = is_string($node->f['file'] ?? null) ? $node->f['file'] : null;
                 $out[] = [
 

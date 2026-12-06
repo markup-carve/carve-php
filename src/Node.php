@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
+use RecursiveArrayIterator;
+use RecursiveIteratorIterator;
+
 /**
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than
  * `type`, `children` and `pos` live in `$f` under their schema names. Positions are byte offsets
@@ -108,12 +112,63 @@ final class Node
     public string $treePos = '';
 
     /**
+     * The schema kind of `$type`. Null only for the scratch carriers that are not schema nodes (the `title` holder of
+     * the block pass, a writer read-back holder). An engine-view document transform may rewrite `$type`; syncKinds()
+     * brings the kinds of its result back in step.
+     */
+    public ?NodeType $kind;
+
+    /**
      * @param string $type
      * @param array<\MarkupCarve\Carve\Node>|null $children
      */
     public function __construct(public string $type, ?array $children = null)
     {
+        // tryFrom() costs less per node than an enum constructor argument, whose class type check runs on every call.
+        $this->kind = NodeType::tryFrom($type);
         $this->children = $children;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\NodeType $kind
+     * @param array<\MarkupCarve\Carve\Node>|null $children
+     */
+    public static function of(NodeType $kind, ?array $children = null): self
+    {
+        return new self($kind->value, $children);
+    }
+
+    public static function span(NodeType $kind, int $start, int $end): self
+    {
+        $node = new self($kind->value);
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    /**
+     * Derives `$kind` from `$type` again over this subtree, fields included.
+     */
+    public function syncKinds(): void
+    {
+        $this->kind = NodeType::tryFrom($this->type);
+        foreach ($this->children ?? [] as $child) {
+            $child->syncKinds();
+        }
+        foreach ($this->f as $value) {
+            if ($value instanceof self) {
+                $value->syncKinds();
+            } elseif (is_array($value)) {
+                // By value: a by-reference walk would separate every shared field array.
+                $items = new RecursiveIteratorIterator(new RecursiveArrayIterator($value, RecursiveArrayIterator::CHILD_ARRAYS_ONLY));
+                foreach ($items as $item) {
+                    if ($item instanceof self) {
+                        $item->syncKinds();
+                    }
+                }
+            }
+        }
     }
 
     public function attrs(): ?Attrs

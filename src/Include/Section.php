@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 
@@ -17,11 +18,11 @@ final class Section
     /**
      * Block parents whose own children are selectable body blocks (C2-N-029).
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const BODY_PARENTS = [
-        'block_quote', 'div', 'admonition', 'directive', 'figure_group', 'section', 'block_extension',
-        'list_item', 'definition_description',
+        NodeType::BlockQuote, NodeType::Div, NodeType::Admonition, NodeType::Directive, NodeType::FigureGroup,
+        NodeType::Section, NodeType::BlockExtension, NodeType::ListItem, NodeType::DefinitionDescription,
     ];
 
     /**
@@ -43,7 +44,7 @@ final class Section
             $count = count($list);
             for ($i = $index; $i < $count; $i++) {
                 $node = $list[$i];
-                if ($i > $index && $node->type === 'heading' && $node->f['level'] <= $level) {
+                if ($i > $index && $node->kind === NodeType::Heading && $node->f['level'] <= $level) {
                     break;
                 }
                 $selected[] = $node;
@@ -83,7 +84,7 @@ final class Section
             $attrs = $node->attrs();
             $authored = $attrs instanceof Attrs ? $attrs->id : null;
             $generated = $node->f['generatedId'] ?? null;
-            if ($heading && $node->type === 'heading' && ($authored === $name || $generated === $name)) {
+            if ($heading && $node->kind === NodeType::Heading && ($authored === $name || $generated === $name)) {
                 return [$list, $index];
             }
             if (!$heading && self::eligible($node) && $authored === $name) {
@@ -107,7 +108,7 @@ final class Section
      */
     private static function bodyLists(Node $node): array
     {
-        if ($node->type === 'list') {
+        if ($node->kind === NodeType::ListNode) {
             $lists = [];
             foreach ($node->children ?? [] as $item) {
                 $lists[] = $item->children ?? [];
@@ -115,10 +116,10 @@ final class Section
 
             return $lists;
         }
-        if ($node->type === 'definition_list') {
+        if ($node->kind === NodeType::DefinitionList) {
             $lists = [];
             foreach ($node->children ?? [] as $description) {
-                if ($description->type === 'definition_description') {
+                if ($description->kind === NodeType::DefinitionDescription) {
                     $lists[] = $description->children ?? [];
                 }
             }
@@ -126,14 +127,15 @@ final class Section
             return $lists;
         }
 
-        return in_array($node->type, self::BODY_PARENTS, true) ? [$node->children ?? []] : [];
+        return in_array($node->kind, self::BODY_PARENTS, true) ? [$node->children ?? []] : [];
     }
 
     private static function eligible(Node $node): bool
     {
-        return !in_array($node->type, [
-            'include', 'comment', 'frontmatter', 'link_reference_definition', 'abbreviation_def',
-            'footnote', 'citation_definition', 'snippet_definition', 'table_row', 'table_cell', 'list_item',
+        return !in_array($node->kind, [
+            NodeType::IncludeNode, NodeType::Comment, NodeType::Frontmatter, NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef,
+            NodeType::Footnote, NodeType::CitationDefinition, NodeType::SnippetDefinition, NodeType::TableRow,
+            NodeType::TableCell, NodeType::ListItem,
         ], true);
     }
 
@@ -147,8 +149,9 @@ final class Section
         while ($stack !== []) {
             $node = array_pop($stack);
             if (
-                in_array($node->type, [
-                    'link_reference_definition', 'abbreviation_def', 'footnote', 'citation_definition', 'snippet_definition',
+                in_array($node->kind, [
+                    NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef, NodeType::Footnote,
+                    NodeType::CitationDefinition, NodeType::SnippetDefinition,
                 ], true)
             ) {
                 $out[] = $node;

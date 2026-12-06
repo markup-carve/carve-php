@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -20,9 +21,9 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Inline\Finisher;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
@@ -274,7 +275,7 @@ trait ParseOperations
             SnippetExpander::markDefinitions($doc);
             [$view, $transformEntries] = self::transformWithoutCollector($doc, $opts, $transforms);
             // The parse findings name nodes of the resolved document, which a transformed view does not hold.
-            $findingsRoot = $view ?? new Node('document');
+            $findingsRoot = $view ?? Node::of(NodeType::Document);
             if ($view !== null) {
                 SnippetExpander::carry($doc, $view);
                 $doc = $view;
@@ -410,7 +411,8 @@ trait ParseOperations
             $candidate = Extensions::copy($view);
             try {
                 [$changed, $copies] = CopyLedger::run($transform->run, $candidate);
-                if ($changed->type !== 'document') {
+                // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
+                if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
                 }
                 if (Extensions::same($changed, $view)) {
@@ -418,6 +420,7 @@ trait ParseOperations
 
                     continue;
                 }
+                $changed->syncKinds();
                 $beforeIds ??= self::authoredIdCounts($view, $opts);
                 $afterIds = self::authoredIdCounts($changed, $opts);
                 foreach ($afterIds as $id => $count) {
@@ -490,7 +493,7 @@ trait ParseOperations
                 $end = $close === false ? $at + strlen($key) : $close;
             }
         } elseif ($entry['code'] === 'destination-denied') {
-            $url = $node->f[$node->type === 'image' ? 'src' : 'href'] ?? null;
+            $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
             $at = is_string($url) ? strpos($source, $url, $start) : false;
             if ($at !== false && $at < $end) {
                 $start = $at;
@@ -526,10 +529,10 @@ trait ParseOperations
         ?ReadbackScope $readScope = null,
     ): array {
         $gc = self::collectorOff();
-        $abbreviations = Finisher::$abbreviations;
+        $tally = new InlineTally();
         try {
-            [$doc, $findings, $hasInclude] = self::stages($source, [], true, $readScope);
-            self::expand($doc, $findings, $opts, $hasInclude);
+            [$doc, $findings, $hasInclude] = self::stages($source, scope: $readScope, tally: $tally);
+            self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
                 Extensions::apply(
@@ -545,7 +548,7 @@ trait ParseOperations
             }
             $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.
-            if (!$keep && ($opts->extensions !== [] || Finisher::$abbreviations !== $abbreviations)) {
+            if (!$keep && ($opts->extensions !== [] || $tally->abbreviation)) {
                 TreeEncoder::limitParsedExpansions($doc, strlen($source));
             }
 
@@ -583,7 +586,7 @@ trait ParseOperations
         $stack = [$doc];
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'link_reference_definition' && is_string($node->f['key'] ?? null)) {
+            if ($node->kind === NodeType::LinkReferenceDefinition && is_string($node->f['key'] ?? null)) {
                 $byFile[$node->file ?? ''][Chars::fold($node->f['key'])] = true;
             }
             foreach ($node->children ?? [] as $child) {
@@ -616,6 +619,7 @@ trait ParseOperations
      * @param bool $fileStart
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of an outer document (`parseInScope()`).
      * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
+     * @param \MarkupCarve\Carve\Inline\InlineTally|null $tally Records what the inline pass read, for the caller.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
@@ -625,6 +629,7 @@ trait ParseOperations
         bool $fileStart = true,
         ?ReadbackScope $scope = null,
         array $inheritedLinkKeys = [],
+        ?InlineTally $tally = null,
     ): array {
         $sink = new TreeSink($source);
         (new BlockParser($sink))->parse($source, $fileStart);
@@ -643,6 +648,9 @@ trait ParseOperations
             $ctx->abbreviations[$key] ??= $expansion;
         }
         InlineRunner::run($doc, $source, $ctx);
+        if ($tally !== null) {
+            $tally->abbreviation = $tally->abbreviation || $ctx->abbreviation;
+        }
         // What the parse made, so a document with no snippet skips the snippet walks (C2-N-090, C2-N-091).
         $doc->layout['parsedSnippetUse'] = $sink->hasSnippetUse || $ctx->snippetUse;
         $doc->layout['parsedSnippetDefinition'] = $sink->hasSnippetDefinition;
@@ -653,7 +661,7 @@ trait ParseOperations
         return [$doc, $sink->findings, $sink->hasInclude];
     }
 
-    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude): void
+    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude, InlineTally $tally): void
     {
         if ($opts->includeResolver !== null) {
             $doc->f['stages'] = ['includeExpansion'];
@@ -661,6 +669,6 @@ trait ParseOperations
         if (!$hasInclude) {
             return;
         }
-        (new Expander($opts, $findings, self::stages(...)))->expand($doc);
+        (new Expander($opts, $findings, self::stages(...), $tally))->expand($doc);
     }
 }

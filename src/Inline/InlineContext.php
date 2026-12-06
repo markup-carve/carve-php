@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Node;
 
@@ -44,6 +45,48 @@ final class InlineContext
      * Whether the inline pass read a snippet use (C2-I-128).
      */
     public bool $snippetUse = false;
+
+    /**
+     * Whether the inline pass read an abbreviation (C2-I-098).
+     */
+    public bool $abbreviation = false;
+
+    /**
+     * One blank node per kind for this parse. The inline pass clones them, which costs less than a constructor call
+     * that derives the kind each node carries.
+     *
+     * @var array<string, \MarkupCarve\Carve\Node>
+     */
+    public array $blanks = [];
+
+    /**
+     * The blank text node, cloned on the hottest path without a lookup.
+     */
+    public readonly Node $textBlank;
+
+    public function __construct()
+    {
+        $this->textBlank = Node::of(NodeType::Text);
+    }
+
+    public function node(NodeType $kind, int $start, int $end): Node
+    {
+        $node = clone ($this->blanks[$kind->value] ??= Node::of($kind));
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    public function text(string $value, int $start, int $end): Node
+    {
+        $node = clone $this->textBlank;
+        $node->f = ['value' => $value];
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
 
     /**
      * Collects the definitions of the whole document before the inline pass (C2-B-088, C2-I-125).
@@ -134,11 +177,11 @@ final class InlineContext
      */
     private function define(Node $node, string $key): void
     {
-        if ($node->type === 'link_reference_definition') {
+        if ($node->kind === NodeType::LinkReferenceDefinition) {
             $this->linkKeys[$key] = true;
-        } elseif ($node->type === 'footnote') {
+        } elseif ($node->kind === NodeType::Footnote) {
             $this->footnoteKeys[$key] = true;
-        } elseif ($node->type === 'abbreviation_def') {
+        } elseif ($node->kind === NodeType::AbbreviationDef) {
             $expansion = $node->f['expansion'] ?? '';
             // C2-B-084: the first definition of a term counts.
             if (!isset($this->abbreviations[$key])) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
 
@@ -45,10 +46,10 @@ final class Walk
     public static function kids(Node $node): array
     {
         // C2-N-090: a snippet definition renders nothing, and its notes take no number.
-        if ($node->type === 'snippet_definition') {
+        if ($node->kind === NodeType::SnippetDefinition) {
             return [];
         }
-        if (isset($node->f['fallback']) && ($node->type === 'block_extension' || $node->type === 'inline_extension')) {
+        if (isset($node->f['fallback']) && ($node->kind === NodeType::BlockExtension || $node->kind === NodeType::InlineExtension)) {
             return self::extensionView($node);
         }
         $out = [];
@@ -59,7 +60,7 @@ final class Walk
             $out[] = $child;
         }
         // C2-N-074: the caption of an expanded include is skipped; its copy in the child is walked.
-        $expanded = $node->type === 'include' && $node->children !== null;
+        $expanded = $node->kind === NodeType::IncludeNode && $node->children !== null;
         foreach ($node->f as $key => $value) {
             if ($key === 'title' || isset(self::OPAQUE[$key]) || !is_array($value) && !$value instanceof Node) {
                 continue;
@@ -82,7 +83,7 @@ final class Walk
      */
     public static function children(Node $node): ?array
     {
-        return $node->type === 'snippet_definition' ? null : $node->children;
+        return $node->kind === NodeType::SnippetDefinition ? null : $node->children;
     }
 
     /**
@@ -197,7 +198,7 @@ final class Walk
         $from = -1;
         $to = -1;
         foreach ($root->children ?? [] as $child) {
-            $at = $child->type === 'footnote' ? null : $pos[spl_object_id($child)] ?? null;
+            $at = $child->kind === NodeType::Footnote ? null : $pos[spl_object_id($child)] ?? null;
             if ($at === null) {
                 continue;
             }

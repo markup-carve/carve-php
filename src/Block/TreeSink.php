@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\ParseMessages;
 use MarkupCarve\Carve\Node;
@@ -65,7 +66,7 @@ final class TreeSink implements Sink
     public function enter(Frame $frame, Frame $parent): void
     {
         $node = $this->nodes->create($frame);
-        if ($node->type === 'include') {
+        if ($node->kind === NodeType::IncludeNode) {
             $this->hasInclude = true;
         }
         if (isset($node->f['key'])) {
@@ -90,7 +91,7 @@ final class TreeSink implements Sink
         /** @var \MarkupCarve\Carve\Node $parentNode */
         $parentNode = $parent->handle;
         $node = $this->nodes->create($frame);
-        if ($node->type === 'include') {
+        if ($node->kind === NodeType::IncludeNode) {
             $this->hasInclude = true;
         }
         if (isset($node->f['key'])) {
@@ -147,7 +148,7 @@ final class TreeSink implements Sink
         }
         $code = 'unclosed-comment-fence';
         foreach ($node->children ?? [] as $child) {
-            if ($child->type === 'comment' && isset($open[$child->start])) {
+            if ($child->kind === NodeType::Comment && isset($open[$child->start])) {
                 $this->findings->add($code, $child, message: ParseMessages::of($code, $this->s, $child, -1));
             }
         }
@@ -188,11 +189,11 @@ final class TreeSink implements Sink
             return;
         }
         $after = array_slice($children, $at + 1);
-        $cap = Node::at('caption', $caption->start, $caption->end);
-        $para = Node::at('paragraph', $caption->spans[0], $caption->end);
+        $cap = Node::span(NodeType::Caption, $caption->start, $caption->end);
+        $para = Node::span(NodeType::Paragraph, $caption->spans[0], $caption->end);
         $para->lines = $caption->spans;
         $cap->children = [$para];
-        if ($node->type === 'figure_group' || ($node->type === 'table' && $target->delimited === '')) {
+        if ($node->kind === NodeType::FigureGroup || ($node->kind === NodeType::Table && $target->delimited === '')) {
             // C2-A-082, C2-B-138: a pipe table or a figure group takes the comments above its caption; behind a
             // delimited table, whose fence has closed, and any other block they stay siblings.
             foreach ($after as $comment) {
@@ -223,7 +224,7 @@ final class TreeSink implements Sink
                     $end--;
                 }
                 // C2-B-122: the finding starts at the further words; only a tab glued to a code fence run is itself reported.
-                if ($node->type !== 'code_block' || $this->s[$from] !== "\t" || ($this->s[$from - 1] ?? '') !== '`') {
+                if ($node->kind !== NodeType::CodeBlock || $this->s[$from] !== "\t" || ($this->s[$from - 1] ?? '') !== '`') {
                     $start += strspn($this->s, " \t", $from, $end - $from);
                 }
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
@@ -30,8 +31,6 @@ final class Finisher
     /**
      * The abbreviation nodes made so far; a parse that made none has no expansion to limit.
      */
-    public static int $abbreviations = 0;
-
     private string $t;
 
     /**
@@ -130,7 +129,7 @@ final class Finisher
                 return self::NODE_END;
             }
         }
-        if ($item[5] instanceof TokenList && $node->type === 'inline_footnote') {
+        if ($item[5] instanceof TokenList && $node->kind === NodeType::InlineFootnote) {
             // C2-I-109: an inline footnote is a flow of its own, so no word runs across its brackets.
             $this->visible = -1;
             $node->children = $this->build($item[5]->list);
@@ -144,16 +143,16 @@ final class Finisher
 
             return self::NODE_END;
         }
-        $type = $node->type;
-        if ($type === 'comment' && ($node->f['form'] ?? '') === 'braced') {
+        $kind = $node->kind;
+        if ($kind === NodeType::Comment && ($node->f['form'] ?? '') === 'braced') {
             // C2-I-026: a braced comment counts as nothing for its neighbors.
             return $prev;
         }
         $this->visible = -1;
 
-        return match ($type) {
-            'soft_break', 'hard_break', 'comment' => 0x20,
-            'non_breaking_space' => 0xA0,
+        return match ($kind) {
+            NodeType::SoftBreak, NodeType::HardBreak, NodeType::Comment => 0x20,
+            NodeType::NonBreakingSpace => 0xA0,
             default => self::NODE_END,
         };
     }
@@ -203,9 +202,16 @@ final class Finisher
             return false;
         }
         $c = $this->sc->c;
-        $out[] = $c->base >= 0
-            ? Node::text($value, $c->base + $ts, $c->base + $te)
-            : Node::text($value, $c->src($ts), $c->src($te));
+        $node = clone $this->ctx->textBlank;
+        $node->f = ['value' => $value];
+        if ($c->base >= 0) {
+            $node->start = $c->base + $ts;
+            $node->end = $c->base + $te;
+        } else {
+            $node->start = $c->src($ts);
+            $node->end = $c->src($te);
+        }
+        $out[] = $node;
         $this->smartEnd = -2;
         $last = ord($this->t[$te - 1]);
         $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te);
@@ -226,7 +232,7 @@ final class Finisher
     {
         $out = [];
         foreach ($items as $item) {
-            if ($item[0] === Scanner::NODE && $item[1] instanceof Node && $item[1]->type === 'caption_number') {
+            if ($item[0] === Scanner::NODE && $item[1] instanceof Node && $item[1]->kind === NodeType::CaptionNumber) {
                 // caption-number.json: only the first bare mark of the top-level text counts.
                 if (!$top || $this->captionSeen) {
                     $item = [Scanner::TEXT, '#', $item[2], $item[3], false];
@@ -261,7 +267,7 @@ final class Finisher
             if ($mark > $item[2]) {
                 $out[] = [Scanner::TEXT, substr($this->t, $item[2], $mark - $item[2]), $item[2], $mark, true];
             }
-            $out[] = [Scanner::NODE, $this->sc->node('caption_number', $mark, $mark + 1), $mark, $mark + 1, false, null];
+            $out[] = [Scanner::NODE, $this->sc->node(NodeType::CaptionNumber, $mark, $mark + 1), $mark, $mark + 1, false, null];
             $out[] = [Scanner::TEXT, substr($this->t, $mark + 1, $item[3] - $mark - 1), $mark + 1, $item[3], true];
         }
 
@@ -305,13 +311,13 @@ final class Finisher
                 return Chars::at($this->t, $item[2]);
             }
             // A braced comment shows nothing, so the flow passes through it (C2-I-099).
-            if ($item[1] instanceof Node && $item[1]->type === 'comment') {
+            if ($item[1] instanceof Node && $item[1]->kind === NodeType::Comment) {
                 $k++;
 
                 continue;
             }
             // An inline footnote shows a marker, not its content (C2-I-099).
-            if (!$item[5] instanceof TokenList || ($item[1] instanceof Node && $item[1]->type === 'inline_footnote')) {
+            if (!$item[5] instanceof TokenList || ($item[1] instanceof Node && $item[1]->kind === NodeType::InlineFootnote)) {
                 return -1;
             }
             if ($item[5]->list === []) {
@@ -352,7 +358,7 @@ final class Finisher
             && strcspn($value, Tables::SMART_TRIGGERS) === $te - $ts
         ) {
             // A text with nothing to replace is one text node.
-            $out[] = Node::text($value, $this->sc->c->src($ts), $this->sc->c->src($te));
+            $out[] = $this->ctx->text($value, $this->sc->c->src($ts), $this->sc->c->src($te));
             $this->visible = Chars::before($this->t, $te);
 
             return;
@@ -444,8 +450,8 @@ final class Finisher
                 $word = substr($t, $j, $len);
                 if (isset($this->ctx->abbreviations[$word]) && $this->wordEdges($j, $len, $te, $first, $next)) {
                     $this->plain($plain, $j, $pieces);
-                    $node = $this->sc->node('abbreviation', $j, $j + $len);
-                    self::$abbreviations++;
+                    $node = $this->sc->node(NodeType::Abbreviation, $j, $j + $len);
+                    $this->ctx->abbreviation = true;
                     $node->f['key'] = $word;
                     $node->f['namespace'] = 'abbr';
                     $node->f['expansion'] = $this->ctx->abbreviations[$word];
@@ -465,7 +471,7 @@ final class Finisher
             }
             $this->plain($plain, $j, $pieces);
             foreach ($matches as [$kind, $len]) {
-                $node = $this->sc->node('smart_punctuation', $j, $j + $len);
+                $node = $this->sc->node(NodeType::SmartPunctuation, $j, $j + $len);
                 $node->f = $this->smartFields($kind, substr($t, $j, $len));
                 $pieces[] = $node;
                 $j += $len;
@@ -551,7 +557,7 @@ final class Finisher
         foreach ($pieces as $p) {
             if ($p instanceof Node) {
                 if ($start >= 0) {
-                    $out[] = Node::text($value, $this->sc->c->src($start), $this->sc->c->src($end));
+                    $out[] = $this->ctx->text($value, $this->sc->c->src($start), $this->sc->c->src($end));
                     $value = '';
                     $start = -1;
                 }
@@ -567,7 +573,7 @@ final class Finisher
             $end = $p[2];
         }
         if ($start >= 0) {
-            $out[] = Node::text($value, $this->sc->c->src($start), $this->sc->c->src($end));
+            $out[] = $this->ctx->text($value, $this->sc->c->src($start), $this->sc->c->src($end));
         }
     }
 

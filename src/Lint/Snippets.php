@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Node;
@@ -17,6 +18,22 @@ use MarkupCarve\Carve\Snippet\Syntax;
  */
 final class Snippets
 {
+    /**
+     * The inlines whose content is not heading text, so a snippet use inside them does not name the heading.
+     *
+     * @var array<string, true>
+     */
+    private const NO_HEADING_TEXT = [
+        NodeType::FootnoteRef->value => true,
+        NodeType::InlineFootnote->value => true,
+        NodeType::Xref->value => true,
+        NodeType::Symbol->value => true,
+        NodeType::RawInline->value => true,
+        NodeType::CriticComment->value => true,
+        NodeType::Comment->value => true,
+        NodeType::CitationGroup->value => true,
+    ];
+
     /**
      * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
@@ -35,7 +52,7 @@ final class Snippets
         $registry = Expander::registry($document);
         $used = $registry === [] ? [] : self::usedNames($document);
         foreach ($document->children ?? [] as $index => $child) {
-            if ($child->type === 'snippet_definition') {
+            if ($child->kind === NodeType::SnippetDefinition) {
                 $name = is_string($child->f['name'] ?? null) ? $child->f['name'] : '';
                 if ($child->start >= 0 && !isset($used[$name]) && ($registry[$name][0] ?? null) === $child) {
                     $end = $child->start + 2 + strlen($name);
@@ -44,7 +61,7 @@ final class Snippets
 
                 continue;
             }
-            if ($child->type === 'paragraph') {
+            if ($child->kind === NodeType::Paragraph) {
                 $range = self::definitionId($child, $source);
                 if ($range !== null) {
                     $out[] = ['snippet-definition-id', $range[0], $range[1], '/children/' . $index, []];
@@ -65,7 +82,7 @@ final class Snippets
      */
     private static function headingIds(Node $node, string $path, array &$out): void
     {
-        if ($node->type === 'heading' && !self::hasId($node)) {
+        if ($node->kind === NodeType::Heading && !self::hasId($node)) {
             $use = self::firstHeadingSnippetUse($node);
             if ($use !== null) {
                 $name = $use->f['name'] ?? null;
@@ -120,15 +137,12 @@ final class Snippets
         while ($pending !== []) {
             $node = array_pop($pending);
             if (
-                in_array($node->type, [
-                    'footnote_ref', 'inline_footnote', 'xref', 'symbol', 'raw_inline',
-                    'critic_comment', 'comment', 'citation_group',
-                ], true)
-                || ($node->type === 'inline_extension' && ($node->f['name'] ?? '') === 'index')
+                isset(self::NO_HEADING_TEXT[$node->type])
+                || ($node->kind === NodeType::InlineExtension && ($node->f['name'] ?? '') === 'index')
             ) {
                 continue;
             }
-            if ($node->type === 'snippet_use' && $node->start >= 0 && ($first === null || $node->start < $first->start)) {
+            if ($node->kind === NodeType::SnippetUse && $node->start >= 0 && ($first === null || $node->start < $first->start)) {
                 $first = $node;
             }
             if ($node->children !== null) {
@@ -152,7 +166,10 @@ final class Snippets
         $pending = [$document];
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($node->type === 'snippet_use' && is_string($node->f['name'] ?? null)) {
+            if (!$node instanceof Node) {
+                continue;
+            }
+            if ($node->kind === NodeType::SnippetUse && is_string($node->f['name'] ?? null)) {
                 $names[$node->f['name']] = true;
             }
             Expander::eachList($node, static function (array &$nodes) use (&$pending): void {

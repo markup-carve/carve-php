@@ -161,7 +161,7 @@ final class TypedResolver
     {
         foreach ($nodes as $node) {
             $expansion = $node->f['expansion'] ?? null;
-            if ($node->type === NodeType::Abbreviation->value && is_string($expansion)) {
+            if ($node->kind === NodeType::Abbreviation && is_string($expansion)) {
                 if (strlen($expansion) > $budget) {
                     unset($node->f['expansion']);
                 } else {
@@ -217,7 +217,7 @@ final class TypedResolver
     private function noteRefs(array $nodes): void
     {
         foreach ($nodes as $node) {
-            if ($node->type === NodeType::InlineFootnote->value) {
+            if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
                 $node->f['number'] = count($this->notes);
 
@@ -289,9 +289,9 @@ final class TypedResolver
             if (!is_string($key)) {
                 continue;
             }
-            match ($node->type) {
-                'link', 'image' => $this->linkReference($node, $key),
-                'xref' => $this->xref($node, $key),
+            match ($node->kind) {
+                NodeType::Link, NodeType::Image => $this->linkReference($node, $key),
+                NodeType::Xref => $this->xref($node, $key),
                 default => $this->abbreviation($node, $key),
             };
         }
@@ -305,7 +305,7 @@ final class TypedResolver
         if (($node->f['namespace'] ?? null) !== 'link') {
             return;
         }
-        $field = $node->type === NodeType::Image->value ? 'src' : 'href';
+        $field = $node->kind === NodeType::Image ? 'src' : 'href';
         // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
         unset($node->f[$field], $node->f['tooltip']);
         $definition = $this->definitions->link($key);
@@ -317,7 +317,7 @@ final class TypedResolver
 
             return;
         }
-        if ($node->type === NodeType::Image->value || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
+        if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
             return;
         }
         $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold(PlainText::of(

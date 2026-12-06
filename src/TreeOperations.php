@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Composer\InstalledVersions;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\ExportHeadingIds;
@@ -302,7 +303,12 @@ trait TreeOperations
      */
     public static function plainText(Node|array $nodes): string
     {
-        return PlainText::of($nodes instanceof Node ? [$nodes] : PlainText::nodes($nodes));
+        $nodes = $nodes instanceof Node ? [$nodes] : PlainText::nodes($nodes);
+        foreach ($nodes as $node) {
+            $node->syncKinds();
+        }
+
+        return PlainText::of($nodes);
     }
 
     /**
@@ -323,7 +329,8 @@ trait TreeOperations
      */
     public static function tableGrid(Node $table): array
     {
-        if ($table->type !== 'table') {
+        $table->syncKinds();
+        if ($table->kind !== NodeType::Table) {
             throw new OptionError('tableGrid: not a table node but ' . $table->type);
         }
 
