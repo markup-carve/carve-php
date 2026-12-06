@@ -88,15 +88,15 @@ final class TypedTableFactory
 
     private function checkRow(TableItem $item): void
     {
-        if ($item->attrs !== null || $item->cont !== []) {
-            throw new LogicException('Typed table row attributes and continuations are not implemented');
+        if ($item->cont !== []) {
+            throw new LogicException('Typed table continuations are not implemented');
         }
         foreach ($item->cells as $cell) {
-            if (
-                $cell->attrs !== null || $cell->mark !== '' || $cell->align !== null || $cell->valign !== null
-                || $cell->colspan !== 1 || $cell->rowspan !== 1
-            ) {
-                throw new LogicException('Typed table cell metadata and spans are not implemented');
+            if ($cell->mark !== '') {
+                throw new LogicException('Typed table span marks are not implemented');
+            }
+            if ($cell->joined || count($cell->lines) > 2) {
+                throw new LogicException('Typed joined table cells are not implemented');
             }
         }
     }
@@ -122,11 +122,24 @@ final class TypedTableFactory
             $children[] = $this->cell($cell);
         }
 
-        return new TableRow($children, pos: $this->positions?->typedPosition($item->start, $item->end));
+        return new TableRow(
+            $children,
+            attrs: $item->attrs?->finishTyped(),
+            pos: $this->positions?->typedPosition($item->start, $item->end),
+            lang: $item->attrs?->lang,
+        );
     }
 
     private function cell(TableCell $cell): ClosedCell
     {
+        if ($cell->span !== '') {
+            return new ClosedCell(
+                [],
+                false,
+                span: $cell->span,
+                pos: $this->positions?->typedPosition($cell->start, $cell->end),
+            );
+        }
         $paragraph = new CellParagraph([]);
         if ($cell->ce > $cell->cs) {
             $content = new Frame(Frame::PARAGRAPH, $cell->cs);
@@ -140,12 +153,18 @@ final class TypedTableFactory
         return new ClosedCell(
             children: [$paragraph],
             header: $cell->header,
+            colspan: $cell->colspan > 1 ? $cell->colspan : null,
+            rowspan: $cell->rowspan > 1 ? $cell->rowspan : null,
+            align: $cell->align,
+            valign: $cell->valign,
+            attrs: $cell->attrs?->finishTyped(),
             pos: $this->positions?->typedPosition($cell->start, $cell->end),
+            lang: $cell->attrs?->lang,
         );
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $rows
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $rows
      */
     private function groupPosition(array $rows): ?Position
     {

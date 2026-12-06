@@ -320,6 +320,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('tail', $table->children[2]->value);
     }
 
+    public function testTableRowAndCellAttributesCloseDirectly(): void
+    {
+        $source = "|={.head} Name |={>} Qty |\n|{.item} Ada |{?v} 3 |{.row}\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame(['row'], $table->children[1]->children[0]->attrs?->classes);
+        self::assertSame(['item'], $table->children[1]->children[0]->children[0]->attrs?->classes);
+        self::assertSame('bottom', $table->children[1]->children[0]->children[1]->valign);
+        self::assertSame('right', $table->children[0]->children[0]->children[1]->align);
+    }
+
     public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void
     {
         $source = "```js\nx\n```\n^ Example\n";
