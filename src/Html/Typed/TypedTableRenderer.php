@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
@@ -246,8 +245,8 @@ final class TypedTableRenderer
         }
         $first = '';
         $lead = $visible[0] ?? null;
-        if ($lead instanceof Paragraph && $lead->caption === null) {
-            $first = (string)$this->r->paragraph($lead, 0, false);
+        if ($lead instanceof BlockContent && $this->r->paragraphLike($lead)) {
+            $first = (string)$this->r->lead($lead, 0, false);
             array_shift($visible);
         }
         if ($visible === []) {
@@ -257,7 +256,7 @@ final class TypedTableRenderer
         foreach ($visible as $block) {
             $html = match (true) {
                 $block instanceof CellParagraph => $this->r->pad($depth + 1) . '<p>' . $this->inline->inlines($block->children) . '</p>',
-                $block instanceof Paragraph && $block->caption === null => $this->r->paragraph($block, $depth + 1, false),
+                $this->r->paragraphLike($block) => $this->r->lead($block, $depth + 1, false),
                 default => $this->r->block($block, $depth + 1),
             };
             if ($html !== null) {

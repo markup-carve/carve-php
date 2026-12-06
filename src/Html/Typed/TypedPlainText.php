@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
 use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
@@ -59,8 +60,9 @@ final class TypedPlainText
     /**
      * @param bool $source A smart punctuation node writes its source (`written()` while smart typography is off).
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
+     * @param array<string, string>|null $symbols Set for a caption label: a symbol writes its text (C2-B-208).
      */
-    public function __construct(private readonly bool $source, private readonly ?array $quotes)
+    public function __construct(private readonly bool $source, private readonly ?array $quotes, private readonly ?array $symbols = null)
     {
     }
 
@@ -103,6 +105,7 @@ final class TypedPlainText
             $node instanceof Autolink => $node->text ?? $node->href,
             $node instanceof CaptionNumber => $node->n === null ? '' : (string)$node->n,
             $node instanceof Ruby => $this->ruby($node),
+            $node instanceof Symbol && $this->symbols !== null => $this->symbols[$node->name] ?? ':' . $node->name . ':',
             default => '',
         };
     }

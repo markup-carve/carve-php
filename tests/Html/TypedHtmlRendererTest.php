@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Options;
@@ -132,6 +136,14 @@ final class TypedHtmlRendererTest extends TestCase
             ],
             'abbreviations' => ["*[HTML]: Hyper Text Markup Language\n\nThe HTML spec and [HTML]{abbr=\"x\"} here.\n", null],
             'block images' => ["{.p}\n![alt](i.png){.i}\n\n- ![x](a.png)\n\n  ![y](b.png)\n", null],
+            'unexpanded includes' => [
+                "{{ a.md }}\n\n> {{ \"b c.md\"#part @lines:1-3 @code }}\n\n- {{ d.md @cols:\"x,y\" }}\n- e\n\n"
+                . "{{ f.md }}\n^ A *caption*^[n]\n",
+                null,
+            ],
+            'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
+            'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
+            'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
         ];
     }
 
@@ -148,7 +160,7 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = "# A\n\nSee </#A>.\n";
+        $source = '{$v}: X' . "\n\n" . 'A {{ $v }}.' . "\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
@@ -175,6 +187,109 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertStringContainsString('<p>Long x.</p>', $html);
         self::assertStringNotContainsString('Not written.', $html);
         self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
+    }
+
+    /**
+     * An expanded include writes its blocks in its place, as if they stood there (HtmlRenderer::documentBlocks()).
+     */
+    public function testExpandedIncludesWriteTheirBlocks(): void
+    {
+        $files = ['p.crv' => "# Included\n\nOne paragraph.\n", 'q.crv' => "only\n"];
+        $options = new Options(includes: new Includes(
+            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+        ));
+        $source = "Before.\n\n{{ p.crv }}\n\n> {{ q.crv }}\n\n- {{ q.crv }}\n";
+        $doc = Carve::parse($source, $options);
+        $include = $doc->children[1];
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertInstanceOf(IncludeNode::class, $include);
+        self::assertNotNull($include->children);
+        self::assertNotNull($html);
+        self::assertStringContainsString('<p>One paragraph.</p>', $html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+        self::assertTrue(TypedSources::origin($doc)?->includes);
+    }
+
+    /**
+     * C2-H-206, C2-H-207: a renderer that takes the readonly node is called from the readonly path; a captioned block
+     * reaches it as the figure holds it, with only its line options.
+     */
+    public function testACodeBlockRendererOfReadonlyNodesIsCalledDirectly(): void
+    {
+        $seen = [];
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$seen): ?string {
+            $seen[] = $node->attrs?->keyValues;
+
+            return $node->syntax === 'php' ? '<div class="hl">' . $html . '</div>' : null;
+        });
+        $source = "```php\na\n```\n\n{.wide data-line-start=3}\n```js\nb\n```\n^ Caption\n\n> ```php\n> c\n> ```\n";
+        $doc = Carve::parse($source);
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertSame([null, [['data-line-start', '3']], null], $seen);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+    }
+
+    /**
+     * A document the readonly path gives up on midway asks the code block renderer once, on the engine path.
+     */
+    public function testACodeBlockRendererIsAskedOnceWhenTheRenderFallsBack(): void
+    {
+        $calls = 0;
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$calls): ?string {
+            $calls++;
+
+            return null;
+        });
+        $doc = Carve::parse("```php\na\n```\n\n" . '{$v}: X' . "\n\n" . 'A {{ $v }}.' . "\n");
+
+        self::assertNull((new TypedHtmlRenderer(self::engineOptions($options)))->render($doc));
+        self::assertSame(0, $calls);
+        Carve::render($doc, $options);
+        self::assertSame(1, $calls);
+    }
+
+    /**
+     * C2-H-096, C2-H-097: cross-references take the text of their target, by heading or by numbered caption, with
+     * the caption title under `xrefDisplay`.
+     */
+    public function testCrossReferencesTakeTheTextOfTheirTarget(): void
+    {
+        $source = "# Intro\n\n{#t}\n| a |\n|---|\n| 1 |\n^ Table #: Numbers -- all of them\n\n"
+            . "See </#Intro>, </#t>, </#t>{display=full} and </#missing>; [in a link </#t>](http://e.com).\n";
+        foreach ([null, new Options(xrefDisplay: true)] as $options) {
+            $doc = Carve::parse($source);
+
+            $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+            self::assertNotNull($html);
+            self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        }
+    }
+
+    /**
+     * A figure group or a note meets an expanded include as one block, which writes the included blocks.
+     */
+    public function testAnExpandedIncludeMetAsOneBlockWritesItsBlocks(): void
+    {
+        $files = ['a.md' => "Included *para*.\n"];
+        $options = new Options(includes: new Includes(
+            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+        ));
+        $source = "::: figure\n{{ a.md }}\n\n![i](i.png)\n^ cap\n:::\n\nx[^n]\n\n[^n]: {{ a.md }}\n";
+        $doc = Carve::parse($source, $options);
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertStringNotContainsString('{{', $html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
     }
 
     public function testOneRendererServesDocumentsInTurn(): void

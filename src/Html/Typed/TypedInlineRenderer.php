@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
@@ -110,6 +111,8 @@ final class TypedInlineRenderer
      * @var array<\MarkupCarve\Carve\Ast\Generated\Image>
      */
     public array $longImages = [];
+
+    private ?TypedXrefs $xrefs = null;
 
     private string $softBreak;
 
@@ -338,6 +341,7 @@ final class TypedInlineRenderer
             $node instanceof NonBreakingSpace => '&nbsp;',
             $node instanceof Abbreviation => $this->spans->abbreviation($node),
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
+            $node instanceof Xref => $this->xref($node),
             default => $this->rarer($node),
         };
     }
@@ -567,6 +571,22 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The readonly form of engine attributes; none at all is null.
+     */
+    public function attributesOf(?Attrs $attrs): ?Attributes
+    {
+        if ($attrs === null || ($attrs->id === null && $attrs->classes === [] && $attrs->pairs === [])) {
+            return null;
+        }
+
+        return new Attributes(
+            $attrs->id,
+            $attrs->classes === [] ? null : array_values($attrs->classes),
+            $attrs->pairs === [] ? null : array_values($attrs->pairs),
+        );
+    }
+
+    /**
      * The engine form of authored attributes, the value AttrWriter merges; null stays null.
      */
     public function attrsOf(?Attributes $attributes): ?Attrs
@@ -720,5 +740,32 @@ final class TypedInlineRenderer
             }
             $this->collectLongImages($node instanceof InlineFootnote ? $node->children : $this->plain->children($node));
         }
+    }
+
+    /**
+     * C2-H-096, C2-H-097: a cross-reference links to its target with the target's text; inside a link it writes the
+     * text alone. An unresolved one is its source.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function xref(Xref $node): string
+    {
+        $href = $node->href;
+        if ($href === null) {
+            return Escape::text('</#' . $node->key . '>');
+        }
+        $this->xrefs ??= new TypedXrefs($this->document ?? throw new UnsupportedNode(), $this->o, $this->plain);
+        $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display ?? '' : '') ?? Escape::text($node->key);
+        $this->spans->spend(strlen($text));
+        if ($this->linkDepth > 0) {
+            return $text;
+        }
+        if (!UrlPolicy::passes($href, $this->o)) {
+            // A denied destination is reported; the engine renderer owns the log.
+            throw new UnsupportedNode();
+        }
+
+        return '<a' . $this->aw->build([['href', $href]], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir, element: 'a')
+            . '>' . $text . '</a>';
     }
 }

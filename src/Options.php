@@ -187,6 +187,11 @@ final class Options
     public ?Closure $codeBlockRenderer = null;
 
     /**
+     * The `codeBlockRenderer` as given, when it takes the readonly node; the readonly renderer calls it directly.
+     */
+    public ?Closure $typedCodeBlockRenderer = null;
+
+    /**
      * @param array<string, mixed> $options
      * @param array<string>|null $stages
      *
@@ -531,6 +536,7 @@ final class Options
             throw new OptionError('option codeBlockRenderer: not a function');
         }
         $this->codeBlockRenderer = TypedCallbacks::codeBlockRenderer($value);
+        $this->typedCodeBlockRenderer = $this->codeBlockRenderer !== $value ? $value : null;
     }
 
     /**
