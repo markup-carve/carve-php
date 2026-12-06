@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -250,11 +252,24 @@ final class TypedHtmlRenderer
             $node instanceof BlockQuote => $this->quote($node, $depth),
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
+            default => $this->rareBlock($node, $depth),
+        };
+    }
+
+    /**
+     * The block kinds ordinary prose seldom holds, checked after the common ones.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function rareBlock(BlockContent $node, int $depth): ?string
+    {
+        return match (true) {
             $node instanceof DefinitionList => $this->definitionList($node, $depth),
             $node instanceof Div => $this->div($node, $depth),
             $node instanceof Admonition => $this->admonition($node, $depth),
             $node instanceof Directive => $this->directive($node, $depth),
             $node instanceof RawBlock => $this->rawBlock($node, $depth),
+            $node instanceof LineBlock => $this->lineBlock($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
             $node instanceof Frontmatter => null,
             default => throw new UnsupportedNode(),
@@ -516,6 +531,59 @@ final class TypedHtmlRenderer
         $open = '<aside' . $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, dir: $node->dir) . '>';
 
         return $this->container($open, '</aside>', $children, $depth);
+    }
+
+    /**
+     * C2-H-043, C2-H-136: stanzas of lines, an empty line between them; a line that ends in a hard break does not
+     * repeat the break between lines.
+     */
+    private function lineBlock(LineBlock $node, int $depth): string
+    {
+        $break = $this->o->xhtml ? "<br />\n" : "<br>\n";
+        $stanzas = [];
+        $lines = [];
+        $previous = null;
+        foreach ($node->children as $line) {
+            if (!$line instanceof Line) {
+                continue;
+            }
+            if ($line->children === []) {
+                if ($lines !== []) {
+                    $stanzas[] = $lines;
+                }
+                $lines = [];
+                $previous = null;
+
+                continue;
+            }
+            if ($previous !== null && $lines !== [] && $previous->children[count($previous->children) - 1] instanceof HardBreak) {
+                $last = count($lines) - 1;
+                if (str_ends_with($lines[$last], $break)) {
+                    $lines[$last] = substr($lines[$last], 0, -strlen($break));
+                }
+            }
+            $lines[] = $this->inline->verseLine($line->children);
+            $previous = $line;
+        }
+        if ($lines !== []) {
+            $stanzas[] = $lines;
+        }
+        $children = [];
+        foreach ($stanzas as $stanza) {
+            $children[] = $this->pad($depth + 1) . '<p>' . implode($break, $stanza) . '</p>';
+        }
+        $open = '<div' . $this->aw->build(
+            [],
+            null,
+            $this->inline->attrsOf($node->attrs),
+            $node->lang,
+            [],
+            ['line-block'],
+            style: ['align' => true],
+            dir: $node->dir,
+        ) . '>';
+
+        return $this->container($open, '</div>', $children, $depth);
     }
 
     /**
