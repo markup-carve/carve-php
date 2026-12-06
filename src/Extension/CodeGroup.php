@@ -133,7 +133,7 @@ final class CodeGroup
 
     private function wrapper(Node $node, RenderHost $host, string $role): string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $name = $this->groupLabel ?? $host->label('codeGroup', 'Code examples');
         $pairs = [];
@@ -240,7 +240,7 @@ final class CodeGroup
         }
         $marked = 0;
         foreach ($panels as $at => $panel) {
-            $attrs = $panel['block']->f['attrs'] ?? null;
+            $attrs = $panel['block']->attrs();
             if ($attrs instanceof Attrs && self::hasKey($attrs, 'selected')) {
                 $marked = $at;
 
@@ -289,7 +289,7 @@ final class CodeGroup
 
     private static function withoutSelected(Node $node): Node
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if (!$attrs instanceof Attrs || !self::hasKey($attrs, 'selected')) {
             return $node;
         }

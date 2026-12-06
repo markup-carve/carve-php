@@ -178,7 +178,7 @@ final class Extensions
      */
     public static function remainingAttrs(Node $div): ?Attrs
     {
-        $attrs = $div->f['attrs'] ?? null;
+        $attrs = $div->attrs();
         if (!$attrs instanceof Attrs) {
             return null;
         }
@@ -386,7 +386,7 @@ final class Extensions
         $inner = new Node('div', $node->children ?? []);
         Apparatus::walk($inner, self::lowered(...));
         $span = new Node('span', $inner->children);
-        $own = $node->f['attrs'] ?? null;
+        $own = $node->attrs();
         $attrs = $own instanceof Attrs ? clone $own : new Attrs();
         $attrs->classes = ['ext-' . PlainText::str($node->f['name'] ?? ''), ...$attrs->classes];
         $span->f['attrs'] = $attrs;
@@ -612,7 +612,7 @@ final class Extensions
     private function attach(Node $node, Claim $claim): void
     {
         $node->f['source'] = $claim->source;
-        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->node) : $claim->node->f['attrs'] ?? null;
+        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->node) : $claim->node->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }

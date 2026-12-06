@@ -140,7 +140,7 @@ final class FencedRender
      */
     private static function named(Node $node, string $cssClass, string $label): Node
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $authoredName = NodeAttributes::authored($attrs, 'aria-label') || NodeAttributes::authored($attrs, 'aria-labelledby');
         $pairs = [];
@@ -159,12 +159,12 @@ final class FencedRender
         $named = self::named($node, $cssClass, $label);
         $source = $node->f['source'] ?? null;
         $title = is_array($source) ? ($source['title'] ?? null) : null;
-        $authored = $node->f['attrs'] ?? null;
+        $authored = $node->attrs();
         if (!is_string($title) || NodeAttributes::authored($authored instanceof Attrs ? $authored : null, 'title')) {
             return $host->engineAttributes($named);
         }
         // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
-        $attrs = $named->f['attrs'] ?? null;
+        $attrs = $named->attrs();
         if (!$attrs instanceof Attrs) {
             return $host->engineAttributes($named);
         }

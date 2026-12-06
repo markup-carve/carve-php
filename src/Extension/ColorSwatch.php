@@ -193,7 +193,7 @@ final class ColorSwatch
         $render = static function (Node $node, RenderHost $host) use ($position, $shape, $tint, $reveal): string {
             $props = $node->f['props'] ?? null;
             $value = is_array($props) ? PlainText::str($props['value'] ?? '') : '';
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $attrs = $attrs instanceof Attrs ? $attrs : null;
             if (self::safeColor($value) === null) {
                 // C2-X-035: the fallback of a node with attributes stands in a span that carries them.

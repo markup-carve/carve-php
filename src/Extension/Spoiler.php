@@ -68,7 +68,7 @@ final class Spoiler
      */
     private static function span(Node $node, RenderHost $host, array $classes): string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
         $attrs->classes = [...$classes, ...$attrs->classes];
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
@@ -84,7 +84,7 @@ final class Spoiler
         $title = $title === '' ? RenderHost::escapeText($host->label('spoiler', 'Spoiler')) : $title;
         $heading = '<h3 class="spoiler-title">' . $title . '</h3>';
         $base = clone $node;
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $base->f['attrs'] = AuthorAttrs::withClass($attrs instanceof Attrs ? $attrs : null, 'spoiler-revealed');
 
         return Details::container(

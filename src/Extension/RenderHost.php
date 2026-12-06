@@ -76,14 +76,12 @@ final class RenderHost
      */
     public function forTyped(TypedNodeMap $map): self
     {
-        $blocks = $this->blocks;
-        $inlines = $this->inlines;
-        $plainText = $this->plainText;
+        $helpers = new TypedRenderHelpers($this->blocks, $this->inlines, $this->plainText, $map);
 
         return new self(
-            static fn (array $nodes, int $depth = 0): string => $blocks($map->engineNodes($nodes), $depth),
-            static fn (array $nodes): string => $inlines($map->engineNodes($nodes)),
-            static fn (array $nodes): string => $plainText($map->engineNodes($nodes)),
+            $helpers->blocks(...),
+            $helpers->inlines(...),
+            $helpers->plainText(...),
             $this->nextId,
             $this->profile,
             $this->groupLabel,

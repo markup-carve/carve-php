@@ -172,7 +172,7 @@ final class Apparatus
     {
         $ids = [];
         self::walk($view, static function (Node $node) use (&$ids): null {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             if ($attrs instanceof Attrs && $attrs->id !== null) {
                 $ids[$attrs->id] = true;
             }
@@ -276,7 +276,7 @@ final class Apparatus
      */
     public static function inlineAttributes(Node $node, RenderHost $host, string $base, Closure $drop, ?string $element = null): string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
         $attrs->classes = [$base, ...$attrs->classes];
         $attrs->pairs = array_values(array_filter($attrs->pairs, static fn (array $pair): bool => !$drop($pair[0])));
@@ -291,7 +291,7 @@ final class Apparatus
      */
     public static function attribute(Node $node, string $key): ?string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $found = null;
         foreach ($attrs instanceof Attrs ? $attrs->pairs : [] as [$name, $value]) {
             if ($name === $key) {

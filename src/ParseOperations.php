@@ -437,7 +437,7 @@ trait ParseOperations
         $pending = [$doc];
         while ($pending !== []) {
             $node = array_pop($pending);
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             if ($attrs instanceof Attrs && $attrs->id !== null) {
                 $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
             }

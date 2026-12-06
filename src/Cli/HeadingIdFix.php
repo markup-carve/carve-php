@@ -83,7 +83,7 @@ final class HeadingIdFix
         $taken = [];
         $stems = [];
         foreach ($nodes as $node) {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $id = $attrs instanceof Attrs ? $attrs->id : null;
             if (is_string($id)) {
                 $taken[$id] = true;

@@ -116,6 +116,13 @@ final class Node
         $this->children = $children;
     }
 
+    public function attrs(): ?Attrs
+    {
+        $attrs = $this->f['attrs'] ?? null;
+
+        return $attrs instanceof Attrs ? $attrs : null;
+    }
+
     /**
      * @param string $type
      * @param int $start

@@ -490,7 +490,7 @@ final class Exporter
             'shortcut' => '',
             default => '[' . $key . ']',
         };
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
 
         return $label . InlineRenderer::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
@@ -794,12 +794,12 @@ final class Exporter
     /**
      * The value of an authored key of `$attrs`, matched as written.
      *
-     * @param mixed $attrs
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param string $key
      *
      * @return string|null
      */
-    public static function attrValue(mixed $attrs, string $key): ?string
+    public static function attrValue(?Attrs $attrs, string $key): ?string
     {
         if (!$attrs instanceof Attrs) {
             return null;

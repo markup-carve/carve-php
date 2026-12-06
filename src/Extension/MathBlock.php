@@ -21,7 +21,7 @@ final class MathBlock
     public static function bundle(string $language = 'math', ?Closure $build = null): Bundle
     {
         $open = static function (Node $node, RenderHost $host): string {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $role = $attrs instanceof Attrs && NodeAttributes::authored($attrs, 'role') ? [] : [['role', 'math']];
 
             return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['math', 'display'], $role)) . '>';

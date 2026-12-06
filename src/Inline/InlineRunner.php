@@ -160,7 +160,7 @@ final class InlineRunner
      */
     private function slots(Node $node, int $hard): int
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($node->type === 'div' && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
             $hard = Scanner::HARD_BREAKS;
         }

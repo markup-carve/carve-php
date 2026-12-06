@@ -54,7 +54,7 @@ final class AbbreviationSource
     public static function attributes(Node $node, RenderLog $log): string
     {
         $parts = [];
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
             if ($attrs->id !== null && strpbrk($attrs->id, "\r\n") === false) {
                 $parts[] = self::name($attrs->id) ? '#' . $attrs->id : 'id=' . self::quoted($attrs->id);

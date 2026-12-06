@@ -80,7 +80,7 @@ final class Section
     private static function findIn(array $list, string $name, bool $heading): ?array
     {
         foreach ($list as $index => $node) {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $authored = $attrs instanceof Attrs ? $attrs->id : null;
             $generated = $node->f['generatedId'] ?? null;
             if ($heading && $node->type === 'heading' && ($authored === $name || $generated === $name)) {

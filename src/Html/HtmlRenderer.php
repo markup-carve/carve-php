@@ -548,7 +548,7 @@ final class HtmlRenderer
         if (!$this->o->roundtrip) {
             return [];
         }
-        $attrs = $heading->f['attrs'] ?? null;
+        $attrs = $heading->attrs();
         if ($attrs instanceof Attrs && $attrs->id !== null) {
             return [['data-carve-explicit-id', null]];
         }
@@ -921,7 +921,7 @@ final class HtmlRenderer
             $inner->start = $inner->ownStart;
         }
         $figure = $node;
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($node->type === 'code_block' && $attrs instanceof Attrs) {
             [$outer, $line] = self::splitLineOptions($attrs);
             if ($line !== null) {
@@ -1063,7 +1063,7 @@ final class HtmlRenderer
         bool $block = true,
         ?string $element = null,
     ): string {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
         if (
             $attrs === null && $lang === null && !isset($node->f['dir']) && $structural === [] && $base === [] && $tail === []
@@ -1273,8 +1273,8 @@ final class HtmlRenderer
 
     private function imageParagraph(Node $image, Node $node, int $depth): string
     {
-        $attrs = $node->f['attrs'] ?? null;
-        $own = $image->f['attrs'] ?? null;
+        $attrs = $node->attrs();
+        $own = $image->attrs();
         if ($attrs instanceof Attrs) {
             $attrs = clone $attrs;
             if ($own instanceof Attrs) {
@@ -1357,7 +1357,7 @@ final class HtmlRenderer
         ) {
             return $this->plainHeading($node, $level, $depth, $inSection);
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $lang = is_string($node->f['lang'] ?? null) ? $node->f['lang'] : null;
         $id = $inSection ? '' : $this->headingElementId($node);
@@ -1418,7 +1418,7 @@ final class HtmlRenderer
     private function codeBlock(Node $node): string
     {
         $structural = [];
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $title = $node->f['title'] ?? null;
         if (is_array($title) && !($attrs instanceof Attrs && $attrs->get('title') !== null)) {
             $structural[] = ['title', PlainText::of(PlainText::nodes($title))];
@@ -2246,7 +2246,7 @@ final class HtmlRenderer
         }
         $inner = clone $node;
         $figure = clone $node;
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
             [$outer, $kept] = self::splitLineOptions($attrs, self::RENDERER_KEYS);
             $figure->f['attrs'] = $outer;

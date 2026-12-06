@@ -188,7 +188,7 @@ final class Attrs
         if ($this->id === null && $this->classes === [] && $this->pairs === []) {
             return;
         }
-        $existing = $node->f['attrs'] ?? null;
+        $existing = $node->attrs();
         if ($existing instanceof self) {
             $existing->merge($this);
             if ($node->type !== 'span') {

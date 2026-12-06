@@ -1022,7 +1022,7 @@ final class Text
         $key = $this->clean($raw);
         // An unresolved reference stays as typed and unstyled: the construct did not form.
         if (Exporter::noteNumber($node) === null && !isset($this->footnotes[$raw])) {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $lang = $node->f['lang'] ?? null;
             if (
                 $attrs instanceof Attrs && $attrs->id === null && count($attrs->classes) === 1
@@ -1285,7 +1285,7 @@ final class Text
      */
     private function span(Node $node): string
     {
-        $abbr = Exporter::attrValue($node->f['attrs'] ?? null, 'abbr');
+        $abbr = Exporter::attrValue($node->attrs(), 'abbr');
         if ($abbr === null) {
             return $this->inlines($node->children ?? []);
         }

@@ -30,7 +30,7 @@ final class TableInclude
      */
     public static function build(Node $include, string $source, int $start, array $options, int $firstByte, int $lastByte): array
     {
-        $attrs = $include->f['attrs'] ?? null;
+        $attrs = $include->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $frame = new Frame(Frame::CODE, $start + $firstByte);
         $last = substr($source, $firstByte, $lastByte - $firstByte);

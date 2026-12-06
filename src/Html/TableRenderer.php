@@ -70,7 +70,7 @@ final class TableRenderer
                     . $pad . '</' . $tag . '>';
             }
         }
-        $attrs = $table->f['attrs'] ?? null;
+        $attrs = $table->attrs();
         $copy = null;
         if ($attrs instanceof Attrs) {
             $copy = clone $attrs;
@@ -210,7 +210,7 @@ final class TableRenderer
             $header = ($cell->f['header'] ?? false) === true || $rowHead;
             $tag = $header ? 'th' : 'td';
             $column = $columns[$index] ?? null;
-            $authored = $cell->f['attrs'] ?? null;
+            $authored = $cell->attrs();
             if ($authored instanceof Attrs) {
                 $authored = clone $authored;
                 $authored->pairs = array_values(array_filter(
