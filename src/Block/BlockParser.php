@@ -134,11 +134,18 @@ final class BlockParser
                     continue;
                 }
             }
-            if (!$this->plusLine($pos, $end)) {
-                $this->feed($pos, $end);
+            if (($this->plus !== null || $s[$pos] === '+') && $this->plusLine($pos, $end)) {
+                $pos = $next;
+
+                continue;
             }
-            $this->prevLs = $pos;
-            $this->prevLe = $end;
+            if ($this->region !== null) {
+                $this->regionLine($pos, $end);
+            } elseif ($pos === $end && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
+                $this->emptyLine();
+            } else {
+                $this->line($pos, $end);
+            }
             $pos = $next;
         }
         $this->plusAtEnd();
@@ -1446,7 +1453,7 @@ final class BlockParser
         $content = $m->content;
         $this->i = $content;
         $this->col = $c + self::width($this->s, $j, $content);
-        if ($this->markerPlus($content)) {
+        if ($content < $this->le && $this->s[$content] === '+' && $this->markerPlus($content)) {
             return;
         }
         $this->openLine(count($this->stack) - 1, $content, $this->col);

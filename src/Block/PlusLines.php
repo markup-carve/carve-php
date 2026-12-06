@@ -20,9 +20,6 @@ trait PlusLines
 
     private bool $virtual = false;
 
-    private int $prevLs = -1;
-
-    private int $prevLe = -1;
 
     /**
      * Whether an opaque body was open when the region line now being reread started.
@@ -34,8 +31,6 @@ trait PlusLines
         $this->plus = null;
         $this->region = null;
         $this->virtual = false;
-        $this->prevLs = -1;
-        $this->prevLe = -1;
         $this->bodyBefore = false;
         $this->plusEvents = [];
     }
@@ -75,9 +70,10 @@ trait PlusLines
         $top = count($this->stack) - 1;
         $host = $this->stack[$top];
         $reason = null;
-        if ($this->prevLs < 0) {
+        $first = str_starts_with($this->s, "\u{FEFF}") ? 3 : 0;
+        if ($ls <= $first) {
             $reason = PlusEvent::OTHER;
-        } elseif ($this->blankOrQuotes($this->prevLs, $this->prevLe)) {
+        } elseif ($this->blankAbove($ls)) {
             $reason = PlusEvent::BLANK_ABOVE;
         } elseif ($host->kind !== Frame::ITEM && $host->kind !== Frame::QUOTE) {
             $reason = PlusEvent::OTHER;
@@ -468,16 +464,19 @@ trait PlusLines
     }
 
     /**
-     * C2-B-242: a blank line, or a line of quote marks only, above a plus.
+     * C2-B-242: whether the line above the plus is blank or holds only quote marks.
      *
-     * @param int $ls
-     * @param int $le
+     * @param int $ls The start of the plus line.
      *
      * @return bool
      */
-    private function blankOrQuotes(int $ls, int $le): bool
+    private function blankAbove(int $ls): bool
     {
-        return strspn($this->s, " \t>", $ls, $le - $ls) === $le - $ls;
+        $end = $ls - 1;
+        $start = $end > 0 ? strrpos($this->s, "\n", $end - 1 - strlen($this->s)) : false;
+        $start = $start === false ? 0 : $start + 1;
+
+        return strspn($this->s, " \t>\r", $start, $end - $start) === $end - $start;
     }
 
     private function insideItemOrQuote(): bool
