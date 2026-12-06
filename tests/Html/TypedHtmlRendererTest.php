@@ -187,6 +187,10 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'verse lines with inline elements' => [
+                "::: |\n  *lead  em*  tail\n   [link  text](http://e.com)  x\n_a_ `c`  [s  p]{.x} ^[n  1]\n\n  *  *\n:::\n",
+                null,
+            ],
             'placed notes' => [
                 "# A\n\nx[^a] y^[inline]\n\n::: footnotes\nBefore the notes.\n:::\n\n## B\n\nz[^b]\n\n> ::: footnotes\n> :::\n\n"
                 . "[^a]: Note a.\n\n[^b]: Note b[^a].\n",

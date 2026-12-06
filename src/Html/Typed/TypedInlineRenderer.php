@@ -97,6 +97,13 @@ final class TypedInlineRenderer
 
     private ?VerseText $verseText = null;
 
+    /**
+     * Set while a line of a line block is written.
+     */
+    private bool $verse = false;
+
+    private bool $verseLead = false;
+
     public TypedSpans $spans;
 
     /**
@@ -139,6 +146,9 @@ final class TypedInlineRenderer
      */
     public function inlines(array $nodes, bool $nested = false): string
     {
+        if ($this->verse) {
+            return $this->verseInlines($nodes, $nested);
+        }
         $out = '';
         try {
             foreach ($nodes as $node) {
@@ -159,48 +169,58 @@ final class TypedInlineRenderer
     }
 
     /**
-     * C2-H-043: one line of a line block, its whitespace kept. A line with an element that holds inlines or with a
-     * comment takes the engine path, whose verse state reaches into nested lists.
+     * C2-H-043: one line of a line block, its whitespace kept. Text inside an element is never the lead of its line.
+     * A comment takes the engine path, which drops the breaks beside it.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     public function verseLine(array $nodes): string
     {
         $this->verseText ??= new VerseText();
-        $out = '';
-        $lead = true;
-        foreach ($nodes as $node) {
-            $written = strlen($out);
-            if ($node instanceof Text) {
-                $out .= $this->verseText->write($node->value, $lead);
-            } elseif ($node instanceof SoftBreak) {
-                $out .= $this->softBreak;
-            } else {
-                $out .= $this->verseLeaf($node);
-            }
-            // A node that writes nothing leaves the lead of the line in place.
-            $lead = $lead && strlen($out) === $written;
+        $this->verse = true;
+        $this->verseLead = true;
+        try {
+            return $this->verseInlines($nodes, false);
+        } finally {
+            $this->verse = false;
+            $this->verseLead = false;
         }
-
-        return $out;
     }
 
     /**
-     * An inline of a line that holds no inlines of its own, which verse does not change.
+     * InlineRenderer::inlines() in verse: text keeps its whitespace, the lead of the line until something is written.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function verseLeaf(InlineContent $node): string
+    private function verseInlines(array $nodes, bool $nested): string
     {
-        if (
-            $node instanceof HardBreak || $node instanceof Code || $node instanceof SmartPunctuation
-            || $node instanceof Image || $node instanceof Math || $node instanceof NonBreakingSpace
-            || $node instanceof RawInline || $node instanceof LiteralInline || $node instanceof CriticComment
-        ) {
-            return $this->other($node);
+        $verseText = $this->verseText ?? throw new UnsupportedNode();
+        $restore = $nested && $this->verseLead;
+        if ($restore) {
+            $this->verseLead = false;
+        }
+        $out = '';
+        foreach ($nodes as $node) {
+            $written = strlen($out);
+            $out .= match (true) {
+                $node instanceof Text => $verseText->write($node->value, $this->verseLead),
+                $node instanceof SoftBreak => $this->softBreak,
+                $node instanceof Comment => throw new UnsupportedNode(),
+                default => $this->other($node),
+            };
+            // A node that writes nothing leaves the lead of the line in place.
+            if ($this->verseLead && strlen($out) > $written) {
+                $this->verseLead = false;
+            }
+        }
+        if ($restore) {
+            $this->verseLead = true;
         }
 
-        throw new UnsupportedNode();
+        return $out;
     }
 
     /**
