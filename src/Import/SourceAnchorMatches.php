@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use SplPriorityQueue;
+
 /**
  * Explicit source anchors available to parser-created anchor clones.
  *
@@ -46,26 +48,62 @@ final class SourceAnchorMatches
 
     public function matchClones(): void
     {
+        if ($this->clones === []) {
+            return;
+        }
+        $queries = [];
         foreach ($this->clones as $clone) {
             $position = $this->firstSourcePosition($clone);
-            if ($position === null) {
+            if ($position !== null) {
+                $queries[serialize($clone->attrs)][] = ['node' => $clone, 'position' => $position];
+            }
+        }
+        $groups = [];
+        foreach ($this->anchors as $anchor) {
+            $key = serialize($anchor['attrs']);
+            if (isset($queries[$key])) {
+                $groups[$key][] = ['start' => $anchor['start'], 'end' => $anchor['end']];
+            }
+        }
+        foreach ($queries as $key => $clones) {
+            if (isset($groups[$key])) {
+                $this->matchGroup($groups[$key], $clones);
+            }
+        }
+    }
+
+    /**
+     * @param list<array{start: int, end: int}> $anchors
+     * @param list<array{node: \MarkupCarve\Carve\Import\HtmlNode, position: int}> $clones
+     */
+    private function matchGroup(array $anchors, array $clones): void
+    {
+        usort($anchors, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
+        usort($clones, static fn (array $a, array $b): int => $a['position'] <=> $b['position']);
+        $active = new SplPriorityQueue();
+        $active->setExtractFlags(SplPriorityQueue::EXTR_DATA);
+        $next = 0;
+        $count = count($anchors);
+        foreach ($clones as $clone) {
+            $position = $clone['position'];
+            while ($next < $count && $anchors[$next]['start'] <= $position) {
+                $active->insert($anchors[$next], $anchors[$next]['start']);
+                $next++;
+            }
+            while (!$active->isEmpty()) {
+                /** @var array{start: int, end: int} $top */
+                $top = $active->top();
+                if ($top['end'] >= $position) {
+                    break;
+                }
+                $active->extract();
+            }
+            if ($active->isEmpty()) {
                 continue;
             }
-            $origin = null;
-            foreach ($this->anchors as $candidate) {
-                if ($candidate['attrs'] !== $clone->attrs || $candidate['start'] > $position || $candidate['end'] < $position) {
-                    continue;
-                }
-                if ($origin === null || $candidate['start'] > $origin['start']) {
-                    $origin = $candidate;
-                }
-            }
-            if ($origin !== null) {
-                $this->reports[spl_object_id($clone)] = [
-                    'start' => $origin['start'],
-                    'end' => $origin['end'],
-                ];
-            }
+            /** @var array{start: int, end: int} $origin */
+            $origin = $active->top();
+            $this->reports[spl_object_id($clone['node'])] = $origin;
         }
     }
 
