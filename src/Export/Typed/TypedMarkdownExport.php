@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
@@ -30,22 +29,24 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\Exporter;
+use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
 /**
- * The Markdown export of a readonly document, the output of Markdown for the kinds it covers. It returns null for a
- * document with a node Markdown would record a loss for, or one it does not write, and the caller exports it on the
- * engine path with the same bytes.
+ * The Markdown export of a readonly document, the output and the losses of Markdown for the kinds it covers. It
+ * returns null for a document with a kind it does not write, and the caller exports it on the engine path.
  *
  * @internal
  */
@@ -59,16 +60,29 @@ final class TypedMarkdownExport
 
     private TypedMarkdownTables $tables;
 
+    private TypedMarkdownFlattened $flattened;
+
     public function __construct(private Options $o)
     {
     }
 
-    public function export(Document $doc): ?string
+    /**
+     * The export and its losses, or null for the engine path.
+     */
+    public function export(Document $doc): ?ExportResult
+    {
+        $output = $this->write($doc);
+
+        return $output === null ? null : $this->run->losses->finish($doc, $output, $this->o);
+    }
+
+    private function write(Document $doc): ?string
     {
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves);
-        $this->tables = new TypedMarkdownTables($this, $this->inline);
+        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run);
+        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc);
@@ -119,7 +133,7 @@ final class TypedMarkdownExport
         if ($node instanceof ListNode) {
             $mark = $this->listMark($node);
             $used = $run->previous === $mark ? $this->alternateMark($mark) : $mark;
-            $this->attributesLoss($node->attrs);
+            $this->attributesLoss($node, $node->attrs);
             $run->out .= $this->list($node, $used);
             $run->previous = $used;
 
@@ -132,26 +146,28 @@ final class TypedMarkdownExport
 
     /**
      * The containers Markdown has no form for; a div records a loss, and an unexpanded include writes its source line.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function writeFlat(BlockRun $run, BlockContent $node): bool
     {
         if ($node instanceof Admonition || $node instanceof Directive) {
-            $this->attributesLoss($node->attrs);
+            $this->attributesLoss($node, $node->attrs);
             $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
             $this->writeBlocks($run, $node->children);
 
             return true;
         }
         if ($node instanceof DefinitionList) {
-            $this->attributesLoss($node->attrs);
+            $this->attributesLoss($node, $node->attrs);
             $this->definitionList($run, $node);
 
             return true;
         }
         if ($node instanceof IncludeNode) {
-            $this->include($run, $node->children ?? throw new UnsupportedNode());
+            if ($node->children === null) {
+                $this->writeText($run, $this->flattened->unexpandedInclude($node));
+            } else {
+                $this->include($run, $node->children);
+            }
 
             return true;
         }
@@ -204,26 +220,12 @@ final class TypedMarkdownExport
     }
 
     /**
-     * Markdown::attributesLoss(): Markdown drops the attributes of a block, which records a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Markdown::attributesLoss(): Markdown drops the attributes of a block.
      */
-    private function attributesLoss(?Attributes $attrs): void
+    private function attributesLoss(Node $node, ?Attributes $attrs): void
     {
         if ($attrs !== null && Markdown::hasAttributes($this->run->nodes->attrs($attrs))) {
-            throw new UnsupportedNode();
-        }
-    }
-
-    /**
-     * A flattened caption records a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function noCaption(?Caption $caption): void
-    {
-        if ($caption !== null) {
-            throw new UnsupportedNode();
+            $this->run->losses->record($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
         }
     }
 
@@ -241,9 +243,10 @@ final class TypedMarkdownExport
             $node instanceof Heading => $this->heading($node),
             $node instanceof CodeBlock => $this->codeBlock($node),
             $node instanceof BlockQuote => $this->quote($node),
-            $node instanceof ListNode => $this->attributed($node->attrs, fn (): string => $this->list($node, $this->listMark($node))),
-            $node instanceof ThematicBreak => $this->attributed($node->attrs, static fn (): string => "---\n\n"),
-            $node instanceof Table => $this->attributed($node->attrs, fn (): string => $this->tables->table($node)),
+            $node instanceof ListNode
+                => $this->attributed($node, $node->attrs, fn (): string => $this->list($node, $this->listMark($node))),
+            $node instanceof ThematicBreak => $this->attributed($node, $node->attrs, static fn (): string => "---\n\n"),
+            $node instanceof Table => $this->attributed($node, $node->attrs, fn (): string => $this->tables->table($node)),
             default => $this->rareBlock($node),
         };
     }
@@ -254,40 +257,43 @@ final class TypedMarkdownExport
     private function rareBlock(BlockContent $node): string
     {
         return match (true) {
-            $node instanceof LineBlock => $this->attributed($node->attrs, fn (): string => $this->lineBlock($node)),
-            $node instanceof FigureGroup => $this->attributed($node->attrs, fn (): string => $this->figureGroup($node)),
+            $node instanceof LineBlock => $this->attributed($node, $node->attrs, fn (): string => $this->lineBlock($node)),
+            $node instanceof FigureGroup => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->figureGroup($node)),
+            $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
             $node instanceof AbbreviationDef
                 => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter => '',
-            // Raw blocks record a loss; divs, extensions and snippets have writers of their own.
+            // Divs, extensions and snippets have writers of their own.
             default => throw new UnsupportedNode(),
         };
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \Closure(): string $write
      */
-    private function attributed(?Attributes $attrs, Closure $write): string
+    private function attributed(Node $node, ?Attributes $attrs, Closure $write): string
     {
-        $this->attributesLoss($attrs);
+        $this->attributesLoss($node, $attrs);
 
         return $write();
     }
 
     private function paragraph(Paragraph $node): string
     {
-        $this->noCaption($node->caption);
-        $this->attributesLoss($node->attrs);
+        $this->attributesLoss($node, $node->attrs);
 
-        return Markdown::paragraphText($this->inline->inlines($node->children)) . "\n\n";
+        $written = Markdown::paragraphText($this->inline->inlines($node->children)) . "\n\n";
+
+        return $this->flattened->captioned($node, $written, $node->caption, "\n");
     }
 
     private function heading(Heading $node): string
     {
-        $this->attributesLoss($node->attrs);
+        $this->attributesLoss($node, $node->attrs);
         $inline = $this->oneLine($node->children);
         $text = Markdown::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
         // A closing run of `#` would be read as the optional closing sequence.
@@ -311,22 +317,21 @@ final class TypedMarkdownExport
 
     private function codeBlock(CodeBlock $node): string
     {
-        $this->noCaption($node->caption);
-        $this->attributesLoss($node->attrs);
+        $this->attributesLoss($node, $node->attrs);
         $content = Markdown::clean($node->value);
         $info = $this->fenceInfo($node);
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
         $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
 
-        return $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
+        $written = $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
+
+        return $this->flattened->captioned($node, $written, $node->caption, "\n");
     }
 
     /**
      * Markdown::fenceInfo(): the language, the title in quotes where there is a language, and the group label. A title
      * without a language records a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function fenceInfo(CodeBlock $node): string
     {
@@ -337,7 +342,11 @@ final class TypedMarkdownExport
         }
         $info = $token;
         if ($title !== null) {
-            $info .= $token !== '' ? ' "' . Markdown::escapeTitle($title) . '"' : throw new UnsupportedNode();
+            if ($token !== '') {
+                $info .= ' "' . Markdown::escapeTitle($title) . '"';
+            } else {
+                $this->run->losses->record($node, 'fence-title-dropped', 'Dropped a code fence title without a language in Markdown');
+            }
         }
         $label = $node->groupLabel ?? '';
 
@@ -346,10 +355,15 @@ final class TypedMarkdownExport
 
     private function quote(BlockQuote $node): string
     {
-        $this->noCaption($node->caption);
-        $this->attributesLoss($node->attrs);
+        $this->attributesLoss($node, $node->attrs);
+        $this->flattened->quoteDepth++;
+        try {
+            $quoted = Markdown::quote($this->blocks($node->children));
+        } finally {
+            $this->flattened->quoteDepth--;
+        }
 
-        return Markdown::quote($this->blocks($node->children));
+        return $this->flattened->captioned($node, $quoted, $node->caption, "\n\n");
     }
 
     /**
@@ -426,7 +440,7 @@ final class TypedMarkdownExport
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
         if ($ordered && $marker->style !== '1') {
-            throw new UnsupportedNode();
+            $this->run->losses->record($node, 'list-style-dropped', 'Dropped the ordered list style "' . $marker->style . '" in Markdown');
         }
         $tight = $node->spacing === 'tight';
         $counter = $ordered ? $marker->start ?? 1 : 1;
@@ -505,25 +519,6 @@ final class TypedMarkdownExport
         }
 
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
-    }
-
-    /**
-     * Markdown::figureGroup(): its panels one after another. A caption on the group or on a panel records a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function figureGroup(FigureGroup $node): string
-    {
-        $this->noCaption($node->caption);
-        $out = '';
-        foreach ($node->children as $child) {
-            if (($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null) {
-                throw new UnsupportedNode();
-            }
-            $out .= $this->block($child);
-        }
-
-        return $out;
     }
 
     /**

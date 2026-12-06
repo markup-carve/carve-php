@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\Markdown;
@@ -90,18 +91,22 @@ final class TypedMarkdownLeaves
     }
 
     /**
-     * Exporter::allowedDestination(): a denied destination records a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Exporter::allowedDestination(): the destination of a link or an image, empty where the URL policy denies its scheme.
      */
-    public function allowed(string $url): string
+    public function allowed(string $url, Node $node): string
     {
-        return UrlPolicy::passes($url, $this->o) ? $url : throw new UnsupportedNode();
+        if (UrlPolicy::passes($url, $this->o)) {
+            return $url;
+        }
+        $message = $node instanceof Image ? 'Blanked a denied image source' : 'Blanked a denied destination scheme';
+        $this->run->losses->record($node, 'destination-denied', $message, 'error');
+
+        return '';
     }
 
-    public function linkDestination(string $href): string
+    public function linkDestination(string $href, Node $node): string
     {
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($href)));
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($href)), $node);
         if (str_starts_with($allowed, '#')) {
             $slug = $this->slugs[Markdown::safeDecode(substr($allowed, 1))] ?? null;
             if ($slug !== null) {
@@ -149,7 +154,7 @@ final class TypedMarkdownLeaves
         if ($node->key !== null && $node->src === null) {
             return '![' . $alt . '\]' . Markdown::escapeText($this->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang));
         }
-        $src = Markdown::destinationText($this->allowed(Exporter::stripBidi(Markdown::clean($node->src ?? ''))));
+        $src = Markdown::destinationText($this->allowed(Exporter::stripBidi(Markdown::clean($node->src ?? '')), $node));
         $title = $this->linkTitle($node->tooltip, $node->attrs, $node->key);
 
         return '![' . $alt . '](' . $src . ($title === null ? '' : ' "' . Markdown::escapeTitle($title) . '"') . ')';
@@ -161,7 +166,7 @@ final class TypedMarkdownLeaves
         if ($this->run->linkDepth > 0) {
             return Markdown::escapeText($label);
         }
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)));
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)), $node);
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title !== null) {
             return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed)
@@ -200,7 +205,7 @@ final class TypedMarkdownLeaves
 
             return '</#' . ($this->run->linkDepth > 0 ? Markdown::escapeLabelBrackets($key) : $key) . '>';
         }
-        $this->run->derive($text);
+        $text = $this->run->derive($node, $text) ? $text : $node->key;
         $slug = $this->slugs[Markdown::safeDecode(substr($node->href ?? '', 1))] ?? null;
         if ($this->run->linkDepth > 0 || $slug === null) {
             return Markdown::escapeText($text);
@@ -236,10 +241,9 @@ final class TypedMarkdownLeaves
         if ($node->expansion === null) {
             throw new UnsupportedNode();
         }
-        if ($insideAbbr) {
+        if ($insideAbbr || !$this->run->derive($node, $node->expansion)) {
             return $term;
         }
-        $this->run->derive($node->expansion);
 
         return '<abbr title="' . Markdown::escapeAttribute($node->expansion) . '">' . $term . '</abbr>';
     }
@@ -249,7 +253,7 @@ final class TypedMarkdownLeaves
         if ($referenced) {
             return '';
         }
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)));
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)), $node);
         $href = $allowed === '' ? '<>' : Markdown::destinationText($allowed);
         $title = $node->tooltip === null ? '' : ' "' . Markdown::escapeTitle($node->tooltip) . '"';
 

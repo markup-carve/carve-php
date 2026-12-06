@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
@@ -479,9 +480,26 @@ final class TypedMarkdownInlines
             $node instanceof FootnoteRef => $this->leaves->footnoteRef($node),
             $node instanceof InlineFootnote => $this->inlineFootnote($node),
             $node instanceof Abbreviation => $this->leaves->abbreviation($node, $this->abbrDepth > 0),
-            // Ruby, raw inlines and extensions record a loss or have writers of their own.
+            $node instanceof RawInline => $this->rawInline($node),
+            // Ruby and extensions have writers of their own.
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * Markdown::rawInline(): raw HTML escaped, any other format dropped.
+     */
+    private function rawInline(RawInline $node): string
+    {
+        if ($node->format !== 'html') {
+            $message = 'Dropped inline raw format "' . $node->format . '" while rendering markdown';
+            $this->run->losses->record($node, 'raw-format-dropped', $message);
+
+            return '';
+        }
+        $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
+
+        return Markdown::escapeRawHtml($node->value);
     }
 
     private function escapedLiteral(InlineContent $node, string $text): string
@@ -574,7 +592,7 @@ final class TypedMarkdownInlines
         if ($this->run->linkDepth > 0) {
             return $this->inlines($node->children);
         }
-        $destination = $this->leaves->linkDestination($node->href ?? '');
+        $destination = $this->leaves->linkDestination($node->href ?? '', $node);
         $this->run->linkDepth++;
         try {
             $text = $this->inlines($node->children);
@@ -598,10 +616,9 @@ final class TypedMarkdownInlines
         } finally {
             $this->abbrDepth--;
         }
-        if ($abbr === '') {
+        if ($abbr === '' || !$this->run->derive($node, $abbr)) {
             return $inner;
         }
-        $this->run->derive($abbr);
 
         return '<abbr title="' . Markdown::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
     }

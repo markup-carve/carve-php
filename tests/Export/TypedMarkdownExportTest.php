@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
@@ -21,8 +22,7 @@ use Throwable;
 final class TypedMarkdownExportTest extends TestCase
 {
     /**
-     * Every clause case and example the readonly export takes writes the bytes of the engine export, which records
-     * no loss for it.
+     * Every clause case and example the readonly export takes writes the bytes and the losses of the engine export.
      */
     public function testCorpusInputsMatchTheEngineExport(): void
     {
@@ -42,10 +42,11 @@ final class TypedMarkdownExportTest extends TestCase
             }
             $taken++;
             $engine = Exports::run('markdown', TypedSources::internal($doc), []);
-            self::assertSame($engine->output, $markdown, (string)$id);
-            self::assertSame([], $engine->diagnostics, (string)$id);
+            self::assertSame($engine->output, $markdown->output, (string)$id);
+            self::assertEquals($engine->diagnostics, $markdown->diagnostics, (string)$id);
+            self::assertSame($engine->suppressedDiagnostics, $markdown->suppressedDiagnostics, (string)$id);
         }
-        self::assertGreaterThan(1500, $taken);
+        self::assertGreaterThan(1900, $taken);
     }
 
     /**
@@ -81,20 +82,53 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * A node the export records a loss for, an option it does not read, or another heading id mode keeps the engine
-     * path, with its losses.
+     * A loss the engine export records is recorded by the readonly export too, with its path, range and cap.
+     */
+    public function testTheReadonlyExportReportsTheLossesOfTheEngineExport(): void
+    {
+        $source = "{#intro}\nA paragraph.\n\n```=html\n<b>x</b>\n```\n\n{{ missing.crv }}\n\n1. {.x}\n   a\n\n"
+            . "| a |\n|= b |\n^ The table.\n";
+        $doc = Carve::parse($source);
+
+        foreach ([null, new Options(maxLosses: 2)] as $options) {
+            $typed = (new TypedExports())->markdown($doc, $options);
+            $engine = Exports::run('markdown', TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+
+            self::assertNotNull($typed);
+            self::assertSame($engine->output, $typed->output);
+            self::assertEquals($engine->diagnostics, $typed->diagnostics);
+            self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics);
+        }
+        self::assertSame(
+            [
+                'markdown-attributes-dropped', 'raw-html-escaped', 'include-unresolved', 'markdown-attributes-dropped',
+                'table-header-row-demoted', 'markdown-caption-flattened',
+            ],
+            (new MarkdownExporter())->export($doc)->codes(),
+        );
+    }
+
+    public function testStrictLossesThrowsTheEngineError(): void
+    {
+        $doc = Carve::parse("{#intro}\nA paragraph.\n");
+
+        $this->expectException(CarveExportError::class);
+
+        (new TypedExports())->markdown($doc, new Options(strictLosses: true));
+    }
+
+    /**
+     * A kind the readonly export does not write, an option it does not read, or another heading id mode keeps the
+     * engine path.
      */
     public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
     {
-        $raw = Carve::parse("```=html\n<b>x</b>\n```\n");
-        $attributed = Carve::parse("{#intro}\nA paragraph.\n");
+        $div = Carve::parse("::: {.box}\ninside\n:::\n");
         $ascii = Carve::parse("# Héllo\n\nSee </#Hello>.\n", new Options(headingIds: HeadingIds::Ascii));
         $plain = Carve::parse("Just text.\n");
 
-        self::assertNull((new TypedExports())->markdown($raw, null));
-        self::assertSame(['raw-html-escaped'], (new MarkdownExporter())->export($raw)->codes());
-        self::assertNull((new TypedExports())->markdown($attributed, null));
-        self::assertSame(['markdown-attributes-dropped'], (new MarkdownExporter())->export($attributed)->codes());
+        self::assertNull((new TypedExports())->markdown($div, null));
+        self::assertSame(['markdown-container-flattened'], (new MarkdownExporter())->export($div)->codes());
         self::assertNull((new TypedExports())->markdown($ascii, null));
         self::assertNull((new TypedExports())->markdown($plain, new Options(headingShift: 1)));
         self::assertNotNull((new TypedExports())->markdown($plain, null));
