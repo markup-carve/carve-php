@@ -243,9 +243,9 @@ final class TypedHtmlRenderer
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
         [$definitions, $placing] = $this->documentFacts($doc);
+        $templates = $this->abbreviationTemplates($doc);
         $out = [];
         $open = [];
-        $templates = $this->o->roundtrip ? new TypedAbbreviationTemplates($doc, $this, $this->inline, $this->log) : null;
         foreach ($this->expanded($doc->children) as $child) {
             if ($templates?->take($child, count($open), $out) === true) {
                 continue;
@@ -302,6 +302,24 @@ final class TypedHtmlRenderer
         }
 
         return [$definitions, $placing];
+    }
+
+    /**
+     * C2-H-178: under `roundtrip` the templates of the abbreviation definitions among the document's blocks.
+     */
+    private function abbreviationTemplates(Document $doc): ?TypedAbbreviationTemplates
+    {
+        if (!$this->o->roundtrip) {
+            return null;
+        }
+        $own = [];
+        foreach ($doc->children as $child) {
+            if ($child instanceof AbbreviationDef) {
+                $own[spl_object_id($child)] = true;
+            }
+        }
+
+        return $own === [] ? null : new TypedAbbreviationTemplates($own, $this, $this->inline, $this->log);
     }
 
     /**

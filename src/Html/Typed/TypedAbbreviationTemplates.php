@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Html\AbbreviationSource;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -20,28 +19,22 @@ use MarkupCarve\Carve\Html\RenderLog;
 final class TypedAbbreviationTemplates
 {
     /**
-     * The definitions of the document's own source, by object id.
-     *
-     * @var array<int, true>
-     */
-    private array $own = [];
-
-    /**
      * @var array<\MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
      */
     private array $run = [];
 
+    /**
+     * @param array<int, true> $own The definitions among the document's own blocks, by object id.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $r
+     * @param \MarkupCarve\Carve\Html\Typed\TypedInlineRenderer $inline
+     * @param \MarkupCarve\Carve\Html\RenderLog $log
+     */
     public function __construct(
-        Document $doc,
+        private readonly array $own,
         private readonly TypedHtmlRenderer $r,
         private readonly TypedInlineRenderer $inline,
         private readonly RenderLog $log,
     ) {
-        foreach ($doc->children as $child) {
-            if ($child instanceof AbbreviationDef) {
-                $this->own[spl_object_id($child)] = true;
-            }
-        }
     }
 
     /**
