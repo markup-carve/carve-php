@@ -179,16 +179,26 @@ final class TableGrid
         $taken = [];
         $pending = [];
         for ($r = 0; $r < $limit; $r++) {
-            $cells = array_values(array_filter(
-                $this->rows[$r][0]->children ?? [],
-                static fn (Node $cell): bool => $cell->type === 'table_cell',
-            ));
+            $cells = $this->rows[$r][0]->children ?? [];
             $c = 0;
             foreach ($cells as $at => $cell) {
-                $c = $this->nextFree($taken, $pending, $r, $c, $cell);
+                if ($cell->type !== 'table_cell') {
+                    continue;
+                }
+                while (isset($taken[$r][$c])) {
+                    $c++;
+                }
+                if ($pending !== []) {
+                    $c = $this->nextFree($taken, $pending, $r, $c, $cell);
+                }
                 $id = spl_object_id($cell);
                 $this->column[$id] = $c;
                 $this->rowIndex[$id] = $r;
+                if (!isset($cell->f['colspan']) && !isset($cell->f['rowspan'])) {
+                    $taken[$r][$c++] = true;
+
+                    continue;
+                }
                 [$rows, $cols, $width] = $this->slots($cells, $at);
                 if ($this->marks && $rows > 1) {
                     $pending[$c] = [$r, $rows, $width, $cell];
