@@ -4547,7 +4547,10 @@ final class Inline
         if ($value === '') {
             // C2-W-116: an empty run pair reads back as text.
             $this->w->lose($path, self::str($node, 'type'), null);
-        } elseif (str_starts_with($value, ' `') || str_ends_with($value, '` ') || self::losesLineEdges($value)) {
+        } elseif (
+            !$this->w->lostAt($path)
+            && (str_starts_with($value, ' `') || str_ends_with($value, '` ') || self::losesLineEdges($value))
+        ) {
             $this->w->lose($path, self::str($node, 'type'), 'value');
         }
 
@@ -4595,6 +4598,12 @@ final class Inline
                     }
 
                     continue;
+                }
+                if (trim($line, " \t") === '') {
+                    // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
+                    $this->w->lose($path, self::str($node, 'type'), null);
+
+                    break;
                 }
                 if (Text::opensBlock($line, $c)) {
                     $this->w->lose($path, self::str($node, 'type'), 'value');
