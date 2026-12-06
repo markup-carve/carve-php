@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
@@ -15,6 +16,8 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -172,6 +175,9 @@ final class TypedNotes
             || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
         ) {
             return [$node->attrs, []];
+        }
+        if ($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) {
+            return [$node->attrs, array_merge($node->title ?? [], $node->children)];
         }
         if (
             $node instanceof Paragraph || $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link
