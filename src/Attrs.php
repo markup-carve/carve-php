@@ -206,6 +206,8 @@ final class Attrs
     /**
      * Finish an attribute builder for a readonly AST node. The language stays on the node itself.
      * The block or inline builder owns this instance after its subtree closes.
+     *
+     * @internal
      */
     public function finishTyped(bool $span = false): ?Attributes
     {
