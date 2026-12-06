@@ -431,15 +431,17 @@ final class TypedHtmlRenderer
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent>|null $title
      * @param int $depth
+     * @param string|null $titleId
      * @param string|null $label
      *
      * @return array<string>
      */
-    private function titleAndLabel(?array $title, ?string $label, int $depth): array
+    private function titleAndLabel(?array $title, ?string $label, int $depth, ?string $titleId = null): array
     {
         $out = [];
         if ($title !== null) {
-            $out[] = $this->pad($depth) . '<p class="admonition-title">' . $this->inline->inlines($title) . '</p>';
+            $id = $titleId === null ? '' : ' id="' . Escape::attr($this->o->idPrefix . $titleId) . '"';
+            $out[] = $this->pad($depth) . '<p class="admonition-title"' . $id . '>' . $this->inline->inlines($title) . '</p>';
         }
         if ($label !== null) {
             $out[] = $this->pad($depth) . '<p class="div-label">' . Escape::text($label) . '</p>';
@@ -494,14 +496,20 @@ final class TypedHtmlRenderer
      */
     private function admonition(Admonition $node, int $depth): string
     {
+        $titleId = null;
+        $generated = [];
         $attrs = $this->inline->attrsOf($node->attrs);
-        $named = $attrs !== null && ($attrs->get('aria-label') !== null || $attrs->get('aria-labelledby') !== null);
-        if ($node->title !== null && !$named) {
-            throw new UnsupportedNode();
+        if ($attrs === null || ($attrs->get('aria-label') === null && $attrs->get('aria-labelledby') === null)) {
+            if ($node->title !== null) {
+                $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode());
+                $titleId = $this->inline->notes->titleId($node) ?? throw new UnsupportedNode();
+            }
+            $generated[] = $titleId !== null
+                ? ['aria-labelledby', $titleId]
+                : ['aria-label', $this->o->label('admonition' . ucfirst($node->kind))];
         }
-        $generated = $named ? [] : [['aria-label', $this->o->label('admonition' . ucfirst($node->kind))]];
         $children = array_merge(
-            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1, $titleId),
             $this->blocks($node->children, $depth + 1),
         );
         $kinds = ['admonition', $node->kind];
