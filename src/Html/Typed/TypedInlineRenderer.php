@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -56,6 +60,18 @@ final class TypedInlineRenderer
     private int $linkDepth = 0;
 
     /**
+     * Note marks inside a link, written after its `</a>`.
+     */
+    private string $moved = '';
+
+    /**
+     * The document being written, for the notes its first mark asks for.
+     */
+    public ?Document $document = null;
+
+    public ?TypedNotes $notes = null;
+
+    /**
      * The first link definition of each key among the document's blocks (C2-B-085).
      *
      * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
@@ -77,23 +93,109 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The HTML of an inline list. A comment writes nothing; a list of several nodes with one is written again without
+     * the line breaks C2-H-069 drops.
+     *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested The list is the content of an inline element, not of a block.
      */
-    public function inlines(array $nodes): string
+    public function inlines(array $nodes, bool $nested = false): string
     {
         $out = '';
-        foreach ($nodes as $node) {
+        try {
+            foreach ($nodes as $node) {
+                if ($node instanceof Text) {
+                    $value = $node->value;
+                    $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+                } elseif ($node instanceof SoftBreak) {
+                    $out .= $this->softBreak;
+                } else {
+                    $out .= $this->other($node);
+                }
+            }
+        } catch (CommentInList) {
+            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function withoutCommentLines(array $nodes, bool $nested): string
+    {
+        if ($this->moved !== '') {
+            // A note mark the first pass moved behind the link would move twice.
+            throw new UnsupportedNode();
+        }
+        $out = '';
+        foreach ($this->dropCommentLineBreaks($nodes, $nested) as $node) {
             if ($node instanceof Text) {
-                $value = $node->value;
-                $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+                $out .= Escape::text($node->value);
             } elseif ($node instanceof SoftBreak) {
                 $out .= $this->softBreak;
-            } else {
+            } elseif (!$node instanceof Comment) {
                 $out .= $this->other($node);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * C2-H-069: one line break beside each line that holds only comments is not written, judged in this list alone.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function dropCommentLineBreaks(array $nodes, bool $nested): array
+    {
+        $drop = [];
+        $count = count($nodes);
+        $lineStart = 0;
+        for ($i = 0; $i <= $count; $i++) {
+            if ($i < $count && !$nodes[$i] instanceof SoftBreak && !$nodes[$i] instanceof HardBreak) {
+                continue;
+            }
+            if ($this->commentOnly($nodes, $lineStart, $i)) {
+                if ($i < $count && ($lineStart > 0 || !$nested)) {
+                    $drop[$i] = true;
+                } elseif ($i === $count && $lineStart > 0 && !$nested) {
+                    $drop[$lineStart - 1] = true;
+                }
+            }
+            $lineStart = $i + 1;
+        }
+
+        return $drop === [] ? $nodes : array_values(array_diff_key($nodes, $drop));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $from
+     * @param int $to
+     *
+     * @return bool
+     */
+    private function commentOnly(array $nodes, int $from, int $to): bool
+    {
+        $comment = false;
+        for ($i = $from; $i < $to; $i++) {
+            $node = $nodes[$i];
+            if ($node instanceof Comment) {
+                $comment = true;
+            } elseif (!$node instanceof Text || trim($node->value, " \t") !== '') {
+                return false;
+            }
+        }
+
+        return $comment;
     }
 
     private function other(InlineContent $node): string
@@ -112,7 +214,7 @@ final class TypedInlineRenderer
                 dir: $node->dir,
             );
 
-            return '<' . $tag . $attrs . '>' . $this->inlines($node->children) . '</' . $tag . '>';
+            return '<' . $tag . $attrs . '>' . $this->inlines($node->children, true) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
             $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
@@ -129,8 +231,40 @@ final class TypedInlineRenderer
         if ($node instanceof SmartPunctuation && $this->o->quotes === null) {
             return Escape::text($this->o->smartTypography ? $node->glyph : $node->source);
         }
+        if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+            return $this->noteMark($node);
+        }
+        if ($node instanceof Comment) {
+            throw new CommentInList();
+        }
 
         throw new UnsupportedNode();
+    }
+
+    /**
+     * C2-H-087: a numbered mark links to its note; one inside a link moves behind it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function noteMark(FootnoteRef|InlineFootnote $node): string
+    {
+        $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode());
+        $number = $node->number;
+        $id = $this->notes->refId($node);
+        if ($number === null || $id === null) {
+            return $node instanceof InlineFootnote
+                ? $this->inlines($node->children, true)
+                : Escape::text('[^' . $node->key . ']' . InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+        }
+        $structural = [['id', $id], ['href', '#' . $this->notes->noteIds[$number]], ['role', 'doc-noteref']];
+        $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
+        if ($this->linkDepth > 0) {
+            $this->moved .= $mark;
+
+            return '';
+        }
+
+        return $mark;
     }
 
     /**
@@ -163,21 +297,25 @@ final class TypedInlineRenderer
             return $this->unresolved($node);
         }
         if ($this->linkDepth > 0) {
-            return $this->inlines($node->children);
+            return $this->inlines($node->children, true);
         }
         if (!UrlPolicy::passes($href, $this->o)) {
             // A denied destination is reported; the engine renderer owns the log.
             throw new UnsupportedNode();
         }
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
+        // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
-        try {
-            $inner = $this->inlines($node->children);
-        } finally {
-            $this->linkDepth--;
+        $inner = $this->inlines($node->children, true);
+        $this->linkDepth--;
+        if ($this->moved === '') {
+            return '<a' . $attributes . '>' . $inner . '</a>';
         }
+        // Only an outermost link writes `<a>`, so the marks moved so far are all its own.
+        $moved = $this->moved;
+        $this->moved = '';
 
-        return '<a' . $attributes . '>' . $inner . '</a>';
+        return '<a' . $attributes . '>' . $inner . '</a>' . $moved;
     }
 
     /**
@@ -260,7 +398,7 @@ final class TypedInlineRenderer
         if ($node->key === null) {
             throw new UnsupportedNode();
         }
-        $out = '[' . $this->inlines($node->children) . ']';
+        $out = '[' . $this->inlines($node->children, true) . ']';
         $out .= match ($node->refForm) {
             'full' => '[' . Escape::text($node->key) . ']',
             'collapsed' => '[]',

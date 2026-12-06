@@ -7,8 +7,12 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -46,13 +50,15 @@ final class TypedHtmlRenderer
 
     private RenderLog $log;
 
+    private bool $used = false;
+
     public function __construct(public readonly Options $o)
     {
         $this->start();
     }
 
     /**
-     * Fresh per-render state: the loss log and the link definitions of one document.
+     * Fresh per-render state: the loss log, the link definitions, the notes and the open links of one document.
      */
     private function start(): void
     {
@@ -71,9 +77,10 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
-        if ($this->log->count() > 0 || $this->inline->linkDefs !== []) {
+        if ($this->used) {
             $this->start();
         }
+        $this->used = true;
         $gc = gc_enabled();
         gc_disable();
         try {
@@ -148,10 +155,13 @@ final class TypedHtmlRenderer
      */
     private function document(Document $doc): string
     {
+        $this->inline->document = $doc;
+        $definitions = false;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
+            $definitions = $definitions || $child instanceof Footnote;
         }
         $out = [];
         $open = [];
@@ -176,8 +186,121 @@ final class TypedHtmlRenderer
             array_pop($open);
             $out[] = $this->pad(count($open)) . '</section>';
         }
+        // A mark inside a definition no mark reaches still numbers its note (RenderState scans the whole tree).
+        if ($this->inline->notes === null && $definitions) {
+            $this->inline->notes = new TypedNotes($doc);
+        }
+        if ($this->inline->notes !== null && $this->inline->notes->notes !== []) {
+            $out[] = $this->notesSection($this->inline->notes);
+        }
 
         return implode("\n", $out);
+    }
+
+    /**
+     * C2-H-088 to C2-H-091: the endnotes after the document, in number order.
+     */
+    private function notesSection(TypedNotes $notes): string
+    {
+        $lines = ['<section role="doc-endnotes" aria-label="' . Escape::attr($this->o->label('endnotes')) . '">'];
+        $lines[] = '  <hr' . ($this->o->xhtml ? ' />' : '>');
+        $lines[] = '  <ol>';
+        foreach ($notes->notes as $number => $note) {
+            $lines[] = $this->note($notes, $number, $note, 2);
+        }
+        $lines[] = '  </ol>';
+        $lines[] = '</section>';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function note(TypedNotes $notes, int $number, Footnote|InlineFootnote $note, int $depth): string
+    {
+        $id = $notes->noteIds[$number] ?? throw new UnsupportedNode();
+        $back = $this->backlinks($notes->backlinks[$number] ?? []);
+        $pad = $this->pad($depth);
+        if ($note instanceof InlineFootnote) {
+            $content = $this->commentsAndBreaks($note->children) ? '' : $this->inline->inlines($note->children);
+            $lines = [$pad . '  <p>' . $content . $back . '</p>'];
+        } else {
+            $lines = $this->noteBlocks($note->children, $depth, $back);
+        }
+
+        return $pad . '<li' . $this->aw->build([['id', $id]], null, null) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
+    }
+
+    /**
+     * C2-H-019: comments and the breaks between them write nothing.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $kids
+     */
+    private function commentsAndBreaks(array $kids): bool
+    {
+        $comment = false;
+        foreach ($kids as $kid) {
+            if ($kid instanceof Comment) {
+                $comment = true;
+            } elseif (!$kid instanceof SoftBreak && !$kid instanceof HardBreak) {
+                return false;
+            }
+        }
+
+        return $comment;
+    }
+
+    /**
+     * C2-H-091: the backlinks go on the last block when it is a paragraph, and otherwise in a paragraph of their own.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $children
+     * @param string $back
+     * @param int $depth
+     *
+     * @return array<string>
+     */
+    private function noteBlocks(array $children, int $depth, string $back): array
+    {
+        $visible = array_values(array_filter($children, $this->visible(...)));
+        $last = $visible === [] ? null : $visible[count($visible) - 1];
+        $hosted = $last instanceof Paragraph && $last->caption === null;
+        $lines = [];
+        foreach ($visible as $block) {
+            $html = match (true) {
+                $hosted && $block === $last => $this->backlinkParagraph($last, $depth + 1, $back),
+                $block instanceof Paragraph => $this->paragraph($block, $depth + 1, false),
+                default => $this->block($block, $depth + 1),
+            };
+            if ($html !== null) {
+                $lines[] = $html;
+            }
+        }
+        if (!$hosted) {
+            $lines[] = $this->pad($depth) . '  <p>' . $back . '</p>';
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param array<string> $ids
+     */
+    private function backlinks(array $ids): string
+    {
+        $label = $this->o->label('footnoteBacklink');
+        if (count($ids) === 1) {
+            return '<a href="#' . Escape::attr($this->o->idPrefix . $ids[0]) . '" role="doc-backlink" aria-label="'
+                . Escape::attr($label) . '">↩</a>';
+        }
+        $out = [];
+        foreach ($ids as $k => $id) {
+            $n = $k + 1;
+            $out[] = '<a href="#' . Escape::attr($this->o->idPrefix . $id) . '" role="doc-backlink" aria-label="'
+                . Escape::attr($label . ' ' . $n) . '">↩<sup>' . $n . '</sup></a>';
+        }
+
+        return implode(' ', $out);
     }
 
     /**
@@ -218,13 +341,13 @@ final class TypedHtmlRenderer
     {
         return match (true) {
             $node instanceof Paragraph => $this->paragraph($node, $depth, false),
-            $node instanceof LinkReferenceDefinition => null,
             $node instanceof Heading => $this->heading($node, $depth, false),
             $node instanceof ListNode => $this->list($node, $depth),
             $node instanceof CodeBlock => $this->codeBlock($node, $depth),
             $node instanceof BlockQuote => $this->quote($node, $depth),
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
+            $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote => null,
             default => throw new UnsupportedNode(),
         };
     }
@@ -252,16 +375,45 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-019, C2-H-070: a link definition writes nothing at its place, nor does a paragraph of only soft breaks
-     * (comments take the engine path).
+     * C2-H-091: the last paragraph of a note with the backlinks before its closing tag.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function backlinkParagraph(Paragraph $node, int $depth, string $back): string
+    {
+        if ($node->caption !== null || $node->role !== null) {
+            throw new UnsupportedNode();
+        }
+        if (!$this->visible($node)) {
+            return $this->pad($depth) . '<p>' . $back . '</p>';
+        }
+
+        return $this->pad($depth) . '<p' . $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]) . '>'
+            . $this->inline->inlines($node->children) . $back . '</p>';
+    }
+
+    /**
+     * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
+     * comments once the breaks C2-H-069 drops are left out.
      */
     private function visible(BlockContent $node): bool
     {
         if (!$node instanceof Paragraph) {
-            return !$node instanceof LinkReferenceDefinition;
+            return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment && !$node instanceof Footnote;
         }
+        $hard = false;
         foreach ($node->children as $kid) {
-            if (!$kid instanceof SoftBreak) {
+            if ($kid instanceof HardBreak) {
+                $hard = true;
+            } elseif (!$kid instanceof Comment && !$kid instanceof SoftBreak) {
+                return true;
+            }
+        }
+        if (!$hard) {
+            return false;
+        }
+        foreach ($this->inline->dropCommentLineBreaks($node->children, false) as $kid) {
+            if (!$kid instanceof Comment) {
                 return true;
             }
         }

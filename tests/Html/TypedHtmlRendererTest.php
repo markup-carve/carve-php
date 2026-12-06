@@ -73,6 +73,12 @@ final class TypedHtmlRendererTest extends TestCase
                 . "[r][d]{lang=it}\n\n[d]: /u {.dc :fr}\n",
                 null,
             ],
+            'comments' => ["a {% c %} b\n\nx\n{% c %}\ny\n\n{% only %}\n\n%% block\n\n> {% q %}\n> text\n\n- {% i %}\\\n  item\n", null],
+            'footnotes' => [
+                "A[^a] b[^b]{#own} c^[inline [^a]] [l [^b]](http://e.com).\n\n[^a]: Note *a*.\n\n[^b]: First.\n\n"
+                . "    > quoted\n\n[^unused]: Mentions [^c].\n\n[^c]: Only from an unused note.\n",
+                new Options(idPrefix: 'p-'),
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
@@ -90,10 +96,10 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $doc = Carve::parse("A note[^n].\n\n[^n]: The note.\n");
+        $doc = Carve::parse("An ![image](i.png).\n");
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
-        self::assertSame(Carve::toHtml("A note[^n].\n\n[^n]: The note.\n"), Carve::render($doc));
+        self::assertSame(Carve::toHtml("An ![image](i.png).\n"), Carve::render($doc));
     }
 
     public function testOneRendererServesDocumentsInTurn(): void
@@ -106,6 +112,13 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertSame('<p>[b][r]</p>', $renderer->render($clean));
         $this->expectException(RenderError::class);
         Carve::render($lossy, new Options(strictLosses: true));
+    }
+
+    public function testACommentAfterAMovedMarkTakesTheEnginePath(): void
+    {
+        $source = "[x^[n] {% c %}\nmore](http://e.com)\n";
+
+        self::assertSame(Carve::toHtml($source), Carve::render(Carve::parse($source)));
     }
 
     public function testAnotherHeadingIdModeResolvesAgain(): void
