@@ -160,19 +160,19 @@ final class TreeEncoder
     }
 
     /**
-     * `renderViewJson()` of a subtree, with the positions of the sources it was read from.
+     * The render-view shape of a subtree as the encoder's array form, positions from `$sources` (`''` is the main source).
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<string, string> $sources File to text; `''` is the main source.
+     * @param array<string, string> $sources
+     *
+     * @return array<string, mixed>
      */
-    public static function subtreeViewJson(Node $node, array $sources): string
+    public static function subtreeView(Node $node, array $sources): array
     {
         $encoder = new self();
         $encoder->renderView = true;
-        $out = '';
-        self::canonicalJson($encoder->encode($node, $sources[''] ?? null, $sources), $out);
 
-        return $out;
+        return $encoder->encode($node, $sources[''] ?? null, $sources);
     }
 
     public static function materializeRenderOrigins(Node $root, ?string $source): void
@@ -393,6 +393,20 @@ final class TreeEncoder
         if (count(self::$keyJson) > self::KEY_JSON_LIMIT) {
             self::$keyJson = [];
         }
+    }
+
+    /**
+     * The entries of a decoded object in JCS key order (C2-A-217).
+     *
+     * @param array<array-key, mixed> $value
+     *
+     * @return array<array-key, mixed>
+     */
+    public static function jcsOrdered(array $value): array
+    {
+        self::sortKeys($value);
+
+        return $value;
     }
 
     /**
