@@ -306,7 +306,10 @@ final class TypedLeafFactory
 
         return new Line(
             children: $children,
-            pos: $this->positions?->typedPosition($start, $lazyComments === [] ? $end : $lazyComments[count($lazyComments) - 1][1]),
+            pos: $children === [] ? null : $this->positions?->typedPosition(
+                $start,
+                $lazyComments === [] ? $end : $lazyComments[count($lazyComments) - 1][1],
+            ),
         );
     }
 

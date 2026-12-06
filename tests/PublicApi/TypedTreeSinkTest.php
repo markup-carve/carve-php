@@ -746,4 +746,17 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(Table::class, $table);
         self::assertSame("b\nc", $table->children[0]->children[0]->children[1]->children[0]->children[0]->value);
     }
+
+    public function testWhitespaceOnlyLineBlockLineHasNoPosition(): void
+    {
+        $source = "::: |\na\n  \nb\n:::\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0];
+        self::assertInstanceOf(LineBlock::class, $block);
+        self::assertNull($block->children[1]->pos);
+        self::assertSame([], $block->children[1]->children);
+    }
 }
