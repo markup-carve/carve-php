@@ -66,6 +66,13 @@ final class TypedHtmlRendererTest extends TestCase
             'br breaks' => [$prose . "\nline\nnext\n", new Options(softBreak: SoftBreak::Br)],
             'plain typography' => [$prose . "\nit's \"so\" -- yes\n", new Options(smartTypography: false)],
             'unresolved' => ["[a][missing] [b][] [c]\n", null],
+            'attributes' => [
+                "{#top .lead}\n# Title {.h}\n\n{:de}\nText _em_{.x} `c`{#k} [l](http://e.com){rel=\"me x\" .a}\n\n"
+                . "{dir=rtl}\n> quote\n\n{.l}\n- {.i} item\n\n{aligns=lr .t}\n| a | b |\n|---|---|\n| {.c} 1 | 2 |\n\n"
+                . "[r][d]{lang=it}\n\n[d]: /u {.dc :fr}\n",
+                null,
+            ],
+            'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
 
