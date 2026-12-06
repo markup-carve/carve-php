@@ -18,7 +18,7 @@ final class DocumentTransformKindTest extends TestCase
     public function testLaterTransformsSeeTheRewrittenKind(): void
     {
         $retype = static function (Node $view): Node {
-            $first = $view->children[0];
+            $first = $view->children[0] ?? Node::of(NodeType::Paragraph);
             $first->type = 'heading';
             $first->f['level'] = 1;
 
@@ -26,7 +26,7 @@ final class DocumentTransformKindTest extends TestCase
         };
         $seen = [];
         $probe = static function (Node $view) use (&$seen): Node {
-            $seen[] = $view->children[0]->kind;
+            $seen[] = ($view->children[0] ?? null)?->kind;
 
             return $view;
         };
