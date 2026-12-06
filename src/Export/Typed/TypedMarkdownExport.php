@@ -49,11 +49,15 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\Typed\TypedProfile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
@@ -98,7 +102,15 @@ final class TypedMarkdownExport
         $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
-            $scan->document($doc);
+            $scan->document($doc, $this->o->headingShift);
+            $this->admitted($doc, $scan);
+            if ($scan->aboveSix !== null) {
+                $this->run->losses->record(
+                    $scan->aboveSix,
+                    HeadingShift::CODE,
+                    Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
+                );
+            }
             (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->collect($doc->children);
             $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         } catch (UnsupportedNode) {
@@ -111,6 +123,24 @@ final class TypedMarkdownExport
         }
 
         return Exporter::stripBidi($head . $body . "\n");
+    }
+
+    /**
+     * A profile other than `full` takes the readonly path only where it admits the whole document, so nothing is
+     * degraded; a comment, whose silence the engine path judges against the profile, takes the engine path too.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admitted(Document $doc, TypedMarkdownScan $scan): void
+    {
+        if ($this->o->profile === RenderProfile::Full->value) {
+            return;
+        }
+        $profile = new TypedProfile($this->o->profile);
+        if ($scan->comments || !$profile->admits($doc, true)) {
+            throw new UnsupportedNode();
+        }
+        $this->leaves->links = $profile->links;
     }
 
     /**
@@ -329,7 +359,7 @@ final class TypedMarkdownExport
         // A closing run of `#` would be read as the optional closing sequence.
         $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
 
-        return str_repeat('#', min($node->level, 6)) . ($text === '' ? '' : ' ' . $text) . "\n\n";
+        return str_repeat('#', min($node->level + $this->o->headingShift, 6)) . ($text === '' ? '' : ' ' . $text) . "\n\n";
     }
 
     /**

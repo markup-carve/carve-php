@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
@@ -64,6 +66,15 @@ final class TypedMarkdownExportTest extends TestCase
             'defaults' => [$doc, null],
             'plain typography' => [$doc, new Options(smartTypography: false)],
             'max losses' => [$doc, new Options(maxLosses: 3)],
+            'heading shift' => ["# One\n\n##### Five {#five}\n\n> ###### Six\n\nSee [five](#five).\n", new Options(headingShift: 2)],
+            'comment profile' => [
+                "- *a* and @x\n- `b` <https://e.example>\n\n> quoted **b**\n",
+                new Options(profile: RenderProfile::Comment, social: new Social(mentionUrl: 'https://m.example/{name}')),
+            ],
+            'social' => [
+                "@alice and #bug, [see @bob](/u) and @carol_x_y_\n",
+                new Options(social: new Social(mentionUrl: 'https://m.example/{name}', tagUrl: 'https://t.example/{name}')),
+            ],
         ];
     }
 
@@ -75,8 +86,11 @@ final class TypedMarkdownExportTest extends TestCase
 
         $markdown = (new TypedExports())->markdown($doc, $options);
 
+        $engine = Exports::run('markdown', TypedSources::internal($doc), $selected);
+
         self::assertNotNull($markdown);
-        self::assertSame(Exports::run('markdown', TypedSources::internal($doc), $selected)->output, $markdown->output);
+        self::assertSame($engine->output, $markdown->output);
+        self::assertEquals($engine->diagnostics, $markdown->diagnostics);
         self::assertSame($markdown->output, (new MarkdownExporter())->write($doc, $options));
         self::assertSame($markdown->output, Carve::writeTo('markdown', $doc, $options));
     }
@@ -119,8 +133,8 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * A kind the readonly export does not write, an option it does not read, or another heading id mode keeps the
-     * engine path.
+     * A kind the readonly export does not write, a block the profile degrades, an option it does not read, or another
+     * heading id mode keeps the engine path.
      */
     public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
     {
@@ -130,7 +144,8 @@ final class TypedMarkdownExportTest extends TestCase
 
         self::assertNull((new TypedExports())->markdown($div, null));
         self::assertNull((new TypedExports())->markdown($ascii, null));
-        self::assertNull((new TypedExports())->markdown($plain, new Options(headingShift: 1)));
+        self::assertNull((new TypedExports())->markdown(Carve::parse("# Title\n"), new Options(profile: RenderProfile::Minimal)));
+        self::assertNull((new TypedExports())->markdown($plain, new Options(roundtrip: true)));
         self::assertNotNull((new TypedExports())->markdown($plain, null));
     }
 }

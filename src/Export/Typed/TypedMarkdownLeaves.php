@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Html\InlineRenderer;
+use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -69,8 +70,19 @@ final class TypedMarkdownLeaves
 
     private ?TypedPlainText $glyphs = null;
 
+    /**
+     * Whether `social` gives any URL source, so an export without it skips the lookup.
+     */
+    private bool $social;
+
+    /**
+     * Whether the profile admits `link`, so a mention or a tag may link.
+     */
+    public bool $links = true;
+
     public function __construct(private Options $o, private TypedMarkdownRun $run, private Document $document)
     {
+        $this->social = $o->resolveMention !== null || $o->resolveTag !== null || $o->mentionUrl !== null || $o->tagUrl !== null;
     }
 
     /**
@@ -88,6 +100,14 @@ final class TypedMarkdownLeaves
         $this->glyphs ??= new TypedPlainText(false, $quotes);
 
         return $this->glyphs->of([$node]);
+    }
+
+    /**
+     * Exporter::socialUrl(): the URL `social` gives for a mention or a tag, or null.
+     */
+    public function socialUrl(bool $mention, string $name): ?string
+    {
+        return $this->social && $this->links ? Social::url($this->o, $mention, $name) : null;
     }
 
     /**
