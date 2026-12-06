@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,8 +41,6 @@ final class ImportFixturesTest extends TestCase
         'test-html-3fa0c7a9e3' => true,
         'test-html-671e0b23b4' => true,
         'test-html-717ca194f9' => true,
-        'test-html-77a3521329' => true,
-        'test-html-7846a436e8' => true,
         'test-html-7937729430' => true,
         'test-html-7e9115347b' => true,
         'test-html-821e1d5b73' => true,
@@ -55,7 +54,6 @@ final class ImportFixturesTest extends TestCase
         'test-html-cd6add6fb3' => true,
         'test-html-d12f238998' => true,
         'test-html-e58f57c33c' => true,
-        'test-html-e84c849526' => true,
         'test-html-eb132fee18' => true,
         'test-html-eda1b1fcda' => true,
         'test-html-ee6556c782' => true,
@@ -67,10 +65,7 @@ final class ImportFixturesTest extends TestCase
         'ticket-carve-7257' => true,
         'ticket-carve-7681' => true,
         'ticket-carve-7683' => true,
-        'ticket-carve-js-6165' => true,
-        'ticket-carve-js-6191' => true,
         'ticket-carve-php-6396' => true,
-        'ticket-carve-php-6554' => true,
     ];
 
     /**
@@ -169,7 +164,7 @@ final class ImportFixturesTest extends TestCase
         }
         $expected = $case['expected'];
         try {
-            $result = HtmlImporter::import($case['input'], $case['options']);
+            $result = HtmlImporter::refuseStrictLosses(HtmlImporter::import($case['input'], $case['options']), $case['options']);
         } catch (Throwable $error) {
             return $this->refusalMismatches($expected, $error);
         }
@@ -205,10 +200,13 @@ final class ImportFixturesTest extends TestCase
             'import-input-invalid' => ImportInputError::class,
             'import-limit' => ImportLimitError::class,
             'option-invalid' => OptionError::class,
+            'render-loss' => RenderError::class,
         ];
         $class = $classes[$expected['refusal'] ?? ''] ?? null;
         if ($class !== null && $error instanceof $class) {
-            return [];
+            return $error instanceof RenderError && isset($expected['losses'])
+                ? $this->lossMismatches($expected, $error->diagnostics)
+                : [];
         }
 
         return ['threw ' . $error::class . ': ' . $error->getMessage()];

@@ -805,16 +805,19 @@ final class Carve
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
      * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`,
-     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
+     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082): an unallowed loss refuses
+     * the import with `RenderError` and returns no tree or source. Needs `ext-dom`.
      *
      * @param string $html
      * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\RenderError ! An unallowed loss under `strictLosses`.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
     public static function importHtml(string $html, array $options = []): ImportResult
     {
-        return HtmlImporter::import($html, self::normalize($options));
+        return HtmlImporter::refuseStrictLosses(HtmlImporter::import($html, self::normalize($options)), $options);
     }
 
     /**
@@ -1025,6 +1028,7 @@ final class Carve
      *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
      *
      * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\RenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
      *   library, or a Markdown inline block past 16,384 inline candidate positions.
      *
@@ -1057,7 +1061,10 @@ final class Carve
             return self::importHtml($input, $options);
         }
         if ($from === 'bbcode') {
-            return BbcodeImporter::import($input, BbcodeImporter::options(self::normalize($options)));
+            return HtmlImporter::refuseStrictLosses(
+                BbcodeImporter::import($input, BbcodeImporter::options(self::normalize($options))),
+                $options,
+            );
         }
         if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
