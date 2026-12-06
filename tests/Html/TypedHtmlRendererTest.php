@@ -79,6 +79,11 @@ final class TypedHtmlRendererTest extends TestCase
                 . "    > quoted\n\n[^unused]: Mentions [^c].\n\n[^c]: Only from an unused note.\n",
                 new Options(idPrefix: 'p-'),
             ],
+            'definition lists and rare inlines' => [
+                ":: term *e*\n: one\n\n  two\n: [x]{abbr=\"A B\"} [q]{q cite=\"http://c\"} [t]{time=12:00 .c}\n\n"
+                . "{.dl}\n:: t\n:\n\n$`a+b` $$`E=mc^2` <http://e.com> !`lit` !`l`{.c} {#crit#} a\\ b\n",
+                null,
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }

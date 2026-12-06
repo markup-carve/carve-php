@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
@@ -347,6 +350,7 @@ final class TypedHtmlRenderer
             $node instanceof BlockQuote => $this->quote($node, $depth),
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
+            $node instanceof DefinitionList => $this->definitionList($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote => null,
             default => throw new UnsupportedNode(),
         };
@@ -490,6 +494,42 @@ final class TypedHtmlRenderer
         }
 
         return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
+    }
+
+    /**
+     * C2-H-038 to C2-H-040.
+     */
+    private function definitionList(DefinitionList $node, int $depth): string
+    {
+        $lines = [];
+        $pad = $this->pad($depth + 1);
+        foreach ($node->children as $child) {
+            if ($child instanceof DefinitionTerm) {
+                $lines[] = $pad . '<dt' . $this->attrs($child->attrs, $child->lang, $child->dir) . '>'
+                    . $this->inline->inlines($child->children) . '</dt>';
+            } elseif ($child instanceof DefinitionDescription) {
+                $lines[] = $this->description($child, $depth + 1);
+            }
+        }
+
+        return $this->container('<dl' . $this->attrs($node->attrs, $node->lang, $node->dir) . '>', '</dl>', $lines, $depth);
+    }
+
+    /**
+     * C2-H-039: a description of one paragraph stands on one line, bare.
+     */
+    private function description(DefinitionDescription $node, int $depth): string
+    {
+        $open = '<dd' . $this->attrs($node->attrs, $node->lang, $node->dir) . '>';
+        $visible = array_values(array_filter($node->children, $this->visible(...)));
+        if ($visible === []) {
+            return $this->pad($depth) . $open . '</dd>';
+        }
+        if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
+            return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, true) . '</dd>';
+        }
+
+        return $this->container($open, '</dd>', $this->blocks($node->children, $depth + 1), $depth);
     }
 
     /**
