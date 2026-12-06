@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -33,8 +34,11 @@ final class TypedTableFactory
      */
     private array $joinedRowRanges = [];
 
-    public function __construct(private ?TreeEncoder $positions, private TypedInlineFactory $inlines)
-    {
+    public function __construct(
+        private ?TreeEncoder $positions,
+        private TypedInlineFactory $inlines,
+        private ?TypedFindings $findings = null,
+    ) {
     }
 
     public function create(Frame $frame): Table
@@ -449,6 +453,7 @@ final class TypedTableFactory
         if ($item->cont !== []) {
             $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
         }
+        $this->findings?->authoredTableNode($row, $item->attrs, $item->start, $item->end);
 
         return $row;
     }
@@ -475,7 +480,7 @@ final class TypedTableFactory
             );
         }
 
-        return new ClosedCell(
+        $closed = new ClosedCell(
             children: [$paragraph],
             header: $cell->header,
             colspan: $cell->colspan > 1 ? $cell->colspan : null,
@@ -487,6 +492,9 @@ final class TypedTableFactory
                 ? null : $this->positions?->typedPosition($cell->start, $cell->end),
             lang: $cell->attrs?->lang,
         );
+        $this->findings?->authoredTableNode($closed, $cell->attrs, $cell->start, $cell->end);
+
+        return $closed;
     }
 
     /**

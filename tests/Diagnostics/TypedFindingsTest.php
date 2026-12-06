@@ -39,6 +39,9 @@ final class TypedFindingsTest extends TestCase
             "{\$v}: X\n{\$v}: Y\n```js\nx\n",
             "[a]: /x\n[a]: /y\n::: |\nx\n",
             "{\$v}: X\n{{ a.crv }}\n{\$v}: Y\n",
+            "|{#x} a |{#x} b |\n",
+            "| a |{#x}\n| b |{#x}\n",
+            "|{#x} a |{#x}\n",
         ];
         foreach ($sources as $source) {
             $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);

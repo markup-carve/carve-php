@@ -43,6 +43,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -59,11 +60,11 @@ final class TypedLeafFactory
 
     private TypedTableFactory $tables;
 
-    public function __construct(private string $source, bool $withPositions = true)
+    public function __construct(private string $source, bool $withPositions = true, ?TypedFindings $findings = null)
     {
         $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions);
-        $this->tables = new TypedTableFactory($this->positions, $this->inlines);
+        $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings);
     }
 
     public function create(Frame $frame): Node

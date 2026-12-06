@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
@@ -91,7 +92,19 @@ final class TypedFindings
         }
     }
 
-    public function duplicateAuthoredIds(): void
+    public function authoredTableNode(Node $node, ?Attrs $attrs, int $start, int $end): void
+    {
+        if ($attrs?->id === null) {
+            return;
+        }
+        $frame = new Frame(Frame::TABLE, $start);
+        $frame->end = $end;
+        $frame->attrs = $attrs;
+        $frame->handle = $node;
+        $this->authored[] = $frame;
+    }
+
+    public function duplicateAuthoredIds(Document $root): void
     {
         $ids = [];
         foreach ($this->authored as $frame) {
@@ -109,7 +122,23 @@ final class TypedFindings
                 $range === null ? null : new ByteRange($range[0], $range[1]),
             );
         }
-        usort($ids, static fn (TypedAuthoredId $left, TypedAuthoredId $right): int => $left->order() <=> $right->order());
+        $paths = (new TypedNodePaths())->collect($root);
+        usort($ids, function (TypedAuthoredId $left, TypedAuthoredId $right) use ($paths): int {
+            $leftNode = $left->frame->handle;
+            $rightNode = $right->frame->handle;
+            if ($leftNode instanceof Node && $rightNode instanceof Node && isset($paths[$leftNode], $paths[$rightNode])) {
+                $leftPath = $paths[$leftNode];
+                $rightPath = $paths[$rightNode];
+                if (str_starts_with($rightPath, $leftPath . '/')) {
+                    return -1;
+                }
+                if (str_starts_with($leftPath, $rightPath . '/')) {
+                    return 1;
+                }
+            }
+
+            return $left->order() <=> $right->order();
+        });
         $seen = [];
         foreach ($ids as $entry) {
             if (isset($seen[$entry->id])) {

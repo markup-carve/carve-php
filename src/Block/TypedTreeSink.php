@@ -60,8 +60,8 @@ final class TypedTreeSink implements Sink
         private string $headingIds = 'keep-case',
         private bool $includeResolverConfigured = false,
     ) {
-        $this->leaves = new TypedLeafFactory($source, $positions);
         $this->findings = new TypedFindings($source);
+        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings);
     }
 
     public function enter(Frame $frame, Frame $parent): void
@@ -163,10 +163,11 @@ final class TypedTreeSink implements Sink
                 (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
             }
             $children = $this->closedChildren($builder);
-            $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
+            $root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
+            $this->root = $root;
             $this->recordIncludeFindings();
             $this->findings->finishDefinitions();
-            $this->findings->duplicateAuthoredIds();
+            $this->findings->duplicateAuthoredIds($root);
 
             return;
         }
