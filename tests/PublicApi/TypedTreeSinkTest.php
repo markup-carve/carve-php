@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
@@ -83,5 +84,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(CodeBlock::class, $block);
         self::assertSame('php', $block->syntax);
         self::assertSame("x\n", $block->value);
+    }
+
+    public function testLinkDefinitionClosesWithTypedFields(): void
+    {
+        $source = "[guide]: https://example.test/\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $definition = $sink->root->children[0];
+        self::assertInstanceOf(LinkReferenceDefinition::class, $definition);
+        self::assertSame('guide', $definition->key);
+        self::assertSame('https://example.test/', $definition->href);
     }
 }

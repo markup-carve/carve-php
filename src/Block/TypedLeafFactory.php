@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -15,10 +16,12 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -72,7 +75,37 @@ final class TypedLeafFactory
                 lang: $frame->attrs?->lang,
             ),
             Frame::CODE => $this->code($frame),
+            Frame::LINK_DEF, Frame::ABBR_DEF, Frame::SNIPPET_USE => $this->definition($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
+        };
+    }
+
+    private function definition(Frame $frame): Node
+    {
+        return match ($frame->kind) {
+            Frame::LINK_DEF => new LinkReferenceDefinition(
+                href: NodeFactory::v($frame->href),
+                key: NodeFactory::v($frame->value),
+                namespace: 'link',
+                tooltip: $frame->tooltip === null ? null : NodeFactory::v($frame->tooltip),
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::ABBR_DEF => new AbbreviationDef(
+                expansion: NodeFactory::v($frame->href),
+                key: $frame->value,
+                namespace: 'abbr',
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::SNIPPET_USE => new SnippetUse(
+                name: $frame->value,
+                mode: 'block',
+                pos: $this->position($frame),
+            ),
+            default => throw new LogicException('Frame kind is not a typed definition'),
         };
     }
 
