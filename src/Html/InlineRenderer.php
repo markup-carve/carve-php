@@ -854,7 +854,7 @@ final class InlineRenderer
             $structural[] = ['rel', $rel];
         }
         if ($this->o->roundtrip && $key !== null) {
-            $structural = array_merge($structural, self::refCarriers($node, $key));
+            $structural = array_merge($structural, self::refCarriers($node, $key, $def));
         }
 
         return $structural;
@@ -863,10 +863,11 @@ final class InlineRenderer
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param string $key
+     * @param \MarkupCarve\Carve\Node|null $def
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private static function refCarriers(Node $node, string $key): array
+    private static function refCarriers(Node $node, string $key, ?Node $def): array
     {
         $out = [['data-carve-ref', $key]];
         $form = $node->f['refForm'] ?? null;
@@ -874,6 +875,13 @@ final class InlineRenderer
             $out[] = ['data-carve-ref-collapsed', null];
         } elseif ($form === 'shortcut') {
             $out[] = ['data-carve-ref-shortcut', null];
+        }
+        // C2-H-224: what the definition merged in, so an import can give it back to the definition.
+        $defAttrs = $def?->f['attrs'] ?? null;
+        $defLang = $def?->f['lang'] ?? null;
+        $given = self::attributeText($defAttrs instanceof Attrs ? $defAttrs : null, is_string($defLang) ? $defLang : null);
+        if ($given !== '') {
+            $out[] = ['data-carve-ref-attrs', $given];
         }
 
         return $out;
@@ -1095,7 +1103,7 @@ final class InlineRenderer
             $structural[] = ['title', $tooltip];
         }
         if ($this->o->roundtrip && is_string($key)) {
-            $structural = array_merge($structural, self::refCarriers($node, $key));
+            $structural = array_merge($structural, self::refCarriers($node, $key, $def));
         }
 
         $attributes = $this->aw->build(

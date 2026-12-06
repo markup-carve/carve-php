@@ -65,7 +65,6 @@ final class ImportFixturesTest extends TestCase
         'test-html-f9a0402bef' => true,
         'test-html-fdba892687' => true,
         'ticket-carve-7257' => true,
-        'ticket-carve-7441' => true,
         'ticket-carve-7681' => true,
         'ticket-carve-7683' => true,
         'ticket-carve-js-6165' => true,

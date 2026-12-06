@@ -254,7 +254,8 @@ final class ReferenceForms
     private static function simpleSpelling(array $node, array $defined): ?bool
     {
         $key = $node['key'] ?? null;
-        if (!is_string($key)) {
+        // C2-H-185: an attribute block can make the reference a span, so only the read-back decides.
+        if (!is_string($key) || isset($node['attrs']) || isset($node['lang']) || isset($node['dir'])) {
             return null;
         }
         if (($node['refForm'] ?? null) === 'shortcut' && !isset($defined[$key])) {
@@ -322,7 +323,8 @@ final class ReferenceForms
      */
     private static function probe(array $node): array
     {
-        $common = ['key' => $node['key'], 'namespace' => 'link', 'refForm' => $node['refForm']];
+        $common = ['key' => $node['key'], 'namespace' => 'link', 'refForm' => $node['refForm']]
+            + array_intersect_key($node, ['attrs' => true, 'lang' => true, 'dir' => true]);
         if ($node['type'] === 'image') {
             return ['type' => 'image'] + array_intersect_key($node, ['alt' => true]) + $common;
         }
