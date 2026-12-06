@@ -32,7 +32,7 @@ final class TypedHtmlRendererTest extends TestCase
             }
             try {
                 [$options, $host] = Opts::render(Corpus::caseOptions($case));
-                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions($case['options'])));
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
                 $engineOptions = self::engineOptions($options);
             } catch (Throwable) {
                 continue;
@@ -40,7 +40,7 @@ final class TypedHtmlRendererTest extends TestCase
             if ($host !== null) {
                 continue;
             }
-            $html = TypedHtmlRenderer::render($doc, $engineOptions);
+            $html = (new TypedHtmlRenderer($engineOptions))->render($doc);
             if ($html === null) {
                 continue;
             }
@@ -73,7 +73,7 @@ final class TypedHtmlRendererTest extends TestCase
     public function testReadonlyRenderMatchesTheEnginePath(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $html = TypedHtmlRenderer::render($doc, self::engineOptions($options));
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
 
         self::assertNotNull($html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
@@ -84,7 +84,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         $doc = Carve::parse("A note[^n].\n\n[^n]: The note.\n");
 
-        self::assertNull(TypedHtmlRenderer::render($doc, self::engineOptions(null)));
+        self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
         self::assertSame(Carve::toHtml("A note[^n].\n\n[^n]: The note.\n"), Carve::render($doc));
     }
 

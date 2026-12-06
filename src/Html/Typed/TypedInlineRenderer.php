@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Ast\Generated\Subscript;
 use MarkupCarve\Carve\Ast\Generated\Superscript;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
-use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -36,7 +36,7 @@ final class TypedInlineRenderer
     /**
      * The element of each delimiter span (Tables::DELIMITER_HTML by node class).
      *
-     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, string>
+     * @var array<class-string<\MarkupCarve\Carve\Ast\InlineContent>, string>
      */
     private const DELIMITERS = [
         Delete::class => 'del',
@@ -74,7 +74,9 @@ final class TypedInlineRenderer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function inlines(array $nodes): string
     {
@@ -96,22 +98,25 @@ final class TypedInlineRenderer
         return $out;
     }
 
-    private function other(Node $node): string
+    private function other(InlineContent $node): string
     {
-        $tag = self::DELIMITERS[$node::class] ?? null;
-        if ($tag !== null) {
-            /** @var \MarkupCarve\Carve\Ast\Generated\Emphasis $node */
-            self::plain($node->attrs, $node->lang, $node->dir);
+        if (
+            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
+            || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
+            || $node instanceof Superscript || $node instanceof Underline
+        ) {
+            $this->plain($node->attrs, $node->lang, $node->dir);
+            $tag = self::DELIMITERS[$node::class];
 
             return '<' . $tag . '>' . $this->inlines($node->children) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
-            self::plain($node->attrs, $node->lang, $node->dir);
+            $this->plain($node->attrs, $node->lang, $node->dir);
 
             return '<code>' . Escape::text($node->value) . '</code>';
         }
         if ($node instanceof Link) {
-            self::plain($node->attrs, $node->lang, $node->dir);
+            $this->plain($node->attrs, $node->lang, $node->dir);
 
             return $this->link($node);
         }
@@ -119,7 +124,7 @@ final class TypedInlineRenderer
             return $this->hardBreak;
         }
         if ($node instanceof SmartPunctuation && $this->o->quotes === null) {
-            self::plain($node->attrs, $node->lang, $node->dir);
+            $this->plain($node->attrs, $node->lang, $node->dir);
 
             return Escape::text($this->o->smartTypography ? $node->glyph : $node->source);
         }
@@ -129,8 +134,10 @@ final class TypedInlineRenderer
 
     /**
      * Authored attributes, a language or a direction take the engine path, which merges them.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public static function plain(?Attributes $attrs, ?string $lang, ?string $dir): void
+    public function plain(?Attributes $attrs, ?string $lang, ?string $dir): void
     {
         if ($attrs !== null || $lang !== null || $dir !== null) {
             throw new UnsupportedNode();
@@ -139,6 +146,8 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-010: an inline link with its destination and title; a link inside a link writes its text.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function link(Link $node): string
     {
@@ -149,7 +158,7 @@ final class TypedInlineRenderer
         $def = $node->key === null ? null : $this->linkDefs[$node->key] ?? null;
         if ($def !== null) {
             // The engine merges the definition's attributes and language into the link.
-            self::plain($def->attrs, $def->lang, null);
+            $this->plain($def->attrs, $def->lang, null);
         }
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children);
@@ -175,6 +184,8 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-085: an unresolved reference is its brackets and label as text.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function unresolved(Link $node): string
     {

@@ -32,7 +32,7 @@ final class TypedTableRenderer
         if ($table->caption !== null) {
             throw new UnsupportedNode();
         }
-        TypedInlineRenderer::plain($table->attrs, $table->lang, $table->dir);
+        $this->inline->plain($table->attrs, $table->lang, $table->dir);
         $lines = [];
         $colgroup = $this->colgroup($table->columns, $depth + 1);
         if ($colgroup !== null) {
@@ -49,8 +49,9 @@ final class TypedTableRenderer
             if ($tag === null) {
                 continue;
             }
-            TypedInlineRenderer::plain($group->attrs, $group->lang, $group->dir);
-            $rows = $this->rows($group, $table->columns, $depth + 2);
+            $this->inline->plain($group->attrs, $group->lang, $group->dir);
+            $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
+            $rows = $this->rows($group->children, $group instanceof TableHead, $rowHeads, $table->columns, $depth + 2);
             if ($rows !== []) {
                 $lines[] = $pad . '<' . $tag . '>' . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
             }
@@ -64,6 +65,7 @@ final class TypedTableRenderer
 
     /**
      * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     * @param int $depth
      */
     private function colgroup(array $columns, int $depth): ?string
     {
@@ -87,20 +89,23 @@ final class TypedTableRenderer
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableBody|\MarkupCarve\Carve\Ast\Generated\TableFoot $group
+     * @param array<\MarkupCarve\Carve\Ast\Node> $children
+     * @param bool $head The rows of a `<thead>`, whose header cells take `scope="col"`.
+     * @param int $rowHeads The leading columns of a body that are row headers.
      * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     * @param int $depth
      *
      * @return array<string>
      */
-    private function rows(TableHead|TableBody|TableFoot $group, array $columns, int $depth): array
+    private function rows(array $children, bool $head, int $rowHeads, array $columns, int $depth): array
     {
         $rows = [];
-        foreach ($group->children as $row) {
+        foreach ($children as $row) {
             if (!$row instanceof TableRow) {
                 continue;
             }
-            TypedInlineRenderer::plain($row->attrs, $row->lang, $row->dir);
-            $rows[] = $this->r->pad($depth) . '<tr>' . $this->cells($row, $group, $columns) . '</tr>';
+            $this->inline->plain($row->attrs, $row->lang, $row->dir);
+            $rows[] = $this->r->pad($depth) . '<tr>' . $this->cells($row, $head, $rowHeads, $columns) . '</tr>';
         }
 
         return $rows;
@@ -110,13 +115,15 @@ final class TypedTableRenderer
      * C2-H-056 to C2-H-058; without spans the grid column of a cell is its place in the row.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
-     * @param \MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableBody|\MarkupCarve\Carve\Ast\Generated\TableFoot $group
+     * @param bool $head
+     * @param int $rowHeads
      * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function cells(TableRow $row, TableHead|TableBody|TableFoot $group, array $columns): string
+    private function cells(TableRow $row, bool $head, int $rowHeads, array $columns): string
     {
         $out = '';
-        $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
         foreach ($row->children as $index => $cell) {
             if (!$cell instanceof TableCell) {
                 throw new UnsupportedNode();
@@ -124,14 +131,14 @@ final class TypedTableRenderer
             if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
                 throw new UnsupportedNode();
             }
-            TypedInlineRenderer::plain($cell->attrs, $cell->lang, $cell->dir);
+            $this->inline->plain($cell->attrs, $cell->lang, $cell->dir);
             $header = $cell->header || $index < $rowHeads;
             $tag = $header ? 'th' : 'td';
             $attrs = $this->aw->build(
-                self::structural($cell, $group, $header),
+                $this->structural($cell, $head, $header),
                 null,
                 null,
-                style: self::style($cell, $columns[$index] ?? null),
+                style: $this->style($cell, $columns[$index] ?? null),
             );
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell) . '</' . $tag . '>';
         }
@@ -141,15 +148,16 @@ final class TypedTableRenderer
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\TableCell $cell
-     * @param \MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableBody|\MarkupCarve\Carve\Ast\Generated\TableFoot $group
+     * @param bool $head
+     * @param bool $header
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private static function structural(TableCell $cell, TableHead|TableBody|TableFoot $group, bool $header): array
+    private function structural(TableCell $cell, bool $head, bool $header): array
     {
         $structural = [];
         if ($header) {
-            $structural[] = ['scope', $cell->scope ?? ($group instanceof TableHead ? 'col' : 'row')];
+            $structural[] = ['scope', $cell->scope ?? ($head ? 'col' : 'row')];
         } elseif ($cell->scope !== null) {
             $structural[] = ['scope', $cell->scope];
         }
@@ -163,7 +171,7 @@ final class TypedTableRenderer
     /**
      * @return array{decl?: string, first?: bool}
      */
-    private static function style(TableCell $cell, ?TableColumn $column): array
+    private function style(TableCell $cell, ?TableColumn $column): array
     {
         $decl = [];
         $align = $cell->align ?? $column?->resolvedAlign;
@@ -184,7 +192,7 @@ final class TypedTableRenderer
         if (count($kids) !== 1 || !$kids[0] instanceof CellParagraph) {
             throw new UnsupportedNode();
         }
-        TypedInlineRenderer::plain($kids[0]->attrs, $kids[0]->lang, $kids[0]->dir);
+        $this->inline->plain($kids[0]->attrs, $kids[0]->lang, $kids[0]->dir);
 
         return $this->inline->inlines($kids[0]->children);
     }

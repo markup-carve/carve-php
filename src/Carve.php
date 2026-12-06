@@ -140,8 +140,13 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
-        if ($input instanceof Document && $host === null) {
-            $html = self::typedHtml($input, $options);
+        // An unchanged `parse()` result whose heading ids the options resolve alike is read from its readonly nodes.
+        $headingIds = $input instanceof Document && $host === null ? TypedSources::origin($input)?->headingIds : null;
+        if ($input instanceof Document && $headingIds !== null) {
+            $opts = $options === null
+                ? Options::from([], ['parse', 'resolve', 'render'])
+                : $options->toInternalFor(['parse', 'resolve', 'render']);
+            $html = $opts->headingIds === $headingIds ? (new TypedHtmlRenderer($opts))->render($input) : null;
             if ($html !== null) {
                 return $html;
             }
@@ -185,7 +190,7 @@ final class Carve
     {
         $view = Engine::renderView(TypedSources::input($input), $options ?? [], $host);
 
-        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::of($input)));
+        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::origin($input)?->source));
     }
 
     /**
@@ -555,26 +560,6 @@ final class Carve
     public static function writeTo(string $target, Document $tree, ?TypedOptions $options = null, ?WriterRegistry $registry = null): string
     {
         return ($registry ?? self::writers())->write($target, $tree, $options);
-    }
-
-    /**
-     * The HTML of an unchanged `parse()` result read from its readonly nodes, when the renderer covers its nodes and
-     * the options resolve heading ids as its parse did; null sends the call to the engine path.
-     */
-    private static function typedHtml(Document $doc, ?TypedOptions $options): ?string
-    {
-        $headingIds = TypedSources::typedHeadingIds($doc);
-        if ($headingIds === null) {
-            return null;
-        }
-        $opts = $options === null
-            ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
-        if ($opts->headingIds !== $headingIds) {
-            return null;
-        }
-
-        return TypedHtmlRenderer::render($doc, $opts);
     }
 
     private static function typedParse(string $source, ?TypedOptions $options, bool $positions): ParseResult

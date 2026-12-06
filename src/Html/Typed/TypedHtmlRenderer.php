@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
-use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -43,7 +43,7 @@ final class TypedHtmlRenderer
 
     private AttrWriter $aw;
 
-    private function __construct(public readonly Options $o)
+    public function __construct(public readonly Options $o)
     {
         $this->aw = new AttrWriter($o, new RenderLog());
         $this->inline = new TypedInlineRenderer($o, $this->aw);
@@ -52,17 +52,17 @@ final class TypedHtmlRenderer
 
     /**
      * The HTML of `$doc`, or null when a node or an option needs the engine renderer. `$doc` must be resolved with
-     * the heading ids of `$o` (an unchanged `parse()` result); nothing here resolves it again.
+     * the heading ids of the options (an unchanged `parse()` result); nothing here resolves it again.
      */
-    public static function render(Document $doc, Options $o): ?string
+    public function render(Document $doc): ?string
     {
-        if (!self::supports($o)) {
+        if (!$this->supports()) {
             return null;
         }
         $gc = gc_enabled();
         gc_disable();
         try {
-            return (new self($o))->document($doc);
+            return $this->document($doc);
         } catch (UnsupportedNode) {
             return null;
         } finally {
@@ -72,8 +72,10 @@ final class TypedHtmlRenderer
         }
     }
 
-    private static function supports(Options $o): bool
+    private function supports(): bool
     {
+        $o = $this->o;
+
         return $o->profile === 'full' && !$o->roundtrip && !$o->sourceLines && $o->extensions === [] && $o->rendered === []
             && $o->headingShift === 0 && $o->codeBlockRenderer === null && !$o->listTable && $o->mode === 'interactive'
             && $o->adapter === 'generic';
@@ -87,7 +89,10 @@ final class TypedHtmlRenderer
     /**
      * C2-H-005, C2-H-008: child blocks one level in, an empty body as one empty line.
      *
+     * @param string $open
+     * @param string $close
      * @param array<string> $children
+     * @param int $depth
      */
     public function container(string $open, string $close, array $children, int $depth): string
     {
@@ -114,7 +119,7 @@ final class TypedHtmlRenderer
         $open = [];
         foreach ($doc->children as $child) {
             if ($this->o->sections && $child instanceof Heading) {
-                TypedInlineRenderer::plain($child->attrs, $child->lang, $child->dir);
+                $this->inline->plain($child->attrs, $child->lang, $child->dir);
                 while ($open !== [] && end($open) >= $child->level) {
                     array_pop($open);
                     $out[] = $this->pad(count($open)) . '</section>';
@@ -154,7 +159,8 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     * @param int $depth
      *
      * @return array<string>
      */
@@ -171,7 +177,7 @@ final class TypedHtmlRenderer
         return $out;
     }
 
-    private function block(Node $node, int $depth): ?string
+    private function block(BlockContent $node, int $depth): ?string
     {
         return match (true) {
             $node instanceof Paragraph => $this->paragraph($node, $depth, false),
@@ -188,14 +194,16 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
         if ($node->caption !== null || $node->role !== null) {
             throw new UnsupportedNode();
         }
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
-        if (!self::visible($node)) {
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
+        if (!$this->visible($node)) {
             return null;
         }
         $content = $this->inline->inlines($node->children);
@@ -207,7 +215,7 @@ final class TypedHtmlRenderer
      * C2-H-019, C2-H-070: a link definition writes nothing at its place, nor does a paragraph of only soft breaks
      * (comments take the engine path).
      */
-    private static function visible(Node $node): bool
+    private function visible(BlockContent $node): bool
     {
         if (!$node instanceof Paragraph) {
             return !$node instanceof LinkReferenceDefinition;
@@ -223,7 +231,7 @@ final class TypedHtmlRenderer
 
     private function heading(Heading $node, int $depth, bool $inSection): string
     {
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $level = $node->level;
         if ($level > 6) {
             throw new UnsupportedNode();
@@ -237,20 +245,22 @@ final class TypedHtmlRenderer
 
     private function thematicBreak(ThematicBreak $node, int $depth): string
     {
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
 
         return $this->pad($depth) . ($this->o->xhtml ? '<hr />' : '<hr>');
     }
 
     /**
      * C2-H-047, C2-H-048.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function codeBlock(CodeBlock $node, int $depth): string
     {
         if ($node->caption !== null || $node->title !== null) {
             throw new UnsupportedNode();
         }
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
@@ -259,14 +269,16 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-006, C2-H-041: a quote of one paragraph stands on one line.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function quote(BlockQuote $node, int $depth): string
     {
         if ($node->caption !== null) {
             throw new UnsupportedNode();
         }
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
-        $visible = array_values(array_filter($node->children, self::visible(...)));
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
+        $visible = array_values(array_filter($node->children, $this->visible(...)));
         if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
             $p = $this->paragraph($visible[0], 0, false);
             if ($p !== null) {
@@ -279,10 +291,12 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-029 to C2-H-031.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function list(ListNode $node, int $depth): string
     {
-        TypedInlineRenderer::plain($node->attrs, $node->lang, $node->dir);
+        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
         $tight = $node->spacing !== 'loose';
@@ -294,7 +308,7 @@ final class TypedHtmlRenderer
             $items[] = $this->item($item, $depth + 1, $tight);
         }
         $tag = $ordered ? 'ol' : 'ul';
-        $structural = $marker instanceof ListNodeMarkerOrdered ? self::orderedAttributes($marker) : [];
+        $structural = $marker instanceof ListNodeMarkerOrdered ? $this->orderedAttributes($marker) : [];
         $open = '<' . $tag . $this->aw->build($structural, null, null) . '>';
         if ($items === []) {
             return $this->pad($depth) . $open . "\n" . $this->pad($depth) . '</' . $tag . '>';
@@ -308,7 +322,7 @@ final class TypedHtmlRenderer
      *
      * @return array<array{0: string, 1: string}>
      */
-    private static function orderedAttributes(ListNodeMarkerOrdered $marker): array
+    private function orderedAttributes(ListNodeMarkerOrdered $marker): array
     {
         $structural = [];
         $type = Tables::ORDERED_HTML_TYPE[$marker->style] ?? null;
@@ -332,15 +346,17 @@ final class TypedHtmlRenderer
      */
     private function item(ListItem $item, int $depth, bool $tight): string
     {
-        TypedInlineRenderer::plain($item->attrs, $item->lang, $item->dir);
+        $this->inline->plain($item->attrs, $item->lang, $item->dir);
         $open = $this->pad($depth) . '<li>';
-        $rest = array_values(array_filter($item->children, self::visible(...)));
+        $rest = array_values(array_filter($item->children, $this->visible(...)));
         if ($rest === []) {
             return $open . '</li>';
         }
         $first = '';
-        if ($rest[0] instanceof Paragraph) {
-            $first = (string)$this->paragraph(array_shift($rest), 0, $tight);
+        $lead = $rest[0];
+        if ($lead instanceof Paragraph) {
+            $first = (string)$this->paragraph($lead, 0, $tight);
+            $rest = array_slice($rest, 1);
             if ($rest === []) {
                 return $open . $first . '</li>';
             }

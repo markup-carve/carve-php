@@ -18,9 +18,7 @@ use WeakMap;
 final class TypedSources
 {
     /**
-     * The source of a document, and the heading id mode a typed parse resolved it with (null after the engine parse).
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array{0: string|null, 1: string|null}>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Json\ParseOrigin>|null
      */
     private static ?WeakMap $sources = null;
 
@@ -35,21 +33,16 @@ final class TypedSources
     public static function remember(Document $doc, ?string $source, ?string $headingIds = null): void
     {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = [$source, $headingIds];
-    }
-
-    public static function of(Document $doc): ?string
-    {
-        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc][0] : null;
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds);
     }
 
     /**
-     * The heading id mode of the typed parse that returned `$doc`; null for any other document. A readonly document
-     * cannot change, so its parse results stand for a render with the same mode.
+     * The origin of a document `parse()` returned; null for any other document. A readonly document cannot change, so
+     * the results of its typed parse stand for a render with the same heading id mode.
      */
-    public static function typedHeadingIds(Document $doc): ?string
+    public static function origin(Document $doc): ?ParseOrigin
     {
-        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc][1] : null;
+        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
     }
 
     /**
@@ -61,7 +54,7 @@ final class TypedSources
             return self::$engineTrees[$doc];
         }
         $node = TypedTree::toInternal($doc);
-        $source = self::of($doc);
+        $source = self::origin($doc)?->source;
         if ($source === null) {
             return $node;
         }
