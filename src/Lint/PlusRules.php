@@ -82,8 +82,15 @@ final class PlusRules
             return;
         }
         $items = null;
+        $line = 0;
         foreach ($matches[1] as [$prefix, $start]) {
             $at = $start + strlen($prefix);
+            while (isset($c->lines[$line + 1]) && $c->lines[$line + 1]->start <= $at) {
+                $line++;
+            }
+            if ($c->lines[$line]->opaque) {
+                continue;
+            }
             if (isset($effective[$at])) {
                 continue;
             }

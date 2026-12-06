@@ -58,4 +58,10 @@ final class PlusAttachTest extends TestCase
         $item = array_values(array_filter($nodes, static fn (array $n): bool => $n['path'] === '/children/0/children/0'));
         $this->assertSame('indent', $item[0]['continuationStyle']);
     }
+
+    public function testUpgradeLintSkipsLiteralPlusInFence(): void
+    {
+        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", ['upgrade' => true]));
+        $this->assertNotContains('deprecated-continuation-marker', $codes);
+    }
 }
