@@ -91,7 +91,7 @@ final class ProseMirrorToCarve
      *
      * @var array<string, array<string, mixed>|null>
      */
-    private array $spelled = [];
+    private static array $spelled = [];
 
     /**
      * Values the kit's own extensions give every node or mark of a type, which carry nothing to lose.
@@ -1569,17 +1569,17 @@ final class ProseMirrorToCarve
      */
     private function lookup(string $sigil, string $type, string $field, string $name): ?array
     {
-        if (!array_key_exists($sigil . $name, $this->spelled)) {
-            $this->spelled[$sigil . $name] = $this->spelled($sigil . $name, $type, $field, $name);
+        if (!array_key_exists($sigil . $name, self::$spelled)) {
+            self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
         }
 
-        return $this->spelled[$sigil . $name];
+        return self::$spelled[$sigil . $name];
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    private function spelled(string $source, string $type, string $field, string $name): ?array
+    private static function spelled(string $source, string $type, string $field, string $name): ?array
     {
         $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true);
         $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
