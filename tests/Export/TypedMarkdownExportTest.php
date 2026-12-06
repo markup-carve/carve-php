@@ -67,6 +67,11 @@ final class TypedMarkdownExportTest extends TestCase
             'plain typography' => [$doc, new Options(smartTypography: false)],
             'max losses' => [$doc, new Options(maxLosses: 3)],
             'heading shift' => ["# One\n\n##### Five {#five}\n\n> ###### Six\n\nSee [five](#five).\n", new Options(headingShift: 2)],
+            'roundtrip' => [
+                "::: warning \"Careful\" {#w}\n| a line\n|   indented\n\n:::: {.box}\ninner\n::::\n:::\n\n::: note\nplain\n:::\n\n"
+                    . "| verse\n\n::: {.inline}\ndiv body\n:::\n",
+                new Options(roundtrip: true),
+            ],
             'comment profile' => [
                 "- *a* and @x\n- `b` <https://e.example>\n\n> quoted **b**\n",
                 new Options(profile: RenderProfile::Comment, social: new Social(mentionUrl: 'https://m.example/{name}')),
@@ -145,7 +150,6 @@ final class TypedMarkdownExportTest extends TestCase
         self::assertNull((new TypedExports())->markdown($div, null));
         self::assertNull((new TypedExports())->markdown($ascii, null));
         self::assertNull((new TypedExports())->markdown(Carve::parse("# Title\n"), new Options(profile: RenderProfile::Minimal)));
-        self::assertNull((new TypedExports())->markdown($plain, new Options(roundtrip: true)));
         self::assertNotNull((new TypedExports())->markdown($plain, null));
     }
 }

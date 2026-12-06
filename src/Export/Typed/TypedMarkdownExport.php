@@ -79,6 +79,8 @@ final class TypedMarkdownExport
 
     private TypedMarkdownFlattened $flattened;
 
+    private TypedMarkdownCarriers $carriers;
+
     public function __construct(private Options $o)
     {
     }
@@ -98,7 +100,8 @@ final class TypedMarkdownExport
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves);
-        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run);
+        $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
+        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
         $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
@@ -189,26 +192,11 @@ final class TypedMarkdownExport
 
     /**
      * The containers Markdown has no form for; a div records a loss, and an unexpanded include writes its source line.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function writeFlat(BlockRun $run, BlockContent $node): bool
     {
-        if ($node instanceof Div) {
-            // A div named `list-table` is written as the table it stands for, on the engine path.
-            if (($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1) {
-                throw new UnsupportedNode();
-            }
-            $this->run->losses->record($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
-            $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
-            $this->writeBlocks($run, $node->children);
-
-            return true;
-        }
-        if ($node instanceof Admonition || $node instanceof Directive) {
-            $this->attributesLoss($node, $node->attrs);
-            $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
-            $this->writeBlocks($run, $node->children);
+        if ($node instanceof Admonition || $node instanceof Directive || $node instanceof Div) {
+            $this->container($run, $node);
 
             return true;
         }
@@ -229,6 +217,44 @@ final class TypedMarkdownExport
         }
 
         return false;
+    }
+
+    /**
+     * Markdown::writeFlat() for a titled container: its title lines and blocks in the run of its siblings, between the
+     * carrier comments of `roundtrip`. A div records a loss; one named `list-table` is written as the table it stands
+     * for, on the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function container(BlockRun $run, Admonition|Directive|Div $node): void
+    {
+        if ($node instanceof Div && ($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1) {
+            throw new UnsupportedNode();
+        }
+        $markers = $this->carriers->markers($node);
+        $admonition = $markers !== null && $node instanceof Admonition;
+        if (!$admonition) {
+            $this->attributesLoss($node, $node instanceof Div ? null : $node->attrs);
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[0];
+            $this->carriers->depth++;
+        }
+        $this->carriers->admonitionDepth += $admonition ? 1 : 0;
+        try {
+            if ($node instanceof Div) {
+                $this->run->losses->record($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+            }
+            $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
+            $this->writeBlocks($run, $node->children);
+        } finally {
+            $this->carriers->depth -= $markers !== null ? 1 : 0;
+            $this->carriers->admonitionDepth -= $admonition ? 1 : 0;
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[1];
+            $run->previous = null;
+        }
     }
 
     /**
@@ -316,9 +342,9 @@ final class TypedMarkdownExport
     private function rareBlock(BlockContent $node): string
     {
         return match (true) {
-            $node instanceof LineBlock => $this->attributed($node, $node->attrs, fn (): string => $this->lineBlock($node)),
+            $node instanceof LineBlock => $this->attributed($node, $node->attrs, fn (): string => $this->carriedLineBlock($node)),
             $node instanceof FigureGroup
-                => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->figureGroup($node)),
+                => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->carriedFigure($node)),
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
@@ -586,6 +612,11 @@ final class TypedMarkdownExport
         $closed = $above instanceof CodeBlock || $above instanceof ThematicBreak || $above instanceof Heading;
 
         return Markdown::separatorCanGo($written, $closed || $above instanceof Paragraph, $closed, $aboveWritten);
+    }
+
+    private function carriedLineBlock(LineBlock $node): string
+    {
+        return $this->flattened->carriedLineBlock($node, $this->lineBlock($node));
     }
 
     private function lineBlock(LineBlock $node): string

@@ -2069,18 +2069,6 @@ final class Markdown
     }
 
     /**
-     * Escapes the only sequence that could close a carrier comment early.
-     *
-     * @param string $line
-     *
-     * @return string
-     */
-    private static function carrierComment(string $line): string
-    {
-        return '<!-- carve: ' . (string)preg_replace('/--(\\\\*)>/u', '--${1}\\\\>', $line) . " -->\n";
-    }
-
-    /**
      * The carrier comments before and after `$node`, or null where it is not carried.
      *
      * @param \MarkupCarve\Carve\Node $node
@@ -2105,33 +2093,8 @@ final class Markdown
         } catch (Throwable) {
             return null;
         }
-        $lines = explode("\n", rtrim($source));
-        $open = -1;
-        foreach ($lines as $at => $line) {
-            if (preg_match('/^:{3,}(?: |$)/D', $line) === 1) {
-                $open = $at;
 
-                break;
-            }
-        }
-        $close = -1;
-        $count = count($lines);
-        for ($at = $open + 1; $at < $count; $at++) {
-            if (preg_match('/^:{3,}$/D', $lines[$at]) === 1) {
-                $close = $at;
-            }
-        }
-        if ($open < 0 || $close <= $open) {
-            return null;
-        }
-        $width = str_repeat(':', 3 + $this->carrierDepth);
-        $widen = static fn (string $line): string => (string)preg_replace('/^:{3,}/', $width, $line);
-        $head = implode('', array_map(self::carrierComment(...), array_slice($lines, 0, $open)))
-            . self::carrierComment($widen($lines[$open]));
-        $after = array_filter(array_slice($lines, $close + 1), static fn (string $line): bool => $line !== '');
-        $tail = self::carrierComment($widen($lines[$close])) . implode('', array_map(self::carrierComment(...), $after));
-
-        return [$head, $tail];
+        return (new MarkdownCarrierLines())->markers($source, $this->carrierDepth);
     }
 
     /**
