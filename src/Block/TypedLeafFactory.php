@@ -252,12 +252,12 @@ final class TypedLeafFactory
         for ($at = 0; $at < $count; $at += 2) {
             $start = $frame->spans[$at];
             while (isset($comments[$commentIndex]) && $comments[$commentIndex]->start < $start) {
-                $children[] = $this->create($comments[$commentIndex++]);
+                $children[] = $this->lineBlockComment($comments[$commentIndex++]);
             }
             $children[] = $this->line($start, $frame->spans[$at + 1], array_values($frame->lazyLineComments[$at] ?? []));
         }
         while (isset($comments[$commentIndex])) {
-            $children[] = $this->create($comments[$commentIndex++]);
+            $children[] = $this->lineBlockComment($comments[$commentIndex++]);
         }
 
         return new LineBlock(
@@ -266,6 +266,17 @@ final class TypedLeafFactory
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,
         );
+    }
+
+    private function lineBlockComment(Frame $frame): Comment
+    {
+        $node = $this->create($frame);
+        if (!$node instanceof Comment) {
+            throw new LogicException('A line block comment did not close as a comment');
+        }
+        $frame->handle = $node;
+
+        return $node;
     }
 
     /**

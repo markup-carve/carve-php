@@ -41,7 +41,7 @@ final class TypedParseMessagesTest extends TestCase
 
         self::assertSame(
             ParseMessages::of($code, $source, $node, $from),
-            ParseMessages::ofFrame($code, $source, $frame, $from),
+            ParseMessages::ofFrame($code, $source, $frame, $kind, $from),
         );
     }
 }

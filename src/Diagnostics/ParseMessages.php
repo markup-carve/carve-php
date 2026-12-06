@@ -48,9 +48,9 @@ final class ParseMessages
         return self::ofAnchor($code, $s, $anchor, $from);
     }
 
-    public static function ofFrame(string $code, string $s, Frame $frame, int $from): string
+    public static function ofFrame(string $code, string $s, Frame $frame, NodeType $kind, int $from): string
     {
-        $anchor = new ParseMessageAnchor(NodeType::from($frame->node), $frame->start, $frame->end);
+        $anchor = new ParseMessageAnchor($kind, $frame->start, $frame->end);
 
         return self::ofAnchor($code, $s, $anchor, $from);
     }

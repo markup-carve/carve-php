@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\TypedFindings;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -30,6 +32,8 @@ final class TypedTreeSink implements Sink
 
     public bool $hasSnippetDefinition = false;
 
+    public TypedFindings $findings;
+
     private TypedLeafFactory $leaves;
 
     /**
@@ -42,6 +46,7 @@ final class TypedTreeSink implements Sink
     public function __construct(private string $source, bool $positions = true)
     {
         $this->leaves = new TypedLeafFactory($source, $positions);
+        $this->findings = new TypedFindings($source);
     }
 
     public function enter(Frame $frame, Frame $parent): void
@@ -89,12 +94,37 @@ final class TypedTreeSink implements Sink
         }
         $frame->handle = $this->leaves->create($frame);
         $builder->children[] = $frame->handle;
+        $this->recordLeafFindings($frame);
         if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
             $this->hasDefinition = true;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
             $this->hasSnippetUse = true;
+        }
+    }
+
+    private function recordLeafFindings(Frame $frame): void
+    {
+        $this->findings->noteFrame($frame);
+        if (!$frame->closed) {
+            $unclosed = match ($frame->kind) {
+                Frame::CODE => DiagnosticCode::UnclosedCodeFence,
+                Frame::COMMENT_BLOCK => DiagnosticCode::UnclosedCommentFence,
+                Frame::LINE_BLOCK => DiagnosticCode::UnclosedContainerFence,
+                Frame::FRONTMATTER => DiagnosticCode::UnclosedFrontmatter,
+                default => null,
+            };
+            if ($unclosed !== null) {
+                $this->findings->note($frame, $unclosed);
+            }
+        }
+        if ($frame->kind === Frame::LINE_BLOCK) {
+            foreach ([...$frame->hiddenComments, $frame->lineComment] as $comment) {
+                if ($comment !== null && !$comment->closed) {
+                    $this->findings->note($comment, DiagnosticCode::UnclosedCommentFence);
+                }
+            }
         }
     }
 
@@ -120,6 +150,12 @@ final class TypedTreeSink implements Sink
         $frame->handle = $this->hasPendingChild($builder)
             ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
         $parent->children[] = $frame->handle;
+        if ($frame->kind === Frame::DIV) {
+            $this->findings->noteFrame($frame);
+            if (!$frame->closed) {
+                $this->findings->note($frame, DiagnosticCode::UnclosedContainerFence);
+            }
+        }
     }
 
     private function hasPendingChild(TypedFrameBuilder $builder): bool
@@ -160,8 +196,10 @@ final class TypedTreeSink implements Sink
             $node = $this->leaves->container($frame, $this->closedChildren($builder));
         }
 
-        return $builder->caption === null
+        $frame->handle = $builder->caption === null
             ? $node : $this->leaves->withCaption($node, $builder->caption, $frame, $builder->hardBreaks);
+
+        return $frame->handle;
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void

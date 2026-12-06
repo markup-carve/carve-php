@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Diagnostics;
+
+use MarkupCarve\Carve\Block\BlockParser;
+use MarkupCarve\Carve\Block\TypedTreeSink;
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class TypedFindingsTest extends TestCase
+{
+    public function testBlockFindingsKeepThePublishedMessagePathAndRange(): void
+    {
+        $sources = [
+            "{table}\n```csv\na,\"b\nc\n```\n",
+            "```js\nx",
+            "%%\nmissing\n",
+            "::: note\nx",
+            "::: |\na",
+            "::: |\na\n%%%\nc\n:::",
+            "::: |\na\n%%%\nc\n",
+            "---\na",
+            "```js T\nx\n```",
+            "```js{.x}\nx\n```",
+            "> ```js T\n> x\n> ```\n",
+            "- ```js T\n  x\n  ```\n",
+        ];
+        foreach ($sources as $source) {
+            $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);
+            foreach ([true, false] as $positions) {
+                $sink = new TypedTreeSink($source, $positions);
+                (new BlockParser($sink))->parse($source);
+
+                self::assertNotNull($sink->root);
+                $actual = array_map(static fn ($entry): array => $entry->toArray(), $sink->findings->finish($sink->root));
+                self::assertSame($expected, $actual, $source);
+            }
+        }
+    }
+}
