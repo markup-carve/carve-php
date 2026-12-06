@@ -41,12 +41,17 @@ final class TypedIncludes
     }
 
     /**
-     * C2-N-074: an unexpanded include, then its caption as C2-H-165 writes the caption of a degraded block.
+     * C2-N-074: an expanded include writes its blocks; an unexpanded one its directive, then its caption as C2-H-165
+     * writes the caption of a degraded block.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function block(IncludeNode $node, int $depth): string
     {
+        // Lists of blocks flatten an expanded include; a figure group, a note or a cell meets it as one block.
+        if ($node->children !== null) {
+            return implode("\n", $this->r->blocks($node->children, $depth));
+        }
         $html = $this->unexpanded($node, $depth, false);
         if ($node->caption !== null) {
             $this->r->scanNotes();

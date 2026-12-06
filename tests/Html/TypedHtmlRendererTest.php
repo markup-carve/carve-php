@@ -273,6 +273,25 @@ final class TypedHtmlRendererTest extends TestCase
         }
     }
 
+    /**
+     * A figure group or a note meets an expanded include as one block, which writes the included blocks.
+     */
+    public function testAnExpandedIncludeMetAsOneBlockWritesItsBlocks(): void
+    {
+        $files = ['a.md' => "Included *para*.\n"];
+        $options = new Options(includes: new Includes(
+            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+        ));
+        $source = "::: figure\n{{ a.md }}\n\n![i](i.png)\n^ cap\n:::\n\nx[^n]\n\n[^n]: {{ a.md }}\n";
+        $doc = Carve::parse($source, $options);
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertStringNotContainsString('{{', $html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+    }
+
     public function testOneRendererServesDocumentsInTurn(): void
     {
         $renderer = new TypedHtmlRenderer(self::engineOptions(new Options(strictLosses: true)));
