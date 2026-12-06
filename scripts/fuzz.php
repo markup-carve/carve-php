@@ -19,7 +19,7 @@ declare(strict_types=1);
  * of its own (crash, memory, hang). Finds are grouped by signature in DIR/finds.json with the smallest input per group.
  */
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
 use MarkupCarve\Carve\Test\Support\FuzzProperties;
@@ -151,7 +151,7 @@ function checkRenderDraws(): int
             $covered[$key] = true;
         }
         try {
-            Carve::toHtml("Hello\n", $values);
+            Engine::toHtml("Hello\n", $values);
         } catch (Throwable $error) {
             fwrite(STDERR, $name . ': ' . $error->getMessage() . "\n");
             return 1;
@@ -355,19 +355,19 @@ function run(array $opts): int
 function scale(array $opts): int
 {
     $ops = [
-        'parse' => static fn (string $s) => Carve::parse($s),
-        'html' => static fn (string $s) => Carve::toHtml($s),
-        'json' => static fn (string $s) => Carve::render(Carve::decodeTree(Carve::toJson($s))),
-        'fmt' => static fn (string $s) => Carve::format($s),
-        'lint' => static fn (string $s) => Carve::lint($s),
-        'markdown' => static fn (string $s) => Carve::writeTo('markdown', Carve::parse($s)),
-        'import-html' => static fn (string $s) => Carve::importHtml(Carve::toHtml($s)),
-        'import-md' => static fn (string $s) => Carve::importDocument($s, ['from' => 'markdown']),
+        'parse' => static fn (string $s) => Engine::parse($s),
+        'html' => static fn (string $s) => Engine::toHtml($s),
+        'json' => static fn (string $s) => Engine::render(Engine::decodeTree(Engine::toJson($s))),
+        'fmt' => static fn (string $s) => Engine::format($s),
+        'lint' => static fn (string $s) => Engine::lint($s),
+        'markdown' => static fn (string $s) => Engine::writeTo('markdown', Engine::parse($s)),
+        'import-html' => static fn (string $s) => Engine::importHtml(Engine::toHtml($s)),
+        'import-md' => static fn (string $s) => Engine::importDocument($s, ['from' => 'markdown']),
         // The source as one text node: the writer escapes what a parse would have read as nodes.
-        'write-text' => static fn (string $s) => Carve::write(['type' => 'document', 'children' => [
+        'write-text' => static fn (string $s) => Engine::write(['type' => 'document', 'children' => [
             ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => trim($s)]]],
         ]]),
-        'import-djot' => static fn (string $s) => Carve::importDocument($s, ['from' => 'djot']),
+        'import-djot' => static fn (string $s) => Engine::importDocument($s, ['from' => 'djot']),
     ];
     $shapes = [];
     for ($shape = 0; $shape < 14; $shape++) {
