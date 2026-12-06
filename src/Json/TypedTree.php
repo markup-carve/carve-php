@@ -211,7 +211,7 @@ final class TypedTree
     }
 
     /**
-     * @param \stdClass|array<string, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
+     * @param \stdClass|array<array-key, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
@@ -247,7 +247,7 @@ final class TypedTree
 
     /**
      * @param class-string $class
-     * @param \stdClass|array<string, mixed> $value
+     * @param \stdClass|array<array-key, mixed> $value
      */
     private function construct(string $class, stdClass|array $value): object
     {
