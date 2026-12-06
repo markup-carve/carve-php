@@ -84,6 +84,11 @@ final class TypedHtmlRendererTest extends TestCase
                 . "{.dl}\n:: t\n:\n\n$`a+b` $$`E=mc^2` <http://e.com> !`lit` !`l`{.c} {#crit#} a\\ b\n",
                 null,
             ],
+            'images' => [
+                "An ![alt](i.png \"T\") and ![](j.png){.c} in text, [![in](i.png)](http://e.com), ![a][r], ![m][missing]{.u}.\n\n"
+                . "- ![x](a.png) text\n- more\n\n[r]: /r.png {.d}\n",
+                new Options(idPrefix: 'p-'),
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
@@ -101,10 +106,11 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $doc = Carve::parse("An ![image](i.png).\n");
+        $source = "::: warning\nCareful.\n:::\n";
+        $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
-        self::assertSame(Carve::toHtml("An ![image](i.png).\n"), Carve::render($doc));
+        self::assertSame(Carve::toHtml($source), Carve::render($doc));
     }
 
     public function testOneRendererServesDocumentsInTurn(): void

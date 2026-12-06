@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -167,7 +168,7 @@ final class TypedNotes
             $node instanceof Text || $node instanceof SoftBreak || $node instanceof Code || $node instanceof FootnoteRef
             || $node instanceof HardBreak || $node instanceof SmartPunctuation || $node instanceof Comment
             || $node instanceof CodeBlock || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
-            || $node instanceof TableColumn || $node instanceof Autolink || $node instanceof Math
+            || $node instanceof TableColumn || $node instanceof Image || $node instanceof Autolink || $node instanceof Math
             || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
         ) {
             return [$node->attrs, []];
