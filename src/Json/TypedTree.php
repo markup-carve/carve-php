@@ -35,6 +35,8 @@ final class TypedTree
      */
     private const RELEASE_EVERY = 4096;
 
+    private const INT_MIN = -9.2233720368547758E18;
+
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
 
@@ -287,8 +289,8 @@ final class TypedTree
         if ($types === [JsonValue::class]) {
             return new JsonValue($this->jsonValue($value));
         }
-        if (is_float($value) && floor($value) === $value && abs($value) < 1e21) {
-            // The JSON text spells an integral number without a fraction, so it reads back as an integer.
+        if (is_float($value) && floor($value) === $value && $value >= self::INT_MIN && $value < -self::INT_MIN) {
+            // The JSON text spells an integral number without a fraction, so it reads back as an integer where PHP has one.
             $value = (int)$value;
         }
         if (is_int($value) && !in_array('int', $types, true) && in_array('float', $types, true)) {
@@ -444,10 +446,6 @@ final class TypedTree
      */
     private function jsonValue(mixed $value): string
     {
-        if (!is_array($value)) {
-            return json_encode($value, self::JSON_FLAGS);
-        }
-
         return json_encode(json_decode(TreeEncoder::canonical($value), false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
     }
 

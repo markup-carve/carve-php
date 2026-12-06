@@ -1,0 +1,116 @@
+{
+  "type": "document",
+  "astVersion": "2.0",
+  "children": [
+    {
+      "type": "block_extension",
+      "name": "org.example.chart",
+      "version": "1",
+      "props": {
+        "z": 1.0,
+        "a": {
+          "y": [],
+          "b": {}
+        },
+        "neg": -2.5,
+        "big": 1e+20
+      },
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "data"
+            }
+          ],
+          "data": {
+            "org.example.note": {
+              "k": 2.0,
+              "c": "x",
+              "big": 1e+20,
+              "e": {}
+            }
+          }
+        }
+      ],
+      "slots": {
+        "legend": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Legend"
+              }
+            ]
+          }
+        ]
+      },
+      "fallback": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "fallback"
+            }
+          ]
+        }
+      ],
+      "payload": [
+        {
+          "format": "text/csv",
+          "value": "a,1"
+        }
+      ],
+      "resourceIds": [
+        "r1"
+      ],
+      "source": {
+        "form": "fence",
+        "name": "chart",
+        "body": "a,1\n"
+      }
+    }
+  ],
+  "extensions": [
+    {
+      "name": "org.example.chart",
+      "version": "1",
+      "required": false,
+      "slots": [
+        "legend"
+      ]
+    },
+    {
+      "name": "org.example.note",
+      "version": "2",
+      "required": false,
+      "slots": [
+        "more"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "r1",
+      "mediaType": "text/csv",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "href": "chart.csv",
+      "size": 3
+    }
+  ],
+  "metadata": {
+    "fields": {
+      "n": {
+        "kind": "number",
+        "value": 1e+20
+      },
+      "m": {
+        "kind": "number",
+        "value": 3.0
+      }
+    }
+  }
+}
