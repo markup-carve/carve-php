@@ -506,9 +506,6 @@ return function (): array {
         }
         return true;
     };
-    $functions['b8d49b8299a01dd3'] = function (stdClass $record) use (&$functions): mixed {
-        return $this->groups['block'][1] ?? null;
-    };
     $functions['a0ef8706aa673c97'] = function (stdClass $record) use (&$functions): mixed {
         if (self::truthy((!self::truthy($functions['81e5083e770b815e']($record)))) === false) {
             return false;
@@ -560,6 +557,87 @@ return function (): array {
             return false;
         }
         return true;
+    };
+    $functions['300ba00da7b6df89'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = self::sliceValue($record->attribute_scan_text ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), null, false);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^\\{(?:[^}"\'\\\\\\n]|"(?:[^"\\\\\\n]|\\\\[^\\n])*"|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*\'|\\\\[^\\n])*(?:"(?:[^"\\\\\\n]|\\\\[^\\n])*\\\\?$|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*\\\\?$)', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'slice' => 
+  array (
+    0 => 
+    array (
+      'f' => 'attribute_scan_text',
+    ),
+    1 => 
+    array (
+      'sub' => 
+      array (
+        0 => 
+        array (
+          'match' => 'block',
+        ),
+        1 => 
+        array (
+          'f' => 'start',
+        ),
+      ),
+    ),
+  ),
+), $record));
+        return true;
+    };
+    $functions['a6eeea384d86417f'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = self::sliceValue($record->raw_body ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->body_start ?? null)), null, false);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^[^\\n]*(?<end_brace>\\})[^}\\n]*$', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'slice' => 
+  array (
+    0 => 
+    array (
+      'f' => 'raw_body',
+    ),
+    1 => 
+    array (
+      'sub' => 
+      array (
+        0 => 
+        array (
+          'match' => 'block',
+        ),
+        1 => 
+        array (
+          'f' => 'body_start',
+        ),
+      ),
+    ),
+  ),
+), $record));
+        return true;
+    };
+    $functions['deab968e2f84c286'] = function (stdClass $record) use (&$functions): mixed {
+        $a = $this->groups['block'][0] ?? null;
+        $b = (self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['a6eeea384d86417f']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null)));
+        if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
+            return NAN;
+        }
+        $sum = 0;
+        $sum += self::integer($this->groups['block'][0] ?? null);
+        $sum += self::integer((self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['a6eeea384d86417f']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))));
+        return $sum;
     };
     $functions['c717c6aebdaf6766'] = function (stdClass $record) use (&$functions): mixed {
         return self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('autolink'))) ? 'an autolink' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('code'))) ? 'a code span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('critic_comment'))) ? 'an editorial comment' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('delete'))) ? 'a delete span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('emphasis'))) ? 'an emphasis span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('footnote_ref'))) ? 'a footnote reference' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('highlight'))) ? 'a highlight span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('image'))) ? 'an image' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('inline_extension'))) ? 'an inline extension' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('inline_footnote'))) ? 'an inline footnote' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('insert'))) ? 'an insert span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('link'))) ? 'a link' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('literal_inline'))) ? 'a literal-text span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('math'))) ? 'a math span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('span'))) ? 'a span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('strike'))) ? 'a strike span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('strong'))) ? 'a strong span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('subscript'))) ? 'a subscript span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('superscript'))) ? 'a superscript span' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('symbol'))) ? 'a symbol' : (self::truthy((($functions['b3b2af9254d49ce3']($record)) === ('underline'))) ? 'an underline span' : 'a span'))))))))))))))))))));

@@ -28,6 +28,32 @@ final class InlineAttributeAsTextTest extends TestCase
         ];
     }
 
+    public function testUnmatchedQuoteReachesLastBrace(): void
+    {
+        $cases = [
+            '[x]{key="foo}bar}' => [3, 17],
+            "[x]{key='foo}bar}" => [3, 17],
+            '[x]{key="foo}bar}baz}' => [3, 21],
+            '> [x]{key="foo}bar}' => [5, 19],
+            '- [x]{key="foo}bar}' => [5, 19],
+            '[x]{key="foo\\}bar}' => [3, 18],
+            '[x]{key="foo}bar\\}' => [3, 18],
+            '[x]{key="foo}bar}\\' => [3, 17],
+            '[x]{key="foo} `"` tail}' => [3, 23],
+            "[x]{key=\"foo}bar\rbaz}" => [3, 21],
+            '[x]{key="a}b}c"' => [3, 11],
+        ];
+        foreach ($cases as $source => $expected) {
+            $ranges = [];
+            foreach (Linter::lint($source) as $diagnostic) {
+                if ($diagnostic->code === 'inline-attribute-as-text') {
+                    $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                }
+            }
+            self::assertSame([$expected], $ranges, $source);
+        }
+    }
+
     /**
      * @param string $source
      * @param list<string> $expected
