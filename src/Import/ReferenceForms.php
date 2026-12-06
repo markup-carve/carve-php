@@ -442,6 +442,7 @@ final class ReferenceForms
             if (
                 is_array($only) && ($only['type'] ?? null) === 'image'
                 && ($only['refForm'] ?? null) === 'shortcut' && is_int($onlyId) && isset($fixed[$onlyId])
+                && (!is_string($only['alt'] ?? null) || !str_contains($only['alt'], "\n"))
             ) {
                 $value['role'] = 'image';
             }
