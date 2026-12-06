@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -328,18 +329,33 @@ final class TypedLeafFactory
         if ($frame->raw !== null) {
             return $this->rawBlock($frame);
         }
-        if ($frame->title !== null) {
-            throw new LogicException('Fenced titles need typed inline closure');
-        }
 
         return new CodeBlock(
             value: NodeFactory::v($this->body($frame)),
             syntax: $frame->syntax === '' ? null : $frame->syntax,
+            title: $this->codeTitle($frame),
             groupLabel: $frame->label === null ? null : NodeFactory::v($frame->label),
             attrs: $this->attributes($frame),
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,
         );
+    }
+
+    /**
+     * Code fence titles are plain text with punctuation escapes, so they close without an inline scan.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function codeTitle(Frame $frame): ?array
+    {
+        if ($frame->title === null) {
+            return null;
+        }
+        [$start, $end] = $frame->title;
+        $raw = substr($this->source, $start, max(0, $end - $start));
+        $value = (string)preg_replace('/\\\\([!-\/:-@\[-`{-~])/', '$1', $raw);
+
+        return [new Text($value, pos: $value === $raw ? $this->positions?->typedPosition($start, $end) : null)];
     }
 
     private function rawBlock(Frame $frame): RawBlock

@@ -99,6 +99,19 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('example', $block->groupLabel);
     }
 
+    public function testCodeFenceBuildsReadonlyPlainTitle(): void
+    {
+        $source = "```js \"Remember\"\nx\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0];
+        self::assertInstanceOf(CodeBlock::class, $block);
+        self::assertSame('Remember', $block->title[0]->value);
+        self::assertSame(7, $block->title[0]->pos?->startOffset);
+    }
+
     public function testNamedFenceClosesToTypedAdmonition(): void
     {
         $source = "::: note\n***\n:::\n";
