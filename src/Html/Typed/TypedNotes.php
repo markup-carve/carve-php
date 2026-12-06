@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
@@ -49,6 +50,7 @@ use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
 use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
@@ -56,6 +58,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Generated\Underline;
@@ -240,7 +243,8 @@ final class TypedNotes
             || $node instanceof HardBreak || $node instanceof SmartPunctuation || $node instanceof Comment
             || $node instanceof CodeBlock || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
             || $node instanceof TableColumn || $node instanceof Image || $node instanceof RawBlock || $node instanceof RawInline
-            || $node instanceof Frontmatter || $node instanceof Autolink || $node instanceof Math
+            || $node instanceof Frontmatter || $node instanceof Mention || $node instanceof Tag || $node instanceof Symbol
+            || $node instanceof Autolink || $node instanceof Math
             || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
         ) {
             return [$node->attrs, []];
