@@ -38,6 +38,7 @@ final class InlineAttributeAsTextTest extends TestCase
             '- [x]{key="foo}bar}' => [5, 19],
             '[x]{key="foo\\}bar}' => [3, 18],
             '[x]{key="foo}bar\\}' => [3, 18],
+            '[x]{key="foo}bar}\\' => [3, 17],
             '[x]{key="a}b}c"' => [3, 11],
         ];
         foreach ($cases as $source => $expected) {
