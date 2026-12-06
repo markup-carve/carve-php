@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Block;
+
+use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Inline\Content;
+use MarkupCarve\Carve\Inline\Finisher;
+use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Utf8;
+
+/**
+ * Finalizes inline frame content into generated readonly nodes.
+ *
+ * @internal
+ */
+final class TypedInlineFactory
+{
+    public function __construct(private string $source, private ?TreeEncoder $positions)
+    {
+    }
+
+    /**
+     * The inline pass supplies the generated children before this block subtree closes.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     *
+     * @throws \LogicException
+     */
+    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension
+    {
+        return match ($frame->kind) {
+            Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH => new Paragraph(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+                role: $frame->role,
+            ),
+            Frame::HEADING => new Heading(
+                children: $children,
+                level: $frame->level,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::TERM => new DefinitionTerm(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::SNIPPET_DEF => new SnippetDefinition(
+                name: Utf8::repairIfNeeded($frame->value),
+                children: $children,
+                attrs: $this->snippetAttrs($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::LEAF_EXTENSION => new LeafExtension(
+                name: Utf8::repairIfNeeded($frame->value),
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            default => throw new LogicException('Frame kind cannot close as a typed inline parent'),
+        };
+    }
+
+    private function snippetAttrs(Frame $frame): ?SnippetDefinitionAttrs
+    {
+        $attrs = $frame->attrs;
+        if ($attrs === null || ($attrs->classes === [] && $attrs->pairs === [])) {
+            return null;
+        }
+        $classes = array_map(Utf8::repairIfNeeded(...), $attrs->classes);
+        $pairs = [];
+        foreach ($attrs->pairs as [$key, $value]) {
+            $pairs[] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
+        }
+
+        return new SnippetDefinitionAttrs($classes === [] ? null : $classes, $pairs === [] ? null : $pairs);
+    }
+
+    public function withCaption(Node $target, Frame $caption, Frame $frame): Node
+    {
+        $start = $caption->spans[0] ?? null;
+        if ($start === null) {
+            throw new LogicException('Caption content is missing');
+        }
+        $content = new Frame(Frame::PARAGRAPH, $start);
+        $content->spans = $caption->spans;
+        $paragraph = new Paragraph(
+            children: $this->plainInline($content),
+            pos: $this->positions?->typedPosition($start, $caption->end),
+        );
+        $closed = new Caption(
+            children: [$paragraph],
+            pos: $this->position($caption),
+        );
+        $position = $this->positions?->typedPosition($frame->start, $caption->end);
+
+        return match (true) {
+            $target instanceof CodeBlock => $target->withCaption($closed)->withPos($position),
+            $target instanceof FigureGroup => $target->withCaption($closed)->withPos($position),
+            $target instanceof IncludeNode => $target->withCaption($closed)->withPos($position),
+            $target instanceof Paragraph => $target->withCaption($closed)->withPos($position),
+            $target instanceof Table => $target->withCaption($closed)->withPos($position),
+            default => throw new LogicException('Typed caption target is unsupported'),
+        };
+    }
+
+    /**
+     * The no-token inline case closes directly to a readonly text node.
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function plainInline(Frame $frame): array
+    {
+        if (count($frame->spans) !== 2) {
+            return $this->plainMultiline($frame);
+        }
+        [$start, $end] = $frame->spans;
+        $raw = substr($this->source, $start, max(0, $end - $start));
+        $value = Content::trimEnd($raw);
+        if ($value === '') {
+            return [];
+        }
+        $atom = $this->inlineAtom($value, $start);
+        if ($atom !== null) {
+            return [$atom];
+        }
+        if (strcspn($value, Scanner::SPECIALS) !== strlen($value) || Finisher::replaces($value)) {
+            throw new LogicException('Tokenized inline closure is not implemented');
+        }
+
+        return [
+            new Text(
+                Utf8::repairIfNeeded($value),
+                pos: $this->positions?->typedPosition($start, $start + strlen($value)),
+            ),
+        ];
+    }
+
+    /**
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function plainMultiline(Frame $frame): array
+    {
+        $spans = $frame->spans;
+        $count = count($spans);
+        if ($count < 4 || $count % 2 !== 0) {
+            throw new LogicException('Inline spans are invalid');
+        }
+        $children = [];
+        $previousEnd = null;
+        for ($at = 0; $at < $count; $at += 2) {
+            $start = $spans[$at];
+            $end = $spans[$at + 1];
+            $line = new Frame(Frame::PARAGRAPH, $start);
+            $line->spans = [$start, $end];
+            $inlines = $this->plainInline($line);
+            if ($inlines === []) {
+                throw new LogicException('Empty multiline inline closure needs pairing');
+            }
+            if ($previousEnd !== null) {
+                $children[] = new SoftBreak(pos: $this->positions?->typedPosition($previousEnd, $start));
+            }
+            array_push($children, ...$inlines);
+            $raw = substr($this->source, $start, max(0, $end - $start));
+            $previousEnd = $start + strlen(Content::trimEnd($raw));
+        }
+
+        return $children;
+    }
+
+    private function inlineAtom(string $value, int $start): ?InlineContent
+    {
+        $length = strlen($value);
+        if ($length < 3 || $value[0] !== $value[-1]) {
+            return null;
+        }
+        $mark = $value[0];
+        $inner = substr($value, 1, -1);
+        $end = $start + $length;
+        if ($mark === '`' && strcspn($inner, "`\r\n") === strlen($inner)) {
+            return new Code(Utf8::repairIfNeeded($inner), pos: $this->positions?->typedPosition($start, $end));
+        }
+        if (
+            ($mark !== '*' && $mark !== '/') || !ctype_alnum($inner[0]) || !ctype_alnum($inner[-1])
+            || strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)
+        ) {
+            return null;
+        }
+        $child = new Text(Utf8::repairIfNeeded($inner), pos: $this->positions?->typedPosition($start + 1, $end - 1));
+
+        return $mark === '*'
+            ? new Strong([$child], pos: $this->positions?->typedPosition($start, $end))
+            : new Emphasis([$child], pos: $this->positions?->typedPosition($start, $end));
+    }
+
+    private function attributes(Frame $frame): ?Attributes
+    {
+        return $frame->attrs?->finishTyped();
+    }
+
+    private function position(Frame $frame): ?Position
+    {
+        return $this->positions?->typedPosition($frame->start, $frame->end);
+    }
+}
