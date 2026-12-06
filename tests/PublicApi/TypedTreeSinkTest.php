@@ -86,6 +86,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame("x\n", $block->value);
     }
 
+    public function testCodeFenceKeepsGroupLabel(): void
+    {
+        $source = "```php [example]\nx\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0];
+        self::assertInstanceOf(CodeBlock::class, $block);
+        self::assertSame('example', $block->groupLabel);
+    }
+
     public function testLinkDefinitionClosesWithTypedFields(): void
     {
         $source = "[guide]: https://example.test/\n";

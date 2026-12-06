@@ -257,10 +257,14 @@ final class TypedLeafFactory
         if ($frame->raw !== null) {
             return $this->rawBlock($frame);
         }
+        if ($frame->title !== null) {
+            throw new LogicException('Fenced titles need typed inline closure');
+        }
 
         return new CodeBlock(
             value: NodeFactory::v($this->body($frame)),
             syntax: $frame->syntax === '' ? null : $frame->syntax,
+            groupLabel: $frame->label === null ? null : NodeFactory::v($frame->label),
             attrs: $this->attributes($frame),
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,

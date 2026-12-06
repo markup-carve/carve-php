@@ -59,10 +59,11 @@ final class TypedLeafFactoryTest extends TestCase
         self::assertSame("abc\n", $rawBlock->value);
     }
 
-    public function testUnsupportedCodeFrameIsNotMisclassifiedAsRaw(): void
+    public function testDelimitedTableFrameIsNotMisclassifiedAsCode(): void
     {
         $frame = new Frame(Frame::CODE, 0);
         $frame->end = 3;
+        $frame->delimited = 'csv';
         $this->expectException(LogicException::class);
         (new TypedLeafFactory('abc', withPositions: false))->create($frame);
     }
