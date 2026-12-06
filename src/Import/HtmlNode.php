@@ -56,6 +56,10 @@ final class HtmlNode
 
     public int $sourceStart = -1;
 
+    public int $reportStart = -1;
+
+    public int $reportEnd = -1;
+
     public int $sourceEnd = -1;
 
     /**

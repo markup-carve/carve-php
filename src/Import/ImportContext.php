@@ -150,14 +150,15 @@ final class ImportContext
     public function report(HtmlNode $node, string $code, string $message): void
     {
         $severity = ImportTables::CODES[$code] ?? 'warning';
-        $start = $node->sourceStart;
+        $start = $node->reportStart >= 0 ? $node->reportStart : $node->sourceStart;
+        $end = $node->reportStart >= 0 ? $node->reportEnd : $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,
             'render-loss',
             $message,
             startOffset: $start,
-            endOffset: $start < 0 ? -1 : max($start, $node->sourceEnd),
+            endOffset: $start < 0 ? -1 : max($start, $end),
             foreignType: $node->tag(),
         );
     }
