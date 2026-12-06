@@ -20,7 +20,6 @@ trait PlusLines
 
     private bool $virtual = false;
 
-
     /**
      * Whether an opaque body was open when the region line now being reread started.
      */

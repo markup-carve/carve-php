@@ -1131,7 +1131,7 @@ final class BlockParser
         if ($ch === ':') {
             return $this->descInterrupts($owner, $j, $c);
         }
-        if (($ch === '[' || $ch === '*') && $j === $this->ls && !$this->virtual && $owner === 0 && $this->definitionOpen() && $this->isDefinition($j)) {
+        if (($ch === '[' || $ch === '*') && $j === $this->ls && $owner === 0 && $this->definitionOpen() && $this->isDefinition($j)) {
             return true;
         }
         // Only a marker below a list, or inside an item, a description or a footnote can interrupt.
