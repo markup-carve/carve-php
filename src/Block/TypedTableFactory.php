@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -64,6 +65,89 @@ final class TypedTableFactory
             pos: $this->positions?->typedPosition($frame->start, $frame->end),
             lang: $frame->attrs?->lang,
         );
+    }
+
+    public function delimited(Frame $frame, string $body): Table
+    {
+        $reader = new TypedDelimitedRecords($body, $frame->delimited);
+        $records = $reader->rows();
+        if ($reader->malformedAt !== null) {
+            throw new LogicException('Typed delimited table diagnostics are not implemented');
+        }
+        $total = count($records);
+        $declaredHead = TableBuilder::count($frame->attrs, 'header-rows');
+        $head = min($declaredHead ?? 1, $total);
+        $declaredFoot = TableBuilder::count($frame->attrs, 'footer-rows');
+        $footStart = $declaredFoot === null || $declaredFoot <= 0
+            ? $total : max($head, $total - $declaredFoot);
+        $width = 0;
+        $rows = [];
+        foreach ($records as $at => $fields) {
+            $width = max($width, count($fields));
+            $rows[] = $this->recordRow($fields, $at < $head);
+        }
+        $plan = new TypedTableBodyPlan($frame->attrs, $footStart - $head);
+        $groups = $this->recordGroups($rows, $head, $footStart, $plan->sections());
+        $columns = $this->columns($width, $frame->attrs);
+        $plan->consume();
+        $frame->attrs?->removeExact('table');
+        if ($declaredHead !== null) {
+            $frame->attrs?->removeExact('header-rows');
+        }
+        if ($declaredFoot !== null) {
+            $frame->attrs?->removeExact('footer-rows');
+        }
+
+        return new Table(
+            $groups,
+            $columns,
+            attrs: $frame->attrs?->finishTyped(),
+            pos: $this->positions?->typedPosition($frame->start, $frame->end),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    /**
+     * @param list<string> $fields
+     * @param bool $header
+     */
+    private function recordRow(array $fields, bool $header): TableRow
+    {
+        $cells = [];
+        foreach ($fields as $field) {
+            $value = Utf8::repairIfNeeded($field);
+            $children = $value === '' ? [] : [new Text($value)];
+            $cells[] = new ClosedCell([new CellParagraph($children)], $header);
+        }
+
+        return new TableRow($cells);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow> $rows
+     * @param int $head
+     * @param int $footStart
+     * @param list<array{rows: int, headers: int, columns: int|null}>|null $plan
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function recordGroups(array $rows, int $head, int $footStart, ?array $plan): array
+    {
+        $groups = [];
+        if ($head > 0) {
+            $groups[] = new TableHead(array_slice($rows, 0, $head));
+        }
+        $body = array_slice($rows, $head, $footStart - $head);
+        if ($plan !== null) {
+            array_push($groups, ...$this->splitBodies($body, $plan));
+        } elseif ($body !== []) {
+            $groups[] = new TableBody($body);
+        }
+        if ($footStart < count($rows)) {
+            $groups[] = new TableFoot(array_slice($rows, $footStart));
+        }
+
+        return $groups;
     }
 
     /**

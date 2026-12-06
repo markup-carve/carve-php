@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Attrs;
@@ -59,13 +59,15 @@ final class TypedLeafFactoryTest extends TestCase
         self::assertSame("abc\n", $rawBlock->value);
     }
 
-    public function testDelimitedTableFrameIsNotMisclassifiedAsCode(): void
+    public function testDelimitedTableFrameClosesAsReadonlyTable(): void
     {
         $frame = new Frame(Frame::CODE, 0);
         $frame->end = 3;
-        $frame->delimited = 'csv';
-        $this->expectException(LogicException::class);
-        (new TypedLeafFactory('abc', withPositions: false))->create($frame);
+        $frame->delimited = ',';
+        $frame->spans = [0, 3];
+        $table = (new TypedLeafFactory('a,b', withPositions: false))->create($frame);
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame('a', $table->children[0]->children[0]->children[0]->children[0]->children[0]->value);
     }
 
     public function testInlineParentsCloseWithTypedChildren(): void

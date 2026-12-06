@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
@@ -468,10 +469,10 @@ final class TypedLeafFactory
         return $children;
     }
 
-    private function code(Frame $frame): RawBlock|CodeBlock
+    private function code(Frame $frame): RawBlock|CodeBlock|Table
     {
         if ($frame->delimited !== '') {
-            throw new LogicException('Delimited tables need a typed closure path');
+            return $this->tables->delimited($frame, $this->body($frame));
         }
         if ($frame->raw !== null) {
             return $this->rawBlock($frame);

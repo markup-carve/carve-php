@@ -113,6 +113,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('b', $children[2]->value);
     }
 
+    public function testDelimitedTableRowsCloseDirectlyWithoutSourcePositions(): void
+    {
+        $source = "{table}\n```csv\nName,Value\n\"A,B\",2\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame('Name', $table->children[0]->children[0]->children[0]->children[0]->children[0]->value);
+        self::assertSame('A,B', $table->children[1]->children[0]->children[0]->children[0]->children[0]->value);
+        self::assertNull($table->children[1]->children[0]->pos);
+        self::assertCount(2, $table->columns);
+    }
+
     public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
     {
         $source = "::: \\\n> a\n> b\n:::\n";
