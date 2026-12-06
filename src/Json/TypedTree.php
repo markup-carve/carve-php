@@ -54,7 +54,7 @@ final class TypedTree
      */
     public static function document(stdClass $value): Document
     {
-        $node = self::node($value);
+        $node = (new self())->node($value);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -67,7 +67,7 @@ final class TypedTree
      */
     public static function toInternal(TypedNode $root): Node
     {
-        return TreeDecoder::object(self::encodeNode($root));
+        return TreeDecoder::object((new self())->encodeNode($root));
     }
 
     /**
@@ -75,16 +75,16 @@ final class TypedTree
      */
     public static function json(TypedNode $root): string
     {
-        return json_encode(self::encodeNode($root), self::JSON_FLAGS);
+        return json_encode((new self())->encodeNode($root), self::JSON_FLAGS);
     }
 
-    public static function encodeNode(TypedNode $node): stdClass
+    private function encodeNode(TypedNode $node): stdClass
     {
         $out = new stdClass();
         $out->type = $node->type()->value;
         foreach (get_object_vars($node) as $field => $item) {
             if ($item !== null) {
-                $out->{$field} = self::encode($item);
+                $out->{$field} = $this->encode($item);
             }
         }
 
@@ -94,12 +94,12 @@ final class TypedTree
     /**
      * JSON values: `mixed` is the honest type of a field read through `get_object_vars()`.
      */
-    private static function encode(mixed $value): mixed
+    private function encode(mixed $value): mixed
     {
         if (is_array($value)) {
             $out = [];
             foreach ($value as $key => $item) {
-                $out[$key] = self::encode($item);
+                $out[$key] = $this->encode($item);
             }
 
             return array_is_list($out) ? $out : (object)$out;
@@ -108,7 +108,7 @@ final class TypedTree
             return $value;
         }
         if ($value instanceof TypedNode) {
-            return self::encodeNode($value);
+            return $this->encodeNode($value);
         }
         if ($value instanceof JsonValue) {
             return json_decode($value->json, false, 4096, JSON_THROW_ON_ERROR);
@@ -117,7 +117,7 @@ final class TypedTree
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
             $out = new stdClass();
             foreach ($fields['items'] as $key => $item) {
-                $out->{$key} = self::encode($item);
+                $out->{$key} = $this->encode($item);
             }
 
             return $out;
@@ -125,21 +125,21 @@ final class TypedTree
         $out = new stdClass();
         foreach ($fields as $field => $item) {
             if ($item !== null) {
-                $out->{$field} = self::encode($item);
+                $out->{$field} = $this->encode($item);
             }
         }
 
         return $out;
     }
 
-    private static function node(stdClass $value): TypedNode
+    private function node(stdClass $value): TypedNode
     {
         $type = $value->type ?? null;
         if (!is_string($type)) {
             throw new TreeError('node without a type', '');
         }
-        $class = self::nodeClass($type);
-        $node = self::construct($class, $value);
+        $class = $this->nodeClass($type);
+        $node = $this->construct($class, $value);
         assert($node instanceof TypedNode);
 
         return $node;
@@ -148,7 +148,7 @@ final class TypedTree
     /**
      * @return class-string
      */
-    private static function nodeClass(string $type): string
+    private function nodeClass(string $type): string
     {
         $name = str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $type)));
         $name = in_array($name, ['List', 'Include'], true) ? $name . 'Node' : $name;
@@ -163,15 +163,15 @@ final class TypedTree
     /**
      * @param class-string $class
      */
-    private static function construct(string $class, stdClass $value): object
+    private function construct(string $class, stdClass $value): object
     {
         $args = [];
-        foreach (self::plan($class) as [$name, $types]) {
+        foreach ($this->plan($class) as [$name, $types]) {
             if (property_exists($value, $name)) {
                 // Taken out of the decoded object, so each decoded node is freed once its readonly node exists.
                 $field = $value->{$name};
                 unset($value->{$name});
-                $args[$name] = self::decode($types, $field, $class);
+                $args[$name] = $this->decode($types, $field, $class);
             }
         }
 
@@ -184,7 +184,7 @@ final class TypedTree
      * @param list<string> $types
      * @param class-string $owner
      */
-    private static function decode(array $types, mixed &$value, string $owner): mixed
+    private function decode(array $types, mixed &$value, string $owner): mixed
     {
         if ($value === null) {
             return null;
@@ -199,10 +199,10 @@ final class TypedTree
             return (float)$value;
         }
         if (is_array($value)) {
-            return self::decodeList($types, $value, $owner);
+            return $this->decodeList($types, $value, $owner);
         }
         if ($value instanceof stdClass) {
-            return self::decodeObject($types, $value, $owner);
+            return $this->decodeObject($types, $value, $owner);
         }
 
         return $value;
@@ -215,12 +215,12 @@ final class TypedTree
      *
      * @return array<array-key, mixed>
      */
-    private static function decodeList(array $types, array &$value, string $owner): array
+    private function decodeList(array $types, array &$value, string $owner): array
     {
         $item = null;
         foreach ($types as $type) {
             if (preg_match('/^array<int, (.+)>$/', $type, $m) === 1) {
-                $item = self::union($m[1]);
+                $item = $this->union($m[1]);
             }
         }
         if ($item === null) {
@@ -230,7 +230,7 @@ final class TypedTree
         foreach (array_keys($value) as $key) {
             $entry = $value[$key];
             unset($value[$key]);
-            $out[] = self::decode($item, $entry, $owner);
+            $out[] = $this->decode($item, $entry, $owner);
         }
 
         return $out;
@@ -242,16 +242,16 @@ final class TypedTree
      *
      * @return object|array<string, mixed>
      */
-    private static function decodeObject(array $types, stdClass $value, string $owner): object|array
+    private function decodeObject(array $types, stdClass $value, string $owner): object|array
     {
         foreach ($types as $type) {
             if (preg_match('/^array<(?:string|array-key), (.+)>$/', $type, $m) === 1) {
-                return self::decodeMap(self::union($m[1]), $value, $owner);
+                return $this->decodeMap($this->union($m[1]), $value, $owner);
             }
         }
         foreach ($types as $type) {
             if (class_exists($type) || interface_exists($type)) {
-                return self::decodeClass($type, $value, $owner);
+                return $this->decodeClass($type, $value, $owner);
             }
         }
 
@@ -264,15 +264,15 @@ final class TypedTree
      *
      * @return array<string, mixed>
      */
-    private static function decodeMap(array $item, stdClass $value, string $owner): array
+    private function decodeMap(array $item, stdClass $value, string $owner): array
     {
         $out = [];
         foreach (get_object_vars($value) as $key => $entry) {
             $types = $item;
             if ($item === ['MarkupCarve\\Carve\\Ast\\Value\\DataValue']) {
-                $types = [self::dataClass((string)$key, $owner)];
+                $types = [$this->dataClass((string)$key, $owner)];
             }
-            $out[(string)$key] = self::decode($types, $entry, $owner);
+            $out[(string)$key] = $this->decode($types, $entry, $owner);
         }
 
         return $out;
@@ -283,7 +283,7 @@ final class TypedTree
      *
      * @return class-string
      */
-    private static function dataClass(string $key, string $owner): string
+    private function dataClass(string $key, string $owner): string
     {
         return match ($key) {
             'carve.annotation' => CarveAnnotation::class,
@@ -297,10 +297,10 @@ final class TypedTree
      * @param class-string $class
      * @param class-string $owner
      */
-    private static function decodeClass(string $class, stdClass $value, string $owner): object
+    private function decodeClass(string $class, stdClass $value, string $owner): object
     {
         if (is_a($class, TypedNode::class, true) || $class === BlockContent::class || $class === InlineContent::class) {
-            return self::node($value);
+            return $this->node($value);
         }
         $reflection = new ReflectionClass($class);
         if ($reflection->isAbstract()) {
@@ -311,12 +311,12 @@ final class TypedTree
             }
             $class = $variant;
         }
-        $plan = self::plan($class);
+        $plan = $this->plan($class);
         if (count($plan) === 1 && $plan[0][0] === 'items') {
-            return new $class(self::decodeObject($plan[0][1], $value, $class));
+            return new $class($this->decodeObject($plan[0][1], $value, $class));
         }
 
-        return self::construct($class, $value);
+        return $this->construct($class, $value);
     }
 
     /**
@@ -324,7 +324,7 @@ final class TypedTree
      *
      * @return list<array{0: string, 1: list<string>}>
      */
-    private static function plan(string $class): array
+    private function plan(string $class): array
     {
         if (isset(self::$plans[$class])) {
             return self::$plans[$class];
@@ -341,14 +341,14 @@ final class TypedTree
         $plan = [];
         foreach ($constructor?->getParameters() ?? [] as $parameter) {
             $name = $parameter->getName();
-            $type = $docs[$name] ?? self::reflected($parameter->getType());
-            $plan[] = [$name, self::union($type)];
+            $type = $docs[$name] ?? $this->reflected($parameter->getType());
+            $plan[] = [$name, $this->union($type)];
         }
 
         return self::$plans[$class] = $plan;
     }
 
-    private static function reflected(?\ReflectionType $type): string
+    private function reflected(?\ReflectionType $type): string
     {
         if ($type instanceof ReflectionNamedType) {
             return ($type->allowsNull() && $type->getName() !== 'null' ? 'null|' : '') . $type->getName();
@@ -365,7 +365,7 @@ final class TypedTree
      *
      * @return list<string>
      */
-    private static function union(string $type): array
+    private function union(string $type): array
     {
         $parts = [];
         $depth = 0;

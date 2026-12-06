@@ -14,14 +14,17 @@ Each example below runs in the test suite (`tests/PublicApi/DocsExamplesTest.php
 specification; an unknown name or a bad value throws `OptionError`.
 
 ```php
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Options;
 
-$html = Carve::render("# Title\n\nSome *strong* text.\n", ['sections' => false]);
+$options = new Options(sections: false);
+$html = Carve::render("# Title\n\nSome *strong* text.\n", $options);
 assert($html === "<h1 id=\"Title\">Title</h1>\n<p>Some <strong>strong</strong> text.</p>");
 
 $tree = Carve::parse("# Title\n");
-assert($tree->type === 'document');
-assert(Carve::render($tree, ['sections' => false]) === '<h1 id="Title">Title</h1>');
+assert($tree->children[0] instanceof Heading && $tree->children[0]->level === 1);
+assert(Carve::render($tree, $options) === '<h1 id="Title">Title</h1>');
 ```
 
 ## Diagnostics
@@ -47,10 +50,11 @@ Every error a call throws implements `MarkupCarve\Carve\CarveException`: `Option
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 
 try {
-    Carve::render('a', ['profile' => 'huge']);
+    Carve::render('a', new Options(headingShift: -1));
 } catch (CarveException $e) {
     assert($e instanceof OptionError);
 }
@@ -60,12 +64,14 @@ try {
 
 ```php
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 
 assert(Carve::format("a  \nb\n") === "a\nb\n");
 assert(Carve::write(Carve::parse("Some *x*\n")) === "Some *x*\n");
-assert(Carve::importDocument('<p>Hi <em>there</em></p>', ['from' => 'html'])->source === "Hi /there/\n");
-assert(Carve::importDocument("# Hello *world*\n", ['from' => 'gfm'])->source === "= Hello /world/\n");
-assert(Carve::importDocument("_hi_ *there*\n", ['from' => 'djot'])->source === "/hi/ *there*\n");
+assert(Carve::importDocument('<p>Hi <em>there</em></p>')->source === "Hi /there/\n");
+assert(Carve::importDocument("# Hello *world*\n", null, new PhpImport(ImportFormat::Gfm))->source === "= Hello /world/\n");
+assert(Carve::importDocument("_hi_ *there*\n", null, new PhpImport(ImportFormat::Djot))->source === "/hi/ *there*\n");
 ```
 
 Markdown (`markdown`, CommonMark 0.31), GFM (`gfm`) and Djot (`djot`) are imported through the HTML importer, as in
@@ -107,8 +113,8 @@ declarations its root lacks to the root `extensions` (C2-A-013), so the decoded 
 use MarkupCarve\Carve\Carve;
 
 $json = Carve::encodeEnvelope(Carve::parse("a\n"));
+Carve::validateTree($json);
 $tree = Carve::decodeTree($json);
-Carve::validateTree($tree);
 assert(Carve::render($tree) === '<p>a</p>');
 ```
 
@@ -125,6 +131,8 @@ unexpanded and is reported.
 
 ```php
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeResolver;
 
 $resolver = new class implements IncludeResolver {
@@ -133,8 +141,9 @@ $resolver = new class implements IncludeResolver {
         return ['text' => "Included *text*.\n", 'id' => 'db:' . $request['path']];
     }
 };
-assert(Carve::render('{{ intro.crv }}', ['includes' => $resolver]) === '<p>Included <strong>text</strong>.</p>');
-assert(Carve::includeDependencies('{{ intro.crv }}', ['includes' => $resolver])[0]['file'] === 'db:intro.crv');
+$options = new Options(includes: new Includes($resolver->resolve(...)));
+assert(Carve::render('{{ intro.crv }}', $options) === '<p>Included <strong>text</strong>.</p>');
+assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]['file'] === 'db:intro.crv');
 ```
 
 ## Exports: Markdown, plain text and ANSI
@@ -176,8 +185,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 
 $tree = Carve::parse("= Notes\n\nSee *this* and </#Notes>.\n");
-$plainLayout = (new AnsiExporter())->export($tree, ['useColors' => false])->output;
-$sameLayout = Carve::writeTo('ansi', $tree, ['useColors' => false]);
+$plainLayout = (new AnsiExporter(useColors: false))->export($tree)->output;
+$colored = Carve::writeTo('ansi', $tree);
 ```
 
 The CLI spelling is `carve render --to ansi --no-color`.
@@ -187,9 +196,10 @@ HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` att
 
 ```php
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 
 assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . 'Content.' . "\n" . ':::',
-    ['stripAuthoredStyle' => true]) === "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>");
+    null, new PhpRender(stripAuthoredStyle: true)) === "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>");
 ```
 
 The CLI spelling is `carve render --strip-authored-style`.
@@ -208,8 +218,9 @@ The losses are `render-loss` entries with the pointer of their node: `markdown-c
 throws `OptionError`, whose message lists the known targets.
 
 ```php
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 $registry = Carve::writers()->register(new class implements OutputWriter {
@@ -218,14 +229,14 @@ $registry = Carve::writers()->register(new class implements OutputWriter {
         return 'count';
     }
 
-    public function write(Node $tree, array $options = []): string
+    public function write(Document $tree, ?Options $options = null): string
     {
-        return (string)count($tree->children ?? []);
+        return (string)count($tree->children);
     }
 });
 $tree = Carve::parse("a\n\nb\n");
-assert(Carve::writeTo('html', $tree, [], $registry) === "<p>a</p>\n<p>b</p>");
-assert(Carve::writeTo('count', $tree, [], $registry) === '2');
+assert(Carve::writeTo('html', $tree, null, $registry) === "<p>a</p>\n<p>b</p>");
+assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 ```
 
 ## Host helpers
@@ -260,6 +271,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
 
 $embed = new class implements ExtensionProvider {
@@ -288,8 +300,9 @@ $embed = new class implements ExtensionProvider {
     }
 };
 $source = "```embed\nhttps://example.com/v/1\n```\n";
-assert(Carve::render($source, ['extensions' => [$embed]]) === '<iframe src="https://example.com/v/1"></iframe>');
-assert(Carve::format($source, ['extensions' => [$embed]]) === $source);
+$options = new Options(extensions: [$embed]);
+assert(Carve::render($source, $options) === '<iframe src="https://example.com/v/1"></iframe>');
+assert(Carve::format($source, $options) === $source);
 ```
 
 A renderer receives a `RenderHost`: child lists, plain text, escaping, `attributes()` for the authored attributes
@@ -311,10 +324,11 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\FencedRender;
+use MarkupCarve\Carve\Generated\Options;
 
 $bundle = Bundle::merge(FencedRender::mermaid(), CodeCallouts::bundle());
 $source = "```mermaid\ngraph TD; A-->B\n```\n";
-$html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), ['extensions' => [$bundle]])->html;
+$html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(extensions: [$bundle]))->html;
 assert($html === '<pre class="mermaid" role="img" aria-label="mermaid">graph TD; A-->B</pre>');
 ```
 

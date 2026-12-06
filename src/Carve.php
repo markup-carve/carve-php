@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
@@ -18,6 +20,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -30,8 +33,6 @@ use SplObjectStorage;
  */
 final class Carve
 {
-    use TypedBoundary;
-
     /**
      * The specification this engine implements, and the commit of markup-carve/carve it pins.
      *
@@ -76,7 +77,7 @@ final class Carve
         $parsed = Engine::parseWithLayout($source, $options ?? []);
 
         return new LayoutResult(
-            self::typedDocument($parsed->tree, $positions ? $source : null),
+            TypedSources::typed($parsed->tree, $positions ? $source : null),
             $parsed->layout,
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
@@ -128,7 +129,7 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
-        return Engine::render(self::internalInput($input), $options ?? [], $host);
+        return Engine::render(TypedSources::input($input), $options ?? [], $host);
     }
 
     /**
@@ -139,7 +140,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        return Engine::renderWithDiagnostics(self::internalInput($input), $options ?? [], $host);
+        return Engine::renderWithDiagnostics(TypedSources::input($input), $options ?? [], $host);
     }
 
     /**
@@ -153,7 +154,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        return Engine::renderWithDocumentTransforms(self::internalInput($input), $transforms, $options ?? [], $host);
+        return Engine::renderWithDocumentTransforms(TypedSources::input($input), $transforms, $options ?? [], $host);
     }
 
     /**
@@ -161,9 +162,9 @@ final class Carve
      */
     public static function renderView(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): RenderView
     {
-        $view = Engine::renderView(self::internalInput($input), $options ?? [], $host);
+        $view = Engine::renderView(TypedSources::input($input), $options ?? [], $host);
 
-        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : self::typedSourceOf($input)));
+        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::of($input)));
     }
 
     /**
@@ -171,7 +172,7 @@ final class Carve
      */
     public static function renderDiff(Document $before, Document $after, ?TypedOptions $options = null): string
     {
-        return Engine::renderDiff(self::internalTree($before), self::internalTree($after), $options?->toSelectedArray() ?? []);
+        return Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), $options?->toSelectedArray() ?? []);
     }
 
     /**
@@ -278,7 +279,7 @@ final class Carve
      */
     public static function write(Document $tree, ?array $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write(self::internalTree($tree), $layout, $options ?? []);
+        return Engine::write(TypedSources::internal($tree), $layout, $options ?? []);
     }
 
     /**
@@ -288,7 +289,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?array $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics(self::internalTree($tree), $layout, $options ?? []);
+        return Engine::writeWithDiagnostics(TypedSources::internal($tree), $layout, $options ?? []);
     }
 
     /**
@@ -353,7 +354,7 @@ final class Carve
      */
     public static function treeFingerprint(Document $tree): string
     {
-        return Engine::treeFingerprint(self::internalTree($tree));
+        return Engine::treeFingerprint(TypedSources::internal($tree));
     }
 
     /**
@@ -364,7 +365,7 @@ final class Carve
      */
     public static function diffTree(Document $a, Document $b): array
     {
-        return Engine::diffTree(self::internalTree($a), self::internalTree($b));
+        return Engine::diffTree(TypedSources::internal($a), TypedSources::internal($b));
     }
 
     /**
@@ -387,7 +388,7 @@ final class Carve
             $treeOptions['fingerprint'] = $fingerprint;
         }
 
-        return TypedTree::fromInternal(Engine::applyPatch(self::internalTree($tree), $patch, $treeOptions), null);
+        return TypedTree::fromInternal(Engine::applyPatch(TypedSources::internal($tree), $patch, $treeOptions), null);
     }
 
     /**
@@ -395,7 +396,7 @@ final class Carve
      */
     public static function encodeTree(Document $tree): string
     {
-        return Engine::encodeTree(self::internalTree($tree));
+        return Engine::encodeTree(TypedSources::internal($tree));
     }
 
     /**
@@ -403,7 +404,7 @@ final class Carve
      */
     public static function encodeEnvelope(Document $tree): string
     {
-        return Engine::encodeEnvelope(self::internalTree($tree));
+        return Engine::encodeEnvelope(TypedSources::internal($tree));
     }
 
     /**
@@ -522,7 +523,7 @@ final class Carve
 
     private static function typedParse(string $source, ?TypedOptions $options, bool $positions): ParseResult
     {
-        $opts = self::internalOptions($options, ['parse', 'resolve']);
+        $opts = ($options ?? TypedOptions::defaults())->toInternalFor(['parse', 'resolve']);
         if (
             $opts->extensions !== [] || $opts->includeResolver !== null || str_contains($source, "\0")
             || !mb_check_encoding($source, 'UTF-8')
@@ -530,7 +531,7 @@ final class Carve
             $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
 
             return new ParseResult(
-                self::typedDocument($parsed->tree, $positions ? $source : null),
+                TypedSources::typed($parsed->tree, $positions ? $source : null),
                 $parsed->diagnostics,
                 $parsed->suppressedDiagnostics,
             );
@@ -542,7 +543,7 @@ final class Carve
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
-            $entries = array_map(self::publicDiagnostic(...), $sink->findings->finish($doc));
+            $entries = array_map(static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(), $sink->findings->finish($doc));
         } finally {
             if ($gc) {
                 gc_enable();
@@ -550,7 +551,7 @@ final class Carve
         }
         [$entries, $suppressed] = Cap::apply($entries, $opts, false);
         if ($positions) {
-            self::rememberTyped($doc, $source);
+            TypedSources::remember($doc, $source);
         }
 
         return new ParseResult($doc, $entries, $suppressed);

@@ -58,7 +58,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $source, array $options = array (\n), MarkupCarve\\Carve\\Node|array|null $priorTree = NULL)",
+            "__construct(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL)",
             "snapshot(): array",
             "update(array $changes): array"
         ],
@@ -4321,9 +4321,7 @@
         "parent": null,
         "interfaces": [],
         "traits": [
-            "MarkupCarve\\Carve\\OutputOperations",
-            "MarkupCarve\\Carve\\ParseOperations",
-            "MarkupCarve\\Carve\\TreeOperations"
+            "MarkupCarve\\Carve\\TypedBoundary"
         ],
         "backing": null,
         "constants": [
@@ -4331,46 +4329,46 @@
             "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"a37b640d82f6c969dcd328216a08f867a0b02314\"}"
         ],
         "methods": [
-            "static applyPatch(MarkupCarve\\Carve\\Node $tree, array $patch, array $options = array (\n)): MarkupCarve\\Carve\\Node",
-            "static createEditorSession(string $source, array $options = array (\n), MarkupCarve\\Carve\\Node|array|null $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
-            "static decodeTree(string $json, array $options = array (\n)): MarkupCarve\\Carve\\Node",
-            "static diffTree(MarkupCarve\\Carve\\Node $a, MarkupCarve\\Carve\\Node $b): array",
-            "static encodeEnvelope(MarkupCarve\\Carve\\Node $tree): string",
-            "static encodeTree(MarkupCarve\\Carve\\Node $tree): string",
-            "static format(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?array $layout = NULL): string",
-            "static formatWithDiagnostics(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?array $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
-            "static headingId(string $text, array $options = array (\n)): ?string",
-            "static importDocument(string $input, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
-            "static importHtml(string $html, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): MarkupCarve\\Carve\\Import\\ImportResult",
-            "static includeDependencies(MarkupCarve\\Carve\\Node|string $input, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): array",
-            "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): array",
-            "static migrateTree(array|string $tree, array $options = array (\n)): array",
-            "static parse(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), bool $positions = true): MarkupCarve\\Carve\\Node",
-            "static parseWithDiagnostics(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), bool $positions = true): MarkupCarve\\Carve\\ParseResult",
-            "static parseWithLayout(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), bool $positions = true): MarkupCarve\\Carve\\LayoutResult",
-            "static plainText(MarkupCarve\\Carve\\Node|array $nodes): string",
-            "static positionOf(string $source, mixed $offset): array",
+            "static applyPatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $patch, ?string $fingerprint = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static createEditorSession(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
+            "static decodeTree(string $json, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static diffTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $a, MarkupCarve\\Carve\\Ast\\Generated\\Document $b): array",
+            "static encodeEnvelope(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
+            "static encodeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
+            "static format(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $layout = NULL): string",
+            "static formatWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "static headingId(string $text, MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $mode = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase): ?string",
+            "static importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
+            "static importHtml(string $html, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
+            "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
+            "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
+            "static migrateTree(string $json, ?string $source = NULL): array",
+            "static parse(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static parseWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\ParseResult",
+            "static parseWithLayout(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\LayoutResult",
+            "static plainText(MarkupCarve\\Carve\\Ast\\Node|array $nodes): string",
+            "static positionOf(string $source, int $offset): array",
             "static prepareLint(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\PreparedLint",
-            "static render(MarkupCarve\\Carve\\Node|array|string $input, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
-            "static renderDiff(MarkupCarve\\Carve\\Node $before, MarkupCarve\\Carve\\Node $after, array $options = array (\n)): string",
-            "static renderView(MarkupCarve\\Carve\\Node|array|string $input, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\Node",
-            "static renderWithDiagnostics(MarkupCarve\\Carve\\Node|array|string $input, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
-            "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Node|array|string $input, array $transforms, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "static render(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "static renderDiff(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
+            "static renderView(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderView",
+            "static renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static safeCodeFence(string $content, string $marker = '`'): string",
             "static selectIncludeRegion(string $source, string $name, string $mode): array",
             "static sourceFingerprint(string $source): string",
             "static supportsIncrementalParagraphReuse(): bool",
-            "static tableGrid(MarkupCarve\\Carve\\Node $table): array",
-            "static toHtml(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
-            "static toJson(string $source, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): string",
-            "static treeFingerprint(MarkupCarve\\Carve\\Node $tree): string",
-            "static tryRenderHtmlStreaming(string $source, callable $sink, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n), ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
-            "static validateLayout(string $json, ?array $tree = NULL): array",
-            "static validateTree(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): void",
+            "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
+            "static toHtml(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "static toJson(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
+            "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
+            "static tryRenderHtmlStreaming(string $source, callable $sink, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "static validateLayout(string $json, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree = NULL): array",
+            "static validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): void",
             "static version(): ?string",
-            "static write(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): string",
-            "static writeTo(string $target, MarkupCarve\\Carve\\Node $tree, array $options = array (\n), ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
-            "static writeWithDiagnostics(MarkupCarve\\Carve\\Node|array $tree, ?array $layout = NULL, MarkupCarve\\Carve\\Generated\\Options|array $options = array (\n)): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "static write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?array $layout = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
+            "static writeTo(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
+            "static writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?array $layout = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static writers(): MarkupCarve\\Carve\\Output\\WriterRegistry"
         ],
         "properties": []
@@ -4456,9 +4454,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "export(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): MarkupCarve\\Carve\\Export\\ExportResult",
+            "__construct(bool $useColors = true)",
+            "export(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Export\\ExportResult",
             "target(): string",
-            "write(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): string"
+            "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -4535,9 +4534,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "export(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): MarkupCarve\\Carve\\Export\\ExportResult",
+            "export(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Export\\ExportResult",
             "target(): string",
-            "write(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): string"
+            "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -4554,9 +4553,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "export(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): MarkupCarve\\Carve\\Export\\ExportResult",
+            "export(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Export\\ExportResult",
             "target(): string",
-            "write(MarkupCarve\\Carve\\Node|array $tree, array $options = array (\n)): string"
+            "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -5607,6 +5606,7 @@
             "toHtmlImportArray(): array",
             "toInternal(): MarkupCarve\\Carve\\Options",
             "toInternalFor(array $stages): MarkupCarve\\Carve\\Options",
+            "toSelectedArray(): array",
             "withHeadingShift(int $headingShift): MarkupCarve\\Carve\\Generated\\Options",
             "withProfile(MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile): MarkupCarve\\Carve\\Generated\\Options",
             "withRawHtml(bool $rawHtml): MarkupCarve\\Carve\\Generated\\Options"
@@ -5692,15 +5692,15 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?MarkupCarve\\Carve\\Node $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
-            "__get(string $name): MarkupCarve\\Carve\\Node|array|null",
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document|MarkupCarve\\Carve\\Node|null $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
+            "__get(string $name): MarkupCarve\\Carve\\Ast\\Generated\\Document|array|null",
             "__isset(string $name): bool",
             "__serialize(): array",
             "__unserialize(array $data): void",
             "codes(): array"
         ],
         "properties": [
-            "readonly MarkupCarve\\Carve\\Node $tree",
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly array $diagnostics",
             "readonly array $document",
             "readonly bool $hasRefusingLoss",
@@ -5804,7 +5804,8 @@
     "MarkupCarve\\Carve\\LayoutResult": {
         "kind": "class",
         "modifiers": [
-            "final"
+            "final",
+            "readonly"
         ],
         "parent": null,
         "interfaces": [],
@@ -5812,10 +5813,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Node $tree, array $layout, array $diagnostics, int $suppressedDiagnostics = 0)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $layout, array $diagnostics, int $suppressedDiagnostics = 0)"
         ],
         "properties": [
-            "readonly MarkupCarve\\Carve\\Node $tree",
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly array $diagnostics",
             "readonly array $layout",
             "readonly int $suppressedDiagnostics"
@@ -5914,7 +5915,7 @@
         "constants": [],
         "methods": [
             "target(): string",
-            "write(MarkupCarve\\Carve\\Node $tree, array $options = array (\n)): string"
+            "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -5932,7 +5933,7 @@
         "constants": [],
         "methods": [
             "target(): string",
-            "write(MarkupCarve\\Carve\\Node $tree, array $options = array (\n)): string"
+            "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -5948,7 +5949,7 @@
         "constants": [],
         "methods": [
             "abstract target(): string",
-            "abstract write(MarkupCarve\\Carve\\Node $tree, array $options = array (\n)): string"
+            "abstract write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
@@ -5970,31 +5971,11 @@
             "has(string $target): bool",
             "register(MarkupCarve\\Carve\\Output\\OutputWriter $writer)",
             "targets(): array",
-            "write(string $target, MarkupCarve\\Carve\\Node $tree, array $options = array (\n)): string"
+            "write(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string"
         ],
         "properties": []
     },
     "MarkupCarve\\Carve\\ParseResult": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(MarkupCarve\\Carve\\Node $tree, array $diagnostics, int $suppressedDiagnostics = 0)",
-            "codes(): array"
-        ],
-        "properties": [
-            "readonly MarkupCarve\\Carve\\Node $tree",
-            "readonly array $diagnostics",
-            "readonly int $suppressedDiagnostics"
-        ]
-    },
-    "MarkupCarve\\Carve\\PreparedLint": {
         "kind": "class",
         "modifiers": [
             "final",
@@ -6006,12 +5987,32 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\LayoutResult $parsed, string $source, MarkupCarve\\Carve\\Generated\\Options $options)",
-            "document(): MarkupCarve\\Carve\\Node"
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $diagnostics, int $suppressedDiagnostics = 0)",
+            "codes(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\PreparedLint": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\ParsedLayout $parsed, string $source, MarkupCarve\\Carve\\Generated\\Options $options)",
+            "document(): MarkupCarve\\Carve\\Ast\\Generated\\Document"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Generated\\Options $options",
-            "readonly MarkupCarve\\Carve\\LayoutResult $parsed",
+            "readonly MarkupCarve\\Carve\\ParsedLayout $parsed",
             "readonly string $source"
         ]
     },
@@ -6026,11 +6027,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(array $options = array (\n))",
+            "__construct(?array $mapping = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\UrlPolicy $urlPolicy = NULL)",
             "blanked(): array",
-            "render(MarkupCarve\\Carve\\Node|array $tree): array",
-            "renderJson(MarkupCarve\\Carve\\Node|array $tree, int $flags = 0): string",
-            "renderSource(string $source, array $options = array (\n)): array"
+            "render(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): array",
+            "renderJson(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, int $flags = 0): string",
+            "renderSource(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array"
         ],
         "properties": []
     },
@@ -6045,9 +6046,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(array $options = array (\n))",
-            "convert(array|string $doc, array $options = array (\n)): string",
-            "convertWithDiagnostics(array|string $doc, array $options = array (\n)): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "__construct(?array $mapping = NULL)",
+            "convert(array|string $doc, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
+            "convertWithDiagnostics(array|string $doc, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "ignoredAttributes(): array",
             "pointerFor(string $treePath): ?string",
             "static carveTypeFor(string $proseMirrorName): ?string",
@@ -6097,6 +6098,24 @@
             "readonly array $diagnostics",
             "readonly int $suppressedDiagnostics",
             "readonly string $html"
+        ]
+    },
+    "MarkupCarve\\Carve\\RenderView": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $json)"
+        ],
+        "properties": [
+            "readonly string $json"
         ]
     },
     "MarkupCarve\\Carve\\Resolve\\PlainText": {

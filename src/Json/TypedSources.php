@@ -56,6 +56,14 @@ final class TypedSources
     }
 
     /**
+     * Source text as it is, or the engine tree of a readonly document.
+     */
+    public static function input(Document|string $input): Node|string
+    {
+        return is_string($input) ? $input : self::internal($input);
+    }
+
+    /**
      * The readonly form of an engine tree; with a source its positions carry lines and columns and it is remembered.
      */
     public static function typed(Node $doc, ?string $source): Document

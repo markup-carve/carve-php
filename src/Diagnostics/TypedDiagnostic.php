@@ -69,6 +69,28 @@ final readonly class TypedDiagnostic
     }
 
     /**
+     * The public diagnostic of the same entry.
+     */
+    public function toPublic(): Diagnostic
+    {
+        return new Diagnostic(
+            $this->code->value,
+            $this->severity->value,
+            $this->channel->value,
+            $this->message,
+            $this->path,
+            $this->range->startOffset ?? -1,
+            $this->range->endOffset ?? -1,
+            $this->file,
+            $this->foreignType,
+            $this->includedBy,
+            $this->sourceLine,
+            $this->fidelity,
+            $this->confidence,
+        );
+    }
+
+    /**
      * @return array<string, string|int|array<string, int>|list<array{file?: string, range: array<string, int>}>>
      */
     public function toArray(): array
