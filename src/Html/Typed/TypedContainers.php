@@ -64,15 +64,10 @@ final class TypedContainers
     }
 
     /**
-     * C2-H-158: a directive that places nothing is a div of its kind; the `footnotes` directive takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-158: a directive that places nothing is a div of its kind, a `footnotes` directive past the first one too.
      */
     public function directive(Directive $node, int $depth): string
     {
-        if ($node->kind === 'footnotes') {
-            throw new UnsupportedNode();
-        }
         $children = array_merge(
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
             $this->r->blocks($node->children, $depth + 1),

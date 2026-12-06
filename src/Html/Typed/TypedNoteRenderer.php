@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
@@ -27,18 +28,44 @@ final class TypedNoteRenderer
     /**
      * C2-H-088 to C2-H-091: the endnotes after the document, in number order.
      */
-    public function section(TypedNotes $notes): string
+    public function section(TypedNotes $notes, int $depth = 0): string
     {
-        $lines = ['<section role="doc-endnotes" aria-label="' . Escape::attr($this->r->o->label('endnotes')) . '">'];
-        $lines[] = '  <hr' . ($this->r->o->xhtml ? ' />' : '>');
-        $lines[] = '  <ol>';
+        $pad = $this->r->pad($depth);
+        $lines = [$pad . '<section role="doc-endnotes" aria-label="' . Escape::attr($this->r->o->label('endnotes')) . '">'];
+        $lines[] = $pad . '  <hr' . ($this->r->o->xhtml ? ' />' : '>');
+        $lines[] = $pad . '  <ol>';
         foreach ($notes->notes as $number => $note) {
-            $lines[] = $this->note($notes, $number, $note, 2);
+            $lines[] = $this->note($notes, $number, $note, $depth + 2);
         }
-        $lines[] = '  </ol>';
-        $lines[] = '</section>';
+        $lines[] = $pad . '  </ol>';
+        $lines[] = $pad . '</section>';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * The blocks of the placing directive, then the notes section in its place. A titled or labeled one takes the
+     * engine path, which numbers its title among the admonitions.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array<string>
+     */
+    public function place(Directive $directive, int $depth): array
+    {
+        $this->r->scanNotes();
+        $notes = $this->inline->notes;
+        if ($notes === null || $notes->notes === []) {
+            // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
+            return [(string)$this->r->block($directive, $depth)];
+        }
+        if ($directive->title !== null || $directive->groupLabel !== null) {
+            throw new UnsupportedNode();
+        }
+        $out = $this->r->blocks($directive->children, $depth);
+        $out[] = $this->section($notes, $depth);
+
+        return $out;
     }
 
     /**

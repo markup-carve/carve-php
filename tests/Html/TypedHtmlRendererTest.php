@@ -187,6 +187,12 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'placed notes' => [
+                "# A\n\nx[^a] y^[inline]\n\n::: footnotes\nBefore the notes.\n:::\n\n## B\n\nz[^b]\n\n> ::: footnotes\n> :::\n\n"
+                . "[^a]: Note a.\n\n[^b]: Note b[^a].\n",
+                null,
+            ],
+            'a footnotes directive with no notes' => ["::: footnotes\nonly\n:::\n", null],
             'source lines' => [
                 $prose . "\n- [ ] task\n\n:: t\n: d\n\n::: note\nn\n:::\n\n![a](i.png)\n^ Cap\n\n{{ inc.md }}\n\nx[^f]\n\n[^f]: Note.\n",
                 new Options(sourceLines: true),

@@ -233,11 +233,16 @@ final class TypedHtmlRenderer
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $this->inline->spans->strict = $this->strict;
         $definitions = false;
+        $placing = null;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
             $definitions = $definitions || $child instanceof Footnote;
+            // C2-H-093: the first `footnotes` directive among the document's blocks places the notes.
+            if ($placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
+                $placing = $child;
+            }
         }
         $out = [];
         $open = [];
@@ -254,6 +259,11 @@ final class TypedHtmlRenderer
 
                 continue;
             }
+            if ($child === $placing) {
+                array_push($out, ...(new TypedNoteRenderer($this, $this->inline, $this->aw))->place($child, count($open)));
+
+                continue;
+            }
             $html = $this->block($child, count($open));
             if ($html !== null) {
                 $out[] = $html;
@@ -267,7 +277,7 @@ final class TypedHtmlRenderer
         if ($this->inline->notes === null && $definitions) {
             $this->inline->notes = new TypedNotes($doc);
         }
-        if ($this->inline->notes !== null && $this->inline->notes->notes !== []) {
+        if ($placing === null && $this->inline->notes !== null && $this->inline->notes->notes !== []) {
             $out[] = (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
         }
 
