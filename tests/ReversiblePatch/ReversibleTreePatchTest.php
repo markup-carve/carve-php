@@ -28,11 +28,11 @@ final class ReversibleTreePatchTest extends TestCase
      */
     public static function sourceCases(): array
     {
-        $data = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/reversible-tree-patch.json'), true);
+        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/restore-capabilities.json'), true);
         self::assertIsArray($data);
         $out = [];
         foreach ($data['cases'] as $case) {
-            if (isset($case['input']['before'])) {
+            if ($case['kind'] === 'reversible-tree-patch' && isset($case['input']['before'])) {
                 $out[$case['id']] = [$case];
             }
         }
