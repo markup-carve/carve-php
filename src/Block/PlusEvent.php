@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Block;
+
+/**
+ * A plus form the block parser recognized, effective or refused, for `plus-attach` and `plus-refused`
+ * (C2-W-162, C2-W-163) and the source layout (C2-L-025).
+ *
+ * @internal
+ */
+final class PlusEvent
+{
+    public const BLANK_ABOVE = 'a blank line precedes the plus';
+
+    public const NEXT_BLANK = 'the next line is blank';
+
+    public const NEXT_INDENTED = 'the next line is indented';
+
+    public const COMMENT = 'a comment intervenes after a marker-line plus';
+
+    public const OTHER = 'another condition refuses the plus';
+
+    /**
+     * The refusal reason, a `when` of the `plus-refused` messages, or null for an effective plus.
+     */
+    public ?string $refused = null;
+
+    public string $prefix = '';
+
+    /**
+     * Start and end offsets of the region lines that follow the plus line, the merged first line included.
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    public array $lines = [];
+
+    public function __construct(
+        public readonly bool $marker,
+        public readonly int $ls,
+        public readonly int $le,
+        public readonly int $at,
+    ) {
+    }
+}
