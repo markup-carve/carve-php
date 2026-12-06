@@ -100,6 +100,11 @@ final class TypedHtmlRendererTest extends TestCase
                 null,
             ],
             'raw html written as it is' => ["```=html\n<b>x</b>\n```\n\na `<i>y</i>`{=html} b\n", new Options(rawHtml: true)],
+            'titled admonitions' => [
+                "::: note \"Title *x*\"\nbody [^a]\n:::\n\n{#adm-1}\n::: tip \"Taken id\"\nb\n:::\n\n"
+                . "[^a]: ::: warning \"In a note\"\n    w\n    :::\n",
+                new Options(idPrefix: 'p-'),
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }

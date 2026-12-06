@@ -57,6 +57,7 @@ use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
  * The notes of a readonly document in number order and the ids of their marks, as RenderState computes them
@@ -92,6 +93,15 @@ final class TypedNotes
     private array $refIds = [];
 
     /**
+     * Generated title ids of titled admonitions their author did not name, by node.
+     *
+     * @var array<int, string>
+     */
+    private array $titleIds = [];
+
+    private int $admonitions = 0;
+
+    /**
      * Authored ids and heading ids.
      *
      * @var array<string, true>
@@ -119,6 +129,17 @@ final class TypedNotes
         }
         $this->scan($doc->children, true);
         ksort($this->notes);
+        // C2-H-156: the admonition ids come first, the body before the footnote bodies in number order.
+        foreach ($doc->children as $child) {
+            if (!$child instanceof Footnote) {
+                $this->titles([$child]);
+            }
+        }
+        foreach ($this->notes as $note) {
+            if ($note instanceof Footnote) {
+                $this->titles([$note]);
+            }
+        }
         foreach ($doc->children as $child) {
             if (!$child instanceof Footnote) {
                 $this->assign([$child]);
@@ -132,6 +153,48 @@ final class TypedNotes
     public function refId(FootnoteRef|InlineFootnote $mark): ?string
     {
         return $this->refIds[spl_object_id($mark)] ?? null;
+    }
+
+    public function titleId(Admonition $admonition): ?string
+    {
+        return $this->titleIds[spl_object_id($admonition)] ?? null;
+    }
+
+    /**
+     * Whether the author labeled an admonition, which then takes no generated title id (C2-H-155).
+     */
+    private function namedByAuthor(?Attributes $attrs): bool
+    {
+        foreach ($attrs->keyValues ?? [] as [$key]) {
+            $lower = strtolower($key);
+            if ($lower === 'aria-label' || $lower === 'aria-labelledby') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Gives each titled admonition its author did not name an `adm-N` id, in document order.
+     *
+     * @param array<object> $nodes
+     */
+    private function titles(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            [$attrs, $children] = $this->parts($node);
+            if ($node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)) {
+                $base = 'adm-' . ++$this->admonitions;
+                $id = $base;
+                for ($n = 2; isset($this->taken[$id]); $n++) {
+                    $id = $base . '-' . $n;
+                }
+                $this->taken[$id] = true;
+                $this->titleIds[spl_object_id($node)] = $id;
+            }
+            $this->titles($children);
+        }
     }
 
     /**
