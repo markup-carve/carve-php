@@ -34,7 +34,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
 - `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
-- `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
+- `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), `markdown`, `gfm` and `djot` through the HTML hub, or `bbcode` (C2-T-076), which takes the loss options only. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
@@ -279,6 +279,10 @@ Class. C2-M-006: an input the importer refuses; the command line reports it as `
 Class. A caller's HTML node or depth budget was exceeded before an import result could be returned.
 
 Fields: `string $limit`.
+
+### `MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError`
+
+Class. C2-T-079: a BBCode input past the byte limit, refused before any tree is made.
 
 ### `MarkupCarve\Carve\Ast\EditorChangeError`
 

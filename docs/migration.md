@@ -156,7 +156,7 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |
 | `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `['from' => 'markdown', 'abbreviations' => true]`, and write `->source` with `file_put_contents()` in the host |
 | `MarkdownToCarve::hadDamagedCarrierMarkers()`, `authoredDestinations()`, `fragmentFixup()` | No direct 0.2 method; inspect `ImportResult->diagnostics` and the imported `document`, then apply any host-specific fixup to the source |
-| `BbcodeToCarve` | not in PHP 0.2; BBCode import is JavaScript only (`@markup-carve/carve/import`) |
+| `BbcodeToCarve::convert($bbcode)` | `Carve::importDocument($bbcode, ['from' => 'bbcode'])->source`; the tree and the findings are on the same `ImportResult`. An unclosed tag stays literal text, and a dropped style or quote field is reported with its byte range in the input. |
 | `MigrationResult`, `MigrationDiagnostic` | `ImportResult` and its diagnostics |
 
 Markdown and GFM import keep dollar math literal by default, as the 0.1 converter did. To import `$x$` and `$$`
@@ -260,7 +260,7 @@ A script that called `carve -w doc.crv` to see warnings now gets exit `2`; use `
 | `fmt --migrate` | gone |
 | `lint --platform github` | `lint --platforms '["github"]'` |
 | `lint --extension NAME` | `lint --extensions '["NAME"]'`, names from the [catalog](extensions.md) |
-| `carve migrate --from FORMAT FILE` | `carve import --from markdown\|gfm\|djot\|html FILE` |
+| `carve migrate --from FORMAT FILE` | `carve import --from markdown\|gfm\|djot\|bbcode\|html FILE` |
 | `carve migrate --report FILE`, `--check-loss`, `--mode`, `--djot-php` | gone: `import` prints each diagnostic as `carve[CODE]:` on standard error; `--strict-losses` fails the run on a loss |
 | `carve merge base ours theirs` | `carve merge [--json] BASE OURS THEIRS` (C2-T-065) |
 | `carve trace FILE` | gone |

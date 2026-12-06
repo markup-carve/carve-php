@@ -53,6 +53,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Layout\LayoutError' => 'error',
         'MarkupCarve\Carve\Import\ImportInputError' => 'error',
         'MarkupCarve\Carve\Import\ImportLimitError' => 'error',
+        'MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError' => 'error',
         'MarkupCarve\Carve\Ast\EditorChangeError' => 'error',
         'MarkupCarve\Carve\Include\IncludeResolver' => 'includes',
         'MarkupCarve\Carve\Include\FileResolver' => 'includes',

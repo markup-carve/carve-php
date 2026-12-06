@@ -80,8 +80,16 @@ literal by default for Markdown and GFM; pass `['from' => 'gfm', 'math' => true]
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
 renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading or link is
 dropped, reference links become inline links, a code fence keeps only its language, and Djot smart punctuation keeps
-its glyph. Findings name no byte range, as the HTML they point into is not the caller's input. BBCode import is
-JavaScript only (`@markup-carve/carve/import`).
+its glyph. Findings name no byte range, as the HTML they point into is not the caller's input.
+
+`Carve::importDocument($bbcode, ['from' => 'bbcode'])` imports BBCode (C2-T-076 to C2-T-079) with no extra
+package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
+of `[code]`, `[c]`, `[icode]` and `[noparse]` is never read as tags. `[color]`, `[size]` and `[font]` keep their
+content and report `import-attribute-dropped`, as does a quote field the `name (date) #id` caption leaves out; these
+findings carry the byte range of the tag in the input. An unknown tag keeps its content and reports
+`import-element-mapped`. Every list is tight, as in 0.1. Inputs over 262,144 bytes throw
+`MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError` (an `ImportInputError`). Only the loss options (`strictLosses`, `allowLosses`, `maxLosses`) apply; the
+HTML and Markdown options are refused. The command line is `carve import --from bbcode FILE`.
 
 A GFM import also returns one `import-assessment` entry for each source construct, as the 0.1 Markdown importer's
 fidelity report did: its `foreignType` (the micromark name, such as `paragraph`, `atxHeading` or `link`),

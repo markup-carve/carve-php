@@ -1,0 +1,251 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Bbcode;
+
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+
+/**
+ * Tags pair by name on a stack; unmatched delimiters stay literal text (C2-T-078).
+ *
+ * @internal
+ */
+final class BbcodeReader
+{
+    /**
+     * @var string
+     */
+    private const TAG = '/\[(\/?)([a-z*]+)(?:=([^\]]*)|[ \t]+([^\]]*))?\]/iu';
+
+    /**
+     * @var array
+     */
+    /**
+     * @var array<string, true>
+     */
+    private const VOID = ['hr' => true, '*' => true];
+
+    private readonly BbcodeTag $root;
+
+    /**
+     * The open tags, the root first.
+     *
+     * @var array<int, \MarkupCarve\Carve\Import\Bbcode\BbcodeTag>
+     */
+    private array $stack;
+
+    private int $at = 0;
+
+    /**
+     * The open depth of each unknown tag name.
+     *
+     * @var array<string, int>
+     */
+    private array $unknown = [];
+
+    private ?InputOffsets $offsets = null;
+
+    /**
+     * The findings of the read, in source order.
+     *
+     * @var array<int, \MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public array $diagnostics = [];
+
+    /**
+     * @param string $input The input with every line ending a line feed.
+     * @param string $original The caller's input, which finding ranges locate.
+     */
+    public function __construct(
+        private readonly string $input,
+        private readonly string $original,
+    ) {
+        $this->root = new BbcodeTag('', null, 0);
+        $this->stack = [$this->root];
+    }
+
+    /**
+     * @return array<int, string|\MarkupCarve\Carve\Import\Bbcode\BbcodeTag>
+     */
+    public function read(): array
+    {
+        preg_match_all(self::TAG, $this->input, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        foreach ($matches as $match) {
+            $this->tag($match);
+        }
+        $this->text(substr($this->input, $this->at));
+        for ($open = count($this->stack); $open > 1; $open--) {
+            $this->unwindOne();
+        }
+
+        return $this->root->children;
+    }
+
+    private function top(): BbcodeTag
+    {
+        return $this->stack[count($this->stack) - 1];
+    }
+
+    private function text(string $value): void
+    {
+        if ($value === '') {
+            return;
+        }
+        $children = &$this->top()->children;
+        $last = count($children) - 1;
+        if ($last >= 0 && is_string($children[$last])) {
+            $children[$last] .= $value;
+        } else {
+            $children[] = $value;
+        }
+    }
+
+    /**
+     * @param array<int, array{0: string|null, 1: int}> $match
+     */
+    private function tag(array $match): void
+    {
+        $whole = (string)$match[0][0];
+        $slash = $match[1][0] === '/';
+        $name = mb_strtolower((string)$match[2][0], 'UTF-8');
+        $top = $this->top();
+        if (isset(BbcodeTags::VERBATIM[$top->name]) && !($slash && $name === $top->name)) {
+            return;
+        }
+        $start = $match[0][1];
+        $this->text(substr($this->input, $this->at, $start - $this->at));
+        $this->at = $start + strlen($whole);
+        if (!BbcodeTags::known($name)) {
+            $this->unknownTag($name, $slash, $whole);
+
+            return;
+        }
+        if ($slash) {
+            $this->close($name, $whole);
+        } else {
+            $this->open($name, $match[3][0] ?? $match[4][0], $start, $whole);
+        }
+    }
+
+    private function unknownTag(string $name, bool $slash, string $whole): void
+    {
+        $depth = $this->unknown[$name] ?? 0;
+        if ($slash) {
+            if ($depth === 0) {
+                $this->text($whole);
+            } else {
+                $this->unknown[$name] = $depth - 1;
+            }
+
+            return;
+        }
+        $this->unknown[$name] = $depth + 1;
+        $this->diagnostics[] = new Diagnostic(
+            'import-element-mapped',
+            'warning',
+            'render-loss',
+            'BBCode tag [' . $name . '] has no counterpart; its content is kept',
+            foreignType: 'bbcode:' . $name,
+        );
+    }
+
+    private function loss(BbcodeTag $tag, string $foreignType, string $message): void
+    {
+        $end = (int)strpos($this->input, ']', $tag->start) + 1;
+        $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
+        $this->diagnostics[] = new Diagnostic(
+            'import-attribute-dropped',
+            'warning',
+            'render-loss',
+            $message,
+            startOffset: $offsets->original($tag->start),
+            endOffset: $offsets->original($end),
+            foreignType: $foreignType,
+        );
+    }
+
+    private function close(string $name, string $whole): void
+    {
+        $open = $this->lastOpen($name);
+        if ($open <= 0) {
+            $this->text($whole);
+
+            return;
+        }
+        for ($depth = count($this->stack) - 1; $depth > $open; $depth--) {
+            $this->unwindOne();
+        }
+        $closed = array_pop($this->stack);
+        if ($closed === null) {
+            return;
+        }
+        if (isset(BbcodeTags::PLAIN[$closed->name])) {
+            $this->loss($closed, 'bbcode:' . $closed->name, 'Dropped BBCode ' . $closed->name . ' styling');
+        }
+        if ($closed->name === 'quote' && $closed->value !== null) {
+            foreach ((new QuoteAttribution($closed->value))->dropped as $field) {
+                $this->loss($closed, 'bbcode:quote', 'Dropped unsupported quote field ' . $field->field);
+            }
+        }
+    }
+
+    private function open(string $name, ?string $raw, int $start, string $whole): void
+    {
+        if ($name === '*') {
+            if ($this->top()->name === '*') {
+                array_pop($this->stack);
+            }
+            if ($this->top()->name !== 'list') {
+                $this->text($whole);
+
+                return;
+            }
+        }
+        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : self::unquote($raw), $start);
+        $this->top()->children[] = $tag;
+        if (!isset(self::VOID[$name]) || $name === '*') {
+            $this->stack[] = $tag;
+        }
+    }
+
+    /**
+     * An unclosed tag is literal text again, and its content stays in place.
+     */
+    private function unwindOne(): void
+    {
+        $open = array_pop($this->stack);
+        if ($open === null || $open->name === '*') {
+            return;
+        }
+        $parent = $this->top();
+        $at = array_search($open, $parent->children, true);
+        if ($at === false) {
+            return;
+        }
+        $close = (int)strpos($this->input, ']', $open->start);
+        $literal = substr($this->input, $open->start, $close + 1 - $open->start);
+        array_splice($parent->children, $at, 1, [$literal, ...$open->children]);
+    }
+
+    private function lastOpen(string $name): int
+    {
+        for ($index = count($this->stack) - 1; $index >= 0; $index--) {
+            if ($this->stack[$index]->name === $name) {
+                return $index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static function unquote(?string $value): ?string
+    {
+        if ($value === null || strlen($value) < 2) {
+            return $value;
+        }
+        $quote = $value[0];
+
+        return ($quote === '"' || $quote === "'") && $value[-1] === $quote ? substr($value, 1, -1) : $value;
+    }
+}
