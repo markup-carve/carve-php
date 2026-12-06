@@ -262,6 +262,9 @@ final class TableGrid
             unset($pending[$c]);
             if (($next->f['span'] ?? null) === 'rowspan') {
                 // The `^` cells hold the first column; the cell's other columns stay taken in the rows it spans.
+                if ($held[2] > 1) {
+                    $this->spanned[spl_object_id($held[3])] = [$held[1], $held[2]];
+                }
                 for ($i = $r; $i < $held[0] + $held[1]; $i++) {
                     for ($j = 1; $j < $held[2]; $j++) {
                         $taken[$i][$c + $j] = true;
