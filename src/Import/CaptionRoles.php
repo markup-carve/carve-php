@@ -4,50 +4,72 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+
 /**
- * The importer temporarily keeps caption paragraph roles for the writer's loss report.
+ * The importer temporarily keeps caption paragraph roles for their exact writer loss paths.
  *
  * @internal
  */
 final class CaptionRoles
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private array $losses = [];
+
     public function __construct(private readonly bool $active)
     {
     }
 
     /**
      * @param array<array-key, array|scalar|null> $node
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function strip(array &$node): void
+    public function take(array &$node): array
     {
-        if (!$this->active) {
-            return;
+        if ($this->active) {
+            $this->visit($node, '');
         }
-        $this->visit($node);
+
+        return $this->losses;
     }
 
     /**
      * @param array<array-key, array|scalar|null> $node
+     * @param string $path
      */
-    private function visit(array &$node): void
+    private function visit(array &$node, string $path): void
     {
         if (isset($node['caption']) && is_array($node['caption'])) {
             $caption = &$node['caption'];
             if (isset($caption['children']) && is_array($caption['children'])) {
-                foreach ($caption['children'] as &$child) {
-                    if (is_array($child) && ($child['type'] ?? null) === 'paragraph') {
+                foreach ($caption['children'] as $index => &$child) {
+                    if (!is_array($child)) {
+                        continue;
+                    }
+                    $childPath = $path . '/caption/children/' . $index;
+                    if (($child['type'] ?? null) === 'paragraph' && isset($child['role'])) {
+                        $this->losses[] = new Diagnostic(
+                            'field-unspellable',
+                            'warning',
+                            'render-loss',
+                            'Carve source cannot spell the role field of a paragraph node here',
+                            $childPath . '/role',
+                        );
                         unset($child['role']);
                     }
+                    $this->visit($child, $childPath);
                 }
                 unset($child);
             }
-            $this->visit($caption);
             unset($caption);
         }
         if (isset($node['children']) && is_array($node['children'])) {
-            foreach ($node['children'] as &$child) {
+            foreach ($node['children'] as $index => &$child) {
                 if (is_array($child)) {
-                    $this->visit($child);
+                    $this->visit($child, $path . '/children/' . $index);
                 }
             }
             unset($child);

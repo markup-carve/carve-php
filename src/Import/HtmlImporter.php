@@ -220,8 +220,12 @@ final class HtmlImporter
         // C2-M-074: the writer's loss entries follow the importer's.
         $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
         $source = $written->source;
-        $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
-        (new CaptionRoles($context->captionRole))->strip($document);
+        $diagnostics = array_merge(
+            $diagnostics,
+            self::writerLosses($written, $document, $context->abbreviations),
+            (new CaptionRoles($context->captionRole))->take($document),
+            (new AutolinkLosses($context->autolink))->find($document),
+        );
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
@@ -665,7 +669,7 @@ final class HtmlImporter
      */
     private static function readsBack(string $html, array $document, ImportContext $context): bool
     {
-        if ($context->altMarker || $context->captionRole) {
+        if ($context->altMarker) {
             return true;
         }
         if (strlen($html) > self::READ_BACK_BYTES) {
@@ -675,15 +679,12 @@ final class HtmlImporter
         $pending = [$document];
         while (($node = array_pop($pending)) !== null) {
             $type = $node['type'] ?? null;
-            if ($type === 'autolink') {
-                return true;
-            }
             if (is_string($type) && isset(self::QUOTED_TITLES[$type]) && self::quotesInTitle($node['title'] ?? null)) {
                 return true;
             }
             $children = $node['children'] ?? null;
             foreach (is_array($children) ? $children : [] as $child) {
-                if (is_array($child)) {
+                if (is_array($child) && isset($child['children'])) {
                     $pending[] = $child;
                 }
             }

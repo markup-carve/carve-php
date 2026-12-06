@@ -126,6 +126,8 @@ final class ImportContext
 
     public bool $captionRole = false;
 
+    public bool $autolink = false;
+
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
      */
