@@ -66,7 +66,8 @@ final class TypedLayoutBuilder
     {
         $kind = $node->type();
         $pos = $this->position($fields);
-        [$start, $end] = $this->range($node, $pos);
+        $start = $pos === null ? ($node instanceof Document ? 0 : -1) : $pos->startOffset;
+        $end = $pos === null ? -1 : $pos->endOffset;
         $facts = $this->facts->of($node, $kind, $pos);
         $children = $this->nodes($fields, 'children');
         $this->entry($kind, $start, $end, $facts, $children, $path, $blanks, $quotes);
@@ -75,9 +76,8 @@ final class TypedLayoutBuilder
         }
         $inner = $inCaption || $kind === NodeType::Caption;
         $parent = [$kind, $start, $end];
-        $title = $this->nodes($fields, 'title');
-        if ($title !== null) {
-            $this->list($title, $path . '/title', $parent, $quotes, false, $inner);
+        if (isset($fields['title'])) {
+            $this->list($this->nodes($fields, 'title') ?? [], $path . '/title', $parent, $quotes, false, $inner);
         }
         // C2-N-082: the blocks of an expanded include have no entries.
         if ($children !== null && $kind !== NodeType::IncludeNode) {
@@ -88,7 +88,9 @@ final class TypedLayoutBuilder
         if ($caption instanceof Node) {
             $this->caption($caption, $path, $inCaption ? null : [max(0, $start), $blanks[1] ?? -1], $quotes);
         }
-        $this->later($fields, $path, $parent, $quotes, $inner);
+        if (isset($fields['short']) || isset($fields['slots'])) {
+            $this->later($fields, $path, $parent, $quotes, $inner);
+        }
     }
 
     /**
@@ -145,24 +147,37 @@ final class TypedLayoutBuilder
         $limit = $parentEnd >= 0 && $parentKind !== NodeType::Document && $parentKind !== NodeType::BlockQuote
             ? $parentEnd : strlen($this->out->lines->s);
         $previousEnd = max(0, $parentStart);
-        $fields = [];
+        // The fields of the next node, when its start was needed for the blank lines of the node before it.
+        $ahead = null;
         foreach ($list as $i => $child) {
             // Text and soft breaks, most of an inline list, have no entry and nothing inside.
-            $fields[$i] = $child instanceof Text || $child instanceof SoftBreak ? null : $this->fields($child);
-        }
-        foreach ($list as $i => $child) {
-            $own = $blocks || (!$inCaption && isset(SourceFacts::OWN_BLANKS[$child->type()->value]));
-            $here = $fields[$i] ?? null;
-            if ($here !== null) {
-                $around = null;
-                if ($own) {
-                    $nextStart = $this->startOf($list[$i + 1] ?? null, $fields[$i + 1] ?? null);
-                    $around = [$previousEnd, $nextStart >= 0 ? $nextStart : $limit];
+            if ($child instanceof Text || $child instanceof SoftBreak) {
+                $end = $child->pos->endOffset ?? -1;
+                if ($end >= 0) {
+                    $previousEnd = $end;
                 }
-                $this->walk($child, $here, $path . '/' . $i, $around, $quotes, $inCaption);
+                $ahead = null;
+
+                continue;
             }
-            $pos = $here === null ? $this->textPosition($child) : $here['pos'] ?? null;
-            if ($pos instanceof Position && $pos->endOffset >= 0) {
+            $here = $ahead ?? $this->fields($child);
+            $ahead = null;
+            $around = null;
+            if ($blocks || (!$inCaption && isset(SourceFacts::OWN_BLANKS[$child->type()->value]))) {
+                $next = $list[$i + 1] ?? null;
+                if ($next instanceof Text || $next instanceof SoftBreak) {
+                    $nextStart = $next->pos->startOffset ?? -1;
+                } elseif ($next !== null) {
+                    $ahead = $this->fields($next);
+                    $nextStart = $this->position($ahead)->startOffset ?? -1;
+                } else {
+                    $nextStart = -1;
+                }
+                $around = [$previousEnd, $nextStart >= 0 ? $nextStart : $limit];
+            }
+            $this->walk($child, $here, $path . '/' . $i, $around, $quotes, $inCaption);
+            $pos = $this->position($here);
+            if ($pos !== null && $pos->endOffset >= 0) {
                 $previousEnd = $pos->endOffset;
             }
         }
@@ -227,20 +242,6 @@ final class TypedLayoutBuilder
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|null $node
-     * @param array<string, FieldValue>|null $fields
-     */
-    private function startOf(?Node $node, ?array $fields): int
-    {
-        if ($node === null) {
-            return -1;
-        }
-        $pos = $fields === null ? $this->textPosition($node) : $this->position($fields);
-
-        return $pos->startOffset ?? -1;
-    }
-
-    /**
      * @return array<string, FieldValue>
      */
     private function fields(Node $node): array
@@ -254,20 +255,6 @@ final class TypedLayoutBuilder
     private function textPosition(Node $node): ?Position
     {
         return $node instanceof Text || $node instanceof SoftBreak ? $node->pos : null;
-    }
-
-    /**
-     * The byte range, -1 for a node without a position; the document starts at 0.
-     *
-     * @return array{int, int}
-     */
-    private function range(Node $node, ?Position $pos): array
-    {
-        if ($pos === null) {
-            return [$node instanceof Document ? 0 : -1, -1];
-        }
-
-        return [$pos->startOffset, $pos->endOffset];
     }
 
     /**
