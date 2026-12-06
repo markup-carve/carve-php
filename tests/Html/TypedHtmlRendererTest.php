@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -93,6 +94,18 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
         self::assertSame(Carve::toHtml("A note[^n].\n\n[^n]: The note.\n"), Carve::render($doc));
+    }
+
+    public function testOneRendererServesDocumentsInTurn(): void
+    {
+        $renderer = new TypedHtmlRenderer(self::engineOptions(new Options(strictLosses: true)));
+        $lossy = Carve::parse("{data-marker=x}\ntext\n");
+        $clean = Carve::parse("[b][r]\n");
+
+        self::assertNull($renderer->render($lossy));
+        self::assertSame('<p>[b][r]</p>', $renderer->render($clean));
+        $this->expectException(RenderError::class);
+        Carve::render($lossy, new Options(strictLosses: true));
     }
 
     public function testAnotherHeadingIdModeResolvesAgain(): void

@@ -48,9 +48,17 @@ final class TypedHtmlRenderer
 
     public function __construct(public readonly Options $o)
     {
+        $this->start();
+    }
+
+    /**
+     * Fresh per-render state: the loss log and the link definitions of one document.
+     */
+    private function start(): void
+    {
         $this->log = new RenderLog();
-        $this->aw = new AttrWriter($o, $this->log);
-        $this->inline = new TypedInlineRenderer($o, $this->aw);
+        $this->aw = new AttrWriter($this->o, $this->log);
+        $this->inline = new TypedInlineRenderer($this->o, $this->aw);
         $this->tables = new TypedTableRenderer($this, $this->inline, $this->aw);
     }
 
@@ -62,6 +70,9 @@ final class TypedHtmlRenderer
     {
         if (!$this->supports()) {
             return null;
+        }
+        if ($this->log->count() > 0 || $this->inline->linkDefs !== []) {
+            $this->start();
         }
         $gc = gc_enabled();
         gc_disable();
