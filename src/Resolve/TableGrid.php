@@ -8,8 +8,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * The cell grid of a table: every row of every group in order, and the column each cell starts in.
- * With span marks in the tree (C2-B-172) every cell, a mark cell included, holds one slot; without
- * them the counts of a supplied tree place the cells.
+ * With span marks in the tree (C2-B-172) every cell, a mark cell included, holds one slot, but a count
+ * no mark spells, as an import gives it, takes its slots; without marks the counts place the cells.
  *
  * @internal
  */
@@ -37,6 +37,13 @@ final class TableGrid
     public array $rowIndex = [];
 
     public bool $marks = false;
+
+    /**
+     * With marks in the tree, the rows and columns of each cell whose counts no mark spells, by spl_object_id.
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    private array $spanned = [];
 
     /**
      * @param \MarkupCarve\Carve\Node $table
@@ -110,7 +117,7 @@ final class TableGrid
     private function occupy(array &$owner, int $r, Node $cell): int
     {
         $c = $this->column[spl_object_id($cell)];
-        if ($this->marks) {
+        if ($this->marks && !isset($this->spanned[spl_object_id($cell)])) {
             $by = match ($cell->f['span'] ?? null) {
                 'colspan' => $owner[$r][$c - 1] ?? null,
                 'rowspan' => $owner[$r - 1][$c] ?? null,
@@ -120,8 +127,8 @@ final class TableGrid
 
             return $c + 1;
         }
-        $cols = self::count($cell, 'colspan');
-        $rows = min(self::count($cell, 'rowspan'), count($this->rows) - $r);
+        [$rows, $cols] = $this->spanned[spl_object_id($cell)] ?? [self::count($cell, 'rowspan'), self::count($cell, 'colspan')];
+        $rows = min($rows, count($this->rows) - $r);
         for ($i = 0; $i < $rows; $i++) {
             for ($j = 0; $j < $cols; $j++) {
                 $owner[$r + $i][$c + $j] ??= $cell;
@@ -159,7 +166,9 @@ final class TableGrid
     }
 
     /**
-     * The column of each cell, past the slots that spans above and before it cover.
+     * The column of each cell, past the slots that spans above and before it cover. With marks in the tree a count
+     * takes its slots only where no mark spells it (C2-A-093): a colspan not followed by its `<` cells, a rowspan with
+     * no `^` below it in the next row.
      *
      * @param int $limit The number of rows to place.
      *
@@ -168,25 +177,22 @@ final class TableGrid
     private function place(int $limit): void
     {
         $taken = [];
+        $pending = [];
         for ($r = 0; $r < $limit; $r++) {
-            $row = $this->rows[$r][0];
+            $cells = array_values(array_filter(
+                $this->rows[$r][0]->children ?? [],
+                static fn (Node $cell): bool => $cell->type === 'table_cell',
+            ));
             $c = 0;
-            foreach ($row->children ?? [] as $cell) {
-                if ($cell->type !== 'table_cell') {
-                    continue;
-                }
-                while (isset($taken[$r][$c])) {
-                    $c++;
-                }
+            foreach ($cells as $at => $cell) {
+                $c = $this->nextFree($taken, $pending, $r, $c, $cell);
                 $id = spl_object_id($cell);
                 $this->column[$id] = $c;
                 $this->rowIndex[$id] = $r;
-                $cols = $this->marks || !isset($cell->f['colspan']) ? 1 : self::count($cell, 'colspan');
-                $rows = $this->marks || !isset($cell->f['rowspan']) ? 1 : self::count($cell, 'rowspan');
-                if ($cols === 1 && $rows === 1) {
-                    $taken[$r][$c++] = true;
-
-                    continue;
+                [$rows, $cols] = $this->slots($cells, $at);
+                if ($this->marks && $rows > 1) {
+                    $pending[$c] = [$r, $rows, $cols, $cell];
+                    $rows = 1;
                 }
                 for ($i = 0; $i < $rows; $i++) {
                     for ($j = 0; $j < $cols; $j++) {
@@ -195,7 +201,87 @@ final class TableGrid
                 }
                 $c += $cols;
             }
+            foreach ($pending as $at => $held) {
+                if ($held[0] < $r) {
+                    // No cell of the first row below reached the span, so no `^` spells it.
+                    unset($pending[$at]);
+                    $this->takeImported($taken, $held, $r, $at);
+                }
+            }
         }
+    }
+
+    /**
+     * A row span no `^` spells takes its slots from row `$r` down.
+     *
+     * @param array<int, array<int, true>> $taken
+     * @param array{0: int, 1: int, 2: int, 3: \MarkupCarve\Carve\Node} $held
+     * @param int $r
+     * @param int $c
+     */
+    private function takeImported(array &$taken, array $held, int $r, int $c): void
+    {
+        $this->spanned[spl_object_id($held[3])] = [$held[1], $held[2]];
+        for ($i = $r; $i < $held[0] + $held[1]; $i++) {
+            for ($j = 0; $j < $held[2]; $j++) {
+                $taken[$i][$c + $j] = true;
+            }
+        }
+    }
+
+    /**
+     * The first free column from `$c`. A row span waiting at a column is decided by the first cell that reaches it:
+     * a `^` there spells it, otherwise it is imported and takes its slots.
+     *
+     * @param array<int, array<int, true>> $taken
+     * @param array<int, array{0: int, 1: int, 2: int, 3: \MarkupCarve\Carve\Node}> $pending
+     * @param int $r
+     * @param int $c
+     * @param \MarkupCarve\Carve\Node $next
+     */
+    private function nextFree(array &$taken, array &$pending, int $r, int $c, Node $next): int
+    {
+        while (true) {
+            while (isset($taken[$r][$c])) {
+                $c++;
+            }
+            $held = $pending[$c] ?? null;
+            if ($held === null || $held[0] >= $r) {
+                return $c;
+            }
+            unset($pending[$c]);
+            if (($next->f['span'] ?? null) === 'rowspan') {
+                return $c;
+            }
+            $this->takeImported($taken, $held, $r, $c);
+        }
+    }
+
+    /**
+     * The rows and columns a cell takes before its row span is decided.
+     *
+     * @param array<int, \MarkupCarve\Carve\Node> $cells
+     * @param int $at
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function slots(array $cells, int $at): array
+    {
+        $cell = $cells[$at];
+        $cols = isset($cell->f['colspan']) ? self::count($cell, 'colspan') : 1;
+        $rows = isset($cell->f['rowspan']) ? self::count($cell, 'rowspan') : 1;
+        if (!$this->marks || isset($cell->f['span'])) {
+            return $this->marks ? [1, 1] : [$rows, $cols];
+        }
+        for ($k = 1; $k < $cols; $k++) {
+            if (($cells[$at + $k]->f['span'] ?? null) !== 'colspan') {
+                $this->spanned[spl_object_id($cell)] = [1, $cols];
+
+                return [$rows, $cols];
+            }
+        }
+
+        return [$rows, 1];
     }
 
     /**
@@ -253,6 +339,17 @@ final class TableGrid
                 $owner[$r][$c] = $o;
             }
         }
+        $this->writeCounts($cells, $ends, $joined, $keepImported);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Node> $cells The covering cells, by spl_object_id.
+     * @param array<int, array{0: int, 1: int}> $ends The last row and column each covering cell reaches.
+     * @param array<int, array<string, true>> $joined The axes in which a mark joins each covering cell.
+     * @param bool $keepImported
+     */
+    private function writeCounts(array $cells, array $ends, array $joined, bool $keepImported): void
+    {
         foreach ($cells as $id => $cell) {
             $counts = [
                 'colspan' => $ends[$id][1] - $this->column[$id] + 1,

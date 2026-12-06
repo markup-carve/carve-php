@@ -37,8 +37,8 @@ final class SuppliedSpanCountsTest extends RenderTestCase
                 "<tr><td rowspan=\"2\">tall</td><td>b</td></tr>\n    <tr><td>x</td></tr>\n    "
                 . "<tr><td rowspan=\"2\">c</td><td>d</td></tr>\n    <tr><td>e</td></tr>",
             ],
-            'a mark count overrides a supplied count on its axis' => [
-                [[$cell('a', ['colspan' => 3]), $colMark]],
+            'a count its marks spell' => [
+                [[$cell('a', ['colspan' => 2]), $colMark]],
                 2,
                 '<tr><td colspan="2">a</td></tr>',
             ],
@@ -70,5 +70,40 @@ final class SuppliedSpanCountsTest extends RenderTestCase
         ];
 
         $this->assertSame("<table>\n  <tbody>\n    " . $expected . "\n  </tbody>\n</table>", self::html(self::doc($table)));
+    }
+
+    public function testImportedCountsPlaceTheCellsAfterThem(): void
+    {
+        $cell = static fn (?string $text, array $fields = []): array => [
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => $text === null ? [] : [['type' => 'cell_paragraph', 'children' => [self::t($text)]]],
+        ] + $fields;
+        $row = static fn (array ...$cells): array => ['type' => 'table_row', 'children' => $cells];
+        $table = [
+            'type' => 'table',
+            'columns' => [['type' => 'table_column'], ['type' => 'table_column'], ['type' => 'table_column', 'align' => 'right']],
+            'children' => [
+                [
+                    'type' => 'table_body',
+                    'rowHeadColumns' => 2,
+                    'children' => [
+                        $row($cell('wide', ['colspan' => 2]), $cell('c')),
+                        $row($cell('a'), $cell(null, ['span' => 'colspan']), $cell('d')),
+                        $row($cell('tall', ['rowspan' => 2]), $cell('e'), $cell('f')),
+                        $row($cell('g'), $cell('h')),
+                    ],
+                ],
+            ],
+        ];
+        $right = ' style="text-align: right;"';
+        $expected = "<table>\n  <tbody>\n"
+            . "    <tr><th colspan=\"2\" scope=\"row\">wide</th><td{$right}>c</td></tr>\n"
+            . "    <tr><th colspan=\"2\" scope=\"row\">a</th><td{$right}>d</td></tr>\n"
+            . "    <tr><th rowspan=\"2\" scope=\"row\">tall</th><th scope=\"row\">e</th><td{$right}>f</td></tr>\n"
+            . "    <tr><th scope=\"row\">g</th><td{$right}>h</td></tr>\n"
+            . "  </tbody>\n</table>";
+
+        $this->assertSame($expected, self::html(self::doc($table)));
     }
 }
