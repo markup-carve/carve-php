@@ -943,7 +943,7 @@ final class BlockReader
         $empty = true;
         foreach ($nodes as $i => $node) {
             $parts[$i] = $this->inline->inline($node);
-            $empty = $empty && ($parts[$i] === [] || $node->isBlank());
+            $empty = $empty && ($parts[$i] === [] || ($node->isBlank() && !str_contains($node->name, "\f")));
         }
 
         return $empty ? [] : $parts;

@@ -36,7 +36,6 @@ final class ImportFixturesTest extends TestCase
         'ticket-carve-js-6165' => true,
         'ticket-carve-js-6191' => true,
         'ticket-carve-php-6396' => true,
-        'ticket-carve-php-6495' => true,
         'ticket-carve-php-6554' => true,
         'ticket-carve-php-6562' => true,
     ];
