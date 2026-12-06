@@ -87,8 +87,8 @@ final class TypedFigures
             }
             $attrs = $merged === null || ($merged->id === null && $merged->classes === [] && $merged->pairs === []) ? null : new Attributes(
                 $merged->id,
-                $merged->classes === [] ? null : $merged->classes,
-                $merged->pairs === [] ? null : $merged->pairs,
+                $merged->classes === [] ? null : array_values($merged->classes),
+                $merged->pairs === [] ? null : array_values($merged->pairs),
             );
         }
         $placed = $image->withAttrs($attrs)->withLang($image->lang ?? $node->lang)->withDir($image->dir ?? $node->dir);
