@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class GfmUrlImageTicks6349Test extends TestCase
@@ -20,8 +20,14 @@ final class GfmUrlImageTicks6349Test extends TestCase
 
     public function testBareUrlStartsAfterNumberAndPeriodLikeCurrentJs(): void
     {
-        self::assertSame("1[http://a.com](http://a.com)\n", Carve::importDocument('1http://a.com', ...Opts::import(['from' => 'gfm']))->source);
-        self::assertSame("a.[http://a.com](http://a.com)\n", Carve::importDocument('a.http://a.com', ...Opts::import(['from' => 'gfm']))->source);
+        self::assertSame(
+            "1[http://a.com](http://a.com)\n",
+            Carve::importDocument('1http://a.com', ...Opts::import(['from' => 'gfm']))->source,
+        );
+        self::assertSame(
+            "a.[http://a.com](http://a.com)\n",
+            Carve::importDocument('a.http://a.com', ...Opts::import(['from' => 'gfm']))->source,
+        );
     }
 
     public function testBareUrlKeepsDestinationBackticks(): void
@@ -44,7 +50,10 @@ final class GfmUrlImageTicks6349Test extends TestCase
             "[http://a.com/\\[abc](http://a.com/%5Babc) [http://b.com](http://b.com)\n",
             Carve::importDocument('http://a.com/[abc http://b.com', ...Opts::import(['from' => 'gfm']))->source,
         );
-        self::assertSame("`[` [http://a.com](http://a.com)\n", Carve::importDocument('`[` http://a.com', ...Opts::import(['from' => 'gfm']))->source);
+        self::assertSame(
+            "`[` [http://a.com](http://a.com)\n",
+            Carve::importDocument('`[` http://a.com', ...Opts::import(['from' => 'gfm']))->source,
+        );
     }
 
     public function testEscapedImageAltTicksDoNotPairWithNeighboringText(): void

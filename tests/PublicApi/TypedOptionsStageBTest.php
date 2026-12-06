@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -25,6 +24,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use TypeError;

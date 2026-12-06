@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ApiAuditCompatibilityTest extends TestCase
@@ -19,7 +19,7 @@ final class ApiAuditCompatibilityTest extends TestCase
         foreach (['surprise', 'alignmentClasses', 'maxDiagnostics'] as $name) {
             foreach ([Engine::importHtml(...), Engine::importDocument(...)] as $import) {
                 try {
-                    $import("<p>x</p>", [$name => true]);
+                    $import('<p>x</p>', [$name => true]);
                     self::fail('accepted ' . $name);
                 } catch (OptionError $error) {
                     self::assertStringContainsString($name, $error->getMessage());

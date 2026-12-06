@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -79,9 +79,15 @@ final class ApostropheKind7152Test extends TestCase
     public function testTakesCloseSingleQuoteAndTheDefaultApostrophe(): void
     {
         $call = SmartQuotes::bundle('de', closeSingleQuote: '!');
-        $this->assertSame('<p>It!s ‚x!</p>', Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$call], 'smartTypography' => true])));
+        $this->assertSame(
+            '<p>It!s ‚x!</p>',
+            Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$call], 'smartTypography' => true])),
+        );
         $bare = new ExtensionDefinition('my.quotes', '1', quotes: ['a', 'b', 'c', 'd']);
-        $this->assertSame('<p>It’s cxd</p>', Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$bare], 'smartTypography' => true])));
+        $this->assertSame(
+            '<p>It’s cxd</p>',
+            Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$bare], 'smartTypography' => true])),
+        );
     }
 
     public function testReachesHeadingIdsPlainTextAndMarkdown(): void

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
@@ -14,6 +13,7 @@ use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;

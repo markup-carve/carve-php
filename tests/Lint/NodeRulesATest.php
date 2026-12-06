@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\Context;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\NodeRulesA;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

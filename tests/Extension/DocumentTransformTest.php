@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 
 /**
@@ -34,13 +35,23 @@ use MarkupCarve\Carve\Options as EngineOptions;
  */
 final class Opts
 {
+    /**
+     * @var array
+     */
     private const RENDER_HOST = ['xhtml', 'stripAuthoredStyle'];
 
-    private const IMPORT_HOST = ['from', 'maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
-        'attributes', 'inlineFootnotes', 'abbreviations'];
+    /**
+     * @var array
+     */
+    private const IMPORT_HOST = [
+        'from', 'maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
+        'attributes', 'inlineFootnotes', 'abbreviations',
+    ];
 
     /**
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     *
+     * @throws \MarkupCarve\Carve\OptionError
      */
     public static function of(Options|array|null $map): ?Options
     {
@@ -51,7 +62,7 @@ final class Opts
             return null;
         }
         if (array_key_exists('maxNodes', $map) && (!is_int($map['maxNodes']) || $map['maxNodes'] < 0)) {
-            throw new \MarkupCarve\Carve\OptionError('option maxNodes: not a count', path: '/maxNodes');
+            throw new OptionError('option maxNodes: not a count', path: '/maxNodes');
         }
         $map = self::expandProviders($map);
         EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
@@ -68,6 +79,8 @@ final class Opts
      *
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpRender|null}
      */
     public static function render(Options|array|null $map): array
@@ -78,7 +91,7 @@ final class Opts
         $host = array_intersect_key($map, array_flip(self::RENDER_HOST));
         foreach ($host as $name => $value) {
             if (!is_bool($value)) {
-                throw new \MarkupCarve\Carve\OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
+                throw new OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
             }
         }
 
@@ -93,6 +106,8 @@ final class Opts
      *
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpImport|null}
      */
     public static function import(Options|array|null $map): array
@@ -101,15 +116,21 @@ final class Opts
             return [$map, null];
         }
         $host = array_intersect_key($map, array_flip(self::IMPORT_HOST));
+        if (array_key_exists('preserveHeadingIds', $host) && !is_array($host['preserveHeadingIds'])) {
+            \MarkupCarve\Carve\Import\PublishedHeadingIds::read($host['preserveHeadingIds']);
+        }
+        if (array_key_exists('maxDepth', $host) && (!is_int($host['maxDepth']) || $host['maxDepth'] < 0)) {
+            throw new \MarkupCarve\Carve\OptionError('option maxDepth: not a count', path: '/maxDepth');
+        }
         foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if (array_key_exists($name, $host) && !is_bool($host[$name])) {
-                throw new \MarkupCarve\Carve\OptionError('option ' . $name . ': not a boolean');
+                throw new OptionError('option ' . $name . ': not a boolean');
             }
         }
         if (isset($host['from'])) {
             $from = ImportFormat::tryFrom(is_string($host['from']) ? $host['from'] : '');
             if ($from === null) {
-                throw new \MarkupCarve\Carve\OptionError(
+                throw new OptionError(
                     'option from: unknown input format ' . (is_string($host['from']) ? $host['from'] : get_debug_type($host['from'])),
                 );
             }
@@ -142,6 +163,8 @@ final class Opts
     /**
      * @param array<string, mixed>|null $map `fingerprint` and the tree-reader options.
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array{0: string|null, 1: \MarkupCarve\Carve\Generated\Options|null}
      */
     public static function patch(?array $map): array
@@ -150,7 +173,7 @@ final class Opts
         $fingerprint = $map['fingerprint'] ?? null;
         unset($map['fingerprint']);
         if ($fingerprint !== null && !is_string($fingerprint)) {
-            throw new \MarkupCarve\Carve\OptionError('option fingerprint: not a string');
+            throw new OptionError('option fingerprint: not a string');
         }
 
         return [$fingerprint, self::of($map)];
@@ -159,13 +182,15 @@ final class Opts
     /**
      * @param array<string, mixed> $map `headingIds`.
      *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
      * @return array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
      */
     public static function headingId(array $map): array
     {
         foreach (array_keys($map) as $name) {
             if ($name !== 'headingIds') {
-                throw new \MarkupCarve\Carve\OptionError('option ' . $name . ': not an option of headingId');
+                throw new OptionError('option ' . $name . ': not an option of headingId');
             }
         }
         EngineOptions::from($map);

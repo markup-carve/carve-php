@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**

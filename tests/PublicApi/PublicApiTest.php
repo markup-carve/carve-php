@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
-use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -28,6 +27,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -148,7 +148,10 @@ final class PublicApiTest extends TestCase
         $resolver = FileResolver::forRoot($dir);
         $this->assertInstanceOf(IncludeResolver::class, $resolver);
         $this->assertStringContainsString('<strong>one</strong>', Carve::render($source, ...Opts::render(['includes' => $resolver])));
-        $this->assertStringContainsString('<strong>one</strong>', Carve::render($source, ...Opts::render(['includes' => ['resolver' => $resolver]])));
+        $this->assertStringContainsString(
+            '<strong>one</strong>',
+            Carve::render($source, ...Opts::render(['includes' => ['resolver' => $resolver]])),
+        );
 
         $want = [
             ['path' => 'part.crv', 'from' => null, 'file' => 'part.crv', 'read' => true],
@@ -194,9 +197,15 @@ final class PublicApiTest extends TestCase
         $tree['extensions'][0]['required'] = true;
         $json = (string)json_encode($tree);
         $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
-        $this->assertSame($want, Carve::render(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$embed]])), ...Opts::render(['extensions' => [$embed]])));
+        $this->assertSame(
+            $want,
+            Carve::render(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$embed]])), ...Opts::render(['extensions' => [$embed]])),
+        );
         Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['extensions' => [$embed]]));
-        $this->assertSame($want, Carve::render(Carve::decodeTree($json, new Options(extensions: [$embed])), new Options(extensions: [$embed])));
+        $this->assertSame(
+            $want,
+            Carve::render(Carve::decodeTree($json, new Options(extensions: [$embed])), new Options(extensions: [$embed])),
+        );
         $this->expectException(TreeError::class);
         Carve::decodeTree($json);
     }
@@ -261,8 +270,18 @@ final class PublicApiTest extends TestCase
             'lint rule' => [static fn () => Carve::lint('a', Opts::of(['rules' => ['nope' => 'on']])), OptionError::class],
             'import format' => [static fn () => Carve::importDocument('<p>a</p>', ...Opts::import(['from' => 'rst'])), OptionError::class],
             'decode option' => [static fn () => Carve::decodeTree('{}', ...Opts::tree(['sections' => true])), OptionError::class],
-            'profile length' => [static fn () => Carve::render(str_repeat('a', 100001), ...Opts::render(['profile' => 'comment'])), InputError::class],
-            'strict losses' => [static fn () => Carve::toHtml('{{ a.crv }}', ...Opts::render(['strictLosses' => true])), RenderError::class],
+            'profile length' => [
+                static fn () => Carve::render(
+                    str_repeat('a', 100001),
+                    ...Opts::render(['profile' => 'comment']),
+                ), InputError::class,
+            ],
+            'strict losses' => [
+                static fn () => Carve::toHtml(
+                    '{{ a.crv }}',
+                    ...Opts::render(['strictLosses' => true]),
+                ), RenderError::class,
+            ],
             'not JSON' => [static fn () => Carve::decodeTree('{'), TreeError::class],
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), TreeError::class],
             'bad layout' => [static fn () => Carve::validateLayout('{'), LayoutError::class],

@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -50,6 +51,8 @@ final class Carve
     /**
      * Parse and resolve: the tree of a source.
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parse(string $source, ?TypedOptions $options = null, bool $positions = true): Document
@@ -60,6 +63,8 @@ final class Carve
     /**
      * Parse and resolve, with the entries of the parse channel (C2-A-173).
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parseWithDiagnostics(string $source, ?TypedOptions $options = null, bool $positions = true): ParseResult
@@ -70,6 +75,8 @@ final class Carve
     /**
      * Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
@@ -103,6 +110,7 @@ final class Carve
     /**
      * Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
      *
+     * @param string $json
      * @param \MarkupCarve\Carve\Ast\Generated\Document|null $tree The tree the record belongs to, for the order of
      *   extension slots.
      *
@@ -146,7 +154,10 @@ final class Carve
     /**
      * C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     public static function renderWithDocumentTransforms(
         Document|string $input,
@@ -178,7 +189,10 @@ final class Carve
     /**
      * Render the complete document before delivering it to the sink. A failed render never calls the sink.
      *
+     * @param string $source
      * @param callable(string): void $sink
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      *
      * @return 'complete'
      */
@@ -230,18 +244,24 @@ final class Carve
 
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Needs
-     * `ext-dom`.
+     * `ext-dom`. The companion carries the PHP-only HTML switch `maxDepth`.
+     *
+     * @throws \MarkupCarve\Carve\OptionError A companion for another input format.
      */
-    public static function importHtml(string $html, ?TypedOptions $options = null): ImportResult
+    public static function importHtml(string $html, ?TypedOptions $options = null, ?PhpImport $host = null): ImportResult
     {
-        return Engine::importHtml($html, $options ?? TypedOptions::defaults());
+        if ($host === null) {
+            return Engine::importHtml($html, $options ?? TypedOptions::defaults());
+        }
+        if ($host->from !== ImportFormat::Html) {
+            throw new OptionError('option from: importHtml reads HTML only');
+        }
+
+        return Engine::importDocument($html, $options ?? TypedOptions::defaults(), $host);
     }
 
     /**
      * C2-T-005 `importDocument`: the importer for the format the host companion names (HTML by default).
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     public static function importDocument(string $input, ?TypedOptions $options = null, ?PhpImport $host = null): ImportResult
     {
@@ -263,8 +283,6 @@ final class Carve
      * C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in
      * `$mode` (`carve` or `code`) selects it.
      *
-     * @throws \MarkupCarve\Carve\OptionError For a mode other than `carve` or `code`.
-     *
      * @return array{ok: true, start: int, end: int}|array{ok: false, rule: 'include-region-invalid'}
      */
     public static function selectIncludeRegion(string $source, string $name, string $mode): array
@@ -275,7 +293,9 @@ final class Carve
     /**
      * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes the defaults (C2-L-015).
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     public static function write(Document $tree, ?array $layout = null, ?TypedOptions $options = null): string
     {
@@ -285,7 +305,9 @@ final class Carve
     /**
      * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     public static function writeWithDiagnostics(Document $tree, ?array $layout = null, ?TypedOptions $options = null): WriteResult
     {
@@ -295,6 +317,8 @@ final class Carve
     /**
      * C2-W-100: parse and write again.
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param array<string, mixed>|null $layout
      */
     public static function format(string $source, ?TypedOptions $options = null, ?array $layout = null): string
@@ -305,6 +329,8 @@ final class Carve
     /**
      * `format()` with the writer losses as diagnostics (C2-W-134).
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param array<string, mixed>|null $layout
      */
     public static function formatWithDiagnostics(string $source, ?TypedOptions $options = null, ?array $layout = null): WriteResult
@@ -314,8 +340,6 @@ final class Carve
 
     /**
      * C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
-     *
-     * @throws \MarkupCarve\Carve\OptionError An offset outside the source or inside one code point.
      *
      * @return array{line: int, column: int}
      */
@@ -371,11 +395,10 @@ final class Carve
     /**
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<array<string, mixed>|\stdClass> $patch The operations, as arrays or `stdClass` objects.
      * @param string|null $fingerprint The `treeFingerprint` of the tree the patch was made against.
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
-     *
-     * @throws \MarkupCarve\Carve\OptionError
      */
     public static function applyPatch(
         Document $tree,
@@ -410,6 +433,7 @@ final class Carve
     /**
      * C2-A-188: reads the JSON of a 2.0 tree or envelope.
      *
+     * @param string $json
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
      * @param array<mixed>|null $annotations The annotation-range sidecar (C2-T-005).
      */
@@ -422,6 +446,7 @@ final class Carve
      * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON. The result has `document`,
      * `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`.
      *
+     * @param string $json
      * @param string|null $source The original source, for the source-layout record.
      *
      * @return array<string, mixed>
@@ -435,6 +460,7 @@ final class Carve
      * C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A
      * string is the tree's JSON.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
      * @param array<mixed>|null $annotations The annotation-range sidecar (C2-T-005).
      */
@@ -558,6 +584,7 @@ final class Carve
     }
 
     /**
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param array<mixed>|null $annotations
      *
      * @return array<string, mixed>
@@ -574,6 +601,8 @@ final class Carve
     }
 
     /**
+     * @param \MarkupCarve\Carve\Node $internal
+     * @param \MarkupCarve\Carve\Ast\Node $typed
      * @param \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $map
      */
     private static function pair(Node $internal, TypedNode $typed, SplObjectStorage $map): void

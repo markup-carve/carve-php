@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Parity;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -107,7 +107,10 @@ final class Candidate16Test extends TestCase
     public function testIncludeDiagnosticsCapHoldsForLayout(): void
     {
         $resolver = static fn (array $request): array => ['error' => 'not_found'];
-        $result = Carve::parseWithLayout("{{ \"a\" }}\n\n{{ \"b\" }}\n", Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 1]]));
+        $result = Carve::parseWithLayout(
+            "{{ \"a\" }}\n\n{{ \"b\" }}\n",
+            Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 1]]),
+        );
         self::assertCount(1, $result->diagnostics);
         self::assertSame(1, $result->suppressedDiagnostics);
     }

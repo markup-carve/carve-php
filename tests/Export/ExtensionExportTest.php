@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
@@ -16,6 +15,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ExtensionExportTest extends TestCase
@@ -71,7 +71,10 @@ final class ExtensionExportTest extends TestCase
         $tree = Carve::parse('Watch :embed[YouTube].', Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree)->output);
-        $this->assertSame("Watch [YouTube]($url).\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
+        $this->assertSame(
+            "Watch [YouTube]($url).\n",
+            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]])))->output,
+        );
         $this->assertSame("Watch $url.\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
         $this->assertSame(
             "Watch $url.\n",
@@ -122,7 +125,10 @@ final class ExtensionExportTest extends TestCase
         $tree = Carve::parse("::: card\nDetails.\n:::\n", Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Details.\n", (new MarkdownExporter())->export($tree)->output);
-        $this->assertSame("Title\n\nDetails.\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
+        $this->assertSame(
+            "Title\n\nDetails.\n",
+            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output,
+        );
         $this->assertSame("Details.\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
     }
 
@@ -130,7 +136,7 @@ final class ExtensionExportTest extends TestCase
     {
         $definition = self::block()->withExporter('markdown', static fn (): string => "Handled\n\n");
         $tree = Carve::parse("::: card\n```=latex\n\\x\n```\n:::\n", Opts::of(['extensions' => [$definition]]));
-        $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, [
+        $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, Opts::of([
             'extensions' => [$definition],
             'strictLosses' => true,
         ])->output);

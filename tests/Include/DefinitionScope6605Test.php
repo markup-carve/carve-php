@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class DefinitionScope6605Test extends TestCase

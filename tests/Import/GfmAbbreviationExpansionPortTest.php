@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\ImportLosses;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -182,7 +182,10 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
 
     public function testScriptContentReadsAStrikePairAsReleased(): void
     {
-        $result = Carve::importDocument('*[A]: <script>const s="</code><del>x</del>";</script>' . "\n\nA\n", ...Opts::import(['from' => 'gfm']));
+        $result = Carve::importDocument(
+            '*[A]: <script>const s="</code><del>x</del>";</script>' . "\n\nA\n",
+            ...Opts::import(['from' => 'gfm']),
+        );
 
         self::assertSame('*[A]: `<script>`{=html}const s=\\"`</code>`{=html}~x~\\";`</script>`{=html}' . "\n\nA\n", $result->source);
         self::assertSame([], ImportLosses::codes($result));

@@ -160,7 +160,17 @@ final readonly class Options extends OptionSelection
         if ($urlPolicy === null) {
             throw new OptionError('option urlPolicy: not an object', path: '/urlPolicy');
         }
-        $this->assignImportAndFormat($adapter, $alignTables, $allowLosses, $labels, $listTable, $maxLosses, $maxNodes, $normalize, $strictLosses);
+        $this->assignImportAndFormat(
+            $adapter,
+            $alignTables,
+            $allowLosses,
+            $labels,
+            $listTable,
+            $maxLosses,
+            $maxNodes,
+            $normalize,
+            $strictLosses,
+        );
         $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
         $this->assignRender($codeBlockRenderer, $headingShift, $mode, $profile, $rawHtml, $renderers, $roundtrip, $sections,
             $smartTypography, $social, $softBreak, $sourceLines, $symbols, $urlPolicy, $xrefDisplay, $idPrefix);

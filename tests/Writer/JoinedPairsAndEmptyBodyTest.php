@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class JoinedPairsAndEmptyBodyTest extends TestCase
@@ -25,7 +25,10 @@ final class JoinedPairsAndEmptyBodyTest extends TestCase
 
     public function testEmptyTableBodyKeepsItsBoundary(): void
     {
-        $result = Carve::importDocument('<table><thead><tr><th>H</th></tr></thead><tbody></tbody></table>', ...Opts::import(['from' => 'html']));
+        $result = Carve::importDocument(
+            '<table><thead><tr><th>H</th></tr></thead><tbody></tbody></table>',
+            ...Opts::import(['from' => 'html']),
+        );
         self::assertSame("{body-rows=0}\n|= H |\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }

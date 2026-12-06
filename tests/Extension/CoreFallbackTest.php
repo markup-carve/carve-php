@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Details;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\Wikilinks;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

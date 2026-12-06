@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
@@ -16,6 +15,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -50,7 +50,10 @@ final class TransformCheckCostTest extends TestCase
         $noop = new ExtensionDefinition('x.noop', '1', documentTransform: static fn (Node $view): Node => $view);
         $numbered = Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers()]]));
 
-        self::assertSame($numbered, Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers(), $noop]])));
+        self::assertSame(
+            $numbered,
+            Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers(), $noop]])),
+        );
         self::assertStringContainsString('<span class="section-number">1</span>', $numbered);
     }
 

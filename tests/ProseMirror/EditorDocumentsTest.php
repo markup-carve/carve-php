@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
-use MarkupCarve\Carve\Test\Support\Opts;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 /**
  * Documents a Tiptap editor makes, the inputs of the 0.1 bridge tests, and destinations the editor must not resolve.
@@ -173,7 +173,7 @@ final class EditorDocumentsTest extends TestCase
 
     public function testANonDocumentIsRefused(): void
     {
-        $this->expectException(\TypeError::class);
+        $this->expectException(TypeError::class);
 
         (new ProseMirrorRenderer())->render(['type' => 'paragraph', 'children' => []]);
     }

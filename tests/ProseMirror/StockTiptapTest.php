@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -13,6 +12,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -79,7 +79,10 @@ final class StockTiptapTest extends TestCase
         ]);
 
         $this->assertSame("|= a |= b |\n| merged | < |\n", $this->assertSavesAsItsSourceParses($doc));
-        $this->assertStringContainsString('<td colspan="2">merged</td>', Carve::render(Opts::doc((new ProseMirrorToCarve())->toTree($doc))));
+        $this->assertStringContainsString(
+            '<td colspan="2">merged</td>',
+            Carve::render(Opts::doc((new ProseMirrorToCarve())->toTree($doc))),
+        );
     }
 
     public function testARowSpanStopsAtTheEndOfItsGroup(): void

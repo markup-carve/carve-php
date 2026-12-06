@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -18,6 +17,7 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -124,7 +124,11 @@ final class TypedCoreClauseTest extends TestCase
         }
         if (isset($expected['html'])) {
             if (isset($case['host']['documentTransforms'])) {
-                $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree'] ?? $source), ClauseHost::documentTransforms($case), ...Opts::render($options));
+                $result = Carve::renderWithDocumentTransforms(
+                    Opts::doc($case['tree'] ?? $source),
+                    ClauseHost::documentTransforms($case),
+                    ...Opts::render($options),
+                );
                 self::assertSame($expected['html'], $result->html);
             } elseif (isset($case['tree'])) {
                 $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
@@ -162,7 +166,11 @@ final class TypedCoreClauseTest extends TestCase
     private static function actualDiagnostics(array $case, ?string $source, array $options): array
     {
         if (isset($case['host']['documentTransforms'])) {
-            $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree'] ?? $source), ClauseHost::documentTransforms($case), ...Opts::render($options));
+            $result = Carve::renderWithDocumentTransforms(
+                Opts::doc($case['tree'] ?? $source),
+                ClauseHost::documentTransforms($case),
+                ...Opts::render($options),
+            );
 
             return $result->diagnostics;
         }

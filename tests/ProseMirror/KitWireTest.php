@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -121,7 +121,10 @@ final class KitWireTest extends TestCase
 
             return;
         }
-        $this->assertSame(Kit::encode($case['pm']), (new ProseMirrorRenderer(mapping: $case['mapping']))->renderJson(Opts::document($case['tree'])));
+        $this->assertSame(
+            Kit::encode($case['pm']),
+            (new ProseMirrorRenderer(mapping: $case['mapping']))->renderJson(Opts::document($case['tree'])),
+        );
     }
 
     public function testTheFixtureNamesTheKitCommit(): void

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class GfmControlUrl7212Test extends TestCase
@@ -50,16 +50,28 @@ final class GfmControlUrl7212Test extends TestCase
         self::assertSame("`<{$url}`\n", Carve::importDocument("`<{$url}`", ...Opts::import(['from' => 'gfm']))->source);
         self::assertSame("/<{$linked}/\n", Carve::importDocument("*<{$url}*", ...Opts::import(['from' => 'gfm']))->source);
         self::assertStringContainsString($linked, Carve::importDocument("> - <{$url}", ...Opts::import(['from' => 'gfm']))->source);
-        self::assertSame("before <{$linked} after\n", Carve::importDocument("before <{$url} after", ...Opts::import(['from' => 'gfm']))->source);
-        self::assertSame("[http://a\x07b](http://a%07b)\n", Carve::importDocument("http://a\x07b", ...Opts::import(['from' => 'gfm']))->source);
+        self::assertSame(
+            "before <{$linked} after\n",
+            Carve::importDocument("before <{$url} after", ...Opts::import(['from' => 'gfm']))->source,
+        );
+        self::assertSame(
+            "[http://a\x07b](http://a%07b)\n",
+            Carve::importDocument("http://a\x07b", ...Opts::import(['from' => 'gfm']))->source,
+        );
     }
 
     public function testLinkLabelTailAndHostRules(): void
     {
         self::assertSame("[http://\x07](x)\n", Carve::importDocument("[http://\x07](x)", ...Opts::import(['from' => 'gfm']))->source);
         self::assertSame("![http://\x07](x)\n", Carve::importDocument("![http://\x07](x)", ...Opts::import(['from' => 'gfm']))->source);
-        self::assertSame("[http://\x07](http://%07)©\n", Carve::importDocument("http://\x07&copy;", ...Opts::import(['from' => 'gfm']))->source);
-        self::assertSame("[http://\x07](http://%07)&x;\n", Carve::importDocument("http://\x07&x;", ...Opts::import(['from' => 'gfm']))->source);
+        self::assertSame(
+            "[http://\x07](http://%07)©\n",
+            Carve::importDocument("http://\x07&copy;", ...Opts::import(['from' => 'gfm']))->source,
+        );
+        self::assertSame(
+            "[http://\x07](http://%07)&x;\n",
+            Carve::importDocument("http://\x07&x;", ...Opts::import(['from' => 'gfm']))->source,
+        );
         self::assertSame(
             "[http://\x07&foo1](http://%07&foo1);\n",
             Carve::importDocument("http://\x07&foo1;", ...Opts::import(['from' => 'gfm']))->source,

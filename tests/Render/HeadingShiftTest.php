@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
@@ -19,6 +18,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -68,7 +68,10 @@ final class HeadingShiftTest extends TestCase
     {
         $source = "= A\n\n> == B\n\n- === C\n\n====== D\n";
         foreach ([[], ['roundtrip' => true], ['sections' => false], ['profile' => 'comment']] as $options) {
-            self::assertSame(Carve::toHtml($source, ...Opts::render($options)), Carve::toHtml($source, ...Opts::render($options + ['headingShift' => 0])));
+            self::assertSame(
+                Carve::toHtml($source, ...Opts::render($options)),
+                Carve::toHtml($source, ...Opts::render($options + ['headingShift' => 0])),
+            );
             self::assertEquals(
                 Carve::renderWithDiagnostics($source, ...Opts::render($options)),
                 Carve::renderWithDiagnostics($source, ...Opts::render($options + ['headingShift' => 0])),
@@ -114,7 +117,7 @@ final class HeadingShiftTest extends TestCase
     {
         $result = Carve::renderWithDocumentTransforms("= A\n", [
             new DocumentTransform('sample.add', static function ($view) {
-                $view->children[] = Engine::parse("=== B\n", ["headingIds" => "off"])->children[0];
+                $view->children[] = Engine::parse("=== B\n", ['headingIds' => 'off'])->children[0];
 
                 return $view;
             }),

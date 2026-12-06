@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -136,7 +136,10 @@ final class GfmAssessmentsTest extends TestCase
 
     public function testAnAssessmentIsNoLoss(): void
     {
-        $result = Carve::importDocument("<https://e.com/a\\b>\n", ...Opts::import(['from' => 'gfm', 'strictLosses' => true, 'maxLosses' => 0]));
+        $result = Carve::importDocument(
+            "<https://e.com/a\\b>\n",
+            ...Opts::import(['from' => 'gfm', 'strictLosses' => true, 'maxLosses' => 0]),
+        );
 
         $this->assertSame(['info', 'info'], array_map(static fn ($d): string => $d->severity, $result->diagnostics));
         $this->assertSame('import-assessment', $result->diagnostics[0]->channel);

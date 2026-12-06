@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Snippet;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -36,7 +35,7 @@ final class SnippetsTest extends TestCase
             $source = $definition . $heading . "\n";
             $options = $mode === null ? [] : ['headingIds' => $mode];
             $found = array_values(array_filter(
-                Carve::lint($source, Opts::of($options)),
+                Engine::lint($source, $options),
                 static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
             ));
             self::assertCount($reports ? 1 : 0, $found, $heading);
@@ -52,7 +51,7 @@ final class SnippetsTest extends TestCase
         $source = "Grüße ✓\n\n{\$v}: 1\n\n> = Quote {{ \$v }}\n\n- = List {{ \$v }}\n\n"
             . "::: note\n= Div {{ \$v }}\n:::\n\n[^n]: = Note {{ \$v }}\n";
         $found = array_values(array_filter(
-            Carve::lint($source),
+            Engine::lint($source),
             static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
         ));
         self::assertSame([
@@ -71,16 +70,16 @@ final class SnippetsTest extends TestCase
 
     public function testC2B236AGluedBlockAfterAQuotedValueHoldingABraceStillReads(): void
     {
-        $tree = json_decode(Carve::toJson('{$x title="a}b"}{.foo}: Hi'), true);
+        $tree = json_decode(Engine::toJson('{$x title="a}b"}{.foo}: Hi'), true);
         $this->assertSame(['classes' => ['foo'], 'keyValues' => [['title', 'a}b']]], $tree['children'][0]['attrs']);
     }
 
     public function testC2B236AnIdInAnyAttributeLineAboveRefusesTheDefinition(): void
     {
         $source = "{#i}\n{.k}\n{\$v .c}: X\n";
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode(Engine::toJson($source), true);
         $this->assertSame('paragraph', $tree['children'][0]['type']);
-        $found = array_filter(Carve::lint($source), static fn (Diagnostic $entry): bool => str_starts_with($entry->code, 'snippet'));
+        $found = array_filter(Engine::lint($source), static fn (Diagnostic $entry): bool => str_starts_with($entry->code, 'snippet'));
         $this->assertSame([['snippet-definition-id', 10, 18]], array_map(
             static fn (Diagnostic $entry): array => [$entry->code, $entry->startOffset, $entry->endOffset],
             array_values($found),
@@ -91,7 +90,7 @@ final class SnippetsTest extends TestCase
     {
         $this->assertSame([['snippet-definition-id', 5, 13]], array_map(
             static fn (Diagnostic $entry): array => [$entry->code, $entry->startOffset, $entry->endOffset],
-            Carve::lint("{.k}\n{\$v #x}: a\n"),
+            Engine::lint("{.k}\n{\$v #x}: a\n"),
         ));
     }
 
@@ -114,7 +113,7 @@ final class SnippetsTest extends TestCase
     #[DataProvider('definitionShapesThatStayText')]
     public function testC2B236ADefinitionShapeThatOpensNoDefinitionIsWrittenBare(string $source): void
     {
-        $this->assertSame($source, Carve::format($source));
+        $this->assertSame($source, Engine::format($source));
     }
 
     /**
@@ -133,19 +132,26 @@ final class SnippetsTest extends TestCase
     #[DataProvider('definitionShapesThatEscape')]
     public function testC2W090ATopLevelDefinitionShapeKeepsItsBackslash(string $source): void
     {
-        $this->assertSame($source, Carve::format($source));
+        $this->assertSame($source, Engine::format($source));
     }
 
     public function testC2H215ATransformThatChangesTheViewKeepsTheCarriersOfTheUses(): void
     {
-        $result = Carve::renderWithDocumentTransforms("{\$x}: Hello\n\n{{ \$x }}\n", [self::append()], ...Opts::render(['roundtrip' => true]));
+        $result = Engine::renderWithDocumentTransforms(
+            "{\$x}: Hello\n\n{{ \$x }}\n",
+            [self::append()],
+            ['roundtrip' => true],
+        );
         $this->assertStringContainsString('<p data-carve-snippet="1:block:$x">Hello</p>', $result->html);
         $this->assertStringContainsString('<p>end</p>', $result->html);
     }
 
     public function testC2N090TheDefinitionsOfAnIncludeInsideAContainerJoinTheRegistry(): void
     {
-        $result = Carve::renderWithDiagnostics("- {{ a.crv }}\n\n{{ \$v }}\n", ...Opts::render(['includes' => self::files(['a.crv' => "{\$v}: X\n"])]));
+        $result = Engine::renderWithDiagnostics(
+            "- {{ a.crv }}\n\n{{ \$v }}\n",
+            ['includes' => self::files(['a.crv' => "{\$v}: X\n"])],
+        );
         $this->assertStringContainsString('<p>X</p>', $result->html);
         $this->assertSame([], self::codes($result->diagnostics));
     }
@@ -154,11 +160,11 @@ final class SnippetsTest extends TestCase
     {
         $this->assertStringContainsString(
             '<a href="/u" data-carve-snippet="1:inline:$v">x</a>',
-            Carve::render("{\$v}: [x](/u)\n\nA {{ \$v }}\n", ...Opts::render(['roundtrip' => true])),
+            Engine::render("{\$v}: [x](/u)\n\nA {{ \$v }}\n", ['roundtrip' => true]),
         );
         $this->assertStringContainsString(
             '<span data-carve-snippet="1:inline:$v">[x][k]</span>',
-            Carve::render("{\$v}: [x][k]\n\nA {{ \$v }}\n", ...Opts::render(['roundtrip' => true])),
+            Engine::render("{\$v}: [x][k]\n\nA {{ \$v }}\n", ['roundtrip' => true]),
         );
     }
 
@@ -182,19 +188,19 @@ final class SnippetsTest extends TestCase
     #[DataProvider('parsedUseShapes')]
     public function testC2N091EveryParsedUseExpands(string $source, string $html): void
     {
-        $this->assertStringContainsString($html, Carve::render($source));
-        $this->assertStringContainsString($html, Carve::renderWithDiagnostics($source)->html);
+        $this->assertStringContainsString($html, Engine::render($source));
+        $this->assertStringContainsString($html, Engine::renderWithDiagnostics($source)->html);
     }
 
     public function testC2N090ADuplicateDefinitionWithNoUseInTheDocumentIsReported(): void
     {
-        $this->assertSame(['duplicate-snippet'], self::codes(Carve::parseWithDiagnostics("{\$x}: A\n{\$x}: B\n")->diagnostics));
+        $this->assertSame(['duplicate-snippet'], self::codes(Engine::parseWithDiagnostics("{\$x}: A\n{\$x}: B\n")->diagnostics));
     }
 
     public function testC2N091TheRenderExpandsItsOwnCopyAndTheParsedTreeKeepsItsUses(): void
     {
-        $parsed = Carve::parse("{\$x}: Hello\n\n{{ \$x }}\n");
-        $this->assertSame('<p>Hello</p>', Carve::render(Opts::doc($parsed)));
+        $parsed = Engine::parse("{\$x}: Hello\n\n{{ \$x }}\n");
+        $this->assertSame('<p>Hello</p>', Engine::render($parsed));
         $types = array_map(static fn (Node $node): string => $node->type, $parsed->children ?? []);
         $this->assertSame(['snippet_definition', 'snippet_use'], $types);
     }
@@ -202,14 +208,17 @@ final class SnippetsTest extends TestCase
     public function testC2N095AnAuthoredDefinitionWithNoUseIsNoTransformFinding(): void
     {
         foreach (["{\$x}: Hello\n\nA\n", "{\$x}: [l][k]\n\n[k]: /u\n\n{{ \$x }}\n"] as $source) {
-            $result = Carve::renderWithDocumentTransforms($source, [self::append()], ...Opts::render(['strictLosses' => true]));
+            $result = Engine::renderWithDocumentTransforms($source, [self::append()], ['strictLosses' => true]);
             $this->assertSame([], self::codes($result->diagnostics), $source);
         }
     }
 
     public function testC2H215ALoneLinkInsideLinkTextPutsTheCarriersOnASpan(): void
     {
-        $result = Carve::renderWithDiagnostics("*[A]: Long\n\n{\$x}: [A](/inner)\n\n[{{ \$x }}](/outer)\n", ...Opts::render(['roundtrip' => true]));
+        $result = Engine::renderWithDiagnostics(
+            "*[A]: Long\n\n{\$x}: [A](/inner)\n\n[{{ \$x }}](/outer)\n",
+            ['roundtrip' => true],
+        );
         $this->assertStringContainsString('<span data-carve-snippet="1:inline:$x"><abbr title="Long">A</abbr></span>', $result->html);
         $this->assertStringContainsString('<template data-carve-snippets>{$x}: [A](/inner)</template>', $result->html);
         $this->assertSame([], self::codes($result->diagnostics));
@@ -217,12 +226,12 @@ final class SnippetsTest extends TestCase
 
     public function testC2H215AuthoredCarriersAreDroppedAndAMovedInlineNoteCarriesItsMark(): void
     {
-        $authored = Carve::renderWithDiagnostics("{data-carve-snippet=\"1:inline:\$z\"}\nP\n", ...Opts::render(['roundtrip' => true]));
+        $authored = Engine::renderWithDiagnostics("{data-carve-snippet=\"1:inline:\$z\"}\nP\n", ['roundtrip' => true]);
         $this->assertSame('<p>P</p>', $authored->html);
         $this->assertSame(['carrier-attribute-dropped'], self::codes($authored->diagnostics));
         $this->assertStringContainsString(
             'data-carve-snippet-mark="1"',
-            Carve::render("{\$s}: x^[note]\n\n[Go {{ \$s }}](/u)\n", ...Opts::render(['roundtrip' => true])),
+            Engine::render("{\$s}: x^[note]\n\n[Go {{ \$s }}](/u)\n", ['roundtrip' => true]),
         );
     }
 
@@ -231,15 +240,18 @@ final class SnippetsTest extends TestCase
         // Two nodes, 64, and `text`, `X`, `paragraph`, `foo` and `v`, 18: 82 bytes.
         $source = "{\$x foo=v}: X\n\n{{ \$x }}\n";
         Expander::$testLimits = ['derivedTextBytes' => 82];
-        $this->assertSame('<p foo="v">X</p>', Carve::render($source));
+        $this->assertSame('<p foo="v">X</p>', Engine::render($source));
         Expander::$testLimits = ['derivedTextBytes' => 81];
-        $this->assertSame(['derived-text-budget'], self::codes(Carve::renderWithDiagnostics($source)->diagnostics));
+        $this->assertSame(['derived-text-budget'], self::codes(Engine::renderWithDiagnostics($source)->diagnostics));
     }
 
     public function testC2N092ACopyUsedBeforeANestedIncludeResolvesInTheScopesAroundItsFile(): void
     {
         $includes = self::files(['a.crv' => "[k]: /from-a\n\n{{ b.crv }}\n", 'b.crv' => "{\$s}: [x][k]\n"]);
-        $this->assertSame('<p><a href="/from-a">x</a></p>', Carve::render("{{ \$s }}\n\n{{ a.crv }}\n", ...Opts::render(['includes' => $includes])));
+        $this->assertSame(
+            '<p><a href="/from-a">x</a></p>',
+            Engine::render("{{ \$s }}\n\n{{ a.crv }}\n", ['includes' => $includes]),
+        );
     }
 
     public function testC2N092ANodeInTheMetadataOfACopyIsCopiedAndCounted(): void
@@ -271,9 +283,9 @@ final class SnippetsTest extends TestCase
             ],
         ];
         Expander::$testLimits = ['snippetNodes' => 2];
-        $this->assertSame('<p>{{ $x }}</p>', Carve::render(Opts::doc($tree)));
+        $this->assertSame('<p>{{ $x }}</p>', Engine::render($tree));
         Expander::$testLimits = ['snippetNodes' => 3];
-        $this->assertSame('<p><span>X</span></p>', Carve::render(Opts::doc($tree)));
+        $this->assertSame('<p><span>X</span></p>', Engine::render($tree));
     }
 
     public function testC2N093ARefusedUseKeepsItsFindingThroughADocumentTransform(): void
@@ -286,7 +298,7 @@ final class SnippetsTest extends TestCase
             return $copy;
         });
         foreach ([$noop, $fresh] as $transform) {
-            $result = Carve::renderWithDocumentTransforms("A {{ \$missing }}\n", [$transform]);
+            $result = Engine::renderWithDocumentTransforms("A {{ \$missing }}\n", [$transform]);
             $this->assertSame(['snippet-unresolved'], self::codes($result->diagnostics), $transform->name);
         }
     }
@@ -314,9 +326,9 @@ final class SnippetsTest extends TestCase
                 ],
             ],
         ];
-        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
+        $written = Engine::writeWithDiagnostics($tree);
         $this->assertSame("{\$x}: /a b/\n", $written->source);
-        $this->assertCount(1, Carve::parse($written->source)->children ?? []);
+        $this->assertCount(1, Engine::parse($written->source)->children ?? []);
     }
 
     public function testC2W159ABreakInARubyBaseOfASuppliedDefinitionIsWrittenAsASpace(): void
@@ -346,14 +358,17 @@ final class SnippetsTest extends TestCase
                 ],
             ],
         ];
-        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
+        $written = Engine::writeWithDiagnostics($tree);
         $this->assertCount(2, explode("\n", $written->source));
-        $this->assertCount(1, Carve::parse($written->source)->children ?? []);
+        $this->assertCount(1, Engine::parse($written->source)->children ?? []);
     }
 
     public function testC2N096ADefinitionOfAnIncludedFileThatTheIncludingFileUsesIsNoUnusedSnippet(): void
     {
-        $found = Carve::lint("{{ child.crv }}\n\n{{ \$x }}\n", Opts::of(['includes' => self::files(['child.crv' => "{\$x}: X\n\n{\$y}: Y\n"])]));
+        $found = Engine::lint(
+            "{{ child.crv }}\n\n{{ \$x }}\n",
+            ['includes' => self::files(['child.crv' => "{\$x}: X\n\n{\$y}: Y\n"])],
+        );
         $unused = array_values(array_filter($found, static fn (Diagnostic $entry): bool => $entry->code === 'unused-snippet'));
         $messages = array_map(static fn (Diagnostic $entry): string => $entry->message, $unused);
         $this->assertSame(['Snippet "$y" is defined but never used.'], $messages);
@@ -372,34 +387,37 @@ final class SnippetsTest extends TestCase
 
             return $view;
         });
-        $edited = Carve::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [$edit], ...Opts::render(['strictLosses' => true]));
+        $edited = Engine::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [$edit], ['strictLosses' => true]);
         $this->assertSame([], self::codes($edited->diagnostics));
         $add = self::addDefinition('y');
-        $added = Carve::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [$add]);
+        $added = Engine::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [$add]);
         $this->assertSame(['snippet-unexpanded-transform'], self::codes($added->diagnostics));
     }
 
     public function testC2N095ADefinitionATransformAddsEntersNoRegistrySoItReportsNoDuplicate(): void
     {
-        $result = Carve::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [self::addDefinition('x')]);
+        $result = Engine::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [self::addDefinition('x')]);
         $this->assertSame(['snippet-unexpanded-transform'], self::codes($result->diagnostics));
     }
 
     public function testC2N092EachCopyHasAttributesOfItsOwn(): void
     {
-        $html = Carve::render("{\$x .a}: Hi\n\n{{ \$x }}\n\n{{ \$x }}\n");
+        $html = Engine::render("{\$x .a}: Hi\n\n{{ \$x }}\n\n{{ \$x }}\n");
         $this->assertSame("<p class=\"a\">Hi</p>\n<p class=\"a\">Hi</p>", $html);
     }
 
     public function testC2H215ALinkThatHoldsAUseIsNoLoneElement(): void
     {
-        $html = Carve::render("{\$n}: x[^f]\n\n{\$l}: [a {{ \$n }}](/u)\n\nB {{ \$l }}\n\n[^f]: F\n", ...Opts::render(['roundtrip' => true]));
+        $html = Engine::render(
+            "{\$n}: x[^f]\n\n{\$l}: [a {{ \$n }}](/u)\n\nB {{ \$l }}\n\n[^f]: F\n",
+            ['roundtrip' => true],
+        );
         $this->assertStringContainsString('<span data-carve-snippet="1:inline:$l"><a href="/u">', $html);
     }
 
     public function testC2N090AcrossFilesTheLosingDefinitionReportsDuplicateSnippetAndNoUnusedHint(): void
     {
-        $found = Carve::lint("{\$x}: A\n\n{{ c.crv }}\n", Opts::of(['includes' => self::files(['c.crv' => "{\$x}: B\n"])]));
+        $found = Engine::lint("{\$x}: A\n\n{{ c.crv }}\n", ['includes' => self::files(['c.crv' => "{\$x}: B\n"])]);
         $this->assertSame(
             [['unused-snippet', null], ['duplicate-snippet', 'c.crv']],
             array_map(static fn (Diagnostic $entry): array => [$entry->code, $entry->file], $found),
@@ -409,23 +427,23 @@ final class SnippetsTest extends TestCase
     public function testC2N020ASectionIncludeDoesNotLintPastItsSectionForAnAppendedDefinition(): void
     {
         $files = self::files(['s.crv' => "# Pick\n\nP\n\n# Else\n\n> {\$v}:x\n\n{\$w}: W\n"]);
-        $found = Carve::lint("{{ s.crv#Pick }}\n", Opts::of(['includes' => $files]));
+        $found = Engine::lint("{{ s.crv#Pick }}\n", ['includes' => $files]);
         $this->assertSame([], array_values(array_filter($found, static fn (Diagnostic $entry): bool => $entry->file === 's.crv')));
     }
 
     public function testC2N095ADefinitionAnIncludeBringsIsTheTransformsOwnInput(): void
     {
-        $result = Carve::renderWithDocumentTransforms(
+        $result = Engine::renderWithDocumentTransforms(
             "{{ d.crv }}\n",
             [self::append('e')],
-            ...Opts::render(['includes' => self::files(['d.crv' => "{\$x}: Hi\n"]), 'strictLosses' => true]),
+            ['includes' => self::files(['d.crv' => "{\$x}: Hi\n"]), 'strictLosses' => true],
         );
         $this->assertSame(['<p>e</p>', []], [$result->html, self::codes($result->diagnostics)]);
     }
 
     public function testC2N096AFileIncludedTwiceKeepsTheUnusedHintOfItsWinningDefinition(): void
     {
-        $codes = self::codes(Carve::lint("{{ c.crv }}\n\n{{ c.crv }}\n", Opts::of(['includes' => self::files(['c.crv' => "{\$x}: X\n"])])));
+        $codes = self::codes(Engine::lint("{{ c.crv }}\n\n{{ c.crv }}\n", ['includes' => self::files(['c.crv' => "{\$x}: X\n"])]));
         sort($codes);
         $this->assertSame(['duplicate-snippet', 'unused-snippet'], $codes);
     }
@@ -433,17 +451,21 @@ final class SnippetsTest extends TestCase
     public function testC2N092AfterATransformACopyStillResolvesInTheScopesAroundItsFile(): void
     {
         $includes = self::files(['a.crv' => "[k]: /from-a\n\n{{ b.crv }}\n", 'b.crv' => "{\$s}: [x][k]\n"]);
-        $result = Carve::renderWithDocumentTransforms("{{ a.crv }}\n\n{{ \$s }}\n", [self::append('e')], ...Opts::render(['includes' => $includes]));
+        $result = Engine::renderWithDocumentTransforms(
+            "{{ a.crv }}\n\n{{ \$s }}\n",
+            [self::append('e')],
+            ['includes' => $includes],
+        );
         $this->assertSame("<p><a href=\"/from-a\">x</a></p>\n<p>e</p>", $result->html);
     }
 
     public function testC2N091AUseAddedToAParsedTreeExpands(): void
     {
-        $tree = Carve::parse("{\$x}: X\n\nP\n");
+        $tree = Engine::parse("{\$x}: X\n\nP\n");
         $use = new Node('snippet_use');
         $use->f = ['name' => 'x', 'mode' => 'block'];
         $tree->children[] = $use;
-        $this->assertSame("<p>P</p>\n<p>X</p>", Carve::render(Opts::doc($tree)));
+        $this->assertSame("<p>P</p>\n<p>X</p>", Engine::render($tree));
     }
 
     public function testC2A221ABlockUseInATitleIsRefused(): void
@@ -466,27 +488,33 @@ final class SnippetsTest extends TestCase
         $this->assertSame(
             "<p data-source-line=\"3\">A <span class=\"c\">1</span>.</p>\n<p class=\"c\" data-source-line=\"5\">1</p>\n"
             . '<p data-source-line="7">{{ $nope }}</p>',
-            Carve::render("{\$v .c}: 1\n\nA {{ \$v }}.\n\n{{ \$v }}\n\n{{ \$nope }}\n", ...Opts::render($lines)),
+            Engine::render("{\$v .c}: 1\n\nA {{ \$v }}.\n\n{{ \$v }}\n\n{{ \$nope }}\n", $lines),
         );
         $this->assertSame(
             "<blockquote data-source-line=\"3\"><p data-source-line=\"3\">1</p></blockquote>\n<ul data-source-line=\"5\">\n"
             . "  <li data-source-line=\"5\">a\n    <p data-source-line=\"7\">1</p>\n  </li>\n</ul>",
-            Carve::render("{\$v}: 1\n\n> {{ \$v }}\n\n- a\n\n  {{ \$v }}\n", ...Opts::render($lines)),
+            Engine::render("{\$v}: 1\n\n> {{ \$v }}\n\n- a\n\n  {{ \$v }}\n", $lines),
         );
-        $this->assertSame('<p data-source-line="4">1</p>', Carve::render("{\$b}: {{ \$v }}\n{\$v}: 1\n\n{{ \$b }}\n", ...Opts::render($lines)));
+        $this->assertSame(
+            '<p data-source-line="4">1</p>',
+            Engine::render("{\$b}: {{ \$v }}\n{\$v}: 1\n\n{{ \$b }}\n", $lines),
+        );
         $this->assertSame(
             "<template data-carve-snippets>{\$v}: 1</template>\n<p data-carve-snippet=\"1:block:\$v\" data-source-line=\"3\">1</p>",
-            Carve::render("{\$v}: 1\n\n{{ \$v }}\n", ...Opts::render($lines + ['roundtrip' => true])),
+            Engine::render("{\$v}: 1\n\n{{ \$v }}\n", $lines + ['roundtrip' => true]),
         );
         $this->assertSame(
             '<p class="k" data-carve-snippet="1:block:$v" data-source-line="3">1</p>',
-            explode("\n", Carve::render("{\$v data-source-line=\"99\" .k}: 1\n\n{{ \$v }}\n", ...Opts::render($lines + ['roundtrip' => true])))[1],
+            explode(
+                "\n",
+                Engine::render("{\$v data-source-line=\"99\" .k}: 1\n\n{{ \$v }}\n", $lines + ['roundtrip' => true]),
+            )[1],
         );
         // The line counts in the file of the use, not in the include that defines the snippet.
         $includes = self::files(['a.crv' => "\n\n\n\n\n{\$v}: X\n\n{{ \$v }}\n"]);
         $this->assertSame(
             "<p data-source-line=\"8\">X</p>\n<p data-source-line=\"4\">X</p>",
-            Carve::render("{{ a.crv }}\n\n\n{{ \$v }}\n", ...Opts::render($lines + ['includes' => $includes])),
+            Engine::render("{{ a.crv }}\n\n\n{{ \$v }}\n", $lines + ['includes' => $includes]),
         );
     }
 
@@ -577,11 +605,11 @@ final class SnippetsTest extends TestCase
     #[DataProvider('attributeLinesAboveABlockUse')]
     public function testC2B096ABlockUseTakesNoAttributeLine(string $source, string $html, string $formatted): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
-        $this->assertSame($formatted, Carve::format($source));
-        $this->assertSame($html, Carve::toHtml($formatted));
-        $json = Carve::toJson($source);
-        $this->assertSame($json, Carve::encodeTree(Carve::decodeTree($json)));
+        $this->assertSame($html, Engine::toHtml($source));
+        $this->assertSame($formatted, Engine::format($source));
+        $this->assertSame($html, Engine::toHtml($formatted));
+        $json = Engine::toJson($source);
+        $this->assertSame($json, Engine::encodeTree(Engine::decodeTree($json)));
     }
 
     /**

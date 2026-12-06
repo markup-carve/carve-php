@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Engine;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;

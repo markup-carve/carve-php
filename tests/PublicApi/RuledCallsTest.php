@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use DateTime;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
@@ -15,6 +14,7 @@ use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class RuledCallsTest extends TestCase

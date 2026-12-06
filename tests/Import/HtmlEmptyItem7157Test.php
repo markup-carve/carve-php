@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,7 +45,10 @@ final class HtmlEmptyItem7157Test extends TestCase
 
     public function testEmptyTaskItemKeepsItsMark(): void
     {
-        $this->assertSame("- [ ] %%\n", Carve::importDocument('<ul><li><input type="checkbox"></li></ul>', ...Opts::import(['from' => 'html']))->source);
+        $this->assertSame(
+            "- [ ] %%\n",
+            Carve::importDocument('<ul><li><input type="checkbox"></li></ul>', ...Opts::import(['from' => 'html']))->source,
+        );
     }
 
     public function testItemOfAnEmptyList(): void

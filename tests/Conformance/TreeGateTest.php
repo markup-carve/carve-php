@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\SchemaValidator;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\HeldRefusedTrees;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\PositionChecker;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

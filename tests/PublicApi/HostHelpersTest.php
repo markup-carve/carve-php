@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -17,6 +16,7 @@ use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +66,10 @@ final class HostHelpersTest extends TestCase
     {
         $grid = Carve::tableGrid($this->table("|= a |= b |= c |\n| x | < | y |\n| d | e | ^ |\n"));
         $this->assertSame([['a', 'b', 'c'], ['x', 'x', 'y'], ['d', 'e', 'y']], $this->texts($grid));
-        $this->assertSame(['table_head', 'table_body', 'table_body'], array_map(static fn (array $r): string => $r['group']->type()->value, $grid));
+        $this->assertSame(
+            ['table_head', 'table_body', 'table_body'],
+            array_map(static fn (array $r): string => $r['group']->type()->value, $grid),
+        );
         $this->assertSame($grid[1]['cells'][0], $grid[1]['cells'][1]);
         $this->assertSame($grid[1]['cells'][2], $grid[2]['cells'][2]);
     }

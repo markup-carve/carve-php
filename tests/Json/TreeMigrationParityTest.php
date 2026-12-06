@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class TreeMigrationParityTest extends TestCase
@@ -86,7 +86,9 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $paragraph = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['children'][0]['children'][0]['children'][0]['children'][0];
+        $paragraph = Carve::migrateTree(
+            Opts::json($tree),
+        )['document']['children'][0]['children'][0]['children'][0]['children'][0]['children'][0];
         self::assertSame($position, $paragraph['pos']);
         self::assertSame("\t", $paragraph['children'][0]['value']);
     }

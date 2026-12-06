@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
-use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +23,7 @@ final class PanelCaptionHash7081Test extends TestCase
     {
         self::assertSame(
             "![one](a.png)\n\n*Panel #: One*\n\n**Figure 1: Group**\n",
-            Carve::writeTo('markdown', Carve::parse(self::group('![one](a.png)', 'Panel #: One'))),
+            Engine::writeTo('markdown', Engine::parse(self::group('![one](a.png)', 'Panel #: One'))),
         );
     }
 
@@ -35,13 +34,13 @@ final class PanelCaptionHash7081Test extends TestCase
             foreach (['', 'Panel ', 'A ', 'x: ', '(', '*b* ', '`c` '] as $lead) {
                 foreach (['', ': One', ' One', ':', ' #', '.', "\tx", ' # y'] as $trail) {
                     foreach ([self::group($host, $lead . '#' . $trail), $host . "\n^ " . $lead . '#' . $trail . "\n"] as $source) {
-                        $output = Carve::writeTo('markdown', Carve::parse($source));
+                        $output = Engine::writeTo('markdown', Engine::parse($source));
                         foreach (explode("\n", $output) as $line) {
                             if (str_contains($line, '\\#')) {
                                 self::assertMatchesRegularExpression('/^\\\\#(?:[ \t]|$)/', $line, $source);
                             }
                         }
-                        $back = Carve::parse(Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source);
+                        $back = Engine::parse(Engine::importDocument($output, ['from' => 'gfm'])->source);
                         self::assertNotContains('heading', array_map(static fn ($n): string => $n->type, $back->children ?? []), $source);
                         $checked++;
                     }
@@ -56,8 +55,8 @@ final class PanelCaptionHash7081Test extends TestCase
         $checked = 0;
         foreach (['#', '# x', '## y', '- x', '+ x', '> x', '1. x', '***'] as $starter) {
             for ($pad = 0; $pad < 36; $pad++) {
-                $output = Carve::writeTo('markdown', Carve::parse(self::group('| a |', $starter . str_repeat(' z', $pad))));
-                $back = Carve::parse(Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source);
+                $output = Engine::writeTo('markdown', Engine::parse(self::group('| a |', $starter . str_repeat(' z', $pad))));
+                $back = Engine::parse(Engine::importDocument($output, ['from' => 'gfm'])->source);
                 $types = array_map(static fn ($n): string => $n->type, $back->children ?? []);
                 self::assertSame(['table', 'paragraph', 'paragraph'], $types, $starter);
                 $checked++;

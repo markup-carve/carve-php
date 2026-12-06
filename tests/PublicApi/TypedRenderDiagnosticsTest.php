@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class TypedRenderDiagnosticsTest extends TestCase
@@ -20,8 +20,14 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $legacy = ['profile' => 'article', 'headingShift' => 1];
         $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
 
-        self::assertEquals(Carve::renderWithDiagnostics($source, ...Opts::render($legacy)), Carve::renderWithDiagnostics($source, ...Opts::render($typed)));
-        self::assertSame(Carve::renderView($source, ...Opts::render($legacy))->json, Carve::renderView($source, ...Opts::render($typed))->json);
+        self::assertEquals(
+            Carve::renderWithDiagnostics($source, ...Opts::render($legacy)),
+            Carve::renderWithDiagnostics($source, ...Opts::render($typed)),
+        );
+        self::assertSame(
+            Carve::renderView($source, ...Opts::render($legacy))->json,
+            Carve::renderView($source, ...Opts::render($typed))->json,
+        );
         self::assertEquals(
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($typed)),
@@ -45,7 +51,10 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
 
         self::assertSame(Carve::render($source, ...Opts::render($legacy)), Carve::render($source, ...Opts::render($typed)));
-        self::assertSame(Carve::render(Carve::parse($source), ...Opts::render($legacy)), Carve::render(Carve::parse($source), ...Opts::render($typed)));
+        self::assertSame(
+            Carve::render(Carve::parse($source), ...Opts::render($legacy)),
+            Carve::render(Carve::parse($source), ...Opts::render($typed)),
+        );
         self::assertSame(Carve::toHtml($source, ...Opts::render([])), Carve::toHtml($source, Options::defaults()));
     }
 

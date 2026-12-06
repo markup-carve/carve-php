@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use Closure;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;

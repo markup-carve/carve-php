@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Port01GfmBatch5Test extends TestCase
@@ -41,9 +41,16 @@ final class Port01GfmBatch5Test extends TestCase
             '==*x*== e' => "==/x/== e\n",
         ];
         foreach ($cases as $input => $expected) {
-            self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'highlight' => true]))->source, $input);
+            self::assertSame(
+                $expected,
+                Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'highlight' => true]))->source,
+                $input,
+            );
         }
-        self::assertSame("a {=hot=} word\n", Carve::importDocument('a ==hot== word', ...Opts::import(['from' => 'markdown', 'highlight' => true]))->source);
+        self::assertSame(
+            "a {=hot=} word\n",
+            Carve::importDocument('a ==hot== word', ...Opts::import(['from' => 'markdown', 'highlight' => true]))->source,
+        );
     }
 
     public function testEscapedPunctuationEmailKeepsLink(): void
@@ -76,7 +83,10 @@ final class Port01GfmBatch5Test extends TestCase
     public function testQuoteMarksPastTheCapAreSpaced(): void
     {
         // 0.1.17 JS: markdown-import-quote-depth.test.ts; carve-js import/src/gfm-quote-cap.ts.
-        $source = Carve::importDocument(str_repeat('>', 203) . " x\n" . str_repeat('>', 203) . ' y', ...Opts::import(['from' => 'gfm']))->source;
+        $source = Carve::importDocument(
+            str_repeat('>', 203) . " x\n" . str_repeat('>', 203) . ' y',
+            ...Opts::import(['from' => 'gfm']),
+        )->source;
         self::assertStringContainsString('<p>&gt; &gt; &gt; x' . "\n" . '&gt; &gt; &gt; y</p>', Carve::render($source));
     }
 
@@ -128,7 +138,10 @@ final class Port01GfmBatch5Test extends TestCase
             "<div>\n[fake](/ü)\n</div>\n\n[real](/%C3%BC)",
         ];
         foreach ($nonLinks as $input) {
-            self::assertStringContainsString("[real](/%C3%BC)\n", Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
+            self::assertStringContainsString(
+                "[real](/%C3%BC)\n",
+                Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source,
+            );
         }
         // carve#7070: the reference keeps its form, and the definition its own destination, not the paragraph line's.
         self::assertStringEndsWith(

@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Node;
 use ReflectionClass;
 use ReflectionNamedType;
+use ReflectionType;
 use ReflectionUnionType;
 use stdClass;
 
@@ -51,6 +52,8 @@ final class TypedTree
 
     /**
      * The readonly form of a decoded AST JSON document.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     public static function document(stdClass $value): Document
     {
@@ -146,6 +149,8 @@ final class TypedTree
     }
 
     /**
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     *
      * @return class-string
      */
     private function nodeClass(string $type): string
@@ -162,6 +167,7 @@ final class TypedTree
 
     /**
      * @param class-string $class
+     * @param \stdClass $value
      */
     private function construct(string $class, stdClass $value): object
     {
@@ -182,6 +188,7 @@ final class TypedTree
      * A decoded JSON value (`mixed`, as `json_decode()` gives it) as the constructor argument its documented type names.
      *
      * @param list<string> $types
+     * @param mixed $value
      * @param class-string $owner
      */
     private function decode(array $types, mixed &$value, string $owner): mixed
@@ -238,7 +245,10 @@ final class TypedTree
 
     /**
      * @param list<string> $types
+     * @param \stdClass $value
      * @param class-string $owner
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      *
      * @return object|array<string, mixed>
      */
@@ -260,6 +270,7 @@ final class TypedTree
 
     /**
      * @param list<string> $item
+     * @param \stdClass $value
      * @param class-string $owner
      *
      * @return array<string, mixed>
@@ -279,6 +290,7 @@ final class TypedTree
     }
 
     /**
+     * @param string $key
      * @param class-string $owner
      *
      * @return class-string
@@ -295,7 +307,10 @@ final class TypedTree
 
     /**
      * @param class-string $class
+     * @param \stdClass $value
      * @param class-string $owner
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     private function decodeClass(string $class, stdClass $value, string $owner): object
     {
@@ -348,13 +363,16 @@ final class TypedTree
         return self::$plans[$class] = $plan;
     }
 
-    private function reflected(?\ReflectionType $type): string
+    private function reflected(?ReflectionType $type): string
     {
         if ($type instanceof ReflectionNamedType) {
             return ($type->allowsNull() && $type->getName() !== 'null' ? 'null|' : '') . $type->getName();
         }
         if ($type instanceof ReflectionUnionType) {
-            return implode('|', array_map(static fn ($t): string => $t instanceof ReflectionNamedType ? $t->getName() : '', $type->getTypes()));
+            return implode(
+                '|',
+                array_map(static fn ($t): string => $t instanceof ReflectionNamedType ? $t->getName() : '', $type->getTypes()),
+            );
         }
 
         return '';

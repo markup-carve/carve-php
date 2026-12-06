@@ -22,6 +22,7 @@ interface OutputWriter
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     public function write(Document $tree, ?Options $options = null): string;
 }

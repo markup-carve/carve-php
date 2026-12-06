@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -13,6 +12,7 @@ use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -40,7 +40,10 @@ final class FencedRenderersTest extends TestCase
      */
     private static function codes(string $source, Bundle $bundle, ?string $mode = null): array
     {
-        $result = Carve::renderWithDiagnostics($source, ...Opts::render(['extensions' => [$bundle]] + ($mode === null ? [] : ['mode' => $mode])));
+        $result = Carve::renderWithDiagnostics(
+            $source,
+            ...Opts::render(['extensions' => [$bundle]] + ($mode === null ? [] : ['mode' => $mode])),
+        );
 
         return array_map(static fn ($d): string => $d->code, $result->diagnostics);
     }
@@ -232,7 +235,10 @@ final class FencedRenderersTest extends TestCase
         $this->assertSame('code_block', $node['fallback'][0]['type']);
         $this->assertArrayNotHasKey('attrs', $node['fallback'][0]);
         $this->assertSame([['name' => 'carve.fencedRender.d2', 'required' => false, 'slots' => [], 'version' => '1']], $json['extensions']);
-        $this->assertSame(Carve::encodeTree($tree), Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($tree), ...Opts::tree($options))));
+        $this->assertSame(
+            Carve::encodeTree($tree),
+            Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($tree), ...Opts::tree($options))),
+        );
         $source = "{#c1 .x}\n```mermaid\ngraph TD; A-->B\n```\n";
         $options = ['extensions' => [FencedRender::mermaid()]];
         $this->assertSame($source, Carve::write(Carve::parse($source, Opts::of($options)), null, Opts::of($options)));
@@ -352,7 +358,10 @@ final class FencedRenderersTest extends TestCase
             '<div id="g" class="code-group wide" aria-label="Install" role="group">',
             self::html("{#g .wide aria-label=\"Install\"}\n" . self::GROUP, CodeGroup::bundle()),
         );
-        $labeled = Carve::render(Opts::doc(self::GROUP), ...Opts::render(['extensions' => [CodeGroup::bundle()], 'labels' => ['codeGroup' => 'Beispiele']]));
+        $labeled = Carve::render(
+            Opts::doc(self::GROUP),
+            ...Opts::render(['extensions' => [CodeGroup::bundle()], 'labels' => ['codeGroup' => 'Beispiele']]),
+        );
         $this->assertStringContainsString('aria-label="Beispiele"', $labeled);
         $this->assertStringContainsString('aria-label="Shells"', self::html(self::GROUP, CodeGroup::bundle(groupLabel: 'Shells')));
     }
@@ -415,7 +424,10 @@ final class FencedRenderersTest extends TestCase
         );
         $this->assertStringContainsString('<b class="callout" data-callout="1">1</b>', self::callouts("- ```\n  a <1>\n  ```\n"));
         $this->assertSame(self::callouts(self::SAMPLE), self::callouts(self::SAMPLE, 'static'));
-        $this->assertSame(Carve::render(Opts::doc(self::SAMPLE)), self::callouts(self::SAMPLE, null, CodeCallouts::bundle()->withoutRenderers()));
+        $this->assertSame(
+            Carve::render(Opts::doc(self::SAMPLE)),
+            self::callouts(self::SAMPLE, null, CodeCallouts::bundle()->withoutRenderers()),
+        );
     }
 
     public function testCodeCalloutsLeaveTheAuthoredTreeAlone(): void

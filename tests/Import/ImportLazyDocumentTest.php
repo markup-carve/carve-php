@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Tables;
@@ -14,6 +13,7 @@ use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -188,7 +188,9 @@ final class ImportLazyDocumentTest extends TestCase
         $program = 'require ' . var_export($autoload, true) . '; '
             . '$result = \\MarkupCarve\\Carve\\Carve::importDocument(str_repeat("<p><em>a</em></p>\n", 32000)); '
             . '$first = $result->tree->children[0]; '
-            . 'echo count($result->tree->children), ":", $first->type()->value, ":", $first->children[0]->type()->value, ":", strlen($result->source);';
+            . 'echo count(
+                $result->tree->children,
+            ), ":", $first->type()->value, ":", $first->children[0]->type()->value, ":", strlen($result->source);';
 
         $process = proc_open([PHP_BINARY, '-d', 'memory_limit=128M', '-r', $program], [
             0 => ['pipe', 'r'],

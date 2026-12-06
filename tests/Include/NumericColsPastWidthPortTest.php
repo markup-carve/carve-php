@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +29,10 @@ final class NumericColsPastWidthPortTest extends TestCase
     public function testShortRecordStaysShortUnderARange(): void
     {
         $resolver = static fn (): array => ['text' => "a,b,c\nd,e\n", 'id' => 'data.csv'];
-        $result = Carve::renderWithDiagnostics("{table header-rows=0}\n{{ data.csv @code:csv @cols:2-3 }}\n", ...Opts::render(['includes' => $resolver]));
+        $result = Carve::renderWithDiagnostics(
+            "{table header-rows=0}\n{{ data.csv @code:csv @cols:2-3 }}\n",
+            ...Opts::render(['includes' => $resolver]),
+        );
 
         $this->assertSame(
             "<table>\n  <tbody>\n    <tr><td>b</td><td>c</td></tr>\n    <tr><td>e</td></tr>\n  </tbody>\n</table>",
@@ -40,7 +43,10 @@ final class NumericColsPastWidthPortTest extends TestCase
     public function testNamedColumnKeepsItsPlaceInAShortRecord(): void
     {
         $resolver = static fn (): array => ['text' => "A,B,C\na,b\n", 'id' => 'data.csv'];
-        $result = Carve::renderWithDiagnostics("{table}\n{{ data.csv @code:csv @cols:\"C,A\" }}\n", ...Opts::render(['includes' => $resolver]));
+        $result = Carve::renderWithDiagnostics(
+            "{table}\n{{ data.csv @code:csv @cols:\"C,A\" }}\n",
+            ...Opts::render(['includes' => $resolver]),
+        );
 
         $this->assertStringContainsString('<tr><td></td><td>a</td></tr>', $result->html);
     }

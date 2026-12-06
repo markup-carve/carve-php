@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -67,7 +67,10 @@ final class ImporterPortBatch6Test extends TestCase
 
     public function testFenceInfoWithoutSpaceStillOpensCode(): void
     {
-        $this->assertSame("```php\ncode\n```\n", Carve::importDocument("``` php\ncode\n```\n", ...Opts::import(['from' => 'djot']))->source);
+        $this->assertSame(
+            "```php\ncode\n```\n",
+            Carve::importDocument("``` php\ncode\n```\n", ...Opts::import(['from' => 'djot']))->source,
+        );
         $this->assertSame(
             "- a\n\n  ` php [E]\n  code\n  `\n",
             Carve::importDocument("- a\n\n  ``` php [E]\n  code\n  ```\n", ...Opts::import(['from' => 'djot']))->source,
@@ -171,7 +174,10 @@ final class ImporterPortBatch6Test extends TestCase
     public function testLineEndEscapesOutsideTitlesStay(): void
     {
         $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ...Opts::import(['from' => 'gfm']))->source);
-        $this->assertSame("```\nx 'a\\'\nb'\n```\n", Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ...Opts::import(['from' => 'gfm']))->source);
+        $this->assertSame(
+            "```\nx 'a\\'\nb'\n```\n",
+            Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ...Opts::import(['from' => 'gfm']))->source,
+        );
         // carve#7258: the shortcut reference and its definition keep their CommonMark form.
         $this->assertSame(
             "[foo]\n\n[foo]: /u \"a\\\\\"\n",

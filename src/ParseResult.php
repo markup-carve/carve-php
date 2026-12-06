@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 final readonly class ParseResult
 {
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The entries a cap held back (C2-T-024, C2-H-205).
      */

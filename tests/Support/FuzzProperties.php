@@ -97,7 +97,11 @@ final class FuzzProperties
         if (is_string($json)) {
             // The tree repeats data such as an abbreviation's expansion on every use, so its size sets the budget here.
             $treeSize = max($this->size, intdiv(strlen($json), self::TREE_BYTES_PER_BYTE));
-            $again = $this->run('json-render', static fn (): string => Carve::render(Carve::decodeTree($json), ...Opts::render($renderOptions)), $treeSize);
+            $again = $this->run(
+                'json-render',
+                static fn (): string => Carve::render(Carve::decodeTree($json), ...Opts::render($renderOptions)),
+                $treeSize,
+            );
             unset($json);
             if (is_string($again) && $again !== $html) {
                 $this->finds[] = ['json-render', 'json-render: decoded tree renders other HTML', $this->diff($html, $again)];
@@ -115,7 +119,10 @@ final class FuzzProperties
         }
         if ($this->size <= self::IMPORT_HUB_BYTES) {
             $from = self::HUB[crc32($source) % count(self::HUB)];
-            $this->run('import-' . $from, static fn (): string => Carve::importDocument($source, ...Opts::import(['from' => $from]))->source);
+            $this->run(
+                'import-' . $from,
+                static fn (): string => Carve::importDocument($source, ...Opts::import(['from' => $from]))->source,
+            );
         }
 
         return $this->finds;

@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\ParsedLayout;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\ParsedLayout;
 use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
 

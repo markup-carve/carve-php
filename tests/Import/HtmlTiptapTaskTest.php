@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -75,7 +75,13 @@ final class HtmlTiptapTaskTest extends TestCase
     {
         $item = static fn (string $body): string => '<li><label><input type="checkbox"></label><div><p>' . $body . '</p></div></li>';
         $items = $item('a') . $item('b') . '</ul>';
-        $this->assertSame("- [ ] a\n- [ ] b\n", Carve::importDocument('<ul data-type="taskList">' . $items, ...Opts::import(['from' => 'html']))->source);
-        $this->assertSame("- [ ] a\n\n- [ ] b\n", Carve::importDocument('<ul data-carve-loose>' . $items, ...Opts::import(['from' => 'html']))->source);
+        $this->assertSame(
+            "- [ ] a\n- [ ] b\n",
+            Carve::importDocument('<ul data-type="taskList">' . $items, ...Opts::import(['from' => 'html']))->source,
+        );
+        $this->assertSame(
+            "- [ ] a\n\n- [ ] b\n",
+            Carve::importDocument('<ul data-carve-loose>' . $items, ...Opts::import(['from' => 'html']))->source,
+        );
     }
 }

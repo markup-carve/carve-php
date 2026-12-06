@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Snippet;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class RenderView7618Test extends TestCase

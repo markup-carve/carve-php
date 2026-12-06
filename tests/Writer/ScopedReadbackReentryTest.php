@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Writer\ReadbackRound;
@@ -21,14 +20,14 @@ final class ScopedReadbackReentryTest extends TestCase
             '1',
             matcher: ['form' => 'inline', 'name' => 'example'],
             transform: static function (Claim $claim) use (&$nested): null {
-                $tree = Carve::parse('[key]');
+                $tree = Engine::parse('[key]');
                 $nested[] = $tree->children[0]->children[0]->type;
 
                 return null;
             },
         );
 
-        Carve::parse(':example[x]', Opts::of(['extensions' => [$extension]]));
+        Engine::parse(':example[x]', ['extensions' => [$extension]]);
         ReadbackRound::read(':example[x]', [
             'extensions' => [$extension],
             'scope' => ['linkKeys' => ['key' => true]],

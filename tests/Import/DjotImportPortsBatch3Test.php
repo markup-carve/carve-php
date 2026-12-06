@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -44,7 +44,10 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testALinksOwnClassReplacesTheDefinitionClass(): void
     {
-        $source = Carve::importDocument("{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n", ...Opts::import(['from' => 'djot']))->source;
+        $source = Carve::importDocument(
+            "{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n",
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("| [x](/u \"a\\|b\"){.base} | [x](/u \"a\\|b\"){.own} |\n", $source);
         $this->assertSame(
             "<table>\n  <tbody>\n    <tr><td><a href=\"/u\" title=\"a|b\" class=\"base\">x</a></td>"
@@ -58,7 +61,10 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testReferenceAttributesYieldToTheLinksOwnKeys(): void
     {
-        $source = Carve::importDocument("{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n", ...Opts::import(['from' => 'djot']))->source;
+        $source = Carve::importDocument(
+            "{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n",
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame('<p><a href="/url" title="bar" class="new">ref</a></p>', Carve::render($source));
     }
 
@@ -76,7 +82,10 @@ final class DjotImportPortsBatch3Test extends TestCase
     #[DataProvider('imageDepths')]
     public function testNestedImageLabelsKeepTheirAltText(int $depth): void
     {
-        $source = Carve::importDocument(str_repeat('![', $depth) . 'x' . str_repeat('](u)', $depth), ...Opts::import(['from' => 'djot']))->source;
+        $source = Carve::importDocument(
+            str_repeat('![', $depth) . 'x' . str_repeat('](u)', $depth),
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("![x](u)\n", $source);
         $this->assertSame('<img src="u" alt="x">', Carve::render($source));
     }
@@ -145,7 +154,10 @@ final class DjotImportPortsBatch3Test extends TestCase
 
     public function testACodeSpanPastTheDepthGuardKeepsItsBrackets(): void
     {
-        $source = Carve::importDocument(str_repeat('![', 101) . '`[x](u)`' . str_repeat('](u)', 101), ...Opts::import(['from' => 'djot']))->source;
+        $source = Carve::importDocument(
+            str_repeat('![', 101) . '`[x](u)`' . str_repeat('](u)', 101),
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("![[x](u)](u)\n", $source);
     }
 }

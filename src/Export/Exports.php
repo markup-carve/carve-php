@@ -15,6 +15,7 @@ use MarkupCarve\Carve\OptionError;
 final class Exports
 {
     /**
+     * @param string $target
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param array<string, mixed> $options The export options, plus `roundtrip` for Markdown and `useColors` for ANSI.
      *

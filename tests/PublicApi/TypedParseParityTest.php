@@ -8,7 +8,6 @@ use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;

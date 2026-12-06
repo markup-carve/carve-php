@@ -9,8 +9,10 @@ listed below is gone. The command line stays `vendor/bin/carve`, with the 0.2 co
 together with the version bump.
 
 The main change of shape: 0.1 built a configured `CarveConverter` object and called methods on it; 0.2 has static
-calls on `MarkupCarve\Carve\Carve` that each take one validated options array. Keep the array where you kept the
-converter.
+calls on `MarkupCarve\Carve\Carve` that each take one validated `Options` object, or a `CarveEngine` that keeps one.
+Keep the options where you kept the converter. The tables below name options by their key, as in
+`['profile' => 'article']`; since the typed API, pass them as `new Options(profile: RenderProfile::Article)` and the
+PHP-only keys through `PhpRender` and `PhpImport` (`UPGRADING.md` lists every call).
 
 ## Converter and rendering
 

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Opts;
 
 /**
  * Output form, attributes and the block and inline elements of C2-H.
@@ -90,7 +90,10 @@ final class HtmlOutputTest extends RenderTestCase
 
     public function testC2H165DegradedLeafUsesPlainText(): void
     {
-        self::assertSame('<p># H</p>' . "\n" . '<p>see H b</p>', Carve::toHtml("# H\n\nsee </#H> b", ...Opts::render(['profile' => 'minimal'])));
+        self::assertSame(
+            '<p># H</p>' . "\n" . '<p>see H b</p>',
+            Carve::toHtml("# H\n\nsee </#H> b", ...Opts::render(['profile' => 'minimal'])),
+        );
         self::assertSame('<p>x</p>', Carve::toHtml('`x`{=html}', ...Opts::render(['profile' => 'minimal'])));
     }
 

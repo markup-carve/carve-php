@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 final readonly class LayoutResult
 {
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, mixed> $layout
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The include failures the cap held back (C2-T-024).

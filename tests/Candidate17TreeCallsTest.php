@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\PatchError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -73,7 +73,11 @@ final class Candidate17TreeCallsTest extends TestCase
         }
         $fingerprint = isset($case['fingerprintOf']) ? Carve::treeFingerprint($tree($case['fingerprintOf'])) : null;
         try {
-            $after = Carve::applyPatch($tree($source), $case['patch'], ...Opts::patch($fingerprint === null ? [] : ['fingerprint' => $fingerprint]));
+            $after = Carve::applyPatch(
+                $tree($source),
+                $case['patch'],
+                ...Opts::patch($fingerprint === null ? [] : ['fingerprint' => $fingerprint]),
+            );
         } catch (PatchError $error) {
             self::assertSame($expected['refusal']['path'], $error->path);
 

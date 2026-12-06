@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 // carve#7156: through the Djot import an empty term keeps an empty line comment, as an empty item does; HTML input
@@ -33,6 +33,9 @@ final class DjotEmptyTerm7156Test extends TestCase
 
     public function testHtmlStillDropsAnEmptyTerm(): void
     {
-        $this->assertStringNotContainsString('%%', Carve::importDocument('<dl><dt></dt><dd>x</dd></dl>', ...Opts::import(['from' => 'html']))->source);
+        $this->assertStringNotContainsString(
+            '%%',
+            Carve::importDocument('<dl><dt></dt><dd>x</dd></dl>', ...Opts::import(['from' => 'html']))->source,
+        );
     }
 }

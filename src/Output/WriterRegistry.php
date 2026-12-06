@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Output;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 

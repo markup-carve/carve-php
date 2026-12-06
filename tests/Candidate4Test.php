@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -178,7 +178,10 @@ final class Candidate4Test extends TestCase
 
     public function testC2H161DeniedUrlListTokenIsReported(): void
     {
-        $result = Carve::renderWithDiagnostics('|{background="https://x.org/b.png"} a |', ...Opts::render(['urlPolicy' => ['allow' => ['mailto']]]));
+        $result = Carve::renderWithDiagnostics(
+            '|{background="https://x.org/b.png"} a |',
+            ...Opts::render(['urlPolicy' => ['allow' => ['mailto']]]),
+        );
         $this->assertStringContainsString('<td background="">a</td>', $result->html);
         $this->assertContains('destination-denied', $result->codes());
         $result = Carve::renderWithDiagnostics('[a]{ping="java script:x"}');

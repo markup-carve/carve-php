@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,7 +39,11 @@ final class ReferenceApparatusTest extends TestCase
      */
     private function html(string $source, Bundle $bundle, array $options = []): string
     {
-        $result = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), ...Opts::render(['extensions' => [$bundle]] + $options));
+        $result = Carve::renderWithDocumentTransforms(
+            $source,
+            $bundle->transforms(),
+            ...Opts::render(['extensions' => [$bundle]] + $options),
+        );
         $failures = array_filter($result->codes(), static fn (string $code): bool => str_starts_with($code, 'extension-'));
         $this->assertSame([], array_values($failures));
 
@@ -200,7 +204,10 @@ final class ReferenceApparatusTest extends TestCase
             $this->html(self::INDEX, IndexTerms::bundle(), ['mode' => 'static']),
         );
         $this->assertSame('<p>A <span class="ext-index">x</span>.</p>', Carve::render('A :index[x].'));
-        $this->assertSame('<p>A .</p>', Carve::render('A :index[x].', ...Opts::render(['extensions' => [IndexTerms::bundle()->withoutRenderers()]])));
+        $this->assertSame(
+            '<p>A .</p>',
+            Carve::render('A :index[x].', ...Opts::render(['extensions' => [IndexTerms::bundle()->withoutRenderers()]])),
+        );
     }
 
     public function testIndexOutputIsCapped(): void

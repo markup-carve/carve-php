@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,7 +70,10 @@ final class SmartOffGeneratedText7132Test extends TestCase
     {
         $this->assertStringContainsString(
             '<a href="#Q-it-s">"Q" it\'s</a>',
-            Carve::render(Opts::doc(self::SOURCE), ...Opts::render(['extensions' => [SmartQuotes::bundle('de')], 'smartTypography' => false])),
+            Carve::render(
+                Opts::doc(self::SOURCE),
+                ...Opts::render(['extensions' => [SmartQuotes::bundle('de')], 'smartTypography' => false]),
+            ),
         );
     }
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +46,9 @@ final class GfmHtmlBlockItem7129Test extends TestCase
             Carve::render("- text\n  ```=html\n  <div>\n  ```\n\nA\n", ...Opts::render(['rawHtml' => true])),
             Carve::render($source, ...Opts::render(['rawHtml' => true])),
         );
-        $this->assertSame("<ul>\n  <li>text\n<div>\n  </li>\n</ul>\n<p>A</p>", Carve::render($source, ...Opts::render(['rawHtml' => true])));
+        $this->assertSame(
+            "<ul>\n  <li>text\n<div>\n  </li>\n</ul>\n<p>A</p>",
+            Carve::render($source, ...Opts::render(['rawHtml' => true])),
+        );
     }
 }

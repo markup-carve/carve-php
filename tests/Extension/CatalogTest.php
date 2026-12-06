@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -75,10 +75,16 @@ final class CatalogTest extends TestCase
             // An open option takes any string (C2-X-075, CC-2148) and still refuses another type (CC-2300).
             $refused = ($spec['open'] ?? false) === true ? 1 : 'xx';
             if ($refused === 1) {
-                Carve::toHtml("a\n", ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => 'xx']]]]));
+                Carve::toHtml(
+                    "a\n",
+                    ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => 'xx']]]]),
+                );
             }
             $this->expectException(OptionError::class);
-            Carve::toHtml("a\n", ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => $refused]]]]));
+            Carve::toHtml(
+                "a\n",
+                ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => $refused]]]]),
+            );
         }
         $this->addToAssertionCount(1);
     }

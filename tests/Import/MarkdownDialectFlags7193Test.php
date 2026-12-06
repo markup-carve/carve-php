@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,7 +59,10 @@ final class MarkdownDialectFlags7193Test extends TestCase
         $input = "*[HTML]: HyperText\n\nHTML here\n";
         self::assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
         self::assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'markdown', 'abbreviations' => true]))->source);
-        self::assertSame("\\*[HTML]: HyperText\n\nHTML here\n", Carve::importDocument($input, ...Opts::import(['from' => 'markdown']))->source);
+        self::assertSame(
+            "\\*[HTML]: HyperText\n\nHTML here\n",
+            Carve::importDocument($input, ...Opts::import(['from' => 'markdown']))->source,
+        );
         self::assertSame(
             "\\*[HTML]: HyperText\n\nHTML here\n",
             Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'abbreviations' => false]))->source,
@@ -124,7 +127,10 @@ final class MarkdownDialectFlags7193Test extends TestCase
     public function testNestedGfmLinksKeepTheirAssessments(): void
     {
         foreach (['^[see [x](javascript:x)]', '[see [x](javascript:x)]{.c}'] as $input) {
-            $result = Carve::importDocument($input . "\n", ...Opts::import(['from' => 'gfm', 'attributes' => true, 'inlineFootnotes' => true]));
+            $result = Carve::importDocument(
+                $input . "\n",
+                ...Opts::import(['from' => 'gfm', 'attributes' => true, 'inlineFootnotes' => true]),
+            );
             self::assertSame(
                 ['markdown-paragraph', 'markdown-link', 'import-destination-denied'],
                 $result->codes(),
@@ -141,7 +147,10 @@ final class MarkdownDialectFlags7193Test extends TestCase
             foreach (['', "\n"] as $gap) {
                 $input = "---\na: b\n---\n{.c}\n" . $gap . "para\n";
                 $expected = "---\na: b\n---\n\n{.c}\n" . $gap . "para\n";
-                self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => $from, 'attributes' => true]))->source);
+                self::assertSame(
+                    $expected,
+                    Carve::importDocument($input, ...Opts::import(['from' => $from, 'attributes' => true]))->source,
+                );
             }
         }
     }
@@ -157,7 +166,10 @@ final class MarkdownDialectFlags7193Test extends TestCase
             foreach ($cases as $input => $expected) {
                 self::assertSame(
                     $expected . "\n",
-                    Carve::importDocument($input . "\n", ...Opts::import(['from' => $from, 'attributes' => true, 'inlineFootnotes' => true]))->source,
+                    Carve::importDocument(
+                        $input . "\n",
+                        ...Opts::import(['from' => $from, 'attributes' => true, 'inlineFootnotes' => true]),
+                    )->source,
                 );
             }
         }

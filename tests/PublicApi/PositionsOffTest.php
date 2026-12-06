@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PositionsOffTest extends TestCase
@@ -35,7 +35,10 @@ final class PositionsOffTest extends TestCase
         $typed = new Options(headingIds: HeadingIds::Lower);
         $legacy = ['headingIds' => 'lower'];
 
-        self::assertSame(Carve::encodeTree(Carve::parse($source, Opts::of($legacy))), Carve::encodeTree(Carve::parse($source, Opts::of($typed))));
+        self::assertSame(
+            Carve::encodeTree(Carve::parse($source, Opts::of($legacy))),
+            Carve::encodeTree(Carve::parse($source, Opts::of($typed))),
+        );
         self::assertSame(
             Carve::encodeTree(Carve::parseWithDiagnostics($source, Opts::of($legacy))->tree),
             Carve::encodeTree(Carve::parseWithDiagnostics($source, Opts::of($typed))->tree),

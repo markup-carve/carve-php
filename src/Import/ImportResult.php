@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
+use stdClass;
 
 /**
  * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
@@ -52,8 +53,9 @@ final class ImportResult
     private ?string $treeJson = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|\MarkupCarve\Carve\Node|null $tree The document, read back by the tree reader (C2-A-188). Internal: null reads
-     *   it from `$documentJson` on the first read of `tree` (carve-php#5965).
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|\MarkupCarve\Carve\Node|null $tree The document, read back by the tree
+     *   reader (C2-A-188). Internal: an engine tree, or null to read it from `$documentJson` on the first read of
+     *   `tree` (carve-php#5965).
      * @param array<string, mixed> $document The document in JSON form, without positions.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
      * @param string $source The canonical source (C2-M-074).
@@ -151,7 +153,7 @@ final class ImportResult
         }
         unset($internal);
         $decoded = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        assert($decoded instanceof \stdClass);
+        assert($decoded instanceof stdClass);
 
         return TypedTree::document($decoded);
     }

@@ -30,13 +30,15 @@ final class AnsiExporter implements OutputWriter
      * @param \MarkupCarve\Carve\Generated\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
      *   `urlPolicy`, `extensions`, `profile`.
      *
-     * @throws \MarkupCarve\Carve\OptionError
-     *
      * @return \MarkupCarve\Carve\Export\ExportResult
      */
     public function export(Document $tree, ?Options $options = null): ExportResult
     {
-        return Exports::run('ansi', TypedSources::internal($tree), ($options?->toSelectedArray() ?? []) + ['useColors' => $this->useColors]);
+        return Exports::run(
+            'ansi',
+            TypedSources::internal($tree),
+            ($options?->toSelectedArray() ?? []) + ['useColors' => $this->useColors],
+        );
     }
 
     public function target(): string

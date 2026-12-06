@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -184,8 +184,14 @@ final class FileResolverTest extends TestCase
             $this->assertSame(['error' => 'non_text'], $resolver(['path' => 'bad.txt', 'options' => [], 'budget' => 1000]));
             $this->assertSame('big.txt', $resolver(['path' => 'big.txt', 'options' => []])['id'] ?? null);
             $options = ['includes' => ['resolver' => $resolver, 'bytes' => 30]];
-            $this->assertContains('include-budget', Carve::renderWithDiagnostics('{{ big.txt @code }}', ...Opts::render($options))->codes());
-            $this->assertContains('include-non-text', Carve::renderWithDiagnostics('{{ bad.txt @code }}', ...Opts::render($options))->codes());
+            $this->assertContains(
+                'include-budget',
+                Carve::renderWithDiagnostics('{{ big.txt @code }}', ...Opts::render($options))->codes(),
+            );
+            $this->assertContains(
+                'include-non-text',
+                Carve::renderWithDiagnostics('{{ bad.txt @code }}', ...Opts::render($options))->codes(),
+            );
             $this->assertContains('include-cycle', Carve::renderWithDiagnostics('{{ self.crv }}', ...Opts::render($options))->codes());
         } finally {
             foreach (array_keys($files) as $name) {

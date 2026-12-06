@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Engine;
 /**
  * Provisional (extensions.md). The registrations of one or more standard extensions: pass the bundle in the
  * `extensions` option, and its transforms to `Engine::renderWithDocumentTransforms()` (C2-X-053).

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use League\CommonMark\CommonMarkConverter;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,7 +51,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('hardBreakRows')]
     public function testHardBreakAtTheEndOfInlineContentIsBr(string $source, string $expected): void
     {
-        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
+        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
     }
 
     public function testStoredTreesKeepTheirTerminalHardBreak(): void
@@ -64,9 +62,9 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $rows = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertCount(68, $rows);
         foreach ($rows as $row) {
-            $document = Carve::migrateTree(Opts::json($row['document']))['document'];
+            $document = Engine::migrateTree($row['document'])['document'];
             $tree = $document instanceof Node ? $document : Engine::decodeTree((string)json_encode($document));
-            self::assertSame($row['markdown'], Carve::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
+            self::assertSame($row['markdown'], Engine::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
         }
     }
 
@@ -107,7 +105,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('adjacentRunRows')]
     public function testTheRightOfTwoTouchingRunsTakesItsElement(string $source, string $expected): void
     {
-        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
+        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
     }
 
     /**
@@ -130,13 +128,13 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('lineBlockRows')]
     public function testLineBlockSpacingKeepsItsColumns(string $source, string $expected): void
     {
-        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
+        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
     }
 
     public function testInvisibleInlineBeforeLineBlockTextKeepsLeadingSpace(): void
     {
         $source = "::: |\n{%x%} y\n:::";
-        self::assertSame("\u{00A0}y\n", Carve::writeTo('markdown', Carve::parse($source)));
+        self::assertSame("\u{00A0}y\n", Engine::writeTo('markdown', Engine::parse($source)));
     }
 
     public function testLineBlockNoBreakSpacesMatchTheHtmlRender(): void
@@ -148,8 +146,8 @@ final class MarkdownInlineRunsPortTest extends TestCase
             foreach ($pads as $gap) {
                 foreach ($words as $word) {
                     $source = "::: |\n" . $lead . $word . $gap . $word . "\n:::";
-                    $html = substr_count(Carve::render($source), '&nbsp;');
-                    self::assertSame($html, substr_count(Carve::writeTo('markdown', Carve::parse($source)), "\u{00A0}"), $source);
+                    $html = substr_count(Engine::render($source), '&nbsp;');
+                    self::assertSame($html, substr_count(Engine::writeTo('markdown', Engine::parse($source)), "\u{00A0}"), $source);
                     $checked++;
                 }
             }
@@ -161,7 +159,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     {
         // 0.1.18 tests/TestCase/Renderer/MarkdownNestedEmphasisTest.php::testMarkdownPreservesNestedEmphasis (carve#7048).
         $tree = Engine::parse('{*{/{/x/}/}*}');
-        $markdown = Carve::writeTo('markdown', $tree);
+        $markdown = Engine::writeTo('markdown', $tree);
 
         self::assertSame("**<em>*x*</em>**\n", $markdown);
         self::assertSame(self::sourceMarks($tree->children[0]->children ?? []), self::markTree($markdown));
@@ -185,7 +183,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
                     $tree = Engine::parse($source);
                     self::assertSame(
                         self::sourceMarks($tree->children[0]->children ?? []),
-                        self::markTree(Carve::writeTo('markdown', $tree)),
+                        self::markTree(Engine::writeTo('markdown', $tree)),
                         $source,
                     );
                     $variants++;
@@ -204,7 +202,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $code->f = ['value' => "first\nsecond\n", 'syntax' => 'js'];
         $cell->children = [$code];
 
-        self::assertSame("| H |\n| --- |\n| first second |\n", Carve::writeTo('markdown', $tree));
+        self::assertSame("| H |\n| --- |\n| first second |\n", Engine::writeTo('markdown', $tree));
     }
 
     /**

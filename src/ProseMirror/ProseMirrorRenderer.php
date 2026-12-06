@@ -10,8 +10,8 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 
@@ -64,8 +64,6 @@ final class ProseMirrorRenderer
     /**
      * The ProseMirror `doc` of `$tree`.
      *
-     * @throws \InvalidArgumentException
-     *
      * @return array<string, mixed>
      */
     public function render(Document $tree): array
@@ -74,6 +72,8 @@ final class ProseMirrorRenderer
     }
 
     /**
+     * @throws \InvalidArgumentException
+     *
      * @return array<string, mixed>
      */
     private function renderTree(Node $tree): array
@@ -115,6 +115,7 @@ final class ProseMirrorRenderer
     /**
      * `render()` as JSON, for the editor's `setContent()`.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param int $flags
      */
     public function renderJson(Document $tree, int $flags = 0): string

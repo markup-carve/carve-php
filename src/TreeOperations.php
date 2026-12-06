@@ -364,7 +364,11 @@ trait TreeOperations
     /**
      * @internal The output of a built-in target for an engine tree.
      *
+     * @param string $target
+     * @param \MarkupCarve\Carve\Node $tree
      * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
      */
     public static function writeTo(string $target, Node $tree, array $options = []): string
     {

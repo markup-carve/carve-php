@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -80,7 +80,10 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $source = str_repeat('[', self::BOUND - 384) . "\n# " . str_repeat('[', 500) . "\n";
 
-        $this->assertStringEndsWith(str_repeat('[', 500) . "\n", Carve::importDocument($source, ...Opts::import(['from' => $from]))->source);
+        $this->assertStringEndsWith(
+            str_repeat('[', 500) . "\n",
+            Carve::importDocument($source, ...Opts::import(['from' => $from]))->source,
+        );
     }
 
     public function testCountsEachTightListItemOnItsOwn(): void
@@ -96,7 +99,10 @@ final class HubCandidateBudgetTest extends TestCase
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage('nesting limits');
 
-        Carve::importDocument(str_repeat(str_repeat('>', 210) . ' ' . str_repeat('[', 80) . "\n", 3000), ...Opts::import(['from' => 'gfm']));
+        Carve::importDocument(
+            str_repeat(str_repeat('>', 210) . ' ' . str_repeat('[', 80) . "\n", 3000),
+            ...Opts::import(['from' => 'gfm']),
+        );
     }
 
     public function testRefusesATableRowPastTheBound(): void

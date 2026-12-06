@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -232,7 +232,10 @@ final class NavigationTest extends TestCase
             'renderers' => self::TOC_RENDERERS,
             'mode' => 'static',
         ])));
-        $result = Carve::renderWithDiagnostics(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::tableOfContents()->withoutRenderers()]]));
+        $result = Carve::renderWithDiagnostics(
+            Opts::doc(self::DOC),
+            ...Opts::render(['extensions' => [Navigation::tableOfContents()->withoutRenderers()]]),
+        );
         $this->assertStringStartsWith("<div class=\"toc\">\n{$indented}\n</div>\n", $result->html);
         $this->assertSame(['extension-fallback-rendered'], $result->codes());
         $this->assertSame('<p>text</p>', self::html("text\n", Navigation::tableOfContents()));
@@ -431,7 +434,10 @@ final class NavigationTest extends TestCase
                 $tree['children'][1]['children'][$at]['display'] = 'page';
             }
         }
-        $html = Carve::render(Carve::decodeTree((string)json_encode($tree)), ...Opts::render(['extensions' => [Navigation::headingNumbers()]]));
+        $html = Carve::render(
+            Carve::decodeTree((string)json_encode($tree)),
+            ...Opts::render(['extensions' => [Navigation::headingNumbers()]]),
+        );
         $this->assertStringNotContainsString('Section 1 - C', $html);
     }
 

@@ -617,7 +617,10 @@ final class SpecRulingsTest extends TestCase
             $run = substr($opener, 0, strspn($opener, ':'));
             $this->assertSame("<div>\n  <p>x</p>\n</div>", Engine::toHtml("$opener\nx\n$run"), $opener);
         }
-        $this->assertSame("<ul>\n  <li>\n    <div>\n      <p>x</p>\n    </div>\n  </li>\n</ul>", Engine::toHtml("- ::: \tnote\n  x\n  :::"));
+        $this->assertSame(
+            "<ul>\n  <li>\n    <div>\n      <p>x</p>\n    </div>\n  </li>\n</ul>",
+            Engine::toHtml("- ::: \tnote\n  x\n  :::"),
+        );
         $findings = Engine::parseWithDiagnostics("::: \tnote\nx\n:::\n")->diagnostics;
         $this->assertCount(1, $findings);
         $this->assertSame(['fence-title-syntax', 5, 9], [$findings[0]->code, $findings[0]->startOffset, $findings[0]->endOffset]);

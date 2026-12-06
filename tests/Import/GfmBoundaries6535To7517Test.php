@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class GfmBoundaries6535To7517Test extends TestCase
@@ -13,7 +13,10 @@ final class GfmBoundaries6535To7517Test extends TestCase
     public function testIndentedFootnoteTextStaysAParagraph(): void
     {
         foreach (["[^x]:     code\n", "[^x]: \tcode\n"] as $definition) {
-            self::assertSame("X[^x]\n\n[^x]: code\n", Carve::importDocument("X[^x]\n\n" . $definition, ...Opts::import(['from' => 'gfm']))->source);
+            self::assertSame(
+                "X[^x]\n\n[^x]: code\n",
+                Carve::importDocument("X[^x]\n\n" . $definition, ...Opts::import(['from' => 'gfm']))->source,
+            );
         }
     }
 

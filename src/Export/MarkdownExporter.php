@@ -25,8 +25,6 @@ final class MarkdownExporter implements OutputWriter
      *   written as a link), `roundtrip` (default false; carries flattened colon-fence containers in `<!-- carve: ... -->`
      *   comments).
      *
-     * @throws \MarkupCarve\Carve\OptionError
-     *
      * @return \MarkupCarve\Carve\Export\ExportResult
      */
     public function export(Document $tree, ?Options $options = null): ExportResult

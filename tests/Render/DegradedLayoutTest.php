@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -160,7 +160,13 @@ final class DegradedLayoutTest extends TestCase
      */
     public function testEmptiedParagraphKeepsHardBreakAndReportsOnce(): void
     {
-        self::assertSame("<ul>\n  <li><br>\nb</li>\n</ul>", Carve::render("- [](javascript:x)\\\n  b", ...Opts::render(['profile' => 'comment'])));
-        self::assertSame(['destination-denied'], Carve::renderWithDiagnostics('> [](javascript:x)', ...Opts::render(['profile' => 'comment']))->codes());
+        self::assertSame(
+            "<ul>\n  <li><br>\nb</li>\n</ul>",
+            Carve::render("- [](javascript:x)\\\n  b", ...Opts::render(['profile' => 'comment'])),
+        );
+        self::assertSame(
+            ['destination-denied'],
+            Carve::renderWithDiagnostics('> [](javascript:x)', ...Opts::render(['profile' => 'comment']))->codes(),
+        );
     }
 }

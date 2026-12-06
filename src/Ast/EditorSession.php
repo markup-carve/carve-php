@@ -57,12 +57,17 @@ final class EditorSession
 
     /**
      * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $priorTree
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     public function __construct(string $source, private readonly ?Options $options = null, ?Document $priorTree = null)
     {
         self::validUtf8($source);
         if ($priorTree !== null) {
-            Carve::validateTree($priorTree, $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions));
+            Carve::validateTree(
+                $priorTree,
+                $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions),
+            );
         }
         $decodedPrior = $priorTree === null ? null : json_decode(Carve::encodeTree($priorTree), true, 512, JSON_THROW_ON_ERROR);
         $this->priorAst = is_array($decodedPrior) ? $decodedPrior : null;
@@ -992,6 +997,7 @@ final class EditorSession
 
     /**
      * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      *
      * @return array<string, mixed>|null
      */

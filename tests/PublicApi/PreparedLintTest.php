@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PreparedLintTest extends TestCase
@@ -52,7 +52,10 @@ final class PreparedLintTest extends TestCase
         $rules = ['unresolved-reference-link' => RuleState::Off];
         $typed = new Options(rules: $rules);
 
-        self::assertEquals(Carve::lint($source, Opts::of(['rules' => ['unresolved-reference-link' => 'off']])), Carve::lint($source, Opts::of($typed)));
+        self::assertEquals(
+            Carve::lint($source, Opts::of(['rules' => ['unresolved-reference-link' => 'off']])),
+            Carve::lint($source, Opts::of($typed)),
+        );
     }
 
     public function testPreparedAndDirectLintReportTheSameFindings(): void

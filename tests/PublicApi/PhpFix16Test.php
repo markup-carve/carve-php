@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
@@ -14,6 +13,7 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PhpFix16Test extends TestCase
@@ -45,7 +45,10 @@ final class PhpFix16Test extends TestCase
         $decoded = Carve::decodeTree(Carve::encodeTree($tree), ...Opts::tree(['extensions' => [$extension]]));
         $this->assertSame($expected, Carve::render(Opts::doc($decoded), ...Opts::render(['extensions' => [$extension]])));
         $this->assertSame('<p>Watch abc.</p>', Carve::render(Opts::doc($decoded)));
-        $this->assertSame([], Carve::renderWithDiagnostics(Opts::doc($decoded), ...Opts::render(['extensions' => [$extension]]))->diagnostics);
+        $this->assertSame(
+            [],
+            Carve::renderWithDiagnostics(Opts::doc($decoded), ...Opts::render(['extensions' => [$extension]]))->diagnostics,
+        );
     }
 
     public function testC2A058EmptyOptionalExtensionFieldsAreOmittedForRoundTrip(): void
