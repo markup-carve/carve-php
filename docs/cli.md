@@ -13,7 +13,7 @@ vendor/bin/carve fmt FILE...                canonical form (alias: format)
     --check  --diff  --write|-w  --normalize  --align-tables  --from-ast
 vendor/bin/carve flatten FILE...            the document with its includes expanded, as one source
 vendor/bin/carve migrate-ast FILE...        a stored 1.x AST JSON tree as AST 2.0 JSON
-vendor/bin/carve import --from=html|markdown|gfm|djot [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
+vendor/bin/carve import --from=html|markdown|gfm|djot|bbcode [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
 vendor/bin/carve import --from gfm --directory SRC --output DST
 vendor/bin/carve merge [--json] BASE OURS THEIRS three-way merge of three files
 ```

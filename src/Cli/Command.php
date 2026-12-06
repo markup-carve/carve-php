@@ -214,7 +214,7 @@ AST: --view parsed|render, --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
-Import: --from markdown|gfm|djot|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
+Import: --from markdown|gfm|djot|bbcode|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
 Common file options: --output FILE (-o), --include-root DIR,
   --includes, --no-includes, --report-includes FILE

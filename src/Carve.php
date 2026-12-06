@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportResult;
@@ -985,8 +986,9 @@ final class Carve
     }
 
     /**
-     * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the
-     * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM
+     * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), `markdown`, `gfm` and `djot` through the
+     * HTML hub, or `bbcode` (C2-T-076), which takes the loss options only. `rawHtml` applies to HTML only; a hub import
+     * always keeps the raw content of its input. Markdown and GFM
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      * `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults
      * to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown,
@@ -1028,6 +1030,9 @@ final class Carve
             }
 
             return self::importHtml($input, $options);
+        }
+        if ($from === 'bbcode') {
+            return BbcodeImporter::import($input, BbcodeImporter::options(self::normalize($options)));
         }
         if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
