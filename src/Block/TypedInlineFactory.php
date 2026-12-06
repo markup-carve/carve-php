@@ -309,28 +309,41 @@ final class TypedInlineFactory
         }
         $children = [];
         $previousEnd = null;
+        $previousExplicit = false;
         for ($at = 0; $at < $count; $at += 2) {
             $start = $spans[$at];
             $end = $spans[$at + 1];
-            $line = new Frame(Frame::PARAGRAPH, $start);
-            $line->spans = [$start, $end];
             $raw = substr($this->source, $start, max(0, $end - $start));
-            if (str_ends_with(Content::trimEnd($raw), '\\')) {
-                throw new LogicException('Explicit multiline hard breaks need typed closure');
-            }
+            $trimmed = Content::trimEnd($raw);
+            $explicit = $at + 2 < $count && $this->endsWithUnescapedSlash($trimmed);
+            $lineEnd = $start + strlen($trimmed) - ($explicit ? 1 : 0);
+            $line = new Frame(Frame::PARAGRAPH, $start);
+            $line->spans = [$start, $lineEnd];
             $inlines = $this->plainInline($line);
-            if ($inlines === []) {
+            if ($inlines === [] && !$explicit) {
                 throw new LogicException('Empty multiline inline closure needs pairing');
             }
             if ($previousEnd !== null) {
                 $position = $this->positions?->typedPosition($previousEnd, $start);
-                $children[] = $hardBreaks ? new HardBreak(pos: $position) : new SoftBreak(pos: $position);
+                $children[] = $previousExplicit || $hardBreaks
+                    ? new HardBreak(pos: $position) : new SoftBreak(pos: $position);
             }
             array_push($children, ...$inlines);
-            $previousEnd = $start + strlen(Content::trimEnd($raw));
+            $previousEnd = $lineEnd;
+            $previousExplicit = $explicit;
         }
 
         return $children;
+    }
+
+    private function endsWithUnescapedSlash(string $value): bool
+    {
+        $slashes = 0;
+        for ($at = strlen($value) - 1; $at >= 0 && $value[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
     }
 
     private function inlineAtom(string $value, int $start): ?InlineContent

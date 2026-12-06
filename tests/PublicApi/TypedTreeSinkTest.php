@@ -98,6 +98,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('two', $children[2]->value);
     }
 
+    public function testExplicitMultilineHardBreakClosesWithItsSourceRange(): void
+    {
+        $source = "a\\\n  b\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $children = $sink->root->children[0]->children;
+        self::assertSame('a', $children[0]->value);
+        self::assertSame('hard_break', $children[1]->type()->value);
+        self::assertSame(1, $children[1]->pos?->startOffset);
+        self::assertSame(5, $children[1]->pos?->endOffset);
+        self::assertSame('b', $children[2]->value);
+    }
+
     public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
     {
         $source = "::: \\\n> a\n> b\n:::\n";
