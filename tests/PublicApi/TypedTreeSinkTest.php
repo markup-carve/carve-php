@@ -113,6 +113,24 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('b', $children[2]->value);
     }
 
+    public function testMultilineHardBreakKeepsPrecedingSpaceAndDoesNotDuplicate(): void
+    {
+        foreach (["a \\\nb\n" => ['a ', 2], "\\ \nb\n" => [null, 0]] as $source => [$value, $start]) {
+            $sink = new TypedTreeSink($source);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            $children = $sink->root->children[0]->children;
+            $break = $value === null ? $children[0] : $children[1];
+            if ($value !== null) {
+                self::assertSame($value, $children[0]->value);
+            }
+            self::assertCount($value === null ? 2 : 3, $children);
+            self::assertSame('hard_break', $break->type()->value);
+            self::assertSame($start, $break->pos?->startOffset);
+        }
+    }
+
     public function testDelimitedTableRowsCloseDirectlyWithoutSourcePositions(): void
     {
         $source = "{table}\n```csv\nName,Value\n\"A,B\",2\n```\n";
