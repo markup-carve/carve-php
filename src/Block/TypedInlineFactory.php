@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
@@ -163,6 +164,10 @@ final class TypedInlineFactory
         if ($runs !== null) {
             return $runs;
         }
+        $escaped = $this->escapedRuns($value, $start);
+        if ($escaped !== null) {
+            return $escaped;
+        }
         if (!$this->plainSegment($value)) {
             throw new LogicException('Tokenized inline closure is not implemented');
         }
@@ -221,6 +226,62 @@ final class TypedInlineFactory
         return $children;
     }
 
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function escapedRuns(string $value, int $start): ?array
+    {
+        if (!str_contains($value, '\\') || Finisher::replaces($value)) {
+            return null;
+        }
+        $children = [];
+        $text = '';
+        $textStart = 0;
+        $length = strlen($value);
+        for ($at = 0; $at < $length;) {
+            $char = $value[$at];
+            if ($char !== '\\') {
+                if (!$this->plainSegment($char)) {
+                    return null;
+                }
+                $text .= $char;
+                $at++;
+
+                continue;
+            }
+            $next = $value[$at + 1] ?? '';
+            if ($next !== '' && ctype_punct($next)) {
+                $text .= $next;
+                $at += 2;
+
+                continue;
+            }
+            if ($next !== ' ' && $next !== '') {
+                return null;
+            }
+            if ($text !== '') {
+                $children[] = new Text(
+                    Utf8::repairIfNeeded($text),
+                    pos: $this->positions?->typedPosition($start + $textStart, $start + $at),
+                );
+                $text = '';
+            }
+            $end = $at + ($next === '' ? 1 : 2);
+            $position = $this->positions?->typedPosition($start + $at, $start + $end);
+            $children[] = $end === $length ? new HardBreak(pos: $position) : new NonBreakingSpace(pos: $position);
+            $at = $end;
+            $textStart = $at;
+        }
+        if ($text !== '') {
+            $children[] = new Text(
+                Utf8::repairIfNeeded($text),
+                pos: $this->positions?->typedPosition($start + $textStart, $start + $length),
+            );
+        }
+
+        return $children;
+    }
+
     private function plainSegment(string $value): bool
     {
         return strcspn($value, self::PLAIN_SPECIALS) === strlen($value) && !Finisher::replaces($value);
@@ -253,6 +314,10 @@ final class TypedInlineFactory
             $end = $spans[$at + 1];
             $line = new Frame(Frame::PARAGRAPH, $start);
             $line->spans = [$start, $end];
+            $raw = substr($this->source, $start, max(0, $end - $start));
+            if (str_ends_with(Content::trimEnd($raw), '\\')) {
+                throw new LogicException('Explicit multiline hard breaks need typed closure');
+            }
             $inlines = $this->plainInline($line);
             if ($inlines === []) {
                 throw new LogicException('Empty multiline inline closure needs pairing');
@@ -262,7 +327,6 @@ final class TypedInlineFactory
                 $children[] = $hardBreaks ? new HardBreak(pos: $position) : new SoftBreak(pos: $position);
             }
             array_push($children, ...$inlines);
-            $raw = substr($this->source, $start, max(0, $end - $start));
             $previousEnd = $start + strlen(Content::trimEnd($raw));
         }
 

@@ -144,6 +144,26 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('.', $children[6]->value);
     }
 
+    public function testEscapedPunctuationAndSpacesCloseAsReadonlyInlines(): void
+    {
+        $source = "a \\* b\\ c";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $children = $sink->root->children[0]->children;
+        self::assertSame('a * b', $children[0]->value);
+        self::assertSame('non_breaking_space', $children[1]->type()->value);
+        self::assertSame('c', $children[2]->value);
+
+        $source = '\\ ';
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+        self::assertNotNull($sink->root);
+        self::assertSame('hard_break', $sink->root->children[0]->children[0]->type()->value);
+        self::assertSame(2, $sink->root->children[0]->children[0]->pos?->endOffset);
+    }
+
     public function testNestedQuoteClosesIntoItsParent(): void
     {
         $source = "> ***\n";
