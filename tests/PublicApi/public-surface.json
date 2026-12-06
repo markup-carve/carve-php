@@ -4375,6 +4375,28 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\CarveEngine": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?MarkupCarve\\Carve\\Generated\\Options $options = NULL)",
+            "format(string $source): string",
+            "formatWithDiagnostics(string $source): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "lint(MarkupCarve\\Carve\\PreparedLint|string $source): array",
+            "prepareLint(string $source): MarkupCarve\\Carve\\PreparedLint",
+            "render(string $source, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "renderWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\CarveException": {
         "kind": "interface",
         "modifiers": [

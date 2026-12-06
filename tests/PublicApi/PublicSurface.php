@@ -22,6 +22,7 @@ final class PublicSurface
      */
     public const CLASSES = [
         'MarkupCarve\Carve\Carve' => 'entry',
+        'MarkupCarve\Carve\CarveEngine' => 'entry',
         'MarkupCarve\Carve\Node' => 'tree',
         'MarkupCarve\Carve\Ast\Node' => 'tree',
         'MarkupCarve\Carve\Ast\BlockNode' => 'tree',

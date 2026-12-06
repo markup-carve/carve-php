@@ -53,6 +53,17 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static tryRenderHtmlStreaming(string $source, callable $sink, Options|array $options = [], ?PhpRender $host = null): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
 - `static importDocument(string $input, Options|array $options = [], ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
 
+### `MarkupCarve\Carve\CarveEngine`
+
+Class. An engine with reusable, validated options for source operations.
+
+- `render(string $source, ?PhpRender $host = null): string`
+- `renderWithDiagnostics(string $source, ?PhpRender $host = null): RenderResult`
+- `format(string $source): string`
+- `formatWithDiagnostics(string $source): WriteResult`
+- `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
+- `prepareLint(string $source): PreparedLint`
+
 ### `MarkupCarve\Carve\Generated\Options`
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
