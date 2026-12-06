@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -475,7 +476,7 @@ final class TypedTableFactory
             $content = new Frame(Frame::PARAGRAPH, $cell->cs);
             $content->spans = [$cell->cs, $cell->ce];
             $paragraph = new CellParagraph(
-                children: $this->inlines->plainInline($content),
+                children: $this->inlines->plainInline($content, mode: Scanner::CELL),
                 pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
             );
         }
@@ -508,7 +509,7 @@ final class TypedTableFactory
             $end = $cell->lines[$at + 1];
             $frame = new Frame(Frame::PARAGRAPH, $start);
             $frame->spans = [$start, $end];
-            $nodes = $this->inlines->plainInline($frame);
+            $nodes = $this->inlines->plainInline($frame, mode: Scanner::CELL);
             if ($nodes === []) {
                 continue;
             }

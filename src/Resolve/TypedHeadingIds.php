@@ -88,12 +88,27 @@ final class TypedHeadingIds
                 if ($id !== null) {
                     $this->taken[Utf8::repairIfNeeded($id)] = true;
                 }
-                array_push($stack, ...$item->children);
+                array_push($stack, ...$item->children, ...$this->inlineOf($item));
 
                 continue;
             }
             $this->reserveClosed($item);
         }
+    }
+
+    /**
+     * Inline content closes before reservation so the ids authored on its nodes count (C2-R-010).
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function inlineOf(TypedFrameBuilder $builder): array
+    {
+        if (!$builder->holdsInline()) {
+            return [];
+        }
+        $builder->inlineChildren ??= $this->leaves->plainInline($builder->frame, $builder->hardBreaks);
+
+        return array_values(array_filter($builder->inlineChildren, static fn ($node): bool => $node instanceof Node));
     }
 
     private function reserveClosed(Node $root): void

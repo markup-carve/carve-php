@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Resolve\TypedHeadingIds;
 
 /**
@@ -27,8 +31,6 @@ final class TypedTreeSink implements Sink
     public ?Document $root = null;
 
     public bool $hasDefinition = false;
-
-    private bool $hasAbbreviation = false;
 
     public bool $hasInclude = false;
 
@@ -45,7 +47,7 @@ final class TypedTreeSink implements Sink
      */
     private array $stack = [];
 
-    private bool $pendingInline = false;
+    private InlineContext $context;
 
     private bool $hasHeading = false;
 
@@ -61,6 +63,7 @@ final class TypedTreeSink implements Sink
         private bool $includeResolverConfigured = false,
     ) {
         $this->findings = new TypedFindings($source);
+        $this->context = new InlineContext();
         $this->leaves = new TypedLeafFactory($source, $positions, $this->findings);
     }
 
@@ -100,8 +103,7 @@ final class TypedTreeSink implements Sink
             ], true)
         ) {
             $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
-            $builder->children[] = $frame->handle;
-            $this->pendingInline = true;
+            $builder->place($frame->handle, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
             $this->hasHeading = $this->hasHeading || $frame->kind === Frame::HEADING;
             if ($frame->kind === Frame::SNIPPET_DEF) {
                 $this->hasSnippetDefinition = true;
@@ -110,13 +112,14 @@ final class TypedTreeSink implements Sink
 
             return;
         }
-        $frame->handle = $this->leaves->create($frame);
-        $builder->children[] = $frame->handle;
+        $node = $this->leaves->create($frame);
+        $frame->handle = $node;
+        $builder->place($node, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
         $this->recordLeafFindings($frame);
         $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
+            $this->define($node);
             $this->hasDefinition = true;
-            $this->hasAbbreviation = $this->hasAbbreviation || $frame->kind === Frame::ABBR_DEF;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
             $this->includes[] = $frame;
@@ -156,9 +159,7 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            if ($this->pendingInline && $this->hasAbbreviation) {
-                throw new LogicException('Abbreviation definitions need typed pairing closure');
-            }
+            $this->leaves->useContext($this->context);
             if ($this->hasHeading && $this->headingIds !== 'off') {
                 (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
             }
@@ -175,9 +176,12 @@ final class TypedTreeSink implements Sink
         if ($parent === null) {
             throw new LogicException('Typed parent frame is missing');
         }
+        if ($frame->kind === Frame::FOOTNOTE) {
+            $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
+        }
         $frame->handle = $this->hasPendingChild($builder)
             ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
-        $parent->children[] = $frame->handle;
+        $parent->append($frame->handle, $frame->start);
         $this->findings->authored($frame);
         $this->findings->definition($frame, $parent->frame->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::DIV) {
@@ -185,6 +189,16 @@ final class TypedTreeSink implements Sink
             if (!$frame->closed) {
                 $this->findings->note($frame, DiagnosticCode::UnclosedContainerFence);
             }
+        }
+    }
+
+    private function define(Node $definition): void
+    {
+        if ($definition instanceof LinkReferenceDefinition) {
+            $this->context->linkKeys[Chars::fold($definition->key)] = true;
+        } elseif ($definition instanceof AbbreviationDef) {
+            // C2-B-084: the first definition of a term counts.
+            $this->context->abbreviations[Chars::fold($definition->key)] ??= $definition->expansion;
         }
     }
 
@@ -286,13 +300,14 @@ final class TypedTreeSink implements Sink
      */
     private function captionComments(TypedFrameBuilder $parent, int $at): array
     {
-        $followers = array_slice($parent->children, $at + 1);
-        foreach ($followers as $follower) {
+        $followers = [];
+        foreach (array_slice($parent->children, $at + 1) as $follower) {
             if (!$follower instanceof Comment) {
                 throw new LogicException('Caption followers must be comments');
             }
+            $followers[] = $follower;
         }
-        array_splice($parent->children, $at + 1);
+        $parent->cut($at + 1);
 
         return $followers;
     }

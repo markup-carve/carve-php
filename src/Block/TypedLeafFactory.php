@@ -44,6 +44,8 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -65,6 +67,11 @@ final class TypedLeafFactory
         $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings);
+    }
+
+    public function useContext(InlineContext $context): void
+    {
+        $this->inlines->useContext($context);
     }
 
     public function create(Frame $frame): Node
@@ -296,7 +303,7 @@ final class TypedLeafFactory
         }
         $content = new Frame(Frame::PARAGRAPH, $start);
         $content->spans = [$start, $end];
-        $children = $end <= $start ? [] : $this->plainInline($content);
+        $children = $end <= $start ? [] : $this->inlines->plainInline($content, mode: Scanner::LINE_BLOCK);
         foreach ($lazyComments as [$commentStart, $commentEnd, $value]) {
             $children[] = new Comment(
                 form: 'line',

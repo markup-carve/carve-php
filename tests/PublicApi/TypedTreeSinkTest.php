@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -46,16 +47,61 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(7, $sink->root->children[1]->pos?->endOffset);
     }
 
-    public function testUnsupportedBlocksRefuseWithoutReturningPartialTree(): void
+    public function testTokenizedInlineClosesThroughThePairingPass(): void
     {
-        $sink = new TypedTreeSink("hello [world](https://example.test)\n");
-        try {
-            (new BlockParser($sink))->parse("hello [world](https://example.test)\n");
-            self::fail('An unsupported block must refuse');
-        } catch (LogicException $exception) {
-            self::assertSame('Tokenized inline closure is not implemented', $exception->getMessage());
-        }
-        self::assertNull($sink->root);
+        $source = "hello [world](https://example.test) and _x_\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $paragraph = $sink->root->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $link = $paragraph->children[1];
+        self::assertInstanceOf(Link::class, $link);
+        self::assertSame('https://example.test', $link->href);
+        self::assertSame('world', $link->children[0]->value);
+        self::assertSame(6, $link->pos?->startOffset);
+    }
+
+    public function testLaterDefinitionsReachEarlierInlineContent(): void
+    {
+        $source = "See [a][r] and HTML.\n\n[r]: /r\n*[HTML]: Hypertext\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $paragraph = $sink->root->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $types = array_map(static fn ($node): string => $node->type()->value, $paragraph->children);
+        self::assertSame(['text', 'link', 'text', 'abbreviation', 'text'], $types);
+        $link = $paragraph->children[1];
+        self::assertInstanceOf(Link::class, $link);
+        self::assertSame('r', $link->key);
+    }
+
+    public function testAttributeParagraphKeepsItsSourcePlaceBeforeAComment(): void
+    {
+        $source = "{.c}\n%% x\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertSame(['paragraph', 'comment'], array_map(
+            static fn ($node): string => $node->type()->value,
+            $sink->root->children,
+        ));
+    }
+
+    public function testInlineAuthoredIdIsReservedBeforeHeadingIds(): void
+    {
+        $source = "[x][y]{#i}\n\n# i\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $heading = $sink->root->children[1];
+        self::assertInstanceOf(Heading::class, $heading);
+        self::assertSame('i-2', $heading->generatedId);
     }
 
     public function testPlainParagraphClosesToReadonlyTextAfterBlockPass(): void
