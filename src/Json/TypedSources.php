@@ -22,6 +22,14 @@ final class TypedSources
      */
     private static ?WeakMap $sources = null;
 
+    /**
+     * The engine tree a document of `parse()` was read from. It keeps facts the AST JSON does not carry, such as the
+     * include file a reference's definition came from.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Node>|null
+     */
+    private static ?WeakMap $engineTrees = null;
+
     public static function remember(Document $doc, string $source): void
     {
         self::$sources ??= new WeakMap();
@@ -38,6 +46,9 @@ final class TypedSources
      */
     public static function internal(Document $doc): Node
     {
+        if (self::$engineTrees !== null && isset(self::$engineTrees[$doc])) {
+            return self::$engineTrees[$doc];
+        }
         $node = TypedTree::toInternal($doc);
         $source = self::of($doc);
 
@@ -52,6 +63,8 @@ final class TypedSources
         $typed = TypedTree::fromInternal($doc, $source);
         if ($source !== null) {
             self::remember($typed, $source);
+            self::$engineTrees ??= new WeakMap();
+            self::$engineTrees[$typed] = Engine::rememberSource($doc, $source);
         }
 
         return $typed;
