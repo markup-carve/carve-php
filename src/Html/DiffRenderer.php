@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\TypedCallbacks;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use UnexpectedValueException;
 
@@ -437,12 +439,18 @@ final class DiffRenderer
         ]);
         $callback = $options['codeBlockRenderer'] ?? null;
         if ($callback instanceof Closure) {
-            $options['codeBlockRenderer'] = static fn (Node $node, string $default): mixed => self::escapeHost($callback($node, $default));
+            $callback = TypedCallbacks::codeBlockRenderer($callback);
+            $options['codeBlockRenderer'] = static fn (
+                Node $node,
+                string $default,
+                ?TypedNodeMap $map = null,
+            ): mixed => self::escapeHost($callback($node, $default, $map));
         }
         $renderers = $options['renderers'] ?? [];
         if (is_array($renderers)) {
             foreach ($renderers as $name => $renderer) {
                 if ($renderer instanceof Closure) {
+                    $renderer = TypedCallbacks::renderer($renderer);
                     $renderers[$name] = static fn (Node $node, mixed $host): mixed => self::escapeHost($renderer($node, $host));
                 }
             }

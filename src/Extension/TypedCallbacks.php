@@ -31,6 +31,8 @@ final class TypedCallbacks
 
     /**
      * A renderer or build-time renderer: `(node, RenderHost): string`.
+     *
+     * @phpstan-return ($callback is null ? null : \Closure)
      */
     public static function renderer(?Closure $callback): ?Closure
     {
@@ -58,7 +60,9 @@ final class TypedCallbacks
     }
 
     /**
-     * The code-block renderer option: `(node, default HTML): ?string`.
+     * The code-block renderer option: `(node, default HTML): ?string`. The engine passes a map with the source texts third.
+     *
+     * @phpstan-return ($callback is null ? null : \Closure)
      */
     public static function codeBlockRenderer(?Closure $callback): ?Closure
     {
@@ -66,11 +70,15 @@ final class TypedCallbacks
             return $callback;
         }
 
-        return static fn (Node $node, string $html): mixed => $callback((new TypedNodeMap())->typed($node), $html);
+        return static function (Node $node, string $html, ?TypedNodeMap $map = null) use ($callback): mixed {
+            return $callback(($map ?? new TypedNodeMap())->typed($node), $html);
+        };
     }
 
     /**
      * A document transform: `(Document): Document`. The changed view is read back into engine nodes.
+     *
+     * @phpstan-return ($callback is null ? null : \Closure)
      */
     public static function documentTransform(?Closure $callback): ?Closure
     {
@@ -99,6 +107,8 @@ final class TypedCallbacks
     /**
      * A matcher transform: `(Claim): ?Node`. The readonly node it returns is read back into an engine node; it reads the
      * claimed node with `Claim::typedNode()`, and the claimed nodes it keeps become copies (C2-X-016).
+     *
+     * @phpstan-return ($callback is null ? null : \Closure)
      */
     public static function transform(?Closure $callback): ?Closure
     {

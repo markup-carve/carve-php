@@ -19,6 +19,6 @@ final class DocumentTransform
      */
     public function __construct(public readonly string $name, Closure $run)
     {
-        $this->run = TypedCallbacks::documentTransform($run) ?? $run;
+        $this->run = TypedCallbacks::documentTransform($run);
     }
 }

@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
+use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
@@ -219,5 +220,47 @@ final class TypedCallbacksTest extends TestCase
                 }
             }
         }
+    }
+
+    public function testARendererOverrideInTheOptionsReceivesReadonlyNodes(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+        );
+        $options = new Options(
+            extensions: [$definition],
+            renderers: new Renderers([
+
+                'x.y' => static fn (InlineExtension $node, RenderHost $host): string => '<u'
+                . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</u>',
+            ]),
+        );
+
+        self::assertSame('<p><u id="k">a</u></p>', Carve::render(":y[a]{#k}\n", $options));
+    }
+
+    public function testATypedCodeBlockRendererSeesPositionsAndWorksInADiff(): void
+    {
+        $lines = [];
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$lines): string {
+            $lines[] = $node->pos?->startLine;
+
+            return '<pre>' . $node->value . '</pre>';
+        });
+
+        self::assertSame("<p>before</p>\n<pre>x\n</pre>", Carve::render("before\n\n```php\nx\n```\n", $options));
+        self::assertSame([3], $lines);
+
+        $diff = Carve::renderDiff(Carve::parse("```php\nx\n```\n"), Carve::parse("y\n"), $options);
+        // The diff escapes host HTML of a deleted block.
+        self::assertStringContainsString('&lt;pre&gt;x', $diff);
     }
 }
