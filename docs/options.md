@@ -2,16 +2,16 @@
 
 The public methods and signatures are in the [API reference](api.md).
 
-All entry points are static methods on `MarkupCarve\Carve\Carve`. The `$options` array follows the specification and includes `smartTypography`, `rawHtml`, `extensions` and `urlPolicy`. An unknown or malformed option throws `OptionError`; every engine error implements `CarveException`.
+All entry points are static methods on `MarkupCarve\Carve\Carve`, or methods of a `CarveEngine` that keeps one set of options. Options are a readonly `MarkupCarve\Carve\Generated\Options` with one named argument per option of the specification, such as `smartTypography`, `rawHtml`, `extensions` and `urlPolicy`; enum options take the enums under `MarkupCarve\Carve\Generated\Option`. PHP-only switches have their own objects: `PhpRender` (`xhtml`, `stripAuthoredStyle`) for the render calls and `PhpImport` for import. A malformed option throws `OptionError` when the object is built, and a call throws it for an option it does not read; every engine error implements `CarveException`.
 
 Rendering, formatting and linting need no optional extension. Import needs `ext-dom`: PHP 8.4 and later use `Dom\HTMLDocument`, while earlier supported versions use `DOMDocument`. The optional importer libraries are listed in the [library guide](README.md#format-write-and-import).
 
 The Markdown, plain-text and ANSI exports are `Export\MarkdownExporter`, `Export\PlainTextExporter` and
-`Export\AnsiExporter`; each `export($tree, $options)` returns an `Export\ExportResult` with the text and the losses.
+`Export\AnsiExporter`; each `export(Document $tree, ?Options $options)` returns an `Export\ExportResult` with the text and the losses.
 
 Render options of note: `xrefDisplay` (default false) selects the `number`, `title` or `full` form requested by a resolved cross-reference in HTML. The `page` form keeps the default text for paged bridges. `softBreak` (`newline`, `space` or `br`), `allowLosses` (render-loss codes left out of the
 record), `maxLosses` (the cap on kept losses, default 100; the result's `suppressedDiagnostics` counts the rest) and
-`codeBlockRenderer`, a `Closure(Node $node, string $defaultHtml): ?string` that returns trusted HTML for a code block,
+`codeBlockRenderer`, a `Closure(CodeBlock $node, string $defaultHtml): ?string` that receives the readonly node, that returns trusted HTML for a code block,
 or `null` to keep the default, and `headingShift` (0 to 5, default 0), which moves every heading down by that many levels
 for a page that writes its own title as `<h1>`. The shift runs before every document transform, so options that name
 heading levels (`tableOfContents`, `headingPermalinks`, `headingNumbers`) name the shifted levels. A level above 6 is
@@ -21,17 +21,17 @@ too and writes a level above 6 as 6; the plain-text and ANSI exports refuse it. 
 `roundtrip` (default false), which carries flattened colon-fence containers in `<!-- carve: ... -->` comments that GFM
 import reads back for admonitions.
 
-Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe tables). Import options: `from`
-(`html`, `markdown`, `gfm` or `djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
+Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe tables). Import options: `PhpImport(from: ...)`
+(`ImportFormat::Html`, `Markdown`, `Gfm` or `Djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
 that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102; every
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
 `strictLosses`, `allowLosses` and `maxLosses`, and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
-`Include\IncludeResolver` such as `Include\FileResolver::forRoot($root)` in the `includes` option, or an array with
-`resolver` and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
+`Includes` object in the `includes` option, built from a resolver closure such as
+`Include\FileResolver::closure($root)` and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions (provisional) are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
-`Extension\Tabs::extensions()` gives the standard tabs extension. Register `carve.tabs` by name and set
-`renderers['carve.tabs']` to `['standard' => ['mode' => 'aria']]` for accessible tab controls; the default `css`
+`Extension\Tabs::extensions()` gives the standard tabs extension. Register `carve.tabs` by name and pass
+`renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` for accessible tab controls; the default `css`
 mode uses radio controls. `Tabs::extensions(true, 'aria')` registers that renderer directly.
