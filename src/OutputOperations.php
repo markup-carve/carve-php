@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -190,7 +191,7 @@ trait OutputOperations
         $stack = [[$doc, $opts->includeFile]];
         while ($stack !== []) {
             [$node, $from] = array_pop($stack);
-            if ($node->type === 'include') {
+            if ($node->kind === NodeType::IncludeNode) {
                 $file = is_string($node->f['file'] ?? null) ? $node->f['file'] : null;
                 $out[] = [
 

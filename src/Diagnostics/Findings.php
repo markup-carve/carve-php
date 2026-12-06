@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
@@ -106,7 +107,7 @@ final class Findings
                 $chains[$node] = $chain;
             }
             $inner = $chain;
-            if ($node->type === 'include') {
+            if ($node->kind === NodeType::IncludeNode) {
                 $inner[] = self::site($node->file, $node->start, $node->end);
             }
             foreach ($node->children ?? [] as $child) {

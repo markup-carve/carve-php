@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -76,7 +77,7 @@ final class Expander
     private function walk(Node $parent, ?string $from, int $depth, array $ancestors): void
     {
         foreach ($parent->children ?? [] as $child) {
-            if ($child->type !== 'include') {
+            if ($child->kind !== NodeType::IncludeNode) {
                 $this->walk($child, $from, $depth, $ancestors);
 
                 continue;
@@ -301,7 +302,7 @@ final class Expander
                     continue;
                 }
                 if ($bom !== 0) {
-                    $holder = new Node('document');
+                    $holder = Node::of(NodeType::Document);
                     $holder->children = [$definition];
                     $this->offset($holder, $bom);
                 }
@@ -319,7 +320,7 @@ final class Expander
     {
         $out = [];
         foreach ($document->children ?? [] as $child) {
-            if ($child->type === 'abbreviation_def' && is_string($child->f['key'] ?? null)) {
+            if ($child->kind === NodeType::AbbreviationDef && is_string($child->f['key'] ?? null)) {
                 $out[Chars::fold($child->f['key'])] ??= is_string($child->f['expansion'] ?? null)
                     ? $child->f['expansion'] : '';
             }
@@ -335,7 +336,7 @@ final class Expander
     {
         $out = [];
         foreach ($document->children ?? [] as $child) {
-            if ($child->type === 'link_reference_definition' && is_string($child->f['key'] ?? null)) {
+            if ($child->kind === NodeType::LinkReferenceDefinition && is_string($child->f['key'] ?? null)) {
                 $out[Chars::fold($child->f['key'])] = true;
             }
         }
@@ -349,7 +350,7 @@ final class Expander
         if ($end > 0 && $selected[$end - 1] === "\r" && str_ends_with($selected, "\r\n")) {
             $end--;
         }
-        $code = Node::at('code_block', $start, $start + $end);
+        $code = Node::span(NodeType::CodeBlock, $start, $start + $end);
         $code->f['value'] = $selected === '' ? '' : str_replace("\r\n", "\n", $selected)
             . (str_ends_with($selected, "\n") ? '' : "\n");
         if (is_string($syntax)) {

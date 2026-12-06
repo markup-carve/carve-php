@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -255,7 +256,7 @@ trait ParseOperations
             SnippetExpander::markDefinitions($doc);
             [$view, $transformEntries] = self::transformWithoutCollector($doc, $opts, $transforms);
             // The parse findings name nodes of the resolved document, which a transformed view does not hold.
-            $findingsRoot = $view ?? new Node('document');
+            $findingsRoot = $view ?? Node::of(NodeType::Document);
             if ($view !== null) {
                 SnippetExpander::carry($doc, $view);
                 $doc = $view;
@@ -391,7 +392,7 @@ trait ParseOperations
             $candidate = Extensions::copy($view);
             try {
                 [$changed, $copies] = CopyLedger::run($transform->run, $candidate);
-                if ($changed->type !== 'document') {
+                if ($changed->kind !== NodeType::Document) {
                     throw new UnexpectedValueException('document transform did not return a document');
                 }
                 if (Extensions::same($changed, $view)) {
@@ -471,7 +472,7 @@ trait ParseOperations
                 $end = $close === false ? $at + strlen($key) : $close;
             }
         } elseif ($entry['code'] === 'destination-denied') {
-            $url = $node->f[$node->type === 'image' ? 'src' : 'href'] ?? null;
+            $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
             $at = is_string($url) ? strpos($source, $url, $start) : false;
             if ($at !== false && $at < $end) {
                 $start = $at;
@@ -560,7 +561,7 @@ trait ParseOperations
         $stack = [$doc];
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'link_reference_definition' && is_string($node->f['key'] ?? null)) {
+            if ($node->kind === NodeType::LinkReferenceDefinition && is_string($node->f['key'] ?? null)) {
                 $byFile[$node->file ?? ''][Chars::fold($node->f['key'])] = true;
             }
             foreach ($node->children ?? [] as $child) {

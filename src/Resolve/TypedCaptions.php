@@ -103,7 +103,7 @@ final class TypedCaptions
             }
             $before = [];
             foreach ($content->nodes as $inline) {
-                if ($inline->type === NodeType::CaptionNumber->value) {
+                if ($inline->kind === NodeType::CaptionNumber) {
                     return [$inline, $before];
                 }
                 $before[] = $inline;

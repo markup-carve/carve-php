@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Lint\Layout as LintLayout;
 use MarkupCarve\Carve\Node;
 
@@ -96,16 +97,16 @@ final class LayoutBuilder
     private function walk(Node $node, string $path, ?array $blanks, int $quotes, bool $inCaption): void
     {
         $this->entry($node, $path, $blanks, $quotes);
-        if ($node->type === 'block_quote' && ($node->layout['fenced'] ?? null) === false) {
+        if ($node->kind === NodeType::BlockQuote && ($node->layout['fenced'] ?? null) === false) {
             $quotes++;
         }
-        $inner = $inCaption || $node->type === 'caption';
+        $inner = $inCaption || $node->kind === NodeType::Caption;
         $title = $node->f['title'] ?? null;
         if (is_array($title)) {
             $this->list($title, $path . '/title', $node, $quotes, false, $inner);
         }
         // C2-N-082: the blocks of an expanded include have no entries.
-        if ($node->children !== null && $node->type !== 'include') {
+        if ($node->children !== null && $node->kind !== NodeType::IncludeNode) {
             $blocks = !$inner && isset(self::BLOCK_PARENTS[$node->type]);
             $this->list($node->children, $path . '/children', $node, $quotes, $blocks, $inner);
         }
@@ -140,7 +141,7 @@ final class LayoutBuilder
         foreach ($slots as $name => $list) {
             if (is_array($list)) {
                 // C2-X-041: the `title` slot of a tab holds inline nodes, the other standard slots blocks.
-                $blocks = !$inner && $node->type === 'block_extension' && $name !== 'title';
+                $blocks = !$inner && $node->kind === NodeType::BlockExtension && $name !== 'title';
                 $this->list($list, $path . '/slots/' . self::escape((string)$name), $node, $quotes, $blocks, $inner);
             }
         }
@@ -158,7 +159,7 @@ final class LayoutBuilder
      */
     private function list(array $list, string $path, Node $parent, int $quotes, bool $blocks, bool $inCaption): void
     {
-        $limit = $parent->end >= 0 && !in_array($parent->type, ['document', 'block_quote'], true)
+        $limit = $parent->end >= 0 && !in_array($parent->kind, [NodeType::Document, NodeType::BlockQuote], true)
             ? $parent->end : strlen($this->lines->s);
         $previousEnd = max(0, $parent->start);
         $list = array_values($list);
@@ -204,10 +205,10 @@ final class LayoutBuilder
         unset($facts['refEnd'], $facts['wrapAt'], $facts['spansRows'], $facts['spansCols'], $facts['cellWraps']);
         unset($facts['parsedSnippetUse'], $facts['parsedSnippetDefinition']);
         $facts += $this->sourceFacts($node, $path, $quotes);
-        if ($node->type === 'table_cell') {
+        if ($node->kind === NodeType::TableCell) {
             $facts += $this->wraps($node, $path);
         }
-        if ($node->type === 'caption') {
+        if ($node->kind === NodeType::Caption) {
             // C2-L-054: a parse gives every caption the attachment `preceding`.
             $facts['attachment'] = 'preceding';
         }
@@ -216,9 +217,9 @@ final class LayoutBuilder
             $facts['blankLinesAfter'] = $this->lines->blankAfter(
                 $end,
                 $blanks[1],
-                $node->type === 'block_quote' ? $quotes + 1 : $quotes,
+                $node->kind === NodeType::BlockQuote ? $quotes + 1 : $quotes,
             );
-            if ($node->type === 'block_quote' && $facts['blankLinesAfter'] === 0) {
+            if ($node->kind === NodeType::BlockQuote && $facts['blankLinesAfter'] === 0) {
                 $facts['blankLinesAfter'] = $this->lines->blankAfter($end, $blanks[1], $quotes);
             }
         }
@@ -248,7 +249,7 @@ final class LayoutBuilder
             return [];
         }
         $facts = [];
-        if (in_array($node->type, ['list_item', 'definition_description', 'footnote'], true)) {
+        if (in_array($node->kind, [NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote], true)) {
             $this->measure->register($path, [
                 'type' => $node->type,
                 'pos' => ['startOffset' => $node->start, 'endOffset' => $node->end],
@@ -297,7 +298,7 @@ final class LayoutBuilder
                     $after + 1,
                     strspn($source, " \t", $after + 1, max(0, $firstEnd - $after - 1)),
                 );
-            } elseif ($node->type === 'definition_term') {
+            } elseif ($node->kind === NodeType::DefinitionTerm) {
                 $after = $node->start + 2;
                 $facts['metadataSeparatorRaw'] = substr(
                     $source,
@@ -317,7 +318,7 @@ final class LayoutBuilder
     {
         $source = $this->lines->s;
         $facts = [];
-        if ($node->type === 'code_block' && isset($source[$node->start]) && in_array($source[$node->start], ['`', '~'], true)) {
+        if ($node->kind === NodeType::CodeBlock && isset($source[$node->start]) && in_array($source[$node->start], ['`', '~'], true)) {
             $char = $source[$node->start];
             $facts['openerRaw'] = str_repeat($char, strspn($source, $char, $node->start));
             $last = $this->lines->lineStart(max($node->start, $node->end - 1));
@@ -335,7 +336,7 @@ final class LayoutBuilder
     private function commentFacts(Node $node, int $quotes): array
     {
         $facts = [];
-        if ($node->type === 'comment' && $quotes > 0) {
+        if ($node->kind === NodeType::Comment && $quotes > 0) {
             $line = $this->lines->lineStart($node->start);
             [$prefix, $marks] = $this->lines->prefix($line, $node->start, $quotes);
             if ($marks === $quotes && $prefix > $line) {
@@ -386,7 +387,7 @@ final class LayoutBuilder
 
     private function paragraphAt(Node $node, int $offset): bool
     {
-        if ($node->type === 'paragraph' && $node->start <= $offset && $offset < $node->end) {
+        if ($node->kind === NodeType::Paragraph && $node->start <= $offset && $offset < $node->end) {
             return true;
         }
         foreach ($node->children ?? [] as $child) {
@@ -446,7 +447,7 @@ final class LayoutBuilder
     private function rawRef(Node $node, int $stop, int $quotes): string
     {
         // C2-L-049: from the opening bracket, without the `!` of an image.
-        $start = $node->start + ($node->type === 'image' ? 1 : 0);
+        $start = $node->start + ($node->kind === NodeType::Image ? 1 : 0);
 
         return $this->lines->joined($start, $stop, $quotes);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
@@ -345,7 +346,7 @@ final class Linter
     private static function declaresBelow02(Node $document): bool
     {
         $first = $document->children[0] ?? null;
-        if ($first === null || $first->type !== 'frontmatter' || $first->start > 3) {
+        if ($first === null || $first->kind !== NodeType::Frontmatter || $first->start > 3) {
             return false;
         }
         $value = $first->f['value'] ?? null;

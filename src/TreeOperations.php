@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use Composer\InstalledVersions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
@@ -323,7 +324,7 @@ trait TreeOperations
      */
     public static function tableGrid(Node $table): array
     {
-        if ($table->type !== 'table') {
+        if ($table->kind !== NodeType::Table) {
             throw new OptionError('tableGrid: not a table node but ' . $table->type);
         }
 

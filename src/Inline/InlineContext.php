@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -134,11 +135,11 @@ final class InlineContext
      */
     private function define(Node $node, string $key): void
     {
-        if ($node->type === 'link_reference_definition') {
+        if ($node->kind === NodeType::LinkReferenceDefinition) {
             $this->linkKeys[$key] = true;
-        } elseif ($node->type === 'footnote') {
+        } elseif ($node->kind === NodeType::Footnote) {
             $this->footnoteKeys[$key] = true;
-        } elseif ($node->type === 'abbreviation_def') {
+        } elseif ($node->kind === NodeType::AbbreviationDef) {
             $expansion = $node->f['expansion'] ?? '';
             // C2-B-084: the first definition of a term counts.
             if (!isset($this->abbreviations[$key])) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Generated\Tables;
 use stdClass;
@@ -518,7 +519,7 @@ final class DataAttributes
                 $kept[$pair[0]] = true;
             }
         }
-        $span = $owner->type === 'span';
+        $span = $owner->kind === NodeType::Span;
         $quote = $span && self::quoteOutermost($semantic, $kept);
         $count = count($parts);
         foreach ($parts as $at => $part) {

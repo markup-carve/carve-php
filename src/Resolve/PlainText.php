@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use Closure;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
@@ -191,11 +192,11 @@ final class PlainText
             return self::FIXED[$type];
         }
 
-        return match ($type) {
-            'smart_punctuation', 'autolink', 'caption_number' => self::derived($node),
-            'ruby' => self::ruby($node, $symbols),
-            'symbol' => self::symbol($node, $symbols),
-            'inline_extension' => ($node->f['name'] ?? '') === 'index' ? '' : self::of($node->children ?? [], $symbols),
+        return match ($node->kind) {
+            NodeType::SmartPunctuation, NodeType::Autolink, NodeType::CaptionNumber => self::derived($node),
+            NodeType::Ruby => self::ruby($node, $symbols),
+            NodeType::Symbol => self::symbol($node, $symbols),
+            NodeType::InlineExtension => ($node->f['name'] ?? '') === 'index' ? '' : self::of($node->children ?? [], $symbols),
             default => self::of($node->children ?? [], $symbols),
         };
     }
@@ -209,13 +210,13 @@ final class PlainText
     {
         $f = $node->f;
 
-        return match ($node->type) {
-            'smart_punctuation' => match (true) {
+        return match ($node->kind) {
+            NodeType::SmartPunctuation => match (true) {
                 self::$source => self::str($f['source'] ?? ''),
                 self::$quotes === null => self::str($f['glyph'] ?? $f['source'] ?? ''),
                 default => self::quotedGlyph($node, self::$quotes),
             },
-            'autolink' => self::str($f['text'] ?? $f['href'] ?? ''),
+            NodeType::Autolink => self::str($f['text'] ?? $f['href'] ?? ''),
             default => is_int($f['n'] ?? null) ? (string)$f['n'] : '',
         };
     }

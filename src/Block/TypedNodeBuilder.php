@@ -17,11 +17,11 @@ final class TypedNodeBuilder
 {
     public function container(NodeType $type): Node
     {
-        return new Node($type->value, []);
+        return Node::of($type, []);
     }
 
     public function leaf(NodeType $type, int $start, int $end): Node
     {
-        return Node::at($type->value, $start, $end);
+        return Node::span($type, $start, $end);
     }
 }

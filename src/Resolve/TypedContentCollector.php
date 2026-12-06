@@ -207,8 +207,8 @@ final class TypedContentCollector
             if (isset($f['attrs']) && $f['attrs'] instanceof Attrs) {
                 $this->reserveAttrs($f['attrs']);
             }
-            $type = $node->type;
-            if ($type === 'inline_footnote') {
+            $kind = $node->kind;
+            if ($kind === NodeType::InlineFootnote) {
                 $notes[] = $node;
                 $inner = [];
                 $this->index($node->children ?? [], $inner);
@@ -216,13 +216,13 @@ final class TypedContentCollector
 
                 continue;
             }
-            if (isset(self::KEYED[$type]) && isset($f['key']) && is_string($f['key'])) {
-                if ($type === 'footnote_ref') {
+            if (isset(self::KEYED[$node->type]) && isset($f['key']) && is_string($f['key'])) {
+                if ($kind === NodeType::FootnoteRef) {
                     $notes[] = $node;
                 } else {
                     $this->refs[] = $node;
                 }
-            } elseif ($type === 'math' && isset($f['numberPrefix']) && is_string($f['numberPrefix'])) {
+            } elseif ($kind === NodeType::Math && isset($f['numberPrefix']) && is_string($f['numberPrefix'])) {
                 $this->maths[] = $node;
             }
             if ($node->children !== null) {

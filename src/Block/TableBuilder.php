@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use Closure;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -34,7 +35,7 @@ final class TableBuilder
     public static function compactEmptyParagraphs(Closure $build): mixed
     {
         $previous = self::$sharedEmptyParagraph;
-        self::$sharedEmptyParagraph = new Node('cell_paragraph');
+        self::$sharedEmptyParagraph = Node::of(NodeType::CellParagraph);
         try {
             return $build();
         } finally {
@@ -345,7 +346,7 @@ final class TableBuilder
         $footStart = $foot === null || $foot <= 0 ? count($rows) : max($head, count($rows) - $foot);
         $plan = self::bodyPlan($f->attrs, $footStart - $head);
         [$rowNodes, $width] = self::spans($rows, $head, $footStart, self::bodyStarts($plan, $head));
-        $table = Node::at('table', $f->start, $f->end);
+        $table = Node::span(NodeType::Table, $f->start, $f->end);
         $table->layout['sourceFormat'] = 'pipe';
         $attrs = $f->attrs;
         $table->f['columns'] = self::columns($width, $attrs);
@@ -578,7 +579,7 @@ final class TableBuilder
     private static function rowNode(TableItem $row, array $cells): Node
     {
         // C2-A-158: a row that a continuation row joined carries no position.
-        $node = $row->cont !== [] ? new Node('table_row', []) : Node::at('table_row', $row->start, $row->end);
+        $node = $row->cont !== [] ? Node::of(NodeType::TableRow, []) : Node::span(NodeType::TableRow, $row->start, $row->end);
         if ($row->cont !== []) {
             // C2-L-013, C2-L-019: the range from the row to its last continuation row.
             $node->layout['continuationLines'] = count($row->cont);
@@ -603,7 +604,7 @@ final class TableBuilder
     {
         if ($cell->span !== '') {
             // C2-A-158: a cell that holds a span mark spans the text between its pipes.
-            $node = Node::at('table_cell', $cell->start, $cell->end);
+            $node = Node::span(NodeType::TableCell, $cell->start, $cell->end);
             $node->children = [];
             $node->f['header'] = false;
             $node->f['span'] = $cell->span;
@@ -611,7 +612,7 @@ final class TableBuilder
             return $node;
         }
         $bare = $cell->joined || $cell->start < 0 || $cell->end < $cell->start;
-        $node = $bare ? new Node('table_cell') : Node::at('table_cell', $cell->start, $cell->end);
+        $node = $bare ? Node::of(NodeType::TableCell) : Node::span(NodeType::TableCell, $cell->start, $cell->end);
         $node->f = ['header' => $cell->header];
         if ($cell->colspan > 1) {
             $node->f['colspan'] = $cell->colspan;
@@ -627,8 +628,8 @@ final class TableBuilder
         }
         $lines = $cell->lines;
         $para = $cell->joined || $lines === []
-            ? ($lines === [] && self::$sharedEmptyParagraph !== null ? self::$sharedEmptyParagraph : new Node('cell_paragraph'))
-            : Node::at('cell_paragraph', $lines[0], $lines[1]);
+            ? ($lines === [] && self::$sharedEmptyParagraph !== null ? self::$sharedEmptyParagraph : Node::of(NodeType::CellParagraph))
+            : Node::span(NodeType::CellParagraph, $lines[0], $lines[1]);
         $para->lines = $lines;
         if ($cell->joined) {
             $para->layout['wrapAt'] = $cell->wrapAt;
@@ -662,7 +663,7 @@ final class TableBuilder
         $widthList = self::validList($widths, true) ? explode(',', (string)$widths) : [];
         $columns = [];
         for ($c = 0; $c < $width; $c++) {
-            $col = new Node('table_column');
+            $col = Node::of(NodeType::TableColumn);
             $a = trim($alignList[$c] ?? '', " \t");
             if ($a === 'left' || $a === 'right' || $a === 'center') {
                 $col->f['align'] = $a;
@@ -873,11 +874,11 @@ final class TableBuilder
         $out = [];
         $split = false;
         foreach ($groups as $group) {
-            if ($group->type === 'table_body') {
+            if ($group->kind === NodeType::TableBody) {
                 array_push($out, ...self::splitBodyGroup($group, $plan));
                 $split = true;
             } else {
-                if (!$split && $group->type === 'table_foot') {
+                if (!$split && $group->kind === NodeType::TableFoot) {
                     foreach ($plan as $body) {
                         $out[] = self::emptyBody($body);
                     }
@@ -900,7 +901,7 @@ final class TableBuilder
      */
     private static function emptyBody(array $entry): Node
     {
-        $body = new Node('table_body', []);
+        $body = Node::of(NodeType::TableBody, []);
         if ($entry['columns'] !== null) {
             $body->f['rowHeadColumns'] = $entry['columns'];
         }
@@ -921,7 +922,7 @@ final class TableBuilder
         $inBody = 0;
         $last = count($plan) - 1;
         foreach ($group->children ?? [] as $child) {
-            if ($child->type === 'table_row') {
+            if ($child->kind === NodeType::TableRow) {
                 while ($index < $last && $inBody >= $plan[$index]['rows'] + $plan[$index]['headers']) {
                     $index++;
                     $inBody = 0;
@@ -972,7 +973,7 @@ final class TableBuilder
         $r = 0;
         foreach ($items as $item) {
             if (!$item->isRow) {
-                $comment = Node::at('comment', $item->start, $item->end);
+                $comment = Node::span(NodeType::Comment, $item->start, $item->end);
                 $comment->f['form'] = 'line';
                 $comment->f['value'] = NodeFactory::v($item->value);
                 // C2-A-086: a comment before a continuation stays in the row's group.
@@ -1035,13 +1036,13 @@ final class TableBuilder
         $items = [];
         foreach ($records as $r => $fields) {
             $width = max($width, count($fields));
-            $row = new Node('table_row', []);
+            $row = Node::of(NodeType::TableRow, []);
             foreach ($fields as $value) {
-                $cell = new Node('table_cell', []);
+                $cell = Node::of(NodeType::TableCell, []);
                 $cell->f['header'] = $r < $head;
-                $para = new Node('cell_paragraph', []);
+                $para = Node::of(NodeType::CellParagraph, []);
                 if ($value !== '') {
-                    $text = new Node('text');
+                    $text = Node::of(NodeType::Text);
                     $text->f['value'] = $value;
                     $para->children[] = $text;
                 }
@@ -1051,7 +1052,7 @@ final class TableBuilder
             $rowNodes[] = $row;
             $items[] = new TableItem(true, -1, -1);
         }
-        $table = Node::at('table', $f->start, $f->end);
+        $table = Node::span(NodeType::Table, $f->start, $f->end);
         // C2-L-023, C2-L-057
         $table->layout['sourceFormat'] = $sep === ',' ? 'csv' : 'tsv';
         if ($declared !== null) {
