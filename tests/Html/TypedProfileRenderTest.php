@@ -50,6 +50,11 @@ final class TypedProfileRenderTest extends TestCase
                 "``` php\necho 1;\n```\n\n: term\n  : description\n",
                 RenderProfile::Minimal,
             ],
+            'comment: notes are no part of the profile, so marks write their text' => [
+                "Text[^n] and^[inline *note*].\n\n::: footnotes\n:::\n\n[^n]: Note with\n\n    - a list\n",
+                RenderProfile::Comment,
+            ],
+            'article: notes are written' => ["# H\n\nA[^n] B^[inline].\n\n[^n]: One.\n", RenderProfile::Article],
             'article: raw content is denied' => [
                 "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
                 RenderProfile::Article,
@@ -83,8 +88,7 @@ final class TypedProfileRenderTest extends TestCase
     }
 
     /**
-     * A container whose one block the profile degrades writes it on its own line, and a numbered note counts the whole
-     * tree: both are the engine's.
+     * A container whose one block the profile degrades writes it on its own line: the engine's.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
      */
@@ -94,7 +98,6 @@ final class TypedProfileRenderTest extends TestCase
             'a degraded block in a quote' => ["> # Heading\n", RenderProfile::Comment],
             'a degraded block in a list item' => ["- ``` php\n  x\n  ```\n", RenderProfile::Minimal],
             'nesting past the limit' => ["> > > > > deep\n", RenderProfile::Comment],
-            'a footnote' => ["Text[^n].\n\n[^n]: Note.\n", RenderProfile::Comment],
         ];
     }
 

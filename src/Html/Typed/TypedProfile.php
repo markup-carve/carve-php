@@ -112,6 +112,12 @@ final class TypedProfile
     public readonly bool $deniedLinksAsText;
 
     /**
+     * True where the profile admits notes, false where it admits no part of them, so no note is numbered and each mark
+     * writes its text (C2-H-165); null for a profile that admits some parts, which the engine writes.
+     */
+    public readonly ?bool $notes;
+
+    /**
      * The blocks the engine degrades, by object id.
      *
      * @var array<int, true>
@@ -135,6 +141,16 @@ final class TypedProfile
         $this->links = $this->allowsInlineType(NodeType::Link->value);
         $this->headings = $this->allowsBlockType(NodeType::Heading->value);
         $this->deniedLinksAsText = $name === RenderProfile::Comment->value;
+        $parts = [
+            $this->allowsInlineType(NodeType::FootnoteRef->value),
+            $this->allowsInlineType(NodeType::InlineFootnote->value),
+            $this->allowsBlockType(NodeType::Footnote->value),
+        ];
+        $this->notes = match (count(array_filter($parts))) {
+            3 => true,
+            0 => false,
+            default => null,
+        };
     }
 
     /**
@@ -158,8 +174,14 @@ final class TypedProfile
         while ($stack !== []) {
             [$node, $level, $inDegraded, $atTop] = array_pop($stack);
             // Notes are numbered over the whole tree, degraded blocks included.
-            if ($node instanceof Footnote || $node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+            $note = $this->notes !== true
+                && ($node instanceof Footnote || $node instanceof FootnoteRef || $node instanceof InlineFootnote);
+            if ($note && ($this->notes === null || ($strict && $node instanceof Footnote))) {
                 return false;
+            }
+            if ($note && $node instanceof Footnote) {
+                // C2-H-165: a definition writes nothing at its place, and its content nowhere.
+                continue;
             }
             if (!$inDegraded) {
                 if ($node instanceof ListNode || $node instanceof BlockQuote || $node instanceof Div || $node instanceof Admonition) {
@@ -266,10 +288,21 @@ final class TypedProfile
             $node instanceof SoftBreak, $node instanceof HardBreak => ' ',
             $node instanceof NonBreakingSpace => "\u{00A0}",
             $node instanceof Comment, $node instanceof CriticComment, $node instanceof CaptionNumber => '',
+            default => $this->namedText($node, $plain),
+        };
+    }
+
+    /**
+     * C2-H-165: the text of a node that names, marks or points somewhere, behind the sign of its kind.
+     */
+    private function namedText(InlineContent $node, TypedPlainText $plain): string
+    {
+        return match (true) {
             $node instanceof Symbol => ':' . $node->name . ':',
             $node instanceof Mention => '@' . $node->target,
             $node instanceof Tag => '#' . $node->name,
             $node instanceof Abbreviation => $node->key,
+            $node instanceof FootnoteRef => '[^' . $node->key . ']',
             $node instanceof Image => '[img: ' . ($node->alt ?? '') . ']',
             $node instanceof SmartPunctuation => $plain->of([$node]),
             $node instanceof Autolink => $node->text ?? $node->href,
@@ -286,7 +319,7 @@ final class TypedProfile
             !$node instanceof Emphasis && !$node instanceof Strong && !$node instanceof Delete && !$node instanceof Insert
             && !$node instanceof Highlight && !$node instanceof Strike && !$node instanceof Subscript
             && !$node instanceof Superscript && !$node instanceof Underline && !$node instanceof SmallCaps
-            && !$node instanceof Span && !$node instanceof Link
+            && !$node instanceof Span && !$node instanceof Link && !$node instanceof InlineFootnote
         ) {
             throw new UnsupportedNode();
         }

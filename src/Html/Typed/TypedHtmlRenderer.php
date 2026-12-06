@@ -273,15 +273,32 @@ final class TypedHtmlRenderer
             array_pop($open);
             $out[] = $this->pad(count($open)) . '</section>';
         }
+        $section = $placing === null ? $this->notesSection($doc, $definitions) : null;
+        if ($section !== null) {
+            $out[] = $section;
+        }
+
+        return implode("\n", $out);
+    }
+
+    /**
+     * C2-H-093: the notes after the document's blocks, where no directive placed them. A profile that admits no part
+     * of the notes writes none (C2-H-165).
+     */
+    private function notesSection(Document $doc, bool $definitions): ?string
+    {
+        if ($this->inline->profile?->notes === false) {
+            return null;
+        }
         // A mark inside a definition no mark reaches still numbers its note (RenderState scans the whole tree).
         if ($this->inline->notes === null && $definitions) {
             $this->inline->notes = new TypedNotes($doc);
         }
-        if ($placing === null && $this->inline->notes !== null && $this->inline->notes->notes !== []) {
-            $out[] = (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
+        if ($this->inline->notes === null || $this->inline->notes->notes === []) {
+            return null;
         }
 
-        return implode("\n", $out);
+        return (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
     }
 
     /**
@@ -294,12 +311,14 @@ final class TypedHtmlRenderer
     {
         $definitions = false;
         $placing = null;
+        // A profile that admits no part of the notes numbers none and places none (C2-H-165).
+        $notes = $this->inline->profile?->notes !== false;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
-            $definitions = $definitions || $child instanceof Footnote;
-            if ($placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
+            $definitions = $definitions || ($notes && $child instanceof Footnote);
+            if ($notes && $placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
                 $placing = $child;
             }
         }
