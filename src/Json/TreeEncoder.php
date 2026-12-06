@@ -160,19 +160,19 @@ final class TreeEncoder
     }
 
     /**
-     * `renderViewJson()` of a subtree, with the positions of the sources it was read from.
+     * The render-view shape of a subtree as the encoder's array form, positions from `$sources` (`''` is the main source).
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<string, string> $sources File to text; `''` is the main source.
+     * @param array<string, string> $sources
+     *
+     * @return array<string, mixed>
      */
-    public static function subtreeViewJson(Node $node, array $sources): string
+    public static function subtreeView(Node $node, array $sources): array
     {
         $encoder = new self();
         $encoder->renderView = true;
-        $out = '';
-        self::canonicalJson($encoder->encode($node, $sources[''] ?? null, $sources), $out);
 
-        return $out;
+        return $encoder->encode($node, $sources[''] ?? null, $sources);
     }
 
     public static function materializeRenderOrigins(Node $root, ?string $source): void
@@ -401,7 +401,7 @@ final class TreeEncoder
      *
      * @param array<mixed> $value
      */
-    private static function sortKeys(array &$value): void
+    public static function sortKeys(array &$value): void
     {
         $keys = array_keys($value);
         if (preg_match('/[\x80-\xFF]/', implode('', $keys)) !== 1) {

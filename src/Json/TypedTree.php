@@ -35,6 +35,8 @@ final class TypedTree
      */
     private const RELEASE_EVERY = 4096;
 
+    private const INT_MIN = -9.2233720368547758E18;
+
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
 
@@ -45,17 +47,33 @@ final class TypedTree
      */
     private static array $plans = [];
 
+    /**
+     * @var array<string, class-string>
+     */
+    private static array $classes = [];
+
+    /**
+     * Item types of a documented list type, by the type.
+     *
+     * @var array<string, list<string>|null>
+     */
+    private static array $listItems = [];
+
     private int $converted = 0;
 
     /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     public static function fromInternal(Node $root, ?string $source): Document
     {
-        $value = json_decode(TreeEncoder::json($root, $source), false, 4096, JSON_THROW_ON_ERROR);
-        assert($value instanceof stdClass);
+        $node = (new self())->node((new TreeEncoder())->encode($root, $source));
+        if (!$node instanceof Document) {
+            throw new TreeError('tree root is not a document', '');
+        }
 
-        return self::document($value);
+        return $node;
     }
 
     /**
@@ -90,18 +108,13 @@ final class TypedTree
     }
 
     /**
-     * The readonly node of one node's AST JSON.
+     * The readonly node of one node in the engine encoder's array form.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @param array<string, mixed> $encoded
      */
-    public static function nodeOf(string $json): TypedNode
+    public static function fromEncoded(array $encoded): TypedNode
     {
-        $value = json_decode($json, false, 4096, JSON_THROW_ON_ERROR);
-        if (!$value instanceof stdClass) {
-            throw new TreeError('not a node', '');
-        }
-
-        return (new self())->node($value);
+        return (new self())->node($encoded);
     }
 
     /**
@@ -189,22 +202,26 @@ final class TypedTree
                 }
             }
         }
-        $value = json_decode(TreeEncoder::json($node, null), false, 4096, JSON_THROW_ON_ERROR);
-        assert($value instanceof stdClass);
+        $value = (new TreeEncoder())->encode($node, null);
         if ($children !== null) {
-            $value->children = $children;
+            $value['children'] = $children;
         }
 
         return $this->node($value);
     }
 
-    private function node(stdClass $value): TypedNode
+    /**
+     * @param \stdClass|array<array-key, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private function node(stdClass|array $value): TypedNode
     {
-        $type = $value->type ?? null;
+        $type = is_array($value) ? $value['type'] ?? null : $value->type ?? null;
         if (!is_string($type)) {
             throw new TreeError('node without a type', '');
         }
-        $class = $this->nodeClass($type);
+        $class = self::$classes[$type] ??= $this->nodeClass($type);
         $node = $this->construct($class, $value);
         assert($node instanceof TypedNode);
 
@@ -230,11 +247,20 @@ final class TypedTree
 
     /**
      * @param class-string $class
-     * @param \stdClass $value
+     * @param \stdClass|array<array-key, mixed> $value
      */
-    private function construct(string $class, stdClass $value): object
+    private function construct(string $class, stdClass|array $value): object
     {
         $args = [];
+        if (is_array($value)) {
+            foreach ($this->plan($class) as [$name, $types]) {
+                if (array_key_exists($name, $value)) {
+                    $args[$name] = $this->decode($types, $value[$name], $class);
+                }
+            }
+
+            return new $class(...$args);
+        }
         foreach ($this->plan($class) as [$name, $types]) {
             if (property_exists($value, $name)) {
                 // Taken out of the decoded object, so each decoded node is freed once its readonly node exists.
@@ -249,6 +275,7 @@ final class TypedTree
 
     /**
      * A decoded JSON value (`mixed`, as `json_decode()` gives it) as the constructor argument its documented type names.
+     * In the encoder's array form an object is an array with string keys.
      *
      * @param list<string> $types
      * @param mixed $value
@@ -260,22 +287,84 @@ final class TypedTree
             return $value;
         }
         if ($types === [JsonValue::class]) {
-            return new JsonValue(json_encode($value, self::JSON_FLAGS));
+            return new JsonValue($this->jsonValue($value));
         }
-        if (is_float($value) && !in_array('float', $types, true) && floor($value) === $value) {
-            return (int)$value;
+        if (is_float($value) && floor($value) === $value && $value >= self::INT_MIN && $value < -self::INT_MIN) {
+            // The JSON text spells an integral number without a fraction, so it reads back as an integer where PHP has one.
+            $value = (int)$value;
         }
         if (is_int($value) && !in_array('int', $types, true) && in_array('float', $types, true)) {
             return (float)$value;
         }
+        if (is_string($value)) {
+            return self::utf8($value);
+        }
         if (is_array($value)) {
-            return $this->decodeList($types, $value, $owner);
+            return $value === [] || array_is_list($value)
+                ? $this->decodeArray($types, $value, $owner)
+                : $this->decodeObject($types, $value, $owner);
         }
         if ($value instanceof stdClass) {
             return $this->decodeObject($types, $value, $owner);
         }
 
         return $value;
+    }
+
+    /**
+     * An empty array is an empty object where the field holds one.
+     *
+     * @param list<string> $types
+     * @param array<array-key, mixed> $value
+     * @param class-string $owner
+     *
+     * @return object|array<array-key, mixed>
+     */
+    private function decodeArray(array $types, array &$value, string $owner): object|array
+    {
+        if ($value === [] && $this->listItem($types) === null && $this->objectType($types)) {
+            return $this->decodeObject($types, $value, $owner);
+        }
+
+        return $this->decodeList($types, $value, $owner);
+    }
+
+    /**
+     * @param list<string> $types
+     */
+    private function objectType(array $types): bool
+    {
+        foreach ($types as $type) {
+            if (str_starts_with($type, 'array<string, ') || str_starts_with($type, 'array<array-key, ')) {
+                return true;
+            }
+            if (class_exists($type) || interface_exists($type)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string> $types
+     *
+     * @return list<string>|null
+     */
+    private function listItem(array $types): ?array
+    {
+        $key = implode('|', $types);
+        if (!array_key_exists($key, self::$listItems)) {
+            $item = null;
+            foreach ($types as $type) {
+                if (preg_match('/^array<int, (.+)>$/', $type, $m) === 1) {
+                    $item = $this->union($m[1]);
+                }
+            }
+            self::$listItems[$key] = $item;
+        }
+
+        return self::$listItems[$key];
     }
 
     /**
@@ -287,14 +376,9 @@ final class TypedTree
      */
     private function decodeList(array $types, array &$value, string $owner): array
     {
-        $item = null;
-        foreach ($types as $type) {
-            if (preg_match('/^array<int, (.+)>$/', $type, $m) === 1) {
-                $item = $this->union($m[1]);
-            }
-        }
+        $item = $this->listItem($types);
         if ($item === null) {
-            return $value;
+            return array_map(static fn (mixed $entry): mixed => is_string($entry) ? self::utf8($entry) : $entry, $value);
         }
         $out = [];
         foreach (array_keys($value) as $key) {
@@ -308,14 +392,14 @@ final class TypedTree
 
     /**
      * @param list<string> $types
-     * @param \stdClass $value
+     * @param \stdClass|array<array-key, mixed> $value
      * @param class-string $owner
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      *
      * @return object|array<string, mixed>
      */
-    private function decodeObject(array $types, stdClass $value, string $owner): object|array
+    private function decodeObject(array $types, stdClass|array $value, string $owner): object|array
     {
         foreach ($types as $type) {
             if (preg_match('/^array<(?:string|array-key), (.+)>$/', $type, $m) === 1) {
@@ -332,24 +416,54 @@ final class TypedTree
     }
 
     /**
+     * Keys in JCS order (C2-A-217), as the AST JSON text gives them.
+     *
      * @param list<string> $item
-     * @param \stdClass $value
+     * @param \stdClass|array<array-key, mixed> $value
      * @param class-string $owner
      *
      * @return array<string, mixed>
      */
-    private function decodeMap(array $item, stdClass $value, string $owner): array
+    private function decodeMap(array $item, stdClass|array $value, string $owner): array
     {
+        if (is_array($value)) {
+            $entries = $value;
+            TreeEncoder::sortKeys($entries);
+        } else {
+            $entries = get_object_vars($value);
+        }
         $out = [];
-        foreach (get_object_vars($value) as $key => $entry) {
+        foreach ($entries as $key => $entry) {
             $types = $item;
             if ($item === ['MarkupCarve\\Carve\\Ast\\Value\\DataValue']) {
                 $types = [$this->dataClass((string)$key, $owner)];
             }
-            $out[(string)$key] = $this->decode($types, $entry, $owner);
+            $out[self::utf8((string)$key)] = $this->decode($types, $entry, $owner);
         }
 
         return $out;
+    }
+
+    /**
+     * The JSON text of an opaque value as its decoded JCS form encodes it.
+     */
+
+    /**
+     * A string as the JSON text spells it: malformed UTF-8 becomes U+FFFD, as the encoder's text does.
+     */
+    private static function utf8(string $value): string
+    {
+        if (mb_check_encoding($value, 'UTF-8')) {
+            return $value;
+        }
+        $decoded = json_decode((string)json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
+
+        return is_string($decoded) ? $decoded : '';
+    }
+
+    private function jsonValue(mixed $value): string
+    {
+        return json_encode(json_decode(TreeEncoder::canonical($value), false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
     }
 
     /**
@@ -370,19 +484,19 @@ final class TypedTree
 
     /**
      * @param class-string $class
-     * @param \stdClass $value
+     * @param \stdClass|array<array-key, mixed> $value
      * @param class-string $owner
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
-    private function decodeClass(string $class, stdClass $value, string $owner): object
+    private function decodeClass(string $class, stdClass|array $value, string $owner): object
     {
         if (is_a($class, TypedNode::class, true) || $class === BlockContent::class || $class === InlineContent::class) {
             return $this->node($value);
         }
         $reflection = new ReflectionClass($class);
         if ($reflection->isAbstract()) {
-            $kind = $value->kind ?? null;
+            $kind = is_array($value) ? $value['kind'] ?? null : $value->kind ?? null;
             $variant = is_string($kind) ? $class . str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $kind))) : '';
             if (!class_exists($variant)) {
                 throw new TreeError('unknown variant of ' . $class . ' in ' . $owner, '');

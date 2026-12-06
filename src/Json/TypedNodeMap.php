@@ -42,10 +42,7 @@ final class TypedNodeMap
 
     public function typed(Node $node): TypedNode
     {
-        $json = $this->sources === []
-            ? TreeEncoder::renderViewJson($node, null)
-            : TreeEncoder::subtreeViewJson($node, $this->sources);
-        $typed = TypedTree::nodeOf($json);
+        $typed = TypedTree::fromEncoded(TreeEncoder::subtreeView($node, $this->sources));
         $this->pair($typed, $node);
 
         return $typed;
