@@ -73,6 +73,20 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('hello', $list->children[0]->children[0]->children[0]->value);
     }
 
+    public function testWholeInlineAtomsCloseWithTypedChildrenAndPositions(): void
+    {
+        foreach (['*hello*' => 'strong', '/hello/' => 'emphasis', '`hello`' => 'code'] as $source => $kind) {
+            $sink = new TypedTreeSink($source);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            $atom = $sink->root->children[0]->children[0];
+            self::assertSame($kind, $atom->type()->value);
+            self::assertSame(0, $atom->pos?->startOffset);
+            self::assertSame(strlen($source), $atom->pos?->endOffset);
+        }
+    }
+
     public function testNestedQuoteClosesIntoItsParent(): void
     {
         $source = "> ***\n";

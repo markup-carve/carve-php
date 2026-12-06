@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
@@ -26,8 +28,10 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -36,6 +40,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\Finisher;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -173,6 +178,10 @@ final class TypedLeafFactory
         if ($value === '') {
             return [];
         }
+        $atom = $this->inlineAtom($value, $start);
+        if ($atom !== null) {
+            return [$atom];
+        }
         if (strcspn($value, Scanner::SPECIALS) !== strlen($value) || Finisher::replaces($value)) {
             throw new LogicException('Tokenized inline closure is not implemented');
         }
@@ -183,6 +192,31 @@ final class TypedLeafFactory
                 pos: $this->positions?->typedPosition($start, $start + strlen($value)),
             ),
         ];
+    }
+
+    private function inlineAtom(string $value, int $start): ?InlineContent
+    {
+        $length = strlen($value);
+        if ($length < 3 || $value[0] !== $value[-1]) {
+            return null;
+        }
+        $mark = $value[0];
+        $inner = substr($value, 1, -1);
+        $end = $start + $length;
+        if ($mark === '`' && strcspn($inner, "`\r\n") === strlen($inner)) {
+            return new Code(Utf8::repairIfNeeded($inner), pos: $this->positions?->typedPosition($start, $end));
+        }
+        if (
+            ($mark !== '*' && $mark !== '/') || !ctype_alnum($inner[0]) || !ctype_alnum($inner[-1])
+            || strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)
+        ) {
+            return null;
+        }
+        $child = new Text(Utf8::repairIfNeeded($inner), pos: $this->positions?->typedPosition($start + 1, $end - 1));
+
+        return $mark === '*'
+            ? new Strong([$child], pos: $this->positions?->typedPosition($start, $end))
+            : new Emphasis([$child], pos: $this->positions?->typedPosition($start, $end));
     }
 
     /**
