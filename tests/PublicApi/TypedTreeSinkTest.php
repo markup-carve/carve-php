@@ -357,4 +357,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertTrue($table->children[0]->children[0]->children[0]->header);
         self::assertSame('Apples', $table->children[1]->children[0]->children[0]->children[0]->children[0]->value);
     }
+
+    public function testCaptionedPipeTableTakesInterveningComment(): void
+    {
+        $source = "|= Name |\n%% c\n^ Caption\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertCount(1, $sink->root->children);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame('Caption', $table->caption?->children[0]->children[0]->value);
+        self::assertSame('comment', $table->children[1]->type()->value);
+    }
 }

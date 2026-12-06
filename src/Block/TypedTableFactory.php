@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell as ClosedCell;
@@ -14,6 +15,7 @@ use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.
@@ -33,9 +35,22 @@ final class TypedTableFactory
         }
         $head = [];
         $body = [];
+        $trailing = [];
         $width = 0;
         $readingHead = true;
         foreach ($frame->rows as $item) {
+            if (!$item->isRow) {
+                $trailing[] = new Comment(
+                    'line',
+                    Utf8::repairIfNeeded($item->value),
+                    pos: $this->positions?->typedPosition($item->start, $item->end),
+                );
+
+                continue;
+            }
+            if ($trailing !== []) {
+                throw new LogicException('Typed comments between table rows are not implemented');
+            }
             $this->checkRow($item);
             $width = max($width, count($item->cells));
             $row = $this->row($item);
@@ -53,6 +68,7 @@ final class TypedTableFactory
         if ($body !== []) {
             $groups[] = new TableBody($body, pos: $this->groupPosition($body));
         }
+        array_push($groups, ...$trailing);
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $columns[] = new TableColumn();
@@ -63,8 +79,8 @@ final class TypedTableFactory
 
     private function checkRow(TableItem $item): void
     {
-        if (!$item->isRow || $item->attrs !== null || $item->cont !== []) {
-            throw new LogicException('Typed table comments and continuation rows are not implemented');
+        if ($item->attrs !== null || $item->cont !== []) {
+            throw new LogicException('Typed table row attributes and continuations are not implemented');
         }
         foreach ($item->cells as $cell) {
             if (

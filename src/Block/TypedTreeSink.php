@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -169,14 +170,14 @@ final class TypedTreeSink implements Sink
             }
             if ($child instanceof TypedFrameBuilder) {
                 if (NodeType::tryFrom($child->frame->node) === NodeType::FigureGroup) {
-                    array_push($child->children, ...$this->figureComments($builder, $at));
+                    array_push($child->children, ...$this->captionComments($builder, $at));
                 }
                 $child->caption = $caption;
 
                 return;
             }
-            if ($child instanceof FigureGroup && $at + 1 < count($builder->children)) {
-                $child = $child->withChildren([...$child->children, ...$this->figureComments($builder, $at)]);
+            if (($child instanceof FigureGroup || $child instanceof Table) && $at + 1 < count($builder->children)) {
+                $child = $child->withChildren([...$child->children, ...$this->captionComments($builder, $at)]);
             }
             $target->handle = $this->leaves->withCaption($child, $caption, $target);
             array_splice($builder->children, $at, 1, [$target->handle]);
@@ -192,12 +193,12 @@ final class TypedTreeSink implements Sink
      *
      * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
      */
-    private function figureComments(TypedFrameBuilder $parent, int $at): array
+    private function captionComments(TypedFrameBuilder $parent, int $at): array
     {
         $followers = array_slice($parent->children, $at + 1);
         foreach ($followers as $follower) {
             if (!$follower instanceof Comment) {
-                throw new LogicException('Figure caption followers must be comments');
+                throw new LogicException('Caption followers must be comments');
             }
         }
         array_splice($parent->children, $at + 1);
