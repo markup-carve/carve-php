@@ -188,7 +188,7 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 | `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\PatchError` |
 | `AstMerge::merge()` | `Carve::mergeTree($base, $ours, $theirs)`: a `Merge\MergeResult` with a merged tree without positions, or typed `MergeConflict`s and no tree (C2-T-063, C2-T-064) |
 | `SourcePatch` | `Carve::createSourcePatch(SourceSnapshot, $target)`, `Carve::applySourcePatch()`, `Carve::formatSourcePatch()`: version 2 patches with SHA-256 fingerprints and UTF-8 byte edits (C2-T-066 to C2-T-069); version 1 patches must be rebuilt |
-| `AstPatch::createReversible()/applyReversible()` | Reversible patches are removed (C2-T-044); keep a prior tree snapshot in the host and use `Carve::diffTree()` / `applyPatch()` |
+| `AstPatch::createReversible()/applyReversible()`, `formatChanges()` | `Carve::createReversibleTreePatch($before, $after)`, `Carve::applyReversibleTreePatch($tree, $patch, $direction)` and `Carve::summarizeTreeChanges($before, $after)`: version 2 patches store both operation lists and SHA-256 endpoint fingerprints (C2-T-070 to C2-T-073); version 1 patches cannot be replayed |
 | `Stamp::read()/needsReview()` | No stamp API in 0.2; store source fingerprint and review state in the host |
 | `Exception\AstDecodeException`, `Exception\AstEnvelope*Exception` | `Json\TreeError` from `Carve::decodeTree()`, with `reason` and a JSON `pointer` |
 

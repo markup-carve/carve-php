@@ -1,0 +1,278 @@
+{
+    "description": "The reversible-tree-patch cases of markup-carve/carve spec/0.2/conformance/restore-capabilities.json at c49e67f3ff (staged, C2-T-070 to C2-T-073).",
+    "cases": [
+        {
+            "id": "CC-3195",
+            "draftId": "R01",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Before and after both parse `a` with one final line feed; expect both patches empty, equal fingerprints and empty summary.",
+            "status": "staged",
+            "input": {
+                "before": "a\n",
+                "after": "a\n"
+            },
+            "expected": {
+                "forward": [],
+                "inverse": [],
+                "fingerprintsEqual": true,
+                "summary": []
+            }
+        },
+        {
+            "id": "CC-3196",
+            "draftId": "R02",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Before `a`, after `b`; expect F equals after, I equals before, and one text-field change.",
+            "status": "staged",
+            "input": {
+                "before": "a\n",
+                "after": "b\n"
+            },
+            "expected": {
+                "forwardChildren": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    }
+                ],
+                "inverseChildren": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a"
+                            }
+                        ]
+                    }
+                ],
+                "summary": [
+                    {
+                        "kind": "changed",
+                        "path": "/children/0/children/0",
+                        "field": "value"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "CC-3197",
+            "draftId": "R03",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Before a heading `# A`, after `# B`; expect a change at the heading text child and not a redundant document change.",
+            "status": "staged",
+            "input": {
+                "before": "# A\n",
+                "after": "# B\n"
+            },
+            "expected": "a change at the heading text child and not a redundant document change."
+        },
+        {
+            "id": "CC-3198",
+            "draftId": "R04",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Before `a` followed by `b`, after `a` followed by `b` and `c`; expect an added paragraph path and inverse removal.",
+            "status": "staged",
+            "input": {
+                "before": "a\n\nb\n",
+                "after": "a\n\nb\n\nc\n"
+            },
+            "expected": "an added paragraph path and inverse removal."
+        },
+        {
+            "id": "CC-3199",
+            "draftId": "R05",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Reverse R04; expect a removed paragraph path and inverse addition.",
+            "status": "staged",
+            "input": {
+                "before": "a\n\nb\n\nc\n",
+                "after": "a\n\nb\n"
+            },
+            "expected": "a removed paragraph path and inverse addition."
+        },
+        {
+            "id": "CC-3200",
+            "draftId": "R06",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Two paragraphs with host ids `a` and `b` exchange order; expect one or more moved entries tied to those ids, and exact reversible replay.",
+            "status": "staged",
+            "expected": "one or more moved entries tied to those ids, and exact reversible replay."
+        },
+        {
+            "id": "CC-3201",
+            "draftId": "R07",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Two identical siblings with no ids exchange positions; expect no invented move or changed text, while replay remains exact.",
+            "status": "staged",
+            "expected": "no invented move or changed text, while replay remains exact."
+        },
+        {
+            "id": "CC-3202",
+            "draftId": "R08",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "A link destination changes from `/a` to `/b`; expect `changed` with field `href`, not a whole paragraph replacement in the summary.",
+            "status": "staged",
+            "input": {
+                "before": "[x](/a)\n",
+                "after": "[x](/b)\n"
+            },
+            "expected": "`changed` with field `href`, not a whole paragraph replacement in the summary."
+        },
+        {
+            "id": "CC-3203",
+            "draftId": "R09",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Only `pos` changes on an otherwise equal valid node; expect empty summary and different endpoint fingerprints, with F and I still exact.",
+            "status": "staged",
+            "expected": "empty summary and different endpoint fingerprints, with F and I still exact."
+        },
+        {
+            "id": "CC-3204",
+            "draftId": "R10",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "A `carve.identity.id` changes while text does not; expect an identity data change and different fingerprints; never treat it as an authored `attrs.id` move.",
+            "status": "staged",
+            "expected": "an identity data change and different fingerprints; never treat it as an authored `attrs.id` move."
+        },
+        {
+            "id": "CC-3205",
+            "draftId": "R11",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "An extension node changes in a registered field; expect exact replay and a field change when the same extension declaration is supplied.",
+            "status": "staged",
+            "expected": "exact replay and a field change when the same extension declaration is supplied."
+        },
+        {
+            "id": "CC-3206",
+            "draftId": "R12",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "The R11 patch without the required extension declaration is refused at the tree path before a partial result is returned.",
+            "status": "staged",
+            "expected": "The R11 patch without the required extension declaration is refused at the tree path before a partial result is returned."
+        },
+        {
+            "id": "CC-3207",
+            "draftId": "R13",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Apply R02 forward to an unrelated tree; expect `stale-input` at the empty pointer, with the input untouched.",
+            "status": "staged",
+            "input": {
+                "before": "a\n",
+                "after": "b\n"
+            },
+            "expected": "`stale-input` at the empty pointer, with the input untouched."
+        },
+        {
+            "id": "CC-3208",
+            "draftId": "R14",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "Corrupt R02's final fingerprint while keeping valid operations; expect `result-fingerprint-mismatch` at `/afterFingerprint` after a private replay, with no result returned.",
+            "status": "staged",
+            "expected": "`result-fingerprint-mismatch` at `/afterFingerprint` after a private replay, with no result returned."
+        },
+        {
+            "id": "CC-3209",
+            "draftId": "R15",
+            "kind": "reversible-tree-patch",
+            "clauses": [
+                "C2-T-070",
+                "C2-T-071",
+                "C2-T-072",
+                "C2-T-073"
+            ],
+            "scenario": "An operation removes a required 2.0 field; expect `replay-refused` with its patch or result path and no returned tree.",
+            "status": "staged",
+            "expected": "`replay-refused` with its patch or result path and no returned tree."
+        }
+    ]
+}

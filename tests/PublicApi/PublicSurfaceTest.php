@@ -30,7 +30,8 @@ final class PublicSurfaceTest extends TestCase
         $names = array_map(static fn (ReflectionMethod $m): string => $m->getName(), $methods);
         sort($names);
         $this->assertSame([
-            'applyPatch', 'applySourcePatch', 'assessTablePreservation', 'createEditorSession', 'createSourcePatch', 'decodeTree',
+            'applyPatch', 'applyReversibleTreePatch', 'applySourcePatch', 'assessTablePreservation', 'createEditorSession',
+            'createReversibleTreePatch', 'createSourcePatch', 'decodeTree',
             'diffTree', 'encodeEnvelope',
             'encodeTree', 'format',
             'formatSourcePatch', 'formatWithDiagnostics',
@@ -38,7 +39,8 @@ final class PublicSurfaceTest extends TestCase
             'parseWithDiagnostics',
             'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms', 'renderWithTablePreservation',
-            'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'supportsIncrementalParagraphReuse', 'tableGrid', 'toHtml',
+            'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'summarizeTreeChanges', 'supportsIncrementalParagraphReuse',
+            'tableGrid', 'toHtml',
             'toJson',
             'treeFingerprint', 'tryRenderHtmlStreaming', 'validateLayout',
             'validateTree', 'version', 'write', 'writeTo', 'writeWithDiagnostics', 'writers',
