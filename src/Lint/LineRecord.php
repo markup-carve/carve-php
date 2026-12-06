@@ -14,6 +14,13 @@ use stdClass;
  */
 final class LineRecord extends stdClass
 {
+    public string $attribute_scan_text = '';
+
+    /**
+     * @var list<int>
+     */
+    public array $unformed_bracket_pair_ends = [];
+
     /**
      * @var array<string>|null The ancestor types, made on first read; null until then.
      */
@@ -34,15 +41,15 @@ final class LineRecord extends stdClass
 
     public function __construct(
         public mixed $number,
-        public mixed $start,
-        public mixed $end,
-        public mixed $text,
+        public int $start,
+        public int $end,
+        public string $text,
         public mixed $body,
         public mixed $body_start,
         public mixed $body_end,
         public mixed $blank,
-        public mixed $leaf,
-        public mixed $leaf_id,
+        public string $leaf,
+        public string $leaf_id,
         public mixed $leaf_first,
         public mixed $leaf_start,
         public mixed $leaf_head,
