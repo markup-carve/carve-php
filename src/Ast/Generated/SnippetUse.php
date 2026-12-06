@@ -40,6 +40,8 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $name,
@@ -48,11 +50,33 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
         ?Position $pos = null,
         ?array $segments = null,
     ) {
-        $this->name = $this->validateName($name);
-        $this->mode = $this->validateMode($mode);
+        if (
+            preg_match(
+                '~^[A-Za-z0-9_][A-Za-z0-9_-]*$~uD',
+                $name,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid name');
+        }
+        $this->name = $name;
+        if (
+            !in_array($mode, [
+                0 => 'inline',
+                1 => 'block',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid mode');
+        }
+        $this->mode = $mode;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
     }
 
     public function type(): NodeType
@@ -116,52 +140,5 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
             pos: $this->pos,
             segments: $segments,
         );
-    }
-
-    private function validateName(string $name): string
-    {
-        if (
-            preg_match(
-                '~^[A-Za-z0-9_][A-Za-z0-9_-]*$~uD',
-                $name,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid name');
-        }
-
-        return $name;
-    }
-
-    private function validateMode(string $mode): string
-    {
-        if (
-            !in_array($mode, [
-                0 => 'inline',
-                1 => 'block',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid mode');
-        }
-
-        return $mode;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
     }
 }

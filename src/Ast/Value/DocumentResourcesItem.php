@@ -33,9 +33,20 @@ final readonly class DocumentResourcesItem
     ) {
         $this->id = $id;
         $this->mediaType = $mediaType;
-        $this->digest = $this->validateDigest($digest);
+        if (
+            preg_match(
+                '~^sha256:[0-9a-f]{64}$~uD',
+                $digest,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid digest');
+        }
+        $this->digest = $digest;
         $this->href = $href;
-        $this->size = $this->validateSize($size);
+        if ($size !== null && $size < 0) {
+            throw new InvalidArgumentException('Invalid size');
+        }
+        $this->size = $size;
     }
 
     public function withId(string $id): self
@@ -91,28 +102,5 @@ final readonly class DocumentResourcesItem
             href: $this->href,
             size: $size,
         );
-    }
-
-    private function validateDigest(string $digest): string
-    {
-        if (
-            preg_match(
-                '~^sha256:[0-9a-f]{64}$~uD',
-                $digest,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid digest');
-        }
-
-        return $digest;
-    }
-
-    private function validateSize(?int $size): ?int
-    {
-        if ($size !== null && $size < 0) {
-            throw new InvalidArgumentException('Invalid size');
-        }
-
-        return $size;
     }
 }

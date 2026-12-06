@@ -37,12 +37,30 @@ final readonly class Position
         int $endOffset,
         ?string $file = null,
     ) {
-        $this->startLine = $this->validateStartLine($startLine);
-        $this->endLine = $this->validateEndLine($endLine);
-        $this->startColumn = $this->validateStartColumn($startColumn);
-        $this->endColumn = $this->validateEndColumn($endColumn);
-        $this->startOffset = $this->validateStartOffset($startOffset);
-        $this->endOffset = $this->validateEndOffset($endOffset);
+        if ($startLine < 1) {
+            throw new InvalidArgumentException('Invalid startLine');
+        }
+        $this->startLine = $startLine;
+        if ($endLine < 1) {
+            throw new InvalidArgumentException('Invalid endLine');
+        }
+        $this->endLine = $endLine;
+        if ($startColumn < 1) {
+            throw new InvalidArgumentException('Invalid startColumn');
+        }
+        $this->startColumn = $startColumn;
+        if ($endColumn < 1) {
+            throw new InvalidArgumentException('Invalid endColumn');
+        }
+        $this->endColumn = $endColumn;
+        if ($startOffset < 0) {
+            throw new InvalidArgumentException('Invalid startOffset');
+        }
+        $this->startOffset = $startOffset;
+        if ($endOffset < 0) {
+            throw new InvalidArgumentException('Invalid endOffset');
+        }
+        $this->endOffset = $endOffset;
         $this->file = $file;
     }
 
@@ -135,59 +153,5 @@ final readonly class Position
             endOffset: $this->endOffset,
             file: $file,
         );
-    }
-
-    private function validateStartLine(int $startLine): int
-    {
-        if ($startLine < 1) {
-            throw new InvalidArgumentException('Invalid startLine');
-        }
-
-        return $startLine;
-    }
-
-    private function validateEndLine(int $endLine): int
-    {
-        if ($endLine < 1) {
-            throw new InvalidArgumentException('Invalid endLine');
-        }
-
-        return $endLine;
-    }
-
-    private function validateStartColumn(int $startColumn): int
-    {
-        if ($startColumn < 1) {
-            throw new InvalidArgumentException('Invalid startColumn');
-        }
-
-        return $startColumn;
-    }
-
-    private function validateEndColumn(int $endColumn): int
-    {
-        if ($endColumn < 1) {
-            throw new InvalidArgumentException('Invalid endColumn');
-        }
-
-        return $endColumn;
-    }
-
-    private function validateStartOffset(int $startOffset): int
-    {
-        if ($startOffset < 0) {
-            throw new InvalidArgumentException('Invalid startOffset');
-        }
-
-        return $startOffset;
-    }
-
-    private function validateEndOffset(int $endOffset): int
-    {
-        if ($endOffset < 0) {
-            throw new InvalidArgumentException('Invalid endOffset');
-        }
-
-        return $endOffset;
     }
 }

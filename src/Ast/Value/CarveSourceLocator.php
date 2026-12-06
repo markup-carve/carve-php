@@ -28,9 +28,18 @@ final readonly class CarveSourceLocator
         if ($part === null && $path === null && $id === null) {
             throw new InvalidArgumentException('At least one field is required');
         }
-        $this->part = $this->validatePart($part);
-        $this->path = $this->validatePath($path);
-        $this->id = $this->validateId($id);
+        if ($part !== null && $part === '') {
+            throw new InvalidArgumentException('Invalid part');
+        }
+        $this->part = $part;
+        if ($path !== null && $path === '') {
+            throw new InvalidArgumentException('Invalid path');
+        }
+        $this->path = $path;
+        if ($id !== null && $id === '') {
+            throw new InvalidArgumentException('Invalid id');
+        }
+        $this->id = $id;
     }
 
     public function withPart(?string $part): self
@@ -58,32 +67,5 @@ final readonly class CarveSourceLocator
             path: $this->path,
             id: $id,
         );
-    }
-
-    private function validatePart(?string $part): ?string
-    {
-        if ($part !== null && $part === '') {
-            throw new InvalidArgumentException('Invalid part');
-        }
-
-        return $part;
-    }
-
-    private function validatePath(?string $path): ?string
-    {
-        if ($path !== null && $path === '') {
-            throw new InvalidArgumentException('Invalid path');
-        }
-
-        return $path;
-    }
-
-    private function validateId(?string $id): ?string
-    {
-        if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
-        }
-
-        return $id;
     }
 }

@@ -43,15 +43,57 @@ final readonly class CarveStyleRootNamedStylesItem
         ?string $language = null,
         ?string $direction = null,
     ) {
-        $this->namedStyle = $this->validateNamedStyle($namedStyle);
-        $this->alignment = $this->validateAlignment($alignment);
-        $this->indentPt = $this->validateIndentPt($indentPt);
-        $this->spacingBeforePt = $this->validateSpacingBeforePt($spacingBeforePt);
-        $this->spacingAfterPt = $this->validateSpacingAfterPt($spacingAfterPt);
+        if ($namedStyle !== null && $namedStyle === '') {
+            throw new InvalidArgumentException('Invalid namedStyle');
+        }
+        $this->namedStyle = $namedStyle;
+        if (
+            $alignment !== null && !in_array($alignment, [
+                0 => 'start',
+                1 => 'center',
+                2 => 'end',
+                3 => 'justify',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid alignment');
+        }
+        $this->alignment = $alignment;
+        if ($indentPt !== null && !is_finite($indentPt)) {
+            throw new InvalidArgumentException('Invalid indentPt');
+        }
+        if ($indentPt !== null && $indentPt < 0) {
+            throw new InvalidArgumentException('Invalid indentPt');
+        }
+        $this->indentPt = $indentPt;
+        if ($spacingBeforePt !== null && !is_finite($spacingBeforePt)) {
+            throw new InvalidArgumentException('Invalid spacingBeforePt');
+        }
+        if ($spacingBeforePt !== null && $spacingBeforePt < 0) {
+            throw new InvalidArgumentException('Invalid spacingBeforePt');
+        }
+        $this->spacingBeforePt = $spacingBeforePt;
+        if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
+            throw new InvalidArgumentException('Invalid spacingAfterPt');
+        }
+        if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
+            throw new InvalidArgumentException('Invalid spacingAfterPt');
+        }
+        $this->spacingAfterPt = $spacingAfterPt;
         $this->pageBreakBefore = $pageBreakBefore;
         $this->keepWithNext = $keepWithNext;
-        $this->language = $this->validateLanguage($language);
-        $this->direction = $this->validateDirection($direction);
+        if ($language !== null && $language === '') {
+            throw new InvalidArgumentException('Invalid language');
+        }
+        $this->language = $language;
+        if (
+            $direction !== null && !in_array($direction, [
+                0 => 'ltr',
+                1 => 'rtl',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid direction');
+        }
+        $this->direction = $direction;
     }
 
     public function withNamedStyle(?string $namedStyle): self
@@ -187,89 +229,5 @@ final readonly class CarveStyleRootNamedStylesItem
             language: $this->language,
             direction: $direction,
         );
-    }
-
-    private function validateNamedStyle(?string $namedStyle): ?string
-    {
-        if ($namedStyle !== null && $namedStyle === '') {
-            throw new InvalidArgumentException('Invalid namedStyle');
-        }
-
-        return $namedStyle;
-    }
-
-    private function validateAlignment(?string $alignment): ?string
-    {
-        if (
-            $alignment !== null && !in_array($alignment, [
-                0 => 'start',
-                1 => 'center',
-                2 => 'end',
-                3 => 'justify',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid alignment');
-        }
-
-        return $alignment;
-    }
-
-    private function validateIndentPt(?float $indentPt): ?float
-    {
-        if ($indentPt !== null && !is_finite($indentPt)) {
-            throw new InvalidArgumentException('Invalid indentPt');
-        }
-        if ($indentPt !== null && $indentPt < 0) {
-            throw new InvalidArgumentException('Invalid indentPt');
-        }
-
-        return $indentPt;
-    }
-
-    private function validateSpacingBeforePt(?float $spacingBeforePt): ?float
-    {
-        if ($spacingBeforePt !== null && !is_finite($spacingBeforePt)) {
-            throw new InvalidArgumentException('Invalid spacingBeforePt');
-        }
-        if ($spacingBeforePt !== null && $spacingBeforePt < 0) {
-            throw new InvalidArgumentException('Invalid spacingBeforePt');
-        }
-
-        return $spacingBeforePt;
-    }
-
-    private function validateSpacingAfterPt(?float $spacingAfterPt): ?float
-    {
-        if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
-        }
-        if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
-        }
-
-        return $spacingAfterPt;
-    }
-
-    private function validateLanguage(?string $language): ?string
-    {
-        if ($language !== null && $language === '') {
-            throw new InvalidArgumentException('Invalid language');
-        }
-
-        return $language;
-    }
-
-    private function validateDirection(?string $direction): ?string
-    {
-        if (
-            $direction !== null && !in_array($direction, [
-                0 => 'ltr',
-                1 => 'rtl',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid direction');
-        }
-
-        return $direction;
     }
 }

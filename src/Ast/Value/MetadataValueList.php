@@ -24,11 +24,20 @@ final readonly class MetadataValueList extends MetadataValue
     /**
      * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataValue> $value
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(string $kind, array $value)
     {
-        $this->kind = $this->validateKind($kind);
-        $this->value = $this->validateValue($value);
+        if ($kind !== 'list') {
+            throw new InvalidArgumentException('Invalid kind');
+        }
+        $this->kind = $kind;
+        if (!array_is_list($value)) {
+            throw new InvalidArgumentException('Invalid value');
+        }
+        ListValidator::elements($value, MetadataValue::class);
+        $this->value = $value;
     }
 
     public function withKind(string $kind): self
@@ -48,31 +57,5 @@ final readonly class MetadataValueList extends MetadataValue
             kind: $this->kind,
             value: $value,
         );
-    }
-
-    private function validateKind(string $kind): string
-    {
-        if ($kind !== 'list') {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-
-        return $kind;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataValue> $value
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\MetadataValue>
-     */
-    private function validateValue(array $value): array
-    {
-        if (!array_is_list($value)) {
-            throw new InvalidArgumentException('Invalid value');
-        }
-        ListValidator::elements($value, MetadataValue::class);
-
-        return $value;
     }
 }

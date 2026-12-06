@@ -30,6 +30,8 @@ final readonly class DocumentExtensionsItem
      * @param bool $required
      * @param string $version
      * @param array<int, string> $slots
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $name,
@@ -37,10 +39,28 @@ final readonly class DocumentExtensionsItem
         string $version,
         array $slots,
     ) {
-        $this->name = $this->validateName($name);
+        if (
+            preg_match(
+                '~^[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+$~uD',
+                $name,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid name');
+        }
+        $this->name = $name;
         $this->required = $required;
-        $this->version = $this->validateVersion($version);
-        $this->slots = $this->validateSlots($slots);
+        if ($version === '') {
+            throw new InvalidArgumentException('Invalid version');
+        }
+        $this->version = $version;
+        if (!array_is_list($slots)) {
+            throw new InvalidArgumentException('Invalid slots');
+        }
+        if (count(array_unique($slots)) !== count($slots)) {
+            throw new InvalidArgumentException('Invalid slots');
+        }
+        ListValidator::elements($slots, 'string', [], null, null, null, '~^[a-z][a-z0-9_]*$~uD');
+        $this->slots = $slots;
     }
 
     public function withName(string $name): self
@@ -84,48 +104,5 @@ final readonly class DocumentExtensionsItem
             version: $this->version,
             slots: $slots,
         );
-    }
-
-    private function validateName(string $name): string
-    {
-        if (
-            preg_match(
-                '~^[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+$~uD',
-                $name,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid name');
-        }
-
-        return $name;
-    }
-
-    private function validateVersion(string $version): string
-    {
-        if ($version === '') {
-            throw new InvalidArgumentException('Invalid version');
-        }
-
-        return $version;
-    }
-
-    /**
-     * @param array<int, string> $slots
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>
-     */
-    private function validateSlots(array $slots): array
-    {
-        if (!array_is_list($slots)) {
-            throw new InvalidArgumentException('Invalid slots');
-        }
-        if (count(array_unique($slots)) !== count($slots)) {
-            throw new InvalidArgumentException('Invalid slots');
-        }
-        ListValidator::elements($slots, 'string', [], null, null, null, '~^[a-z][a-z0-9_]*$~uD');
-
-        return $slots;
     }
 }

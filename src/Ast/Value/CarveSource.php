@@ -25,7 +25,10 @@ final readonly class CarveSource implements DataValue
         CarveSourceLocator $locator,
         CarveSourceImporter $importer,
     ) {
-        $this->format = $this->validateFormat($format);
+        if ($format === '') {
+            throw new InvalidArgumentException('Invalid format');
+        }
+        $this->format = $format;
         $this->locator = $locator;
         $this->importer = $importer;
     }
@@ -55,14 +58,5 @@ final readonly class CarveSource implements DataValue
             locator: $this->locator,
             importer: $importer,
         );
-    }
-
-    private function validateFormat(string $format): string
-    {
-        if ($format === '') {
-            throw new InvalidArgumentException('Invalid format');
-        }
-
-        return $format;
     }
 }

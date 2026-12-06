@@ -20,7 +20,10 @@ final readonly class MetadataValueBoolean extends MetadataValue
 
     public function __construct(string $kind, bool $value)
     {
-        $this->kind = $this->validateKind($kind);
+        if ($kind !== 'boolean') {
+            throw new InvalidArgumentException('Invalid kind');
+        }
+        $this->kind = $kind;
         $this->value = $value;
     }
 
@@ -38,14 +41,5 @@ final readonly class MetadataValueBoolean extends MetadataValue
             kind: $this->kind,
             value: $value,
         );
-    }
-
-    private function validateKind(string $kind): string
-    {
-        if ($kind !== 'boolean') {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-
-        return $kind;
     }
 }

@@ -28,10 +28,41 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
         string $delimiter,
         ?int $start = null,
     ) {
-        $this->kind = $this->validateKind($kind);
-        $this->style = $this->validateStyle($style);
-        $this->delimiter = $this->validateDelimiter($delimiter);
-        $this->start = $this->validateStart($start);
+        if ($kind !== 'ordered') {
+            throw new InvalidArgumentException('Invalid kind');
+        }
+        $this->kind = $kind;
+        if (
+            !in_array($style, [
+                0 => '1',
+                1 => 'a',
+                2 => 'A',
+                3 => 'i',
+                4 => 'I',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid style');
+        }
+        $this->style = $style;
+        if (
+            !in_array($delimiter, [
+                0 => '.',
+                1 => ')',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid delimiter');
+        }
+        $this->delimiter = $delimiter;
+        if ($start !== null && $start === 1) {
+            throw new InvalidArgumentException('Invalid start');
+        }
+        if ($start !== null && $start < 0) {
+            throw new InvalidArgumentException('Invalid start');
+        }
+        if ($start !== null && $start > 999999999) {
+            throw new InvalidArgumentException('Invalid start');
+        }
+        $this->start = $start;
     }
 
     public function withKind(string $kind): self
@@ -72,60 +103,5 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
             delimiter: $this->delimiter,
             start: $start,
         );
-    }
-
-    private function validateKind(string $kind): string
-    {
-        if ($kind !== 'ordered') {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-
-        return $kind;
-    }
-
-    private function validateStyle(string $style): string
-    {
-        if (
-            !in_array($style, [
-                0 => '1',
-                1 => 'a',
-                2 => 'A',
-                3 => 'i',
-                4 => 'I',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid style');
-        }
-
-        return $style;
-    }
-
-    private function validateDelimiter(string $delimiter): string
-    {
-        if (
-            !in_array($delimiter, [
-                0 => '.',
-                1 => ')',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid delimiter');
-        }
-
-        return $delimiter;
-    }
-
-    private function validateStart(?int $start): ?int
-    {
-        if ($start !== null && $start === 1) {
-            throw new InvalidArgumentException('Invalid start');
-        }
-        if ($start !== null && $start < 0) {
-            throw new InvalidArgumentException('Invalid start');
-        }
-        if ($start !== null && $start > 999999999) {
-            throw new InvalidArgumentException('Invalid start');
-        }
-
-        return $start;
     }
 }

@@ -23,6 +23,33 @@ use OutOfBoundsException;
 final readonly class TableCell extends Node
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Admonition::class => true,
+        BlockExtension::class => true,
+        BlockQuote::class => true,
+        CodeBlock::class => true,
+        Comment::class => true,
+        DefinitionList::class => true,
+        Directive::class => true,
+        Div::class => true,
+        FigureGroup::class => true,
+        Heading::class => true,
+        IncludeNode::class => true,
+        LeafExtension::class => true,
+        LineBlock::class => true,
+        ListNode::class => true,
+        Paragraph::class => true,
+        RawBlock::class => true,
+        Section::class => true,
+        SnippetUse::class => true,
+        Table::class => true,
+        ThematicBreak::class => true,
+        CellParagraph::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\Node>
      */
     public array $children;
@@ -80,6 +107,8 @@ final readonly class TableCell extends Node
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      * @param array<int, string>|null $headerIds
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -99,22 +128,119 @@ final readonly class TableCell extends Node
         ?string $scope = null,
         ?array $headerIds = null,
     ) {
-        $this->children = $this->validateChildren($children);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (
+                !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                || ($item instanceof SnippetUse && $item->mode === 'inline')
+            ) {
+                ListValidator::elements([$item], Node::class, [
+                    NodeType::Admonition,
+                    NodeType::BlockExtension,
+                    NodeType::BlockQuote,
+                    NodeType::CodeBlock,
+                    NodeType::Comment,
+                    NodeType::DefinitionList,
+                    NodeType::Directive,
+                    NodeType::Div,
+                    NodeType::FigureGroup,
+                    NodeType::Heading,
+                    NodeType::IncludeNode,
+                    NodeType::LeafExtension,
+                    NodeType::LineBlock,
+                    NodeType::ListNode,
+                    NodeType::Paragraph,
+                    NodeType::RawBlock,
+                    NodeType::Section,
+                    NodeType::SnippetUse,
+                    NodeType::Table,
+                    NodeType::ThematicBreak,
+                    NodeType::CellParagraph,
+                ], 'inline');
+            }
+        }
+        $this->children = $children;
         $this->header = $header;
-        $this->span = $this->validateSpan($span);
-        $this->colspan = $this->validateColspan($colspan);
-        $this->rowspan = $this->validateRowspan($rowspan);
-        $this->align = $this->validateAlign($align);
-        $this->valign = $this->validateValign($valign);
+        if (
+            $span !== null && !in_array($span, [
+                0 => 'rowspan',
+                1 => 'colspan',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid span');
+        }
+        $this->span = $span;
+        if ($colspan !== null && $colspan < 1) {
+            throw new InvalidArgumentException('Invalid colspan');
+        }
+        $this->colspan = $colspan;
+        if ($rowspan !== null && $rowspan < 1) {
+            throw new InvalidArgumentException('Invalid rowspan');
+        }
+        $this->rowspan = $rowspan;
+        if (
+            $align !== null && !in_array($align, [
+                0 => 'left',
+                1 => 'right',
+                2 => 'center',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid align');
+        }
+        $this->align = $align;
+        if (
+            $valign !== null && !in_array($valign, [
+                0 => 'top',
+                1 => 'middle',
+                2 => 'bottom',
+                3 => 'baseline',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid valign');
+        }
+        $this->valign = $valign;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->scope = $this->validateScope($scope);
-        $this->headerIds = $this->validateHeaderIds($headerIds);
+        if (
+            $scope !== null && !in_array($scope, [
+                0 => 'row',
+                1 => 'col',
+                2 => 'rowgroup',
+                3 => 'colgroup',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid scope');
+        }
+        $this->scope = $scope;
+        if ($headerIds !== null && !array_is_list($headerIds)) {
+            throw new InvalidArgumentException('Invalid headerIds');
+        }
+        if ($headerIds !== null) {
+            ListValidator::elements($headerIds, 'string');
+        }
+        $this->headerIds = $headerIds;
     }
 
     public function type(): NodeType
@@ -492,176 +618,5 @@ final readonly class TableCell extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, Node::class, [
-            NodeType::Admonition,
-            NodeType::BlockExtension,
-            NodeType::BlockQuote,
-            NodeType::CodeBlock,
-            NodeType::Comment,
-            NodeType::DefinitionList,
-            NodeType::Directive,
-            NodeType::Div,
-            NodeType::FigureGroup,
-            NodeType::Heading,
-            NodeType::IncludeNode,
-            NodeType::LeafExtension,
-            NodeType::LineBlock,
-            NodeType::ListNode,
-            NodeType::Paragraph,
-            NodeType::RawBlock,
-            NodeType::Section,
-            NodeType::SnippetUse,
-            NodeType::Table,
-            NodeType::ThematicBreak,
-            NodeType::CellParagraph,
-        ], 'inline');
-
-        return $children;
-    }
-
-    private function validateSpan(?string $span): ?string
-    {
-        if (
-            $span !== null && !in_array($span, [
-                0 => 'rowspan',
-                1 => 'colspan',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid span');
-        }
-
-        return $span;
-    }
-
-    private function validateColspan(?int $colspan): ?int
-    {
-        if ($colspan !== null && $colspan < 1) {
-            throw new InvalidArgumentException('Invalid colspan');
-        }
-
-        return $colspan;
-    }
-
-    private function validateRowspan(?int $rowspan): ?int
-    {
-        if ($rowspan !== null && $rowspan < 1) {
-            throw new InvalidArgumentException('Invalid rowspan');
-        }
-
-        return $rowspan;
-    }
-
-    private function validateAlign(?string $align): ?string
-    {
-        if (
-            $align !== null && !in_array($align, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid align');
-        }
-
-        return $align;
-    }
-
-    private function validateValign(?string $valign): ?string
-    {
-        if (
-            $valign !== null && !in_array($valign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid valign');
-        }
-
-        return $valign;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
-    }
-
-    private function validateScope(?string $scope): ?string
-    {
-        if (
-            $scope !== null && !in_array($scope, [
-                0 => 'row',
-                1 => 'col',
-                2 => 'rowgroup',
-                3 => 'colgroup',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid scope');
-        }
-
-        return $scope;
-    }
-
-    /**
-     * @param array<int, string>|null $headerIds
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>|null
-     */
-    private function validateHeaderIds(?array $headerIds): ?array
-    {
-        if ($headerIds !== null && !array_is_list($headerIds)) {
-            throw new InvalidArgumentException('Invalid headerIds');
-        }
-        if ($headerIds !== null) {
-            ListValidator::elements($headerIds, 'string');
-        }
-
-        return $headerIds;
     }
 }

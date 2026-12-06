@@ -31,8 +31,20 @@ final readonly class BlockExtensionSource
         ?string $title = null,
         ?string $groupLabel = null,
     ) {
-        $this->form = $this->validateForm($form);
-        $this->name = $this->validateName($name);
+        if (
+            !in_array($form, [
+                0 => 'div',
+                1 => 'fence',
+                2 => 'leaf',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid form');
+        }
+        $this->form = $form;
+        if ($name === '') {
+            throw new InvalidArgumentException('Invalid name');
+        }
+        $this->name = $name;
         $this->body = $body;
         $this->title = $title;
         $this->groupLabel = $groupLabel;
@@ -91,29 +103,5 @@ final readonly class BlockExtensionSource
             title: $this->title,
             groupLabel: $groupLabel,
         );
-    }
-
-    private function validateForm(string $form): string
-    {
-        if (
-            !in_array($form, [
-                0 => 'div',
-                1 => 'fence',
-                2 => 'leaf',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid form');
-        }
-
-        return $form;
-    }
-
-    private function validateName(string $name): string
-    {
-        if ($name === '') {
-            throw new InvalidArgumentException('Invalid name');
-        }
-
-        return $name;
     }
 }

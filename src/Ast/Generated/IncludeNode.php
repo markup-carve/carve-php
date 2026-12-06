@@ -24,6 +24,38 @@ use OutOfBoundsException;
  */
 final readonly class IncludeNode extends BlockNode
 {
+    /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Frontmatter::class => true,
+        Admonition::class => true,
+        BlockExtension::class => true,
+        BlockQuote::class => true,
+        CodeBlock::class => true,
+        Comment::class => true,
+        DefinitionList::class => true,
+        Directive::class => true,
+        Div::class => true,
+        FigureGroup::class => true,
+        Heading::class => true,
+        self::class => true,
+        LeafExtension::class => true,
+        LineBlock::class => true,
+        ListNode::class => true,
+        Paragraph::class => true,
+        RawBlock::class => true,
+        Section::class => true,
+        SnippetUse::class => true,
+        Table::class => true,
+        ThematicBreak::class => true,
+        Footnote::class => true,
+        LinkReferenceDefinition::class => true,
+        AbbreviationDef::class => true,
+        SnippetDefinition::class => true,
+        CitationDefinition::class => true,
+    ];
+
     public string $path;
 
     public ?string $section;
@@ -76,6 +108,8 @@ final readonly class IncludeNode extends BlockNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $path,
@@ -96,16 +130,80 @@ final readonly class IncludeNode extends BlockNode
         $this->path = $path;
         $this->section = $section;
         $this->options = $options;
-        $this->invalid = $this->validateInvalid($invalid);
+        if ($invalid !== null && !array_is_list($invalid)) {
+            throw new InvalidArgumentException('Invalid invalid');
+        }
+        if ($invalid !== null && count($invalid) < 1) {
+            throw new InvalidArgumentException('Invalid invalid');
+        }
+        if ($invalid !== null) {
+            ListValidator::elements($invalid, 'string', [], null, null, null, '~^@~uD');
+        }
+        $this->invalid = $invalid;
         $this->file = $file;
-        $this->children = $this->validateChildren($children);
+        if ($children !== null && !array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        if ($children !== null) {
+            foreach ($children as $item) {
+                if (
+                    !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                ) {
+                    ListValidator::elements([$item], BlockContent::class, [
+                        NodeType::Frontmatter,
+                        NodeType::Admonition,
+                        NodeType::BlockExtension,
+                        NodeType::BlockQuote,
+                        NodeType::CodeBlock,
+                        NodeType::Comment,
+                        NodeType::DefinitionList,
+                        NodeType::Directive,
+                        NodeType::Div,
+                        NodeType::FigureGroup,
+                        NodeType::Heading,
+                        NodeType::IncludeNode,
+                        NodeType::LeafExtension,
+                        NodeType::LineBlock,
+                        NodeType::ListNode,
+                        NodeType::Paragraph,
+                        NodeType::RawBlock,
+                        NodeType::Section,
+                        NodeType::SnippetUse,
+                        NodeType::Table,
+                        NodeType::ThematicBreak,
+                        NodeType::Footnote,
+                        NodeType::LinkReferenceDefinition,
+                        NodeType::AbbreviationDef,
+                        NodeType::SnippetDefinition,
+                        NodeType::CitationDefinition,
+                    ], 'inline');
+                }
+            }
+        }
+        $this->children = $children;
         $this->caption = $caption;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
         $this->validateRelations();
     }
@@ -423,107 +521,5 @@ final readonly class IncludeNode extends BlockNode
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, string>|null $invalid
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>|null
-     */
-    private function validateInvalid(?array $invalid): ?array
-    {
-        if ($invalid !== null && !array_is_list($invalid)) {
-            throw new InvalidArgumentException('Invalid invalid');
-        }
-        if ($invalid !== null && count($invalid) < 1) {
-            throw new InvalidArgumentException('Invalid invalid');
-        }
-        if ($invalid !== null) {
-            ListValidator::elements($invalid, 'string', [], null, null, null, '~^@~uD');
-        }
-
-        return $invalid;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent>|null $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\BlockContent>|null
-     */
-    private function validateChildren(?array $children): ?array
-    {
-        if ($children !== null && !array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        if ($children !== null) {
-            ListValidator::elements($children, BlockContent::class, [
-                NodeType::Frontmatter,
-                NodeType::Admonition,
-                NodeType::BlockExtension,
-                NodeType::BlockQuote,
-                NodeType::CodeBlock,
-                NodeType::Comment,
-                NodeType::DefinitionList,
-                NodeType::Directive,
-                NodeType::Div,
-                NodeType::FigureGroup,
-                NodeType::Heading,
-                NodeType::IncludeNode,
-                NodeType::LeafExtension,
-                NodeType::LineBlock,
-                NodeType::ListNode,
-                NodeType::Paragraph,
-                NodeType::RawBlock,
-                NodeType::Section,
-                NodeType::SnippetUse,
-                NodeType::Table,
-                NodeType::ThematicBreak,
-                NodeType::Footnote,
-                NodeType::LinkReferenceDefinition,
-                NodeType::AbbreviationDef,
-                NodeType::SnippetDefinition,
-                NodeType::CitationDefinition,
-            ], 'inline');
-        }
-
-        return $children;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 }

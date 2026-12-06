@@ -5,6 +5,43 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -16,6 +53,92 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final readonly class MetadataBibliography
 {
+    /**
+     * @var array<class-string, true>
+     */
+    private const TITLE_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const CONTAINER_TITLE_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
     /**
      * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
@@ -44,6 +167,8 @@ final readonly class MetadataBibliography
      * @param string|null $url
      * @param string|null $doi
      * @param string|null $issued
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         ?array $title = null,
@@ -53,9 +178,117 @@ final readonly class MetadataBibliography
         ?string $doi = null,
         ?string $url = null,
     ) {
-        $this->title = $this->validateTitle($title);
-        $this->containerTitle = $this->validateContainerTitle($containerTitle);
-        $this->authors = $this->validateAuthors($authors);
+        if ($title !== null && !array_is_list($title)) {
+            throw new InvalidArgumentException('Invalid title');
+        }
+        if ($title !== null) {
+            foreach ($title as $item) {
+                if (
+                    !is_object($item) || !isset(self::TITLE_CLASSES[$item::class])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->title = $title;
+        if ($containerTitle !== null && !array_is_list($containerTitle)) {
+            throw new InvalidArgumentException('Invalid containerTitle');
+        }
+        if ($containerTitle !== null) {
+            foreach ($containerTitle as $item) {
+                if (
+                    !is_object($item) || !isset(self::CONTAINER_TITLE_CLASSES[$item::class])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->containerTitle = $containerTitle;
+        if ($authors !== null && !array_is_list($authors)) {
+            throw new InvalidArgumentException('Invalid authors');
+        }
+        if ($authors !== null) {
+            ListValidator::elements($authors, 'string');
+        }
+        $this->authors = $authors;
         $this->issued = $issued;
         $this->doi = $doi;
         $this->url = $url;
@@ -140,138 +373,5 @@ final readonly class MetadataBibliography
             doi: $this->doi,
             url: $url,
         );
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $title
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validateTitle(?array $title): ?array
-    {
-        if ($title !== null && !array_is_list($title)) {
-            throw new InvalidArgumentException('Invalid title');
-        }
-        if ($title !== null) {
-            ListValidator::elements($title, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $title;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $containerTitle
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validateContainerTitle(?array $containerTitle): ?array
-    {
-        if ($containerTitle !== null && !array_is_list($containerTitle)) {
-            throw new InvalidArgumentException('Invalid containerTitle');
-        }
-        if ($containerTitle !== null) {
-            ListValidator::elements($containerTitle, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $containerTitle;
-    }
-
-    /**
-     * @param array<int, string>|null $authors
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>|null
-     */
-    private function validateAuthors(?array $authors): ?array
-    {
-        if ($authors !== null && !array_is_list($authors)) {
-            throw new InvalidArgumentException('Invalid authors');
-        }
-        if ($authors !== null) {
-            ListValidator::elements($authors, 'string');
-        }
-
-        return $authors;
     }
 }

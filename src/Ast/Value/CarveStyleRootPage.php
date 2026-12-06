@@ -25,8 +25,20 @@ final readonly class CarveStyleRootPage
         float $heightPt,
         CarveStyleRootPageMarginsPt $marginsPt,
     ) {
-        $this->widthPt = $this->validateWidthPt($widthPt);
-        $this->heightPt = $this->validateHeightPt($heightPt);
+        if (!is_finite($widthPt)) {
+            throw new InvalidArgumentException('Invalid widthPt');
+        }
+        if ($widthPt <= 0) {
+            throw new InvalidArgumentException('Invalid widthPt');
+        }
+        $this->widthPt = $widthPt;
+        if (!is_finite($heightPt)) {
+            throw new InvalidArgumentException('Invalid heightPt');
+        }
+        if ($heightPt <= 0) {
+            throw new InvalidArgumentException('Invalid heightPt');
+        }
+        $this->heightPt = $heightPt;
         $this->marginsPt = $marginsPt;
     }
 
@@ -55,29 +67,5 @@ final readonly class CarveStyleRootPage
             heightPt: $this->heightPt,
             marginsPt: $marginsPt,
         );
-    }
-
-    private function validateWidthPt(float $widthPt): float
-    {
-        if (!is_finite($widthPt)) {
-            throw new InvalidArgumentException('Invalid widthPt');
-        }
-        if ($widthPt <= 0) {
-            throw new InvalidArgumentException('Invalid widthPt');
-        }
-
-        return $widthPt;
-    }
-
-    private function validateHeightPt(float $heightPt): float
-    {
-        if (!is_finite($heightPt)) {
-            throw new InvalidArgumentException('Invalid heightPt');
-        }
-        if ($heightPt <= 0) {
-            throw new InvalidArgumentException('Invalid heightPt');
-        }
-
-        return $heightPt;
     }
 }

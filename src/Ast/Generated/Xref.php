@@ -58,6 +58,8 @@ final readonly class Xref extends InlineNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $key,
@@ -73,16 +75,52 @@ final readonly class Xref extends InlineNode
         ?string $display = null,
     ) {
         $this->key = $key;
-        $this->namespace = $this->validateNamespace($namespace);
+        if (
+            !in_array($namespace, [
+                0 => 'link',
+                1 => 'footnote',
+                2 => 'citation',
+                3 => 'abbr',
+                4 => 'heading',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid namespace');
+        }
+        $this->namespace = $namespace;
         $this->href = $href;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->display = $this->validateDisplay($display);
+        if (
+            $display !== null && !in_array($display, [
+                0 => 'number',
+                1 => 'page',
+                2 => 'title',
+                3 => 'full',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid display');
+        }
+        $this->display = $display;
     }
 
     public function type(): NodeType
@@ -278,72 +316,5 @@ final readonly class Xref extends InlineNode
             lang: $this->lang,
             display: $display,
         );
-    }
-
-    private function validateNamespace(string $namespace): string
-    {
-        if (
-            !in_array($namespace, [
-                0 => 'link',
-                1 => 'footnote',
-                2 => 'citation',
-                3 => 'abbr',
-                4 => 'heading',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid namespace');
-        }
-
-        return $namespace;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
-    }
-
-    private function validateDisplay(?string $display): ?string
-    {
-        if (
-            $display !== null && !in_array($display, [
-                0 => 'number',
-                1 => 'page',
-                2 => 'title',
-                3 => 'full',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid display');
-        }
-
-        return $display;
     }
 }
