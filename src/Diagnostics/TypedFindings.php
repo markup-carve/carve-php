@@ -31,6 +31,11 @@ final class TypedFindings
      */
     private array $definitions = [];
 
+    /**
+     * @var list<\MarkupCarve\Carve\Block\Frame>
+     */
+    private array $authored = [];
+
     public function __construct(private string $source)
     {
     }
@@ -62,6 +67,47 @@ final class TypedFindings
         }
         $code = DiagnosticCode::IncludeNoResolver;
         $this->note($frame, $code, message: Message::fill($code->value, ['path' => $path]));
+    }
+
+    public function authored(Frame $frame): void
+    {
+        if ($frame->attrs?->id !== null) {
+            $this->authored[] = $frame;
+        }
+    }
+
+    public function duplicateAuthoredIds(): void
+    {
+        $ids = [];
+        foreach ($this->authored as $frame) {
+            $attrs = $frame->attrs;
+            if ($frame->kind === Frame::INCLUDE || $attrs?->id === null) {
+                continue;
+            }
+            $range = $attrs->idRange;
+            if ($frame->kind === Frame::FRONTMATTER && $range !== null) {
+                $range[0] = $frame->start;
+            }
+            $ids[] = new TypedAuthoredId(
+                $frame,
+                Utf8::repairIfNeeded($attrs->id),
+                $range === null ? null : new ByteRange($range[0], $range[1]),
+            );
+        }
+        usort($ids, static fn (TypedAuthoredId $left, TypedAuthoredId $right): int => $left->order() <=> $right->order());
+        $seen = [];
+        foreach ($ids as $entry) {
+            if (isset($seen[$entry->id])) {
+                $code = DiagnosticCode::DuplicateId;
+                $this->note(
+                    $entry->frame,
+                    $code,
+                    message: Message::fill($code->value, ['explicit' => $entry->id]),
+                    range: $entry->range,
+                );
+            }
+            $seen[$entry->id] = true;
+        }
     }
 
     public function definition(Frame $frame, bool $topLevel): void

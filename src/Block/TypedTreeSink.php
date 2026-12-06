@@ -92,6 +92,7 @@ final class TypedTreeSink implements Sink
         if (!$builder instanceof TypedFrameBuilder) {
             throw new LogicException('Typed parent frame is missing');
         }
+        $this->findings->authored($frame);
         if (
             in_array($frame->kind, [
                 Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
@@ -163,6 +164,7 @@ final class TypedTreeSink implements Sink
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
             $this->recordIncludeFindings();
+            $this->findings->duplicateAuthoredIds();
 
             return;
         }
@@ -173,6 +175,7 @@ final class TypedTreeSink implements Sink
         $frame->handle = $this->hasPendingChild($builder)
             ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
         $parent->children[] = $frame->handle;
+        $this->findings->authored($frame);
         $this->findings->definition($frame, $parent->frame->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::DIV) {
             $this->findings->noteFrame($frame);
