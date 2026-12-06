@@ -47,6 +47,11 @@ final class SuppliedSpanCountsTest extends RenderTestCase
                 3,
                 "<tr><td rowspan=\"2\" colspan=\"2\">a</td><td>b</td></tr>\n    <tr><td>c</td></tr>",
             ],
+            'a rowspan mark under an imported colspan keeps its columns' => [
+                [[$cell('a', ['colspan' => 2, 'rowspan' => 2]), $cell('b')], [$rowMark, $cell('c')]],
+                3,
+                "<tr><td rowspan=\"2\" colspan=\"2\">a</td><td>b</td></tr>\n    <tr><td>c</td></tr>",
+            ],
             'an imported rowspan stays beside a colspan mark' => [
                 [[$cell('a', ['rowspan' => 2]), $colMark], [$cell('b')]],
                 2,
