@@ -46,6 +46,16 @@ final class TypedTreeOperationsTest extends TestCase
         );
     }
 
+    public function testIncludeDependenciesReadTheReadonlyTree(): void
+    {
+        $source = "!include a.crv\n\n> {{ b.crv }}\n\n- x\n\n  {{ c.crv @shift:1 }}\n";
+
+        $this->assertSame(
+            Engine::includeDependencies(Engine::parse($source, []), []),
+            Carve::includeDependencies(Carve::parse($source)),
+        );
+    }
+
     public function testATreeWithoutPositionsEncodesWithoutThem(): void
     {
         $this->assertSame(

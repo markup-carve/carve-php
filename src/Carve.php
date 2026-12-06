@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -296,7 +297,14 @@ final class Carve
      */
     public static function includeDependencies(Document|string $input, ?TypedOptions $options = null): array
     {
-        return Engine::includeDependencies(is_string($input) ? $input : TypedTree::toInternal($input), $options ?? []);
+        if (is_string($input)) {
+            return Engine::includeDependencies($input, $options ?? []);
+        }
+        $opts = $options === null
+            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
+            : $options->toInternalFor(['parse', 'resolve']);
+
+        return (new TypedDependencies())->of($input, $opts->includeFile);
     }
 
     /**
@@ -492,7 +500,7 @@ final class Carve
 
             return;
         }
-        Engine::validateTree(TypedTree::toInternal($tree), $treeOptions);
+        Engine::validateTree((new ReadonlyInput())->tree($tree), $treeOptions);
     }
 
     /**
