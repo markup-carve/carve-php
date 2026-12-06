@@ -18,13 +18,13 @@ final class InlineRecord extends stdClass
     public mixed $nodeSource = null;
 
     public function __construct(
-        public mixed $type,
-        public mixed $path,
-        public mixed $parent,
-        public mixed $leaf,
-        public mixed $start,
-        public mixed $end,
-        public mixed $text,
+        public string $type,
+        public string $path,
+        public string $parent,
+        public string $leaf,
+        public int $start,
+        public int $end,
+        public string $text,
     ) {
     }
 }

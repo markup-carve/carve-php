@@ -108,7 +108,7 @@ final class Snippets
 
     public static function hasId(Node $node): bool
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return $attrs instanceof Attrs && $attrs->id !== null;
     }

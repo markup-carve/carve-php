@@ -105,7 +105,7 @@ final class Details
      */
     public static function attrs(Node $node, RenderHost $host, ?string $base = null): string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
 
         return AuthorAttrs::write($base === null ? $attrs : AuthorAttrs::withClass($attrs, $base), $host)
@@ -122,7 +122,7 @@ final class Details
         $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
         $summary = PlainText::nodes($slots['title'] ?? $slots['summary'] ?? []);
         $text = $summary === [] ? '' : trim(($host->inlines)($summary));
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $authoredOpen = AuthorAttrs::value($attrs instanceof Attrs ? $attrs : null, 'open') !== null;
         $open = $host->mode === 'static' && !$authoredOpen ? ' open' : '';
 

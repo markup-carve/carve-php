@@ -107,7 +107,7 @@ final class Transforms
      */
     private static function applyDefaults(Node $node, array $defaults): void
     {
-        $authored = $node->f['attrs'] ?? null;
+        $authored = $node->attrs();
         $attrs = $authored instanceof Attrs ? $authored : new Attrs();
         foreach ($defaults as $name => $value) {
             if ($name === 'class') {

@@ -131,7 +131,12 @@ final class TypedNodePaths
      */
     private static function split(array $slots): array
     {
-        return array_map(static fn (string $slot): array => explode('.', $slot), $slots);
+        $parts = [];
+        foreach ($slots as $slot) {
+            $parts[] = explode('.', $slot);
+        }
+
+        return $parts;
     }
 
     /**

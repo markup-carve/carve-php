@@ -721,7 +721,7 @@ final class Expander
         foreach ($definition->children ?? [] as $child) {
             $copy[] = $this->copy($child);
         }
-        $attrs = $definition->f['attrs'] ?? null;
+        $attrs = $definition->attrs();
         $attrs = $attrs instanceof Attrs ? clone $attrs : null;
         // C2-H-215: under roundtrip a copy that renders as one element carries the carriers itself; any other gets a span.
         $single = $inline && $attrs === null && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])

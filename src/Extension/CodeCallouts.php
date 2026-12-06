@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -195,8 +194,9 @@ final class CodeCallouts
         }
         $node->f['payload'] = [['format' => 'text/plain', 'value' => PlainText::str($block->f['value'] ?? '')]];
         $node->f['fallback'] = [FencedRender::bareFallback($block)];
-        if (($block->f['attrs'] ?? null) instanceof Attrs) {
-            $node->f['attrs'] = clone $block->f['attrs'];
+        $attrs = $block->attrs();
+        if ($attrs !== null) {
+            $node->f['attrs'] = clone $attrs;
         }
 
         return $node;
@@ -212,8 +212,9 @@ final class CodeCallouts
         $bare = Extensions::copy($paragraph);
         unset($bare->f['attrs']);
         $node->f['fallback'] = [$bare];
-        if (($paragraph->f['attrs'] ?? null) instanceof Attrs) {
-            $node->f['attrs'] = clone $paragraph->f['attrs'];
+        $attrs = $paragraph->attrs();
+        if ($attrs !== null) {
+            $node->f['attrs'] = clone $attrs;
         }
 
         return $node;

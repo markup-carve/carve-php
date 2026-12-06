@@ -42,7 +42,7 @@ final class Wikilinks
             foreach ($generated as [$name]) {
                 $names[$name] = true;
             }
-            $authored = $node->f['attrs'] ?? null;
+            $authored = $node->attrs();
             $attrs = $authored instanceof Attrs ? clone $authored : new Attrs();
             $kept = array_values(array_filter($attrs->pairs, static fn (array $p): bool => !isset($names[strtolower($p[0])])));
             $attrs->classes = [...$classes, ...$attrs->classes];

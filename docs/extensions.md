@@ -15,19 +15,22 @@ Named `carve.tabs` accepts a host renderer option:
 
 ```php
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Generated\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
-Carve::render($source, [
-    'extensions' => ['carve.tabs'],
-    'renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]],
-]);
+Carve::render($source, new Options(
+    extensions: ['carve.tabs'],
+    renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]),
+));
 ```
 
 `mode` defaults to `css`; `aria` writes a tablist with buttons and named panels. Both modes keep authored
 `role`, `aria-label` and `aria-labelledby` on the wrapper before generated defaults.
 
 Named `carve.smartQuotes` takes `locale`, one of the 20 locales of its row with `en` the default, for the quote
-glyphs of smart typography: `'renderers' => ['carve.smartQuotes' => ['standard' => ['locale' => 'de']]]` (C2-X-075).
+glyphs of smart typography: `new Renderers(['carve.smartQuotes' => new StandardRenderer(locale: 'de')])` (C2-X-075).
 
 On the command line, `--extensions` registers named standard extensions on `render`, `ast`, `lint` and `fmt`, and
 `render` gives each its standard renderer; `--extension-options` sets the renderer options (C2-T-010):
@@ -55,10 +58,11 @@ use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
+use MarkupCarve\Carve\Generated\Options;
 
 $source = "```math\nx^2\n```\n";
 $all = Bundle::merge(FencedRender::presets(), MathBlock::bundle(), CodeGroup::bundle(), CodeCallouts::bundle());
-$html = Carve::renderWithDocumentTransforms($source, $all->transforms(), ['extensions' => [$all]])->html;
+$html = Carve::renderWithDocumentTransforms($source, $all->transforms(), new Options(extensions: [$all]))->html;
 ```
 
 ## Configuration names
@@ -73,6 +77,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Generated\Options;
 
+$source = "= Title\n\nSee [the site](https://example.com).\n";
 $extensions = [
     ...Name::CodeCallouts->create(),
     ...Name::ExternalLinks->create(['internal_hosts' => ['example.com']]),
@@ -141,11 +146,14 @@ the transform replaced.
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\CodeCallouts;
+use MarkupCarve\Carve\Generated\Options;
 
 $bundle = CodeCallouts::bundle();
-$result = Carve::renderWithDocumentTransforms("```js\nlet a = 1 <1>\n```\n<1> One\n", $bundle->transforms(), [
-    'extensions' => [$bundle],
-]);
+$result = Carve::renderWithDocumentTransforms(
+    "```js\nlet a = 1 <1>\n```\n<1> One\n",
+    $bundle->transforms(),
+    new Options(extensions: [$bundle]),
+);
 ```
 
 ## Details and spoiler
@@ -242,10 +250,11 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Generated\Options;
 
 $source = "Use :term[HTTP].\n\n::: glossary\n:: HTTP\n: HyperText Transfer Protocol.\n:::\n";
 $all = Bundle::merge(Glossary::bundle(), IndexTerms::bundle(), Citations::bundle());
-$html = Carve::renderWithDocumentTransforms($source, $all->transforms(), ['extensions' => [$all]])->html;
+$html = Carve::renderWithDocumentTransforms($source, $all->transforms(), new Options(extensions: [$all]))->html;
 ```
 
 `Glossary::bundle()`: `:term[word]` (`carve.term`) links to the entry of the same text in a `::: glossary`
@@ -275,20 +284,23 @@ resolved view (C2-X-053). Pass the definitions straight in `extensions`; no tran
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Generated\Options;
 
 $source = "= Heading\n";
-Carve::render($source, [
-    'extensions' => [
+Carve::render($source, new Options(
+    extensions: [
         Navigation::headingNumbers(),
         Navigation::headingPermalinks(),
         Navigation::tableOfContents(),
     ],
-    'renderers' => ['carve.toc' => 'standard'],
-]);
+    renderers: new Renderers(['carve.toc' => new StandardRenderer()]),
+));
 ```
 
 `tableOfContents()` and `tocPlacement()` carry no renderer: register it through `renderers`
-(`'carve.toc' => 'standard'`, `'carve.tocPlacement' => 'standard'`), in both modes. Without that entry the table is
+(`'carve.toc' => new StandardRenderer()`, `'carve.tocPlacement' => new StandardRenderer()`), in both modes. Without that entry the table is
 written as its fallback `<div class="toc">` and the render reports `extension-fallback-rendered` (C2-X-052).
 
 - `tableOfContents(minLevel, maxLevel, listType, cssClass, position, collapsible, summary, open)`: a `carve.toc`

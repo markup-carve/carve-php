@@ -187,7 +187,7 @@ final class NavTree
 
     public static function attrs(Node $node): ?Attrs
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return $attrs instanceof Attrs ? $attrs : null;
     }

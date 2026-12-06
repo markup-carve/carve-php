@@ -187,7 +187,7 @@ final class Tabs
 
     private static function wrapper(Node $node, RenderHost $host, string $role): string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $pairs = [];
         if (!$attrs instanceof Attrs || !NodeAttributes::authored($attrs, 'role')) {
             $pairs[] = ['role', $role];
@@ -252,7 +252,7 @@ final class Tabs
     private static function selected(array $tabs): int
     {
         foreach ($tabs as $at => $tab) {
-            $attrs = $tab->f['attrs'] ?? null;
+            $attrs = $tab->attrs();
             if ($attrs instanceof Attrs && $attrs->get('selected') !== null) {
                 return $at;
             }

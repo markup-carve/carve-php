@@ -466,7 +466,7 @@ final class InlineRenderer
         if ($type === 'soft_break') {
             return $this->o->softBreak === 'br' && $this->o->xhtml ? "<br />\n" : self::SOFT_BREAKS[$this->o->softBreak];
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $lang = $node->f['lang'] ?? null;
         $lang = is_string($lang) ? $lang : null;
@@ -1135,7 +1135,7 @@ final class InlineRenderer
         if ($use !== null && $use !== $this->linkSnippet) {
             $structural[] = ['data-carve-snippet-mark', (string)$use];
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attributes = $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null, element: 'a');
         $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
@@ -1152,7 +1152,7 @@ final class InlineRenderer
         if ($node->type === 'inline_footnote') {
             return $this->inlines($node->children ?? [], $depth + 1, true);
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
         $text = '[^' . PlainText::str($node->f['key'] ?? '') . ']';
 

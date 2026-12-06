@@ -602,7 +602,7 @@ final class Citations
         }
         $text = self::citationText($node, $refs, $mode, $host);
         $integral = Apparatus::attribute($node, 'mode') === 'author-in-text';
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $own = $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== []
             || array_filter($attrs->pairs, static fn (array $p): bool => !in_array($p[0], self::OWN, true)) !== []);
         // As in 0.1 the citation stands bare unless it is integral or carries attributes of its own.

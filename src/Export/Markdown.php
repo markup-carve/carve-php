@@ -591,12 +591,12 @@ final class Markdown
     /**
      * The HTML attributes of `$attrs`, for an element this target writes as inline HTML.
      *
-     * @param mixed $attrs
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param array<string> $base
      *
      * @return string
      */
-    private static function htmlAttributes(mixed $attrs, array $base = []): string
+    private static function htmlAttributes(?Attrs $attrs, array $base = []): string
     {
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $out = '';
@@ -621,7 +621,7 @@ final class Markdown
         return $out;
     }
 
-    private static function hasAttributes(mixed $attrs): bool
+    private static function hasAttributes(?Attrs $attrs): bool
     {
         return $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== [] || $attrs->pairs !== []);
     }
@@ -1203,7 +1203,7 @@ final class Markdown
      */
     private function element(string $tag, Node $node, array $base = []): string
     {
-        return '<' . $tag . self::htmlAttributes($node->f['attrs'] ?? null, $base) . '>' . $this->inlines($node->children ?? [])
+        return '<' . $tag . self::htmlAttributes($node->attrs(), $base) . '>' . $this->inlines($node->children ?? [])
             . '</' . $tag . '>';
     }
 
@@ -1244,7 +1244,7 @@ final class Markdown
             ? (in_array('*', $this->open, true) && !($delimiter === '**' && $this->combinedStrong))
                 || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
             : in_array($delimiter, $this->open, true));
-        if (self::hasAttributes($node->f['attrs'] ?? null) || $clashes) {
+        if (self::hasAttributes($node->attrs()) || $clashes) {
             return $node->type === 'delete' ? $this->element($tag, $node, $base) : $this->htmlMark($tag, $node, $base);
         }
         $this->open[] = $delimiter;
@@ -1467,7 +1467,7 @@ final class Markdown
      */
     private static function linkTitle(Exporter $x, Node $node): ?string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $definitionAttrs = $x->linkDefinition($node)?->f['attrs'] ?? null;
 
         return $x->tooltip($node)
@@ -1515,7 +1515,7 @@ final class Markdown
             return self::escapeText($label);
         }
         $allowed = $this->x->allowedDestination(Exporter::stripBidi(self::clean($href)), $node);
-        $title = Exporter::attrValue($node->f['attrs'] ?? null, 'title');
+        $title = Exporter::attrValue($node->attrs(), 'title');
         if ($title !== null) {
             return '[' . self::escapeText($label) . '](' . self::destinationText($allowed) . ' "' . self::escapeTitle($title) . '")';
         }
@@ -1706,7 +1706,7 @@ final class Markdown
 
     private function span(Node $node): string
     {
-        $abbr = Exporter::attrValue($node->f['attrs'] ?? null, 'abbr');
+        $abbr = Exporter::attrValue($node->attrs(), 'abbr');
         if ($abbr === null) {
             return $this->inlines($node->children ?? []);
         }
@@ -1802,7 +1802,7 @@ final class Markdown
 
     private function ruby(Node $node): string
     {
-        $out = '<ruby' . self::htmlAttributes($node->f['attrs'] ?? null) . '>';
+        $out = '<ruby' . self::htmlAttributes($node->attrs()) . '>';
         foreach (PlainText::nodes($node->f['pairs'] ?? []) as $pair) {
             $out .= $this->inlines(PlainText::nodes($pair->f['base'] ?? [])) . '<rp>(</rp><rt>'
                 . $this->inlines(PlainText::nodes($pair->f['annotation'] ?? [])) . '</rt><rp>)</rp>';
@@ -2050,7 +2050,7 @@ final class Markdown
 
     private function attributesLoss(Node $node): void
     {
-        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->f['attrs'] ?? null)) {
+        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->attrs())) {
             $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
         }
     }
@@ -2620,7 +2620,7 @@ final class Markdown
     {
         $token = preg_split('/[ \t\n]/', self::clean(Exporter::str($node->f['syntax'] ?? '')))[0] ?? '';
         // An attribute line's title wins over the one in the fence header, as in HTML.
-        $title = Exporter::attrValue($node->f['attrs'] ?? null, 'title');
+        $title = Exporter::attrValue($node->attrs(), 'title');
         if ($title === null && is_array($node->f['title'] ?? null)) {
             $title = $this->x->plainInlineText(PlainText::nodes($node->f['title']));
         }
@@ -2973,7 +2973,7 @@ final class Markdown
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'strong' && !self::hasAttributes($node->f['attrs'] ?? null)) {
+            if ($node->type === 'strong' && !self::hasAttributes($node->attrs())) {
                 array_push($out, ...self::unwrapStrong($node->children ?? []));
             } elseif ($node->type === 'inline_footnote') {
                 $out[] = $node;
@@ -3115,28 +3115,34 @@ final class Markdown
     private function headingSlugs(): void
     {
         $counts = [];
-        $visit = function (array $children) use (&$visit, &$counts): void {
-            foreach ($children as $child) {
-                if ($child->type === 'footnote') {
-                    continue;
-                }
-                if ($child->type === 'heading') {
-                    $attrs = $child->f['attrs'] ?? null;
-                    $id = $attrs instanceof Attrs && $attrs->id !== null ? $attrs->id : ($child->f['generatedId'] ?? null);
-                    $base = $this->gfmSlug($child);
-                    $seen = $counts[$base] ?? 0;
-                    $counts[$base] = $seen + 1;
-                    if (is_string($id) && !isset($this->slugs[$id])) {
-                        $this->slugs[$id] = $seen === 0 ? $base : $base . '-' . $seen;
-                    }
-                } elseif (isset(self::SLUG_CONTAINERS[$child->type]) && $child->children !== null) {
-                    $visit($child->children);
-                }
-            }
-        };
-        $visit($this->x->document->children ?? []);
+        $this->slugsIn($this->x->document->children ?? [], $counts);
         foreach ($this->x->renderState()->notes as $note) {
-            $visit($note->children ?? []);
+            $this->slugsIn($note->children ?? [], $counts);
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param array<string, int> $counts The headings seen so far by GFM slug.
+     */
+    private function slugsIn(array $children, array &$counts): void
+    {
+        foreach ($children as $child) {
+            if ($child->type === 'footnote') {
+                continue;
+            }
+            if ($child->type === 'heading') {
+                $attrs = $child->attrs();
+                $id = $attrs instanceof Attrs && $attrs->id !== null ? $attrs->id : ($child->f['generatedId'] ?? null);
+                $base = $this->gfmSlug($child);
+                $seen = $counts[$base] ?? 0;
+                $counts[$base] = $seen + 1;
+                if (is_string($id) && !isset($this->slugs[$id])) {
+                    $this->slugs[$id] = $seen === 0 ? $base : $base . '-' . $seen;
+                }
+            } elseif (isset(self::SLUG_CONTAINERS[$child->type]) && $child->children !== null) {
+                $this->slugsIn($child->children, $counts);
+            }
         }
     }
 

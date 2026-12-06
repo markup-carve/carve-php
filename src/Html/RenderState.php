@@ -716,7 +716,7 @@ final class RenderState
             }
             $this->noteIds[$number] ??= $this->unique('fn' . $number);
             $k = count($this->backlinks[$number] ?? []) + 1;
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $id = $attrs instanceof Attrs && $attrs->id !== null
                 ? $attrs->id : $this->unique('fnref' . $number . ($k > 1 ? '-' . $k : ''));
             $this->refIds[spl_object_id($node)] = $id;
@@ -775,7 +775,7 @@ final class RenderState
      */
     public static function namedByAuthor(Node $node): bool
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return $attrs instanceof Attrs && ($attrs->get('aria-label') !== null || $attrs->get('aria-labelledby') !== null);
     }

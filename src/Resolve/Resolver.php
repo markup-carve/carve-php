@@ -832,7 +832,7 @@ final class Resolver
         $count = count($list);
         for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
             $node = $this->nodes[$list[$h]];
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             if ($attrs instanceof Attrs && $attrs->id !== null) {
                 continue;
             }
@@ -861,7 +861,7 @@ final class Resolver
         $kept = $published[$node] ?? null;
         // carve#7174: a published id the ids applied so far do not generate is authored, so it is reserved and takes no suffix.
         if ($kept !== null && $kept !== $id) {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $attrs = $attrs instanceof Attrs ? $attrs : new Attrs();
             $attrs->id = $kept;
             $node->f['attrs'] = $attrs;
@@ -938,7 +938,7 @@ final class Resolver
      */
     public static function idOf(Node $node): ?string
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($attrs instanceof Attrs && $attrs->id !== null) {
             return $attrs->id;
         }

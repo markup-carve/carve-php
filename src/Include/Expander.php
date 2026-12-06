@@ -401,7 +401,7 @@ final class Expander
      */
     private function tableMode(Node $node, array $options): bool
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return isset($options['code']) && in_array($options['code'], ['csv', 'tsv'], true)
             && $attrs instanceof Attrs && $attrs->exact('table') !== null;

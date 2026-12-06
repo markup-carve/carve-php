@@ -108,7 +108,7 @@ final class GfmAssessmentFinish
     /**
      * @var array<string, string>
      */
-    private static array $codes = [];
+    private array $codes = [];
 
     /**
      * @param array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null}> $entries
@@ -117,21 +117,21 @@ final class GfmAssessmentFinish
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function finish(array $entries, array $diagnostics, string $document): array
+    public function finish(array $entries, array $diagnostics, string $document): array
     {
         if ($entries === []) {
             return [];
         }
         $types = array_count_values(array_column($entries, 'type'));
         $direct = array_diff_key($types, self::DIRECT) === [];
-        $degraded = $diagnostics !== [] || !$direct ? self::degraded($entries, $types, $diagnostics, $document, $direct) : [];
+        $degraded = $diagnostics !== [] || !$direct ? $this->degraded($entries, $types, $diagnostics, $document, $direct) : [];
         $templates = [];
         $out = [];
         foreach ($entries as $index => $entry) {
             $type = $entry['type'];
             $template = isset($degraded[$index]) || isset($entry['denied'])
-                ? self::template($type, $degraded[$index] ?? null, $entry['denied'] ?? false)
-                : $templates[$type] ??= self::template($type, null, false);
+                ? $this->template($type, $degraded[$index] ?? null, $entry['denied'] ?? false)
+                : $templates[$type] ??= $this->template($type, null, false);
             $out[] = new Diagnostic(
                 $template[0],
                 $template[1],
@@ -159,9 +159,9 @@ final class GfmAssessmentFinish
      *
      * @return array{string, string, string, string, string} Code, severity, message, fidelity and confidence.
      */
-    private static function template(string $type, ?string $degraded, bool $denied): array
+    private function template(string $type, ?string $degraded, bool $denied): array
     {
-        $code = self::$codes[$type] ??= 'markdown-' . strtolower((string)preg_replace('/[A-Z]/', '-$0', $type));
+        $code = $this->codes[$type] ??= 'markdown-' . strtolower((string)preg_replace('/[A-Z]/', '-$0', $type));
         if ($degraded !== null) {
             return [$code, 'warning', $degraded, 'degraded', 'inferred'];
         }
@@ -184,17 +184,17 @@ final class GfmAssessmentFinish
      *
      * @return array<int, string>
      */
-    private static function degraded(array $entries, array $types, array $diagnostics, string $document, bool $direct): array
+    private function degraded(array $entries, array $types, array $diagnostics, string $document, bool $direct): array
     {
-        [$flagged, $other, $denied] = self::findings($diagnostics);
+        [$flagged, $other, $denied] = $this->findings($diagnostics);
         $census = new GfmCensus($document);
         $context = [
             'flagged' => $flagged,
             'other' => $other,
             'denied' => $denied,
             'writer' => $census->writerLossNodes($diagnostics, self::WRITER_LOSSES),
-            'unverified' => $direct ? [] : self::unverified($types, $census),
-            'verified' => $denied ? self::verifiedDestinations($entries, $census) : [],
+            'unverified' => $direct ? [] : $this->unverified($types, $census),
+            'verified' => $denied ? $this->verifiedDestinations($entries, $census) : [],
         ];
         $bad = [];
         $each = [];
@@ -202,9 +202,9 @@ final class GfmAssessmentFinish
             if ($type === 'definition') {
                 continue;
             }
-            if ($denied && self::destinationNode($type)) {
+            if ($denied && $this->destinationNode($type)) {
                 $each[$type] = true;
-            } elseif (self::unconfirmed(-1, ['type' => $type], $context)) {
+            } elseif ($this->unconfirmed(-1, ['type' => $type], $context)) {
                 $bad[$type] = true;
             }
         }
@@ -214,7 +214,7 @@ final class GfmAssessmentFinish
         $degraded = [];
         foreach ($entries as $index => $entry) {
             $type = $entry['type'];
-            if (isset($bad[$type]) || (isset($each[$type]) && self::unconfirmed($index, $entry, $context))) {
+            if (isset($bad[$type]) || (isset($each[$type]) && $this->unconfirmed($index, $entry, $context))) {
                 $degraded[$index] = $type . ' could not be verified during GFM import';
                 if ($entry['parent'] !== null) {
                     $degraded[$entry['parent']] = 'paragraph contains a construct that could not be verified during GFM import';
@@ -228,7 +228,7 @@ final class GfmAssessmentFinish
     /**
      * Whether the construct's own destination can confirm or refuse it.
      */
-    private static function destinationNode(string $type): bool
+    private function destinationNode(string $type): bool
     {
         $node = self::NODES[$type] ?? null;
 
@@ -242,7 +242,7 @@ final class GfmAssessmentFinish
      *
      * @return array{array<string, true>, array<string, true>, bool}
      */
-    private static function findings(array $diagnostics): array
+    private function findings(array $diagnostics): array
     {
         $flagged = [];
         $other = [];
@@ -270,9 +270,9 @@ final class GfmAssessmentFinish
      * @param array{type: string, url?: string|null} $entry
      * @param array $context
      */
-    private static function unconfirmed(int $index, array $entry, array $context): bool
+    private function unconfirmed(int $index, array $entry, array $context): bool
     {
-        $node = self::node($entry['type']) ?? '';
+        $node = $this->node($entry['type']) ?? '';
         $element = $node === 'link' || $node === 'footnote_ref' ? 'a' : ($node === 'image' ? 'img' : null);
         $directVerified = isset($context['verified'][$index]) && $element !== null && !isset($context['other'][$element]);
         if ($context['denied'] && array_key_exists('url', $entry) && $entry['url'] === null) {
@@ -293,12 +293,12 @@ final class GfmAssessmentFinish
         return isset($context['unverified'][$node]);
     }
 
-    private static function node(string $type): ?string
+    private function node(string $type): ?string
     {
         return $type === 'paragraph' ? 'paragraph' : (self::NODES[$type] ?? null);
     }
 
-    private static function group(string $node): string
+    private function group(string $node): string
     {
         return $node === 'block_quote' || $node === 'div' ? 'admonition-host' : $node;
     }
@@ -311,13 +311,13 @@ final class GfmAssessmentFinish
      *
      * @return array<string, true>
      */
-    private static function unverified(array $types, GfmCensus $census): array
+    private function unverified(array $types, GfmCensus $census): array
     {
         $expected = [];
         foreach ($types as $type => $count) {
-            $node = self::node((string)$type);
+            $node = $this->node((string)$type);
             if ($node !== null && $node !== 'paragraph') {
-                $group = self::group($node);
+                $group = $this->group($node);
                 $expected[$group] = ($expected[$group] ?? 0) + $count;
             }
         }
@@ -334,8 +334,8 @@ final class GfmAssessmentFinish
         }
         $nodes = [];
         foreach (array_keys($types) as $type) {
-            $node = self::node((string)$type);
-            if ($node !== null && isset($failures[self::group($node)])) {
+            $node = $this->node((string)$type);
+            if ($node !== null && isset($failures[$this->group($node)])) {
                 $nodes[$node] = true;
             }
         }
@@ -351,11 +351,11 @@ final class GfmAssessmentFinish
      *
      * @return array<int, true>
      */
-    private static function verifiedDestinations(array $entries, GfmCensus $census): array
+    private function verifiedDestinations(array $entries, GfmCensus $census): array
     {
         $expected = [];
         foreach ($entries as $entry) {
-            $node = self::node($entry['type']);
+            $node = $this->node($entry['type']);
             if ($node !== null && isset($entry['url'])) {
                 $key = $node . "\0" . $entry['url'];
                 $expected[$key] = ($expected[$key] ?? 0) + 1;
@@ -363,7 +363,7 @@ final class GfmAssessmentFinish
         }
         $verified = [];
         foreach ($entries as $index => $entry) {
-            $node = self::node($entry['type']);
+            $node = $this->node($entry['type']);
             if ($node !== null && isset($entry['url'])) {
                 $key = $node . "\0" . $entry['url'];
                 if ($census->destinations($key) >= $expected[$key]) {

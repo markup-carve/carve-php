@@ -461,7 +461,7 @@ final class ReferenceHrefLosses
         if ($key === '' || array_key_exists($key, $headings)) {
             return;
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $id = $attrs instanceof Attrs ? $attrs->id : null;
         $id ??= $node->f['generatedId'] ?? null;
         $headings[$key] = is_string($id) ? '#' . $id : null;

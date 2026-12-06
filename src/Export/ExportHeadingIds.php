@@ -49,7 +49,7 @@ final class ExportHeadingIds
             if ($node->type === 'snippet_use') {
                 $snippetUses = true;
             } elseif ($node->type === 'heading') {
-                $attrs = $node->f['attrs'] ?? null;
+                $attrs = $node->attrs();
                 if (!$attrs instanceof Attrs || $attrs->id === null) {
                     $headings[] = $node;
                 }

@@ -191,7 +191,7 @@ final class HubImporter
                 $sink,
                 $format,
             ): void {
-                $assessments = GfmAssessmentFinish::finish(
+                $assessments = (new GfmAssessmentFinish())->finish(
                     $sink->assessments,
                     array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
                     $document,

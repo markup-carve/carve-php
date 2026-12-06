@@ -126,7 +126,7 @@ final class ImgFence
 
         // C2-X-059, C2-H-010, C2-H-013: the authored `alt` is the alt; `src` and `alt` replace authored keys.
         $alt = '';
-        $authored = $node->f['attrs'] ?? null;
+        $authored = $node->attrs();
         $attrs = $authored instanceof Attrs ? clone $authored : new Attrs();
         $attrs->pairs = array_values(array_filter($attrs->pairs, static function (array $pair) use (&$alt): bool {
             $key = strtolower($pair[0]);

@@ -273,4 +273,4 @@ the 0.1 bridge tests.
 ## Moving from the 0.1 bridge
 
 The class names are the same; the schema and the calls changed. See the ProseMirror section of
-[the migration guide](migration.md).
+[the 0.1 migration guide](migration-0.1.md).

@@ -149,7 +149,7 @@ final class PublishedHeadingIds
         $published = new WeakMap();
         foreach ($copies as $i => $copy) {
             $published[$copy] = $ids[$i];
-            $attrs = $copy->f['attrs'] ?? null;
+            $attrs = $copy->attrs();
             // A heading that keeps another authored id gives it up first, as the 0.1 route did.
             if ($attrs instanceof Attrs && $attrs->id !== null && $attrs->id !== $ids[$i]) {
                 $attrs->id = $ids[$i];
@@ -158,7 +158,7 @@ final class PublishedHeadingIds
         Resolver::resolvePublishedIds($doc, $published);
         $skipped = [];
         foreach ($copies as $i => $copy) {
-            $attrs = $copy->f['attrs'] ?? null;
+            $attrs = $copy->attrs();
             // A heading the resolve does not number, such as one in an unused note, takes its published id as written.
             $skipped[] = !($attrs instanceof Attrs && $attrs->id !== null) && ($copy->f['generatedId'] ?? null) === $ids[$i];
         }

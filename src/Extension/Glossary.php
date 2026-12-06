@@ -153,7 +153,7 @@ final class Glossary
     {
         $text = PlainText::of($term->children ?? []);
         $slug = Slug::of($text, 'keep-case');
-        $attrs = $term->f['attrs'] ?? null;
+        $attrs = $term->attrs();
         $authored = $attrs instanceof Attrs ? $attrs->id : null;
         if (!isset($slugs[$slug])) {
             $slugs[$slug] = true;
@@ -189,7 +189,7 @@ final class Glossary
                 $id = $ids[spl_object_id($term)] ?? null;
                 $target = $copy->children[$index] ?? null;
                 if ($id !== null && $target !== null) {
-                    $attrs = $target->f['attrs'] ?? null;
+                    $attrs = $target->attrs();
                     $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
                     $attrs->id = $id;
                     $target->f['attrs'] = $attrs;
@@ -202,7 +202,7 @@ final class Glossary
 
     private static function withFirstClass(Node $node, string $class): Attrs
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return AuthorAttrs::withClass($attrs instanceof Attrs ? $attrs : null, $class);
     }

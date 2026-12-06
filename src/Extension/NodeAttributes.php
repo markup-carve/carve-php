@@ -40,7 +40,7 @@ final class NodeAttributes
      */
     public static function with(Node $node, array $classes, array $pairs = [], bool $drop = false): Node
     {
-        $authored = $node->f['attrs'] ?? null;
+        $authored = $node->attrs();
         $attrs = $authored instanceof Attrs ? clone $authored : new Attrs();
         $own = $attrs->classes;
         if ($drop && $classes !== []) {

@@ -20,17 +20,17 @@ final class ProseMirrorToCarve
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
      */
-    private static ?array $textblocks = null;
+    private ?array $textblocks = null;
 
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
      */
-    private static ?array $containers = null;
+    private ?array $containers = null;
 
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
      */
-    private static ?array $marks = null;
+    private ?array $marks = null;
 
     /**
      * The attributes each node and mark reads; any other attribute with a value is reported as ignored.
@@ -214,7 +214,7 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        return Engine::write(self::withRoles($this->toTree($doc)), null, $options ?? []);
+        return Engine::write($this->withRoles($this->toTree($doc)), null, $options ?? []);
     }
 
     /**
@@ -225,7 +225,7 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options ?? []);
+        return Engine::writeWithDiagnostics($this->withRoles($this->toTree($doc)), null, $options ?? []);
     }
 
     /**
@@ -237,18 +237,18 @@ final class ProseMirrorToCarve
      *
      * @return array<mixed>
      */
-    private static function withRoles(array $node, bool $add = true): array
+    private function withRoles(array $node, bool $add = true): array
     {
         foreach ($node as $key => $value) {
             if (is_array($value)) {
-                $node[$key] = self::withRoles($value, $add);
+                $node[$key] = $this->withRoles($value, $add);
             }
         }
         if (($node['type'] ?? null) !== 'paragraph' || (!$add && !array_key_exists('role', $node))) {
             return $node;
         }
 
-        return self::withRole($node);
+        return $this->withRole($node);
     }
 
     /**
@@ -284,7 +284,7 @@ final class ProseMirrorToCarve
         $children = [];
         $origins = [];
         foreach (self::content($doc) as $at => $pm) {
-            if (self::isPlaceholder($pm)) {
+            if ($this->isPlaceholder($pm)) {
                 continue;
             }
             $node = $this->block($pm, '/content/' . $at);
@@ -302,7 +302,7 @@ final class ProseMirrorToCarve
         $tree['children'] = $children;
         $tree['$pointer'] = '';
         // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
-        $tree = self::withRoles($tree, false);
+        $tree = $this->withRoles($tree, false);
         $this->pointers = [];
         $tree = $this->strip($tree, '');
         $this->ignored = [];
@@ -353,7 +353,7 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function tag(array $node, string $pointer): array
+    private function tag(array $node, string $pointer): array
     {
         if (!array_key_exists('$pointer', $node)) {
             $node['$pointer'] = $pointer;
@@ -412,7 +412,7 @@ final class ProseMirrorToCarve
         }
         $read = self::READ[$type] ?? [];
 
-        return isset(self::NAMED[$type]) ? [...$read, ...self::carried($attrs, ...self::NAMED[$type])] : $read;
+        return isset(self::NAMED[$type]) ? [...$read, ...$this->carried($attrs, ...self::NAMED[$type])] : $read;
     }
 
     /**
@@ -430,7 +430,7 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed> $pm
      */
-    private static function isPlaceholder(array $pm): bool
+    private function isPlaceholder(array $pm): bool
     {
         if (($pm['type'] ?? null) !== 'paragraph' || self::content($pm) !== []) {
             return false;
@@ -452,7 +452,7 @@ final class ProseMirrorToCarve
     {
         $out = [];
         foreach (array_values($content) as $index => $pm) {
-            if (self::isPlaceholder($pm)) {
+            if ($this->isPlaceholder($pm)) {
                 continue;
             }
             $node = $this->block($pm, $base . '/content/' . ($index + $offset));
@@ -470,7 +470,7 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function with(array $node, array $fields): array
+    private function with(array $node, array $fields): array
     {
         foreach ($fields as $key => $value) {
             $node[$key] = $value;
@@ -490,7 +490,7 @@ final class ProseMirrorToCarve
         $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
         $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
 
-        return $node === null ? null : self::tag($node, $pointer);
+        return $node === null ? null : $this->tag($node, $pointer);
     }
 
     /**
@@ -505,28 +505,28 @@ final class ProseMirrorToCarve
     {
         $type = Kit::str($pm['type'] ?? null);
         $carve = Kit::carveOf($pm);
-        if (isset(self::textblocks()[$type])) {
+        if (isset($this->textblocks()[$type])) {
             return $this->textblock($pm, $pointer);
         }
-        if (isset(self::containers()[$type])) {
+        if (isset($this->containers()[$type])) {
             return $this->container($pm, $pointer);
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return self::with(['type' => $code], Kit::treeFields($carve)) + ['value' => self::textOf($pm)];
+            return $this->with(['type' => $code], Kit::treeFields($carve)) + ['value' => $this->textOf($pm)];
         }
 
         return match ($type) {
             'carveCaptioned' => $this->captioned($pm, $pointer),
             'carveBlock' => Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true]))),
             'codeBlock' => $this->codeBlock($pm),
-            'horizontalRule' => self::with(['type' => 'thematic_break'], Kit::treeFields($carve)),
+            'horizontalRule' => $this->with(['type' => 'thematic_break'], Kit::treeFields($carve)),
             'bulletList', 'orderedList', 'taskList' => $this->listNode($pm, $pointer),
             'carveDefinitionList' => $this->mixed($pm, 'definition_list', $pointer),
             'carveLineBlock' => $this->mixed($pm, 'line_block', $pointer),
             'table' => $this->table($pm, $pointer),
             // A block image, as Tiptap's Image extension makes by default, is an image paragraph (C2-A-136, C2-H-020).
-            'image' => ['type' => 'paragraph', 'role' => 'image', 'children' => [self::tag(self::image($pm), $pointer)]],
+            'image' => ['type' => 'paragraph', 'role' => 'image', 'children' => [$this->tag($this->image($pm), $pointer)]],
             default => throw new InvalidArgumentException(
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror node "%s"', $type),
             ),
@@ -588,17 +588,17 @@ final class ProseMirrorToCarve
     /**
      * @return array<string, array{0: string, 1: array<string>}>
      */
-    private static function textblocks(): array
+    private function textblocks(): array
     {
-        return self::$textblocks ??= Kit::inverse(Kit::TEXTBLOCKS);
+        return $this->textblocks ??= Kit::inverse(Kit::TEXTBLOCKS);
     }
 
     /**
      * @return array<string, array{0: string, 1: array<string>}>
      */
-    private static function containers(): array
+    private function containers(): array
     {
-        return self::$containers ??= Kit::inverse(Kit::CONTAINERS);
+        return $this->containers ??= Kit::inverse(Kit::CONTAINERS);
     }
 
     /**
@@ -612,7 +612,7 @@ final class ProseMirrorToCarve
      */
     private function mixed(array $pm, string $type, string $pointer): array
     {
-        $node = self::with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
+        $node = $this->with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
 
         return $node + ['children' => $this->blocks(self::content($pm), $pointer)];
     }
@@ -629,7 +629,7 @@ final class ProseMirrorToCarve
         $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
-        $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !self::filled($caption);
+        $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !$this->filled($caption);
         if ($node !== null && $caption !== null && !$empty) {
             $node['caption'] = $this->block($caption, $pointer . '/content/1');
         }
@@ -645,8 +645,8 @@ final class ProseMirrorToCarve
     private function codeBlock(array $pm): array
     {
         $carve = Kit::carveOf($pm);
-        $node = self::with(['type' => 'code_block'], Kit::treeFields($carve));
-        $text = self::textOf($pm);
+        $node = $this->with(['type' => 'code_block'], Kit::treeFields($carve));
+        $text = $this->textOf($pm);
         $node['value'] = $text . ((($carve['$newline'] ?? null) === false || str_ends_with($text, "\n")) ? '' : "\n");
         $language = Kit::map($pm['attrs'] ?? null)['language'] ?? null;
         if (is_string($language) && $language !== '') {
@@ -659,7 +659,7 @@ final class ProseMirrorToCarve
     /**
      * @param array<string, mixed> $pm
      */
-    private static function textOf(array $pm): string
+    private function textOf(array $pm): string
     {
         $text = '';
         foreach (self::content($pm) as $child) {
@@ -677,9 +677,9 @@ final class ProseMirrorToCarve
      */
     private function textblock(array $pm, string $pointer): array
     {
-        [$tree, $owned] = self::textblocks()[Kit::str($pm['type'] ?? null)];
+        [$tree, $owned] = $this->textblocks()[Kit::str($pm['type'] ?? null)];
         $carve = Kit::carveOf($pm);
-        $node = self::with(['type' => $carve['$type'] ?? $tree], Kit::treeFields($carve));
+        $node = $this->with(['type' => $carve['$type'] ?? $tree], Kit::treeFields($carve));
         $attrs = Kit::map($pm['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
@@ -699,7 +699,7 @@ final class ProseMirrorToCarve
      *
      * @return array<mixed>
      */
-    private static function withRole(array $node): array
+    private function withRole(array $node): array
     {
         unset($node['role']);
         $kept = [];
@@ -711,7 +711,7 @@ final class ProseMirrorToCarve
                 $kept[] = $child;
             }
         }
-        $only = self::roleTarget($kept);
+        $only = $this->roleTarget($kept);
         $type = $only['type'] ?? null;
         if ($type === 'image' || ($type === 'math' && ($only['display'] ?? false) === true)) {
             // The role paragraph's source cannot hold the blank text beside its one image or math.
@@ -729,7 +729,7 @@ final class ProseMirrorToCarve
      *
      * @return array<mixed>
      */
-    private static function roleTarget(array $children): array
+    private function roleTarget(array $children): array
     {
         $first = is_array($children[0] ?? null) ? $children[0] : [];
         $break = false;
@@ -755,8 +755,8 @@ final class ProseMirrorToCarve
      */
     private function container(array $pm, string $pointer): array
     {
-        [$tree, $owned] = self::containers()[Kit::str($pm['type'] ?? null)];
-        $node = self::with(['type' => $tree], Kit::treeFields(Kit::carveOf($pm)));
+        [$tree, $owned] = $this->containers()[Kit::str($pm['type'] ?? null)];
+        $node = $this->with(['type' => $tree], Kit::treeFields(Kit::carveOf($pm)));
         $attrs = Kit::map($pm['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
@@ -781,12 +781,12 @@ final class ProseMirrorToCarve
     /**
      * @return array<string, mixed>
      */
-    private static function defaultMarker(string $type): array
+    private function defaultMarker(string $type): array
     {
         return $type === 'orderedList' ? ['kind' => 'ordered', 'style' => '1', 'delimiter' => '.'] : ['kind' => 'bullet', 'char' => '-'];
     }
 
-    private static function taskChecked(mixed $task): bool
+    private function taskChecked(mixed $task): bool
     {
         $mark = is_array($task) ? ($task['mark'] ?? null) : null;
 
@@ -798,9 +798,9 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed> $pm
      */
-    private static function filled(array $pm): bool
+    private function filled(array $pm): bool
     {
-        return array_filter(self::content($pm), static fn (array $c): bool => !self::isPlaceholder($c)) !== [];
+        return array_filter(self::content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
     }
 
     /**
@@ -815,16 +815,16 @@ final class ProseMirrorToCarve
         // An item with nothing in it is what Enter or a toggle leaves behind, unless it was loaded empty.
         $items = array_filter(
             self::content($pm),
-            static fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || self::filled($item),
+            fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || $this->filled($item),
         );
         if ($items === []) {
             return null;
         }
-        $node = self::with(['type' => 'list', 'spacing' => 'tight'], $fields);
-        $node['marker'] = self::marker($pm, $fields['marker'] ?? null);
+        $node = $this->with(['type' => 'list', 'spacing' => 'tight'], $fields);
+        $node['marker'] = $this->marker($pm, $fields['marker'] ?? null);
         $children = [];
         foreach ($items as $at => $item) {
-            $children[] = self::tag($this->listItem($item, $pointer . '/content/' . $at), $pointer . '/content/' . $at);
+            $children[] = $this->tag($this->listItem($item, $pointer . '/content/' . $at), $pointer . '/content/' . $at);
         }
         $node['children'] = $children;
 
@@ -837,7 +837,7 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function marker(array $pm, mixed $marker): array
+    private function marker(array $pm, mixed $marker): array
     {
         $type = Kit::str($pm['type'] ?? null);
         $wanted = match ($type) {
@@ -847,7 +847,7 @@ final class ProseMirrorToCarve
         };
         $marker = Kit::map($marker);
         if ($marker === [] || ($wanted !== null && ($marker['kind'] ?? null) !== $wanted)) {
-            $marker = self::defaultMarker($type);
+            $marker = $this->defaultMarker($type);
         }
         $start = Kit::map($pm['attrs'] ?? null)['start'] ?? null;
         if ($type === 'orderedList' && is_int($start) && $start !== ($marker['start'] ?? 1)) {
@@ -866,10 +866,10 @@ final class ProseMirrorToCarve
     private function listItem(array $item, string $pointer): array
     {
         $itemFields = Kit::treeFields(Kit::carveOf($item));
-        $child = self::with(['type' => 'list_item'], $itemFields);
+        $child = $this->with(['type' => 'list_item'], $itemFields);
         if (($item['type'] ?? null) === 'taskItem') {
             $checked = (Kit::map($item['attrs'] ?? null)['checked'] ?? null) === true;
-            if (!array_key_exists('task', $itemFields) || self::taskChecked($itemFields['task']) !== $checked) {
+            if (!array_key_exists('task', $itemFields) || $this->taskChecked($itemFields['task']) !== $checked) {
                 $child['task'] = ['mark' => $checked ? 'x' : ' '];
             }
         }
@@ -895,7 +895,7 @@ final class ProseMirrorToCarve
         foreach (self::content($pm) as $at => $row) {
             $kept = array_filter(
                 self::content($row),
-                static fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || self::filled($cell),
+                fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || $this->filled($cell),
             );
             $pmRows[] = [
                 'carve' => Kit::carveOf($row),
@@ -907,24 +907,24 @@ final class ProseMirrorToCarve
                 ),
             ];
         }
-        $lead = self::leadingHead($sections, $pmRows);
+        $lead = $this->leadingHead($sections, $pmRows);
         $shift = 0;
         if ($lead > 0) {
-            $shift = max(self::find($sections, static fn (array $s, int $i): bool => !array_key_exists('$node', $s)), 0);
+            $shift = max($this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s)), 0);
             array_splice($sections, $shift, 0, [['type' => 'table_head']]);
         }
         // A body row added after a head that has no body behind it needs one; loaded rows keep their sections.
-        $head = self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head');
+        $head = $this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head');
         $added = -1;
-        if ($head >= 0 && self::bodyAfter($sections, $head) < 0) {
+        if ($head >= 0 && $this->bodyAfter($sections, $head) < 0) {
             array_splice($sections, $head + 1, 0, [['type' => 'table_body']]);
             $added = $head + 1;
         }
-        $placed = self::place($pmRows, $sections, $lead, $lead > 0 ? $shift : -1, $added, $head);
+        $placed = $this->place($pmRows, $sections, $lead, $lead > 0 ? $shift : -1, $added, $head);
         $rowsOf = array_fill(0, count($sections), []);
         $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf);
-        $node = self::with(['type' => 'table'], Kit::treeFields($carve));
-        $node['children'] = self::sections($sections, $rowsOf);
+        $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
+        $node['children'] = $this->sections($sections, $rowsOf);
         $columns = is_array($node['columns'] ?? null) ? array_slice(array_values($node['columns']), 0, $width) : [];
         $node['columns'] = array_pad($columns, $width, ['type' => 'table_column']);
 
@@ -943,14 +943,14 @@ final class ProseMirrorToCarve
      *     cellPointers: array<string>,
      * }> $rows
      */
-    private static function leadingHead(array $sections, array $rows): int
+    private function leadingHead(array $sections, array $rows): int
     {
-        if (self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head') >= 0) {
+        if ($this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head') >= 0) {
             return 0;
         }
         $lead = 0;
         foreach ($rows as $row) {
-            if (($row['carve']['$th'] ?? null) === true || !self::headerRow($row['cells'])) {
+            if (($row['carve']['$th'] ?? null) === true || !$this->headerRow($row['cells'])) {
                 break;
             }
             $lead++;
@@ -982,11 +982,11 @@ final class ProseMirrorToCarve
      *     section: int,
      * }>
      */
-    private static function place(array $rows, array $sections, int $lead, int $shift, int $added, int $head): array
+    private function place(array $rows, array $sections, int $lead, int $shift, int $added, int $head): array
     {
-        $current = self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_body');
+        $current = $this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_body');
         if ($current < 0) {
-            $current = self::find($sections, static fn (array $s, int $i): bool => !array_key_exists('$node', $s));
+            $current = $this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s));
         }
         $placed = [];
         foreach ($rows as $index => $row) {
@@ -999,8 +999,8 @@ final class ProseMirrorToCarve
                 $current = $head;
             } elseif (is_int($from) && isset($sections[$from])) {
                 $current = $from;
-            } elseif (($sections[$current]['type'] ?? null) === 'table_head' && !self::headerRow($row['cells'])) {
-                $current = self::bodyAfter($sections, $current);
+            } elseif (($sections[$current]['type'] ?? null) === 'table_head' && !$this->headerRow($row['cells'])) {
+                $current = $this->bodyAfter($sections, $current);
             }
             $placed[] = $row + ['section' => $current];
         }
@@ -1011,7 +1011,7 @@ final class ProseMirrorToCarve
     /**
      * @param array<array<string, mixed>> $cells
      */
-    private static function headerRow(array $cells): bool
+    private function headerRow(array $cells): bool
     {
         return $cells !== [] && array_filter($cells, static fn (array $c): bool => ($c['type'] ?? null) !== 'tableHeader') === [];
     }
@@ -1024,7 +1024,7 @@ final class ProseMirrorToCarve
      * @param array<array<string, mixed>> $cells
      * @param bool $bare
      */
-    private static function covered(array $below, int &$column, array &$cells, bool $bare): void
+    private function covered(array $below, int &$column, array &$cells, bool $bare): void
     {
         while (($below[$column] ?? 0) > 0) {
             if (!$bare) {
@@ -1065,7 +1065,7 @@ final class ProseMirrorToCarve
             $cells = [];
             $column = 0;
             foreach ($row['cells'] as $at => $pmCell) {
-                self::covered($below, $column, $cells, $bare);
+                $this->covered($below, $column, $cells, $bare);
                 $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
                 $attrs = Kit::map($pmCell['attrs'] ?? null);
                 $colspan = Kit::spanCount($attrs['colspan'] ?? null);
@@ -1088,13 +1088,13 @@ final class ProseMirrorToCarve
                 }
                 $column += $colspan;
             }
-            self::covered($below, $column, $cells, $bare);
+            $this->covered($below, $column, $cells, $bare);
             $width = max($width, $column);
             $below = array_map(static fn (int $n): int => max(0, $n - 1), $below);
             foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
                 $rowsOf[$row['section']][] = $comment;
             }
-            $tableRow = self::with(['type' => 'table_row'], Kit::treeFields($row['carve']));
+            $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
             $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
         }
 
@@ -1107,7 +1107,7 @@ final class ProseMirrorToCarve
      *
      * @return array<array<string, mixed>>
      */
-    private static function sections(array $sections, array $rowsOf): array
+    private function sections(array $sections, array $rowsOf): array
     {
         $children = [];
         foreach ($sections as $index => $section) {
@@ -1139,9 +1139,9 @@ final class ProseMirrorToCarve
      * @param array<array<string, mixed>> $sections
      * @param int $index
      */
-    private static function bodyAfter(array $sections, int $index): int
+    private function bodyAfter(array $sections, int $index): int
     {
-        return self::find($sections, static fn (array $s, int $i): bool => $i > $index && ($s['type'] ?? null) === 'table_body');
+        return $this->find($sections, fn (array $s, int $i): bool => $i > $index && ($s['type'] ?? null) === 'table_body');
     }
 
     /**
@@ -1150,7 +1150,7 @@ final class ProseMirrorToCarve
      * @param array<array<string, mixed>> $list
      * @param callable(array<string, mixed>, int): bool $test
      */
-    private static function find(array $list, callable $test): int
+    private function find(array $list, callable $test): int
     {
         foreach ($list as $index => $entry) {
             if ($test($entry, $index)) {
@@ -1169,15 +1169,15 @@ final class ProseMirrorToCarve
      */
     private function cell(array $pm, string $pointer): array
     {
-        $content = self::cellContent(self::content($pm));
-        $single = count(array_filter($content, static fn (array $c): bool => !self::isPlaceholder($c))) === 1;
+        $content = $this->cellContent(self::content($pm));
+        $single = count(array_filter($content, fn (array $c): bool => !$this->isPlaceholder($c))) === 1;
         $children = [];
         foreach ($content as $at => $child) {
-            if (self::isPlaceholder($child)) {
+            if ($this->isPlaceholder($child)) {
                 continue;
             }
             $node = isset($child['$run'])
-                ? self::tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
+                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
                 : $this->block($child, $pointer . '/content/' . $at);
             if ($node === null) {
                 continue;
@@ -1194,7 +1194,7 @@ final class ProseMirrorToCarve
             $children[] = ['type' => 'cell_paragraph', 'children' => []];
         }
         $fields = array_diff_key(Kit::treeFields(Kit::carveOf($pm)), ['colspan' => true, 'rowspan' => true]);
-        $node = self::with(['type' => 'table_cell'], $fields);
+        $node = $this->with(['type' => 'table_cell'], $fields);
         $node['header'] = ($pm['type'] ?? null) === 'tableHeader';
         $node['children'] = $children;
         $node['$pointer'] = $pointer;
@@ -1210,7 +1210,7 @@ final class ProseMirrorToCarve
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function cellContent(array $content): array
+    private function cellContent(array $content): array
     {
         $out = [];
         $first = null;
@@ -1241,7 +1241,7 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed> $mark
      */
-    private static function markKey(array $mark): string
+    private function markKey(array $mark): string
     {
         $id = Kit::carveOf($mark)['$id'] ?? null;
         if ($id !== null) {
@@ -1280,9 +1280,9 @@ final class ProseMirrorToCarve
                 $keep++;
             }
             $stack = array_slice($stack, 0, $keep);
-            foreach (self::fresh($leaf, array_column($stack, 'key'), $runs[$index]) as $entry) {
+            foreach ($this->fresh($leaf, array_column($stack, 'key'), $runs[$index]) as $entry) {
                 $id = count($nodes);
-                $nodes[] = self::tag($this->markNode($entry['mark']), $leaf['markPointers'][$entry['order']]);
+                $nodes[] = $this->tag($this->markNode($entry['mark']), $leaf['markPointers'][$entry['order']]);
                 $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
                 $kids[$id] = [];
                 $stack[] = ['key' => $entry['key'], 'id' => $id];
@@ -1290,11 +1290,11 @@ final class ProseMirrorToCarve
             $id = count($nodes);
             $host = $this->mapping['nodes'][Kit::str($leaf['pm']['type'] ?? null)] ?? null;
             $node = $host !== null ? $this->saveMapped($leaf['pm'], $host, 'inline', $leaf['pointer']) : $this->leaf($leaf['pm']);
-            $nodes[] = self::tag($node, $leaf['pointer']);
+            $nodes[] = $this->tag($node, $leaf['pointer']);
             $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
         }
 
-        return self::assemble($nodes, $kids, -1);
+        return $this->assemble($nodes, $kids, -1);
     }
 
     /**
@@ -1331,7 +1331,7 @@ final class ProseMirrorToCarve
                 'pointer' => $pointer,
                 'marks' => $marks,
                 'markPointers' => array_map(static fn (int $index): string => $pointer . '/marks/' . $index, array_keys($kept)),
-                'keys' => array_map(self::markKey(...), $marks),
+                'keys' => array_map($this->markKey(...), $marks),
             ];
         }
 
@@ -1353,7 +1353,7 @@ final class ProseMirrorToCarve
      *
      * @return array<array{mark: array<string, mixed>, order: int, key: string}>
      */
-    private static function fresh(array $leaf, array $opened, array $run): array
+    private function fresh(array $leaf, array $opened, array $run): array
     {
         $fresh = [];
         foreach ($leaf['marks'] as $order => $mark) {
@@ -1380,13 +1380,13 @@ final class ProseMirrorToCarve
      *
      * @return array<array<string, mixed>>
      */
-    private static function assemble(array $nodes, array $kids, int $parent): array
+    private function assemble(array $nodes, array $kids, int $parent): array
     {
         $out = [];
         foreach ($kids[$parent] as $id) {
             $node = $nodes[$id];
             if (isset($kids[$id])) {
-                $node['children'] = self::assemble($nodes, $kids, $id);
+                $node['children'] = $this->assemble($nodes, $kids, $id);
             }
             $out[] = $node;
         }
@@ -1403,18 +1403,18 @@ final class ProseMirrorToCarve
      */
     private function markNode(array $mark): array
     {
-        self::$marks ??= Kit::inverse(Kit::MARKS);
+        $this->marks ??= Kit::inverse(Kit::MARKS);
         $type = Kit::str($mark['type'] ?? null);
         $host = $this->mapping['marks'][$type] ?? null;
         if ($host !== null) {
             return $this->saveMappedMark($mark, $host);
         }
-        $spec = self::$marks[$type] ?? null;
+        $spec = $this->marks[$type] ?? null;
         if ($spec === null) {
             throw new InvalidArgumentException(sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror mark "%s"', $type));
         }
         [$tree, $owned] = $spec;
-        $node = self::with(['type' => $tree], Kit::treeFields(Kit::carveOf($mark)));
+        $node = $this->with(['type' => $tree], Kit::treeFields(Kit::carveOf($mark)));
         $attrs = Kit::map($mark['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
@@ -1464,16 +1464,16 @@ final class ProseMirrorToCarve
         $type = Kit::str($pm['type'] ?? null);
 
         return match ($type) {
-            'text' => self::text($pm),
-            'hardBreak' => self::with(['type' => 'hard_break'], Kit::treeFields($carve)),
-            'carveSoftBreak' => self::with(['type' => 'soft_break'], Kit::treeFields($carve)),
-            'image' => self::image($pm),
-            'carveMath' => self::with(['type' => 'math'], Kit::treeFields($carve))
+            'text' => $this->text($pm),
+            'hardBreak' => $this->with(['type' => 'hard_break'], Kit::treeFields($carve)),
+            'carveSoftBreak' => $this->with(['type' => 'soft_break'], Kit::treeFields($carve)),
+            'image' => $this->image($pm),
+            'carveMath' => $this->with(['type' => 'math'], Kit::treeFields($carve))
                 + ['display' => ($attrs['display'] ?? null) === true, 'value' => Kit::str($attrs['value'] ?? null)],
-            'carveFootnoteRef' => self::with(['type' => 'footnote_ref'], Kit::treeFields($carve))
+            'carveFootnoteRef' => $this->with(['type' => 'footnote_ref'], Kit::treeFields($carve))
                 + ['key' => Kit::str($attrs['key'] ?? null), 'namespace' => 'footnote'],
             'carveInline' => Kit::map(Kit::clean($carve)),
-            default => self::legacyLeaf($pm, $type, $attrs) ?? throw new InvalidArgumentException(
+            default => $this->legacyLeaf($pm, $type, $attrs) ?? throw new InvalidArgumentException(
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror inline "%s"', $type),
             ),
         };
@@ -1488,18 +1488,18 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>|null
      */
-    private static function legacyLeaf(array $pm, string $type, array $attrs): ?array
+    private function legacyLeaf(array $pm, string $type, array $attrs): ?array
     {
         if (isset(self::NAMED[$type])) {
-            return self::named($attrs, ...self::NAMED[$type]);
+            return $this->named($attrs, ...self::NAMED[$type]);
         }
 
         return match ($type) {
-            'carveLiteral' => ['type' => 'literal_inline', 'value' => self::legacyText($pm, $attrs)],
+            'carveLiteral' => ['type' => 'literal_inline', 'value' => $this->legacyText($pm, $attrs)],
             'carveCommentInline' => [
                 'type' => 'comment',
                 'form' => ($attrs['delimited'] ?? null) === true ? 'braced' : 'line',
-                'value' => self::legacyText($pm, $attrs),
+                'value' => $this->legacyText($pm, $attrs),
             ],
             default => null,
         };
@@ -1519,7 +1519,7 @@ final class ProseMirrorToCarve
         $attrs = Kit::map($pm['attrs'] ?? null);
         $sigil = self::NAMED[$type][0];
 
-        return self::nameOf($attrs['id'] ?? null, $sigil) === '' && self::nameOf($attrs['label'] ?? null, $sigil) === '';
+        return $this->nameOf($attrs['id'] ?? null, $sigil) === '' && $this->nameOf($attrs['label'] ?? null, $sigil) === '';
     }
 
     /**
@@ -1533,12 +1533,12 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function named(array $attrs, string $sigil, string $type, string $field): array
+    private function named(array $attrs, string $sigil, string $type, string $field): array
     {
-        $id = self::nameOf($attrs['id'] ?? null, $sigil);
-        $label = self::nameOf($attrs['label'] ?? null, $sigil);
+        $id = $this->nameOf($attrs['id'] ?? null, $sigil);
+        $label = $this->nameOf($attrs['label'] ?? null, $sigil);
 
-        return self::lookup($sigil, $type, $field, $id !== '' ? $id : $label)
+        return $this->lookup($sigil, $type, $field, $id !== '' ? $id : $label)
             ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
     }
 
@@ -1553,21 +1553,21 @@ final class ProseMirrorToCarve
      *
      * @return array<string>
      */
-    private static function carried(array $attrs, string $sigil, string $type, string $field): array
+    private function carried(array $attrs, string $sigil, string $type, string $field): array
     {
-        $id = self::nameOf($attrs['id'] ?? null, $sigil);
-        $label = self::nameOf($attrs['label'] ?? null, $sigil);
+        $id = $this->nameOf($attrs['id'] ?? null, $sigil);
+        $label = $this->nameOf($attrs['label'] ?? null, $sigil);
         if ($id === '' || $label === $id) {
             return $id === '' ? ['label'] : ['id', 'label'];
         }
 
-        return $label === '' || self::lookup($sigil, $type, $field, $id) !== null ? ['id'] : ['label'];
+        return $label === '' || $this->lookup($sigil, $type, $field, $id) !== null ? ['id'] : ['label'];
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    private static function lookup(string $sigil, string $type, string $field, string $name): ?array
+    private function lookup(string $sigil, string $type, string $field, string $name): ?array
     {
         if (!array_key_exists($sigil . $name, self::$spelled)) {
             self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
@@ -1596,7 +1596,7 @@ final class ProseMirrorToCarve
     /**
      * A name attribute as a string without its leading sigil; '' for anything else.
      */
-    private static function nameOf(mixed $value, string $sigil): string
+    private function nameOf(mixed $value, string $sigil): string
     {
         if (!is_string($value)) {
             return '';
@@ -1611,9 +1611,9 @@ final class ProseMirrorToCarve
      * @param array<string, mixed> $pm
      * @param array<string, mixed> $attrs
      */
-    private static function legacyText(array $pm, array $attrs): string
+    private function legacyText(array $pm, array $attrs): string
     {
-        return self::content($pm) !== [] ? self::textOf($pm) : Kit::str($attrs['content'] ?? null);
+        return self::content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
     }
 
     /**
@@ -1621,11 +1621,11 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function text(array $pm): array
+    private function text(array $pm): array
     {
         foreach (Kit::nodes($pm['marks'] ?? null) as $mark) {
             if (($mark['type'] ?? null) === 'code') {
-                return self::with(['type' => 'code'], Kit::treeFields(Kit::carveOf($mark))) + ['value' => Kit::str($pm['text'] ?? null)];
+                return $this->with(['type' => 'code'], Kit::treeFields(Kit::carveOf($mark))) + ['value' => Kit::str($pm['text'] ?? null)];
             }
         }
 
@@ -1637,10 +1637,10 @@ final class ProseMirrorToCarve
      *
      * @return array<string, mixed>
      */
-    private static function image(array $pm): array
+    private function image(array $pm): array
     {
         $attrs = Kit::map($pm['attrs'] ?? null);
-        $node = self::with(['type' => 'image'], Kit::treeFields(Kit::carveOf($pm)));
+        $node = $this->with(['type' => 'image'], Kit::treeFields(Kit::carveOf($pm)));
         foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
             if (is_string($attrs[$attr] ?? null)) {
                 $node[$key] = $attrs[$attr];
