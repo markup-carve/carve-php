@@ -11,6 +11,8 @@ use Throwable;
 /**
  * Check the local angle spelling of imported autolinks without reparsing the whole imported document.
  *
+ * @phpstan-type ImportNode array<array-key, mixed>
+ *
  * @internal
  */
 final class AutolinkLosses
@@ -25,7 +27,9 @@ final class AutolinkLosses
     }
 
     /**
-     * @param array<array-key, array|scalar|null> $document
+     * @phpstan-param ImportNode $document
+     *
+     * @param array $document
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -39,7 +43,9 @@ final class AutolinkLosses
     }
 
     /**
-     * @param array<array-key, array|scalar|null> $node
+     * @phpstan-param ImportNode $node
+     *
+     * @param array $node
      * @param string $path
      */
     private function visit(array $node, string $path): void
@@ -71,7 +77,9 @@ final class AutolinkLosses
     }
 
     /**
-     * @param array<array-key, array|scalar|null> $node
+     * @phpstan-param ImportNode $node
+     *
+     * @param array $node
      */
     private function spellable(array $node): bool
     {

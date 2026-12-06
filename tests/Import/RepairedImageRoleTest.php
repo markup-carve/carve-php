@@ -21,4 +21,16 @@ final class RepairedImageRoleTest extends TestCase
             array_map(static fn ($entry): string => $entry->code, $result->diagnostics),
         );
     }
+
+    public function testCaptionedImageRetainsItsRequiredRoleInsideAnotherCaption(): void
+    {
+        $html = '<figure><img src="outer" alt="o"><figcaption><img src="plain" alt="p">'
+            . '<figure><img src="inner" alt="i"><figcaption>inner cap</figcaption></figure>'
+            . '</figcaption></figure>';
+        $result = HtmlImporter::import($html);
+
+        $children = $result->document['children'][0]['caption']['children'];
+        self::assertArrayNotHasKey('role', $children[0]);
+        self::assertSame('image', $children[1]['role']);
+    }
 }

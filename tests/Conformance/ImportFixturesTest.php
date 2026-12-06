@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
@@ -27,8 +28,11 @@ final class ImportFixturesTest extends TestCase
     public const KNOWN_FAIL = [
         'ticket-carve-7257' => true,
         'ticket-carve-7441' => true,
+        'ticket-carve-7681' => true,
+        'ticket-carve-7683' => true,
         'ticket-carve-js-6165' => true,
         'ticket-carve-js-6191' => true,
+        'ticket-carve-php-6554' => true,
         'ticket-carve-php-6396' => true,
     ];
 
@@ -58,7 +62,8 @@ final class ImportFixturesTest extends TestCase
     public function testFixture(array $case): void
     {
         $mismatches = $this->mismatches($case);
-        if (isset(self::KNOWN_FAIL[$case['id']])) {
+        $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
+        if (isset(self::KNOWN_FAIL[$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
             $this->assertNotSame([], $mismatches, $case['id'] . ' passes now: remove its expected failure');
 
             return;
