@@ -39,6 +39,11 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedInlineFactory
 {
+    /**
+     * @var string
+     */
+    private const PLAIN_SPECIALS = "\\`\$<{}%:@#[]^*/\n";
+
     public function __construct(private string $source, private ?TreeEncoder $positions)
     {
     }
@@ -157,7 +162,11 @@ final class TypedInlineFactory
         if ($atom !== null) {
             return [$atom];
         }
-        if (strcspn($value, Scanner::SPECIALS) !== strlen($value) || Finisher::replaces($value)) {
+        $runs = $this->simpleRuns($value, $start);
+        if ($runs !== null) {
+            return $runs;
+        }
+        if (!$this->plainSegment($value)) {
             throw new LogicException('Tokenized inline closure is not implemented');
         }
 
@@ -167,6 +176,65 @@ final class TypedInlineFactory
                 pos: $this->positions?->typedPosition($start, $start + strlen($value)),
             ),
         ];
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function simpleRuns(string $value, int $start): ?array
+    {
+        $children = [];
+        $literal = 0;
+        $length = strlen($value);
+        for ($at = 0; $at < $length; $at++) {
+            $mark = $value[$at];
+            if (!str_contains('*/`', $mark) || ($at > 0 && !str_contains(" \t", $value[$at - 1]))) {
+                continue;
+            }
+            $close = strpos($value, $mark, $at + 1);
+            if ($close === false || ($close + 1 < $length && !str_contains(" \t.,!?;:)", $value[$close + 1]))) {
+                continue;
+            }
+            $atom = $this->inlineAtom(substr($value, $at, $close - $at + 1), $start + $at);
+            if ($atom === null) {
+                continue;
+            }
+            $prefix = substr($value, $literal, $at - $literal);
+            if (!$this->plainSegment($prefix)) {
+                return null;
+            }
+            if ($prefix !== '') {
+                $children[] = $this->text($prefix, $start + $literal);
+            }
+            $children[] = $atom;
+            $at = $close;
+            $literal = $close + 1;
+        }
+        if ($children === []) {
+            return null;
+        }
+        $tail = substr($value, $literal);
+        if (!$this->plainSegment($tail)) {
+            return null;
+        }
+        if ($tail !== '') {
+            $children[] = $this->text($tail, $start + $literal);
+        }
+
+        return $children;
+    }
+
+    private function plainSegment(string $value): bool
+    {
+        return strcspn($value, self::PLAIN_SPECIALS) === strlen($value) && !Finisher::replaces($value);
+    }
+
+    private function text(string $value, int $start): Text
+    {
+        return new Text(
+            Utf8::repairIfNeeded($value),
+            pos: $this->positions?->typedPosition($start, $start + strlen($value)),
+        );
     }
 
     /**

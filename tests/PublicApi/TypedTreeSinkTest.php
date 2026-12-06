@@ -46,9 +46,9 @@ final class TypedTreeSinkTest extends TestCase
 
     public function testUnsupportedBlocksRefuseWithoutReturningPartialTree(): void
     {
-        $sink = new TypedTreeSink("hello *world*\n");
+        $sink = new TypedTreeSink("hello [world](https://example.test)\n");
         try {
-            (new BlockParser($sink))->parse("hello *world*\n");
+            (new BlockParser($sink))->parse("hello [world](https://example.test)\n");
             self::fail('An unsupported block must refuse');
         } catch (LogicException $exception) {
             self::assertSame('Tokenized inline closure is not implemented', $exception->getMessage());
@@ -109,6 +109,26 @@ final class TypedTreeSinkTest extends TestCase
             self::assertSame(0, $atom->pos?->startOffset);
             self::assertSame(strlen($source), $atom->pos?->endOffset);
         }
+    }
+
+    public function testPlainTextAroundWholeAtomsClosesDirectly(): void
+    {
+        $source = "See *strong* and /emphasis/, then `code`.\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $children = $sink->root->children[0]->children;
+        self::assertSame(['text', 'strong', 'text', 'emphasis', 'text', 'code', 'text'], array_map(
+            static fn ($node): string => $node->type()->value,
+            $children,
+        ));
+        self::assertSame('See ', $children[0]->value);
+        self::assertSame('strong', $children[1]->children[0]->value);
+        self::assertSame(4, $children[1]->pos?->startOffset);
+        self::assertSame('emphasis', $children[3]->children[0]->value);
+        self::assertSame('code', $children[5]->value);
+        self::assertSame('.', $children[6]->value);
     }
 
     public function testNestedQuoteClosesIntoItsParent(): void
