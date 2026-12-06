@@ -28,6 +28,23 @@ final class ImportLossReviewTest extends TestCase
         self::assertSame([[3, 30], [45, 76], [3, 103]], $ranges);
     }
 
+    public function testImplicitlyClosedAnchorDoesNotOwnTheNextClonedAnchor(): void
+    {
+        if (!HtmlParser::html5()) {
+            self::markTestSkipped('The legacy parser does not produce the cloned anchor (#7683).');
+        }
+        $html = '<p><a href=/u onclick=x>first<a href=/u onclick=x>second'
+            . '<table><tr><td>cell</td></tr></table>after</a></p>';
+        $ranges = [];
+        foreach (HtmlImporter::import($html)->diagnostics as $diagnostic) {
+            if ($diagnostic->code === 'import-attribute-dropped') {
+                $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+            }
+        }
+
+        self::assertSame([[3, 29], [29, 56], [29, 102]], $ranges);
+    }
+
     public function testAutolinkTextLossDoesNotBecomeASecondStructureLoss(): void
     {
         $result = HtmlImporter::import('<p><a href="https://a.test" data-carve-autolink>x</a></p>');

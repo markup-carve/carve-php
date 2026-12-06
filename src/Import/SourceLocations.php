@@ -102,6 +102,7 @@ final class SourceLocations
         self::bound($root->children, strlen($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
+        $anchors->matchClones();
         $anchors->clearAnchors();
 
         return $anchors;
@@ -414,7 +415,7 @@ final class SourceLocations
                     $anchors->remember($node);
                 }
             } elseif ($tag === 'a' && $node->attrs !== []) {
-                $anchors->match($node);
+                $anchors->noteClone($node);
             }
             if ($node->children !== []) {
                 self::assignNodes($node->children, $positions, $tokens, $anchors);
