@@ -34,7 +34,7 @@ file_put_contents($dir . '/part.crv', "Part.\n");
 $includes = new Options(includes: new Includes(FileResolver::forRoot($dir)->resolve(...)));
 
 $tree = Carve::parse("# T\n\n{{ part.crv }}\n", $includes);
-check($tree->type === 'document', 'parse');
+check($tree->type()->value === 'document', 'parse');
 check(Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n")->codes() === ['duplicate-id'], 'parseWithDiagnostics');
 $layout = Carve::parseWithLayout("- a\n");
 check(is_array(Carve::validateLayout((string)json_encode($layout->layout))), 'parseWithLayout, validateLayout');
