@@ -260,7 +260,13 @@ final class TypedSnippets
 
             return null;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def, $use->mode !== 'block');
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
+        $inline = $use->mode !== 'block';
+        if (!$inline || $def->attrs !== null) {
+            $count++;
+            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->attrsBytes($this->attributes($def));
+        }
         $this->nodes += $count;
         if ($this->nodes > Expander::NODES) {
             throw new UnsupportedNode();
@@ -286,12 +292,12 @@ final class TypedSnippets
     }
 
     /**
-     * C2-N-094: the node count and the bytes of a copy, at least what the engine counts: each node, its kind and its
-     * strings, and the wrapper a definition with attributes or a block use gets.
+     * C2-N-094: the node count and the bytes of the copy of a definition's content, at least what the engine counts:
+     * each node, its kind and its strings.
      *
      * @return array{0: int, 1: int}
      */
-    private function cost(SnippetDefinition $def, bool $inline): array
+    private function cost(SnippetDefinition $def): array
     {
         $count = 0;
         $bytes = 0;
@@ -301,11 +307,6 @@ final class TypedSnippets
             $count++;
             $bytes += strlen($node->type()->value) + $this->strings($node) + $this->common($node);
             array_push($pending, ...$this->inline->plain->children($node));
-        }
-        $wraps = !$inline || $def->attrs !== null;
-        if ($wraps) {
-            $count++;
-            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->attrsBytes($this->attributes($def));
         }
 
         return [$count, $bytes];

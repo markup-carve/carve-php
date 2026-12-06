@@ -104,4 +104,19 @@ final class TypedSnippetRenderTest extends TestCase
         self::assertSame($expected->html, $result->html);
         self::assertEquals($expected->diagnostics, $result->diagnostics);
     }
+
+    /**
+     * C2-N-094: a block use pays for its paragraph too, so a block use the budget no longer admits after inline uses of
+     * the same definition is refused as on the engine path.
+     */
+    public function testABlockUsePaysForItsOwnWrapper(): void
+    {
+        $source = '{$v}: ' . str_repeat('a', 9964) . "\n\n" . str_repeat('{{ $v }} ', 99) . "\n\n" . '{{ $v }}' . "\n";
+        $doc = Carve::parse($source);
+
+        $html = Carve::render($doc);
+
+        self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
+        self::assertStringEndsWith('<p>{{ $v }}</p>', $html);
+    }
 }
