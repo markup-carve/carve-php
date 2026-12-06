@@ -157,6 +157,24 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(strlen($source) - 1, $table->children[0]->pos?->endOffset);
     }
 
+    public function testPipeTableContinuationKeepsInlineAtoms(): void
+    {
+        $source = "| a *bold* |\n+ /more/ x |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        $children = $table->children[0]->children[0]->children[0]->children[0]->children;
+        self::assertSame(['text', 'strong', 'text', 'emphasis', 'text'], array_map(
+            static fn ($node): string => $node->type()->value,
+            $children,
+        ));
+        self::assertSame('a ', $children[0]->value);
+        self::assertSame(' ', $children[2]->value);
+    }
+
     public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
     {
         $source = "::: \\\n> a\n> b\n:::\n";

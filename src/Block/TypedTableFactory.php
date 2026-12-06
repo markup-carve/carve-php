@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -403,15 +404,11 @@ final class TypedTableFactory
     }
 
     /**
-     * @throws \LogicException
-     *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     private function joinedInline(TableCell $cell): array
     {
-        $value = '';
-        $first = null;
-        $last = null;
+        $children = [];
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
@@ -421,19 +418,34 @@ final class TypedTableFactory
             if ($nodes === []) {
                 continue;
             }
-            if (count($nodes) !== 1 || !$nodes[0] instanceof Text) {
-                throw new LogicException('Tokenized table continuations need typed closure');
+            if ($children !== []) {
+                $this->appendJoined($children, new Text(' '));
             }
-            $value .= ($value === '' ? '' : ' ') . $nodes[0]->value;
-            $first ??= $start;
-            $last = $end;
+            foreach ($nodes as $node) {
+                $this->appendJoined($children, $node);
+            }
         }
-        if ($first === null) {
-            return [];
-        }
-        $position = count($cell->lines) === 2 ? $this->positions?->typedPosition($first, $last) : null;
 
-        return [new Text($value, pos: $position)];
+        return $children;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     */
+    private function appendJoined(array &$children, InlineContent $node): void
+    {
+        $last = count($children) - 1;
+        $prior = $children[$last] ?? null;
+        if (!$prior instanceof Text || !$node instanceof Text) {
+            $children[] = $node;
+
+            return;
+        }
+        $position = $prior->pos !== null && $node->pos !== null
+            && $prior->pos->endOffset === $node->pos->startOffset
+                ? $this->positions?->typedPosition($prior->pos->startOffset, $node->pos->endOffset) : null;
+        $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
     }
 
     /**
