@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use Throwable;
+use MarkupCarve\Carve\Inline\Scanner;
 
 /**
  * Check the local angle spelling of imported autolinks without reparsing the whole imported document.
@@ -87,18 +86,11 @@ final class AutolinkLosses
         if (!is_string($href)) {
             return false;
         }
-        // An angle autolink needs a URL scheme or an email address; a relative target has neither.
-        if (!str_contains($href, ':') && !str_contains($href, '@')) {
-            return false;
-        }
         $text = $node['text'] ?? null;
-        $body = is_string($text) && str_starts_with($href, 'mailto:') ? substr($href, 7) : $href;
-        try {
-            $read = Carve::parse('<' . $body . '>')->children[0]->children[0] ?? null;
-        } catch (Throwable) {
-            return false;
+        if (is_string($text) && str_starts_with($href, 'mailto:')) {
+            return Scanner::isEmail(substr($href, 7));
         }
 
-        return $read?->type === 'autolink' && ($read->f['href'] ?? null) === $href;
+        return Scanner::isUrl($href);
     }
 }

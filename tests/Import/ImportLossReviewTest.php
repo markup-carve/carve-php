@@ -54,4 +54,13 @@ final class ImportLossReviewTest extends TestCase
             array_map(static fn ($entry): array => [$entry->code, $entry->path], $result->diagnostics),
         );
     }
+
+    public function testAutolinkSpellabilityUsesTheInlineGrammar(): void
+    {
+        foreach (['https://a.test' => 'https://a.test', 'mailto:a@b.org' => 'a@b.org', '#id' => '#id'] as $href => $text) {
+            $html = '<p><a href="' . $href . '" data-carve-autolink>' . $text . '</a></p>';
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, HtmlImporter::import($html)->diagnostics);
+            self::assertSame($href === '#id', in_array('structure-unspellable', $codes, true), $href);
+        }
+    }
 }
