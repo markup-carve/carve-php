@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\PublicApi;
+
+use LogicException;
+use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Block\BlockParser;
+use MarkupCarve\Carve\Block\TypedTreeSink;
+use PHPUnit\Framework\TestCase;
+
+final class TypedTreeSinkTest extends TestCase
+{
+    public function testBlockPassBuildsReadonlyDocumentWithoutLegacyNodes(): void
+    {
+        $source = "***\n***\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertSame('2.0', $sink->root->astVersion);
+        self::assertCount(2, $sink->root->children);
+        self::assertInstanceOf(ThematicBreak::class, $sink->root->children[0]);
+        self::assertInstanceOf(ThematicBreak::class, $sink->root->children[1]);
+        self::assertSame(0, $sink->root->children[0]->pos?->startOffset);
+        self::assertSame(7, $sink->root->children[1]->pos?->endOffset);
+    }
+
+    public function testUnsupportedBlocksRefuseWithoutReturningPartialTree(): void
+    {
+        $sink = new TypedTreeSink("hello\n");
+        $this->expectException(LogicException::class);
+        (new BlockParser($sink))->parse("hello\n");
+        self::assertNull($sink->root);
+    }
+}

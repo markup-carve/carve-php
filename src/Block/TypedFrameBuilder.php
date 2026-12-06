@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Block;
+
+/**
+ * Children accumulated while a block frame is open. The public node is made at close.
+ *
+ * @internal
+ */
+final class TypedFrameBuilder
+{
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public array $children = [];
+
+    public function __construct(public Frame $frame)
+    {
+    }
+}
