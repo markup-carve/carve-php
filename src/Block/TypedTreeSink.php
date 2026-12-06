@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Node;
 
 /**
@@ -169,8 +171,18 @@ final class TypedTreeSink implements Sink
 
                 return;
             }
+            if ($child instanceof FigureGroup && $at + 1 < count($builder->children)) {
+                $comments = array_slice($builder->children, $at + 1);
+                foreach ($comments as $comment) {
+                    if (!$comment instanceof Comment) {
+                        throw new LogicException('Figure caption followers must be comments');
+                    }
+                }
+                $child = $child->withChildren([...$child->children, ...$comments]);
+                array_splice($builder->children, $at + 1);
+            }
             $target->handle = $this->leaves->withCaption($child, $caption, $target);
-            $builder->children[$at] = $target->handle;
+            array_splice($builder->children, $at, 1, [$target->handle]);
 
             return;
         }
