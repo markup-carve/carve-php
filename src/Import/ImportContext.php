@@ -124,6 +124,8 @@ final class ImportContext
      */
     public bool $splitLines = false;
 
+    public bool $captionRole = false;
+
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
      */

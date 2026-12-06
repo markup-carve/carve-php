@@ -221,6 +221,7 @@ final class HtmlImporter
         $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
         $source = $written->source;
         $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
+        (new CaptionRoles($context->captionRole))->strip($document);
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
@@ -664,7 +665,7 @@ final class HtmlImporter
      */
     private static function readsBack(string $html, array $document, ImportContext $context): bool
     {
-        if ($context->altMarker) {
+        if ($context->altMarker || $context->captionRole) {
             return true;
         }
         if (strlen($html) > self::READ_BACK_BYTES) {
