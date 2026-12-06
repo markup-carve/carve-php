@@ -36,7 +36,7 @@ final class ReadonlyInput
      */
     public function tree(Document $document): array
     {
-        $source = TypedSources::of($document);
+        $source = TypedSources::origin($document)?->source;
         $length = $source !== null ? strlen($source) : ($document->srcByteLength ?? 0);
         $this->expansionBudget = max(self::MIN_EXPANSION_BUDGET, min(max($length, 0), intdiv(PHP_INT_MAX, 8)) * 8);
 

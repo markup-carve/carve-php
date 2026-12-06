@@ -95,6 +95,6 @@ class ReadonlyInputTest extends TestCase
      */
     private static function encoded(Document $document): array
     {
-        return (new TreeEncoder())->encode(TypedTree::toInternal($document), TypedSources::of($document));
+        return (new TreeEncoder())->encode(TypedTree::toInternal($document), TypedSources::origin($document)?->source);
     }
 }
