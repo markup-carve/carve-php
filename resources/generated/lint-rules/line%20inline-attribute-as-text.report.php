@@ -593,13 +593,13 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['dcfaab6b6c47c298'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a6eeea384d86417f'] = function (stdClass $record) use (&$functions): mixed {
         static $pattern = null;
         $a = self::sliceValue($record->raw_body ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->body_start ?? null)), null, false);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^.*(?<end_brace>\\})[^}\\n]*$', '');
+        $pattern ??= self::pattern('^[^\\n]*(?<end_brace>\\})[^}\\n]*$', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -628,15 +628,15 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4a5e7a00e2572b1f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['deab968e2f84c286'] = function (stdClass $record) use (&$functions): mixed {
         $a = $this->groups['block'][0] ?? null;
-        $b = (self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['dcfaab6b6c47c298']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null)));
+        $b = (self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['a6eeea384d86417f']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null)));
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
             return NAN;
         }
         $sum = 0;
         $sum += self::integer($this->groups['block'][0] ?? null);
-        $sum += self::integer((self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['dcfaab6b6c47c298']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))));
+        $sum += self::integer((self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['a6eeea384d86417f']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))));
         return $sum;
     };
     $functions['c717c6aebdaf6766'] = function (stdClass $record) use (&$functions): mixed {
