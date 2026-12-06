@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 
@@ -85,11 +84,7 @@ final class TypedFigures
             if ($merged !== null && $own !== null) {
                 $merged->merge($own);
             }
-            $attrs = $merged === null || ($merged->id === null && $merged->classes === [] && $merged->pairs === []) ? null : new Attributes(
-                $merged->id,
-                $merged->classes === [] ? null : array_values($merged->classes),
-                $merged->pairs === [] ? null : array_values($merged->pairs),
-            );
+            $attrs = $this->inline->attributesOf($merged);
         }
         $placed = $image->withAttrs($attrs)->withLang($image->lang ?? $node->lang)->withDir($image->dir ?? $node->dir);
         $kids = $node->children;
@@ -117,7 +112,9 @@ final class TypedFigures
             if ($outer !== null) {
                 [$outer, $line] = HtmlRenderer::splitLineOptions($outer);
             }
-            $inner = $this->r->pad($depth + 1) . $this->r->pre($node->withLang(null)->withDir(null), $line);
+            // The renderer sees the block as the figure holds it: its line options and nothing else.
+            $block = $node->withCaption(null)->withAttrs($this->inline->attributesOf($line))->withLang(null)->withDir(null);
+            $inner = $this->r->pad($depth + 1) . $this->r->code($block, $line);
         } else {
             $inner = $node instanceof Paragraph
                 ? $this->r->paragraphBlock($node->withCaption(null)->withAttrs(null)->withLang(null)->withDir(null), $depth + 1)

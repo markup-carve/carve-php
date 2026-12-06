@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 
@@ -137,7 +138,7 @@ final class TypedHtmlRenderer
         $o = $this->o;
 
         return $o->profile === 'full' && !$o->roundtrip && !$o->sourceLines && $o->extensions === [] && $o->rendered === []
-            && $o->codeBlockRenderer === null && !$o->listTable
+            && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === 'generic';
     }
 
@@ -459,7 +460,27 @@ final class TypedHtmlRenderer
      */
     private function codeBlock(CodeBlock $node, int $depth): string
     {
-        return $this->pad($depth) . $this->pre($node, $this->inline->attrsOf($node->attrs));
+        return $this->pad($depth) . $this->code($node, $this->inline->attrsOf($node->attrs));
+    }
+
+    /**
+     * C2-H-206, C2-H-207: the `<pre>` of a code block, or the trusted HTML the `codeBlockRenderer` gives for it.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    public function code(CodeBlock $node, ?Attrs $attrs): string
+    {
+        $html = $this->pre($node, $attrs);
+        $renderer = $this->o->typedCodeBlockRenderer;
+        if ($renderer === null) {
+            return $html;
+        }
+        $host = $renderer($node, $html);
+        if ($host !== null && !is_string($host)) {
+            throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+        }
+
+        return $host ?? $html;
     }
 
     /**

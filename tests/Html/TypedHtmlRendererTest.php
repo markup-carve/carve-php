@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
@@ -159,7 +160,7 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = "# A\n\nSee </#A>.\n";
+        $source = '{$v}: X' . "\n\n" . 'A {{ $v }}.' . "\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
@@ -210,6 +211,47 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame($html, Carve::render($doc, $options));
         self::assertTrue(TypedSources::origin($doc)?->includes);
+    }
+
+    /**
+     * C2-H-206, C2-H-207: a renderer that takes the readonly node is called from the readonly path; a captioned block
+     * reaches it as the figure holds it, with only its line options.
+     */
+    public function testACodeBlockRendererOfReadonlyNodesIsCalledDirectly(): void
+    {
+        $seen = [];
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$seen): ?string {
+            $seen[] = $node->attrs?->keyValues;
+
+            return $node->syntax === 'php' ? '<div class="hl">' . $html . '</div>' : null;
+        });
+        $source = "```php\na\n```\n\n{.wide data-line-start=3}\n```js\nb\n```\n^ Caption\n\n> ```php\n> c\n> ```\n";
+        $doc = Carve::parse($source);
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertSame([null, [['data-line-start', '3']], null], $seen);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+    }
+
+    /**
+     * C2-H-096, C2-H-097: cross-references take the text of their target, by heading or by numbered caption, with
+     * the caption title under `xrefDisplay`.
+     */
+    public function testCrossReferencesTakeTheTextOfTheirTarget(): void
+    {
+        $source = "# Intro\n\n{#t}\n| a |\n|---|\n| 1 |\n^ Table #: Numbers -- all of them\n\n"
+            . "See </#Intro>, </#t>, </#t>{display=full} and </#missing>; [in a link </#t>](http://e.com).\n";
+        foreach ([null, new Options(xrefDisplay: true)] as $options) {
+            $doc = Carve::parse($source);
+
+            $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+            self::assertNotNull($html);
+            self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        }
     }
 
     public function testOneRendererServesDocumentsInTurn(): void

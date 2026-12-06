@@ -113,8 +113,6 @@ final class TypedSpans
     /**
      * C2-H-098, C2-H-099: an abbreviation with its expansion as title; the expansion draws on the derived-text budget,
      * whose overrun the engine path reports.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function abbreviation(Abbreviation $node): string
     {
@@ -122,16 +120,25 @@ final class TypedSpans
         if ($this->abbrSpan > 0 || $node->expansion === null) {
             return $term;
         }
-        $cost = strlen($node->expansion);
-        if ($cost > $this->derivedRemaining) {
-            throw new UnsupportedNode();
-        }
-        $this->derivedRemaining -= $cost;
+        $this->spend(strlen($node->expansion));
 
         $attrs = $this->inline->attrsOf($node->attrs);
 
         $built = $this->aw->build([['title', $node->expansion]], null, $attrs, $node->lang, dir: $node->dir);
 
         return '<abbr' . $built . '>' . $term . '</abbr>';
+    }
+
+    /**
+     * C2-H-201: derived text draws on the budget; an overrun is the engine path's to report.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function spend(int $cost): void
+    {
+        if ($cost > $this->derivedRemaining) {
+            throw new UnsupportedNode();
+        }
+        $this->derivedRemaining -= $cost;
     }
 }
