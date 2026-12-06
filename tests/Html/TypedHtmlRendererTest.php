@@ -94,6 +94,12 @@ final class TypedHtmlRendererTest extends TestCase
                 . "{aria-label=\"L\"}\n::: tip Titled\nbody\n:::\n\n::: bibliography\n:::\n\n[^a]: Note.\n",
                 null,
             ],
+            'raw html and frontmatter' => [
+                "---\ntitle: x\n---\n\n```=html{.x}\n<i>y</i>\n```\n\ntext `<b>x</b>`{=html} more [^n]\n\n"
+                . "[^n]: ```=html\n    <hr>\n    ```\n",
+                null,
+            ],
+            'raw html written as it is' => ["```=html\n<b>x</b>\n```\n\na `<i>y</i>`{=html} b\n", new Options(rawHtml: true)],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
