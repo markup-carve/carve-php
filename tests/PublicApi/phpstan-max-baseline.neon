@@ -2077,49 +2077,13 @@ parameters:
 			path: ../../src/Writer/Check/Chain.php
 
 		-
-			message: '#^Cannot access offset int\<0, max\> on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
-			message: '#^Cannot access property \$value on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
 			message: '#^Cannot call method slotLists\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: ../../src/Writer/Check/Chain.php
 
 		-
-			message: '#^Parameter \#1 \$node of class MarkupCarve\\Carve\\Writer\\Check\\Escape constructor expects MarkupCarve\\Carve\\Writer\\Check\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
-			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\Writer\\Check\\WriterState\:\:escapesOf\(\) expects MarkupCarve\\Carve\\Writer\\Check\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
 			message: '#^Parameter \#1 \$nodes of closure expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/Chain.php
-
-		-
-			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Writer/Check/Chain.php
@@ -2143,12 +2107,6 @@ parameters:
 			path: ../../src/Writer/Check/ChainProgression.php
 
 		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Writer/Check/ChainProgression.php
-
-		-
 			message: '#^Cannot call method slotLists\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -2156,18 +2114,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$nodes of closure expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/ChainProgression.php
-
-		-
-			message: '#^Parameter \#1 \$object of function spl_object_id expects object, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/ChainProgression.php
-
-		-
-			message: '#^Parameter \#3 \$texts of class MarkupCarve\\Carve\\Writer\\Check\\ChainProgression constructor expects list\<MarkupCarve\\Carve\\Writer\\Check\\Node\>, list given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Writer/Check/ChainProgression.php

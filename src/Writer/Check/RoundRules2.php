@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -54,12 +55,12 @@ trait RoundRules2
 
     private static function shapeOf(Node $node): string
     {
-        return $node->type . ' ' . count($node->children());
+        return ($node->type) . ' ' . count($node->children());
     }
 
     private static function writtenBraced(WriterState $w, Node $node): bool
     {
-        return ($node->type === 'emphasis' || $node->type === 'strong')
+        return ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong)
             && ($w->isBracedAnyway($node) || ($w->forms[spl_object_id($node)] ?? 0) > 0);
     }
 
@@ -112,7 +113,7 @@ trait RoundRules2
             $node = $node?->children()[$at] ?? null;
         }
 
-        return $node?->type === 'text' ? $node : null;
+        return $node?->kind === NodeType::Text ? $node : null;
     }
 
     /**
@@ -242,7 +243,7 @@ trait RoundRules2
     private static function textOrder(array $nodes, array &$order): void
     {
         foreach ($nodes as $node) {
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 $order[spl_object_id($node)] = count($order);
             }
             foreach ($node->slotLists() as $slot) {
@@ -523,7 +524,7 @@ trait RoundRules2
      */
     private static function refuseLeafLines(WriterState $w, Node $node, int $depth): void
     {
-        if ($depth > self::MAX_LEAF_DEPTH || $node->type === 'paragraph' || $node->type === 'list_item') {
+        if ($depth > self::MAX_LEAF_DEPTH || $node->kind === NodeType::Paragraph || $node->kind === NodeType::ListItem) {
             return;
         }
         if (in_array($node->type, self::LINE_LEAVES, true)) {

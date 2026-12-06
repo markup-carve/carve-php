@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\PlanSmart;
 
 /**
@@ -31,7 +32,7 @@ final class Smart
         $quotes = [];
         $pending = $a->children();
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'smart_punctuation' && $node->start !== null) {
+            if ($node->kind === NodeType::SmartPunctuation && $node->start !== null) {
                 $quotes[$node->start] = (string)$node->string('kind');
             }
             array_push($pending, ...$node->children());
@@ -49,7 +50,7 @@ final class Smart
             $kind = $quotes[$offset] ?? null;
             $next = Compare::textAt($es, $k + 1);
             if (
-                $node->type === 'smart_punctuation' && $kind !== null && $kind !== $node->string('kind') && $next !== null
+                $node->kind === NodeType::SmartPunctuation && $kind !== null && $kind !== $node->string('kind') && $next !== null
                 && !self::terminalDelimiter($next, $es, $k + 1)
                 && !self::readsBackAsText((string)$node->string('source'), (string)$node->string('kind'), $es[$k - 1] ?? null, $next)
             ) {
@@ -65,7 +66,7 @@ final class Smart
      */
     private static function readsBackAsText(string $source, string $kind, ?Node $prior, Node $next): bool
     {
-        if ($prior?->type !== 'text' || ($source !== '"' && $source !== "'")) {
+        if ($prior?->kind !== NodeType::Text || ($source !== '"' && $source !== "'")) {
             return false;
         }
         $previous = self::lastCodePoint($prior->value ?? '');
@@ -113,14 +114,14 @@ final class Smart
      */
     public static function comparisonBehindQuote(?Node $prior, ?Node $before, Node $text, int $at, Node $parsed): bool
     {
-        $value = $prior?->type === 'text' ? ($prior->value ?? '') : '';
+        $value = $prior?->kind === NodeType::Text ? ($prior->value ?? '') : '';
         $neighbor = $value === '' ? '' : $value[strlen($value) - 1];
         $own = $text->value ?? '';
 
-        return $before?->type === 'smart_punctuation'
+        return $before?->kind === NodeType::SmartPunctuation
             && in_array($before->string('kind'), ['right_single_quote', 'right_double_quote'], true)
             && ($neighbor === '/' || $neighbor === '-')
-            && $parsed->type === 'smart_punctuation'
+            && $parsed->kind === NodeType::SmartPunctuation
             && in_array($parsed->string('kind'), ['not_equal', 'less_than_or_equal', 'greater_than_or_equal'], true)
             && ($own[$at] ?? '') !== '' && str_contains('!<>', $own[$at]) && ($own[$at + 1] ?? '') === '=';
     }

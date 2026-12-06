@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -22,7 +23,7 @@ trait CompareRules4
      */
     private static function constructStart(Node $e, array $es, Cursor $at, Node $a, Node $owner): int
     {
-        if ($a->type === 'comment' || !self::atLineStart($e, $es, $at->i, $at->vi, $owner)) {
+        if ($a->kind === NodeType::Comment || !self::atLineStart($e, $es, $at->i, $at->vi, $owner)) {
             return $at->vi;
         }
 
@@ -77,7 +78,7 @@ trait CompareRules4
      */
     private static function inNoteOnly(Check $c, Node $a): bool
     {
-        return $c->note !== null && ($a->type === 'footnote_ref' || $a->type === 'inline_footnote');
+        return $c->note !== null && ($a->kind === NodeType::FootnoteRef || $a->kind === NodeType::InlineFootnote);
     }
 
     /**
@@ -154,7 +155,7 @@ trait CompareRules4
                 break;
             }
             // Text of the tree can join the text around it in the parse, so only the other siblings are matched.
-            while (($es[$next] ?? null)?->type === 'text') {
+            while (($es[$next] ?? null)?->kind === NodeType::Text) {
                 $next++;
             }
             if ($next < count($es) && self::treesEqual($es[$next], $node)) {
@@ -354,7 +355,7 @@ trait CompareRules4
             return true;
         }
         if (
-            $e->type !== 'smart_punctuation' || $a->type !== 'smart_punctuation'
+            $e->kind !== NodeType::SmartPunctuation || $a->kind !== NodeType::SmartPunctuation
             || ($e->field('kind') === $a->field('kind') && $e->field('source') === $a->field('source'))
         ) {
             return false;
@@ -372,11 +373,11 @@ trait CompareRules4
         if ($node->field('attrs') !== null) {
             return false;
         }
-        if ($node->type === 'link' || $node->type === 'image') {
+        if ($node->kind === NodeType::Link || $node->kind === NodeType::Image) {
             return $node->field('refForm') === 'shortcut' && $read->field('refForm') !== 'shortcut'
                 && strspn($next->value ?? '', '([', 0, 1) === 1;
         }
-        if ($node->type === 'mention' || $node->type === 'tag') {
+        if ($node->kind === NodeType::Mention || $node->kind === NodeType::Tag) {
             return true;
         }
 
@@ -391,12 +392,12 @@ trait CompareRules4
     {
         $node = $nodes[$at] ?? null;
 
-        return $node?->type === 'text' ? $node : null;
+        return $node?->kind === NodeType::Text ? $node : null;
     }
 
     private static function isLostCode(Check $c, ?Node $node): bool
     {
-        return $node !== null && $node->type === 'code' && $c->w->isLost($node);
+        return $node !== null && $node->kind === NodeType::Code && $c->w->isLost($node);
     }
 
     /**
@@ -562,7 +563,7 @@ trait CompareRules4
             if ($next === null) {
                 return true;
             }
-            if ($next->type === 'text') {
+            if ($next->kind === NodeType::Text) {
                 $rest = substr($taken->spelled, max(0, ($next->start ?? 0) - $taken->start));
 
                 return self::stepIntoLeftover($at, $next, $rest, $taken->offset);

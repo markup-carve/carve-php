@@ -5,23 +5,29 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
@@ -194,116 +200,10 @@ final class TypedHtmlRenderer
             $this->inline->notes = new TypedNotes($doc);
         }
         if ($this->inline->notes !== null && $this->inline->notes->notes !== []) {
-            $out[] = $this->notesSection($this->inline->notes);
+            $out[] = (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
         }
 
         return implode("\n", $out);
-    }
-
-    /**
-     * C2-H-088 to C2-H-091: the endnotes after the document, in number order.
-     */
-    private function notesSection(TypedNotes $notes): string
-    {
-        $lines = ['<section role="doc-endnotes" aria-label="' . Escape::attr($this->o->label('endnotes')) . '">'];
-        $lines[] = '  <hr' . ($this->o->xhtml ? ' />' : '>');
-        $lines[] = '  <ol>';
-        foreach ($notes->notes as $number => $note) {
-            $lines[] = $this->note($notes, $number, $note, 2);
-        }
-        $lines[] = '  </ol>';
-        $lines[] = '</section>';
-
-        return implode("\n", $lines);
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function note(TypedNotes $notes, int $number, Footnote|InlineFootnote $note, int $depth): string
-    {
-        $id = $notes->noteIds[$number] ?? throw new UnsupportedNode();
-        $back = $this->backlinks($notes->backlinks[$number] ?? []);
-        $pad = $this->pad($depth);
-        if ($note instanceof InlineFootnote) {
-            $content = $this->commentsAndBreaks($note->children) ? '' : $this->inline->inlines($note->children);
-            $lines = [$pad . '  <p>' . $content . $back . '</p>'];
-        } else {
-            $lines = $this->noteBlocks($note->children, $depth, $back);
-        }
-
-        return $pad . '<li' . $this->aw->build([['id', $id]], null, null) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
-    }
-
-    /**
-     * C2-H-019: comments and the breaks between them write nothing.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $kids
-     */
-    private function commentsAndBreaks(array $kids): bool
-    {
-        $comment = false;
-        foreach ($kids as $kid) {
-            if ($kid instanceof Comment) {
-                $comment = true;
-            } elseif (!$kid instanceof SoftBreak && !$kid instanceof HardBreak) {
-                return false;
-            }
-        }
-
-        return $comment;
-    }
-
-    /**
-     * C2-H-091: the backlinks go on the last block when it is a paragraph, and otherwise in a paragraph of their own.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $children
-     * @param string $back
-     * @param int $depth
-     *
-     * @return array<string>
-     */
-    private function noteBlocks(array $children, int $depth, string $back): array
-    {
-        $visible = array_values(array_filter($children, $this->visible(...)));
-        $last = $visible === [] ? null : $visible[count($visible) - 1];
-        $hosted = $last instanceof Paragraph && $last->caption === null;
-        $lines = [];
-        foreach ($visible as $block) {
-            $html = match (true) {
-                $hosted && $block === $last => $this->backlinkParagraph($last, $depth + 1, $back),
-                $block instanceof Paragraph => $this->paragraph($block, $depth + 1, false),
-                default => $this->block($block, $depth + 1),
-            };
-            if ($html !== null) {
-                $lines[] = $html;
-            }
-        }
-        if (!$hosted) {
-            $lines[] = $this->pad($depth) . '  <p>' . $back . '</p>';
-        }
-
-        return $lines;
-    }
-
-    /**
-     * @param array<string> $ids
-     */
-    private function backlinks(array $ids): string
-    {
-        $label = $this->o->label('footnoteBacklink');
-        if (count($ids) === 1) {
-            return '<a href="#' . Escape::attr($this->o->idPrefix . $ids[0]) . '" role="doc-backlink" aria-label="'
-                . Escape::attr($label) . '">↩</a>';
-        }
-        $out = [];
-        foreach ($ids as $k => $id) {
-            $n = $k + 1;
-            $out[] = '<a href="#' . Escape::attr($this->o->idPrefix . $id) . '" role="doc-backlink" aria-label="'
-                . Escape::attr($label . ' ' . $n) . '">↩<sup>' . $n . '</sup></a>';
-        }
-
-        return implode(' ', $out);
     }
 
     /**
@@ -340,7 +240,7 @@ final class TypedHtmlRenderer
         return $out;
     }
 
-    private function block(BlockContent $node, int $depth): ?string
+    public function block(BlockContent $node, int $depth): ?string
     {
         return match (true) {
             $node instanceof Paragraph => $this->paragraph($node, $depth, false),
@@ -351,7 +251,12 @@ final class TypedHtmlRenderer
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
             $node instanceof DefinitionList => $this->definitionList($node, $depth),
-            $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote => null,
+            $node instanceof Div => $this->div($node, $depth),
+            $node instanceof Admonition => $this->admonition($node, $depth),
+            $node instanceof Directive => $this->directive($node, $depth),
+            $node instanceof RawBlock => $this->rawBlock($node, $depth),
+            $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
+            $node instanceof Frontmatter => null,
             default => throw new UnsupportedNode(),
         };
     }
@@ -361,7 +266,7 @@ final class TypedHtmlRenderer
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function paragraph(Paragraph $node, int $depth, bool $bare): ?string
+    public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
         if ($node->caption !== null || $node->role !== null) {
             throw new UnsupportedNode();
@@ -379,31 +284,37 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-091: the last paragraph of a note with the backlinks before its closing tag.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-018, C2-M-092: a paragraph of only images keeps its `<p>` where the bare form would split into image
+     * paragraphs on import (C2-M-013). Block images, which would join a bare run (C2-M-012), take the engine path.
      */
-    private function backlinkParagraph(Paragraph $node, int $depth, string $back): string
+    private function bareReadsBack(Paragraph $node): bool
     {
-        if ($node->caption !== null || $node->role !== null) {
-            throw new UnsupportedNode();
+        $image = false;
+        foreach ($node->children as $kid) {
+            if ($kid instanceof Image) {
+                $image = true;
+            } elseif (
+                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
+            ) {
+                return true;
+            }
         }
-        if (!$this->visible($node)) {
-            return $this->pad($depth) . '<p>' . $back . '</p>';
+        if (!$image) {
+            return true;
         }
 
-        return $this->pad($depth) . '<p' . $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]) . '>'
-            . $this->inline->inlines($node->children) . $back . '</p>';
+        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
     }
 
     /**
      * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
      * comments once the breaks C2-H-069 drops are left out.
      */
-    private function visible(BlockContent $node): bool
+    public function visible(BlockContent $node): bool
     {
         if (!$node instanceof Paragraph) {
-            return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment && !$node instanceof Footnote;
+            return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment && !$node instanceof Footnote
+                && !$node instanceof Frontmatter;
         }
         $hard = false;
         foreach ($node->children as $kid) {
@@ -452,6 +363,25 @@ final class TypedHtmlRenderer
         return $this->pad($depth) . $open . $this->inline->inlines($node->children) . '</h' . $level . '>';
     }
 
+    /**
+     * C2-H-050, C2-H-053: raw HTML is written as it is under `rawHtml`, and escaped in a code block otherwise. A raw
+     * block of another format writes nothing and is reported, which the engine path does.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function rawBlock(RawBlock $node, int $depth): string
+    {
+        if ($node->format !== 'html') {
+            throw new UnsupportedNode();
+        }
+        if ($this->o->rawHtml) {
+            return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+        }
+
+        return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir) . '><code class="language-html">'
+            . Escape::text($node->value) . '</code></pre>';
+    }
+
     private function thematicBreak(ThematicBreak $node, int $depth): string
     {
         return $this->pad($depth) . '<hr' . $this->attrs($node->attrs, $node->lang, $node->dir) . ($this->o->xhtml ? ' />' : '>');
@@ -497,6 +427,98 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * C2-H-042, C2-H-154: the title and label paragraphs of a div, an admonition or a directive.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent>|null $title
+     * @param int $depth
+     * @param string|null $titleId
+     * @param string|null $label
+     *
+     * @return array<string>
+     */
+    private function titleAndLabel(?array $title, ?string $label, int $depth, ?string $titleId = null): array
+    {
+        $out = [];
+        if ($title !== null) {
+            $id = $titleId === null ? '' : ' id="' . Escape::attr($this->o->idPrefix . $titleId) . '"';
+            $out[] = $this->pad($depth) . '<p class="admonition-title"' . $id . '>' . $this->inline->inlines($title) . '</p>';
+        }
+        if ($label !== null) {
+            $out[] = $this->pad($depth) . '<p class="div-label">' . Escape::text($label) . '</p>';
+        }
+
+        return $out;
+    }
+
+    private function div(Div $node, int $depth): string
+    {
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]);
+
+        return $this->container('<div' . $attrs . '>', '</div>', $children, $depth);
+    }
+
+    /**
+     * C2-H-158: a directive that places nothing is a div of its kind; the `footnotes` directive takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function directive(Directive $node, int $depth): string
+    {
+        if ($node->kind === 'footnotes') {
+            throw new UnsupportedNode();
+        }
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $attrs = $this->aw->build(
+            [],
+            null,
+            $this->inline->attrsOf($node->attrs),
+            $node->lang,
+            [$node->kind],
+            style: ['align' => true],
+            dir: $node->dir,
+        );
+
+        return $this->container('<div' . $attrs . '>', '</div>', $children, $depth);
+    }
+
+    /**
+     * C2-H-154 to C2-H-156: an admonition is labeled by its kind; a titled one needs a generated id, which takes the
+     * engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admonition(Admonition $node, int $depth): string
+    {
+        $titleId = null;
+        $generated = [];
+        $attrs = $this->inline->attrsOf($node->attrs);
+        if ($attrs === null || ($attrs->get('aria-label') === null && $attrs->get('aria-labelledby') === null)) {
+            if ($node->title !== null) {
+                $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode());
+                $titleId = $this->inline->notes->titleId($node) ?? throw new UnsupportedNode();
+            }
+            $generated[] = $titleId !== null
+                ? ['aria-labelledby', $titleId]
+                : ['aria-label', $this->o->label('admonition' . ucfirst($node->kind))];
+        }
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1, $titleId),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $kinds = ['admonition', $node->kind];
+        $open = '<aside' . $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, dir: $node->dir) . '>';
+
+        return $this->container($open, '</aside>', $children, $depth);
+    }
+
+    /**
      * C2-H-038 to C2-H-040.
      */
     private function definitionList(DefinitionList $node, int $depth): string
@@ -526,7 +548,7 @@ final class TypedHtmlRenderer
             return $this->pad($depth) . $open . '</dd>';
         }
         if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
-            return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, true) . '</dd>';
+            return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, $this->bareReadsBack($visible[0])) . '</dd>';
         }
 
         return $this->container($open, '</dd>', $this->blocks($node->children, $depth + 1), $depth);
@@ -596,7 +618,7 @@ final class TypedHtmlRenderer
         $first = '';
         $lead = $rest[0];
         if ($lead instanceof Paragraph) {
-            $first = (string)$this->paragraph($lead, 0, $tight);
+            $first = (string)$this->paragraph($lead, 0, $tight && $this->bareReadsBack($lead));
             $rest = array_slice($rest, 1);
             if ($rest === []) {
                 return $open . $first . '</li>';

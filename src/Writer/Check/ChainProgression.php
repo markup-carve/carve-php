@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * carve#7184: the escapes a chain of single-escape rounds asks for next, where its last steps repeat with a fixed
  * shift (carve-js `write-chain-progression.ts`).
@@ -45,7 +47,7 @@ final class ChainProgression
         $texts = [];
         $collect = static function (array $nodes) use (&$collect, &$texts): void {
             foreach ($nodes as $node) {
-                if ($node->type === 'text') {
+                if ($node instanceof Node && $node->kind === NodeType::Text) {
                     $texts[] = $node;
                 }
                 $slots = $node->slotLists();

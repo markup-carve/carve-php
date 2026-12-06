@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
@@ -87,7 +88,7 @@ trait CompareRules3
 
     public static function isPaired(Node $node): bool
     {
-        return $node->type === 'emphasis' || $node->type === 'strong';
+        return $node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong;
     }
 
     /**
@@ -124,7 +125,7 @@ trait CompareRules3
         $nodesCount = count($nodes);
         for ($at = $start; $at < $nodesCount; $at++) {
             $node = $nodes[$at];
-            if ($node->type !== 'text') {
+            if ($node->kind !== NodeType::Text) {
                 // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
                 $content = $mark === '[' || $mark === ']' ? $node->writtenInlines() : $node->children();
                 if (self::escapeMark($c, $content, 0, 0, $mark)) {
@@ -193,7 +194,7 @@ trait CompareRules3
 
     private static function isBraceLine(?Node $node): bool
     {
-        return $node?->type === 'text' && str_starts_with($node->value ?? '', '{') && str_ends_with($node->value ?? '', '}');
+        return $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', '{') && str_ends_with($node->value ?? '', '}');
     }
 
     /**
@@ -209,7 +210,7 @@ trait CompareRules3
         $here = $es[$i] ?? null;
         // C2-W-016: a line that holds only a CR, and spaces, is a blank line once the line ending takes the CR.
         $line = $here?->isBreak() === true ? ($es[$i + 1] ?? null) : null;
-        if ($line?->type === 'text' && self::endsLineWithCr($line->value ?? '', 0)) {
+        if ($line?->kind === NodeType::Text && self::endsLineWithCr($line->value ?? '', 0)) {
             $c->losses[] = [$line, 'value'];
 
             return;
@@ -348,7 +349,7 @@ trait CompareRules3
         }
         $here = $es[$at->i] ?? null;
         // C2-W-016: a CR that ends a line is read as part of the line ending, and no spelling keeps it.
-        if ($here?->type === 'text' && self::endsLineWithCr($here->value ?? '', $at->vi)) {
+        if ($here?->kind === NodeType::Text && self::endsLineWithCr($here->value ?? '', $at->vi)) {
             $c->losses[] = [$here, 'value'];
 
             return false;
@@ -384,7 +385,7 @@ trait CompareRules3
         }
         $mark = self::CLOSING_MARKS[$owner->type];
         $first = $owner->children()[0] ?? null;
-        if ($first?->type === 'text' && str_starts_with($first->value ?? '', $mark) && !self::isEscaped($c, $first, 0)) {
+        if ($first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark) && !self::isEscaped($c, $first, 0)) {
             return true;
         }
         $last = self::lastText($owner);
@@ -400,7 +401,7 @@ trait CompareRules3
     {
         $mark = self::CLOSING_MARKS[$node->type] ?? null;
 
-        return $mark !== null && $next?->type === 'text' && str_starts_with($next->value ?? '', $mark);
+        return $mark !== null && $next?->kind === NodeType::Text && str_starts_with($next->value ?? '', $mark);
     }
 
     /**
@@ -416,7 +417,7 @@ trait CompareRules3
     {
         $at->i++;
         $at->vi = 0;
-        if ($at->aj === 0 || ($es[$at->i] ?? null)?->type === 'text') {
+        if ($at->aj === 0 || ($es[$at->i] ?? null)?->kind === NodeType::Text) {
             return true;
         }
         // The parse has more text here: the node after the text did not form (C2-W-093).
@@ -503,7 +504,7 @@ trait CompareRules3
      */
     private static function holdsSpelling(Check $c, Node $e, Node $a, int $offset): bool
     {
-        if ($a->type !== 'text') {
+        if ($a->kind !== NodeType::Text) {
             return false;
         }
         $spelled = (string)preg_replace('/\\\\(.)/su', '$1', $c->w->spell->inlines($c->w, [$e], $c->flags));
@@ -525,7 +526,7 @@ trait CompareRules3
         if ($a === null) {
             return self::parseEndsInText($c, $es, $at, $owner);
         }
-        if ($a->type !== 'text') {
+        if ($a->kind !== NodeType::Text) {
             return self::skipConstruct($c, $e, $es, $a, $at, $owner);
         }
         if (!self::matchCharacters($c, $e, $a, $at, $es, $owner)) {
@@ -548,7 +549,10 @@ trait CompareRules3
         $a = $as[$at->j] ?? null;
         $spelled = $c->w->spell->inlines($c->w, [$es[$at->i]], $c->flags);
         // An escape in the node is one character of the text, so the two do not compare by length.
-        if ($a?->type !== 'text' || str_contains($spelled, '\\') || substr($a->value ?? '', $at->aj, strlen($spelled)) !== $spelled) {
+        if (
+            $a?->kind !== NodeType::Text || str_contains($spelled, '\\')
+            || substr($a->value ?? '', $at->aj, strlen($spelled)) !== $spelled
+        ) {
             return false;
         }
         $at->aj += strlen($spelled);
@@ -581,6 +585,6 @@ trait CompareRules3
             return (($e->value ?? '')[$at - 1] ?? '') === "\n";
         }
 
-        return $i > 0 ? $es[$i - 1]->isBreak() : $owner->type === 'paragraph';
+        return $i > 0 ? $es[$i - 1]->isBreak() : $owner->kind === NodeType::Paragraph;
     }
 }

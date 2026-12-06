@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
  *
@@ -51,7 +53,7 @@ final class Notes
         $depth = 0;
         $closers = [];
         foreach ($children as $child) {
-            if ($child->type === 'text') {
+            if ($child->kind === NodeType::Text) {
                 $value = $child->value ?? '';
                 for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                     if ($depth === 0 && substr($value, $at, 2) === '^[') {
@@ -86,7 +88,7 @@ final class Notes
     {
         $children = $node->children();
 
-        return $node->type === 'link' && count($children) === 1 && $children[0]->type === 'text'
+        return $node->kind === NodeType::Link && count($children) === 1 && $children[0]->kind === NodeType::Text
             && $children[0]->value === '^';
     }
 
@@ -102,7 +104,7 @@ final class Notes
         $found = [];
         $pending = $roots;
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'inline_footnote') {
+            if ($node->kind === NodeType::InlineFootnote) {
                 array_push($found, ...self::earlyNoteOpeners($check, $node));
             }
             $children = $node->children();
@@ -122,7 +124,7 @@ final class Notes
     {
         $open = [];
         foreach ($children as $child) {
-            if ($child->type === 'text') {
+            if ($child->kind === NodeType::Text) {
                 $value = $child->value ?? '';
                 for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                     if (substr($value, $at, 2) === '^[') {
@@ -132,7 +134,7 @@ final class Notes
                         array_pop($open);
                     }
                 }
-            } elseif ($child->type === 'inline_footnote' && self::earlyNoteOpeners($check, $child) !== []) {
+            } elseif ($child->kind === NodeType::InlineFootnote && self::earlyNoteOpeners($check, $child) !== []) {
                 array_push($found, ...$open);
             }
         }
@@ -143,13 +145,13 @@ final class Notes
      */
     private static function earlyNoteOpeners(Check $check, Node $node): array
     {
-        if ($node->type !== 'inline_footnote') {
+        if ($node->kind !== NodeType::InlineFootnote) {
             return [];
         }
         $children = $node->children();
         $hasCaret = false;
         foreach ($children as $child) {
-            if ($child->type !== 'text') {
+            if ($child->kind !== NodeType::Text) {
                 return [];
             }
             $hasCaret = $hasCaret || str_contains($child->value ?? '', '^[');
