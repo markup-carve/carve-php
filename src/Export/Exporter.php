@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -188,9 +188,9 @@ final class Exporter
         }
         $opts = Options::from($options);
         $resolve = Closure::bind(
-            static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, true, true),
+            static fn (Node|array $t, Options $o): array => Engine::resolvedTree($t, $o, true, true),
             null,
-            Carve::class,
+            Engine::class,
         );
         [$document, , $facts] = PlainText::withTextTypography(
             $opts->smartTypography,

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -193,7 +193,7 @@ trait WriteLossAudit
     {
         Options::from($options, ['format']);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $parsed = TableBuilder::compactEmptyParagraphs(fn () => Carve::parseWithLayout($source, $parseOptions));
+        $parsed = TableBuilder::compactEmptyParagraphs(fn () => Engine::parseWithLayout($source, $parseOptions));
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(
@@ -344,7 +344,7 @@ trait WriteLossAudit
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Carve::parse($written->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions));
         unset($read['srcByteLength'], $read['stages']);
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
@@ -457,7 +457,7 @@ trait WriteLossAudit
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Carve::parse($written->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $lost = [];
         foreach ($written->diagnostics as $entry) {

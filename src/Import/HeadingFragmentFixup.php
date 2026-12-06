@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Resolve\Slug;
 
@@ -33,7 +33,7 @@ final class HeadingFragmentFixup
             $ids = [$simple => true];
             $aliases = [self::lower($simple) => $simple];
         } else {
-            $html = Carve::render(['type' => 'document', 'astVersion' => '2.0', 'children' => $children], ['rawHtml' => true]);
+            $html = Engine::render(['type' => 'document', 'astVersion' => '2.0', 'children' => $children], ['rawHtml' => true]);
             [$ids, $aliases] = HeadingTargets::fromHtml($html);
         }
         self::rewrite($children, '/children', $ids, $aliases, $diagnostics);

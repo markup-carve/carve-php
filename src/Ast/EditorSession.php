@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Options;
 
 /**
  * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Declared version 1 `carve.identity` host IDs
@@ -55,22 +56,15 @@ final class EditorSession
 
     /**
      * @param string $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
      */
-    public function __construct(string $source, private readonly array $options = [], Node|array|null $priorTree = null)
+    public function __construct(string $source, private readonly ?Options $options = null, ?Document $priorTree = null)
     {
         self::validUtf8($source);
-        $treeOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        if ($priorTree instanceof Node) {
-            Carve::validateTree($priorTree, $treeOptions);
-            $prior = $priorTree;
-        } elseif (is_array($priorTree)) {
-            $prior = Carve::decodeTree(json_encode($priorTree, JSON_THROW_ON_ERROR), $treeOptions);
-        } else {
-            $prior = null;
+        if ($priorTree !== null) {
+            Engine::validateTree($priorTree, $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions));
         }
-        $decodedPrior = $prior === null ? null : json_decode(Carve::encodeTree($prior), true, 512, JSON_THROW_ON_ERROR);
+        $prior = $priorTree;
+        $decodedPrior = $prior === null ? null : json_decode(Engine::encodeTree($prior), true, 512, JSON_THROW_ON_ERROR);
         $this->priorAst = is_array($decodedPrior) ? $decodedPrior : null;
         $this->session = bin2hex(random_bytes(16));
         $this->current = $this->build($source, 0, null);
@@ -159,8 +153,8 @@ final class EditorSession
     private function build(string $source, int $revision, ?array $fast, array $changes = []): array
     {
         if ($fast === null) {
-            $parsed = Carve::parseWithLayout($source, $this->options);
-            $ast = json_decode(Carve::encodeTree($parsed->tree), true, 512, JSON_THROW_ON_ERROR);
+            $parsed = Engine::parseWithLayout($source, $this->options);
+            $ast = json_decode(Engine::encodeTree($parsed->tree), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($ast)) {
                 throw new InvalidArgumentException('Parsed tree must be an object.');
             }
@@ -1004,7 +998,7 @@ final class EditorSession
      */
     private static function singleParagraph(string $source, array $options): ?array
     {
-        $ast = json_decode(Carve::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $ast = json_decode(Engine::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($ast) || !is_array($ast['children'] ?? null) || count($ast['children']) !== 1) {
             return null;
         }

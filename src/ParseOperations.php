@@ -71,20 +71,20 @@ trait ParseOperations
      * @param array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
-     * @return \MarkupCarve\Carve\ParseResult
+     * @return \MarkupCarve\Carve\ParsedTree
      */
     public static function parseWithDiagnostics(
         string $source,
         TypedOptions|array $options = [],
         bool $positions = true,
-    ): ParseResult {
+    ): ParsedTree {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new ParseResult($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
+        return new ParsedTree($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
     }
 
     /**
@@ -94,9 +94,9 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
-     * @return \MarkupCarve\Carve\LayoutResult
+     * @return \MarkupCarve\Carve\ParsedLayout
      */
-    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): LayoutResult
+    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): ParsedLayout
     {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
@@ -104,7 +104,7 @@ trait ParseOperations
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new LayoutResult(
+        return new ParsedLayout(
             $positions ? self::remember($doc, $source) : $doc,
             LayoutBuilder::build($source, $doc),
             $entries,

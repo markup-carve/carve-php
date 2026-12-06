@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -38,7 +38,7 @@ final class ProseMirrorRenderer
     private array $mapping;
 
     /**
-     * @param array<string, mixed> $options `urlPolicy`, as for `Carve::render()`; `mapping`, the host's own
+     * @param array<string, mixed> $options `urlPolicy`, as for `Engine::render()`; `mapping`, the host's own
      *   ProseMirror nodes and marks (docs/prosemirror.md).
      */
     public function __construct(array $options = [])
@@ -71,10 +71,10 @@ final class ProseMirrorRenderer
         if (is_array($tree) && ($tree['type'] ?? null) !== 'document') {
             throw new InvalidArgumentException('ProseMirrorRenderer expects a Carve document tree');
         }
-        // A copy, resolved as `Carve::render()` resolves its input (C2-T-005).
-        $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, false), null, Carve::class);
+        // A copy, resolved as `Engine::render()` resolves its input (C2-T-005).
+        $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Engine::resolvedTree($t, $o, false), null, Engine::class);
         [$doc] = $resolve($tree, Options::from([]));
-        $tree = Kit::map(Kit::decode(Carve::encodeTree($doc)));
+        $tree = Kit::map(Kit::decode(Engine::encodeTree($doc)));
         if (($tree['type'] ?? null) !== 'document') {
             throw new InvalidArgumentException('ProseMirrorRenderer expects a Carve document tree');
         }
@@ -120,13 +120,13 @@ final class ProseMirrorRenderer
      * The ProseMirror `doc` of Carve source.
      *
      * @param string $source
-     * @param array<string, mixed> $options Passed to `Carve::parse()`.
+     * @param array<string, mixed> $options Passed to `Engine::parse()`.
      *
      * @return array<string, mixed>
      */
     public function renderSource(string $source, array $options = []): array
     {
-        return $this->render(Carve::parse($source, $options));
+        return $this->render(Engine::parse($source, $options));
     }
 
     private function denied(mixed $url): bool

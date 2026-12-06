@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
@@ -797,7 +797,7 @@ final class DataModel
     {
         $options = array_intersect_key($this->context->options, ['includes' => true, 'headingIds' => true]);
         try {
-            $html = Carve::render($this->context->source, $options);
+            $html = Engine::render($this->context->source, $options);
         } catch (Throwable) {
             return;
         }

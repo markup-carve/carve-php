@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -202,7 +202,7 @@ trait WriteAuthoredReferences
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $parsed = Carve::parseWithLayout($written->source, $parseOptions);
+        $parsed = Engine::parseWithLayout($written->source, $parseOptions);
         // The offsets give the line prefixes the written blocks spell; equality ignores them.
         $read = TreeEncoder::decodedWithOffsets($parsed->tree, $written->source);
         $from = $this->blockSpans($layout);

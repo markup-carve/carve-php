@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -237,7 +237,7 @@ final class ExtensionSource
             ++$state->extensionReadBackParses;
         }
         $options = $extensions === [] ? [] : ['extensions' => $extensions];
-        $tree = json_decode(Carve::toJson($text, $options), true, 100000);
+        $tree = json_decode(Engine::toJson($text, $options), true, 100000);
 
         return is_array($tree) ? $tree : [];
     }

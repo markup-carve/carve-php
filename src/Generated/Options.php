@@ -385,9 +385,6 @@ final readonly class Options extends OptionSelection
             'allowLosses' => $this->allowLosses,
             'maxLosses' => $this->maxLosses,
         ];
-        if ($this->maxNodes !== null) {
-            $input['maxNodes'] = $this->maxNodes;
-        }
 
         return $input;
     }
@@ -424,8 +421,35 @@ final readonly class Options extends OptionSelection
         return $input;
     }
 
+    /**
+     * @internal The explicitly selected options in the engine's array form, for engine services that still read arrays.
+     *
+     * @return array<string, mixed>
+     */
+    public function toSelectedArray(): array
+    {
+        $all = $this->legacyArray();
+        $all['maxNodes'] = $this->maxNodes;
+        $out = [];
+        foreach (self::OPTION_NAMES as $index => $name) {
+            if ($this->selected($index) && array_key_exists($name, $all)) {
+                $out[$name] = $all[$name];
+            }
+        }
+
+        return $out;
+    }
+
     /** The existing validator preserves OptionError text and paths until the facade switch. */
     private function createLegacy(): LegacyOptions
+    {
+        return LegacyOptions::from($this->legacyArray());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function legacyArray(): array
     {
         $input = [
             'adapter' => $this->adapter->value,
@@ -467,7 +491,7 @@ final readonly class Options extends OptionSelection
             $input['social'] = $this->social->toArray();
         }
 
-        return LegacyOptions::from($input);
+        return $input;
     }
 
     /** @return list<ExtensionDefinition|string> */

@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TreeSink;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
@@ -373,7 +373,7 @@ trait BlocksRules3
 
             return $isParagraph;
         }
-        $parsed = Carve::parse($line . "\n");
+        $parsed = Engine::parse($line . "\n");
         $tree = TreeEncoder::decoded($parsed);
         unset($parsed);
         $rootChildren = is_array($tree['children'] ?? null) ? $tree['children'] : [];
@@ -447,7 +447,7 @@ trait BlocksRules3
 
             return [];
         }
-        $tree = TreeEncoder::decoded(Carve::parse($line . "\n"));
+        $tree = TreeEncoder::decoded(Engine::parse($line . "\n"));
         $node = is_array($tree['children'] ?? null) ? ($tree['children'][0] ?? null) : null;
         $types = [];
         while (is_array($node) && in_array($node['type'] ?? '', ['list', 'list_item', 'block_quote'], true)) {

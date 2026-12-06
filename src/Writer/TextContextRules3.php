@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TreeSink;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -513,13 +513,13 @@ trait TextContextRules3
         }
         $key = $before . "\n" . $line;
         if (!isset($this->behindReads[$key])) {
-            $both = Carve::parse($key . "\n")->children ?? [];
+            $both = Engine::parse($key . "\n")->children ?? [];
             $last = $both[count($both) - 1] ?? null;
             if (count($this->behindReads) >= 256) {
                 $this->behindReads = [];
             }
             $this->behindReads[$key] = $last !== null && $last->type !== 'paragraph'
-                && count($both) > count(Carve::parse($before . "\n")->children ?? []);
+                && count($both) > count(Engine::parse($before . "\n")->children ?? []);
         }
 
         return $this->behindReads[$key];
@@ -569,7 +569,7 @@ trait TextContextRules3
         // is expanded after the block pass, so that line takes the whole parse.
         $sink = new TreeSink($source);
         (new BlockParser($sink))->parse($source);
-        $children = $sink->hasInclude ? Carve::parse($source)->children ?? [] : $sink->root->children ?? [];
+        $children = $sink->hasInclude ? Engine::parse($source)->children ?? [] : $sink->root->children ?? [];
         $read = [count($children), (string)($children[0]->type ?? '')];
         if (count($this->blockReads) >= self::BLOCK_READS) {
             $this->blockReads = [];

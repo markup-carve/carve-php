@@ -361,21 +361,6 @@ trait TreeOperations
     }
 
     /**
-     * Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
-     *
-     * @param string $target
-     * @param \MarkupCarve\Carve\Node $tree
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Output\WriterRegistry|null $registry
-     *
-     * @return string
-     */
-    public static function writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string
-    {
-        return ($registry ?? self::writers())->write($target, $tree, $options);
-    }
-
-    /**
      * Expands `ExtensionProvider` items of `extensions` and wraps an `IncludeResolver` in `includes`.
      *
      * @param array<string, mixed> $options
@@ -465,6 +450,14 @@ trait TreeOperations
         }
 
         return ['extensions' => $list];
+    }
+
+    /**
+     * @internal Keeps the source of an engine tree the typed facade built, as `parse()` does.
+     */
+    public static function rememberSource(Node $doc, string $source): Node
+    {
+        return self::remember($doc, $source);
     }
 
     private static function remember(Node $doc, string $source): Node

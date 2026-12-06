@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -57,7 +57,7 @@ final class Fixer
     {
         $edits = [];
         $headings = [];
-        foreach (Carve::lint($source, $options) as $entry) {
+        foreach (Engine::lint($source, $options) as $entry) {
             if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
                 $headings[$entry->startOffset] = true;
             }
@@ -113,7 +113,7 @@ final class Fixer
     private static function opensList(string $source, Diagnostic $entry, string $replacement): bool
     {
         $changed = substr_replace($source, $replacement, $entry->startOffset, $entry->endOffset - $entry->startOffset);
-        $tree = json_decode(Carve::toJson($changed), true);
+        $tree = json_decode(Engine::toJson($changed), true);
 
         return is_array($tree) && self::hasItemAt($tree, $entry->startOffset);
     }

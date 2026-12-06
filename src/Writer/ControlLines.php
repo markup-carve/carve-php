@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -267,7 +267,7 @@ final class ControlLines
     {
         $options = $extensions === [] ? [] : ['extensions' => $extensions];
 
-        return TreeEncoder::decodedWithPositions(Carve::parse($source, $options), $source);
+        return TreeEncoder::decodedWithPositions(Engine::parse($source, $options), $source);
     }
 
     /**

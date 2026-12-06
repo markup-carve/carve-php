@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 /**
@@ -15,31 +16,27 @@ use MarkupCarve\Carve\Output\OutputWriter;
 final class AnsiExporter implements OutputWriter
 {
     /**
+     * @param bool $useColors False keeps the ANSI layout without SGR sequences.
+     */
+    public function __construct(private readonly bool $useColors = true)
+    {
+    }
+
+    /**
      * The ANSI-styled text of `$tree` and the losses of the run.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree of `Carve::parse()` or `Carve::decodeTree()`, or decoded AST JSON
-     *   as `Carve::render()` takes it; it is not changed.
-     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `urlPolicy`, `extensions`, `profile`,
-     *   `useColors` (default true; false keeps the ANSI layout without SGR sequences).
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
+     *   changed.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
+     *   `urlPolicy`, `extensions`, `profile`.
      *
      * @throws \MarkupCarve\Carve\OptionError
      *
      * @return \MarkupCarve\Carve\Export\ExportResult
      */
-    public function export(Node|array $tree, array $options = []): ExportResult
+    public function export(Document $tree, ?Options $options = null): ExportResult
     {
-        $colors = array_key_exists('useColors', $options) ? $options['useColors'] : true;
-        if (!is_bool($colors)) {
-            throw new OptionError('option useColors: not a boolean', path: '/useColors');
-        }
-        unset($options['useColors']);
-        $x = Exporter::start('ansi', $tree, $options);
-        $output = $x->write(static fn (): string => Text::export($x, true));
-        if (!$colors) {
-            $output = (string)preg_replace('/\e\[[0-9;]*m/', '', $output);
-        }
-
-        return $x->finish($output, ($options['strictLosses'] ?? false) === true);
+        return Exports::run('ansi', TypedSources::internal($tree), ($options?->toSelectedArray() ?? []) + ['useColors' => $this->useColors]);
     }
 
     public function target(): string
@@ -47,13 +44,7 @@ final class AnsiExporter implements OutputWriter
         return 'ansi';
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     * @param array<string, mixed> $options
-     *
-     * @return string
-     */
-    public function write(Node|array $tree, array $options = []): string
+    public function write(Document $tree, ?Options $options = null): string
     {
         return $this->export($tree, $options)->output;
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use Closure;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Include\Selection;
@@ -66,13 +66,13 @@ final class Includes
         $visit = new self($options);
         $config = $visit->recording($includes);
         $parseOptions = ['includes' => $config] + array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parsed = Carve::parseWithDiagnostics($source, $parseOptions);
+        $parsed = Engine::parseWithDiagnostics($source, $parseOptions);
         $losing = self::losingSnippets($parsed->tree, $parsed->diagnostics);
         $used = Snippets::usedNames($parsed->tree);
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
         }
-        $tree = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
         if (is_array($tree)) {
             $root = Support::node($tree);
             $visit->walkReferences($root, '', '', '', [self::scope(Support::kids($root), '')]);
@@ -420,7 +420,7 @@ final class Includes
      */
     private static function sectionPaths(array $node, string $text): array
     {
-        $tree = json_decode(Carve::encodeTree(Carve::parse($text)), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::encodeTree(Engine::parse($text)), true, 4096, JSON_THROW_ON_ERROR);
         $places = [];
         if (is_array($tree)) {
             self::places(Support::node($tree), '', $places);

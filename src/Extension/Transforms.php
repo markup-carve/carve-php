@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Engine;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
@@ -11,7 +12,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. The standard document transforms (C2-X-053): each returns a bundle with one transform and no
- * definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
+ * definitions; pass `$bundle->transforms()` to `Engine::renderWithDocumentTransforms()`.
  */
 final class Transforms
 {

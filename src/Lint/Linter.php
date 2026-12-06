@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\LayoutResult;
+use MarkupCarve\Carve\ParsedLayout;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\PreparedLint;
@@ -127,7 +127,7 @@ final class Linter
         $typedOptions->assertFor(['parse', 'resolve', 'lint']);
         $options = self::typedOptions($typedOptions);
         self::validate($options);
-        $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
+        $parsed = TableBuilder::compactEmptyParagraphs(static fn (): ParsedLayout => Engine::parseWithLayout(
             $source,
             array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
         ));
@@ -163,7 +163,7 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics Set to the diagnostics of the parse.
-     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
+     * @param \MarkupCarve\Carve\ParsedLayout|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -171,7 +171,7 @@ final class Linter
         string $source,
         array $options,
         array &$parseDiagnostics = [],
-        ?LayoutResult $prepared = null,
+        ?ParsedLayout $prepared = null,
     ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
@@ -209,13 +209,13 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics
-     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
+     * @param \MarkupCarve\Carve\ParsedLayout|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
+    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?ParsedLayout $prepared): array
     {
-        $parsed = $prepared ?? TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
+        $parsed = $prepared ?? TableBuilder::compactEmptyParagraphs(static fn (): ParsedLayout => Engine::parseWithLayout(
             $source,
             array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
         ));

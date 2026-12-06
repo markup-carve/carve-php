@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -257,7 +257,7 @@ final class ReferenceHrefLosses
      */
     private static function sourceDefinitions(string $source, ?Node &$parsed): array
     {
-        $parsed ??= Carve::parse($source);
+        $parsed ??= Engine::parse($source);
         $first = [];
         foreach ($parsed->children ?? [] as $child) {
             if (
@@ -379,7 +379,7 @@ final class ReferenceHrefLosses
      */
     private static function sourceHeadings(string $source, ?Node &$parsed): array
     {
-        $parsed ??= Carve::parse($source);
+        $parsed ??= Engine::parse($source);
         $headings = [];
         $definitions = [];
         foreach ($parsed->children ?? [] as $child) {

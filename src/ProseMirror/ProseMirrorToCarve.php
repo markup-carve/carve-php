@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
- * `toTree()` builds the 0.2 tree, `convert()` writes it with `Carve::write()`. A ProseMirror node or mark with no
+ * `toTree()` builds the 0.2 tree, `convert()` writes it with `Engine::write()`. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  */
 final class ProseMirrorToCarve
@@ -209,22 +209,22 @@ final class ProseMirrorToCarve
      * The canonical Carve source of a ProseMirror document.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Carve::write()`.
+     * @param array<string, mixed> $options Passed to `Engine::write()`.
      */
     public function convert(array|string $doc, array $options = []): string
     {
-        return Carve::write(self::withRoles($this->toTree($doc)), null, $options);
+        return Engine::write(self::withRoles($this->toTree($doc)), null, $options);
     }
 
     /**
      * The nearest Carve source and writer losses of the same tree used by `convert()`.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Carve::writeWithDiagnostics()`.
+     * @param array<string, mixed> $options Passed to `Engine::writeWithDiagnostics()`.
      */
     public function convertWithDiagnostics(array|string $doc, array $options = []): WriteResult
     {
-        return Carve::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options);
+        return Engine::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options);
     }
 
     /**
@@ -1580,7 +1580,7 @@ final class ProseMirrorToCarve
      */
     private static function spelled(string $source, string $type, string $field, string $name): ?array
     {
-        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
+        $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true);
         $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
         $inlines = count($blocks) === 1 && ($blocks[0]['type'] ?? null) === 'paragraph' ? Kit::nodes($blocks[0]['children'] ?? null) : [];
         $node = count($inlines) === 1 ? $inlines[0] : null;

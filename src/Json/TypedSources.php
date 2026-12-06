@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Json;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Node;
+use WeakMap;
+
+/**
+ * The source of each readonly tree `Carve::parse()` returned, so a later render or export of that tree keeps its
+ * source lines, and the engine tree of a readonly document.
+ *
+ * @internal
+ */
+final class TypedSources
+{
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, string>|null
+     */
+    private static ?WeakMap $sources = null;
+
+    public static function remember(Document $doc, string $source): void
+    {
+        self::$sources ??= new WeakMap();
+        self::$sources[$doc] = $source;
+    }
+
+    public static function of(Document $doc): ?string
+    {
+        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
+    }
+
+    /**
+     * The engine tree of a readonly document; a document of `parse()` keeps its source.
+     */
+    public static function internal(Document $doc): Node
+    {
+        $node = TypedTree::toInternal($doc);
+        $source = self::of($doc);
+
+        return $source === null ? $node : Engine::rememberSource($node, $source);
+    }
+
+    /**
+     * The readonly form of an engine tree; with a source its positions carry lines and columns and it is remembered.
+     */
+    public static function typed(Node $doc, ?string $source): Document
+    {
+        $typed = TypedTree::fromInternal($doc, $source);
+        if ($source !== null) {
+            self::remember($typed, $source);
+        }
+
+        return $typed;
+    }
+}

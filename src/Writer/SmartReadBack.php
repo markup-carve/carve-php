@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Inline\Chars;
@@ -80,7 +81,7 @@ final class SmartReadBack
     }
 
     /**
-     * The block and inline stages of `Carve::parse`: the later stages do not touch smart punctuation.
+     * The block and inline stages of `Engine::parse`: the later stages do not touch smart punctuation.
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
