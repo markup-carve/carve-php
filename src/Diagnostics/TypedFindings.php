@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * Holds block findings against open frames and resolves their paths after readonly closure.
@@ -24,13 +25,23 @@ final class TypedFindings
      */
     private array $notes = [];
 
+    /**
+     * @var array<int, array<string, true>>
+     */
+    private array $definitions = [];
+
     public function __construct(private string $source)
     {
     }
 
-    public function note(Frame $frame, DiagnosticCode $code, int $from = -1): void
-    {
-        $this->notes[] = new TypedFindingNote($frame, $code, $from);
+    public function note(
+        Frame $frame,
+        DiagnosticCode $code,
+        int $from = -1,
+        ?string $message = null,
+        ?ByteRange $range = null,
+    ): void {
+        $this->notes[] = new TypedFindingNote($frame, $code, $from, $message, $range);
     }
 
     public function noteFrame(Frame $frame): void
@@ -38,6 +49,56 @@ final class TypedFindings
         foreach ($frame->findings as [$code, $from]) {
             $this->note($frame, DiagnosticCode::from($code), $from);
         }
+    }
+
+    public function definition(Frame $frame, bool $topLevel): void
+    {
+        if (!$topLevel) {
+            return;
+        }
+        $code = match ($frame->kind) {
+            Frame::LINK_DEF => DiagnosticCode::DuplicateLinkReferenceDefinition,
+            Frame::FOOTNOTE => DiagnosticCode::DuplicateFootnoteDefinition,
+            Frame::ABBR_DEF => DiagnosticCode::DuplicateAbbreviationDefinition,
+            default => null,
+        };
+        if ($code === null) {
+            return;
+        }
+        $key = Utf8::repairIfNeeded($frame->value);
+        if (isset($this->definitions[$frame->kind][$key])) {
+            $this->note(
+                $frame,
+                $code,
+                message: Message::fill($code->value, ['label' => $key]),
+                range: $frame->kind === Frame::FOOTNOTE ? $this->footnoteMarker($frame) : null,
+            );
+
+            return;
+        }
+        $this->definitions[$frame->kind][$key] = true;
+    }
+
+    private function footnoteMarker(Frame $frame): ?ByteRange
+    {
+        $start = $frame->start;
+        if ($start < 0) {
+            return null;
+        }
+        $lineEnd = strpos($this->source, "\n", $start);
+        $limit = $lineEnd === false ? strlen($this->source) : $lineEnd;
+        for ($at = $start + 2; $at + 1 < $limit; $at++) {
+            if ($this->source[$at] === '\\') {
+                $at++;
+
+                continue;
+            }
+            if ($this->source[$at] === ']' && $this->source[$at + 1] === ':') {
+                return new ByteRange($start, $at + 2);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -66,9 +127,9 @@ final class TypedFindings
                 $note->code,
                 Severity::from($severity),
                 Channel::from($channel),
-                ParseMessages::ofFrame($note->code->value, $this->source, $note->frame, $node->type(), $note->from),
+                $note->message ?? ParseMessages::ofFrame($note->code->value, $this->source, $note->frame, $node->type(), $note->from),
                 $paths[$node],
-                $this->range($note),
+                $note->range ?? $this->range($note),
             );
         }
 

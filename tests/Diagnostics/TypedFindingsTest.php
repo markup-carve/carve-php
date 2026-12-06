@@ -26,6 +26,9 @@ final class TypedFindingsTest extends TestCase
             "```js{.x}\nx\n```",
             "> ```js T\n> x\n> ```\n",
             "- ```js T\n  x\n  ```\n",
+            "[a]: /x\n[a]: /y",
+            "[^a]: x\n\n[^a]: y",
+            "*[A]: x\n*[A]: y",
         ];
         foreach ($sources as $source) {
             $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);

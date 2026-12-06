@@ -17,6 +17,8 @@ final readonly class TypedFindingNote
         public Frame $frame,
         public DiagnosticCode $code,
         public int $from = -1,
+        public ?string $message = null,
+        public ?ByteRange $range = null,
     ) {
     }
 }

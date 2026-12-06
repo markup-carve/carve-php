@@ -26,6 +26,8 @@ final class TypedTreeSink implements Sink
 
     public bool $hasDefinition = false;
 
+    private bool $hasAbbreviation = false;
+
     public bool $hasInclude = false;
 
     public bool $hasSnippetUse = false;
@@ -95,8 +97,10 @@ final class TypedTreeSink implements Sink
         $frame->handle = $this->leaves->create($frame);
         $builder->children[] = $frame->handle;
         $this->recordLeafFindings($frame);
+        $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
             $this->hasDefinition = true;
+            $this->hasAbbreviation = $this->hasAbbreviation || $frame->kind === Frame::ABBR_DEF;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
@@ -135,8 +139,8 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            if ($this->pendingInline && $this->hasDefinition) {
-                throw new LogicException('Inline definitions need typed pairing closure');
+            if ($this->pendingInline && $this->hasAbbreviation) {
+                throw new LogicException('Abbreviation definitions need typed pairing closure');
             }
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
@@ -150,6 +154,7 @@ final class TypedTreeSink implements Sink
         $frame->handle = $this->hasPendingChild($builder)
             ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
         $parent->children[] = $frame->handle;
+        $this->findings->definition($frame, $parent->frame->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::DIV) {
             $this->findings->noteFrame($frame);
             if (!$frame->closed) {
