@@ -14,31 +14,6 @@ use MarkupCarve\Carve\Attrs;
 final class AbbreviationSource
 {
     /**
-     * @param array<\MarkupCarve\Carve\Node> $run
-     * @param \MarkupCarve\Carve\Html\RenderLog $log
-     *
-     * @return string
-     */
-    public static function run(array $run, RenderLog $log): string
-    {
-        $source = [];
-        foreach ($run as $node) {
-            $key = $node->f['key'] ?? '';
-            $expansion = $node->f['expansion'] ?? '';
-            $lang = $node->f['lang'] ?? null;
-            $source[] = self::definition(
-                is_string($key) ? $key : '',
-                is_string($expansion) ? $expansion : '',
-                $node->attrs(),
-                is_string($lang) ? $lang : null,
-                $log,
-            );
-        }
-
-        return implode("\n\n", $source);
-    }
-
-    /**
      * The canonical source of one definition, its attribute block on the line before; what has no exact spelling is
      * reported.
      *
