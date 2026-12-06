@@ -128,7 +128,8 @@ final class TypedNotes
     private function scan(array $nodes, bool $top = false): void
     {
         foreach ($nodes as $node) {
-            $id = $node instanceof Heading ? $node->attrs->id ?? $node->generatedId : $node->attrs->id ?? null;
+            [$attrs, $children] = $this->parts($node);
+            $id = $node instanceof Heading ? $attrs->id ?? $node->generatedId : $attrs?->id;
             if ($id !== null) {
                 $this->taken[$id] = true;
             }
@@ -139,18 +140,18 @@ final class TypedNotes
             } elseif ($node instanceof Table) {
                 $this->scan($node->columns);
             }
-            $this->scan($this->children($node));
+            $this->scan($children);
         }
     }
 
     /**
-     * The child nodes of a kind the readonly renderer writes; any other kind takes the engine path.
+     * The attributes and the child nodes of a kind the readonly renderer writes; any other kind takes the engine path.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      *
-     * @return array<object>
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
      */
-    private function children(object $node): array
+    private function parts(object $node): array
     {
         if (
             $node instanceof Text || $node instanceof SoftBreak || $node instanceof Code || $node instanceof FootnoteRef
@@ -158,7 +159,7 @@ final class TypedNotes
             || $node instanceof CodeBlock || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
             || $node instanceof TableColumn
         ) {
-            return [];
+            return [$node->attrs, []];
         }
         if (
             $node instanceof Paragraph || $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link
@@ -169,7 +170,7 @@ final class TypedNotes
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
             || $node instanceof Superscript || $node instanceof Underline
         ) {
-            return $node->children;
+            return [$node->attrs, $node->children];
         }
 
         throw new UnsupportedNode();
@@ -200,7 +201,7 @@ final class TypedNotes
                     continue;
                 }
             }
-            $this->assign($this->children($node));
+            $this->assign($this->parts($node)[1]);
         }
     }
 
