@@ -4,15 +4,27 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
@@ -21,8 +33,10 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Options;
 
@@ -53,6 +67,18 @@ final class TypedInlineRenderer
     private int $linkDepth = 0;
 
     /**
+     * Note marks inside a link, written after its `</a>`.
+     */
+    private string $moved = '';
+
+    /**
+     * The document being written, for the notes its first mark asks for.
+     */
+    public ?Document $document = null;
+
+    public ?TypedNotes $notes = null;
+
+    /**
      * The first link definition of each key among the document's blocks (C2-B-085).
      *
      * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
@@ -74,28 +100,109 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The HTML of an inline list. A comment writes nothing; a list of several nodes with one is written again without
+     * the line breaks C2-H-069 drops.
+     *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested The list is the content of an inline element, not of a block.
+     */
+    public function inlines(array $nodes, bool $nested = false): string
+    {
+        $out = '';
+        try {
+            foreach ($nodes as $node) {
+                if ($node instanceof Text) {
+                    $value = $node->value;
+                    $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+                } elseif ($node instanceof SoftBreak) {
+                    $out .= $this->softBreak;
+                } else {
+                    $out .= $this->other($node);
+                }
+            }
+        } catch (CommentInList) {
+            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function inlines(array $nodes): string
+    private function withoutCommentLines(array $nodes, bool $nested): string
     {
+        if ($this->moved !== '') {
+            // A note mark the first pass moved behind the link would move twice.
+            throw new UnsupportedNode();
+        }
         $out = '';
-        foreach ($nodes as $node) {
+        foreach ($this->dropCommentLineBreaks($nodes, $nested) as $node) {
             if ($node instanceof Text) {
-                if ($node->attrs !== null) {
-                    throw new UnsupportedNode();
-                }
-                $value = $node->value;
-                $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+                $out .= Escape::text($node->value);
             } elseif ($node instanceof SoftBreak) {
                 $out .= $this->softBreak;
-            } else {
+            } elseif (!$node instanceof Comment) {
                 $out .= $this->other($node);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * C2-H-069: one line break beside each line that holds only comments is not written, judged in this list alone.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function dropCommentLineBreaks(array $nodes, bool $nested): array
+    {
+        $drop = [];
+        $count = count($nodes);
+        $lineStart = 0;
+        for ($i = 0; $i <= $count; $i++) {
+            if ($i < $count && !$nodes[$i] instanceof SoftBreak && !$nodes[$i] instanceof HardBreak) {
+                continue;
+            }
+            if ($this->commentOnly($nodes, $lineStart, $i)) {
+                if ($i < $count && ($lineStart > 0 || !$nested)) {
+                    $drop[$i] = true;
+                } elseif ($i === $count && $lineStart > 0 && !$nested) {
+                    $drop[$lineStart - 1] = true;
+                }
+            }
+            $lineStart = $i + 1;
+        }
+
+        return $drop === [] ? $nodes : array_values(array_diff_key($nodes, $drop));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $from
+     * @param int $to
+     *
+     * @return bool
+     */
+    private function commentOnly(array $nodes, int $from, int $to): bool
+    {
+        $comment = false;
+        for ($i = $from; $i < $to; $i++) {
+            $node = $nodes[$i];
+            if ($node instanceof Comment) {
+                $comment = true;
+            } elseif (!$node instanceof Text || trim($node->value, " \t") !== '') {
+                return false;
+            }
+        }
+
+        return $comment;
     }
 
     private function other(InlineContent $node): string
@@ -105,43 +212,235 @@ final class TypedInlineRenderer
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
             || $node instanceof Superscript || $node instanceof Underline
         ) {
-            $this->plain($node->attrs, $node->lang, $node->dir);
             $tag = self::DELIMITERS[$node::class];
+            $attrs = $node->attrs === null && $node->lang === null && $node->dir === null ? '' : $this->aw->build(
+                [],
+                null,
+                AttrWriter::revision($node->type()->value, $this->attrsOf($node->attrs)),
+                $node->lang,
+                dir: $node->dir,
+            );
 
-            return '<' . $tag . '>' . $this->inlines($node->children) . '</' . $tag . '>';
+            return '<' . $tag . $attrs . '>' . $this->inlines($node->children, true) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
-            $this->plain($node->attrs, $node->lang, $node->dir);
+            $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
+                ? '' : $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir);
 
-            return '<code>' . Escape::text($node->value) . '</code>';
+            return '<code' . $attrs . '>' . Escape::text($node->value) . '</code>';
         }
         if ($node instanceof Link) {
-            $this->plain($node->attrs, $node->lang, $node->dir);
-
             return $this->link($node);
         }
         if ($node instanceof HardBreak) {
             return $this->hardBreak;
         }
         if ($node instanceof SmartPunctuation && $this->o->quotes === null) {
-            $this->plain($node->attrs, $node->lang, $node->dir);
-
             return Escape::text($this->o->smartTypography ? $node->glyph : $node->source);
+        }
+        if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+            return $this->noteMark($node);
+        }
+        $html = $this->rare($node);
+        if ($html !== null) {
+            return $html;
+        }
+        if ($node instanceof Comment) {
+            throw new CommentInList();
         }
 
         throw new UnsupportedNode();
     }
 
     /**
-     * Authored attributes, a language or a direction take the engine path, which merges them.
+     * The inline kinds ordinary prose seldom holds, checked after the common ones; null for a kind it does not write.
+     */
+    private function rare(InlineContent $node): ?string
+    {
+        return match (true) {
+            $node instanceof Span => $this->span($node),
+            $node instanceof Autolink => $this->autolink($node),
+            $node instanceof Math => $this->math($node),
+            $node instanceof NonBreakingSpace => '&nbsp;',
+            $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
+                ? Escape::text($node->value)
+                : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
+                    . Escape::text($node->value) . '</span>',
+            $node instanceof SmallCaps => '<span'
+                . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir) . '>'
+                . $this->inlines($node->children, true) . '</span>',
+            $node instanceof CriticComment => '<span' . $this->aw->build(
+                [],
+                null,
+                AttrWriter::revision('critic_comment', $this->attrsOf($node->attrs)),
+                $node->lang,
+                ['critic-comment'],
+                dir: $node->dir,
+            ) . '>' . Escape::text($node->value) . '</span>',
+            default => null,
+        };
+    }
+
+    /**
+     * C2-H-075, C2-H-099, C2-H-175: the semantic keys of a span become elements, nested from inside out.
+     */
+    private function span(Span $node): string
+    {
+        $attrs = $this->attrsOf($node->attrs);
+        $layers = [];
+        $rest = $attrs;
+        if ($attrs !== null) {
+            $rest = clone $attrs;
+            foreach ($this->o->semanticKeys as [$key, $target]) {
+                $value = $rest->exact($key);
+                if ($value !== null) {
+                    $rest->remove($key);
+                    $layers[] = [$key, $target, $value];
+                }
+            }
+        }
+        $citation = $this->quoteCitation($layers);
+        $inner = $this->inlines($node->children, true);
+        if ($layers === []) {
+            return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $inner . '</span>';
+        }
+        $last = count($layers) - 1;
+        foreach ($layers as $i => [$key, $target, $value]) {
+            $structural = $this->semanticStructural($key, $target, $value, $citation, $i === $last, $rest);
+            $attr = $i === $last
+                ? $this->aw->build($structural, null, $rest, $node->lang, dir: $node->dir)
+                : AttrWriter::join($structural, $this->o->xhtml);
+            $inner = '<' . $key . $attr . '>' . $inner . '</' . $key . '>';
+        }
+
+        return $inner;
+    }
+
+    /**
+     * C2-H-175: a `q` layer takes the value of a `cite` layer as its citation.
+     *
+     * @param array<array{0: string, 1: string|null, 2: string}> $layers
+     */
+    private function quoteCitation(array &$layers): ?string
+    {
+        if ($layers === [] || $layers[count($layers) - 1][0] !== 'q') {
+            return null;
+        }
+        foreach ($layers as $at => [$key, , $value]) {
+            if ($key === 'cite' && $value !== '') {
+                array_splice($layers, $at, 1);
+
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<array{0: string, 1: string}>
+     */
+    private function semanticStructural(string $key, ?string $target, string $value, ?string $citation, bool $outer, ?Attrs $rest): array
+    {
+        if ($key === 'q' && $citation !== null) {
+            return [['cite', $this->aw->filterValue('cite', $citation)]];
+        }
+        if ($target === null || $value === '' || ($outer && $rest?->get($target) !== null)) {
+            return [];
+        }
+
+        return [[$target, $this->aw->filterValue($target, $value)]];
+    }
+
+    /**
+     * C2-H-073: an autolink writes its text; inside a link it writes no `<a>`.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function plain(?Attributes $attrs, ?string $lang, ?string $dir): void
+    private function autolink(Autolink $node): string
     {
-        if ($attrs !== null || $lang !== null || $dir !== null) {
+        $text = Escape::text($node->text ?? $node->href);
+        if ($this->linkDepth > 0) {
+            return $text;
+        }
+        if (!UrlPolicy::passes($node->href, $this->o)) {
+            // A denied destination is reported; the engine renderer owns the log.
             throw new UnsupportedNode();
         }
+        $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
+        $structural = [['href', $node->href]];
+        $rel = $attrs === null ? null : $this->rel($attrs);
+        if ($rel !== null) {
+            $structural[] = ['rel', $rel];
+        }
+
+        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir, element: 'a') . '>' . $text . '</a>';
+    }
+
+    /**
+     * C2-H-072, C2-H-151: inline or display math, with the number of a numbered equation.
+     */
+    private function math(Math $node): string
+    {
+        $out = '<span' . $this->aw->build(
+            [],
+            null,
+            $this->attrsOf($node->attrs),
+            $node->lang,
+            ['math', $node->display ? 'display' : 'inline'],
+            [],
+            [['role', 'math']],
+            dir: $node->dir,
+        ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
+        if ($node->display && $node->number !== null && $node->numberPrefix !== null) {
+            $out .= ' <span class="equation-number">' . Escape::text($node->numberPrefix . ' ' . $node->number) . '</span>';
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-H-087: a numbered mark links to its note; one inside a link moves behind it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function noteMark(FootnoteRef|InlineFootnote $node): string
+    {
+        $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode());
+        $number = $node->number;
+        $id = $this->notes->refId($node);
+        if ($number === null || $id === null) {
+            return $node instanceof InlineFootnote
+                ? $this->inlines($node->children, true)
+                : Escape::text('[^' . $node->key . ']' . InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+        }
+        $structural = [['id', $id], ['href', '#' . $this->notes->noteIds[$number]], ['role', 'doc-noteref']];
+        $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
+        if ($this->linkDepth > 0) {
+            $this->moved .= $mark;
+
+            return '';
+        }
+
+        return $mark;
+    }
+
+    /**
+     * The engine form of authored attributes, the value AttrWriter merges; null stays null.
+     */
+    public function attrsOf(?Attributes $attributes): ?Attrs
+    {
+        if ($attributes === null) {
+            return null;
+        }
+        $attrs = new Attrs();
+        $attrs->id = $attributes->id;
+        $attrs->classes = $attributes->classes ?? [];
+        foreach ($attributes->keyValues ?? [] as [$key, $value]) {
+            $attrs->pairs[] = [$key, $value];
+        }
+
+        return $attrs;
     }
 
     /**
@@ -155,31 +454,96 @@ final class TypedInlineRenderer
         if ($href === null) {
             return $this->unresolved($node);
         }
-        $def = $node->key === null ? null : $this->linkDefs[$node->key] ?? null;
-        if ($def !== null) {
-            // The engine merges the definition's attributes and language into the link.
-            $this->plain($def->attrs, $def->lang, null);
-        }
         if ($this->linkDepth > 0) {
-            return $this->inlines($node->children);
+            return $this->inlines($node->children, true);
         }
         if (!UrlPolicy::passes($href, $this->o)) {
             // A denied destination is reported; the engine renderer owns the log.
             throw new UnsupportedNode();
         }
+        $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
+        // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
+        $this->linkDepth++;
+        $inner = $this->inlines($node->children, true);
+        $this->linkDepth--;
+        if ($this->moved === '') {
+            return '<a' . $attributes . '>' . $inner . '</a>';
+        }
+        // Only an outermost link writes `<a>`, so the marks moved so far are all its own.
+        $moved = $this->moved;
+        $this->moved = '';
+
+        return '<a' . $attributes . '>' . $inner . '</a>' . $moved;
+    }
+
+    /**
+     * C2-H-010: `href`, `title` and `rel`, then the reference's attributes over its definition's.
+     */
+    private function linkAttributes(Link $node, string $href, ?LinkReferenceDefinition $def): string
+    {
+        $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
+        $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
         $structural = [['href', $href]];
         $tooltip = $def === null ? $node->tooltip : $def->tooltip;
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
         }
-        $this->linkDepth++;
-        try {
-            $inner = $this->inlines($node->children);
-        } finally {
-            $this->linkDepth--;
+        $rel = $merged === null ? null : $this->rel($merged);
+        if ($rel !== null) {
+            $structural[] = ['rel', $rel];
+        }
+        $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
+
+        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir, element: 'a');
+    }
+
+    /**
+     * The definition's attributes with the reference's keys in their place (oracle order).
+     */
+    private function mergeDefinition(?Attrs $attrs, ?LinkReferenceDefinition $def): ?Attrs
+    {
+        $merged = $this->attrsOf($def?->attrs);
+        if ($merged === null) {
+            return $attrs;
+        }
+        if ($attrs !== null) {
+            foreach ($attrs->pairs as [$key]) {
+                $merged->remove($key);
+            }
+            $merged->merge($attrs);
         }
 
-        return '<a' . $this->aw->build($structural, null, null, element: 'a') . '>' . $inner . '</a>';
+        return $merged;
+    }
+
+    /**
+     * A reference without its own language takes the definition's, unless it names a `lang` key.
+     */
+    private function definitionLanguage(?LinkReferenceDefinition $def, ?Attrs $attrs): ?string
+    {
+        foreach ($attrs->pairs ?? [] as [$key]) {
+            if (strcasecmp($key, 'lang') === 0) {
+                return null;
+            }
+        }
+
+        return $def?->lang;
+    }
+
+    /**
+     * C2-H-167: an authored `rel` becomes structural, its value filtered as an authored URL list.
+     */
+    private function rel(?Attrs &$attrs): ?string
+    {
+        $authored = $attrs?->get('rel');
+        if ($authored === null) {
+            return null;
+        }
+        $attrs = clone $attrs;
+        $attrs->remove('rel');
+        $words = preg_split('/[ \t\n\f\r]+/', $this->aw->filterValue('rel', $authored), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return $words === [] ? null : implode(' ', $words);
     }
 
     /**
@@ -192,12 +556,13 @@ final class TypedInlineRenderer
         if ($node->key === null) {
             throw new UnsupportedNode();
         }
-        $out = '[' . $this->inlines($node->children) . ']';
-
-        return match ($node->refForm) {
-            'full' => $out . '[' . Escape::text($node->key) . ']',
-            'collapsed' => $out . '[]',
-            default => $out,
+        $out = '[' . $this->inlines($node->children, true) . ']';
+        $out .= match ($node->refForm) {
+            'full' => '[' . Escape::text($node->key) . ']',
+            'collapsed' => '[]',
+            default => '',
         };
+
+        return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
     }
 }

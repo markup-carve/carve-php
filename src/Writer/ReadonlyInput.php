@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use BackedEnum;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedSources;
+
+/**
+ * Reads a readonly tree in one pass into the arrays the writer walks, equal, key order included, to what the engine
+ * encoder gives for the engine form of the same tree.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+final class ReadonlyInput
+{
+    /**
+     * @var int
+     */
+    private const MIN_EXPANSION_BUDGET = 1_000_000;
+
+    private int $expansionBudget = 0;
+
+    /**
+     * @return array<string, DecodedValue>
+     */
+    public function tree(Document $document): array
+    {
+        $source = TypedSources::origin($document)?->source;
+        $length = $source !== null ? strlen($source) : ($document->srcByteLength ?? 0);
+        $this->expansionBudget = max(self::MIN_EXPANSION_BUDGET, min(max($length, 0), intdiv(PHP_INT_MAX, 8)) * 8);
+
+        return $this->node($document);
+    }
+
+    /**
+     * @return array<string, DecodedValue>
+     */
+    private function node(Node $node): array
+    {
+        $fields = get_object_vars($node);
+        $title = isset($fields['title']) ? $this->value($fields['title']) : null;
+        $children = is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
+        $out = ['type' => $node->type()->value];
+        foreach ($fields as $key => $item) {
+            if ($item === null || $key === 'children' || $key === 'pos') {
+                continue;
+            }
+            $value = is_string($item) || is_int($item) || is_bool($item) ? $item
+                : ($key === 'title' ? $title : $this->value($item));
+            if ($value !== [] || !isset(TreeEncoder::OMIT_EMPTY[$key])) {
+                $out[(string)$key] = $value;
+            }
+        }
+        if ($node instanceof Abbreviation && $node->expansion !== null && !$this->spendExpansion($node->expansion)) {
+            unset($out['expansion']);
+        }
+        if ($children !== null) {
+            $out['children'] = $children;
+        }
+        $pos = $fields['pos'] ?? null;
+        if ($pos instanceof Position) {
+            $out['pos'] = $this->position($pos);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function position(Position $pos): array
+    {
+        $out = [
+            'startLine' => $pos->startLine,
+            'endLine' => $pos->endLine,
+            'startColumn' => $pos->startColumn,
+            'endColumn' => $pos->endColumn,
+            'startOffset' => $pos->startOffset,
+            'endOffset' => $pos->endOffset,
+        ];
+        if ($pos->file !== null) {
+            $out['file'] = $pos->file;
+        }
+
+        return $out;
+    }
+
+    private function spendExpansion(string $expansion): bool
+    {
+        $cost = strlen($expansion);
+        if ($cost > $this->expansionBudget) {
+            return false;
+        }
+        $this->expansionBudget -= $cost;
+
+        return true;
+    }
+
+    /**
+     * @param array<DecodedValue> $items
+     *
+     * @return array<DecodedValue>
+     */
+    private function list(array $items): array
+    {
+        $out = [];
+        foreach ($items as $key => $item) {
+            $out[$key] = $item instanceof Node ? $this->node($item) : $this->value($item);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array{id?: string, classes?: array<int, string>, keyValues?: array<int, array{string, string}>}
+     */
+    private function attributes(Attributes $attrs): array
+    {
+        $out = [];
+        if ($attrs->id !== null) {
+            $out['id'] = $attrs->id;
+        }
+        if ($attrs->classes !== null && $attrs->classes !== []) {
+            $out['classes'] = $attrs->classes;
+        }
+        if ($attrs->keyValues !== null && $attrs->keyValues !== []) {
+            $out['keyValues'] = $attrs->keyValues;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Field values: scalars, lists, readonly nodes, JSON payloads and the generated value objects.
+     */
+    private function value(mixed $value): mixed
+    {
+        if (!is_object($value)) {
+            if (is_float($value)) {
+                // An integral float reads back as the integer its JSON text decodes to.
+                return json_decode((string)json_encode($value));
+            }
+
+            return is_array($value) ? $this->list($value) : $value;
+        }
+        if ($value instanceof Node) {
+            return $this->node($value);
+        }
+        if ($value instanceof JsonValue) {
+            return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
+        }
+        if ($value instanceof BackedEnum) {
+            return $value->value;
+        }
+        if ($value instanceof Attributes) {
+            return $this->attributes($value);
+        }
+        $fields = get_object_vars($value);
+        if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
+            return $this->list($fields['items']);
+        }
+        $out = [];
+        foreach ($fields as $field => $item) {
+            if ($item !== null) {
+                $out[$field] = $this->value($item);
+            }
+        }
+
+        return $out;
+    }
+}

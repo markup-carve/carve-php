@@ -33,7 +33,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
-use MarkupCarve\Carve\Writer\ReadScope;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
@@ -62,6 +62,25 @@ trait ParseOperations
         $doc = self::parsed($source, $opts)[0];
 
         return $positions ? self::remember($doc, $source) : $doc;
+    }
+
+    /**
+     * `parse()` of one group of blocks the writer reads back in the scope of its whole document (carve-js
+     * `buildSource` with `linkKeys` and `abbreviations`).
+     *
+     * @internal
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function parseInScope(string $source, array $options, ReadbackScope $scope): Node
+    {
+        $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
+
+        return self::remember(self::parsed($source, $opts, readScope: $scope)[0], $source);
     }
 
     /**
@@ -498,15 +517,19 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $keep Keep the facts of the resolve for the renderer.
      * @param bool $origins
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $readScope The scope of an outer document (`parseInScope()`).
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: \MarkupCarve\Carve\Resolve\Facts|null}
      */
-    private static function parsed(string $source, Options $opts, bool $keep = false, bool $origins = false): array
-    {
+    private static function parsed(
+        string $source,
+        Options $opts,
+        bool $keep = false,
+        bool $origins = false,
+        ?ReadbackScope $readScope = null,
+    ): array {
         $gc = self::collectorOff();
         $tally = new InlineTally();
-        $readScope = ReadScope::$scope;
-        ReadScope::$scope = null;
         try {
             [$doc, $findings, $hasInclude] = self::stages($source, $tally, [], true, $readScope);
             self::expand($doc, $findings, $opts, $hasInclude, $tally);
@@ -595,7 +618,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Inline\InlineTally $tally
      * @param array<string, string> $inheritedAbbreviations
      * @param bool $fileStart
-     * @param array{array<string, true>, array<string, string>, 2?: bool}|null $scope The scope of an outer document (`ReadScope`).
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of an outer document (`parseInScope()`).
      * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
@@ -605,7 +628,7 @@ trait ParseOperations
         InlineTally $tally,
         array $inheritedAbbreviations = [],
         bool $fileStart = true,
-        ?array $scope = null,
+        ?ReadbackScope $scope = null,
         array $inheritedLinkKeys = [],
     ): array {
         $sink = new TreeSink($source);
@@ -614,10 +637,10 @@ trait ParseOperations
         assert($doc !== null);
         $ctx = $sink->hasDefinition ? InlineContext::collect($doc, $source) : new InlineContext();
         if ($scope !== null) {
-            if ($scope[2] ?? false) {
-                $ctx->scopeFolded($scope[0], $scope[1]);
+            if ($scope->folded) {
+                $ctx->scopeFolded($scope->linkKeys, $scope->abbreviations);
             } else {
-                $ctx->scope($scope[0], $scope[1]);
+                $ctx->scope($scope->linkKeys, $scope->abbreviations);
             }
         }
         $ctx->linkKeys += $inheritedLinkKeys;
@@ -644,7 +667,7 @@ trait ParseOperations
         if (!$hasInclude) {
             return;
         }
-        // An included file reads with no outer scope (ReadScope); only the document of the call can carry one.
+        // An included file reads with no outer scope; only the document of the call can carry one.
         $parse =
             /**
              * @param array<string, string> $abbr
