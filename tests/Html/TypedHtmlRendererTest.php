@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -187,6 +188,10 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'denied destinations' => [
+                "[x](javascript:alert(1)) ![i](http://e.com/i.png) <http://e.com> and </#t>\n\n{#t}\n| a |\n^ Table #: t\n",
+                new Options(urlPolicy: new UrlPolicy(allow: ['https'])),
+            ],
             'roundtrip carriers' => [
                 $prose . "\n* star\n* list\n\n::: {}\nplain div\n:::\n\n::: |\nverse\n:::\n\n```js\nx\n```\n\n"
                 . "See <http://e.com>, [r][] and ![i][r] with `<b>`{=html} and a note[^n].\n\n"

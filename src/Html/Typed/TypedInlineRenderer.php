@@ -384,10 +384,7 @@ final class TypedInlineRenderer
             return '<span' . $this->aw->build([], null, $attrs, $node->lang, [$class], dir: $node->dir) . '><strong>'
                 . Escape::text($label) . '</strong></span>';
         }
-        if (!UrlPolicy::passes($url, $this->o)) {
-            // A denied destination is reported; the engine renderer owns the log.
-            throw new UnsupportedNode();
-        }
+        $url = $this->destination($url);
         $structural = [['href', $url]];
         $rel = $attrs === null ? null : $this->rel($attrs);
         if ($rel !== null) {
@@ -404,8 +401,6 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-080: an inline image with its definition's attributes merged; an unknown alt text writes no `alt`.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function image(Image $node): string
     {
@@ -416,10 +411,7 @@ final class TypedInlineRenderer
         if ($src === null) {
             return $this->unresolvedImage($node);
         }
-        if (!UrlPolicy::passes($src, $this->o)) {
-            // A denied destination is reported; the engine renderer owns the log.
-            throw new UnsupportedNode();
-        }
+        $src = $this->destination($src);
 
         return '<img' . $this->imageAttributes($node, $src, $node->key === null ? null : $this->linkDefs[$node->key] ?? null)
             . ($this->o->xhtml ? ' />' : '>');
@@ -469,8 +461,6 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-073: an autolink writes its text; inside a link it writes no `<a>`.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function autolink(Autolink $node): string
     {
@@ -478,12 +468,9 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if (!UrlPolicy::passes($node->href, $this->o)) {
-            // A denied destination is reported; the engine renderer owns the log.
-            throw new UnsupportedNode();
-        }
+        $href = $this->destination($node->href);
         $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
-        $structural = [['href', $node->href]];
+        $structural = [['href', $href]];
         $rel = $attrs === null ? null : $this->rel($attrs);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
@@ -564,8 +551,6 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-010: an inline link with its destination and title; a link inside a link writes its text.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function link(Link $node): string
     {
@@ -576,10 +561,7 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children, true);
         }
-        if (!UrlPolicy::passes($href, $this->o)) {
-            // A denied destination is reported; the engine renderer owns the log.
-            throw new UnsupportedNode();
-        }
+        $href = $this->destination($href);
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
@@ -721,10 +703,7 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if (!UrlPolicy::passes($href, $this->o)) {
-            // A denied destination is reported; the engine renderer owns the log.
-            throw new UnsupportedNode();
-        }
+        $href = $this->destination($href);
 
         $structural = $this->o->roundtrip ? [['href', $href], ['data-carve-xref', null]] : [['href', $href]];
 
@@ -744,5 +723,22 @@ final class TypedInlineRenderer
             'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
             default => [['data-carve-ref', $key]],
         };
+    }
+
+    /**
+     * C2-H-128: a denied destination is written empty and reported; when losses count the engine path reports it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function destination(string $url): string
+    {
+        if (UrlPolicy::passes($url, $this->o)) {
+            return $url;
+        }
+        if ($this->spans->strict) {
+            throw new UnsupportedNode();
+        }
+
+        return '';
     }
 }
