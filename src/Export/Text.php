@@ -95,87 +95,87 @@ final class Text
     /**
      * @var string
      */
-    private const RESET = "\e[0m";
+    public const RESET = "\e[0m";
 
     /**
      * @var string
      */
-    private const BOLD = "\e[1m";
+    public const BOLD = "\e[1m";
 
     /**
      * @var string
      */
-    private const DIM = "\e[2m";
+    public const DIM = "\e[2m";
 
     /**
      * @var string
      */
-    private const ITALIC = "\e[3m";
+    public const ITALIC = "\e[3m";
 
     /**
      * @var string
      */
-    private const UNDERLINE = "\e[4m";
+    public const UNDERLINE = "\e[4m";
 
     /**
      * @var string
      */
-    private const STRIKE = "\e[9m";
+    public const STRIKE = "\e[9m";
 
     /**
      * @var string
      */
-    private const REVERSE = "\e[7m";
+    public const REVERSE = "\e[7m";
 
     /**
      * @var string
      */
-    private const FG_RED = "\e[31m";
+    public const FG_RED = "\e[31m";
 
     /**
      * @var string
      */
-    private const FG_GREEN = "\e[32m";
+    public const FG_GREEN = "\e[32m";
 
     /**
      * @var string
      */
-    private const FG_YELLOW = "\e[33m";
+    public const FG_YELLOW = "\e[33m";
 
     /**
      * @var string
      */
-    private const FG_BLUE = "\e[34m";
+    public const FG_BLUE = "\e[34m";
 
     /**
      * @var string
      */
-    private const FG_MAGENTA = "\e[35m";
+    public const FG_MAGENTA = "\e[35m";
 
     /**
      * @var string
      */
-    private const FG_CYAN = "\e[36m";
+    public const FG_CYAN = "\e[36m";
 
     /**
      * @var string
      */
-    private const FG_BRIGHT_BLACK = "\e[90m";
+    public const FG_BRIGHT_BLACK = "\e[90m";
 
     /**
      * @var string
      */
-    private const FG_BRIGHT_MAGENTA = "\e[95m";
+    public const FG_BRIGHT_MAGENTA = "\e[95m";
 
     /**
      * @var string
      */
-    private const FG_BRIGHT_YELLOW = "\e[93m";
+    public const FG_BRIGHT_YELLOW = "\e[93m";
 
     /**
      * @var string
      */
-    private const FG_BRIGHT_WHITE = "\e[97m";
+    public const FG_BRIGHT_WHITE = "\e[97m";
 
     /**
      * @var array
@@ -183,14 +183,14 @@ final class Text
     /**
      * @var array<string>
      */
-    private const HEADING_COLORS = ["\e[95m", "\e[96m", "\e[94m", "\e[92m", "\e[93m", "\e[97m"];
+    public const HEADING_COLORS = ["\e[95m", "\e[96m", "\e[94m", "\e[92m", "\e[93m", "\e[97m"];
 
     /**
      * Stands for a non-breaking space until the end, so the trims leave it alone; then it is a space.
      *
      * @var string
      */
-    private const NBSP_HOLD = "\0";
+    public const NBSP_HOLD = "\0";
 
     /**
      * @var array
@@ -198,7 +198,7 @@ final class Text
     /**
      * @var array<int|string, string>
      */
-    private const SUPERSCRIPT = [
+    public const SUPERSCRIPT = [
         '0' => '⁰',
         '1' => '¹',
         '2' => '²',
@@ -224,7 +224,7 @@ final class Text
     /**
      * @var array<int|string, string>
      */
-    private const SUBSCRIPT = [
+    public const SUBSCRIPT = [
         '0' => '₀',
         '1' => '₁',
         '2' => '₂',
@@ -366,7 +366,7 @@ final class Text
             : (string)preg_replace('/[\r\x{7f}-\x{9f}]/u', '', $text);
     }
 
-    private static function stripAnsi(string $text): string
+    public static function stripAnsi(string $text): string
     {
         return (string)preg_replace('/\e\[[0-9;]*m/', '', $text);
     }
@@ -378,17 +378,17 @@ final class Text
      *
      * @return string
      */
-    private static function trim(string $text): string
+    public static function trim(string $text): string
     {
         return trim($text, " \t\n\r");
     }
 
-    private static function trimEnd(string $text): string
+    public static function trimEnd(string $text): string
     {
         return rtrim($text, " \t\n\r");
     }
 
-    private static function prefixLines(string $content, string $prefix): string
+    public static function prefixLines(string $content, string $prefix): string
     {
         $lines = explode("\n", $content);
 
@@ -402,7 +402,7 @@ final class Text
      *
      * @return int
      */
-    private static function displayWidth(string $text): int
+    public static function displayWidth(string $text): int
     {
         return Width::of(Exporter::stripBidi($text));
     }
@@ -415,7 +415,7 @@ final class Text
      *
      * @return string
      */
-    private static function mapOutsideSgr(string $text, array $map): string
+    public static function mapOutsideSgr(string $text, array $map): string
     {
         $parts = preg_split('/(\e\[[0-9;]*m)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
         foreach ($parts as $at => $part) {
@@ -1052,7 +1052,7 @@ final class Text
         return $method === null ? '' : $this->{$method}($node);
     }
 
-    private static function decodeHtml(string $text): string
+    public static function decodeHtml(string $text): string
     {
         return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
