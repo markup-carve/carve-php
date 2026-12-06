@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
@@ -362,6 +363,28 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertNotNull($html);
         self::assertStringNotContainsString('{{', $html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+    }
+
+    /**
+     * A PHP render host sets `xhtml` and `stripAuthoredStyle`, which the readonly writers read like any option.
+     */
+    public function testARenderHostIsReadFromTheReadonlyPath(): void
+    {
+        $doc = Carve::parse(
+            "# T\n\n{style=\"color: red\" .c}\ntext  \nbreak\n\n***\n\n- [x] done\n\n![i](i.png)\n\n| a |\n| 1 |\n^ Table #: x\n",
+        );
+        $host = new PhpRender(xhtml: true, stripAuthoredStyle: true);
+        $options = self::engineOptions(new Options(roundtrip: true));
+        $host->apply($options);
+
+        $html = (new TypedHtmlRenderer($options))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertStringNotContainsString('color: red', $html);
+        self::assertStringContainsString('<hr />', $html);
+        self::assertSame(Engine::render(TypedSources::input($doc), new Options(roundtrip: true), $host), $html);
+        self::assertSame($html, Carve::render($doc, new Options(roundtrip: true), $host));
+        self::assertSame($html, Carve::renderWithDiagnostics($doc, new Options(roundtrip: true), $host)->html);
     }
 
     public function testOneRendererServesDocumentsInTurn(): void
