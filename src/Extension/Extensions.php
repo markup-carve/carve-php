@@ -126,7 +126,9 @@ final class Extensions
     {
         $out = clone $node;
         // A caller may have edited `type` on the tree it hands in; the copy reads the kind of its current type.
-        $out->kind = NodeType::tryFrom($out->type);
+        if ($out->kind?->value !== $out->type) {
+            $out->kind = NodeType::tryFrom($out->type);
+        }
         $ids[spl_object_id($node)] = spl_object_id($out);
         if (is_int($out->layout['snippetOriginScope'] ?? null)) {
             $origins[] = $out;
