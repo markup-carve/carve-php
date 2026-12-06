@@ -187,6 +187,10 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'source lines' => [
+                $prose . "\n- [ ] task\n\n:: t\n: d\n\n::: note\nn\n:::\n\n![a](i.png)\n^ Cap\n\n{{ inc.md }}\n\nx[^f]\n\n[^f]: Note.\n",
+                new Options(sourceLines: true),
+            ],
         ];
     }
 
