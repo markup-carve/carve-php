@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -139,6 +140,18 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        // An unchanged `parse()` result whose heading ids the options resolve alike is read from its readonly nodes.
+        $headingIds = $input instanceof Document && $host === null ? TypedSources::origin($input)?->headingIds : null;
+        if ($input instanceof Document && $headingIds !== null) {
+            $opts = $options === null
+                ? Options::from([], ['parse', 'resolve', 'render'])
+                : $options->toInternalFor(['parse', 'resolve', 'render']);
+            $html = $opts->headingIds === $headingIds ? (new TypedHtmlRenderer($opts))->render($input) : null;
+            if ($html !== null) {
+                return $html;
+            }
+        }
+
         return Engine::render(TypedSources::input($input), $options ?? [], $host);
     }
 
@@ -177,7 +190,7 @@ final class Carve
     {
         $view = Engine::renderView(TypedSources::input($input), $options ?? [], $host);
 
-        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::of($input)));
+        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::origin($input)?->source));
     }
 
     /**
@@ -581,9 +594,7 @@ final class Carve
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $opts, false);
-        if ($positions) {
-            TypedSources::remember($doc, $source);
-        }
+        TypedSources::remember($doc, $positions ? $source : null, $opts->headingIds);
 
         return new ParseResult($doc, $entries, $suppressed);
     }

@@ -18,7 +18,7 @@ use WeakMap;
 final class TypedSources
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, string>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Json\ParseOrigin>|null
      */
     private static ?WeakMap $sources = null;
 
@@ -30,13 +30,17 @@ final class TypedSources
      */
     private static ?WeakMap $engineTrees = null;
 
-    public static function remember(Document $doc, string $source): void
+    public static function remember(Document $doc, ?string $source, ?string $headingIds = null): void
     {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = $source;
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds);
     }
 
-    public static function of(Document $doc): ?string
+    /**
+     * The origin of a document `parse()` returned; null for any other document. A readonly document cannot change, so
+     * the results of its typed parse stand for a render with the same heading id mode.
+     */
+    public static function origin(Document $doc): ?ParseOrigin
     {
         return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
     }
@@ -50,7 +54,7 @@ final class TypedSources
             return self::$engineTrees[$doc];
         }
         $node = TypedTree::toInternal($doc);
-        $source = self::of($doc);
+        $source = self::origin($doc)?->source;
         if ($source === null) {
             return $node;
         }

@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\SoftBreak;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Throwable;
+
+final class TypedHtmlRendererTest extends TestCase
+{
+    /**
+     * Every clause case the readonly renderer takes writes the bytes of the engine renderer.
+     */
+    public function testClauseCasesMatchTheEngineRenderer(): void
+    {
+        $taken = 0;
+        foreach (Corpus::clauseCases() as $id => $case) {
+            if (!is_string($case['input'] ?? null)) {
+                continue;
+            }
+            try {
+                [$options, $host] = Opts::render(Corpus::caseOptions($case));
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
+                $engineOptions = self::engineOptions($options);
+            } catch (Throwable) {
+                continue;
+            }
+            if ($host !== null) {
+                continue;
+            }
+            $html = (new TypedHtmlRenderer($engineOptions))->render($doc);
+            if ($html === null) {
+                continue;
+            }
+            $taken++;
+            self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html, $id);
+        }
+        self::assertGreaterThan(500, $taken);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function documents(): array
+    {
+        $prose = "# Title\n\nSome *strong* and _em_ with `code` and a [link](http://e.com \"T\").\n\n## Next\n\n"
+            . "> quoted\n\n- a\n- b\n\n  more\n\n1) one\n2) two\n\n```php\n<?php\n```\n\n***\n\n"
+            . "| a | b |\n|:--|--:|\n| 1 | [r] |\n\n[r]: /u \"D\"\n";
+
+        return [
+            'defaults' => [$prose, null],
+            'no sections' => [$prose, new Options(sections: false)],
+            'id prefix' => [$prose, new Options(idPrefix: 'p-')],
+            'br breaks' => [$prose . "\nline\nnext\n", new Options(softBreak: SoftBreak::Br)],
+            'plain typography' => [$prose . "\nit's \"so\" -- yes\n", new Options(smartTypography: false)],
+            'unresolved' => ["[a][missing] [b][] [c]\n", null],
+        ];
+    }
+
+    #[DataProvider('documents')]
+    public function testReadonlyRenderMatchesTheEnginePath(string $source, ?Options $options): void
+    {
+        $doc = Carve::parse($source);
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+    }
+
+    public function testNodesItDoesNotCoverTakeTheEnginePath(): void
+    {
+        $doc = Carve::parse("A note[^n].\n\n[^n]: The note.\n");
+
+        self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
+        self::assertSame(Carve::toHtml("A note[^n].\n\n[^n]: The note.\n"), Carve::render($doc));
+    }
+
+    public function testAnotherHeadingIdModeResolvesAgain(): void
+    {
+        $source = "# Héllo World\n\ntext\n";
+        $options = new Options(headingIds: HeadingIds::Ascii);
+
+        self::assertSame(Carve::toHtml($source, $options), Carve::render(Carve::parse($source), $options));
+    }
+
+    public function testADecodedTreeIsResolvedAgain(): void
+    {
+        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("# A\n\n[x](http://e.com)\n")));
+
+        self::assertSame(Carve::toHtml("# A\n\n[x](http://e.com)\n"), Carve::render($doc));
+    }
+
+    private static function engineOptions(?Options $options): EngineOptions
+    {
+        return $options === null
+            ? EngineOptions::from([], ['parse', 'resolve', 'render'])
+            : $options->toInternalFor(['parse', 'resolve', 'render']);
+    }
+}
