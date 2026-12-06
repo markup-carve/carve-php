@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\IdPrefix;
+use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -56,6 +59,42 @@ final class RenderHost
     }
 
     /**
+     * @internal The helpers for a renderer that takes readonly nodes: each node it hands back is the engine node it
+     *   came from.
+     */
+    public function forTyped(TypedNodeMap $map): self
+    {
+        $blocks = $this->blocks;
+        $inlines = $this->inlines;
+        $plainText = $this->plainText;
+        $attributes = $this->attributes;
+
+        return new self(
+            static fn (array $nodes, int $depth = 0): string => $blocks($map->engineNodes($nodes), $depth),
+            static fn (array $nodes): string => $inlines($map->engineNodes($nodes)),
+            static fn (array $nodes): string => $plainText($map->engineNodes($nodes)),
+            $this->nextId,
+            $this->profile,
+            $this->groupLabel,
+            $this->idTaken,
+            $attributes === null ? null : static fn (
+                TypedNode|Node $node,
+                bool $block = true,
+                bool $bare = false,
+                ?string $element = null,
+            ): string => $attributes($map->engineNode($node), $block, $bare, $element),
+            $this->mode,
+            $this->labels,
+            $this->sourceLines,
+            $this->blockDepth,
+            $this->urlAllowed,
+            $this->stripAuthoredStyle,
+            $this->captioned,
+            $this->idPrefix,
+        );
+    }
+
+    /**
      * C2-H-128: whether a URL passes the URL policy of the render.
      */
     public function isUrlAllowed(string $url): bool
@@ -67,9 +106,13 @@ final class RenderHost
      * C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated
      * source line of a block element.
      */
-    public function attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    public function attributes(TypedNode|Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
     {
-        return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare, $element);
+        if ($this->attributes === null) {
+            return '';
+        }
+
+        return ($this->attributes)($node instanceof Node ? $node : TypedTree::toInternal($node), $block, $bare, $element);
     }
 
     public function label(string $key, string $default = ''): string

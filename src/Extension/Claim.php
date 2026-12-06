@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -38,5 +40,13 @@ final class Claim
     public function copyNode(): Node
     {
         return Extensions::copy($this->node);
+    }
+
+    /**
+     * The claimed node as a readonly node, for a transform that builds readonly nodes and returns one.
+     */
+    public function typedNode(): TypedNode
+    {
+        return (new TypedNodeMap())->typed($this->node);
     }
 }

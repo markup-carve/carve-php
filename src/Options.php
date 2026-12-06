@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -529,7 +530,7 @@ final class Options
         if ($value !== null && !$value instanceof Closure) {
             throw new OptionError('option codeBlockRenderer: not a function');
         }
-        $this->codeBlockRenderer = $value;
+        $this->codeBlockRenderer = TypedCallbacks::codeBlockRenderer($value);
     }
 
     /**

@@ -14,6 +14,19 @@ use MarkupCarve\Carve\OptionError;
  */
 final class ExtensionDefinition
 {
+    public readonly ?Closure $transform;
+
+    public readonly ?Closure $renderer;
+
+    public readonly ?Closure $buildTimeRenderer;
+
+    public readonly ?Closure $documentTransform;
+
+    /**
+     * @var array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string>
+     */
+    public readonly array $exporters;
+
     /**
      * @param string $name
      * @param string $version
@@ -41,15 +54,20 @@ final class ExtensionDefinition
         public readonly array $slots = [],
         public readonly ?array $matcher = null,
         public readonly ?array $parent = null,
-        public readonly ?Closure $transform = null,
-        public readonly ?Closure $renderer = null,
-        public readonly ?Closure $buildTimeRenderer = null,
+        ?Closure $transform = null,
+        ?Closure $renderer = null,
+        ?Closure $buildTimeRenderer = null,
         public readonly ?array $semanticKeys = null,
         public readonly ?array $quotes = null,
-        public readonly ?Closure $documentTransform = null,
-        public readonly array $exporters = [],
+        ?Closure $documentTransform = null,
+        array $exporters = [],
         public readonly ?string $apostrophe = null,
     ) {
+        $this->transform = TypedCallbacks::transform($transform);
+        $this->renderer = TypedCallbacks::renderer($renderer);
+        $this->buildTimeRenderer = TypedCallbacks::renderer($buildTimeRenderer);
+        $this->documentTransform = TypedCallbacks::documentTransform($documentTransform);
+        $this->exporters = array_map(TypedCallbacks::exporter(...), $exporters);
     }
 
     /**
