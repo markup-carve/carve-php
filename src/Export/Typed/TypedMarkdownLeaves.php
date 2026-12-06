@@ -1,0 +1,259 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Export\Exporter;
+use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Html\InlineRenderer;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedXrefs;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Options;
+
+/**
+ * The readonly inlines whose Markdown does not depend on the inline list around them: destinations, references,
+ * notes and derived text.
+ *
+ * @internal
+ */
+final class TypedMarkdownLeaves
+{
+    /**
+     * The GFM slug of each heading by the id the document gave it.
+     *
+     * @var array<string, string>
+     */
+    public array $slugs = [];
+
+    /**
+     * The first link definition of each key among the blocks of the document, or of the expanded include being written.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     */
+    public array $linkDefs = [];
+
+    /**
+     * Above 0 inside an expanded include, whose references the resolve matched in the included file.
+     */
+    public int $includeDepth = 0;
+
+    /**
+     * The keys of resolved link and image references, whose definitions write no line.
+     *
+     * @var array<string, true>
+     */
+    public array $referenced = [];
+
+    /**
+     * The keys of the footnote definitions.
+     *
+     * @var array<string, true>
+     */
+    public array $footnotes = [];
+
+    private ?TypedXrefs $xrefs = null;
+
+    private ?TypedPlainText $glyphs = null;
+
+    public function __construct(private Options $o, private TypedMarkdownRun $run, private Document $document)
+    {
+    }
+
+    /**
+     * Exporter::smartText(): the source while smart typography is off, else the glyph of the quotes.
+     */
+    public function smartText(SmartPunctuation $node): string
+    {
+        if (!$this->o->smartTypography) {
+            return $node->source;
+        }
+        $quotes = $this->o->textQuotes();
+        if ($quotes === null) {
+            return $node->glyph;
+        }
+        $this->glyphs ??= new TypedPlainText(false, $quotes);
+
+        return $this->glyphs->of([$node]);
+    }
+
+    /**
+     * Exporter::allowedDestination(): a denied destination records a loss.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function allowed(string $url): string
+    {
+        return UrlPolicy::passes($url, $this->o) ? $url : throw new UnsupportedNode();
+    }
+
+    public function linkDestination(string $href): string
+    {
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($href)));
+        if (str_starts_with($allowed, '#')) {
+            $slug = $this->slugs[Markdown::safeDecode(substr($allowed, 1))] ?? null;
+            if ($slug !== null) {
+                return '#' . $slug;
+            }
+        }
+
+        return Markdown::destinationText($allowed);
+    }
+
+    /**
+     * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition. A reference in an include
+     * that its own file does not define is left to the engine path, which kept the definition the resolve found.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function linkTitle(?string $tooltip, ?Attributes $attrs, ?string $key): ?string
+    {
+        $definition = $key === null ? null : $this->linkDefs[$key] ?? null;
+        if ($key !== null && $definition === null && $this->includeDepth > 0) {
+            throw new UnsupportedNode();
+        }
+
+        return $tooltip ?? $definition->tooltip ?? Attrs::fromAttributes($attrs)?->exact('title')
+            ?? Attrs::fromAttributes($definition?->attrs)?->exact('title');
+    }
+
+    /**
+     * Exporter::referenceLabel(): the label of an unresolved reference with its attributes as text.
+     */
+    public function referenceLabel(?string $refForm, string $key, ?Attributes $attrs, ?string $lang): string
+    {
+        $label = match ($refForm) {
+            'collapsed' => '[]',
+            'shortcut' => '',
+            default => '[' . $key . ']',
+        };
+
+        return $label . InlineRenderer::attributeText(Attrs::fromAttributes($attrs), $lang);
+    }
+
+    public function image(Image $node): string
+    {
+        $alt = Markdown::escapeText($node->alt ?? '', true);
+        if ($node->key !== null && $node->src === null) {
+            return '![' . $alt . '\]' . Markdown::escapeText($this->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang));
+        }
+        $src = Markdown::destinationText($this->allowed(Exporter::stripBidi(Markdown::clean($node->src ?? ''))));
+        $title = $this->linkTitle($node->tooltip, $node->attrs, $node->key);
+
+        return '![' . $alt . '](' . $src . ($title === null ? '' : ' "' . Markdown::escapeTitle($title) . '"') . ')';
+    }
+
+    public function autolink(Autolink $node): string
+    {
+        $label = Markdown::clean($node->text ?? $node->href);
+        if ($this->run->linkDepth > 0) {
+            return Markdown::escapeText($label);
+        }
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)));
+        $title = Attrs::fromAttributes($node->attrs)?->exact('title');
+        if ($title !== null) {
+            return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed)
+                . ' "' . Markdown::escapeTitle($title) . '")';
+        }
+        if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
+            return '<' . $label . '>';
+        }
+        if (
+            $allowed === 'mailto:' . $label
+            && preg_match('/^[A-Za-z0-9.!#$%&\'*+\/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/', $label) === 1
+        ) {
+            return '<' . $label . '>';
+        }
+
+        return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed) . ')';
+    }
+
+    public function math(Math $node): string
+    {
+        $value = Markdown::escapeHtml($node->value);
+        $number = $node->display && $node->number !== null
+            ? ' ' . Markdown::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
+
+        return ($node->display ? '$$' . $value . '$$' : '$' . $value . '$') . $number;
+    }
+
+    /**
+     * Exporter::xrefText(): the target's text drawn from the derived-text budget, or the reference as typed.
+     */
+    public function xref(Xref $node): string
+    {
+        $text = $node->href === null ? null : $this->xrefText($node->key);
+        if ($text === null) {
+            $key = Markdown::escapeHtml($node->key);
+
+            return '</#' . ($this->run->linkDepth > 0 ? Markdown::escapeLabelBrackets($key) : $key) . '>';
+        }
+        $this->run->derive($text);
+        $slug = $this->slugs[Markdown::safeDecode(substr($node->href ?? '', 1))] ?? null;
+        if ($this->run->linkDepth > 0 || $slug === null) {
+            return Markdown::escapeText($text);
+        }
+
+        return '[' . Markdown::escapeText($text) . '](#' . $slug . ')';
+    }
+
+    /**
+     * The plain text of a cross-reference target, or null where the key has none.
+     */
+    public function xrefText(string $key): ?string
+    {
+        $this->xrefs ??= new TypedXrefs($this->document, $this->o, new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes()));
+
+        return $this->xrefs->plain($key);
+    }
+
+    public function footnoteRef(FootnoteRef $node): string
+    {
+        $key = Markdown::escapeHtml($node->key);
+        if ($node->number === null && !isset($this->footnotes[$node->key])) {
+            return '\[^' . str_replace('\\', '\\\\', $key) . '\]';
+        }
+
+        return '[^' . $key . ']';
+    }
+
+    public function abbreviation(Abbreviation $node, bool $insideAbbr): string
+    {
+        $term = Markdown::escapeHtml($node->key);
+        // The parse leaves the expansion out past its own budget, where the export's budget records a loss.
+        if ($node->expansion === null) {
+            throw new UnsupportedNode();
+        }
+        if ($insideAbbr) {
+            return $term;
+        }
+        $this->run->derive($node->expansion);
+
+        return '<abbr title="' . Markdown::escapeAttribute($node->expansion) . '">' . $term . '</abbr>';
+    }
+
+    public function linkDefinition(LinkReferenceDefinition $node, bool $referenced): string
+    {
+        if ($referenced) {
+            return '';
+        }
+        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)));
+        $href = $allowed === '' ? '<>' : Markdown::destinationText($allowed);
+        $title = $node->tooltip === null ? '' : ' "' . Markdown::escapeTitle($node->tooltip) . '"';
+
+        return '[' . preg_replace('/[\[\]\\\\]/', '\\\\$0', $node->key) . ']: ' . $href . $title . "\n\n";
+    }
+}

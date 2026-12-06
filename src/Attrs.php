@@ -44,6 +44,24 @@ final class Attrs
     private array $semanticLast = [];
 
     /**
+     * The engine form of readonly authored attributes.
+     */
+    public static function fromAttributes(?Attributes $attributes): ?self
+    {
+        if ($attributes === null) {
+            return null;
+        }
+        $attrs = new self();
+        $attrs->id = $attributes->id;
+        $attrs->classes = $attributes->classes ?? [];
+        foreach ($attributes->keyValues ?? [] as [$key, $value]) {
+            $attrs->pairs[] = [$key, $value];
+        }
+
+        return $attrs;
+    }
+
+    /**
      * @return bool
      */
     public function isEmpty(): bool

@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Export\MarkdownAutolinks;
+use MarkupCarve\Carve\Html\Typed\TypedChildren;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+
+/**
+ * One walk of a readonly document before the Markdown export writes it (Markdown::collectKeys()): the footnote and
+ * reference keys, the link definitions, whether any text could open an autolink. A kind the walk does not know (an
+ * extension, a snippet, ruby, a citation) sends the document to the engine path.
+ *
+ * @internal
+ */
+final class TypedMarkdownScan
+{
+    use TypedChildren;
+
+    /**
+     * The first footnote definition of each key among the document's blocks and its expanded includes.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\Generated\Footnote>
+     */
+    public array $definitions = [];
+
+    public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
+    {
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function document(Document $doc): void
+    {
+        foreach ($doc->children as $child) {
+            if ($child instanceof LinkReferenceDefinition) {
+                $this->leaves->linkDefs[$child->key] ??= $child;
+            }
+        }
+        $this->collectDefinitions($doc->children, []);
+        /** @var array<array{0: object, 1: bool}> $pending */
+        $pending = [];
+        foreach (array_reverse($doc->children) as $child) {
+            $pending[] = [$child, false];
+        }
+        while ($pending !== []) {
+            [$node, $inNote] = array_pop($pending);
+            // The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
+            if ($inNote && $node instanceof Heading) {
+                throw new UnsupportedNode();
+            }
+            $this->visit($node);
+            $note = $inNote || $node instanceof Footnote;
+            foreach (array_reverse($this->childrenOf($node)[1]) as $child) {
+                $pending[] = [$child, $note];
+            }
+        }
+    }
+
+    private function visit(object $node): void
+    {
+        if ($node instanceof Footnote) {
+            $this->leaves->footnotes[$node->key] = true;
+            $this->run->reservedNoteKeys[$node->key] = true;
+        } elseif ($node instanceof FootnoteRef) {
+            $this->run->reservedNoteKeys[$node->key] = true;
+        } elseif (($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null)) {
+            if ($node->key !== null) {
+                $this->leaves->referenced[$node->key] = true;
+            }
+        } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
+            $value = TypedMarkdownNodes::candidateText($node);
+            $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);
+        }
+    }
+
+    /**
+     * Exporter::footnoteDefinitions().
+     *
+     * @param array<object> $children
+     * @param array<string, true> $keys
+     *
+     * @return array<string, true>
+     */
+    private function collectDefinitions(array $children, array $keys): array
+    {
+        foreach ($children as $child) {
+            if ($child instanceof IncludeNode) {
+                $keys = $this->collectDefinitions($child->children ?? [], $keys);
+            } elseif ($child instanceof Footnote && !isset($keys[$child->key])) {
+                $keys[$child->key] = true;
+                $this->definitions[] = $child;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Markdown::orderedFootnoteSection(): the written definitions in the order their nodes take in the tree.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param array<int, string> $definitions
+     */
+    public function ordered(Document $doc, array $definitions): string
+    {
+        $out = '';
+        $pending = array_reverse($doc->children);
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $id = spl_object_id($node);
+            $out .= $definitions[$id] ?? $this->run->inlineNotes[$id]['definition'] ?? '';
+            foreach (array_reverse($this->childrenOf($node)[1]) as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return $out;
+    }
+}

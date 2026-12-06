@@ -155,7 +155,7 @@ final class MarkdownAutolinks
         }
     }
 
-    private static function opensAutolink(string $line, int $offset): bool
+    public static function opensAutolink(string $line, int $offset): bool
     {
         return match ($line[$offset]) {
             ':' => self::opensSchemeAutolink($line, $offset),
