@@ -335,6 +335,28 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('right', $table->children[0]->children[0]->children[1]->align);
     }
 
+    public function testTypedTableColumnsConsumeOnlyValidDeclarations(): void
+    {
+        $source = "{aligns=left,right widths=40,60 .x}\n|= A |= B |\n| a | b |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame(['x'], $table->attrs?->classes);
+        self::assertSame('left', $table->columns[0]->align);
+        self::assertSame('right', $table->columns[1]->align);
+        self::assertSame(0.4, $table->columns[0]->width);
+        self::assertSame(0.6, $table->columns[1]->width);
+
+        $invalid = "{aligns=oops}\n| a |\n";
+        $sink = new TypedTreeSink($invalid);
+        (new BlockParser($sink))->parse($invalid);
+        self::assertNotNull($sink->root);
+        self::assertSame('aligns', $sink->root->children[0]->attrs?->keyValues[0][0]);
+    }
+
     public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void
     {
         $source = "```js\nx\n```\n^ Example\n";

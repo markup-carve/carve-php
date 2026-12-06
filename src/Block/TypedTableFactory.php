@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -30,9 +31,7 @@ final class TypedTableFactory
 
     public function create(Frame $frame): Table
     {
-        if ($frame->attrs !== null || $frame->delimited !== '') {
-            throw new LogicException('Typed table attributes and delimited rows are not implemented');
-        }
+        $this->checkTable($frame);
         $head = [];
         $body = [];
         $pendingComments = [];
@@ -78,12 +77,79 @@ final class TypedTableFactory
             $groups[] = new TableBody($body, pos: $this->groupPosition($body));
         }
         array_push($groups, ...$trailing);
+        $columns = $this->columns($width, $frame->attrs);
+
+        return new Table(
+            $groups,
+            $columns,
+            attrs: $frame->attrs?->finishTyped(),
+            pos: $this->positions?->typedPosition($frame->start, $frame->end),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    private function checkTable(Frame $frame): void
+    {
+        if ($frame->delimited !== '') {
+            throw new LogicException('Typed delimited rows are not implemented');
+        }
+        foreach (['header-rows', 'footer-rows', 'body-rows', 'body-header-rows', 'body-header-cols'] as $key) {
+            if ($frame->attrs?->exact($key) !== null) {
+                throw new LogicException('Typed table section counts are not implemented');
+            }
+        }
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Generated\TableColumn>
+     */
+    private function columns(int $width, ?Attrs $attrs): array
+    {
+        $alignList = $this->columnEntries($attrs, 'aligns');
+        $valignList = $this->columnEntries($attrs, 'valigns');
+        $widthList = $this->columnEntries($attrs, 'widths');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
-            $columns[] = new TableColumn();
+            $columns[] = $this->column($alignList[$at] ?? '', $valignList[$at] ?? '', $widthList[$at] ?? '');
         }
 
-        return new Table($groups, $columns, pos: $this->positions?->typedPosition($frame->start, $frame->end));
+        return $columns;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function columnEntries(?Attrs $attrs, string $key): array
+    {
+        $value = $attrs?->exact($key);
+        if ($attrs === null || $value === null) {
+            return [];
+        }
+        $valid = match ($key) {
+            'aligns' => TableBuilder::validList($value, false),
+            'valigns' => TableBuilder::validValigns($value),
+            'widths' => TableBuilder::validList($value, true),
+            default => false,
+        };
+        if (!$valid) {
+            return [];
+        }
+        $attrs->removeExact($key);
+
+        return explode(',', $value);
+    }
+
+    private function column(string $align, string $valign, string $rawWidth): TableColumn
+    {
+        $align = trim($align, " \t");
+        $valign = trim($valign, " \t");
+        $rawWidth = trim($rawWidth, " \t");
+
+        return new TableColumn(
+            align: $align === '' ? null : $align,
+            valign: $valign === '' ? null : $valign,
+            width: $rawWidth === '' ? null : (float)$rawWidth / 100,
+        );
     }
 
     private function checkRow(TableItem $item): void
