@@ -235,8 +235,6 @@ final class TypedHtmlRenderer
     /**
      * C2-H-001, C2-H-026, C2-H-027: under `sections` a heading opens a section that ends at the next heading of its
      * level or above.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function document(Document $doc): string
     {
@@ -244,34 +242,16 @@ final class TypedHtmlRenderer
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
-        $definitions = false;
-        $placing = null;
-        foreach ($doc->children as $child) {
-            if ($child instanceof LinkReferenceDefinition) {
-                $this->inline->linkDefs[$child->key] ??= $child;
-            }
-            $definitions = $definitions || $child instanceof Footnote;
-            // C2-H-093: the first `footnotes` directive among the document's blocks places the notes.
-            if ($placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
-                $placing = $child;
-            }
-        }
+        [$definitions, $placing] = $this->documentFacts($doc);
         $out = [];
         $open = [];
+        $templates = $this->o->roundtrip ? new TypedAbbreviationTemplates($doc, $this, $this->inline, $this->log) : null;
         foreach ($this->expanded($doc->children) as $child) {
-            if ($this->o->roundtrip && $child instanceof AbbreviationDef) {
-                // C2-H-178: a run of definitions is a template of their source, which AbbreviationSource writes.
-                throw new UnsupportedNode();
+            if ($templates?->take($child, count($open), $out) === true) {
+                continue;
             }
             if ($child instanceof Heading && $this->opensSection($child)) {
-                $level = $this->level($child);
-                while ($open !== [] && end($open) >= $level) {
-                    array_pop($open);
-                    $out[] = $this->pad(count($open)) . '</section>';
-                }
-                $out[] = $this->pad(count($open)) . '<section' . $this->carriers->section($child) . '>';
-                $open[] = $level;
-                $out[] = $this->heading($child, count($open), true);
+                $this->section($child, $open, $out);
 
                 continue;
             }
@@ -285,6 +265,7 @@ final class TypedHtmlRenderer
                 $out[] = $html;
             }
         }
+        $templates?->flush(count($open), $out);
         while ($open !== []) {
             array_pop($open);
             $out[] = $this->pad(count($open)) . '</section>';
@@ -298,6 +279,48 @@ final class TypedHtmlRenderer
         }
 
         return implode("\n", $out);
+    }
+
+    /**
+     * The link definitions of the document's blocks (C2-B-085), whether one of them is a footnote, and the first
+     * `footnotes` directive among them, which places the notes (C2-H-093).
+     *
+     * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Generated\Directive|null}
+     */
+    private function documentFacts(Document $doc): array
+    {
+        $definitions = false;
+        $placing = null;
+        foreach ($doc->children as $child) {
+            if ($child instanceof LinkReferenceDefinition) {
+                $this->inline->linkDefs[$child->key] ??= $child;
+            }
+            $definitions = $definitions || $child instanceof Footnote;
+            if ($placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
+                $placing = $child;
+            }
+        }
+
+        return [$definitions, $placing];
+    }
+
+    /**
+     * C2-H-026, C2-H-027: a heading closes the open sections of its level or below and opens its own.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Heading $heading
+     * @param array<int> $open The levels of the open sections.
+     * @param array<string> $out
+     */
+    private function section(Heading $heading, array &$open, array &$out): void
+    {
+        $level = $this->level($heading);
+        while ($open !== [] && end($open) >= $level) {
+            array_pop($open);
+            $out[] = $this->pad(count($open)) . '</section>';
+        }
+        $out[] = $this->pad(count($open)) . '<section' . $this->carriers->section($heading) . '>';
+        $open[] = $level;
+        $out[] = $this->heading($heading, count($open), true);
     }
 
     /**
