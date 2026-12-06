@@ -162,11 +162,13 @@ final class Extensions
                 return false;
             }
         }
-        $own = get_object_vars($a);
-        $other = get_object_vars($b);
-        unset($own['children'], $own['f'], $other['children'], $other['f']);
 
-        return $own === $other;
+        // Not get_object_vars(): PHP keeps the property table it builds on every node it reads.
+        return $a->start === $b->start && $a->end === $b->end && $a->ownStart === $b->ownStart
+            && $a->lines === $b->lines && $a->file === $b->file && $a->includeChain === $b->includeChain
+            && $a->noteDefinition === $b->noteDefinition && $a->linkDefinition === $b->linkDefinition
+            && $a->slotView === $b->slotView && $a->sourceName === $b->sourceName && $a->layout === $b->layout
+            && $a->includeSources === $b->includeSources && $a->treePos === $b->treePos;
     }
 
     /**
