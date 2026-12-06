@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
@@ -40,13 +41,15 @@ final class TypedMarkdownScan
      */
     public ?Heading $aboveSix = null;
 
+    /**
+     * Whether the document holds a comment, block or inline.
+     */
+    public bool $comments = false;
+
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
     public function document(Document $doc, int $headingShift): void
     {
         foreach ($doc->children as $child) {
@@ -62,18 +65,30 @@ final class TypedMarkdownScan
         }
         while ($pending !== []) {
             [$node, $inNote] = array_pop($pending);
-            // The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
-            if ($inNote && $node instanceof Heading) {
-                throw new UnsupportedNode();
+            if ($node instanceof Heading) {
+                $this->heading($node, $inNote, $headingShift);
+            } else {
+                $this->visit($node);
             }
-            if ($node instanceof Heading && $headingShift > 0 && $node->level + $headingShift > 6) {
-                $this->aboveSix ??= $node;
-            }
-            $this->visit($node);
             $note = $inNote || $node instanceof Footnote;
             foreach (array_reverse($this->childrenOf($node)[1]) as $child) {
                 $pending[] = [$child, $note];
             }
+        }
+    }
+
+    /**
+     * The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function heading(Heading $node, bool $inNote, int $headingShift): void
+    {
+        if ($inNote) {
+            throw new UnsupportedNode();
+        }
+        if ($headingShift > 0 && $node->level + $headingShift > 6) {
+            $this->aboveSix ??= $node;
         }
     }
 
@@ -88,6 +103,8 @@ final class TypedMarkdownScan
             if ($node->key !== null) {
                 $this->leaves->referenced[$node->key] = true;
             }
+        } elseif ($node instanceof Comment) {
+            $this->comments = true;
         } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
             $value = $this->run->nodes->candidateText($node);
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);

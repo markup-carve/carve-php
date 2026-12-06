@@ -67,6 +67,10 @@ final class TypedMarkdownExportTest extends TestCase
             'plain typography' => [$doc, new Options(smartTypography: false)],
             'max losses' => [$doc, new Options(maxLosses: 3)],
             'heading shift' => ["# One\n\n##### Five {#five}\n\n> ###### Six\n\nSee [five](#five).\n", new Options(headingShift: 2)],
+            'comment profile' => [
+                "- *a* and @x\n- `b` <https://e.example>\n\n> quoted **b**\n",
+                new Options(profile: RenderProfile::Comment, social: new Social(mentionUrl: 'https://m.example/{name}')),
+            ],
             'social' => [
                 "@alice and #bug, [see @bob](/u) and @carol_x_y_\n",
                 new Options(social: new Social(mentionUrl: 'https://m.example/{name}', tagUrl: 'https://t.example/{name}')),
@@ -129,8 +133,8 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * A kind the readonly export does not write, an option it does not read, or another heading id mode keeps the
-     * engine path.
+     * A kind the readonly export does not write, a block the profile degrades, an option it does not read, or another
+     * heading id mode keeps the engine path.
      */
     public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
     {
@@ -140,7 +144,8 @@ final class TypedMarkdownExportTest extends TestCase
 
         self::assertNull((new TypedExports())->markdown($div, null));
         self::assertNull((new TypedExports())->markdown($ascii, null));
-        self::assertNull((new TypedExports())->markdown($plain, new Options(profile: RenderProfile::Minimal)));
+        self::assertNull((new TypedExports())->markdown(Carve::parse("# Title\n"), new Options(profile: RenderProfile::Minimal)));
+        self::assertNull((new TypedExports())->markdown($plain, new Options(roundtrip: true)));
         self::assertNotNull((new TypedExports())->markdown($plain, null));
     }
 }

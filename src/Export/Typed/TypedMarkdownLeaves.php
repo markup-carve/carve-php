@@ -75,6 +75,11 @@ final class TypedMarkdownLeaves
      */
     private bool $social;
 
+    /**
+     * Whether the profile admits `link`, so a mention or a tag may link.
+     */
+    public bool $links = true;
+
     public function __construct(private Options $o, private TypedMarkdownRun $run, private Document $document)
     {
         $this->social = $o->resolveMention !== null || $o->resolveTag !== null || $o->mentionUrl !== null || $o->tagUrl !== null;
@@ -102,7 +107,7 @@ final class TypedMarkdownLeaves
      */
     public function socialUrl(bool $mention, string $name): ?string
     {
-        return $this->social ? Social::url($this->o, $mention, $name) : null;
+        return $this->social && $this->links ? Social::url($this->o, $mention, $name) : null;
     }
 
     /**

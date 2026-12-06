@@ -55,7 +55,9 @@ use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\Typed\TypedProfile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
@@ -101,6 +103,7 @@ final class TypedMarkdownExport
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc, $this->o->headingShift);
+            $this->admitted($doc, $scan);
             if ($scan->aboveSix !== null) {
                 $this->run->losses->record(
                     $scan->aboveSix,
@@ -120,6 +123,24 @@ final class TypedMarkdownExport
         }
 
         return Exporter::stripBidi($head . $body . "\n");
+    }
+
+    /**
+     * A profile other than `full` takes the readonly path only where it admits the whole document, so nothing is
+     * degraded; a comment, whose silence the engine path judges against the profile, takes the engine path too.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admitted(Document $doc, TypedMarkdownScan $scan): void
+    {
+        if ($this->o->profile === RenderProfile::Full->value) {
+            return;
+        }
+        $profile = new TypedProfile($this->o->profile);
+        if ($scan->comments || !$profile->admits($doc, true)) {
+            throw new UnsupportedNode();
+        }
+        $this->leaves->links = $profile->links;
     }
 
     /**
