@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Diagnostics;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -49,6 +50,18 @@ final class TypedFindings
         foreach ($frame->findings as [$code, $from]) {
             $this->note($frame, DiagnosticCode::from($code), $from);
         }
+    }
+
+    public function includeWithoutResolver(Frame $frame, IncludeNode $node): void
+    {
+        $path = $node->path;
+        if (str_starts_with($path, '/')) {
+            $path = '[absolute path]';
+        } elseif (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1) {
+            $path = '[URI]';
+        }
+        $code = DiagnosticCode::IncludeNoResolver;
+        $this->note($frame, $code, message: Message::fill($code->value, ['path' => $path]));
     }
 
     public function definition(Frame $frame, bool $topLevel): void

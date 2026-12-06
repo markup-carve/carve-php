@@ -29,6 +29,9 @@ final class TypedFindingsTest extends TestCase
             "[a]: /x\n[a]: /y",
             "[^a]: x\n\n[^a]: y",
             "*[A]: x\n*[A]: y",
+            "{{ a.crv }}\n",
+            "> {{ /a.crv }}\n",
+            "{{ https://example.test/a.crv }}\n",
         ];
         foreach ($sources as $source) {
             $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);
@@ -41,5 +44,15 @@ final class TypedFindingsTest extends TestCase
                 self::assertSame($expected, $actual, $source);
             }
         }
+    }
+
+    public function testConfiguredIncludeResolverSuppressesMissingResolverFinding(): void
+    {
+        $source = "{{ a.crv }}\n";
+        $sink = new TypedTreeSink($source, includeResolverConfigured: true);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertSame([], $sink->findings->finish($sink->root));
     }
 }

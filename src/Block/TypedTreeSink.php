@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -48,8 +49,17 @@ final class TypedTreeSink implements Sink
 
     private bool $hasHeading = false;
 
-    public function __construct(private string $source, bool $positions = true, private string $headingIds = 'keep-case')
-    {
+    /**
+     * @var list<\MarkupCarve\Carve\Block\Frame>
+     */
+    private array $includes = [];
+
+    public function __construct(
+        private string $source,
+        bool $positions = true,
+        private string $headingIds = 'keep-case',
+        private bool $includeResolverConfigured = false,
+    ) {
         $this->leaves = new TypedLeafFactory($source, $positions);
         $this->findings = new TypedFindings($source);
     }
@@ -107,6 +117,7 @@ final class TypedTreeSink implements Sink
             $this->hasAbbreviation = $this->hasAbbreviation || $frame->kind === Frame::ABBR_DEF;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
+            $this->includes[] = $frame;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
             $this->hasSnippetUse = true;
         }
@@ -151,6 +162,7 @@ final class TypedTreeSink implements Sink
             }
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
+            $this->recordIncludeFindings();
 
             return;
         }
@@ -166,6 +178,19 @@ final class TypedTreeSink implements Sink
             $this->findings->noteFrame($frame);
             if (!$frame->closed) {
                 $this->findings->note($frame, DiagnosticCode::UnclosedContainerFence);
+            }
+        }
+    }
+
+    private function recordIncludeFindings(): void
+    {
+        if ($this->includeResolverConfigured) {
+            return;
+        }
+        foreach ($this->includes as $frame) {
+            $node = $frame->handle;
+            if ($node instanceof IncludeNode) {
+                $this->findings->includeWithoutResolver($frame, $node);
             }
         }
     }
