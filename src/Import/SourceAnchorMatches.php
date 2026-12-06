@@ -28,17 +28,17 @@ final class SourceAnchorMatches
 
     public function match(HtmlNode $node): void
     {
-        for ($i = count($this->anchors) - 1; $i >= 0; $i--) {
-            $candidate = $this->anchors[$i];
-            if ($candidate->attrs !== $node->attrs) {
-                continue;
+        $origin = null;
+        foreach ($this->anchors as $candidate) {
+            if ($candidate->attrs === $node->attrs && ($origin === null || $candidate->sourceEnd > $origin->sourceEnd)) {
+                $origin = $candidate;
             }
+        }
+        if ($origin !== null) {
             $this->reports[spl_object_id($node)] = [
-                'start' => $candidate->sourceStart,
-                'end' => $candidate->sourceEnd,
+                'start' => $origin->sourceStart,
+                'end' => $origin->sourceEnd,
             ];
-
-            return;
         }
     }
 

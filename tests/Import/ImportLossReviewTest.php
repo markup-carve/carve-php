@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Import\HtmlImporter;
+use PHPUnit\Framework\TestCase;
+
+final class ImportLossReviewTest extends TestCase
+{
+    public function testDuplicateAnchorAttributesKeepTheOuterSourceRange(): void
+    {
+        $html = '<p><a href=/u onclick=x>before<table><tr><td><a href=/u onclick=x>inside</a>'
+            . '</td></tr></table>after</a></p>';
+        $result = HtmlImporter::import($html);
+        $ranges = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            if ($diagnostic->code === 'import-attribute-dropped') {
+                $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+            }
+        }
+
+        self::assertSame([[3, 30], [45, 76], [3, 103]], $ranges);
+    }
+
+    public function testAutolinkTextLossDoesNotBecomeASecondStructureLoss(): void
+    {
+        $result = HtmlImporter::import('<p><a href="https://a.test" data-carve-autolink>x</a></p>');
+        self::assertSame('<https://a.test>' . "\n", $result->source);
+        self::assertSame(
+            [['field-unspellable', '/children/0/children/0/text']],
+            array_map(static fn ($entry): array => [$entry->code, $entry->path], $result->diagnostics),
+        );
+    }
+}

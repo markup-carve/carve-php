@@ -99,7 +99,6 @@ final class AutolinkLosses
             return false;
         }
 
-        return $read?->type === 'autolink' && ($read->f['href'] ?? null) === $href
-            && ($read->f['text'] ?? null) === $text;
+        return $read?->type === 'autolink' && ($read->f['href'] ?? null) === $href;
     }
 }
