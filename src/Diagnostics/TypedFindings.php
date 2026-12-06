@@ -122,6 +122,9 @@ final class TypedFindings
                 $range === null ? null : new ByteRange($range[0], $range[1]),
             );
         }
+        if (!$this->repeatsAnId($ids)) {
+            return;
+        }
         $paths = (new TypedNodePaths())->collect($root);
         usort($ids, function (TypedAuthoredId $left, TypedAuthoredId $right) use ($paths): int {
             $leftNode = $left->frame->handle;
@@ -152,6 +155,24 @@ final class TypedFindings
             }
             $seen[$entry->id] = true;
         }
+    }
+
+    /**
+     * Document-order paths are only needed to decide which of two equal ids comes first.
+     *
+     * @param list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId> $ids
+     */
+    private function repeatsAnId(array $ids): bool
+    {
+        $seen = [];
+        foreach ($ids as $entry) {
+            if (isset($seen[$entry->id])) {
+                return true;
+            }
+            $seen[$entry->id] = true;
+        }
+
+        return false;
     }
 
     public function snippetDefinition(Frame $frame): void
