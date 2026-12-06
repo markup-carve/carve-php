@@ -704,4 +704,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('Caption', $table->caption?->children[0]->children[0]->value);
         self::assertSame('comment', $table->children[1]->type()->value);
     }
+
+    public function testCommentBeforeTableContinuationStaysInItsRowGroup(): void
+    {
+        foreach (["|= a |\n%% c\n+ b |\n", "| a |\n%% c\n+ b |\n"] as $source) {
+            $sink = new TypedTreeSink($source);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            $table = $sink->root->children[0];
+            self::assertInstanceOf(Table::class, $table);
+            $group = $table->children[0];
+            self::assertCount(2, $group->children);
+            self::assertSame('comment', $group->children[1]->type()->value);
+            self::assertSame('c', $group->children[1]->value);
+            self::assertSame(strlen($source) - 1, $group->pos?->endOffset);
+        }
+    }
 }

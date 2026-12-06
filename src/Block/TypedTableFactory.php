@@ -174,13 +174,27 @@ final class TypedTableFactory
         $trailing = [];
         $width = 0;
         $rowIndex = 0;
+        $lastRow = null;
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
-                $pendingComments[] = new Comment(
+                $comment = new Comment(
                     'line',
                     Utf8::repairIfNeeded($item->value),
                     pos: $this->positions?->typedPosition($item->start, $item->end),
                 );
+                if ($this->precedesContinuation($item, $lastRow)) {
+                    $this->appendContinuationComment(
+                        $comment,
+                        $rowIndex,
+                        $headCount,
+                        $footStart,
+                        $head,
+                        $body,
+                        $foot,
+                    );
+                } else {
+                    $pendingComments[] = $comment;
+                }
 
                 continue;
             }
@@ -206,6 +220,7 @@ final class TypedTableFactory
             } else {
                 $body[] = $row;
             }
+            $lastRow = $item;
             $rowIndex++;
         }
         array_push($trailing, ...$pendingComments);
@@ -224,6 +239,39 @@ final class TypedTableFactory
         array_push($groups, ...$trailing);
 
         return [$groups, $width];
+    }
+
+    private function precedesContinuation(TableItem $comment, ?TableItem $row): bool
+    {
+        return $row !== null && $row->continuationEnd > $row->end
+            && $comment->start < $row->continuationEnd;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Comment $comment
+     * @param int $rowIndex
+     * @param int $headCount
+     * @param int $footStart
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $head
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $body
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $foot
+     */
+    private function appendContinuationComment(
+        Comment $comment,
+        int $rowIndex,
+        int $headCount,
+        int $footStart,
+        array &$head,
+        array &$body,
+        array &$foot,
+    ): void {
+        if ($rowIndex <= $headCount) {
+            $head[] = $comment;
+        } elseif ($rowIndex > $footStart) {
+            $foot[] = $comment;
+        } else {
+            $body[] = $comment;
+        }
     }
 
     private function checkTable(Frame $frame): void
@@ -453,13 +501,18 @@ final class TypedTableFactory
      */
     private function groupPosition(array $rows): ?Position
     {
-        $start = $this->rowRange($rows[0]);
-        $end = $this->rowRange($rows[count($rows) - 1]);
-        if ($start === null || $end === null) {
-            return null;
+        $start = null;
+        $end = null;
+        foreach ($rows as $row) {
+            $range = $this->rowRange($row);
+            if ($range === null) {
+                continue;
+            }
+            $start = $start === null ? $range[0] : min($start, $range[0]);
+            $end = $end === null ? $range[1] : max($end, $range[1]);
         }
 
-        return $this->positions?->typedPosition($start[0], $end[1]);
+        return $start === null ? null : $this->positions?->typedPosition($start, $end);
     }
 
     /**
