@@ -59,7 +59,7 @@ final class ReadonlyInput
             $value = is_string($item) || is_int($item) || is_bool($item) ? $item
                 : ($key === 'title' ? $title : $this->value($item));
             if ($value !== [] || !isset(TreeEncoder::OMIT_EMPTY[$key])) {
-                $out[$key] = $value;
+                $out[(string)$key] = $value;
             }
         }
         if ($node instanceof Abbreviation && $node->expansion !== null && !$this->spendExpansion($node->expansion)) {
