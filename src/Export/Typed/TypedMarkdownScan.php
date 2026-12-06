@@ -81,7 +81,7 @@ final class TypedMarkdownScan
                 $this->leaves->referenced[$node->key] = true;
             }
         } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
-            $value = TypedMarkdownNodes::candidateText($node);
+            $value = $this->run->nodes->candidateText($node);
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);
         }
     }

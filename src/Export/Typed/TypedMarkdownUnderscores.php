@@ -32,13 +32,17 @@ final class TypedMarkdownUnderscores
      */
     private array $marks = [];
 
+    public function __construct(private TypedMarkdownNodes $nodes)
+    {
+    }
+
     /**
      * Markdown::underscoreScan(): the underscores of the literals and raw HTML of `$children`, counted up to 2.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param int $count
      */
-    public static function count(array $children, int $count = 0): int
+    public function count(array $children, int $count = 0): int
     {
         foreach ($children as $node) {
             $value = match (true) {
@@ -52,7 +56,7 @@ final class TypedMarkdownUnderscores
             if ($value !== null) {
                 $count += substr_count($value, '_');
             } else {
-                $count = self::count(TypedMarkdownNodes::children($node) ?? [], $count);
+                $count = $this->count($this->nodes->children($node) ?? [], $count);
             }
             if ($count > 1) {
                 return $count;
@@ -69,19 +73,20 @@ final class TypedMarkdownUnderscores
      *
      * @return array<int, array<int, true>>|null
      */
-    public static function pairs(array $list): ?array
+    public function pairs(array $list): ?array
     {
-        $line = new self();
-        $line->add($list);
-        if ($line->marks === []) {
+        $this->view = '';
+        $this->marks = [];
+        $this->add($list);
+        if ($this->marks === []) {
             return null;
         }
-        $paired = Markdown::pairedUnderscores($line->view);
+        $paired = Markdown::pairedUnderscores($this->view);
         if ($paired === []) {
             return null;
         }
         $byNode = [];
-        foreach ($line->marks as [$id, $local, $global]) {
+        foreach ($this->marks as [$id, $local, $global]) {
             if (isset($paired[$global])) {
                 $byNode[$id][$local] = true;
             }
@@ -96,7 +101,7 @@ final class TypedMarkdownUnderscores
     private function add(array $children): void
     {
         foreach ($children as $node) {
-            $value = TypedMarkdownNodes::literal($node);
+            $value = $this->nodes->literal($node);
             if ($value !== null) {
                 $id = spl_object_id($node);
                 for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
@@ -115,7 +120,7 @@ final class TypedMarkdownUnderscores
 
     private function addContainer(InlineContent $node): void
     {
-        $children = TypedMarkdownNodes::children($node);
+        $children = $this->nodes->children($node);
         if ($children === null) {
             // A generated inline may end in punctuation; its unknown edge counts as punctuation so marks cannot pair.
             $this->view .= '~';

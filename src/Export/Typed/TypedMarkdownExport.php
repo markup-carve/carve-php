@@ -35,7 +35,6 @@ use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
-use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\Exporter;
@@ -73,7 +72,7 @@ final class TypedMarkdownExport
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc);
-            (new TypedMarkdownSlugs($this->leaves))->collect($doc->children);
+            (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->collect($doc->children);
             $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         } catch (UnsupportedNode) {
             return null;
@@ -118,9 +117,9 @@ final class TypedMarkdownExport
     private function writeBlock(BlockRun $run, BlockContent $node): void
     {
         if ($node instanceof ListNode) {
-            $mark = self::listMark($node);
-            $used = $run->previous === $mark ? self::alternateMark($mark) : $mark;
-            self::attributesLoss($node->attrs);
+            $mark = $this->listMark($node);
+            $used = $run->previous === $mark ? $this->alternateMark($mark) : $mark;
+            $this->attributesLoss($node->attrs);
             $run->out .= $this->list($node, $used);
             $run->previous = $used;
 
@@ -139,14 +138,14 @@ final class TypedMarkdownExport
     private function writeFlat(BlockRun $run, BlockContent $node): bool
     {
         if ($node instanceof Admonition || $node instanceof Directive) {
-            self::attributesLoss($node->attrs);
+            $this->attributesLoss($node->attrs);
             $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
             $this->writeBlocks($run, $node->children);
 
             return true;
         }
         if ($node instanceof DefinitionList) {
-            self::attributesLoss($node->attrs);
+            $this->attributesLoss($node->attrs);
             $this->definitionList($run, $node);
 
             return true;
@@ -209,9 +208,9 @@ final class TypedMarkdownExport
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private static function attributesLoss(?Attributes $attrs): void
+    private function attributesLoss(?Attributes $attrs): void
     {
-        if ($attrs !== null && Markdown::hasAttributes(Attrs::fromAttributes($attrs))) {
+        if ($attrs !== null && Markdown::hasAttributes($this->run->nodes->attrs($attrs))) {
             throw new UnsupportedNode();
         }
     }
@@ -221,7 +220,7 @@ final class TypedMarkdownExport
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private static function noCaption(?Caption $caption): void
+    private function noCaption(?Caption $caption): void
     {
         if ($caption !== null) {
             throw new UnsupportedNode();
@@ -242,7 +241,7 @@ final class TypedMarkdownExport
             $node instanceof Heading => $this->heading($node),
             $node instanceof CodeBlock => $this->codeBlock($node),
             $node instanceof BlockQuote => $this->quote($node),
-            $node instanceof ListNode => $this->attributed($node->attrs, fn (): string => $this->list($node, self::listMark($node))),
+            $node instanceof ListNode => $this->attributed($node->attrs, fn (): string => $this->list($node, $this->listMark($node))),
             $node instanceof ThematicBreak => $this->attributed($node->attrs, static fn (): string => "---\n\n"),
             $node instanceof Table => $this->attributed($node->attrs, fn (): string => $this->tables->table($node)),
             default => $this->rareBlock($node),
@@ -273,22 +272,22 @@ final class TypedMarkdownExport
      */
     private function attributed(?Attributes $attrs, Closure $write): string
     {
-        self::attributesLoss($attrs);
+        $this->attributesLoss($attrs);
 
         return $write();
     }
 
     private function paragraph(Paragraph $node): string
     {
-        self::noCaption($node->caption);
-        self::attributesLoss($node->attrs);
+        $this->noCaption($node->caption);
+        $this->attributesLoss($node->attrs);
 
         return Markdown::paragraphText($this->inline->inlines($node->children)) . "\n\n";
     }
 
     private function heading(Heading $node): string
     {
-        self::attributesLoss($node->attrs);
+        $this->attributesLoss($node->attrs);
         $inline = $this->oneLine($node->children);
         $text = Markdown::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
         // A closing run of `#` would be read as the optional closing sequence.
@@ -312,8 +311,8 @@ final class TypedMarkdownExport
 
     private function codeBlock(CodeBlock $node): string
     {
-        self::noCaption($node->caption);
-        self::attributesLoss($node->attrs);
+        $this->noCaption($node->caption);
+        $this->attributesLoss($node->attrs);
         $content = Markdown::clean($node->value);
         $info = $this->fenceInfo($node);
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
@@ -332,9 +331,9 @@ final class TypedMarkdownExport
     private function fenceInfo(CodeBlock $node): string
     {
         $token = preg_split('/[ \t\n]/', Markdown::clean($node->syntax ?? ''))[0] ?? '';
-        $title = Attrs::fromAttributes($node->attrs)?->exact('title');
+        $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title === null && $node->title !== null) {
-            $title = (new TypedMarkdownSlugs($this->leaves))->plain($node->title, false);
+            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->plain($node->title, false);
         }
         $info = $token;
         if ($title !== null) {
@@ -347,8 +346,8 @@ final class TypedMarkdownExport
 
     private function quote(BlockQuote $node): string
     {
-        self::noCaption($node->caption);
-        self::attributesLoss($node->attrs);
+        $this->noCaption($node->caption);
+        $this->attributesLoss($node->attrs);
 
         return Markdown::quote($this->blocks($node->children));
     }
@@ -365,7 +364,7 @@ final class TypedMarkdownExport
     {
         $out = '';
         if ($title !== null) {
-            if (self::holdsStrong($title)) {
+            if ($this->holdsStrong($title)) {
                 throw new UnsupportedNode();
             }
             $out = Markdown::strongLine($this->oneLine($title));
@@ -382,13 +381,13 @@ final class TypedMarkdownExport
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
-    private static function holdsStrong(array $nodes): bool
+    private function holdsStrong(array $nodes): bool
     {
         foreach ($nodes as $node) {
             if ($node instanceof Strong) {
                 return true;
             }
-            if (!$node instanceof InlineFootnote && self::holdsStrong(TypedMarkdownNodes::children($node) ?? [])) {
+            if (!$node instanceof InlineFootnote && $this->holdsStrong($this->run->nodes->children($node) ?? [])) {
                 return true;
             }
         }
@@ -396,7 +395,7 @@ final class TypedMarkdownExport
         return false;
     }
 
-    private static function listMark(ListNode $node): string
+    private function listMark(ListNode $node): string
     {
         $marker = $node->marker;
         if ($marker instanceof ListNodeMarkerOrdered) {
@@ -407,7 +406,7 @@ final class TypedMarkdownExport
         return $char === '*' || $char === '+' ? $char : '-';
     }
 
-    private static function alternateMark(string $mark): string
+    private function alternateMark(string $mark): string
     {
         return match ($mark) {
             '.' => ')',
@@ -473,7 +472,7 @@ final class TypedMarkdownExport
                 $written = "***\n\n";
             }
             $joins = ($tight || $above instanceof ListNode) && str_ends_with($out, "\n\n");
-            if ($joins && self::separatorCanGo($written, $above, $aboveWritten)) {
+            if ($joins && $this->separatorCanGo($written, $above, $aboveWritten)) {
                 $out = substr($out, 0, -1);
             }
             $out .= $written;
@@ -484,7 +483,7 @@ final class TypedMarkdownExport
         return $out;
     }
 
-    private static function separatorCanGo(string $written, ?BlockContent $above, string $aboveWritten): bool
+    private function separatorCanGo(string $written, ?BlockContent $above, string $aboveWritten): bool
     {
         $closed = $above instanceof CodeBlock || $above instanceof ThematicBreak || $above instanceof Heading;
 
@@ -515,7 +514,7 @@ final class TypedMarkdownExport
      */
     private function figureGroup(FigureGroup $node): string
     {
-        self::noCaption($node->caption);
+        $this->noCaption($node->caption);
         $out = '';
         foreach ($node->children as $child) {
             if (($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null) {

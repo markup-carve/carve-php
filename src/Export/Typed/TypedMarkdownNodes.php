@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
@@ -14,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
@@ -24,11 +27,13 @@ use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Export\Markdown;
 
 /**
- * What the Markdown export reads of a readonly inline whatever its context: its literal text, its children and the
- * delimiter run it is written with.
+ * What the Markdown export reads of a readonly inline whatever its context: its literal text, its children, the
+ * delimiter run it is written with, and its attributes in the engine form.
  *
  * @internal
  */
@@ -37,7 +42,7 @@ final class TypedMarkdownNodes
     /**
      * Markdown::inlineLiteral(): the literal text a node writes with nothing of its own around it, before escaping.
      */
-    public static function literal(InlineContent $node): ?string
+    public function literal(InlineContent $node): ?string
     {
         return match (true) {
             $node instanceof Text, $node instanceof LiteralInline => Markdown::clean($node->value),
@@ -52,9 +57,9 @@ final class TypedMarkdownNodes
     /**
      * The text MarkdownAutolinks tests for a candidate: text and literals as written, the others as literal().
      */
-    public static function candidateText(InlineContent $node): ?string
+    public function candidateText(InlineContent $node): ?string
     {
-        return $node instanceof Text || $node instanceof LiteralInline ? $node->value : self::literal($node);
+        return $node instanceof Text || $node instanceof LiteralInline ? $node->value : $this->literal($node);
     }
 
     /**
@@ -62,7 +67,7 @@ final class TypedMarkdownNodes
      *
      * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    public static function children(InlineContent $node): ?array
+    public function children(InlineContent $node): ?array
     {
         return match (true) {
             $node instanceof Emphasis, $node instanceof Strong, $node instanceof Strike, $node instanceof Delete,
@@ -76,7 +81,7 @@ final class TypedMarkdownNodes
     /**
      * Markdown::MARK_DELIMITERS: the delimiter run of a mark the export can write with one.
      */
-    public static function delimiter(InlineContent $node): ?string
+    public function delimiter(InlineContent $node): ?string
     {
         return match (true) {
             $node instanceof Emphasis => '*',
@@ -89,7 +94,7 @@ final class TypedMarkdownNodes
     /**
      * Markdown::flankingFallback(): a mark whose run would not flank, as its HTML element.
      */
-    public static function htmlFallback(InlineContent $node, string $core): string
+    public function htmlFallback(InlineContent $node, string $core): string
     {
         if ($node instanceof Delete) {
             return '<del class="critic-delete">' . $core . '</del>';
@@ -100,12 +105,67 @@ final class TypedMarkdownNodes
     }
 
     /**
+     * The engine form of readonly authored attributes, which the engine's attribute helpers read.
+     */
+    public function attrs(?Attributes $attributes): ?Attrs
+    {
+        if ($attributes === null) {
+            return null;
+        }
+        $attrs = new Attrs();
+        $attrs->id = $attributes->id;
+        $attrs->classes = $attributes->classes ?? [];
+        foreach ($attributes->keyValues ?? [] as [$key, $value]) {
+            $attrs->pairs[] = [$key, $value];
+        }
+
+        return $attrs;
+    }
+
+    /**
+     * Exporter::isSkippedBreak(): the break beside a line of only comments.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $at
+     * @param bool $nested
+     */
+    public function skippedBreak(array $nodes, int $at, bool $nested): bool
+    {
+        return $this->commentLine($nodes, $at - 1, -1, false, $nested) || $this->commentLine($nodes, $at + 1, 1, true, $nested);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $from
+     * @param int $step
+     * @param bool $atEnd
+     * @param bool $nested
+     */
+    private function commentLine(array $nodes, int $from, int $step, bool $atEnd, bool $nested): bool
+    {
+        $comment = false;
+        $count = count($nodes);
+        for ($at = $from; $at >= 0 && $at < $count; $at += $step) {
+            $node = $nodes[$at];
+            if ($node instanceof Comment) {
+                $comment = true;
+            } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
+                return $comment && !$atEnd;
+            } elseif (!$node instanceof Text || preg_match('/^[ \t]*$/', $node->value) !== 1) {
+                return false;
+            }
+        }
+
+        return $comment && !$nested;
+    }
+
+    /**
      * Markdown::sharesRun(): both are marks whose delimiters are made of one character.
      */
-    public static function sharesRun(InlineContent $node, ?InlineContent $previous): bool
+    public function sharesRun(InlineContent $node, ?InlineContent $previous): bool
     {
-        $mine = self::delimiter($node);
-        $theirs = $previous === null ? null : self::delimiter($previous);
+        $mine = $this->delimiter($node);
+        $theirs = $previous === null ? null : $this->delimiter($previous);
 
         return $mine !== null && $theirs !== null && $mine[0] === $theirs[0];
     }

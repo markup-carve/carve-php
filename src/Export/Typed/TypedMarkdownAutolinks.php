@@ -29,23 +29,28 @@ final class TypedMarkdownAutolinks
      */
     private array $spots = [];
 
+    public function __construct(private TypedMarkdownNodes $nodes)
+    {
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      *
      * @return array<int, array<int, true>>|null Positions by the `spl_object_id` of their node.
      */
-    public static function escapes(array $list): ?array
+    public function escapes(array $list): ?array
     {
-        $line = new self();
-        if (!$line->hasCandidate($list)) {
+        if (!$this->hasCandidate($list)) {
             return null;
         }
+        $this->view = '';
+        $this->spots = [];
         foreach ($list as $node) {
-            $line->addInline($node);
+            $this->addInline($node);
         }
         $escapes = [];
-        foreach ($line->spots as [$node, $local, $global]) {
-            if (MarkdownAutolinks::opensAutolink($line->view, $global)) {
+        foreach ($this->spots as [$node, $local, $global]) {
+            if (MarkdownAutolinks::opensAutolink($this->view, $global)) {
                 $escapes[spl_object_id($node)][$local] = true;
             }
         }
@@ -59,8 +64,8 @@ final class TypedMarkdownAutolinks
     private function hasCandidate(array $list): bool
     {
         foreach ($list as $node) {
-            $value = TypedMarkdownNodes::candidateText($node);
-            if ($value !== null ? MarkdownAutolinks::isCandidate($value) : $this->hasCandidate(TypedMarkdownNodes::children($node) ?? [])) {
+            $value = $this->nodes->candidateText($node);
+            if ($value !== null ? MarkdownAutolinks::isCandidate($value) : $this->hasCandidate($this->nodes->children($node) ?? [])) {
                 return true;
             }
         }
@@ -82,7 +87,7 @@ final class TypedMarkdownAutolinks
 
     private function addInline(InlineContent $node): void
     {
-        $value = TypedMarkdownNodes::literal($node);
+        $value = $this->nodes->literal($node);
         if ($value !== null) {
             $this->addLiteral($node, $value);
 
@@ -97,7 +102,7 @@ final class TypedMarkdownAutolinks
             return;
         }
         $opaque = $node instanceof Link || $node instanceof Image || $node instanceof Autolink;
-        $children = $opaque ? null : TypedMarkdownNodes::children($node);
+        $children = $opaque ? null : $this->nodes->children($node);
         if ($node instanceof Span) {
             foreach ($children ?? [] as $child) {
                 $this->addInline($child);
@@ -105,7 +110,7 @@ final class TypedMarkdownAutolinks
         } elseif ($children === null) {
             $this->view .= '~';
         } else {
-            $delimited = TypedMarkdownNodes::delimiter($node) !== null;
+            $delimited = $this->nodes->delimiter($node) !== null;
             $this->view .= $delimited ? '*' : '<';
             foreach ($children as $child) {
                 $this->addInline($child);

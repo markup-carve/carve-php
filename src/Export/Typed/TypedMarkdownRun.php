@@ -40,9 +40,16 @@ final class TypedMarkdownRun
      */
     public array $reservedNoteKeys = [];
 
+    public readonly TypedMarkdownNodes $nodes;
+
     private int $nextInlineNote = 1;
 
     private int $derivedLeft = Exporter::DERIVED_TEXT_BYTES;
+
+    public function __construct()
+    {
+        $this->nodes = new TypedMarkdownNodes();
+    }
 
     /**
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode

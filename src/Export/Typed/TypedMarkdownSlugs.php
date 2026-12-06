@@ -46,7 +46,7 @@ final class TypedMarkdownSlugs
      */
     private array $counts = [];
 
-    public function __construct(private TypedMarkdownLeaves $leaves)
+    public function __construct(private TypedMarkdownLeaves $leaves, private TypedMarkdownNodes $nodes)
     {
     }
 
@@ -84,7 +84,8 @@ final class TypedMarkdownSlugs
     private function slug(array $children): string
     {
         $text = $this->plain($children, true);
-        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
+        $normal = Normalizer::normalize($text, Normalizer::FORM_C);
+        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', is_string($normal) && $normal !== '' ? $normal : $text);
 
         return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', mb_strtolower($text, 'UTF-8')));
     }
@@ -130,7 +131,7 @@ final class TypedMarkdownSlugs
             $node instanceof Mention => $node->label ?? '@' . $node->target,
             $node instanceof Xref => ($node->href === null ? null : $this->leaves->xrefText($node->key)) ?? '</#' . $node->key . '>',
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
-            default => $this->plain(TypedMarkdownNodes::children($node) ?? [], $gfm),
+            default => $this->plain($this->nodes->children($node) ?? [], $gfm),
         };
     }
 }

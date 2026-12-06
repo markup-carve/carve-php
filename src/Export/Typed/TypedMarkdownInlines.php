@@ -39,7 +39,6 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -91,8 +90,17 @@ final class TypedMarkdownInlines
      */
     private bool $verse = false;
 
+    private TypedMarkdownNodes $nodes;
+
+    private TypedMarkdownUnderscores $underscores;
+
+    private TypedMarkdownAutolinks $autolinkLines;
+
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
+        $this->nodes = $run->nodes;
+        $this->underscores = new TypedMarkdownUnderscores($run->nodes);
+        $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
     }
 
     /**
@@ -136,13 +144,13 @@ final class TypedMarkdownInlines
         $lastBreak = -1;
         foreach ($list as $at => $node) {
             $break = $node instanceof SoftBreak || $node instanceof HardBreak;
-            if ($break && TypedTextInlines::skippedBreak($list, $at, $inside)) {
+            if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
             $written = $this->verse && $node instanceof Text ? $this->verseText($node, !$inside && $out === '') : $this->inline($node);
             if ($node instanceof HardBreak) {
                 $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
-            } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && TypedMarkdownNodes::delimiter($node) !== null) {
+            } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && $this->nodes->delimiter($node) !== null) {
                 $written = $this->seamSafe($node, $written, $out, $list, $at);
             }
             if (str_ends_with($out, '~~') && str_starts_with($written, '~~')) {
@@ -223,7 +231,7 @@ final class TypedMarkdownInlines
             return false;
         }
         $this->autolinkLine = true;
-        $this->autolinks = TypedMarkdownAutolinks::escapes($list);
+        $this->autolinks = $this->autolinkLines->escapes($list);
 
         return true;
     }
@@ -255,9 +263,9 @@ final class TypedMarkdownInlines
         if (count($list) < 2 && $inside) {
             return false;
         }
-        $count = TypedMarkdownUnderscores::count($list);
+        $count = $this->underscores->count($list);
         if ($count > 1 && count($list) > 1) {
-            $local = TypedMarkdownUnderscores::pairs($list);
+            $local = $this->underscores->pairs($list);
             if ($local !== null && $this->underscorePairs !== null) {
                 foreach ($local as $id => $positions) {
                     $local[$id] = ($this->underscorePairs[$id] ?? []) + $positions;
@@ -278,7 +286,7 @@ final class TypedMarkdownInlines
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      * @param int $at
      */
-    private static function previousSibling(array $list, int $at): ?InlineContent
+    private function previousSibling(array $list, int $at): ?InlineContent
     {
         for ($before = $at - 1; $before >= 0; $before--) {
             $node = $list[$before];
@@ -302,12 +310,12 @@ final class TypedMarkdownInlines
      */
     private function seamSafe(InlineContent $node, string $written, string $out, array $list, int $at): string
     {
-        $previous = self::previousSibling($list, $at);
-        if ($previous === null || !TypedMarkdownNodes::sharesRun($node, $previous)) {
+        $previous = $this->previousSibling($list, $at);
+        if ($previous === null || !$this->nodes->sharesRun($node, $previous)) {
             return $written;
         }
-        $delimiter = (string)TypedMarkdownNodes::delimiter($node);
-        $closing = (string)TypedMarkdownNodes::delimiter($previous);
+        $delimiter = (string)$this->nodes->delimiter($node);
+        $closing = (string)$this->nodes->delimiter($previous);
         if (!str_starts_with($written, $delimiter) || !str_ends_with($out, $closing)) {
             return $written;
         }
@@ -319,7 +327,7 @@ final class TypedMarkdownInlines
             return $written;
         }
         if ($closing[0] === '*' && substr($out, -strlen($closing) - 1, 1) === '*') {
-            return TypedMarkdownNodes::htmlFallback($node, substr($core, $n, -$n)) . $trail;
+            return $this->nodes->htmlFallback($node, substr($core, $n, -$n)) . $trail;
         }
         $joinedBefore = Markdown::charBefore($out, strlen($out) - strlen($closing));
         $joinedAfter = Markdown::charAt($core, $n);
@@ -330,7 +338,7 @@ final class TypedMarkdownInlines
             return $written;
         }
 
-        return TypedMarkdownNodes::htmlFallback($node, substr($core, $n, -$n)) . $trail;
+        return $this->nodes->htmlFallback($node, substr($core, $n, -$n)) . $trail;
     }
 
     /**
@@ -348,7 +356,7 @@ final class TypedMarkdownInlines
             if ($node instanceof Comment || ($node instanceof Text && $node->value === '')) {
                 continue;
             }
-            if (TypedMarkdownNodes::delimiter($node) !== null && TypedMarkdownNodes::sharesRun($node, $previous)) {
+            if ($this->nodes->delimiter($node) !== null && $this->nodes->sharesRun($node, $previous)) {
                 return '<';
             }
 
@@ -376,7 +384,7 @@ final class TypedMarkdownInlines
      */
     private function flankingSafe(InlineContent $node, string $written, string $before, array $list, int $next): string
     {
-        $delimiter = TypedMarkdownNodes::delimiter($node);
+        $delimiter = $this->nodes->delimiter($node);
         if ($delimiter === null) {
             return $written;
         }
@@ -402,7 +410,7 @@ final class TypedMarkdownInlines
             return $written;
         }
 
-        return $lead . TypedMarkdownNodes::htmlFallback($node, $core) . $trail;
+        return $lead . $this->nodes->htmlFallback($node, $core) . $trail;
     }
 
     private function inline(InlineContent $node): string
@@ -489,7 +497,7 @@ final class TypedMarkdownInlines
      */
     private function element(string $tag, array $children, ?Attributes $attrs, array $base = []): string
     {
-        return '<' . $tag . Markdown::htmlAttributes(Attrs::fromAttributes($attrs), $base) . '>' . $this->inlines($children)
+        return '<' . $tag . Markdown::htmlAttributes($this->nodes->attrs($attrs), $base) . '>' . $this->inlines($children)
             . '</' . $tag . '>';
     }
 
@@ -511,7 +519,7 @@ final class TypedMarkdownInlines
         string $tag,
         array $base = [],
     ): string {
-        if (Markdown::hasAttributes(Attrs::fromAttributes($attrs)) || $this->clashes($delimiter)) {
+        if (Markdown::hasAttributes($this->nodes->attrs($attrs)) || $this->clashes($delimiter)) {
             return $node instanceof Delete
                 ? $this->element($tag, $children, $attrs, $base) : $this->htmlMark($tag, $children, $attrs, $base);
         }
@@ -580,7 +588,7 @@ final class TypedMarkdownInlines
 
     private function span(Span $node): string
     {
-        $abbr = Attrs::fromAttributes($node->attrs)?->exact('abbr');
+        $abbr = $this->nodes->attrs($node->attrs)?->exact('abbr');
         if ($abbr === null) {
             return $this->inlines($node->children);
         }

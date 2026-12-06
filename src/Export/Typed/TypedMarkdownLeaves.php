@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Html\InlineRenderer;
@@ -126,8 +125,8 @@ final class TypedMarkdownLeaves
             throw new UnsupportedNode();
         }
 
-        return $tooltip ?? $definition->tooltip ?? Attrs::fromAttributes($attrs)?->exact('title')
-            ?? Attrs::fromAttributes($definition?->attrs)?->exact('title');
+        return $tooltip ?? $definition->tooltip ?? $this->run->nodes->attrs($attrs)?->exact('title')
+            ?? $this->run->nodes->attrs($definition?->attrs)?->exact('title');
     }
 
     /**
@@ -141,7 +140,7 @@ final class TypedMarkdownLeaves
             default => '[' . $key . ']',
         };
 
-        return $label . InlineRenderer::attributeText(Attrs::fromAttributes($attrs), $lang);
+        return $label . InlineRenderer::attributeText($this->run->nodes->attrs($attrs), $lang);
     }
 
     public function image(Image $node): string
@@ -163,7 +162,7 @@ final class TypedMarkdownLeaves
             return Markdown::escapeText($label);
         }
         $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)));
-        $title = Attrs::fromAttributes($node->attrs)?->exact('title');
+        $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title !== null) {
             return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed)
                 . ' "' . Markdown::escapeTitle($title) . '")';

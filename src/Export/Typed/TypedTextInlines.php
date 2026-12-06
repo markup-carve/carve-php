@@ -120,7 +120,7 @@ final class TypedTextInlines
         $this->level++;
         $out = '';
         foreach ($list as $at => $node) {
-            if (($node instanceof SoftBreak || $node instanceof HardBreak) && self::skippedBreak($list, $at, $inside)) {
+            if (($node instanceof SoftBreak || $node instanceof HardBreak) && $this->skippedBreak($list, $at, $inside)) {
                 continue;
             }
             $out .= $this->inline($node);
@@ -138,9 +138,9 @@ final class TypedTextInlines
      * @param int $at
      * @param bool $nested
      */
-    public static function skippedBreak(array $nodes, int $at, bool $nested): bool
+    private function skippedBreak(array $nodes, int $at, bool $nested): bool
     {
-        return self::commentLine($nodes, $at - 1, -1, false, $nested) || self::commentLine($nodes, $at + 1, 1, true, $nested);
+        return $this->commentLine($nodes, $at - 1, -1, false, $nested) || $this->commentLine($nodes, $at + 1, 1, true, $nested);
     }
 
     /**
@@ -150,7 +150,7 @@ final class TypedTextInlines
      * @param bool $atEnd
      * @param bool $nested
      */
-    private static function commentLine(array $nodes, int $from, int $step, bool $atEnd, bool $nested): bool
+    private function commentLine(array $nodes, int $from, int $step, bool $atEnd, bool $nested): bool
     {
         $comment = false;
         $count = count($nodes);

@@ -43,19 +43,27 @@ final class TypedMarkdownTables
         }
         [$header, $rows] = $this->rows($node);
         $width = max(count($node->columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
-        $line = static fn (array $cells): string => '| ' . implode(' | ', array_pad($cells, $width, '')) . ' |';
-        $fallback = $header === null ? self::bodyAligns($node) : [];
+        $fallback = $header === null ? $this->bodyAligns($node) : [];
         $align = [];
         for ($at = 0; $at < $width; $at++) {
             $column = $node->columns[$at] ?? null;
             $align[] = self::ALIGN_ROW[$column->resolvedAlign ?? $column->align ?? $fallback[$at] ?? ''] ?? '---';
         }
-        $out = $line($header ?? []) . "\n| " . implode(' | ', $align) . " |\n";
+        $out = $this->row($header ?? [], $width) . "\n| " . implode(' | ', $align) . " |\n";
         foreach ($rows as $row) {
-            $out .= $line($row) . "\n";
+            $out .= $this->row($row, $width) . "\n";
         }
 
         return $out . "\n";
+    }
+
+    /**
+     * @param array<string> $cells
+     * @param int $width
+     */
+    private function row(array $cells, int $width): string
+    {
+        return '| ' . implode(' | ', array_pad($cells, $width, '')) . ' |';
     }
 
     /**
@@ -63,7 +71,7 @@ final class TypedMarkdownTables
      *
      * @return array<\MarkupCarve\Carve\Ast\Generated\TableRow>
      */
-    private static function tableRows(Table $node): array
+    private function tableRows(Table $node): array
     {
         $rows = [];
         foreach ($node->children as $section) {
@@ -92,7 +100,7 @@ final class TypedMarkdownTables
     {
         $header = null;
         $rows = [];
-        foreach (self::tableRows($node) as $row) {
+        foreach ($this->tableRows($node) as $row) {
             $isHeader = $row->children !== [];
             foreach ($row->children as $cell) {
                 if (!$cell instanceof TableCell || $cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
@@ -101,7 +109,7 @@ final class TypedMarkdownTables
                 $isHeader = $isHeader && $cell->header;
             }
             $first = $header === null && $rows === [];
-            if ($isHeader ? !$first : self::holdsHeaderCell($row)) {
+            if ($isHeader ? !$first : $this->holdsHeaderCell($row)) {
                 throw new UnsupportedNode();
             }
             $cells = [];
@@ -118,7 +126,7 @@ final class TypedMarkdownTables
         return [$header, $rows];
     }
 
-    private static function holdsHeaderCell(TableRow $row): bool
+    private function holdsHeaderCell(TableRow $row): bool
     {
         foreach ($row->children as $cell) {
             if ($cell instanceof TableCell && $cell->header) {
@@ -134,10 +142,10 @@ final class TypedMarkdownTables
      *
      * @return array<int, string|null>
      */
-    private static function bodyAligns(Table $node): array
+    private function bodyAligns(Table $node): array
     {
         $aligns = [];
-        foreach (self::tableRows($node) as $row) {
+        foreach ($this->tableRows($node) as $row) {
             foreach ($row->children as $at => $cell) {
                 $aligns[$at] ??= $cell instanceof TableCell ? $cell->align : null;
             }

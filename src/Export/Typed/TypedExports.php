@@ -28,8 +28,8 @@ final class TypedExports
 
     public function text(Document $tree, ?TypedOptions $options, bool $ansi, bool $colors = true): ?ExportResult
     {
-        $selected = $this->selected($tree, $options);
-        $output = $selected === null ? null : (new TypedTextExport(Options::from($selected), $ansi))->export($tree);
+        $read = $this->options($tree, $options);
+        $output = $read === null ? null : (new TypedTextExport($read, $ansi))->export($tree);
         if ($output === null) {
             return null;
         }
@@ -39,18 +39,16 @@ final class TypedExports
 
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
-        $selected = $this->selected($tree, $options);
-        $output = $selected === null ? null : (new TypedMarkdownExport(Options::from($selected)))->export($tree);
+        $read = $this->options($tree, $options);
+        $output = $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
 
         return $output === null ? null : new ExportResult($output, [], 0);
     }
 
     /**
-     * The selected options of an unchanged `parse()` result the readonly exports read, or null for the engine path.
-     *
-     * @return array<string, mixed>|null
+     * The options of an unchanged `parse()` result the readonly exports read, or null for the engine path.
      */
-    private function selected(Document $tree, ?TypedOptions $options): ?array
+    private function options(Document $tree, ?TypedOptions $options): ?Options
     {
         $origin = TypedSources::origin($tree);
         $selected = $options?->toSelectedArray() ?? [];
@@ -60,6 +58,6 @@ final class TypedExports
             return null;
         }
 
-        return $selected;
+        return Options::from($selected);
     }
 }
