@@ -40,7 +40,7 @@ final class ReadonlyRenderView
         $host?->apply($opts);
         if (
             $opts->headingIds !== $origin->headingIds || $opts->headingShift !== 0 || $opts->extensions !== []
-            || $opts->rendered !== [] || $this->tooLong($origin->source, $opts) || !$this->resolved($input)
+            || $opts->rendered !== [] || $this->tooLong($origin->source, $opts) || !$this->resolved($input, $origin->source)
         ) {
             return null;
         }
@@ -59,10 +59,14 @@ final class ReadonlyRenderView
     }
 
     /**
-     * Whether the tree holds nothing the render expands: a snippet use (C2-N-091) or an include.
+     * Whether the tree holds nothing the render expands: a snippet use (C2-N-091) or an include. Both are spelled
+     * with `{{`, so a source without one holds neither.
      */
-    private function resolved(Document $doc): bool
+    private function resolved(Document $doc, ?string $source): bool
     {
+        if ($source !== null && !str_contains($source, '{{')) {
+            return true;
+        }
         foreach ((new NodeWalker($doc))->walk() as $node) {
             if ($node instanceof SnippetUse || $node instanceof IncludeNode) {
                 return false;
