@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
@@ -23,51 +24,6 @@ use Throwable;
  */
 final class ImportFixturesTest extends TestCase
 {
-    /**
-     * @var array<string, true>
-     */
-    public const KNOWN_FAIL = [
-        'test-html-027800ddc6' => true,
-        'test-html-053e004a45' => true,
-        'test-html-0a8c4cdbd9' => true,
-        'test-html-0ca7146bee' => true,
-        'test-html-0cad2bf203' => true,
-        'test-html-1552df2c8c' => true,
-        'test-html-1722ca90ea' => true,
-        'test-html-1b36449aa2' => true,
-        'test-html-1c703b8b0b' => true,
-        'test-html-252f2b78d9' => true,
-        'test-html-2a20950088' => true,
-        'test-html-3fa0c7a9e3' => true,
-        'test-html-671e0b23b4' => true,
-        'test-html-717ca194f9' => true,
-        'test-html-7937729430' => true,
-        'test-html-7e9115347b' => true,
-        'test-html-821e1d5b73' => true,
-        'test-html-854fe66848' => true,
-        'test-html-953a9c86e4' => true,
-        'test-html-9c3c1f2148' => true,
-        'test-html-b1db8373a8' => true,
-        'test-html-b5639e41ad' => true,
-        'test-html-b588523fd0' => true,
-        'test-html-b925aab139' => true,
-        'test-html-cd6add6fb3' => true,
-        'test-html-d12f238998' => true,
-        'test-html-e58f57c33c' => true,
-        'test-html-eb132fee18' => true,
-        'test-html-eda1b1fcda' => true,
-        'test-html-ee6556c782' => true,
-        'test-html-f123b3178e' => true,
-        'test-html-f2964cf569' => true,
-        'test-html-f92248b601' => true,
-        'test-html-f9a0402bef' => true,
-        'test-html-fdba892687' => true,
-        'ticket-carve-7257' => true,
-        'ticket-carve-7681' => true,
-        'ticket-carve-7683' => true,
-        'ticket-carve-php-6396' => true,
-    ];
-
     /**
      * Cases whose malformed input only the HTML5 parser (`Dom\HTMLDocument`, PHP 8.4) recovers as the fixture expects.
      *
@@ -97,24 +53,21 @@ final class ImportFixturesTest extends TestCase
     ];
 
     /**
-     * @return array<string, array{0: array<string, JsonValue>}>
+     * @return array<string, array{0: array<string, JsonValue>, 1: string}>
      */
     public static function cases(): array
     {
         $out = [];
         $manifest = Corpus::file('conformance/import/manifest.json');
         foreach ($manifest['formats'] as $format => $entry) {
-            // The Djot, GFM, CommonMark and BBCode runners land separately (conformance/import/README.md).
-            if ($format !== 'html') {
-                continue;
-            }
+            $from = $entry['from'] ?? $format;
             foreach ($entry['files'] as $file) {
                 $data = Corpus::file('conformance/import/' . $file);
                 foreach ($data['cases'] as $case) {
                     if (isset(self::CRASHES[$case['id']])) {
                         continue;
                     }
-                    $out[$case['id']] = [$case];
+                    $out[$case['id']] = [$case, $from];
                 }
             }
         }
@@ -124,16 +77,17 @@ final class ImportFixturesTest extends TestCase
 
     /**
      * @param array<string, JsonValue> $case
+     * @param string $from
      */
     #[DataProvider('cases')]
-    public function testFixture(array $case): void
+    public function testFixture(array $case, string $from): void
     {
         if (isset(self::HTML5_PARSER[$case['id']]) && !HtmlParser::html5()) {
             $this->markTestSkipped('the libxml parser recovers this input differently');
         }
-        $mismatches = $this->mismatches($case);
+        $mismatches = $this->mismatches($case, $from);
         $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
-        if (isset(self::KNOWN_FAIL[$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
+        if (isset(ImportFixtureKnownFails::BY_FORMAT[$case['format']][$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
             $this->assertNotSame([], $mismatches, $case['id'] . ' passes now: remove its expected failure');
 
             return;
@@ -144,27 +98,29 @@ final class ImportFixturesTest extends TestCase
     public function testKnownFailuresBelongToThePinnedManifest(): void
     {
         $manifest = Corpus::file('conformance/import/manifest.json');
-        $baseline = [];
-        foreach ($manifest['formats'] as $entry) {
-            $baseline = [...$baseline, ...$entry['expectedFails']['php']];
+        $this->assertSame([], array_diff(array_keys(ImportFixtureKnownFails::BY_FORMAT), array_keys($manifest['formats'])));
+        $cases = self::cases();
+        foreach ($manifest['formats'] as $format => $entry) {
+            $known = array_keys(ImportFixtureKnownFails::BY_FORMAT[$format] ?? []);
+            $this->assertSame([], array_diff($known, $entry['expectedFails']['php']), $format);
+            $this->assertSame([], array_diff($known, array_keys($cases)), $format);
         }
-        $this->assertSame([], array_diff(array_keys(self::KNOWN_FAIL), $baseline));
-        $this->assertSame([], array_diff(array_keys(self::KNOWN_FAIL), array_keys(self::cases())));
     }
 
     /**
      * @param array<string, JsonValue> $case
+     * @param string $from
      *
      * @return array<string>
      */
-    private function mismatches(array $case): array
+    private function mismatches(array $case, string $from): array
     {
-        if ($case['format'] !== 'html') {
-            return ['unsupported fixture format: ' . $case['format']];
-        }
         $expected = $case['expected'];
+        $input = self::input($case);
         try {
-            $result = HtmlImporter::refuseStrictLosses(HtmlImporter::import($case['input'], $case['options']), $case['options']);
+            $result = $from === 'html'
+                ? HtmlImporter::refuseStrictLosses(HtmlImporter::import($input, $case['options']), $case['options'])
+                : Carve::importDocument($input, ['from' => $from] + $case['options']);
         } catch (Throwable $error) {
             return $this->refusalMismatches($expected, $error);
         }
@@ -172,20 +128,36 @@ final class ImportFixturesTest extends TestCase
             return ['expected refusal ' . $expected['refusal']];
         }
         $out = [];
-        $tree = Corpus::withoutPositions($result->document);
-        foreach (['srcByteLength', 'extensions', 'data'] as $field) {
-            if (!array_key_exists($field, $expected['tree'])) {
-                unset($tree[$field]);
+        if (isset($expected['tree'])) {
+            $tree = Corpus::withoutPositions($result->document);
+            foreach (['srcByteLength', 'extensions', 'data'] as $field) {
+                if (!array_key_exists($field, $expected['tree'])) {
+                    unset($tree[$field]);
+                }
             }
-        }
-        if (Corpus::sorted($expected['tree']) !== Corpus::sorted($tree)) {
-            $out[] = 'tree differs: got ' . json_encode($tree);
+            if (Corpus::sorted($expected['tree']) !== Corpus::sorted($tree)) {
+                $out[] = 'tree differs: got ' . json_encode($tree);
+            }
         }
         if (isset($expected['carve']) && $expected['carve'] !== $result->source) {
             $out[] = 'carve differs: got ' . json_encode($result->source);
         }
 
         return [...$out, ...$this->lossMismatches($expected, $result->diagnostics)];
+    }
+
+    /**
+     * `inputParts` carries an input too large to inline: each part's text repeated, in order.
+     *
+     * @param array<string, JsonValue> $case
+     */
+    private static function input(array $case): string
+    {
+        if (!isset($case['inputParts'])) {
+            return $case['input'];
+        }
+
+        return implode('', array_map(static fn (array $part): string => str_repeat($part['text'], $part['repeat']), $case['inputParts']));
     }
 
     /**
@@ -220,6 +192,7 @@ final class ImportFixturesTest extends TestCase
      */
     private function lossMismatches(array $expected, array $actual): array
     {
+        $actual = array_values(array_filter($actual, static fn (Diagnostic $d): bool => $d->channel !== 'import-assessment'));
         $used = [];
         $out = [];
         foreach ($expected['losses'] as $loss) {
