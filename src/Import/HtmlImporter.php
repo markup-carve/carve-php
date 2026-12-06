@@ -162,7 +162,7 @@ final class HtmlImporter
         if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
-        SourceLocations::assign($html, $root);
+        $reportRanges = SourceLocations::assign($html, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
         if ($opts->adapter !== 'generic') {
             Adapters::apply($root, $opts->adapter);
@@ -171,6 +171,7 @@ final class HtmlImporter
             $prepare($root);
         }
         $context = new ImportContext($opts->rawHtml, $opts->labels, CopyBudget::for($html, $sourceText));
+        $context->reportRanges = $reportRanges;
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;

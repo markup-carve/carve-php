@@ -50,7 +50,7 @@ final class SourceLocations
         'wbr' => true,
     ];
 
-    public static function assign(string $html, HtmlNode $root): void
+    public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
         // Start, opening end, whole-element end and closing start packed per tag.
         $tokens = [];
@@ -102,6 +102,9 @@ final class SourceLocations
         self::bound($root->children, strlen($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
+        $anchors->clearAnchors();
+
+        return $anchors;
     }
 
     /**

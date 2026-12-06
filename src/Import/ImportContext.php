@@ -128,6 +128,8 @@ final class ImportContext
 
     public bool $autolink = false;
 
+    public ?SourceAnchorMatches $reportRanges = null;
+
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
      */
@@ -154,8 +156,9 @@ final class ImportContext
     public function report(HtmlNode $node, string $code, string $message): void
     {
         $severity = ImportTables::CODES[$code] ?? 'warning';
-        $start = $node->reportStart >= 0 ? $node->reportStart : $node->sourceStart;
-        $end = $node->reportStart >= 0 ? $node->reportEnd : $node->sourceEnd;
+        $range = $this->reportRanges?->reportRange($node);
+        $start = $range['start'] ?? $node->sourceStart;
+        $end = $range['end'] ?? $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,
