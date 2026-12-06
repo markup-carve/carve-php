@@ -61,6 +61,8 @@ final class TypedTree
 
     /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     public static function fromInternal(Node $root, ?string $source): Document
     {
@@ -107,8 +109,6 @@ final class TypedTree
      * The readonly node of one node in the engine encoder's array form.
      *
      * @param array<string, mixed> $encoded
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     public static function fromEncoded(array $encoded): TypedNode
     {
@@ -210,6 +210,8 @@ final class TypedTree
 
     /**
      * @param \stdClass|array<string, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     private function node(stdClass|array $value): TypedNode
     {
@@ -283,7 +285,7 @@ final class TypedTree
             return $value;
         }
         if ($types === [JsonValue::class]) {
-            return new JsonValue(self::jsonValue($value));
+            return new JsonValue($this->jsonValue($value));
         }
         if (is_float($value) && floor($value) === $value && abs($value) < 1e21) {
             // The JSON text spells an integral number without a fraction, so it reads back as an integer.
@@ -293,7 +295,9 @@ final class TypedTree
             return (float)$value;
         }
         if (is_array($value)) {
-            return $value === [] || array_is_list($value) ? $this->decodeArray($types, $value, $owner) : $this->decodeObject($types, $value, $owner);
+            return $value === [] || array_is_list($value)
+                ? $this->decodeArray($types, $value, $owner)
+                : $this->decodeObject($types, $value, $owner);
         }
         if ($value instanceof stdClass) {
             return $this->decodeObject($types, $value, $owner);
@@ -326,7 +330,10 @@ final class TypedTree
     private function objectType(array $types): bool
     {
         foreach ($types as $type) {
-            if (str_starts_with($type, 'array<string, ') || str_starts_with($type, 'array<array-key, ') || class_exists($type) || interface_exists($type)) {
+            if (str_starts_with($type, 'array<string, ') || str_starts_with($type, 'array<array-key, ')) {
+                return true;
+            }
+            if (class_exists($type) || interface_exists($type)) {
                 return true;
             }
         }
@@ -414,7 +421,12 @@ final class TypedTree
      */
     private function decodeMap(array $item, stdClass|array $value, string $owner): array
     {
-        $entries = is_array($value) ? TreeEncoder::jcsOrdered($value) : get_object_vars($value);
+        if (is_array($value)) {
+            $entries = $value;
+            TreeEncoder::sortKeys($entries);
+        } else {
+            $entries = get_object_vars($value);
+        }
         $out = [];
         foreach ($entries as $key => $entry) {
             $types = $item;
@@ -430,7 +442,7 @@ final class TypedTree
     /**
      * The JSON text of an opaque value as its decoded JCS form encodes it.
      */
-    private static function jsonValue(mixed $value): string
+    private function jsonValue(mixed $value): string
     {
         if (!is_array($value)) {
             return json_encode($value, self::JSON_FLAGS);

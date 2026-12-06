@@ -396,26 +396,12 @@ final class TreeEncoder
     }
 
     /**
-     * The entries of a decoded object in JCS key order (C2-A-217).
-     *
-     * @param array<array-key, mixed> $value
-     *
-     * @return array<array-key, mixed>
-     */
-    public static function jcsOrdered(array $value): array
-    {
-        self::sortKeys($value);
-
-        return $value;
-    }
-
-    /**
      * Orders keys by UTF-16 code units. On ASCII keys that is byte order; otherwise each key is converted once, not
      * once per comparison.
      *
      * @param array<mixed> $value
      */
-    private static function sortKeys(array &$value): void
+    public static function sortKeys(array &$value): void
     {
         $keys = array_keys($value);
         if (preg_match('/[\x80-\xFF]/', implode('', $keys)) !== 1) {
