@@ -115,7 +115,7 @@ final class TypedTreeSink implements Sink
         }
         // Cells and lines read the document's definitions, so they close with the rest of the inline content.
         $deferred = $frame->kind === Frame::TABLE || $frame->kind === Frame::LINE_BLOCK;
-        $node = $deferred ? TypedFrameBuilder::leaf($frame, $builder->hardBreaks) : $this->leaves->create($frame);
+        $node = $deferred ? new TypedFrameBuilder($frame, $builder->hardBreaks, leaf: true) : $this->leaves->create($frame);
         $frame->handle = $node;
         $builder->place($node, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
         $this->recordLeafFindings($frame);
@@ -284,7 +284,7 @@ final class TypedTreeSink implements Sink
                 continue;
             }
             if (!$child instanceof TypedFrameBuilder) {
-                $child = TypedFrameBuilder::leaf($target, $builder->hardBreaks, $child);
+                $child = new TypedFrameBuilder($target, $builder->hardBreaks, leaf: true, closed: $child);
                 $builder->children[$at] = $child;
                 $target->handle = $child;
             }
