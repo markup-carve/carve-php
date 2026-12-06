@@ -246,8 +246,10 @@ final class TypedLayoutBuilder
      */
     private function fields(Node $node): array
     {
+        // Generated nodes hold public properties only, so the cast keys them by name; it skips get_object_vars()'s
+        // access checks.
         /** @var array<string, FieldValue> $fields */
-        $fields = get_object_vars($node);
+        $fields = (array)$node;
 
         return $fields;
     }

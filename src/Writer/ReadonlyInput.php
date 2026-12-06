@@ -56,7 +56,8 @@ final class ReadonlyInput
      */
     private function node(Node $node): array
     {
-        $fields = get_object_vars($node);
+        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
+        $fields = (array)$node;
         $title = isset($fields['title']) ? $this->value($fields['title']) : null;
         $children = is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $node->type()->value];
