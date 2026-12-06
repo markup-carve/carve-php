@@ -40,6 +40,17 @@ final class DocumentTransformKindTest extends TestCase
         self::assertSame([], $result->diagnostics);
     }
 
+    public function testSyncReachesNodesInNestedFieldArrays(): void
+    {
+        $inner = Node::of(NodeType::Paragraph);
+        $holder = Node::of(NodeType::BlockExtension);
+        $holder->f['slots'] = ['body' => [$inner]];
+        $inner->type = 'heading';
+        $holder->syncKinds();
+
+        self::assertSame(NodeType::Heading, $inner->kind);
+    }
+
     public function testRetypedRootFailsTheTransform(): void
     {
         $retype = static function (Node $view): Node {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use RecursiveArrayIterator;
+use RecursiveIteratorIterator;
 
 /**
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than
@@ -158,11 +160,13 @@ final class Node
             if ($value instanceof self) {
                 $value->syncKinds();
             } elseif (is_array($value)) {
-                array_walk_recursive($value, static function (object|string|int|float|bool|null $item): void {
+                // By value: a by-reference walk would separate every shared field array.
+                $items = new RecursiveIteratorIterator(new RecursiveArrayIterator($value, RecursiveArrayIterator::CHILD_ARRAYS_ONLY));
+                foreach ($items as $item) {
                     if ($item instanceof self) {
                         $item->syncKinds();
                     }
-                });
+                }
             }
         }
     }
