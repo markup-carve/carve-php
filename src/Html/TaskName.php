@@ -37,10 +37,15 @@ final class TaskName
     public function fallback(Node $item, bool $otherContent): string
     {
         $name = $otherContent ? $this->descendants($item) : '';
-        if ($name !== '') {
-            return $name;
-        }
 
+        return $name !== '' ? $name : $this->label();
+    }
+
+    /**
+     * The `task` label, or `Task` when the label is blank.
+     */
+    public function label(): string
+    {
         $fallback = $this->options->label('task');
         if ($fallback === 'Task') {
             return $fallback;

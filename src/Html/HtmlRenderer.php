@@ -951,7 +951,7 @@ final class HtmlRenderer
      *
      * @return array{0: \MarkupCarve\Carve\Attrs, 1: \MarkupCarve\Carve\Attrs|null}
      */
-    private static function splitLineOptions(Attrs $attrs, array $keys = self::LINE_OPTION_KEYS): array
+    public static function splitLineOptions(Attrs $attrs, array $keys = self::LINE_OPTION_KEYS): array
     {
         $line = null;
         $outer = null;

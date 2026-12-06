@@ -4,21 +4,20 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\TableRenderer;
 
 /**
- * Tables without spans or captions from readonly nodes, the output of TableRenderer for them (C2-H-055 to C2-H-061,
- * C2-H-152).
+ * Tables from readonly nodes, the output of TableRenderer (C2-H-055 to C2-H-061, C2-H-152).
  *
  * @internal
  */
@@ -31,33 +30,30 @@ final class TypedTableRenderer
         'aligns', 'valigns', 'widths', 'header-rows', 'footer-rows', 'body-rows', 'body-header-rows', 'body-header-cols',
     ];
 
-    public function __construct(private TypedHtmlRenderer $r, private TypedInlineRenderer $inline, private AttrWriter $aw)
-    {
+    public function __construct(
+        private TypedHtmlRenderer $r,
+        private TypedFigures $figures,
+        private TypedInlineRenderer $inline,
+        private AttrWriter $aw,
+    ) {
     }
 
     public function table(Table $table, int $depth): string
     {
-        if ($table->caption !== null) {
-            throw new UnsupportedNode();
-        }
         $lines = [];
+        if ($table->caption !== null) {
+            $lines[] = $this->figures->caption('caption', $table->caption, $depth + 1);
+        }
+        $grid = new TypedTableGrid($table);
         $colgroup = $this->colgroup($table->columns, $depth + 1);
         if ($colgroup !== null) {
             $lines[] = $colgroup;
         }
         $pad = $this->r->pad($depth + 1);
-        foreach ($table->children as $group) {
-            $tag = match (true) {
-                $group instanceof TableHead => 'thead',
-                $group instanceof TableBody => 'tbody',
-                $group instanceof TableFoot => 'tfoot',
-                default => null,
-            };
-            if ($tag === null) {
-                continue;
-            }
-            $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
-            $rows = $this->rows($group->children, $group instanceof TableHead, $rowHeads, $table->columns, $depth + 2);
+        foreach ($grid->groups() as $entry) {
+            $rows = $this->rows($entry->rows, $grid, $table->columns, $depth + 2);
+            $tag = $entry->tag;
+            $group = $entry->node();
             if ($rows !== []) {
                 $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir) . '>';
                 $lines[] = $pad . $open . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
@@ -110,59 +106,55 @@ final class TypedTableRenderer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $children
-     * @param bool $head The rows of a `<thead>`, whose header cells take `scope="col"`.
-     * @param int $rowHeads The leading columns of a body that are row headers.
+     * @param array<\MarkupCarve\Carve\Html\Typed\TypedGridRow> $rows
+     * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
      * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
      * @param int $depth
      *
      * @return array<string>
      */
-    private function rows(array $children, bool $head, int $rowHeads, array $columns, int $depth): array
+    private function rows(array $rows, TypedTableGrid $grid, array $columns, int $depth): array
     {
-        $rows = [];
-        foreach ($children as $row) {
-            if (!$row instanceof TableRow) {
-                continue;
-            }
-            $rows[] = $this->r->pad($depth) . '<tr' . $this->r->attrs($row->attrs, $row->lang, $row->dir) . '>'
-                . $this->cells($row, $head, $rowHeads, $columns) . '</tr>';
+        $out = [];
+        foreach ($rows as $entry) {
+            $row = $entry->row;
+            $out[] = $this->r->pad($depth) . '<tr' . $this->r->attrs($row->attrs, $row->lang, $row->dir) . '>'
+                . $this->cells($entry, $grid, $columns, $depth) . '</tr>';
         }
 
-        return $rows;
+        return $out;
     }
 
     /**
-     * C2-H-056 to C2-H-058; without spans the grid column of a cell is its place in the row.
+     * C2-H-056 to C2-H-058: a cell spanned by another writes nothing; the grid gives each cell its column.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
-     * @param bool $head
-     * @param int $rowHeads
+     * @param \MarkupCarve\Carve\Html\Typed\TypedGridRow $entry
+     * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
      * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * @param int $depth
      */
-    private function cells(TableRow $row, bool $head, int $rowHeads, array $columns): string
+    private function cells(TypedGridRow $entry, TypedTableGrid $grid, array $columns, int $depth): string
     {
         $out = '';
-        foreach ($row->children as $index => $cell) {
-            if (!$cell instanceof TableCell) {
-                throw new UnsupportedNode();
+        $row = $entry->row;
+        $group = $entry->group;
+        $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
+        foreach ($row->children as $cell) {
+            if (!$cell instanceof TableCell || $cell->span !== null) {
+                continue;
             }
-            if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
-                throw new UnsupportedNode();
-            }
+            $index = $grid->column($cell);
             $header = $cell->header || $index < $rowHeads;
             $tag = $header ? 'th' : 'td';
             $attrs = $this->aw->build(
-                $this->structural($cell, $head, $header),
+                $this->structural($cell, $grid, $group instanceof TableHead, $header),
                 null,
                 $cell->attrs === null ? null : $this->cellAttrs($cell),
                 $cell->lang,
                 style: $this->style($cell, $columns[$index] ?? null),
                 dir: $cell->dir,
             );
-            $out .= '<' . $tag . $attrs . '>' . $this->content($cell) . '</' . $tag . '>';
+            $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
 
         return $out;
@@ -170,14 +162,22 @@ final class TypedTableRenderer
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\TableCell $cell
+     * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
      * @param bool $head
      * @param bool $header
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private function structural(TableCell $cell, bool $head, bool $header): array
+    private function structural(TableCell $cell, TypedTableGrid $grid, bool $head, bool $header): array
     {
         $structural = [];
+        [$rows, $cols] = $grid->spans($cell);
+        if ($rows > 1) {
+            $structural[] = ['rowspan', (string)$rows];
+        }
+        if ($cols > 1) {
+            $structural[] = ['colspan', (string)$cols];
+        }
         if ($header) {
             $structural[] = ['scope', $cell->scope ?? ($head ? 'col' : 'row')];
         } elseif ($cell->scope !== null) {
@@ -228,13 +228,43 @@ final class TypedTableRenderer
         return $attrs;
     }
 
-    private function content(TableCell $cell): string
+    /**
+     * A cell of one cell paragraph writes its inlines; other content writes its blocks, a lead paragraph on the
+     * `<td>` line.
+     */
+    private function content(TableCell $cell, int $depth): string
     {
         $kids = $cell->children;
-        if (count($kids) !== 1 || !$kids[0] instanceof CellParagraph) {
-            throw new UnsupportedNode();
+        if (count($kids) === 1 && $kids[0] instanceof CellParagraph) {
+            return $this->inline->inlines($kids[0]->children);
+        }
+        $visible = [];
+        foreach ($kids as $kid) {
+            if ($kid instanceof CellParagraph || ($kid instanceof BlockContent && $this->r->visible($kid))) {
+                $visible[] = $kid;
+            }
+        }
+        $first = '';
+        $lead = $visible[0] ?? null;
+        if ($lead instanceof Paragraph && $lead->caption === null) {
+            $first = (string)$this->r->paragraph($lead, 0, false);
+            array_shift($visible);
+        }
+        if ($visible === []) {
+            return $first;
+        }
+        $lines = [];
+        foreach ($visible as $block) {
+            $html = match (true) {
+                $block instanceof CellParagraph => $this->r->pad($depth + 1) . '<p>' . $this->inline->inlines($block->children) . '</p>',
+                $block instanceof Paragraph && $block->caption === null => $this->r->paragraph($block, $depth + 1, false),
+                default => $this->r->block($block, $depth + 1),
+            };
+            if ($html !== null) {
+                $lines[] = $html;
+            }
         }
 
-        return $this->inline->inlines($kids[0]->children);
+        return $first . "\n" . implode("\n", $lines) . "\n" . $this->r->pad($depth);
     }
 }
