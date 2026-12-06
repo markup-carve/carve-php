@@ -385,9 +385,7 @@ final class TypedLeafFactory
      */
     private function div(Frame $frame, array $children): Node
     {
-        if ($frame->title !== null) {
-            throw new LogicException('Fenced titles need typed inline closure');
-        }
+        $title = $this->fencedTitle($frame);
         $attrs = new Attrs();
         if ($frame->nameClass !== '') {
             $attrs->classes[] = $frame->nameClass;
@@ -403,6 +401,7 @@ final class TypedLeafFactory
         return match (NodeType::tryFrom($frame->node)) {
             NodeType::Div => new Div(
                 children: $blocks,
+                title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
@@ -423,6 +422,7 @@ final class TypedLeafFactory
             NodeType::Admonition => new Admonition(
                 children: $blocks,
                 kind: $frame->divKind,
+                title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
@@ -431,6 +431,7 @@ final class TypedLeafFactory
             NodeType::Directive => new Directive(
                 children: $blocks,
                 kind: $frame->divKind,
+                title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
@@ -438,6 +439,21 @@ final class TypedLeafFactory
             ),
             default => throw new LogicException('Fenced container needs typed closure'),
         };
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function fencedTitle(Frame $frame): ?array
+    {
+        if ($frame->title === null) {
+            return null;
+        }
+        [$start, $end] = $frame->title;
+        $content = new Frame(Frame::PARAGRAPH, $start);
+        $content->spans = [$start, $end];
+
+        return $this->plainInline($content);
     }
 
     /**

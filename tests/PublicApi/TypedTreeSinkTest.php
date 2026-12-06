@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
@@ -758,5 +759,20 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(LineBlock::class, $block);
         self::assertNull($block->children[1]->pos);
         self::assertSame([], $block->children[1]->children);
+    }
+
+    public function testFencedTitleClosesToReadonlyInlineChildren(): void
+    {
+        $cases = ['::: note "A"\nx\n:::\n' => Admonition::class, '::: "T"\nx\n:::\n' => Div::class];
+        foreach ($cases as $input => $kind) {
+            $source = str_replace('\\n', "\n", $input);
+            $sink = new TypedTreeSink($source);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            $block = $sink->root->children[0];
+            self::assertInstanceOf($kind, $block);
+            self::assertSame($kind === Admonition::class ? 'A' : 'T', $block->title[0]->value);
+        }
     }
 }
