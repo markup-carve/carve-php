@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Merge\SemanticTree;
 use MarkupCarve\Carve\Node;
 use stdClass;
 
@@ -1105,7 +1106,7 @@ final class TreeReader
         while ($stack !== []) {
             [$value, $path] = array_pop($stack);
             if ($value instanceof stdClass) {
-                if (isset($value->type) && is_string($value->type)) {
+                if (isset($value->type) && is_string($value->type) && SemanticTree::isNode($value->type)) {
                     throw new TreeError($reason, $path);
                 }
                 $value = get_object_vars($value);
