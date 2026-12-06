@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Tabs;
@@ -22,7 +23,7 @@ final class StrictStylePortTest extends TestCase
         $source = "{style=\"color:red\" data-ok=\"1\"}\n:::\nContent.\n:::";
         $expected = "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>";
         self::assertSame($expected, Carve::render($source, ...Opts::render(['stripAuthoredStyle' => true])));
-        self::assertSame($expected, Carve::writeTo('html', Carve::parse($source), Opts::of(['stripAuthoredStyle' => true])));
+        self::assertSame($expected, Carve::render(Carve::parse($source), null, new PhpRender(stripAuthoredStyle: true)));
         self::assertStringContainsString('style="color:red"', Carve::render($source));
     }
 

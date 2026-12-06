@@ -45,9 +45,9 @@ final class AnnotationRangesTest extends TestCase
     {
         $json = json_encode(self::TREE, JSON_THROW_ON_ERROR);
         Carve::validateTree(Opts::treeInput(self::TREE), ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]));
-        self::assertSame('document', Carve::decodeTree($json, ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]))->type);
+        self::assertSame('document', Carve::decodeTree($json, ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]))->type()->value);
         Carve::validateTree(Opts::treeInput(self::TREE));
-        self::assertSame('document', Carve::decodeTree($json)->type);
+        self::assertSame('document', Carve::decodeTree($json)->type()->value);
     }
 
     public function testDuplicateRangeRefused(): void

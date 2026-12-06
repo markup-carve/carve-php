@@ -17,9 +17,9 @@ final class ApiAuditCompatibilityTest extends TestCase
     public function testHtmlImportRefusesUnknownAndRetiredOptions(): void
     {
         foreach (['surprise', 'alignmentClasses', 'maxDiagnostics'] as $name) {
-            foreach ([Carve::importHtml(...), Carve::importDocument(...)] as $import) {
+            foreach ([Engine::importHtml(...), Engine::importDocument(...)] as $import) {
                 try {
-                    $import('<p>x</p>', [$name => true]);
+                    $import("<p>x</p>", [$name => true]);
                     self::fail('accepted ' . $name);
                 } catch (OptionError $error) {
                     self::assertStringContainsString($name, $error->getMessage());
@@ -45,7 +45,7 @@ final class ApiAuditCompatibilityTest extends TestCase
     public function testProseMirrorJsonFlagsReachEncoder(): void
     {
         $renderer = new ProseMirrorRenderer();
-        $tree = Engine::parse('x');
+        $tree = Carve::parse('x');
         self::assertStringNotContainsString("\n", $renderer->renderJson(Opts::document($tree)));
         self::assertStringContainsString("\n", $renderer->renderJson(Opts::document($tree), JSON_PRETTY_PRINT));
     }

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,7 +18,7 @@ final class FootnoteShapedColon6182Test extends TestCase
 
         self::assertSame(
             "Text\\[^1].\n\\::: footnotes \\\"Notes\\\"\n\\:::\n\\[^1]: A note.\n\\::: footnotes\n\\:::\n",
-            Carve::importHtml($html)->source,
+            Engine::importHtml($html)->source,
         );
     }
 
@@ -41,6 +40,6 @@ final class FootnoteShapedColon6182Test extends TestCase
             ],
         ];
 
-        self::assertSame("\\:::\n\\[^1]: x\n", Carve::write(Opts::doc($tree)));
+        self::assertSame("\\:::\n\\[^1]: x\n", Engine::write($tree));
     }
 }

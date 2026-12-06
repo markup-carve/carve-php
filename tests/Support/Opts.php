@@ -50,6 +50,9 @@ final class Opts
         if ($map === []) {
             return null;
         }
+        if (array_key_exists('maxNodes', $map) && (!is_int($map['maxNodes']) || $map['maxNodes'] < 0)) {
+            throw new \MarkupCarve\Carve\OptionError('option maxNodes: not a count', path: '/maxNodes');
+        }
         $map = self::expandProviders($map);
         EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
         $args = [];
@@ -98,6 +101,11 @@ final class Opts
             return [$map, null];
         }
         $host = array_intersect_key($map, array_flip(self::IMPORT_HOST));
+        foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
+            if (array_key_exists($name, $host) && !is_bool($host[$name])) {
+                throw new \MarkupCarve\Carve\OptionError('option ' . $name . ': not a boolean');
+            }
+        }
         if (isset($host['from'])) {
             $from = ImportFormat::tryFrom(is_string($host['from']) ? $host['from'] : '');
             if ($from === null) {

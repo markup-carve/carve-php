@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\ExportHeadingIds;
+use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Citations;
@@ -358,6 +359,21 @@ trait TreeOperations
             new PlainTextExporter(),
             new AnsiExporter(),
         ]);
+    }
+
+    /**
+     * @internal The output of a built-in target for an engine tree.
+     *
+     * @param array<string, mixed> $options
+     */
+    public static function writeTo(string $target, Node $tree, array $options = []): string
+    {
+        return match ($target) {
+            'html' => self::render($tree, $options),
+            'carve' => self::write($tree, null, $options),
+            'markdown', 'plain', 'ansi' => Exports::run($target, $tree, $options)->output,
+            default => throw new OptionError('unknown output target ' . $target),
+        };
     }
 
     /**

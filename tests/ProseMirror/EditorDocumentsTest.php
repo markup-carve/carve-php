@@ -38,7 +38,7 @@ final class EditorDocumentsTest extends TestCase
     #[DataProvider('legacySources')]
     public function testEveryInputOfTheOldBridgeTestsRoundTrips(string $source): void
     {
-        $tree = Engine::parse($source);
+        $tree = Carve::parse($source);
         $json = (new ProseMirrorRenderer())->renderJson(Opts::document($tree));
         $converter = new ProseMirrorToCarve();
 
@@ -173,7 +173,7 @@ final class EditorDocumentsTest extends TestCase
 
     public function testANonDocumentIsRefused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\TypeError::class);
 
         (new ProseMirrorRenderer())->render(['type' => 'paragraph', 'children' => []]);
     }
@@ -199,7 +199,7 @@ final class EditorDocumentsTest extends TestCase
     #[DataProvider('deniedProvider')]
     public function testADeniedDestinationNeverReachesALiveAttribute(string $source): void
     {
-        $tree = Engine::parse($source);
+        $tree = Carve::parse($source);
         $renderer = new ProseMirrorRenderer();
         $pm = $renderer->render(Opts::document($tree));
 

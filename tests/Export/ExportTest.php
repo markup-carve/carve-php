@@ -50,7 +50,7 @@ final class ExportTest extends TestCase
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function paragraphTree(array $inlines): Node
+    private static function paragraphTree(array $inlines): Document
     {
         return Carve::decodeTree((string)json_encode([
             'type' => 'document',

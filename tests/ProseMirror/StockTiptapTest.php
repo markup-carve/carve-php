@@ -208,9 +208,9 @@ final class StockTiptapTest extends TestCase
             ],
         ]);
 
-        $this->assertSame("**hi**\n", (new MarkdownExporter())->write($tree));
-        $this->assertSame("hi\n", (new PlainTextExporter())->export($tree)->output);
-        $this->assertSame((new AnsiExporter())->write(Carve::parse("*hi*\n")), (new AnsiExporter())->write($tree));
+        $this->assertSame("**hi**\n", (new MarkdownExporter())->write(Opts::document($tree)));
+        $this->assertSame("hi\n", (new PlainTextExporter())->export(Opts::document($tree))->output);
+        $this->assertSame((new AnsiExporter())->write(Carve::parse("*hi*\n")), (new AnsiExporter())->write(Opts::document($tree)));
     }
 
     public function testAttributesTheSaveDoesNotReadAreReported(): void

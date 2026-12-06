@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -119,7 +119,7 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2I125DefinitionAfterTheUse(): void
     {
-        $doc = Carve::parse("[later]\n\n[later]: /u\n");
+        $doc = Engine::parse("[later]\n\n[later]: /u\n");
         $para = $doc->children[0] ?? null;
         $this->assertInstanceOf(Node::class, $para);
         $this->assertStringStartsWith('link@0-7(key="later" namespace="link" refForm="shortcut"', self::nodes($para->children ?? []));
@@ -202,7 +202,7 @@ final class InlineEdgesTest extends InlineTestCase
     {
         $this->assertSame('text@0-1(value="a") comment@1-9(form="line" value="b \\\\")', self::inline('a %% b \\ '));
         // G-inline-7: the comment owns the trailing spaces of its line.
-        $doc = Carve::parse("a %% x \nb\n");
+        $doc = Engine::parse("a %% x \nb\n");
         $para = $doc->children[0] ?? null;
         $this->assertInstanceOf(Node::class, $para);
         $this->assertSame(
@@ -216,7 +216,7 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2A024TitleSlotIsAnInlineList(): void
     {
-        $doc = Carve::parse("::: note \"T *a*\"\nx\n:::\n");
+        $doc = Engine::parse("::: note \"T *a*\"\nx\n:::\n");
         $block = $doc->children[0] ?? null;
         $this->assertInstanceOf(Node::class, $block);
         $title = $block->f['title'] ?? null;
@@ -231,7 +231,7 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2B120CodeFenceTitleIsText(): void
     {
-        $doc = Carve::parse("```py \"src/*a* ^[n]\"\ncode\n```\n");
+        $doc = Engine::parse("```py \"src/*a* ^[n]\"\ncode\n```\n");
         $block = $doc->children[0] ?? null;
         $this->assertInstanceOf(Node::class, $block);
         $title = $block->f['title'] ?? null;

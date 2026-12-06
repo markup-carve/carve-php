@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,7 +15,7 @@ final class SmartPunctuationFieldsTest extends TestCase
 {
     public function testSharedFieldsStayPerNode(): void
     {
-        $doc = Carve::parse("a -- b -- c\n");
+        $doc = Engine::parse("a -- b -- c\n");
         $nodes = $doc->children[0]->children ?? [];
         $first = $nodes[1];
         $second = $nodes[3];
@@ -24,14 +24,14 @@ final class SmartPunctuationFieldsTest extends TestCase
 
         $first->f['glyph'] = '-';
         self::assertSame('–', $second->f['glyph']);
-        self::assertSame('–', Carve::parse("x -- y\n")->children[0]->children[1]->f['glyph'] ?? null);
+        self::assertSame('–', Engine::parse("x -- y\n")->children[0]->children[1]->f['glyph'] ?? null);
     }
 
     public function testARunOfDashesTakesNoArrayPerNode(): void
     {
         $source = str_repeat('a -- ', 10000);
         $before = memory_get_usage();
-        $doc = Carve::parse($source);
+        $doc = Engine::parse($source);
 
         // 15.7 MB before the fix, 11.5 MB after.
         self::assertLessThan(13 * 1024 * 1024, memory_get_usage() - $before);

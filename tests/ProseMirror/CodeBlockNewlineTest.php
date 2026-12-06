@@ -43,7 +43,7 @@ final class CodeBlockNewlineTest extends TestCase
         $bridge = new ProseMirrorToCarve();
         $renderer = new ProseMirrorRenderer();
         foreach (["```\nx\n```\n", "```\nx\n\n```\n", "```\n```\n"] as $source) {
-            $tree = Engine::parse($source);
+            $tree = Carve::parse($source);
             $back = $bridge->toTree($renderer->render(Opts::document($tree)));
             $this->assertTrue(TreeEquality::equal(
                 json_decode(Carve::encodeTree($tree), true),

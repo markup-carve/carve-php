@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -67,7 +66,7 @@ final class GluedBacktickChainTest extends TestCase
     #[DataProvider('cases')]
     public function testEveryLostNodeOfTheRunIsReported(array $children, string $source, array $losses): void
     {
-        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
+        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
         $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
         sort($found);
         $this->assertSame($source, $result->source);
@@ -93,11 +92,11 @@ final class GluedBacktickChainTest extends TestCase
             ],
         ];
 
-        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
+        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
         $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
 
         $this->assertSame("`aa``` ` ``{=html}\n", $result->source);
-        $this->assertSame('code', Carve::parse($result->source)->children[0]->children[0]->type ?? null);
+        $this->assertSame('code', Engine::parse($result->source)->children[0]->children[0]->type ?? null);
         $this->assertNotContains('structure-unspellable /children/0/children/0', $found);
     }
 }

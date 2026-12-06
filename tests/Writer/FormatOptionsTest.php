@@ -15,7 +15,7 @@ final class FormatOptionsTest extends TestCase
     {
         foreach (['format', 'formatWithDiagnostics'] as $call) {
             try {
-                Carve::$call("a\n", ['profile' => 'full']);
+                Carve::$call("a\n", Opts::of(['profile' => 'full']));
                 $this->fail("{$call} accepted a render option");
             } catch (OptionError $error) {
                 $this->assertStringContainsString('profile', $error->getMessage());

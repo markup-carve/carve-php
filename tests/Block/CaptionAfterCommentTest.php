@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +35,7 @@ final class CaptionAfterCommentTest extends TestCase
     #[DataProvider('sources')]
     public function testTheCommentStaysWhereTheBlockTakesIt(string $source, array $types): void
     {
-        $doc = Carve::parse($source);
+        $doc = Engine::parse($source);
 
         $this->assertSame($types, array_map(static fn ($node): string => $node->type, $doc->children ?? []));
         $this->assertArrayHasKey('caption', $doc->children[0]->f ?? []);
@@ -45,7 +45,7 @@ final class CaptionAfterCommentTest extends TestCase
     {
         $source = "{{ v.py @code }}\n%% note\n^ Listing\n";
 
-        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Carve::toHtml($source));
-        $this->assertSame("{{ v.py @code }}\n^ Listing\n\n%% note\n", Carve::format($source));
+        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Engine::toHtml($source));
+        $this->assertSame("{{ v.py @code }}\n^ Listing\n\n%% note\n", Engine::format($source));
     }
 }

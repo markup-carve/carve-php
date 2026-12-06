@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Test\Support\Linearity;
@@ -48,7 +48,7 @@ final class PlainLinesTest extends TestCase
     #[DataProvider('shapes')]
     public function testNodesMatchTheScanner(string $source, string $path, array $expected): void
     {
-        $node = Carve::parse($source);
+        $node = Engine::parse($source);
         foreach (array_slice(explode('/', $path), 1) as $step) {
             if ($step !== 'children') {
                 $children = $node->children ?? [];

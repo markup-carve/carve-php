@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,7 +40,7 @@ final class UnclosedNoteTest extends TestCase
     #[DataProvider('trees')]
     public function testReadsAsTheRulingSays(string $input, string $expected): void
     {
-        $this->assertSame($expected, self::shape(Carve::parse($input)->children));
+        $this->assertSame($expected, self::shape(Engine::parse($input)->children));
     }
 
     /**
@@ -61,10 +61,10 @@ final class UnclosedNoteTest extends TestCase
     #[DataProvider('writes')]
     public function testWritesAFixedPoint(string $input, string $expected): void
     {
-        $result = Carve::formatWithDiagnostics($input);
+        $result = Engine::formatWithDiagnostics($input);
         $this->assertSame($expected, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($expected, Carve::format($expected));
+        $this->assertSame($expected, Engine::format($expected));
     }
 
     /**
@@ -74,7 +74,7 @@ final class UnclosedNoteTest extends TestCase
     {
         $input = str_repeat('x ^[a [^1] ^[[^] b ', 2000) . "\n\n[^1]: n\n";
         $start = hrtime(true);
-        $json = Carve::toJson($input);
+        $json = Engine::toJson($input);
         $this->assertLessThan(5e9, hrtime(true) - $start);
         // C2-I-118 and the carve#6900 ruling: pushed unclosed notes occupy depth slots.
         $this->assertSame(199, substr_count($json, '"footnote_ref"'));

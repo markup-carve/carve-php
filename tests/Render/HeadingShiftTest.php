@@ -114,7 +114,7 @@ final class HeadingShiftTest extends TestCase
     {
         $result = Carve::renderWithDocumentTransforms("= A\n", [
             new DocumentTransform('sample.add', static function ($view) {
-                $view->children[] = Carve::parse("=== B\n", Opts::of(['headingIds' => 'off']))->children[0];
+                $view->children[] = Engine::parse("=== B\n", ["headingIds" => "off"])->children[0];
 
                 return $view;
             }),
@@ -129,7 +129,7 @@ final class HeadingShiftTest extends TestCase
         self::assertSame($expected, Carve::toHtml("= A\n", ...Opts::render(['headingShift' => 1])));
         self::assertSame($expected, Carve::render(Opts::doc($tree), ...Opts::render(['headingShift' => 1])));
         self::assertSame($expected, Carve::renderWithDiagnostics(Opts::doc($tree), ...Opts::render(['headingShift' => 1]))->html);
-        self::assertSame(1, $tree->children[0]->f['level'], 'the caller tree keeps its level');
+        self::assertSame(1, $tree->children[0]->level, 'the caller tree keeps its level');
     }
 
     public function testRendererShiftsACopyWithItsOwnFacts(): void
@@ -192,11 +192,11 @@ final class HeadingShiftTest extends TestCase
         };
         $tree = Carve::parse($case['input']);
         if (isset($expected['refusal'])) {
-            $this->refusal($expected, static fn () => $exporter->export($tree, $case['options']));
+            $this->refusal($expected, static fn () => $exporter->export($tree, Opts::of($case['options'])));
 
             return;
         }
-        $result = $exporter->export($tree, $case['options']);
+        $result = $exporter->export($tree, Opts::of($case['options']));
         self::assertSame($expected['output'], $result->output);
         $this->codes($expected, array_map(static fn ($d): string => $d->code, $result->diagnostics));
         foreach ($expected['diagnostics'] as $item) {

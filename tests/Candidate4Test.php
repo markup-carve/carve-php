@@ -308,7 +308,7 @@ final class Candidate4Test extends TestCase
             $this->assertStringNotContainsString('/fallback', $path);
         }
         $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
-        $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $tree)['nodes']);
+        $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)['nodes']);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void
