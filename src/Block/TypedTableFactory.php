@@ -35,12 +35,13 @@ final class TypedTableFactory
         }
         $head = [];
         $body = [];
+        $pendingComments = [];
         $trailing = [];
         $width = 0;
         $readingHead = true;
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
-                $trailing[] = new Comment(
+                $pendingComments[] = new Comment(
                     'line',
                     Utf8::repairIfNeeded($item->value),
                     pos: $this->positions?->typedPosition($item->start, $item->end),
@@ -48,8 +49,15 @@ final class TypedTableFactory
 
                 continue;
             }
-            if ($trailing !== []) {
-                throw new LogicException('Typed comments between table rows are not implemented');
+            if ($pendingComments !== []) {
+                if ($head !== [] && $readingHead) {
+                    array_push($head, ...$pendingComments);
+                } elseif ($body !== []) {
+                    array_push($body, ...$pendingComments);
+                } else {
+                    array_push($trailing, ...$pendingComments);
+                }
+                $pendingComments = [];
             }
             $this->checkRow($item);
             $width = max($width, count($item->cells));
@@ -61,6 +69,7 @@ final class TypedTableFactory
                 $body[] = $row;
             }
         }
+        array_push($trailing, ...$pendingComments);
         $groups = [];
         if ($head !== []) {
             $groups[] = new TableHead($head, pos: $this->groupPosition($head));
@@ -136,7 +145,7 @@ final class TypedTableFactory
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow> $rows
+     * @param list<\MarkupCarve\Carve\Ast\Node> $rows
      */
     private function groupPosition(array $rows): ?Position
     {
