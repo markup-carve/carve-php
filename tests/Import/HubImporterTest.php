@@ -486,7 +486,7 @@ final class HubImporterTest extends TestCase
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $this->assertSame($expected, $result->source);
-        $this->assertSame('document', $result->tree->type);
+        $this->assertSame('document', $result->tree->type()->value);
     }
 
     public function testRefusesAnUnknownFormatOrOption(): void

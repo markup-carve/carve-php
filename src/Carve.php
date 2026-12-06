@@ -563,6 +563,7 @@ final class Carve
      */
     private static function treeOptions(?TypedOptions $options, ?array $annotations): array
     {
+        $options?->assertFor(['tree']);
         $out = $options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions];
         if ($annotations !== null) {
             $out['annotations'] = $annotations;

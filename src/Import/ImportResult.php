@@ -52,7 +52,7 @@ final class ImportResult
     private ?string $treeJson = null;
 
     /**
-     * @param \MarkupCarve\Carve\Node|null $tree The document, read back by the tree reader (C2-A-188). Internal: null reads
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|\MarkupCarve\Carve\Node|null $tree The document, read back by the tree reader (C2-A-188). Internal: null reads
      *   it from `$documentJson` on the first read of `tree` (carve-php#5965).
      * @param array<string, mixed> $document The document in JSON form, without positions.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
@@ -66,7 +66,7 @@ final class ImportResult
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        ?Node $tree,
+        Document|Node|null $tree,
         array $document,
         public readonly array $diagnostics,
         public readonly string $source,
@@ -75,14 +75,17 @@ final class ImportResult
         public readonly bool $hasRefusingLoss = false,
         public readonly bool $hasUnallowedLoss = false,
     ) {
-        if ($tree !== null) {
+        if ($tree instanceof Document) {
+            $this->tree = $tree;
+        } elseif ($tree !== null) {
             $this->internalTree = $tree;
+            unset($this->tree);
         } elseif ($documentJson !== null) {
             $this->treeJson = $documentJson;
+            unset($this->tree);
         } else {
             throw new InvalidArgumentException('An import result without a tree needs its JSON text');
         }
-        unset($this->tree);
         if ($documentJson === null) {
             $this->document = $document;
 

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Generated;
 
 use Closure;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -111,7 +112,7 @@ final readonly class Options extends OptionSelection
 
     /**
      * @param list<string>|OptionDefault $allowLosses
-     * @param list<ExtensionDefinition|string>|OptionDefault $extensions
+     * @param list<ExtensionDefinition|ExtensionProvider|string>|OptionDefault $extensions
      * @param array<string, string>|OptionDefault|null $labels
      * @param list<Platform>|OptionDefault $platforms
      * @param array<string, RuleState|bool>|OptionDefault $rules
@@ -203,7 +204,7 @@ final readonly class Options extends OptionSelection
     }
 
     /**
-     * @param list<ExtensionDefinition|string>|OptionDefault $extensions
+     * @param list<ExtensionDefinition|ExtensionProvider|string>|OptionDefault $extensions
      * @param list<Platform>|OptionDefault $platforms
      * @param array<string, RuleState|bool>|OptionDefault $rules
      */
@@ -215,7 +216,7 @@ final readonly class Options extends OptionSelection
         array|OptionDefault $rules,
         bool|OptionDefault $upgrade,
     ): void {
-        $this->extensions = $extensions === OptionDefault::Unset ? [] : $extensions;
+        $this->extensions = $extensions === OptionDefault::Unset ? [] : self::definitionsOf($extensions);
         $this->headingIds = $headingIds === OptionDefault::Unset ? HeadingIds::KeepCase : $headingIds;
         $this->includes = $includes === OptionDefault::Unset ? null : $includes;
         $this->platforms = $platforms === OptionDefault::Unset ? [] : $platforms;
@@ -495,6 +496,27 @@ final readonly class Options extends OptionSelection
         }
 
         return $input;
+    }
+
+    /**
+     * The registrations of an `extensions` list, with each provider (a bundle) expanded in place.
+     *
+     * @param list<ExtensionDefinition|ExtensionProvider|string> $extensions
+     *
+     * @return list<ExtensionDefinition|string>
+     */
+    private static function definitionsOf(array $extensions): array
+    {
+        $out = [];
+        foreach ($extensions as $item) {
+            if ($item instanceof ExtensionProvider) {
+                array_push($out, ...array_values($item->definitions()));
+            } else {
+                $out[] = $item;
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<ExtensionDefinition|string> */

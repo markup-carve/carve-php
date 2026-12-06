@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -58,7 +59,7 @@ final class PublicApiTest extends TestCase
     public function testParseAndRenderTakeSourceOrTree(): void
     {
         $tree = Carve::parse("# T\n\n[T][]\n", Opts::of(['headingIds' => 'lower']));
-        $this->assertSame('document', $tree->type);
+        $this->assertSame('document', $tree->type()->value);
         $want = "<h1 id=\"t\">T</h1>\n<p><a href=\"#t\">T</a></p>";
         $this->assertSame($want, Carve::render("# T\n\n[T][]\n", ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
         $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
@@ -99,7 +100,7 @@ final class PublicApiTest extends TestCase
         $parsed = Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n");
         $this->assertSame(['duplicate-id'], $parsed->codes());
         $layout = Carve::parseWithLayout("- a\n");
-        $this->assertSame('document', $layout->tree->type);
+        $this->assertSame('document', $layout->tree->type()->value);
         $this->assertIsArray($layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
@@ -195,7 +196,7 @@ final class PublicApiTest extends TestCase
         $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
         $this->assertSame($want, Carve::render(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$embed]])), ...Opts::render(['extensions' => [$embed]])));
         Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['extensions' => [$embed]]));
-        $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['extensions' => [$embed]])));
+        $this->assertSame($want, Carve::render(Carve::decodeTree($json, new Options(extensions: [$embed])), new Options(extensions: [$embed])));
         $this->expectException(TreeError::class);
         Carve::decodeTree($json);
     }
@@ -266,11 +267,11 @@ final class PublicApiTest extends TestCase
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), TreeError::class],
             'bad layout' => [static fn () => Carve::validateLayout('{'), LayoutError::class],
             'unspellable' => [
-                static fn () => Carve::write(Opts::doc([
+                static fn () => Engine::write([
                     'type' => 'document',
                     'astVersion' => '2.0',
                     'children' => [['type' => 'raw_inline', 'format' => 'html', 'value' => 'x']],
-                ])),
+                ]),
                 CarveWriteError::class,
             ],
         ];

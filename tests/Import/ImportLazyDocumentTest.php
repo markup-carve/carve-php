@@ -88,7 +88,7 @@ final class ImportLazyDocumentTest extends TestCase
 
         $this->assertInstanceOf(ImportResult::class, $copy);
         $this->assertSame($expected, $copy->document);
-        $this->assertSame('document', $copy->tree->type);
+        $this->assertSame('document', $copy->tree->type()->value);
         $this->assertSame($expected, $clone->document);
     }
 
@@ -162,7 +162,7 @@ final class ImportLazyDocumentTest extends TestCase
     {
         $result = HtmlImporter::import(str_repeat('<em>', Tables::INLINE_DEPTH - 1) . 'a');
 
-        $this->assertSame('paragraph', $result->tree->children[0]->type ?? null);
+        $this->assertSame('paragraph', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testTheArrayDepthCheckCountsAsTheReader(): void
@@ -188,7 +188,7 @@ final class ImportLazyDocumentTest extends TestCase
         $program = 'require ' . var_export($autoload, true) . '; '
             . '$result = \\MarkupCarve\\Carve\\Carve::importDocument(str_repeat("<p><em>a</em></p>\n", 32000)); '
             . '$first = $result->tree->children[0]; '
-            . 'echo count($result->tree->children), ":", $first->type, ":", $first->children[0]->type, ":", strlen($result->source);';
+            . 'echo count($result->tree->children), ":", $first->type()->value, ":", $first->children[0]->type()->value, ":", strlen($result->source);';
 
         $process = proc_open([PHP_BINARY, '-d', 'memory_limit=128M', '-r', $program], [
             0 => ['pipe', 'r'],

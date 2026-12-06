@@ -58,13 +58,13 @@ final class ListTableImportTest extends TestCase
     public function testTableOfParagraphCellsStaysAPipeTable(): void
     {
         $result = Carve::importHtml('<table><tr><td><p>x</p></td><td>y</td></tr></table>', Opts::of(['listTable' => true]));
-        self::assertSame('table', $result->tree->children[0]->type ?? null);
+        self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testOffByDefault(): void
     {
         $result = Carve::importHtml('<table><tr><td><ul><li>a</li></ul></td></tr></table>');
-        self::assertSame('table', $result->tree->children[0]->type ?? null);
+        self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testHtmlOnly(): void

@@ -35,7 +35,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
         $input = str_repeat($part . "\n", $copies);
         $expected = substr($input, 0, -1);
         $program = '$s=' . var_export($input, true) . ';'
-            . '$r=\\MarkupCarve\\Carve\\Carve::importDocument($s,["from"=>"djot"]);'
+            . '$r=\\MarkupCarve\\Carve\\Carve::importDocument($s,null,new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot")));'
             . 'echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 
@@ -47,7 +47,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
     {
         $file = dirname(__DIR__) . '/fixtures/import/djot-superscript-6654.txt';
         $program = '$r=\\MarkupCarve\\Carve\\Carve::importDocument(file_get_contents(' . var_export($file, true)
-            . '),["from"=>"djot"]); echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
+            . '),null,new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot"))); echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 
         self::assertSame('20bb22876d4677f08250d2a96005f1a274ba48ed9995091925623ffbabd4b881', $sourceHash);
@@ -59,7 +59,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
         $file = dirname(__DIR__) . '/fixtures/import/djot-superscript-6654.txt';
         $program = '$lines=explode("\n",file_get_contents(' . var_export($file, true) . '));'
             . '$s=$lines[0]."\n".$lines[1]."\n\n:::\n";'
-            . '$r=\\MarkupCarve\\Carve\\Carve::importDocument($s,["from"=>"djot"]);'
+            . '$r=\\MarkupCarve\\Carve\\Carve::importDocument($s,null,new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot")));'
             . 'echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 

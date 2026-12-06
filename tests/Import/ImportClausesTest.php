@@ -55,7 +55,7 @@ final class ImportClausesTest extends TestCase
     {
         $result = Carve::importHtml('<p onclick="x()">a</p>');
         $this->assertInstanceOf(ImportResult::class, $result);
-        $this->assertSame('document', $result->tree->type);
+        $this->assertSame('document', $result->tree->type()->value);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
         $entry = $result->diagnostics[0]->toArray();
         $this->assertSame('render-loss', $entry['channel']);
@@ -102,7 +102,7 @@ final class ImportClausesTest extends TestCase
     {
         $html = str_repeat('<blockquote>', 200) . 'a' . str_repeat('</blockquote>', 200);
 
-        $this->assertSame('document', HtmlImporter::import($html)->tree->type);
+        $this->assertSame('document', HtmlImporter::import($html)->tree->type()->value);
     }
 
     public function testC2M006MixedPlainBlockOpenersAreRefused(): void
@@ -123,7 +123,7 @@ final class ImportClausesTest extends TestCase
     {
         $html = str_repeat('<blockquote>', 200) . '<ul></ul>' . str_repeat('</blockquote>', 200);
 
-        $this->assertSame('document', HtmlImporter::import($html)->tree->type);
+        $this->assertSame('document', HtmlImporter::import($html)->tree->type()->value);
     }
 
     public function testC2M006UnlistedFootnotesSectionKeepsContentAndChecksDepth(): void
@@ -152,7 +152,7 @@ final class ImportClausesTest extends TestCase
             return [$wrap(150, $include)];
         };
 
-        $this->assertSame('document', HtmlImporter::import('', finish: $finish)->tree->type);
+        $this->assertSame('document', HtmlImporter::import('', finish: $finish)->tree->type()->value);
     }
 
     public function testC2M013RunOfImagesGivesOneImageParagraphEach(): void
