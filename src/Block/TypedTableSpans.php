@@ -17,18 +17,66 @@ final class TypedTableSpans
      */
     private array $previous = [];
 
-    public function __construct(private int $headRows)
+    private int $headRows = 0;
+
+    /**
+     * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
+     */
+    public function prepare(array $rows): int
     {
+        $this->headRows = $this->countHeaderRows($rows);
+        foreach ($rows as $rowIndex => $row) {
+            $this->prepareRow($row, $rowIndex);
+        }
+
+        return $this->headRows;
     }
 
     /**
      * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
      */
-    public function prepare(array $rows): void
+    private function countHeaderRows(array $rows): int
     {
-        foreach ($rows as $rowIndex => $row) {
-            $this->prepareRow($row, $rowIndex);
+        $head = 0;
+        $above = [];
+        $aboveSingle = [];
+        foreach ($rows as $row) {
+            $current = [];
+            $single = [];
+            $cover = [];
+            $tall = [];
+            $hasHeader = false;
+            $hasOther = false;
+            for ($column = 0, $width = count($row->cells); $column < $width; $column++) {
+                $cell = $row->cells[$column];
+                $left = $cover[$column - 1] ?? null;
+                if ($cell->mark === '<' && $left !== null && !($tall[$left] ?? false)) {
+                    $current[$column] = $current[$left];
+                    $cover[$column] = $left;
+                    $single[$column] = false;
+                    $single[$left] = false;
+                    $hasHeader = $hasHeader || $cell->header;
+
+                    continue;
+                }
+                $aboveCell = $head > 0 && ($above[$column] ?? false) && ($aboveSingle[$column] ?? false);
+                $validUp = $cell->mark === '^' && $aboveCell;
+                $hasHeader = $hasHeader || $cell->header;
+                $hasOther = $hasOther || !$validUp && !$cell->header;
+                $current[$column] = $validUp ? $above[$column] : $cell->header;
+                $cover[$column] = $column;
+                $single[$column] = true;
+                $tall[$column] = $validUp;
+            }
+            if (!$hasHeader || $hasOther) {
+                break;
+            }
+            $head++;
+            $above = $current;
+            $aboveSingle = $single;
         }
+
+        return $head;
     }
 
     private function prepareRow(TableItem $row, int $rowIndex): void

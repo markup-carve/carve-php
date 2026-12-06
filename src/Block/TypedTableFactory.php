@@ -43,8 +43,7 @@ final class TypedTableFactory
                 $rows[] = $item;
             }
         }
-        $headCount = $this->headCount($rows);
-        (new TypedTableSpans($headCount))->prepare($rows);
+        $headCount = (new TypedTableSpans())->prepare($rows);
         $rowIndex = 0;
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
@@ -170,39 +169,6 @@ final class TypedTableFactory
                 throw new LogicException('Typed joined table cells are not implemented');
             }
         }
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
-     */
-    private function headCount(array $rows): int
-    {
-        $count = 0;
-        foreach ($rows as $row) {
-            if (!$this->isHeader($row)) {
-                break;
-            }
-            $count++;
-        }
-
-        return $count;
-    }
-
-    private function isHeader(TableItem $row): bool
-    {
-        if ($row->cells === []) {
-            return false;
-        }
-        foreach ($row->cells as $cell) {
-            if (!$cell->header) {
-                return false;
-            }
-            if ($cell->mark !== '') {
-                throw new LogicException('Typed header span marks are not implemented');
-            }
-        }
-
-        return true;
     }
 
     private function row(TableItem $item): TableRow
