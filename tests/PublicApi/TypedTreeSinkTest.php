@@ -259,6 +259,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertTrue($sink->hasInclude);
     }
 
+    public function testIncludeColumnNamesRepairNulBeforeTypedClosure(): void
+    {
+        $source = "{{ file.txt @cols:\"a\0b\" }}\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $include = $sink->root->children[0];
+        self::assertInstanceOf(IncludeNode::class, $include);
+        self::assertSame(['a�b'], $include->options?->cols);
+    }
+
     public function testSnippetDefinitionClosesWithTypedInlineChild(): void
     {
         $source = '{$term .short}: hello';
@@ -272,6 +284,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(['short'], $snippet->attrs?->classes);
         self::assertSame('hello', $snippet->children[0]->value);
         self::assertTrue($sink->hasSnippetDefinition);
+    }
+
+    public function testSnippetSemanticAttributeVariantsMergeAtClosure(): void
+    {
+        $source = '{$x abbr=a Abbr=b}: text';
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $snippet = $sink->root->children[0];
+        self::assertInstanceOf(SnippetDefinition::class, $snippet);
+        self::assertSame([['abbr', 'b']], $snippet->attrs?->keyValues);
     }
 
     public function testLeafExtensionClosesWithTypedInlineChild(): void

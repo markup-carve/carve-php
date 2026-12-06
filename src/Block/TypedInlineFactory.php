@@ -100,16 +100,12 @@ final class TypedInlineFactory
     private function snippetAttrs(Frame $frame): ?SnippetDefinitionAttrs
     {
         $attrs = $frame->attrs;
-        if ($attrs === null || ($attrs->classes === [] && $attrs->pairs === [])) {
+        $closed = $attrs?->finishTyped();
+        if ($closed === null || ($closed->classes === null && $closed->keyValues === null)) {
             return null;
         }
-        $classes = array_values(array_map(Utf8::repairIfNeeded(...), $attrs->classes));
-        $pairs = [];
-        foreach ($attrs->pairs as [$key, $value]) {
-            $pairs[] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
-        }
 
-        return new SnippetDefinitionAttrs($classes === [] ? null : $classes, $pairs === [] ? null : $pairs);
+        return new SnippetDefinitionAttrs($closed->classes, $closed->keyValues);
     }
 
     public function withCaption(Node $target, Frame $caption, Frame $frame): Node

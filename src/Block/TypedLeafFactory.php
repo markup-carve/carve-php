@@ -200,13 +200,33 @@ final class TypedLeafFactory
             }
         }
 
+        return $this->normalizedIncludeOptions($lines, $region, $rows, $cols, $shift, $code);
+    }
+
+    /**
+     * @param string|null $lines
+     * @param string|null $region
+     * @param string|null $rows
+     * @param list<string>|string|null $cols
+     * @param string|int|null $shift
+     * @param string|bool|null $code
+     */
+    private function normalizedIncludeOptions(
+        ?string $lines,
+        ?string $region,
+        ?string $rows,
+        array|string|null $cols,
+        string|int|null $shift,
+        string|bool|null $code,
+    ): IncludeNodeOptions {
         return new IncludeNodeOptions(
-            lines: $lines,
-            region: $region,
-            rows: $rows,
-            cols: $cols,
-            shift: $shift,
-            code: $code,
+            lines: $lines === null ? null : Utf8::repairIfNeeded($lines),
+            region: $region === null ? null : Utf8::repairIfNeeded($region),
+            rows: $rows === null ? null : Utf8::repairIfNeeded($rows),
+            cols: is_array($cols) ? array_map(Utf8::repairIfNeeded(...), $cols)
+                : ($cols === null ? null : Utf8::repairIfNeeded($cols)),
+            shift: is_string($shift) ? Utf8::repairIfNeeded($shift) : $shift,
+            code: is_string($code) ? Utf8::repairIfNeeded($code) : $code,
         );
     }
 
