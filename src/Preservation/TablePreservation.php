@@ -28,7 +28,7 @@ final class TablePreservation
      */
     private const DEFAULT_MAX = 100;
 
-    private readonly TableTarget $target;
+    public readonly TableTarget $target;
 
     private readonly int $max;
 
@@ -39,7 +39,7 @@ final class TablePreservation
      *
      * @var array<string, mixed>
      */
-    private readonly array $renderOptions;
+    public readonly array $renderOptions;
 
     private readonly Options $settings;
 
@@ -94,7 +94,8 @@ final class TablePreservation
     }
 
     /**
-     * Assesses, then renders the same tree with the target renderer; a strict refusal renders nothing.
+     * Assesses, then renders the same tree with the target renderer; a strict refusal renders nothing. `Carve` renders an
+     * HTML source itself, from its one parse.
      *
      * @param \MarkupCarve\Carve\Node|string $sourceOrTree
      */
@@ -102,9 +103,8 @@ final class TablePreservation
     {
         $tree = is_string($sourceOrTree) ? Carve::parse($sourceOrTree, $this->parseOptions()) : $sourceOrTree;
         $report = $this->assess($tree);
-        $input = is_string($sourceOrTree) && $this->target === TableTarget::Html ? $sourceOrTree : $tree;
         if ($this->target === TableTarget::Html) {
-            $rendered = Carve::renderWithDiagnostics($input, $this->renderOptions);
+            $rendered = Carve::renderWithDiagnostics($tree, $this->renderOptions);
 
             return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
         }
@@ -119,15 +119,13 @@ final class TablePreservation
     }
 
     /**
-     * The options of the render that also shape the parse.
+     * The export options that also shape the parse.
      *
      * @return array<string, mixed>
      */
     private function parseOptions(): array
     {
-        $names = $this->target === TableTarget::Html ? ['extensions', 'includes', 'headingIds'] : ['extensions'];
-
-        return array_intersect_key($this->renderOptions, array_flip($names));
+        return array_intersect_key($this->renderOptions, ['extensions' => true]);
     }
 
     /**

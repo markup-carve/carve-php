@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
+use LogicException;
 use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -249,15 +251,22 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param array<string, mixed> $options
+     * @param \Closure(\MarkupCarve\Carve\Node): void|null $assess Reads the parsed tree of a source before it renders.
      */
-    private static function renderDetailed(Node|array|string $input, array $transforms, array $options): RenderResult
-    {
+    private static function renderDetailed(
+        Node|array|string $input,
+        array $transforms,
+        array $options,
+        ?Closure $assess = null,
+    ): RenderResult {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $assess ??= static function (Node $doc): void {
+        };
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
-            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess),
         );
     }
 
@@ -265,14 +274,16 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Options $opts
+     * @param \Closure(\MarkupCarve\Carve\Node): void $assess
      */
-    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
+    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts, Closure $assess): RenderResult
     {
         $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         if (is_string($input)) {
             $source = $input;
             self::checkRenderInput($source, $opts);
             [$doc, $findings, $facts] = self::parsed($source, $opts, true);
+            $assess($doc);
             // carve#7241: the TOC placement budget measures authored title nodes with their positions.
             $doc->layout['transformSource'] = $source;
         } else {
@@ -1344,6 +1355,8 @@ final class Carve
      * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
      * @param array<string, mixed> $options As for `assessTablePreservation()`.
      *
+     * @throws \LogicException
+     *
      * @return \MarkupCarve\Carve\Preservation\TablePreservationOutput
      */
     public static function renderWithTablePreservation(
@@ -1351,7 +1364,19 @@ final class Carve
         TableTarget|string $target,
         array $options = [],
     ): TablePreservationOutput {
-        return (new TablePreservation($target, $options))->render($sourceOrTree);
+        $run = new TablePreservation($target, $options);
+        if (!is_string($sourceOrTree) || $run->target !== TableTarget::Html) {
+            return $run->render($sourceOrTree);
+        }
+        // C2-T-075: one parse of the source is both assessed and rendered.
+        $report = null;
+        $rendered = self::renderDetailed($sourceOrTree, [], $run->renderOptions, static function (Node $doc) use ($run, &$report): void {
+            $report = $run->assess($doc);
+        });
+
+        $report ??= throw new LogicException('source not assessed');
+
+        return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
     }
 
     /**

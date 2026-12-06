@@ -40,7 +40,7 @@ final class TableAttributes
         private readonly TableTarget $target,
         private readonly bool $tableDropped,
         private readonly bool $sourceLines,
-        private readonly Options $urlPolicy,
+        private readonly Options $settings,
     ) {
         $this->reason = $target === TableTarget::Markdown ? TableReason::Conditional : TableReason::Omitted;
     }
@@ -71,7 +71,7 @@ final class TableAttributes
         foreach ($attrs->pairs as $at => [$name, $value]) {
             if (
                 $all || $this->htmlOmits($node, $name, $value, $rowHead, $inHead)
-                || AttrWriter::blanksValue(strtolower($name), $value, $this->urlPolicy)
+                || AttrWriter::blanksValue(strtolower($name), $value, $this->settings)
             ) {
                 $this->findings->add($path . '/attrs/keyValues/' . $at, TableField::Attributes, $this->reason);
             }
@@ -105,6 +105,7 @@ final class TableAttributes
             || ($node->type === 'table' && isset(self::TABLE_KEYS[$key]))
             || self::cellStructural($node, $key, $value, $rowHead, $inHead)
             || ($key === 'data-source-line' && $this->sourceLines && self::positioned($node) && $node->type !== 'table_cell')
+            || ($key === 'style' && $this->settings->stripAuthoredStyle)
             || AttrWriter::omitsName($key);
     }
 

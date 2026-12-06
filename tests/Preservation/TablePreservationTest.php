@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Preservation;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
@@ -201,6 +202,35 @@ final class TablePreservationTest extends TestCase
         $ansi = Carve::renderWithTablePreservation(self::CAPTIONED, 'ansi', ['useColors' => false]);
         $this->assertStringNotContainsString("\e[", $ansi->output);
         $this->assertSame(4, $ansi->preservation->totalDiagnostics);
+    }
+
+    /**
+     * C2-T-075: an HTML source is parsed once, so the report and the output describe the same include result.
+     */
+    public function testHtmlSourceIsParsedOnce(): void
+    {
+        $resolver = new class implements IncludeResolver {
+            public int $calls = 0;
+
+            public function resolve(array $request): array
+            {
+                $this->calls++;
+
+                return ['text' => $this->calls === 1 ? "{onclick=x}\n| a |\n" : "plain\n", 'id' => 'mem:x'];
+            }
+        };
+        $output = Carve::renderWithTablePreservation('{{ x.crv }}', 'html', ['includes' => $resolver]);
+        $this->assertSame(1, $resolver->calls);
+        $this->assertStringContainsString('<table>', $output->output);
+        $this->assertSame(1, $output->preservation->totalDiagnostics);
+    }
+
+    public function testStrippedAuthoredStyleIsReported(): void
+    {
+        $tree = Carve::parse("{style=\"color:red\"}\n| a |\n");
+        $this->assertSame(0, Carve::assessTablePreservation($tree, 'html')->totalDiagnostics);
+        $report = Carve::assessTablePreservation($tree, 'html', ['stripAuthoredStyle' => true]);
+        $this->assertSame('/children/0/attrs/keyValues/0', $report->diagnostics[0]->path ?? null);
     }
 
     public function testSuppliedTreeIsUnchanged(): void
