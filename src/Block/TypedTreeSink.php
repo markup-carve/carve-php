@@ -17,6 +17,14 @@ final class TypedTreeSink implements Sink
 {
     public ?Document $root = null;
 
+    public bool $hasDefinition = false;
+
+    public bool $hasInclude = false;
+
+    public bool $hasSnippetUse = false;
+
+    public bool $hasSnippetDefinition = false;
+
     private TypedLeafFactory $leaves;
 
     /**
@@ -41,6 +49,9 @@ final class TypedTreeSink implements Sink
         }
         $frame->handle = new TypedFrameBuilder($frame);
         $this->stack[] = $frame->handle;
+        if ($frame->kind === Frame::FOOTNOTE) {
+            $this->hasDefinition = true;
+        }
     }
 
     public function leaf(Frame $frame, Frame $parent): void
@@ -50,6 +61,15 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed parent frame is missing');
         }
         $builder->children[] = $this->leaves->create($frame);
+        if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
+            $this->hasDefinition = true;
+        } elseif ($frame->kind === Frame::INCLUDE) {
+            $this->hasInclude = true;
+        } elseif ($frame->kind === Frame::SNIPPET_USE) {
+            $this->hasSnippetUse = true;
+        } elseif ($frame->kind === Frame::SNIPPET_DEF) {
+            $this->hasSnippetDefinition = true;
+        }
     }
 
     public function exit(Frame $frame): void

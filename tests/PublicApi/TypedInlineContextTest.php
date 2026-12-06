@@ -19,6 +19,7 @@ final class TypedInlineContextTest extends TestCase
         (new BlockParser($sink))->parse($source);
 
         self::assertNotNull($sink->root);
+        self::assertTrue($sink->hasDefinition);
         $context = InlineContext::collectTyped($sink->root);
         self::assertArrayHasKey(Chars::fold('guide'), $context->linkKeys);
         self::assertSame('expansion', $context->abbreviations[Chars::fold('abbr')]);
