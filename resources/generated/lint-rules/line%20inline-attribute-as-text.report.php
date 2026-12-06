@@ -558,13 +558,48 @@ return function (): array {
         }
         return true;
     };
-    $functions['cb1c339eb3d1b8fa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['300ba00da7b6df89'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = self::sliceValue($record->attribute_scan_text ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), null, false);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^\\{(?:[^}"\'\\\\\\n]|"(?:[^"\\\\\\n]|\\\\[^\\n])*"|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*\'|\\\\[^\\n])*(?:"(?:[^"\\\\\\n]|\\\\[^\\n])*\\\\?$|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*\\\\?$)', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'slice' => 
+  array (
+    0 => 
+    array (
+      'f' => 'attribute_scan_text',
+    ),
+    1 => 
+    array (
+      'sub' => 
+      array (
+        0 => 
+        array (
+          'match' => 'block',
+        ),
+        1 => 
+        array (
+          'f' => 'start',
+        ),
+      ),
+    ),
+  ),
+), $record));
+        return true;
+    };
+    $functions['dcfaab6b6c47c298'] = function (stdClass $record) use (&$functions): mixed {
         static $pattern = null;
         $a = self::sliceValue($record->raw_body ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->body_start ?? null)), null, false);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^\\{(?:[^}"\'\\\\\\n]|"(?:[^"\\\\\\n]|\\\\[^\\n])*"|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*\'|\\\\[^\\n])*(?:"(?:[^"\\\\\\n]|\\\\[^\\n])*(?<end_double>\\\\\\}|\\})(?:[^}"\\\\\\n]|\\\\[^}\\n])*\\\\?$|\'(?:[^\'\\\\\\n]|\\\\[^\\n])*(?<end_single>\\\\\\}|\\})(?:[^}\'\\\\\\n]|\\\\[^}\\n])*\\\\?$)', '');
+        $pattern ??= self::pattern('^.*(?<end_brace>\\})[^}\\n]*$', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -593,15 +628,15 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['c434d11f5ccc480f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4a5e7a00e2572b1f'] = function (stdClass $record) use (&$functions): mixed {
         $a = $this->groups['block'][0] ?? null;
-        $b = (self::truthy($functions['cb1c339eb3d1b8fa']($record)) ? (self::truthy(self::compareValue('gt', $this->groups['end_double'][1] ?? null, 0)) ? $this->groups['end_double'][1] ?? null : $this->groups['end_single'][1] ?? null) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null)));
+        $b = (self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['dcfaab6b6c47c298']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null)));
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
             return NAN;
         }
         $sum = 0;
         $sum += self::integer($this->groups['block'][0] ?? null);
-        $sum += self::integer((self::truthy($functions['cb1c339eb3d1b8fa']($record)) ? (self::truthy(self::compareValue('gt', $this->groups['end_double'][1] ?? null, 0)) ? $this->groups['end_double'][1] ?? null : $this->groups['end_single'][1] ?? null) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))));
+        $sum += self::integer((self::truthy($functions['300ba00da7b6df89']($record)) ? (self::truthy($functions['dcfaab6b6c47c298']($record)) ? $this->groups['end_brace'][1] ?? null : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))) : (self::integer($this->groups['block'][1] ?? null) - self::integer($this->groups['block'][0] ?? null))));
         return $sum;
     };
     $functions['c717c6aebdaf6766'] = function (stdClass $record) use (&$functions): mixed {
