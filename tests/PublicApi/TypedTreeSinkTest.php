@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
@@ -36,14 +37,40 @@ final class TypedTreeSinkTest extends TestCase
 
     public function testUnsupportedBlocksRefuseWithoutReturningPartialTree(): void
     {
-        $sink = new TypedTreeSink("hello\n");
+        $sink = new TypedTreeSink("hello *world*\n");
         try {
-            (new BlockParser($sink))->parse("hello\n");
+            (new BlockParser($sink))->parse("hello *world*\n");
             self::fail('An unsupported block must refuse');
         } catch (LogicException $exception) {
-            self::assertSame('Frame kind cannot close as a typed leaf', $exception->getMessage());
+            self::assertSame('Tokenized inline closure is not implemented', $exception->getMessage());
         }
         self::assertNull($sink->root);
+    }
+
+    public function testPlainParagraphClosesToReadonlyTextAfterBlockPass(): void
+    {
+        $source = "hello world\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $paragraph = $sink->root->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        self::assertSame('hello world', $paragraph->children[0]->value);
+        self::assertSame(0, $paragraph->children[0]->pos?->startOffset);
+        self::assertSame(11, $paragraph->children[0]->pos?->endOffset);
+    }
+
+    public function testNestedPlainParagraphFinalizesInsideList(): void
+    {
+        $source = "- hello\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $list = $sink->root->children[0];
+        self::assertInstanceOf(ListNode::class, $list);
+        self::assertSame('hello', $list->children[0]->children[0]->children[0]->value);
     }
 
     public function testNestedQuoteClosesIntoItsParent(): void

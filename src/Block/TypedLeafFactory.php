@@ -36,6 +36,9 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Inline\Content;
+use MarkupCarve\Carve\Inline\Finisher;
+use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
@@ -150,6 +153,36 @@ final class TypedLeafFactory
             ),
             default => throw new LogicException('Frame kind cannot close as a typed inline parent'),
         };
+    }
+
+    /**
+     * The no-token inline case closes directly to a readonly text node.
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function plainInline(Frame $frame): array
+    {
+        if (count($frame->spans) !== 2) {
+            throw new LogicException('Multiline inline closure is not implemented');
+        }
+        [$start, $end] = $frame->spans;
+        $raw = substr($this->source, $start, max(0, $end - $start));
+        $value = Content::trimEnd($raw);
+        if ($value === '') {
+            return [];
+        }
+        if (strcspn($value, Scanner::SPECIALS) !== strlen($value) || Finisher::replaces($value)) {
+            throw new LogicException('Tokenized inline closure is not implemented');
+        }
+
+        return [
+            new Text(
+                Utf8::repairIfNeeded($value),
+                pos: $this->positions?->typedPosition($start, $start + strlen($value)),
+            ),
+        ];
     }
 
     /**

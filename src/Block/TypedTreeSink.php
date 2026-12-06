@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -31,6 +32,8 @@ final class TypedTreeSink implements Sink
      * @var list<\MarkupCarve\Carve\Block\TypedFrameBuilder>
      */
     private array $stack = [];
+
+    private bool $pendingInline = false;
 
     public function __construct(private string $source, bool $positions = true)
     {
@@ -60,6 +63,13 @@ final class TypedTreeSink implements Sink
         if (!$builder instanceof TypedFrameBuilder) {
             throw new LogicException('Typed parent frame is missing');
         }
+        if (in_array($frame->kind, [Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM], true)) {
+            $frame->handle = new TypedFrameBuilder($frame);
+            $builder->children[] = $frame->handle;
+            $this->pendingInline = true;
+
+            return;
+        }
         $builder->children[] = $this->leaves->create($frame);
         if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
             $this->hasDefinition = true;
@@ -79,7 +89,11 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            $this->root = new Document($this->leaves->blockChildren($builder->children), '2.0', strlen($this->source));
+            if ($this->pendingInline && $this->hasDefinition) {
+                throw new LogicException('Inline definitions need typed pairing closure');
+            }
+            $children = $this->closedChildren($builder);
+            $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
 
             return;
         }
@@ -87,7 +101,42 @@ final class TypedTreeSink implements Sink
         if ($parent === null) {
             throw new LogicException('Typed parent frame is missing');
         }
-        $parent->children[] = $this->leaves->container($frame, $builder->children);
+        $parent->children[] = $this->hasPendingChild($builder)
+            ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
+    }
+
+    private function hasPendingChild(TypedFrameBuilder $builder): bool
+    {
+        foreach ($builder->children as $child) {
+            if ($child instanceof TypedFrameBuilder) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function closedChildren(TypedFrameBuilder $builder): array
+    {
+        $children = [];
+        foreach ($builder->children as $child) {
+            $children[] = $child instanceof TypedFrameBuilder ? $this->closePending($child) : $child;
+        }
+
+        return $children;
+    }
+
+    private function closePending(TypedFrameBuilder $builder): Node
+    {
+        $frame = $builder->frame;
+        if (in_array($frame->kind, [Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM], true)) {
+            return $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame));
+        }
+
+        return $this->leaves->container($frame, $this->closedChildren($builder));
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void

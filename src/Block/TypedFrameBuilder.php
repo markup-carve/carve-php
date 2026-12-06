@@ -12,7 +12,7 @@ namespace MarkupCarve\Carve\Block;
 final class TypedFrameBuilder
 {
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Node>
+     * @var list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Block\TypedFrameBuilder>
      */
     public array $children = [];
 
