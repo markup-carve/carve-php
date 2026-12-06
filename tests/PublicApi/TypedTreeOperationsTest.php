@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Value\DocumentData;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TypedTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,6 +67,46 @@ final class TypedTreeOperationsTest extends TestCase
             Engine::includeDependencies(Engine::parse($source, []), []),
             Carve::includeDependencies(Carve::parse($source)),
         );
+    }
+
+    /**
+     * @return array<string, array{\MarkupCarve\Carve\Ast\Generated\Document}>
+     */
+    public static function payloads(): array
+    {
+        $out = ['empty document data' => [new Document([], '2.0', data: new DocumentData([]))]];
+        foreach (['{}', '{"a":{}}', '[{}]', '[]', '{"a":[{"b":{}}]}'] as $json) {
+            $out['document data ' . $json] = [new Document([], '2.0', data: new DocumentData(['x.y' => new JsonValue($json)]))];
+            $out['node data ' . $json] = [
+                new Document([new Paragraph([new Text('t', data: new NodeData(['x.y' => new JsonValue($json)]))])], '2.0'),
+            ];
+        }
+
+        return $out;
+    }
+
+    #[DataProvider('payloads')]
+    public function testJsonObjectsStayObjects(Document $document): void
+    {
+        $engine = TypedTree::toInternal($document);
+
+        $this->assertSame(Engine::encodeTree($engine), Carve::encodeTree($document));
+        $this->assertSame(Engine::encodeEnvelope($engine), Carve::encodeEnvelope($document));
+        $this->assertSame(
+            self::refusal(static fn () => Engine::validateTree($engine)),
+            self::refusal(static fn () => Carve::validateTree($document)),
+        );
+    }
+
+    private static function refusal(callable $validate): string
+    {
+        try {
+            $validate();
+        } catch (TreeError $e) {
+            return $e->getMessage();
+        }
+
+        return '';
     }
 
     public function testATreeWithoutPositionsEncodesWithoutThem(): void

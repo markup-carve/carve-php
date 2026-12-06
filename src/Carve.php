@@ -448,7 +448,7 @@ final class Carve
      */
     public static function encodeTree(Document $tree): string
     {
-        return TreeEncoder::canonical((new ReadonlyInput())->tree($tree));
+        return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($tree));
     }
 
     /**
@@ -456,7 +456,7 @@ final class Carve
      */
     public static function encodeEnvelope(Document $tree): string
     {
-        return (new Envelope())->json((new ReadonlyInput())->tree($tree));
+        return (new Envelope())->json((new ReadonlyInput(jsonObjects: true))->tree($tree));
     }
 
     /**
@@ -501,7 +501,7 @@ final class Carve
 
             return;
         }
-        Engine::validateTree((new ReadonlyInput())->tree($tree), $treeOptions);
+        Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), $treeOptions);
     }
 
     /**
