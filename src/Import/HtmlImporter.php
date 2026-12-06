@@ -674,12 +674,15 @@ final class HtmlImporter
         $pending = [$document];
         while (($node = array_pop($pending)) !== null) {
             $type = $node['type'] ?? null;
+            if ($type === 'autolink') {
+                return true;
+            }
             if (is_string($type) && isset(self::QUOTED_TITLES[$type]) && self::quotesInTitle($node['title'] ?? null)) {
                 return true;
             }
             $children = $node['children'] ?? null;
             foreach (is_array($children) ? $children : [] as $child) {
-                if (is_array($child) && isset($child['children'])) {
+                if (is_array($child)) {
                     $pending[] = $child;
                 }
             }
