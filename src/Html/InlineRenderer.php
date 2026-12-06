@@ -78,6 +78,13 @@ final class InlineRenderer
 
     private int $linkDepth = 0;
 
+    /**
+     * The `data-carve-ref-attrs` value of each definition, by object id.
+     *
+     * @var array<int, string>
+     */
+    private array $definitionText = [];
+
     private int $abbrSpan = 0;
 
     private string $moved = '';
@@ -854,7 +861,7 @@ final class InlineRenderer
             $structural[] = ['rel', $rel];
         }
         if ($this->o->roundtrip && $key !== null) {
-            $structural = array_merge($structural, self::refCarriers($node, $key, $def));
+            $structural = array_merge($structural, $this->refCarriers($node, $key, $def));
         }
 
         return $structural;
@@ -867,7 +874,7 @@ final class InlineRenderer
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private static function refCarriers(Node $node, string $key, ?Node $def): array
+    private function refCarriers(Node $node, string $key, ?Node $def): array
     {
         $out = [['data-carve-ref', $key]];
         $form = $node->f['refForm'] ?? null;
@@ -877,14 +884,20 @@ final class InlineRenderer
             $out[] = ['data-carve-ref-shortcut', null];
         }
         // C2-H-224: what the definition merged in, so an import can give it back to the definition.
-        $defAttrs = $def?->f['attrs'] ?? null;
-        $defLang = $def?->f['lang'] ?? null;
-        $given = self::attributeText($defAttrs instanceof Attrs ? $defAttrs : null, is_string($defLang) ? $defLang : null);
+        $given = $def === null ? '' : $this->definitionText[spl_object_id($def)] ??= self::definitionText($def);
         if ($given !== '') {
             $out[] = ['data-carve-ref-attrs', $given];
         }
 
         return $out;
+    }
+
+    private static function definitionText(Node $def): string
+    {
+        $attrs = $def->f['attrs'] ?? null;
+        $lang = $def->f['lang'] ?? null;
+
+        return self::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
@@ -1103,7 +1116,7 @@ final class InlineRenderer
             $structural[] = ['title', $tooltip];
         }
         if ($this->o->roundtrip && is_string($key)) {
-            $structural = array_merge($structural, self::refCarriers($node, $key, $def));
+            $structural = array_merge($structural, $this->refCarriers($node, $key, $def));
         }
 
         $attributes = $this->aw->build(

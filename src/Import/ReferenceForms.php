@@ -254,8 +254,12 @@ final class ReferenceForms
     private static function simpleSpelling(array $node, array $defined): ?bool
     {
         $key = $node['key'] ?? null;
-        // C2-H-185: an attribute block can make the reference a span, so only the read-back decides.
-        if (!is_string($key) || isset($node['attrs']) || isset($node['lang']) || isset($node['dir'])) {
+        if (!is_string($key)) {
+            return null;
+        }
+        // C2-H-185: an attribute block can make a shortcut a span, so only the read-back decides; behind `[]` it attaches.
+        $attributed = isset($node['attrs']) || isset($node['lang']) || isset($node['dir']);
+        if ($attributed && ($node['refForm'] ?? null) !== 'collapsed') {
             return null;
         }
         if (($node['refForm'] ?? null) === 'shortcut' && !isset($defined[$key])) {
