@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Json\TypedSources;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Render profiles on the readonly path (C2-H-129, C2-H-163 to C2-H-167): what a profile admits, the inline nodes and the
+ * document blocks it degrades, and the `rel` words it adds, as the engine writes them.
+ */
+final class TypedProfileRenderTest extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
+     */
+    public static function documents(): array
+    {
+        return [
+            'comment: admitted prose and a link with rel' => [
+                "Some *strong* and _em_ text with `code` and [a link](https://e.com){rel=\"me\"}.\n\n- one\n- two\n",
+                RenderProfile::Comment,
+            ],
+            'comment: smart punctuation and an image degrade inline' => [
+                "It's \"quoted\" -- with ![alt](i.png) and <https://e.com> and @ann.\n",
+                RenderProfile::Comment,
+            ],
+            'comment: a denied link writes its text' => [
+                "[run](javascript:alert(1)) and <javascript:x>\n",
+                RenderProfile::Comment,
+            ],
+            'comment: a heading and a table at the top degrade' => [
+                "# Title\n\nText.\n\n| a | b |\n| 1 | 2 |\n\n***\n",
+                RenderProfile::Comment,
+            ],
+            'minimal: links degrade, mentions do not link' => [
+                "See [here](https://e.com) and @ann and #tag.\n\n> quoted\n",
+                RenderProfile::Minimal,
+            ],
+            'minimal: a code block and a definition list degrade' => [
+                "``` php\necho 1;\n```\n\n: term\n  : description\n",
+                RenderProfile::Minimal,
+            ],
+            'article: raw content is denied' => [
+                "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
+                RenderProfile::Article,
+            ],
+        ];
+    }
+
+    #[DataProvider('documents')]
+    public function testAProfileIsWrittenFromTheReadonlyNodes(string $source, RenderProfile $profile): void
+    {
+        $doc = Carve::parse($source);
+        $options = new Options(profile: $profile);
+
+        $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+        $host = new PhpRender(xhtml: true);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), Carve::render($doc, $options, $host));
+    }
+
+    public function testCommentLinksCarryTheProfileRelWords(): void
+    {
+        $doc = Carve::parse("[a](https://e.com){rel=\"me nofollow\"} and <https://f.com>\n");
+
+        $html = Carve::render($doc, new Options(profile: RenderProfile::Comment));
+
+        self::assertStringContainsString('rel="me nofollow ugc"', $html);
+        self::assertStringContainsString('<a href="https://f.com" rel="nofollow ugc">', $html);
+    }
+
+    /**
+     * A container whose one block the profile degrades writes it on its own line, and a numbered note counts the whole
+     * tree: both are the engine's.
+     *
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
+     */
+    public static function enginePathDocuments(): array
+    {
+        return [
+            'a degraded block in a quote' => ["> # Heading\n", RenderProfile::Comment],
+            'a degraded block in a list item' => ["- ``` php\n  x\n  ```\n", RenderProfile::Minimal],
+            'nesting past the limit' => ["> > > > > deep\n", RenderProfile::Comment],
+            'a footnote' => ["Text[^n].\n\n[^n]: Note.\n", RenderProfile::Comment],
+        ];
+    }
+
+    #[DataProvider('enginePathDocuments')]
+    public function testWhatTheReadonlyPathDoesNotDegradeTakesTheEnginePath(string $source, RenderProfile $profile): void
+    {
+        $doc = Carve::parse($source);
+        $options = new Options(profile: $profile);
+
+        self::assertNull((new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+    }
+
+    /**
+     * Every degraded node is a loss: a render that reports losses, or fails on them, takes the engine path.
+     */
+    public function testADegradedNodeIsTheEnginePathsLoss(): void
+    {
+        $doc = Carve::parse("It's # here.\n\n# Title\n");
+        $strict = new Options(profile: RenderProfile::Comment, strictLosses: true);
+
+        self::assertNull((new TypedHtmlRenderer($strict->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $options = new Options(profile: RenderProfile::Comment);
+        $expected = Engine::renderWithDiagnostics(TypedSources::input($doc), $options);
+        $result = Carve::renderWithDiagnostics($doc, $options);
+        self::assertNotSame([], $result->diagnostics);
+        self::assertSame($expected->html, $result->html);
+        self::assertEquals($expected->diagnostics, $result->diagnostics);
+    }
+}

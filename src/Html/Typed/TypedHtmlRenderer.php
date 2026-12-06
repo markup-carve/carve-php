@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -95,6 +96,11 @@ final class TypedHtmlRenderer
 
     private ?TypedPlainText $glyphs = null;
 
+    /**
+     * Set under a profile other than `full`.
+     */
+    private ?TypedDegrade $degrade = null;
+
     public function __construct(public readonly Options $o)
     {
         $this->start();
@@ -106,6 +112,7 @@ final class TypedHtmlRenderer
     private function start(): void
     {
         $this->log = new RenderLog();
+        $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw);
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
@@ -162,7 +169,7 @@ final class TypedHtmlRenderer
     {
         $o = $this->o;
 
-        return $o->profile === 'full' && $o->extensions === [] && $o->rendered === []
+        return $o->extensions === [] && $o->rendered === []
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === 'generic';
     }
@@ -236,6 +243,7 @@ final class TypedHtmlRenderer
         $this->inline->document = $doc;
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $this->inline->spans->strict = $this->strict;
+        $this->useProfile($doc);
         $definitions = false;
         $placing = null;
         foreach ($doc->children as $child) {
@@ -255,7 +263,7 @@ final class TypedHtmlRenderer
                 // C2-H-178: a run of definitions is a template of their source, which AbbreviationSource writes.
                 throw new UnsupportedNode();
             }
-            if ($this->o->sections && $child instanceof Heading) {
+            if ($child instanceof Heading && $this->opensSection($child)) {
                 $level = $this->level($child);
                 while ($open !== [] && end($open) >= $level) {
                     array_pop($open);
@@ -293,6 +301,32 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * C2-H-026: under `sections` a heading the profile does not degrade opens a section.
+     */
+    private function opensSection(Heading $heading): bool
+    {
+        return $this->o->sections && $this->inline->profile?->degrades($heading) !== true;
+    }
+
+    /**
+     * C2-H-165: a profile other than `full` whose degraded nodes this renderer writes as the engine does.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function useProfile(Document $doc): void
+    {
+        if ($this->o->profile === RenderProfile::Full->value) {
+            return;
+        }
+        $profile = new TypedProfile($this->o->profile);
+        if (!$profile->admits($doc, $this->strict)) {
+            throw new UnsupportedNode();
+        }
+        $this->inline->profile = $profile;
+        $this->degrade = new TypedDegrade($this, $profile, $this->inline->plain, $this->o->xhtml ? "<br />\n" : "<br>\n");
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
      * @param int $depth
      *
@@ -319,6 +353,10 @@ final class TypedHtmlRenderer
 
     public function block(BlockContent $node, int $depth): ?string
     {
+        if ($this->degrade !== null && $this->inline->profile?->degrades($node) === true) {
+            return $this->degrade->block($node, $depth);
+        }
+
         return match (true) {
             $node instanceof Paragraph => $node->caption === null
                 ? $this->paragraphBlock($node, $depth) : $this->figures->captioned($node, $depth),
@@ -369,6 +407,8 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
@@ -380,6 +420,10 @@ final class TypedHtmlRenderer
             return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
         }
         $content = $this->inline->inlines($node->children);
+        if ($content === '' && $this->inline->profile !== null) {
+            // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
+            throw new UnsupportedNode();
+        }
         if ($node->attrs === null && $node->lang === null && $node->dir === null && ($bare || !$this->lines)) {
             return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
         }
@@ -718,7 +762,7 @@ final class TypedHtmlRenderer
     /**
      * The level a heading is written at: its own plus the `headingShift` of the options.
      */
-    private function level(Heading $node): int
+    public function level(Heading $node): int
     {
         return max(1, $node->level + $this->o->headingShift);
     }

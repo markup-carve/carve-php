@@ -117,6 +117,11 @@ final class TypedInlineRenderer
 
     private ?TypedXrefs $xrefs = null;
 
+    /**
+     * The render profile, unless it is `full`.
+     */
+    public ?TypedProfile $profile = null;
+
     private string $softBreak;
 
     private string $hardBreak;
@@ -146,6 +151,9 @@ final class TypedInlineRenderer
         if ($this->verse) {
             return $this->verseInlines($nodes, $nested);
         }
+        if ($this->profile !== null) {
+            return $this->profiledInlines($nodes, $nested, $this->profile);
+        }
         $out = '';
         try {
             foreach ($nodes as $node) {
@@ -163,6 +171,59 @@ final class TypedInlineRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * InlineRenderer::profileInlines(): each node the profile does not admit is written as its text (C2-H-165).
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     * @param \MarkupCarve\Carve\Html\Typed\TypedProfile $profile
+     */
+    private function profiledInlines(array $nodes, bool $nested, TypedProfile $profile): string
+    {
+        $out = '';
+        try {
+            foreach ($nodes as $node) {
+                $out .= $this->profiled($node, $profile);
+            }
+        } catch (CommentInList) {
+            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
+        }
+
+        return $out;
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A degraded node under `strictLosses`.
+     * @throws \MarkupCarve\Carve\Html\Typed\CommentInList
+     */
+    private function profiled(InlineContent $node, TypedProfile $profile): string
+    {
+        if ($profile->allowsInline($node)) {
+            return match (true) {
+                $node instanceof Text => Escape::text($node->value),
+                $node instanceof SoftBreak => $this->softBreak,
+                default => $this->other($node),
+            };
+        }
+        if ($this->spans->strict) {
+            throw new UnsupportedNode();
+        }
+        // A comment writes nothing either way, and the breaks beside it go as C2-H-069 says.
+        if ($node instanceof Comment) {
+            throw new CommentInList();
+        }
+
+        return Escape::text($profile->text($node, $this->plain));
+    }
+
+    /**
+     * A node that is no plain text and no soft break, under the profile if there is one.
+     */
+    private function inlineNode(InlineContent $node): string
+    {
+        return $this->profile === null ? $this->other($node) : $this->profiled($node, $this->profile);
     }
 
     /**
@@ -206,7 +267,7 @@ final class TypedInlineRenderer
                 $node instanceof Text => $verseText->write($node->value, $this->verseLead),
                 $node instanceof SoftBreak => $this->softBreak,
                 $node instanceof Comment => throw new UnsupportedNode(),
-                default => $this->other($node),
+                default => $this->inlineNode($node),
             };
             // A node that writes nothing leaves the lead of the line in place.
             if ($this->verseLead && strlen($out) > $written) {
@@ -239,7 +300,7 @@ final class TypedInlineRenderer
             } elseif ($node instanceof SoftBreak) {
                 $out .= $this->softBreak;
             } elseif (!$node instanceof Comment) {
-                $out .= $this->other($node);
+                $out .= $this->inlineNode($node);
             }
         }
 
@@ -377,7 +438,7 @@ final class TypedInlineRenderer
         }
         $name = $node instanceof Mention ? $node->target : $node->name;
         $label = $node instanceof Mention && $node->label !== null ? $node->label : ($mention ? '@' : '#') . $name;
-        $url = $this->linkDepth > 0 ? null : Social::url($this->o, $mention, $name);
+        $url = $this->linkDepth > 0 || $this->profile?->links === false ? null : Social::url($this->o, $mention, $name);
         $class = $mention ? 'mention' : 'tag';
         $attrs = $this->attrsOf($node->attrs);
         if ($url === null) {
@@ -386,7 +447,7 @@ final class TypedInlineRenderer
         }
         $url = $this->destination($url);
         $structural = [['href', $url]];
-        $rel = $attrs === null ? null : $this->rel($attrs);
+        $rel = $this->rel($attrs);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
@@ -468,10 +529,13 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
+        if ($this->profile?->deniedLinksAsText === true && $this->denied($node->href)) {
+            return $text;
+        }
         $href = $this->destination($node->href);
         $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
         $structural = [['href', $href]];
-        $rel = $attrs === null ? null : $this->rel($attrs);
+        $rel = $this->rel($attrs);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
@@ -551,6 +615,8 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-010: an inline link with its destination and title; a link inside a link writes its text.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function link(Link $node): string
     {
@@ -558,8 +624,20 @@ final class TypedInlineRenderer
         if ($href === null) {
             return $this->unresolved($node);
         }
+        if ($this->profile !== null && !$this->profile->headings) {
+            // C2-H-177: a reference to a degraded heading writes as unresolved; a transformed one keeps its spelling.
+            if ($node->data !== null) {
+                throw new UnsupportedNode();
+            }
+            if ($node->key !== null && !isset($this->linkDefs[$node->key])) {
+                return $this->unresolved($node);
+            }
+        }
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children, true);
+        }
+        if ($this->profile?->deniedLinksAsText === true && $this->denied($href)) {
+            return Escape::text($this->profile->text($node, $this->plain));
         }
         $href = $this->destination($href);
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
@@ -589,7 +667,7 @@ final class TypedInlineRenderer
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
         }
-        $rel = $merged === null ? null : $this->rel($merged);
+        $rel = $this->rel($merged);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
@@ -640,12 +718,18 @@ final class TypedInlineRenderer
     private function rel(?Attrs &$attrs): ?string
     {
         $authored = $attrs?->get('rel');
-        if ($authored === null) {
-            return null;
+        $words = [];
+        if ($authored !== null) {
+            $attrs = clone $attrs;
+            $attrs->remove('rel');
+            $words = preg_split('/[ \t\n\f\r]+/', $this->aw->filterValue('rel', $authored), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         }
-        $attrs = clone $attrs;
-        $attrs->remove('rel');
-        $words = preg_split('/[ \t\n\f\r]+/', $this->aw->filterValue('rel', $authored), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // C2-H-167: then the profile's words not among them.
+        foreach ($this->profile === null ? [] : $this->profile->rel as $word) {
+            if (!in_array($word, $words, true)) {
+                $words[] = $word;
+            }
+        }
 
         return $words === [] ? null : implode(' ', $words);
     }
@@ -723,6 +807,24 @@ final class TypedInlineRenderer
             'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
             default => [['data-carve-ref', $key]],
         };
+    }
+
+    /**
+     * C2-H-160: whether the URL policy denies a destination the `comment` profile then writes as text; when losses
+     * count the engine path reports it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function denied(string $url): bool
+    {
+        if (UrlPolicy::passes($url, $this->o)) {
+            return false;
+        }
+        if ($this->spans->strict) {
+            throw new UnsupportedNode();
+        }
+
+        return true;
     }
 
     /**
