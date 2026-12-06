@@ -124,6 +124,12 @@ final class ImportContext
      */
     public bool $splitLines = false;
 
+    public bool $captionRole = false;
+
+    public bool $autolink = false;
+
+    public ?SourceAnchorMatches $reportRanges = null;
+
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
      */
@@ -150,14 +156,16 @@ final class ImportContext
     public function report(HtmlNode $node, string $code, string $message): void
     {
         $severity = ImportTables::CODES[$code] ?? 'warning';
-        $start = $node->sourceStart;
+        $range = $this->reportRanges?->reportRange($node);
+        $start = $range['start'] ?? $node->sourceStart;
+        $end = $range['end'] ?? $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,
             'render-loss',
             $message,
             startOffset: $start,
-            endOffset: $start < 0 ? -1 : max($start, $node->sourceEnd),
+            endOffset: $start < 0 ? -1 : max($start, $end),
             foreignType: $node->tag(),
         );
     }

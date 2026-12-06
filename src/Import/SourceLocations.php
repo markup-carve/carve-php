@@ -50,7 +50,7 @@ final class SourceLocations
         'wbr' => true,
     ];
 
-    public static function assign(string $html, HtmlNode $root): void
+    public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
         // Start, opening end, whole-element end and closing start packed per tag.
         $tokens = [];
@@ -97,10 +97,15 @@ final class SourceLocations
             }
         }
         $positions = [];
-        self::assignNodes($root->children, $positions, $tokens);
+        $anchors = new SourceAnchorMatches();
+        self::assignNodes($root->children, $positions, $tokens, $anchors);
         self::bound($root->children, strlen($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
+        $anchors->matchClones();
+        $anchors->clearAnchors();
+
+        return $anchors;
     }
 
     /**
@@ -393,8 +398,9 @@ final class SourceLocations
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param array<string, int> $positions
      * @param array<string, array<int>> $tokens
+     * @param \MarkupCarve\Carve\Import\SourceAnchorMatches $anchors
      */
-    private static function assignNodes(array $nodes, array &$positions, array $tokens): void
+    private static function assignNodes(array $nodes, array &$positions, array $tokens, SourceAnchorMatches $anchors): void
     {
         foreach ($nodes as $node) {
             $tag = $node->tag();
@@ -405,12 +411,17 @@ final class SourceLocations
                 $node->sourceEnd = $tokens[$tag][4 * $at + 2];
                 $node->sourceCloseStart = $tokens[$tag][4 * $at + 3];
                 $positions[$tag] = $at + 1;
+                if ($tag === 'a') {
+                    $anchors->remember($node);
+                }
+            } elseif ($tag === 'a' && $node->attrs !== []) {
+                $anchors->noteClone($node);
             }
             if ($node->children !== []) {
-                self::assignNodes($node->children, $positions, $tokens);
+                self::assignNodes($node->children, $positions, $tokens, $anchors);
             }
             if ($node->content !== null) {
-                self::assignNodes($node->content, $positions, $tokens);
+                self::assignNodes($node->content, $positions, $tokens, $anchors);
             }
         }
     }
@@ -450,9 +461,10 @@ final class SourceLocations
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param int $limit
      */
-    private static function bound(array $nodes, int $limit): void
+    private static function bound(array $nodes, int $limit): int
     {
         $next = $limit;
+        $first = PHP_INT_MAX;
         for ($i = count($nodes) - 1; $i >= 0; $i--) {
             $node = $nodes[$i];
             if ($node->sourceStart >= 0 && $next >= $node->contentStart) {
@@ -460,11 +472,16 @@ final class SourceLocations
                 $node->sourceCloseStart = min($node->sourceCloseStart, $next);
                 $next = min($next, $node->sourceStart);
             }
-            $childLimit = $node->sourceCloseStart >= $node->contentStart
+            $childLimit = $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
                 ? min($limit, $node->sourceCloseStart) : $limit;
-            self::bound($node->children, $childLimit);
-            self::bound($node->content ?? [], $childLimit);
+            $childFirst = self::bound($node->children, $childLimit);
+            $contentFirst = self::bound($node->content ?? [], $childLimit);
+            $sourceFirst = $node->sourceStart >= 0 ? $node->sourceStart : PHP_INT_MAX;
+            $first = min($first, $sourceFirst, $childFirst, $contentFirst);
+            $next = min($next, $sourceFirst, $childFirst, $contentFirst);
         }
+
+        return $first;
     }
 
     /**

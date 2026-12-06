@@ -338,6 +338,7 @@ final class InlineCarriers
             return null;
         }
         $label = $node->plain();
+        $this->context->autolink = true;
         $out = ['type' => 'autolink', 'href' => $href];
         if ($label !== $href) {
             $out['text'] = $label;

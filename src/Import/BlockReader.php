@@ -288,8 +288,8 @@ final class BlockReader
     {
         $kind = Elements::treatment($node);
         if ($kind === 'drop') {
-            // C2-M-005: the head is reported once; an empty one, which the parser implies, is no fact.
-            if ($node->name !== 'head' || $node->children !== [] || $node->attrs !== []) {
+            // C2-M-005: only a parser-implied empty head is no source fact.
+            if ($node->name !== 'head' || $node->sourceStart >= 0 || $node->children !== [] || $node->attrs !== []) {
                 Elements::drop($node, $this->context);
             }
 
@@ -943,7 +943,7 @@ final class BlockReader
         $empty = true;
         foreach ($nodes as $i => $node) {
             $parts[$i] = $this->inline->inline($node);
-            $empty = $empty && ($parts[$i] === [] || $node->isBlank());
+            $empty = $empty && ($parts[$i] === [] || ($node->isBlank() && !str_contains($node->name, "\f")));
         }
 
         return $empty ? [] : $parts;
@@ -1490,9 +1490,9 @@ final class BlockReader
     public function caption(HtmlNode $node): array
     {
         $children = $this->blocks($node);
-        foreach ($children as $index => $child) {
-            if ($child['type'] === 'paragraph' && !isset($child['caption'])) {
-                unset($children[$index]['role']);
+        foreach ($children as $child) {
+            if ($child['type'] === 'paragraph' && !isset($child['caption']) && isset($child['role'])) {
+                $this->context->captionRole = true;
             }
         }
 
