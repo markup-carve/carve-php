@@ -195,6 +195,14 @@ final class SemanticTree
     }
 
     /**
+     * Whether `$type` names a node type of `node-slots.json`.
+     */
+    public static function isNode(string $type): bool
+    {
+        return isset(self::slots()[$type]);
+    }
+
+    /**
      * @return array<string, array<string>>
      */
     private static function slots(): array

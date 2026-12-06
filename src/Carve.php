@@ -66,6 +66,10 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
+use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\SourcePatch\PatchApplier;
 use MarkupCarve\Carve\SourcePatch\SourcePatch;
@@ -75,6 +79,7 @@ use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadScope;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use stdClass;
 use Throwable;
 use UnexpectedValueException;
 use WeakMap;
@@ -1288,6 +1293,86 @@ final class Carve
             self::encodeTree($base),
             self::encodeTree($ours),
             self::encodeTree($theirs),
+            static fn (string $json): Node => TreeReader::read($json, $reader),
+        );
+    }
+
+    /**
+     * C2-T-070: a version 2 patch with the forward and inverse operation lists and the fingerprints of both complete
+     * trees; both replays are verified before it is returned.
+     *
+     * @param \MarkupCarve\Carve\Node $before
+     * @param \MarkupCarve\Carve\Node $after
+     * @param array<string, mixed> $options `extensions`, as for `decodeTree`.
+     *
+     * @return \MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch
+     */
+    public static function createReversibleTreePatch(Node $before, Node $after, array $options = []): ReversibleTreePatch
+    {
+        $reader = self::treeOptions($options);
+        self::readTree($before, $reader);
+        self::readTree($after, $reader);
+
+        return self::reversiblePatcher($reader)->create($before, $after);
+    }
+
+    /**
+     * C2-T-071, C2-T-072: replays one direction of a reversible patch. The input must have the endpoint fingerprint of
+     * that direction and the result must have the other one; `$tree` is not changed.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch $patch
+     * @param \MarkupCarve\Carve\ReversiblePatch\PatchDirection|string $direction `forward` or `inverse`; no default.
+     * @param array<string, mixed> $options `extensions`, as for `decodeTree`.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function applyReversibleTreePatch(
+        Node $tree,
+        ReversibleTreePatch $patch,
+        PatchDirection|string $direction,
+        array $options = [],
+    ): Node {
+        $direction = is_string($direction) ? PatchDirection::tryFrom($direction) : $direction;
+        if ($direction === null) {
+            throw new OptionError('option direction: forward or inverse required');
+        }
+        $reader = self::treeOptions($options);
+        self::readTree($tree, $reader);
+
+        return self::reversiblePatcher($reader)->apply($tree, $patch, $direction);
+    }
+
+    /**
+     * C2-T-073: the semantic changes from `$before` to `$after` in later-tree document order. Positions alone give no
+     * record; a move needs a shared `carve.identity` id or an unambiguous structural match.
+     *
+     * @param \MarkupCarve\Carve\Node $before
+     * @param \MarkupCarve\Carve\Node $after
+     * @param array<string, mixed> $options `extensions`, as for `decodeTree`.
+     *
+     * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
+     */
+    public static function summarizeTreeChanges(Node $before, Node $after, array $options = []): array
+    {
+        $reader = self::treeOptions($options);
+        self::readTree($before, $reader);
+        self::readTree($after, $reader);
+        $old = json_decode(self::encodeTree($before), false, 100000, JSON_THROW_ON_ERROR);
+        $new = json_decode(self::encodeTree($after), false, 100000, JSON_THROW_ON_ERROR);
+
+        return $old instanceof stdClass && $new instanceof stdClass ? TreeChangeSummary::between($old, $new) : [];
+    }
+
+    /**
+     * @param array<string, mixed> $reader The tree reader options.
+     */
+    private static function reversiblePatcher(array $reader): ReversiblePatcher
+    {
+        return new ReversiblePatcher(
+            static fn (Node $tree): string => self::encodeTree($tree),
             static fn (string $json): Node => TreeReader::read($json, $reader),
         );
     }

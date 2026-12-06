@@ -185,6 +185,22 @@ final class TreeReaderTest extends TestCase
         $this->assertReason('data-holds-node', $json);
     }
 
+    public function testC2A189AnObjectWhoseTypeNamesNoCoreNodeIsOpaqueData(): void
+    {
+        foreach (['data', 'props'] as $field) {
+            $value = '{"type":"metadata","pos":1,"children":[{"type":"note"}]}';
+            $json = $field === 'data'
+                ? '{"type":"document","astVersion":"2.0","children":[],'
+                    . '"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],'
+                    . '"data":{"org.example.x":' . $value . '}}'
+                : '{"type":"document","astVersion":"2.0",'
+                    . '"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],'
+                    . '"children":[{"type":"block_extension","name":"org.example.x","version":"1","props":'
+                    . $value . ',"children":[],"fallback":[]}]}';
+            self::assertInstanceOf(Node::class, TreeReader::read($json));
+        }
+    }
+
     #[DataProvider('refused')]
     public function testCheckRefusesWhatReadRefuses(string $json): void
     {

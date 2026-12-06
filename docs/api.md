@@ -43,6 +43,9 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
 - `static mergeTree(Node $base, Node $ours, Node $theirs, array $options = []): MergeResult`: C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
+- `static createReversibleTreePatch(Node $before, Node $after, array $options = []): ReversibleTreePatch`: C2-T-070: a version 2 patch with the forward and inverse operation lists and the fingerprints of both complete trees; both replays are verified before it is returned.
+- `static applyReversibleTreePatch(Node $tree, ReversibleTreePatch $patch, PatchDirection|string $direction, array $options = []): Node`: C2-T-071, C2-T-072: replays one direction of a reversible patch. The input must have the endpoint fingerprint of that direction and the result must have the other one; `$tree` is not changed.
+- `static summarizeTreeChanges(Node $before, Node $after, array $options = []): array`: C2-T-073: the semantic changes from `$before` to `$after` in later-tree document order. Positions alone give no record; a move needs a shared `carve.identity` id or an unambiguous structural match.
 - `static createSourcePatch(SourceSnapshot $snapshot, Node $targetTree, array $options = []): SourcePatchResult`: C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics that refused it. The patch reads back as the target; it is never partial.
 - `static applySourcePatch(string $source, SourcePatch $patch): string`: C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
 - `static formatSourcePatch(string $source, array $options = []): SourcePatchResult`: C2-T-069: the exact output of `format()` as a source patch, or the writer losses.
@@ -269,6 +272,57 @@ Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?
 - `static from(Diagnostic $entry): SourcePatchDiagnostic`
 - `jsonSerialize(): array`
 
+### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch`
+
+Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lists and the fingerprints of both complete endpoints. Construction checks the shape (C2-T-071, C2-T-072), so a value of this class can always be replayed.
+
+Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
+
+- `static fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
+- `static fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`.
+- `toArray(): array`
+- `jsonSerialize(): array`
+- `operations(PatchDirection $direction): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
+
+Enum. The replay direction of a reversible tree patch (C2-T-071).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\ReversiblePatch\TreeChange`
+
+Class. One semantic change between two trees (C2-T-073). `path` points into the later tree, or into the earlier tree for a removal; `field` names the changed schema field of a `changed` record.
+
+Fields: `TreeChangeKind $kind`, `string $path`, `?string $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
+
+- `toArray(): array`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\TreeChangeKind`
+
+Enum. The kind of a semantic tree change (C2-T-073).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason`
+
+Enum. Why a reversible tree patch was refused (C2-T-072).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ## Errors
 
 ### `MarkupCarve\Carve\CarveException`
@@ -312,6 +366,12 @@ Fields: `string $pointer`, `string $reason`.
 ### `MarkupCarve\Carve\Merge\MergeError`
 
 Class. `CarveMergeError`: a merge that cannot produce a result at all (C2-T-063).
+
+### `MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError`
+
+Class. A malformed, stale or failed reversible tree patch (C2-T-072); `path` is a JSON pointer into the patch, or into the replayed tree under `/result`.
+
+Fields: `string $path`, `ReversiblePatchReason $reason`.
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchError`
 
