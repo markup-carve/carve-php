@@ -296,6 +296,9 @@ final class TypedTree
         if (is_int($value) && !in_array('int', $types, true) && in_array('float', $types, true)) {
             return (float)$value;
         }
+        if (is_string($value)) {
+            return self::utf8($value);
+        }
         if (is_array($value)) {
             return $value === [] || array_is_list($value)
                 ? $this->decodeArray($types, $value, $owner)
@@ -375,7 +378,7 @@ final class TypedTree
     {
         $item = $this->listItem($types);
         if ($item === null) {
-            return $value;
+            return array_map(static fn (mixed $entry): mixed => is_string($entry) ? self::utf8($entry) : $entry, $value);
         }
         $out = [];
         foreach (array_keys($value) as $key) {
@@ -435,7 +438,7 @@ final class TypedTree
             if ($item === ['MarkupCarve\\Carve\\Ast\\Value\\DataValue']) {
                 $types = [$this->dataClass((string)$key, $owner)];
             }
-            $out[(string)$key] = $this->decode($types, $entry, $owner);
+            $out[self::utf8((string)$key)] = $this->decode($types, $entry, $owner);
         }
 
         return $out;
@@ -444,6 +447,20 @@ final class TypedTree
     /**
      * The JSON text of an opaque value as its decoded JCS form encodes it.
      */
+
+    /**
+     * A string as the JSON text spells it: malformed UTF-8 becomes U+FFFD, as the encoder's text does.
+     */
+    private static function utf8(string $value): string
+    {
+        if (mb_check_encoding($value, 'UTF-8')) {
+            return $value;
+        }
+        $decoded = json_decode((string)json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
+
+        return is_string($decoded) ? $decoded : '';
+    }
+
     private function jsonValue(mixed $value): string
     {
         return json_encode(json_decode(TreeEncoder::canonical($value), false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);

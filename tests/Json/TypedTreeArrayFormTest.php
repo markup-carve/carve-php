@@ -50,6 +50,14 @@ class TypedTreeArrayFormTest extends TestCase
         $this->assertGreaterThan(3000, $compared);
     }
 
+    public function testMalformedUtf8BecomesTheReplacementCharacter(): void
+    {
+        $engine = Engine::parse("hello world\n");
+        $engine->children[0]->children[0]->f['value'] = "bad \xC3 byte";
+
+        $this->assertSame(serialize(self::viaJson($engine, null)), serialize(TypedTree::fromInternal($engine, null)));
+    }
+
     public function testConsumedTreeMatchesTheJsonText(): void
     {
         $source = "# Title {#t}\n\nSome *strong* text[^1] and a [link](/x \"T\").\n\n[^1]: Note.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
