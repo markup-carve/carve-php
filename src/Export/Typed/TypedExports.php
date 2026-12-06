@@ -31,7 +31,7 @@ final class TypedExports
      *
      * @var array<string>
      */
-    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile'];
+    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile', 'roundtrip'];
 
     public function text(Document $tree, ?TypedOptions $options, bool $ansi, bool $colors = true): ?ExportResult
     {

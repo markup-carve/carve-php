@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Node;
@@ -30,8 +31,12 @@ final class TypedMarkdownFlattened
      */
     public int $quoteDepth = 0;
 
-    public function __construct(private TypedMarkdownExport $blocks, private TypedMarkdownInlines $inline, private TypedMarkdownRun $run)
-    {
+    public function __construct(
+        private TypedMarkdownExport $blocks,
+        private TypedMarkdownInlines $inline,
+        private TypedMarkdownRun $run,
+        private TypedMarkdownCarriers $carriers,
+    ) {
     }
 
     /**
@@ -68,14 +73,70 @@ final class TypedMarkdownFlattened
     }
 
     /**
+     * Markdown::carriedFigure(): a figure group's panels between the carrier comments of `roundtrip`, then its caption.
+     */
+    public function carriedFigure(FigureGroup $node): string
+    {
+        $markers = $this->carriers->markers($node);
+        if ($markers === null) {
+            $this->flattenedInAdmonition($node);
+
+            return $this->figureGroup($node);
+        }
+        $this->carriers->depth++;
+        try {
+            $body = $this->panels($node);
+        } finally {
+            $this->carriers->depth--;
+        }
+
+        return $markers[0] . $body . $markers[1] . $this->groupCaption($node);
+    }
+
+    /**
+     * Markdown::carriedLineBlock(): the lines of a line block between the carrier comments of `roundtrip`.
+     */
+    public function carriedLineBlock(LineBlock $node, string $body): string
+    {
+        $markers = $this->carriers->markers($node);
+        if ($markers === null) {
+            $this->flattenedInAdmonition($node);
+        }
+
+        return $markers === null ? $body : $markers[0] . $body . $markers[1];
+    }
+
+    /**
+     * A container inside a carried admonition is not carried, and loses its own container.
+     */
+    private function flattenedInAdmonition(Node $node): void
+    {
+        if ($this->carriers->admonitionDepth > 0) {
+            $this->run->losses->record($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+        }
+    }
+
+    /**
      * Markdown::figureGroup(): its panels one after another, then its caption in bold.
      */
-    public function figureGroup(FigureGroup $node): string
+    private function figureGroup(FigureGroup $node): string
+    {
+        return $this->panels($node) . $this->groupCaption($node);
+    }
+
+    private function panels(FigureGroup $node): string
     {
         $out = '';
         foreach ($node->children as $child) {
             $out .= $this->panel($child);
         }
+
+        return $out;
+    }
+
+    private function groupCaption(FigureGroup $node): string
+    {
+        $out = '';
         if ($node->caption !== null) {
             $this->run->losses->record($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
             $out .= Markdown::strongLine($this->captionText($node->caption));
