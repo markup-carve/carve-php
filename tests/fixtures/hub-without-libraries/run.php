@@ -5,9 +5,9 @@ declare(strict_types=1);
 // Loads carve-php from src/ alone, so neither league/commonmark nor php-collective/djot can autoload.
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Import\ImportInputError;
 
 $src = dirname(__DIR__, 3) . '/src/';

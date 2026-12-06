@@ -66,6 +66,22 @@ final class TypedTree
     }
 
     /**
+     * The readonly form of an engine tree without positions, built child first: each engine child is released once
+     * its readonly node exists, so a large tree is never held twice in full. The engine tree loses its children.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    public static function consumeInternal(Node $root): Document
+    {
+        $node = (new self())->engineNode($root);
+        if (!$node instanceof Document) {
+            throw new TreeError('tree root is not a document', '');
+        }
+
+        return $node;
+    }
+
+    /**
      * The engine form of a readonly tree.
      */
     public static function toInternal(TypedNode $root): Node
@@ -135,6 +151,26 @@ final class TypedTree
         return $out;
     }
 
+    private function engineNode(Node $node): TypedNode
+    {
+        $children = null;
+        if ($node->children !== null) {
+            $children = [];
+            foreach (array_keys($node->children) as $at) {
+                $child = $node->children[$at];
+                unset($node->children[$at]);
+                $children[] = $this->engineNode($child);
+            }
+        }
+        $value = json_decode(TreeEncoder::json($node, null), false, 4096, JSON_THROW_ON_ERROR);
+        assert($value instanceof stdClass);
+        if ($children !== null) {
+            $value->children = $children;
+        }
+
+        return $this->node($value);
+    }
+
     private function node(stdClass $value): TypedNode
     {
         $type = $value->type ?? null;
@@ -193,8 +229,8 @@ final class TypedTree
      */
     private function decode(array $types, mixed &$value, string $owner): mixed
     {
-        if ($value === null) {
-            return null;
+        if ($value === null || $value instanceof TypedNode) {
+            return $value;
         }
         if ($types === [JsonValue::class]) {
             return new JsonValue(json_encode($value, self::JSON_FLAGS));

@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
@@ -117,10 +118,10 @@ final class Opts
         }
         $host = array_intersect_key($map, array_flip(self::IMPORT_HOST));
         if (array_key_exists('preserveHeadingIds', $host) && !is_array($host['preserveHeadingIds'])) {
-            \MarkupCarve\Carve\Import\PublishedHeadingIds::read($host['preserveHeadingIds']);
+            PublishedHeadingIds::read($host['preserveHeadingIds']);
         }
         if (array_key_exists('maxDepth', $host) && (!is_int($host['maxDepth']) || $host['maxDepth'] < 0)) {
-            throw new \MarkupCarve\Carve\OptionError('option maxDepth: not a count', path: '/maxDepth');
+            throw new OptionError('option maxDepth: not a count', path: '/maxDepth');
         }
         foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if (array_key_exists($name, $host) && !is_bool($host[$name])) {

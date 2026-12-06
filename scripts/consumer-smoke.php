@@ -8,11 +8,11 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
@@ -61,7 +61,10 @@ foreach (['markdown' => 'league/commonmark', 'gfm' => 'league/commonmark', 'djot
     }
 }
 $decoded = Carve::decodeTree(Carve::encodeEnvelope(Carve::parse("a\n")));
-check(Carve::encodeTree($decoded) === Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($decoded))), 'encodeTree, encodeEnvelope, decodeTree');
+check(
+    Carve::encodeTree($decoded) === Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($decoded))),
+    'encodeTree, encodeEnvelope, decodeTree',
+);
 Carve::validateTree($decoded);
 check(true, 'validateTree');
 check(Carve::positionOf("\u{e4}\nb", 3) === ['line' => 2, 'column' => 1], 'positionOf');
@@ -85,7 +88,10 @@ $registry = Carve::writers()->register(new class implements OutputWriter {
     }
 });
 check(Carve::writeTo('stub', $decoded, null, $registry) === 'document', 'writers, writeTo');
-check(str_contains(Carve::render(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", new Options(extensions: Tabs::extensions(true))), 'type="radio"'), 'extensions');
+check(str_contains(
+    Carve::render(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", new Options(extensions: Tabs::extensions(true))),
+    'type="radio"',
+), 'extensions');
 try {
     Carve::render('a', new Options(headingShift: -1));
     check(false, 'option error');

@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Export\Exports;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Export\AnsiExporter;
-use MarkupCarve\Carve\Export\MarkdownExporter;
-use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Node;

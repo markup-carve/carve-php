@@ -24,6 +24,7 @@ final readonly class CarveEngine
     }
 
     /**
+     * @param string $source
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public function parse(string $source, bool $positions = true): Document
@@ -32,6 +33,7 @@ final readonly class CarveEngine
     }
 
     /**
+     * @param string $source
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public function parseWithDiagnostics(string $source, bool $positions = true): ParseResult
@@ -50,6 +52,7 @@ final readonly class CarveEngine
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
      */
     public function write(Document $tree, ?array $layout = null): string
@@ -58,6 +61,7 @@ final readonly class CarveEngine
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
      */
     public function writeWithDiagnostics(Document $tree, ?array $layout = null): WriteResult
