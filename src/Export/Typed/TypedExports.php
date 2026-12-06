@@ -26,9 +26,16 @@ final class TypedExports
      */
     private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy'];
 
+    /**
+     * The options the readonly Markdown export reads beside those of the text export (C2-H-209, C2-H-126).
+     *
+     * @var array<string>
+     */
+    private const MARKDOWN_OPTIONS = ['headingShift', 'social'];
+
     public function text(Document $tree, ?TypedOptions $options, bool $ansi, bool $colors = true): ?ExportResult
     {
-        $read = $this->options($tree, $options);
+        $read = $this->options($tree, $options, self::OPTIONS);
         $output = $read === null ? null : (new TypedTextExport($read, $ansi))->export($tree);
         if ($output === null) {
             return null;
@@ -39,7 +46,7 @@ final class TypedExports
 
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
-        $read = $this->options($tree, $options);
+        $read = $this->options($tree, $options, [...self::OPTIONS, ...self::MARKDOWN_OPTIONS]);
 
         return $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
     }
@@ -47,12 +54,17 @@ final class TypedExports
     /**
      * The options of an unchanged `parse()` result the readonly exports read, or null for the engine path.
      */
-    private function options(Document $tree, ?TypedOptions $options): ?Options
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param array<string> $read The option names the readonly export reads.
+     */
+    private function options(Document $tree, ?TypedOptions $options, array $read): ?Options
     {
         $origin = TypedSources::origin($tree);
         $selected = $options?->toSelectedArray() ?? [];
         // The export resolves the tree again with its own options, whose heading ids are the default ones.
-        $other = array_diff(array_keys($selected), self::OPTIONS);
+        $other = array_diff(array_keys($selected), $read);
         if ($origin === null || $origin->headingIds !== Options::from([])->headingIds || $other !== []) {
             return null;
         }

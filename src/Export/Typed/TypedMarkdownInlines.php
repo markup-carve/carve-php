@@ -457,8 +457,8 @@ final class TypedMarkdownInlines
         return match (true) {
             $node instanceof LiteralInline => $this->escapedLiteral($node, $node->value),
             $node instanceof Symbol => $this->escapedLiteral($node, ':' . $node->name . ':'),
-            $node instanceof Mention => $this->escapedLiteral($node, $node->label ?? '@' . $node->target),
-            $node instanceof Tag => $this->escapedLiteral($node, '#' . $node->name),
+            $node instanceof Mention => $this->social($node, true, $node->target, $node->label ?? '@' . $node->target),
+            $node instanceof Tag => $this->social($node, false, $node->name, '#' . $node->name),
             $node instanceof CitationGroup => $this->escapedLiteral($node, $node->raw),
             $node instanceof NonBreakingSpace => "\u{00A0}",
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
@@ -500,6 +500,19 @@ final class TypedMarkdownInlines
         $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
         return Markdown::escapeRawHtml($node->value);
+    }
+
+    /**
+     * Markdown::social(): C2-H-126, a mention or a tag is a link where `social` gives a URL for it.
+     */
+    private function social(Mention|Tag $node, bool $mention, string $name, string $label): string
+    {
+        $url = $this->run->linkDepth > 0 ? null : $this->leaves->socialUrl($mention, $name);
+        if ($url === null) {
+            return $this->escapedLiteral($node, $label);
+        }
+
+        return '[' . Markdown::escapeText($label, true) . '](' . $this->leaves->linkDestination($url, $node) . ')';
     }
 
     private function escapedLiteral(InlineContent $node, string $text): string

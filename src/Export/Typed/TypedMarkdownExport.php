@@ -49,11 +49,13 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
@@ -98,7 +100,14 @@ final class TypedMarkdownExport
         $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
-            $scan->document($doc);
+            $scan->document($doc, $this->o->headingShift);
+            if ($scan->aboveSix !== null) {
+                $this->run->losses->record(
+                    $scan->aboveSix,
+                    HeadingShift::CODE,
+                    Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
+                );
+            }
             (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->collect($doc->children);
             $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         } catch (UnsupportedNode) {
@@ -329,7 +338,7 @@ final class TypedMarkdownExport
         // A closing run of `#` would be read as the optional closing sequence.
         $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
 
-        return str_repeat('#', min($node->level, 6)) . ($text === '' ? '' : ' ' . $text) . "\n\n";
+        return str_repeat('#', min($node->level + $this->o->headingShift, 6)) . ($text === '' ? '' : ' ' . $text) . "\n\n";
     }
 
     /**

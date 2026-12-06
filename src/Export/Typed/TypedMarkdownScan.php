@@ -35,6 +35,11 @@ final class TypedMarkdownScan
      */
     public array $definitions = [];
 
+    /**
+     * C2-H-209: the first heading, in the order of the walk, that `headingShift` raises above level 6.
+     */
+    public ?Heading $aboveSix = null;
+
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
     }
@@ -42,7 +47,7 @@ final class TypedMarkdownScan
     /**
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function document(Document $doc): void
+    public function document(Document $doc, int $headingShift): void
     {
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
@@ -60,6 +65,9 @@ final class TypedMarkdownScan
             // The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
             if ($inNote && $node instanceof Heading) {
                 throw new UnsupportedNode();
+            }
+            if ($node instanceof Heading && $headingShift > 0 && $node->level + $headingShift > 6) {
+                $this->aboveSix ??= $node;
             }
             $this->visit($node);
             $note = $inNote || $node instanceof Footnote;
