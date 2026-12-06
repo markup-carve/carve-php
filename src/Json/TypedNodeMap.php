@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
 
 /**
  * The readonly form of an engine subtree for a host callback, and the way back: each readonly node maps to the engine
- * node it was read from, so a host helper that renders it works on the engine's own node with its resolved facts.
+ * node it was read from, so a host helper that renders it, or a result that keeps it, works on the engine's own node
+ * with its positions, layout and resolved facts.
  *
  * @internal
  */
@@ -22,21 +24,35 @@ final class TypedNodeMap
      */
     private SplObjectStorage $engine;
 
-    public function __construct()
+    /**
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Node, true> Engine nodes a result already holds once.
+     */
+    private SplObjectStorage $placed;
+
+    /**
+     * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
+     *   nodes; empty for none.
+     * @param bool $copies A result gets a copy of every engine node it keeps, as the fallback of a claim (C2-X-016).
+     */
+    public function __construct(private readonly array $sources = [], private readonly bool $copies = false)
     {
         $this->engine = new SplObjectStorage();
+        $this->placed = new SplObjectStorage();
     }
 
     public function typed(Node $node): TypedNode
     {
-        $typed = TypedTree::nodeOf(TreeEncoder::renderViewJson($node, null));
+        $json = $this->sources === []
+            ? TreeEncoder::renderViewJson($node, null)
+            : TreeEncoder::subtreeViewJson($node, $this->sources);
+        $typed = TypedTree::nodeOf($json);
         $this->pair($typed, $node);
 
         return $typed;
     }
 
     /**
-     * The engine node of a readonly node; one the host built itself is converted.
+     * The engine node of a readonly node, for a host helper that only reads it; one the host built itself is converted.
      */
     public function engineNode(TypedNode|Node $node): Node
     {
@@ -44,7 +60,7 @@ final class TypedNodeMap
             return $node;
         }
 
-        return $this->engine->offsetExists($node) ? $this->engine[$node] : TypedTree::toInternal($node);
+        return $this->engine->offsetExists($node) ? $this->engine[$node] : $this->convert($node, false);
     }
 
     /**
@@ -55,6 +71,109 @@ final class TypedNodeMap
     public function engineNodes(array $nodes): array
     {
         return array_map($this->engineNode(...), array_values($nodes));
+    }
+
+    /**
+     * The engine tree of a readonly tree a callback returns: every node it kept from the tree it was handed is the
+     * engine node it came from (a copy where the result holds it more than once), the rest is converted.
+     */
+    public function engineOf(TypedNode $node): Node
+    {
+        return $this->convert($node, true);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param bool $place The result enters the tree, so an engine node it holds twice is copied the second time.
+     */
+    private function convert(TypedNode $node, bool $place): Node
+    {
+        $kept = $this->kept($node, $place);
+        if ($kept !== null) {
+            return $kept;
+        }
+        $engine = TypedTree::toInternal($node);
+        $this->graft($node, $engine, $place);
+
+        return $engine;
+    }
+
+    private function kept(TypedNode $node, bool $place): ?Node
+    {
+        if (!$this->engine->offsetExists($node)) {
+            return null;
+        }
+        $engine = $this->engine[$node];
+        if (!$place) {
+            return $engine;
+        }
+        if ($this->copies || $this->placed->offsetExists($engine)) {
+            return Extensions::copy($engine);
+        }
+        $this->placed[$engine] = true;
+
+        return $engine;
+    }
+
+    /**
+     * Put the kept engine nodes into the converted engine form of a readonly node, which has the same shape.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $typed
+     * @param \MarkupCarve\Carve\Node $engine
+     * @param bool $place
+     */
+    private function graft(TypedNode $typed, Node $engine, bool $place): void
+    {
+        foreach (get_object_vars($typed) as $field => $value) {
+            if ($field === 'children' && is_array($value) && $engine->children !== null) {
+                $children = $engine->children;
+                $this->graftList($value, $children, $place);
+                $engine->children = $children;
+            } elseif ($value instanceof TypedNode && ($engine->f[$field] ?? null) instanceof Node) {
+                $kept = $this->kept($value, $place);
+                if ($kept !== null) {
+                    $engine->f[$field] = $kept;
+                } else {
+                    $this->graft($value, $engine->f[$field], $place);
+                }
+            } elseif ($value instanceof NodeSlots && is_array($engine->f['slots'] ?? null)) {
+                $slots = $engine->f['slots'];
+                foreach ($value->items as $name => $list) {
+                    if (is_array($slots[$name] ?? null)) {
+                        $this->graftList($list, $slots[$name], $place);
+                    }
+                }
+                $engine->f['slots'] = $slots;
+            } elseif (is_array($value) && is_array($engine->f[$field] ?? null)) {
+                $list = $engine->f[$field];
+                $this->graftList($value, $list, $place);
+                $engine->f[$field] = $list;
+            }
+        }
+    }
+
+    /**
+     * @param-out array<T|\MarkupCarve\Carve\Node> $engine
+     *
+     * @template T
+     *
+     * @param array<mixed> $typed
+     * @param array<T> $engine
+     * @param bool $place
+     */
+    private function graftList(array $typed, array &$engine, bool $place): void
+    {
+        foreach ($typed as $at => $item) {
+            if (!$item instanceof TypedNode || !($engine[$at] ?? null) instanceof Node) {
+                continue;
+            }
+            $kept = $this->kept($item, $place);
+            if ($kept !== null) {
+                $engine[$at] = $kept;
+            } else {
+                $this->graft($item, $engine[$at], $place);
+            }
+        }
     }
 
     private function pair(TypedNode $typed, Node $node): void

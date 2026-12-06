@@ -37,6 +37,7 @@ final class RenderHost
      * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
      * @param bool $captioned The host already writes the figure of a claimed captioned fence.
      * @param string $idPrefix
+     * @param array<string, string> $texts The source texts by file, for the positions of readonly nodes.
      * @param \MarkupCarve\Carve\Json\TypedNodeMap|null $map
      */
     public function __construct(
@@ -56,8 +57,17 @@ final class RenderHost
         public readonly bool $stripAuthoredStyle = false,
         public readonly bool $captioned = false,
         public readonly string $idPrefix = '',
+        private readonly array $texts = [],
         private readonly ?TypedNodeMap $map = null,
     ) {
+    }
+
+    /**
+     * @internal The map a renderer that takes readonly nodes reads its node through.
+     */
+    public function typedMap(): TypedNodeMap
+    {
+        return new TypedNodeMap($this->texts);
     }
 
     /**
@@ -87,6 +97,7 @@ final class RenderHost
             $this->stripAuthoredStyle,
             $this->captioned,
             $this->idPrefix,
+            $this->texts,
             $map,
         );
     }

@@ -102,7 +102,7 @@ final class HtmlRenderer
 
     private TaskName $taskName;
 
-    private function __construct(private Node $doc, public Options $o, ?string $source, ?Facts $facts)
+    private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
         $this->log = new RenderLog();
         foreach (SnippetExpander::losses($doc) as [$code, $node, $message]) {
@@ -2213,6 +2213,7 @@ final class HtmlRenderer
             $this->o->stripAuthoredStyle,
             $captioned,
             $this->o->idPrefix,
+            texts: $this->source === null ? [] : ['' => $this->source] + $this->doc->includeSources,
         );
     }
 

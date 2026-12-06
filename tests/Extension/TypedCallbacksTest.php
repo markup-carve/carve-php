@@ -19,9 +19,13 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
+use ReflectionFunction;
 
 /**
  * Host callbacks that declare readonly nodes receive them; callbacks that declare engine nodes keep receiving those.
@@ -132,5 +136,88 @@ final class TypedCallbacksTest extends TestCase
         );
         self::assertSame('<p><i>a</i></p>', Carve::render(":y[a]\n", new Options(extensions: [$definition])));
         self::assertInstanceOf(Paragraph::class, Carve::parse(":y[a]\n", new Options(extensions: [$definition]))->children[0]);
+    }
+
+    public function testUntypedCallbacksReceiveReadonlyNodes(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn ($claim) => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+            renderer: static function ($node, $host): string {
+                self::assertInstanceOf(InlineExtension::class, $node);
+
+                return '<i' . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</i>';
+            },
+        );
+
+        self::assertSame('<p><i id="k">a</i></p>', Carve::render(":y[a]{#k}\n", new Options(extensions: [$definition])));
+    }
+
+    public function testAnUnchangedReadonlyViewKeepsTheSnippetCarriers(): void
+    {
+        $identity = new DocumentTransform('identity', static fn (Document $view): Document => $view);
+        $kept = new DocumentTransform('kept', static fn (Document $view): Document => $view->withChildren($view->children));
+        $source = "{\$x}: Hello\n\n{{ \$x }}\n";
+
+        foreach ([$identity, $kept] as $transform) {
+            $result = Carve::renderWithDocumentTransforms($source, [$transform], new Options(roundtrip: true));
+            self::assertStringContainsString('<p data-carve-snippet="1:block:$x">Hello</p>', $result->html);
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics);
+            self::assertNotContains('snippet-unexpanded-transform', $codes);
+        }
+    }
+
+    public function testAClaimedNodeKeptInAReadonlyFallbackKeepsItsPosition(): void
+    {
+        $lines = [];
+        $definition = new ExtensionDefinition(
+            'carve.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static function (Claim $claim) use (&$lines): BlockExtension {
+                $node = $claim->typedNode();
+                $lines[] = $node->pos?->startLine;
+
+                return new BlockExtension(
+                    children: [],
+                    name: 'carve.card',
+                    version: '1',
+                    fallback: [$node],
+                );
+            },
+        );
+        $html = Carve::render("Intro.\n\n::: card\nx\n:::\n", new Options(extensions: [$definition], sourceLines: true));
+
+        self::assertSame([3], $lines);
+        self::assertStringContainsString('<p data-source-line="4">x</p>', $html);
+    }
+
+    public function testTheBuiltInCallbacksAreNotWrapped(): void
+    {
+        $names = array_keys((new ReflectionClassConstant(Standard::class, 'DEFINITION_METHODS'))->getValue());
+        foreach ($names as $name) {
+            foreach (Standard::definitions($name) ?? [] as $definition) {
+                $callbacks = [
+                    $definition->transform,
+                    $definition->renderer,
+                    $definition->buildTimeRenderer,
+                    $definition->documentTransform,
+                    ...array_values($definition->exporters),
+                    Standard::renderer($definition->name, 'html'),
+                    Standard::renderer($definition->name, 'static'),
+                ];
+                foreach (array_filter($callbacks) as $callback) {
+                    $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
+                    self::assertNotSame(TypedCallbacks::class, $scope, $definition->name);
+                }
+            }
+        }
     }
 }

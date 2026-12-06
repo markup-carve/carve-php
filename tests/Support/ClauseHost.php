@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TreeDecoder;
+use MarkupCarve\Carve\Node;
 
 /**
  * Adapt the conformance corpus's host registrations to the PHP callback API.
@@ -21,7 +22,7 @@ final class ClauseHost
     {
         $transforms = [];
         foreach ($case['host']['documentTransforms'] ?? [] as $registration) {
-            $transforms[] = new DocumentTransform($registration['name'], static function ($document) use ($registration) {
+            $transforms[] = new DocumentTransform($registration['name'], static function (Node $document) use ($registration): Node {
                 $index = (int)substr($registration['after'], strrpos($registration['after'], '/') + 1) + 1;
                 if (isset($registration['setValue'])) {
                     $node = $document;

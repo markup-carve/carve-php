@@ -42,9 +42,14 @@ final class Extensions
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body The canonical spelling of the blocks of a div (C2-X-026).
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param array<string, string> $texts
      */
-    private function __construct(private array $definitions, private Closure $body, private ?Findings $findings)
-    {
+    private function __construct(
+        private array $definitions,
+        private Closure $body,
+        private ?Findings $findings,
+        private array $texts,
+    ) {
         foreach ($definitions as $definition) {
             $type = self::CLAIMED_TYPES[$definition->matcher['form'] ?? ''] ?? null;
             if ($type !== null && $definition->transform !== null) {
@@ -58,15 +63,21 @@ final class Extensions
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where a refused transform is noted.
+     * @param string|null $source The main source, for the positions of a claimed node read as a readonly node.
      *
      * @return void
      */
-    public static function apply(Node $doc, array $definitions, Closure $body, ?Findings $findings = null): void
-    {
+    public static function apply(
+        Node $doc,
+        array $definitions,
+        Closure $body,
+        ?Findings $findings = null,
+        ?string $source = null,
+    ): void {
         if ($definitions === []) {
             return;
         }
-        $pass = new self($definitions, $body, $findings);
+        $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources);
         $pass->replaceIn($doc);
         $used = [];
         $pass->used($doc, $used);
@@ -409,6 +420,7 @@ final class Extensions
             $source,
             static fn (Node $div): ?string => $div->sourceName,
             $this->divSource(...),
+            $this->texts,
         );
     }
 

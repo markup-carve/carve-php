@@ -4588,8 +4588,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $node, array $source, Closure $sourceName, Closure $divSource)",
+            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $node, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n))",
             "copyNode(): MarkupCarve\\Carve\\Node",
+            "engineOf(MarkupCarve\\Carve\\Ast\\Node $node): MarkupCarve\\Carve\\Node",
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
@@ -4959,7 +4960,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '', ?MarkupCarve\\Carve\\Json\\TypedNodeMap $map = NULL)",
+            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '', array $texts = array (\n), ?MarkupCarve\\Carve\\Json\\TypedNodeMap $map = NULL)",
             "attribute(string $name, string $value, ?string $element = NULL): string",
             "attributes(MarkupCarve\\Carve\\Ast\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
             "engineAttributes(MarkupCarve\\Carve\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
@@ -4967,7 +4968,8 @@
             "isUrlAllowed(string $url): bool",
             "label(string $key, string $default = ''): string",
             "static escapeAttribute(string $value): string",
-            "static escapeText(string $value): string"
+            "static escapeText(string $value): string",
+            "typedMap(): MarkupCarve\\Carve\\Json\\TypedNodeMap"
         ],
         "properties": [
             "readonly Closure $blocks",
