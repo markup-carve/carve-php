@@ -49,7 +49,6 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Utf8;
 
 /**
  * Closes the inline builders of one content into generated readonly nodes once pairing has finished.
@@ -62,7 +61,6 @@ final class TypedInlineFreezer
 {
     public function __construct(
         private ?TreeEncoder $positions,
-        private bool $repair = false,
         private ?TypedFindings $findings = null,
     ) {
     }
@@ -298,10 +296,6 @@ final class TypedInlineFreezer
             return null;
         }
 
-        if ($this->repair) {
-            return $attrs->finishTyped(span: true);
-        }
-
         return new Attributes(
             id: $attrs->id,
             classes: $attrs->classes === [] ? null : array_values($attrs->classes),
@@ -321,18 +315,14 @@ final class TypedInlineFreezer
             throw new LogicException('Inline ' . $node->type . ' is missing ' . $field);
         }
 
-        return $this->repair ? Utf8::repairIfNeeded($value) : $value;
+        return $value;
     }
 
     private function optString(Node $node, string $field): ?string
     {
         $value = $node->f[$field] ?? null;
 
-        if (!is_string($value)) {
-            return null;
-        }
-
-        return $this->repair ? Utf8::repairIfNeeded($value) : $value;
+        return is_string($value) ? $value : null;
     }
 
     private function optInt(Node $node, string $field): ?int

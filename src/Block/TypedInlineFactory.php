@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Inline\TypedInlineFreezer;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -48,11 +49,13 @@ final class TypedInlineFactory
 
     private TypedInlineFreezer $freezer;
 
+    private bool $repair;
+
     public function __construct(private string $source, private ?TreeEncoder $positions, ?TypedFindings $findings = null)
     {
         $this->context = new InlineContext();
-        $repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
-        $this->freezer = new TypedInlineFreezer($positions, $repair, $findings);
+        $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
+        $this->freezer = new TypedInlineFreezer($positions, $findings);
     }
 
     /**
@@ -190,7 +193,7 @@ final class TypedInlineFactory
     {
         $mode |= $hardBreaks ? Scanner::HARD_BREAKS : 0;
         $key = implode(',', $frame->spans) . ':' . $mode;
-        $nodes = $this->paired[$key] ?? InlineRunner::parse($this->source, $frame->spans, $this->context, 0, $mode);
+        $nodes = $this->paired[$key] ?? $this->parse($frame->spans, $mode);
         unset($this->paired[$key]);
 
         return $this->freezer->freezeAll($nodes);
@@ -208,7 +211,27 @@ final class TypedInlineFactory
     {
         $key = implode(',', $spans) . ':' . $mode;
 
-        return $this->paired[$key] ??= array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
+        return $this->paired[$key] ??= $this->parse($spans, $mode);
+    }
+
+    /**
+     * C2-B-218: like the generic pass, NUL and malformed UTF-8 are repaired before resolution reads keys and text.
+     *
+     * @param array<int> $spans
+     * @param int $mode
+     *
+     * @return list<\MarkupCarve\Carve\Node>
+     */
+    private function parse(array $spans, int $mode): array
+    {
+        $nodes = array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
+        if ($this->repair) {
+            foreach ($nodes as $node) {
+                NulReplacer::apply($node);
+            }
+        }
+
+        return $nodes;
     }
 
     private function attributes(Frame $frame): ?Attributes

@@ -136,6 +136,23 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(['#t-a'], $hrefs);
     }
 
+    public function testMalformedInputIsRepairedBeforeResolution(): void
+    {
+        $source = "[^n\0] text\n\n# H\xff\n\n[^n\0]: note\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $paragraph = $sink->root->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $ref = $paragraph->children[0];
+        self::assertInstanceOf(FootnoteRef::class, $ref);
+        self::assertSame(1, $ref->number);
+        $heading = $sink->root->children[1];
+        self::assertInstanceOf(Heading::class, $heading);
+        self::assertSame("H\u{FFFD}", $heading->generatedId);
+    }
+
     public function testAttributeParagraphKeepsItsSourcePlaceBeforeAComment(): void
     {
         $source = "{.c}\n%% x\n";
