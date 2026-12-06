@@ -58,7 +58,10 @@ final class TypedContainers
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
             $this->r->blocks($node->children, $depth + 1),
         );
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->r->line($node->pos));
+        // C2-H-112: a div with nothing of its own is marked so it reads back as one.
+        $structural = $this->r->o->roundtrip && $node->attrs === null && $node->lang === null && $node->dir === null
+            ? [['data-carve-div', null]] : [];
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, $structural, ['align' => true], $this->r->line($node->pos));
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
     }
@@ -158,7 +161,7 @@ final class TypedContainers
             $children[] = $this->r->pad($depth + 1) . '<p>' . implode($break, $stanza) . '</p>';
         }
         $open = '<div' . $this->aw->build(
-            [],
+            $this->r->o->roundtrip ? [['data-carve-line-block', null]] : [],
             null,
             $this->inline->attrsOf($node->attrs),
             $node->lang,

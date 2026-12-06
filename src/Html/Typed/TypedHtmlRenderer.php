@@ -33,7 +33,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -66,6 +65,8 @@ final class TypedHtmlRenderer
     private TypedIncludes $includes;
 
     private TypedContainers $containers;
+
+    private TypedCarriers $carriers;
 
     private AttrWriter $aw;
 
@@ -112,6 +113,7 @@ final class TypedHtmlRenderer
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
+        $this->carriers = new TypedCarriers($this->o, $this->aw);
     }
 
     /**
@@ -160,7 +162,7 @@ final class TypedHtmlRenderer
     {
         $o = $this->o;
 
-        return $o->profile === 'full' && !$o->roundtrip && $o->extensions === [] && $o->rendered === []
+        return $o->profile === 'full' && $o->extensions === [] && $o->rendered === []
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === 'generic';
     }
@@ -226,6 +228,8 @@ final class TypedHtmlRenderer
     /**
      * C2-H-001, C2-H-026, C2-H-027: under `sections` a heading opens a section that ends at the next heading of its
      * level or above.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function document(Document $doc): string
     {
@@ -247,13 +251,17 @@ final class TypedHtmlRenderer
         $out = [];
         $open = [];
         foreach ($this->expanded($doc->children) as $child) {
+            if ($this->o->roundtrip && $child instanceof AbbreviationDef) {
+                // C2-H-178: a run of definitions is a template of their source, which AbbreviationSource writes.
+                throw new UnsupportedNode();
+            }
             if ($this->o->sections && $child instanceof Heading) {
                 $level = $this->level($child);
                 while ($open !== [] && end($open) >= $level) {
                     array_pop($open);
                     $out[] = $this->pad(count($open)) . '</section>';
                 }
-                $out[] = $this->pad(count($open)) . '<section' . $this->sectionId($child->attrs->id ?? $child->generatedId) . '>';
+                $out[] = $this->pad(count($open)) . '<section' . $this->carriers->section($child) . '>';
                 $open[] = $level;
                 $out[] = $this->heading($child, count($open), true);
 
@@ -285,21 +293,6 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * What AttrWriter::build writes for a section with only the id of its heading.
-     */
-    private function sectionId(?string $id): string
-    {
-        if ($id === null) {
-            return '';
-        }
-        if ($id === '') {
-            return ' id="' . Escape::attr($this->o->idPrefix) . '"';
-        }
-
-        return ' id="' . Escape::attr($this->o->idPrefix === '' ? $id : $this->o->idPrefix . $id) . '"';
-    }
-
-    /**
      * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
      * @param int $depth
      *
@@ -310,6 +303,7 @@ final class TypedHtmlRenderer
         $out = [];
         foreach ($nodes as $node) {
             if ($this->includesExpanded && $node instanceof IncludeNode && $node->children !== null) {
+                $this->expandedInclude();
                 array_push($out, ...$this->blocks($node->children, $depth));
 
                 continue;
@@ -435,7 +429,8 @@ final class TypedHtmlRenderer
         if ($level > 6) {
             return $this->deepHeading($node, $level, $depth, $inSection);
         }
-        if ($node->attrs === null && $node->lang === null && $node->dir === null && !$this->lines) {
+        $carriers = $this->o->roundtrip ? $this->carriers->heading($node, $level, $inSection) : [];
+        if ($node->attrs === null && $node->lang === null && $node->dir === null && !$this->lines && $carriers === []) {
             $id = $inSection ? null : $node->generatedId;
             $open = $id !== null && $id !== ''
                 ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
@@ -444,7 +439,7 @@ final class TypedHtmlRenderer
             $id = $node->attrs->id ?? $node->generatedId;
             $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
             $open = '<h' . $level . $this->aw->build(
-                [],
+                $carriers,
                 $id,
                 $this->inline->attrsOf($node->attrs),
                 $node->lang,
@@ -540,6 +535,9 @@ final class TypedHtmlRenderer
         if ($node->title !== null && $attrs?->get('title') === null) {
             $structural[] = ['title', $this->plainOf($node->title)];
         }
+        if ($this->o->roundtrip && $node->groupLabel !== null) {
+            $structural[] = ['data-carve-label', $node->groupLabel];
+        }
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
@@ -586,7 +584,10 @@ final class TypedHtmlRenderer
             $items[] = $this->item($item, $depth + 1, $tight, $ordered);
         }
         $tag = $ordered ? 'ol' : 'ul';
-        $structural = $marker instanceof ListNodeMarkerOrdered ? $this->orderedAttributes($marker) : [];
+        $structural = $marker instanceof ListNodeMarkerOrdered ? $this->carriers->ordered($marker) : [];
+        if ($this->o->roundtrip) {
+            array_push($structural, ...$this->carriers->list($node, $tight, count($items)));
+        }
         $open = '<' . $tag . ($task
             ? $this->aw->build(
                 $structural,
@@ -603,30 +604,6 @@ final class TypedHtmlRenderer
         }
 
         return $this->container($open, '</' . $tag . '>', $items, $depth);
-    }
-
-    /**
-     * C2-H-030, C2-H-031: `type`, `start` and `data-delim` of an ordered list.
-     *
-     * @return array<array{0: string, 1: string}>
-     */
-    private function orderedAttributes(ListNodeMarkerOrdered $marker): array
-    {
-        $structural = [];
-        $type = Tables::ORDERED_HTML_TYPE[$marker->style] ?? null;
-        if ($type !== null) {
-            $structural[] = ['type', $type];
-        }
-        $start = $marker->start ?? 1;
-        if ($start !== 1) {
-            $structural[] = ['start', (string)$start];
-        }
-        $delim = Tables::ORDERED_DATA_DELIM[$marker->delimiter] ?? null;
-        if ($delim !== null) {
-            $structural[] = ['data-delim', $delim];
-        }
-
-        return $structural;
     }
 
     /**
@@ -760,7 +737,7 @@ final class TypedHtmlRenderer
         $id = $node->attrs->id ?? $node->generatedId;
         $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
         $attrs = $this->aw->build(
-            [['role', 'heading'], ['aria-level', (string)$level]],
+            $this->carriers->deepHeading($node, $level, $inSection),
             $id,
             $this->inline->attrsOf($node->attrs),
             $node->lang,
@@ -778,6 +755,19 @@ final class TypedHtmlRenderer
     public function strict(): bool
     {
         return $this->strict;
+    }
+
+    /**
+     * C2-H-215: under `roundtrip` an expanded include is reported, as it reads back as its blocks; when losses count
+     * that is the engine path's to do.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function expandedInclude(): void
+    {
+        if ($this->o->roundtrip && $this->strict) {
+            throw new UnsupportedNode();
+        }
     }
 
     public function table(Table $table, int $depth): string
