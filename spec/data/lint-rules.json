@@ -2352,6 +2352,53 @@
       "status": "engine-local",
       "reports": "the writer reached a repeated repair state or its repair limit (C2-W-133)",
       "clauses": ["C2-W-133"]
+    },
+    {
+      "id": "inline-attribute-as-text",
+      "severity": "warning",
+      "channel": "lint",
+      "status": "new",
+      "default": "on",
+      "messages": [
+        {
+          "when": "the host has no attributes before this invalid brace block",
+          "text": "This brace block follows ${host} but is not a valid attribute block, so it renders as text and ${host} gets no attributes. Check the id, class and key spelling: names are ASCII letters, digits, _ and -."
+        },
+        {
+          "when": "the host already has attributes before this invalid brace block",
+          "text": "This brace block follows ${host} but is not a valid attribute block, so it renders as text and adds no attributes to ${host}. Check the id, class and key spelling: names are ASCII letters, digits, _ and -."
+        }
+      ],
+      "message_origin": "data_file",
+      "range": "the one-line candidate from `{` through its first unquoted, unescaped `}`; an inner `{` is content, not a nested opener (C2-I-032)",
+      "reports": "each one-line brace block directly after a formed inline host, or after a span or link candidate that stays text because the block is invalid, if the whole block fails the attribute grammar of C2-I-028 to C2-I-034 and stays text after the braced forms of C2-I-043 are tried; not a valid attribute block, a spaced brace, escaped brace, code or inline comment content, a link destination or title, or a brace with no eligible host (C2-I-036, C2-W-107)",
+      "clauses": [
+        "C2-I-028",
+        "C2-I-029",
+        "C2-I-030",
+        "C2-I-034",
+        "C2-I-036",
+        "C2-I-043",
+        "C2-W-107"
+      ]
+    },
+    {
+      "id": "slash-emphasis-across-lines",
+      "severity": "hint",
+      "channel": "lint",
+      "status": "new",
+      "default": "on",
+      "messages": [
+        "This emphasis runs across a line break. If the slashes are text, escape one (`\\/`); if the emphasis is meant, write `{/ /}`."
+      ],
+      "message_origin": "data_file",
+      "range": "the whole bare slash emphasis span, including both slashes",
+      "reports": "each formed bare slash emphasis span that directly contains a soft line break; a braced emphasis span and a bare star strong span are excluded (C2-I-046, C2-I-048, C2-W-107)",
+      "clauses": [
+        "C2-I-046",
+        "C2-I-048",
+        "C2-W-107"
+      ]
     }
   ]
 }

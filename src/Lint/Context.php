@@ -38,6 +38,8 @@ final class Context
 
     public bool $dataRules;
 
+    public bool $needsInlineAttributeFacts = false;
+
     /**
      * @var list<array{0: array<string, mixed>, 1: string, 2: string, 3: array<string, int>}> The nodes that carry
      * attributes and every table, with path, parent path and position, when a rule over attribute records runs.

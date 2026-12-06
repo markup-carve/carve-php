@@ -7209,6 +7209,16 @@ final class Tables
         'indented-code-block' => [
             'Four-space indentation does not make a code block in Carve; this renders as a paragraph. Use a ``` fence.',
         ],
+        'inline-attribute-as-text' => [
+            [
+                'when' => 'the host has no attributes before this invalid brace block',
+                'text' => 'This brace block follows ${host} but is not a valid attribute block, so it renders as text and ${host} gets no attributes. Check the id, class and key spelling: names are ASCII letters, digits, _ and -.',
+            ],
+            [
+                'when' => 'the host already has attributes before this invalid brace block',
+                'text' => 'This brace block follows ${host} but is not a valid attribute block, so it renders as text and adds no attributes to ${host}. Check the id, class and key spelling: names are ASCII letters, digits, _ and -.',
+            ],
+        ],
         'link-definition-indented-line' => [
             'This indented line is not a title or attribute block, so it does not continue the link definition above; it starts a new block.',
         ],
@@ -7310,6 +7320,9 @@ final class Tables
         ],
         'sigil-after-letter' => [
             'A mention or tag does not start directly after a letter or number. Put a space or punctuation before it.',
+        ],
+        'slash-emphasis-across-lines' => [
+            'This emphasis runs across a line break. If the slashes are text, escape one (`\\/`); if the emphasis is meant, write `{/ /}`.',
         ],
         'snippet-cycle' => [
             'Snippet "$${name}" was not expanded: it would use itself. Wrote it as text.',
