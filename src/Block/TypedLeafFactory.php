@@ -7,7 +7,10 @@ namespace MarkupCarve\Carve\Block;
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -59,6 +62,41 @@ final class TypedLeafFactory
             ),
             Frame::CODE => $this->rawBlock($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
+        };
+    }
+
+    /**
+     * The inline pass supplies the generated children before this block subtree closes.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     *
+     * @throws \LogicException
+     */
+    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm
+    {
+        return match ($frame->kind) {
+            Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH => new Paragraph(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+                role: $frame->role,
+            ),
+            Frame::HEADING => new Heading(
+                children: $children,
+                level: $frame->level,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::TERM => new DefinitionTerm(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            default => throw new LogicException('Frame kind cannot close as a typed inline parent'),
         };
     }
 

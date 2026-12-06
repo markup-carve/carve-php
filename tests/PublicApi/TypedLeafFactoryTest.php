@@ -6,8 +6,12 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
@@ -61,5 +65,29 @@ final class TypedLeafFactoryTest extends TestCase
         $frame->end = 3;
         $this->expectException(LogicException::class);
         (new TypedLeafFactory('abc', withPositions: false))->create($frame);
+    }
+
+    public function testInlineParentsCloseWithTypedChildren(): void
+    {
+        $factory = new TypedLeafFactory('hello', withPositions: false);
+        $text = new Text('hello');
+
+        $paragraph = new Frame(Frame::PARAGRAPH, 0);
+        $paragraph->end = 5;
+        $para = $factory->inlineParent($paragraph, [$text]);
+        self::assertInstanceOf(Paragraph::class, $para);
+        self::assertSame($text, $para->children[0]);
+        self::assertNull($para->pos);
+
+        $heading = new Frame(Frame::HEADING, 0);
+        $heading->end = 5;
+        $heading->level = 2;
+        $head = $factory->inlineParent($heading, [$text]);
+        self::assertInstanceOf(Heading::class, $head);
+        self::assertSame(2, $head->level);
+
+        $term = new Frame(Frame::TERM, 0);
+        $term->end = 5;
+        self::assertInstanceOf(DefinitionTerm::class, $factory->inlineParent($term, [$text]));
     }
 }
