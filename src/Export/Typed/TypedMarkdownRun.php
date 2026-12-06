@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -42,13 +43,18 @@ final class TypedMarkdownRun
 
     public readonly TypedMarkdownNodes $nodes;
 
+    public readonly TypedMarkdownLosses $losses;
+
     private int $nextInlineNote = 1;
 
     private int $derivedLeft = Exporter::DERIVED_TEXT_BYTES;
 
+    private bool $derivedReported = false;
+
     public function __construct()
     {
         $this->nodes = new TypedMarkdownNodes();
+        $this->losses = new TypedMarkdownLosses();
     }
 
     /**
@@ -63,16 +69,24 @@ final class TypedMarkdownRun
     }
 
     /**
-     * Exporter::drawDerived(): running over the budget records a loss, which the engine path reports.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Exporter::drawDerived(): takes `$text` from the budget of derived text. Past the budget the caller writes the plain
+     * form, and the first such occurrence is reported.
      */
-    public function derive(string $text): void
+    public function derive(Node $node, string $text): bool
     {
-        if (strlen($text) > $this->derivedLeft) {
-            throw new UnsupportedNode();
+        $cost = strlen($text);
+        if ($cost <= $this->derivedLeft) {
+            $this->derivedLeft -= $cost;
+
+            return true;
         }
-        $this->derivedLeft -= strlen($text);
+        if (!$this->derivedReported) {
+            $this->derivedReported = true;
+            $this->losses->record($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
+                . 'the derived text of this render reached its budget of ' . Exporter::DERIVED_TEXT_BYTES . ' bytes');
+        }
+
+        return false;
     }
 
     public function nextInlineNoteKey(): string

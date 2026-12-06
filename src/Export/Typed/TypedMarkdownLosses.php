@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeSlotOrder;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Options;
+use SplObjectStorage;
+
+/**
+ * The losses of a readonly Markdown export, reported as Exporter::finish() reports those of the engine path: in the
+ * order they were recorded, with the JSON pointer and the source range of their node.
+ *
+ * @internal
+ */
+final class TypedMarkdownLosses
+{
+    /**
+     * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node}>
+     */
+    private array $losses = [];
+
+    /**
+     * The nodes a writer copied without their caption, by the node of the tree they stand for.
+     *
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    private SplObjectStorage $copies;
+
+    public function __construct()
+    {
+        $this->copies = new SplObjectStorage();
+    }
+
+    public function record(Node $node, string $code, string $message, string $severity = 'warning'): void
+    {
+        $this->losses[] = [$code, $severity, $message, $this->copies[$node] ?? $node];
+    }
+
+    /**
+     * A loss on `$copy` is reported on `$original`, the node of the tree it was copied from.
+     */
+    public function copied(Node $copy, Node $original): void
+    {
+        $this->copies[$copy] = $this->copies[$original] ?? $original;
+    }
+
+    /**
+     * Exporter::finish(): the first `maxLosses` losses, or the export error under `strictLosses`.
+     *
+     * @throws \MarkupCarve\Carve\Export\CarveExportError
+     */
+    public function finish(Document $doc, string $output, Options $options): ExportResult
+    {
+        $diagnostics = [];
+        if ($this->losses !== []) {
+            $paths = $this->paths($doc);
+            foreach ($this->losses as [$code, $severity, $message, $node]) {
+                $pos = property_exists($node, 'pos') ? $node->pos : null;
+                $pos = $pos instanceof Position ? $pos : null;
+                $diagnostics[] = new Diagnostic(
+                    $code,
+                    $severity,
+                    'render-loss',
+                    $message,
+                    $paths[$node] ?? null,
+                    $pos->startOffset ?? -1,
+                    $pos->endOffset ?? -1,
+                    $pos?->file,
+                );
+            }
+        }
+        $kept = array_slice($diagnostics, 0, $options->maxLosses);
+        $suppressed = count($diagnostics) - count($kept);
+        if ($options->strictLosses && $diagnostics !== []) {
+            throw new CarveExportError($kept, $suppressed);
+        }
+
+        return new ExportResult($output, $kept, $suppressed);
+    }
+
+    /**
+     * Findings::paths() over the readonly tree: each node's JSON pointer through its node slots.
+     *
+     * @return \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, string>
+     */
+    private function paths(Document $doc): SplObjectStorage
+    {
+        /** @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, string> $paths */
+        $paths = new SplObjectStorage();
+        $stack = [[$doc, '']];
+        while ($stack !== []) {
+            [$node, $path] = array_pop($stack);
+            $paths[$node] = $path;
+            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+                if (str_contains($slot, '.') || !property_exists($node, $slot)) {
+                    continue;
+                }
+                $value = $node->{$slot};
+                if ($value instanceof Node) {
+                    $stack[] = [$value, $path . '/' . $slot];
+                } elseif (is_array($value)) {
+                    foreach ($value as $at => $item) {
+                        if ($item instanceof Node) {
+                            $stack[] = [$item, $path . '/' . $slot . '/' . $at];
+                        }
+                    }
+                }
+            }
+        }
+
+        return $paths;
+    }
+}

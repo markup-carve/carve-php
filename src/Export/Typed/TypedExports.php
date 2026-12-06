@@ -40,9 +40,8 @@ final class TypedExports
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
         $read = $this->options($tree, $options);
-        $output = $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
 
-        return $output === null ? null : new ExportResult($output, [], 0);
+        return $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
     }
 
     /**

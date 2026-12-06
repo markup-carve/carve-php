@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
+
+/**
+ * What Markdown has no form for, written as Markdown writes it and reported as a loss: captions, raw blocks and
+ * unexpanded includes.
+ *
+ * @internal
+ */
+final class TypedMarkdownFlattened
+{
+    /**
+     * Inside a block quote, which keeps its authored empty lines after raw HTML, as the 0.1 exporter did.
+     */
+    public int $quoteDepth = 0;
+
+    public function __construct(private TypedMarkdownExport $blocks, private TypedMarkdownInlines $inline, private TypedMarkdownRun $run)
+    {
+    }
+
+    /**
+     * Markdown::captioned(): the host with its caption after it as a protected paragraph line.
+     */
+    public function captioned(Node $host, string $written, ?Caption $caption, string $separator): string
+    {
+        if ($caption === null) {
+            return $written;
+        }
+        $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+
+        // CARVE-P11-025: the flattened caption starts a line, so it is protected like a paragraph line.
+        return Markdown::trimEndSpace($written) . $separator . Markdown::protectLine($this->captionText($caption), true) . "\n\n";
+    }
+
+    /**
+     * Markdown::captionText(): the caption's blocks on one line.
+     */
+    public function captionText(Caption $caption): string
+    {
+        $this->inline->singleLine++;
+        try {
+            $parts = [];
+            foreach ($caption->children as $child) {
+                $parts[] = $child instanceof Paragraph
+                    ? $this->inline->inlines($child->children) : Markdown::trimSpace($this->blocks->blocks([$child]));
+            }
+        } finally {
+            $this->inline->singleLine--;
+        }
+
+        return Markdown::trimSpace(implode(' ', $parts));
+    }
+
+    /**
+     * Markdown::figureGroup(): its panels one after another, then its caption in bold.
+     */
+    public function figureGroup(FigureGroup $node): string
+    {
+        $out = '';
+        foreach ($node->children as $child) {
+            $out .= $this->panel($child);
+        }
+        if ($node->caption !== null) {
+            $this->run->losses->record($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+            $out .= Markdown::strongLine($this->captionText($node->caption));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Markdown::panel(): the host, then its caption emphasized, subordinate to the group's bold one.
+     */
+    private function panel(BlockContent $node): string
+    {
+        $caption = $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote ? $node->caption : null;
+        if ($caption === null) {
+            return $this->blocks->block($node);
+        }
+        $this->run->losses->record($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+        $text = Markdown::trimSpace(Markdown::delimited($this->captionText($caption), '*', 'em'));
+        $host = $node->withCaption(null);
+        $this->run->losses->copied($host, $node);
+
+        return $this->blocks->block($host) . ($text === '' ? '' : $text . "\n\n");
+    }
+
+    /**
+     * Markdown::rawBlock(): raw HTML escaped, any other format dropped.
+     */
+    public function rawBlock(RawBlock $node): string
+    {
+        if ($node->format !== 'html') {
+            $this->run->losses->record(
+                $node,
+                'raw-format-dropped',
+                'Dropped block raw format "' . $node->format . '" while rendering markdown',
+            );
+
+            return '';
+        }
+        $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
+        $text = Markdown::rawParagraphs(Markdown::escapeRawHtml($node->value));
+        if ($this->quoteDepth > 0) {
+            $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
+        } else {
+            $text = rtrim($text, " \t\n");
+        }
+
+        return $text . "\n\n";
+    }
+
+    /**
+     * C2-H-133: an include that was not expanded is written as its source line, and reported.
+     */
+    public function unexpandedInclude(IncludeNode $node): string
+    {
+        $text = new TypedIncludeText();
+        $this->run->losses->record(
+            $node,
+            'include-unresolved',
+            Message::fill('include-unresolved', ['path' => $text->shownPath($node)]),
+        );
+        $written = Markdown::paragraphText(Markdown::escapeText($text->text($node))) . "\n\n";
+
+        return $this->captioned($node, $written, $node->caption, "\n");
+    }
+}

@@ -29,18 +29,16 @@ final class TypedMarkdownTables
      */
     private const ALIGN_ROW = ['left' => ':---', 'center' => ':---:', 'right' => '---:'];
 
-    public function __construct(private TypedMarkdownExport $blocks, private TypedMarkdownInlines $inline)
-    {
+    public function __construct(
+        private TypedMarkdownExport $blocks,
+        private TypedMarkdownInlines $inline,
+        private TypedMarkdownFlattened $flattened,
+        private TypedMarkdownRun $run,
+    ) {
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
     public function table(Table $node): string
     {
-        if ($node->caption !== null) {
-            throw new UnsupportedNode();
-        }
         [$header, $rows] = $this->rows($node);
         $width = max(count($node->columns), count($header ?? []), ...array_map('count', $rows ?: [[]]));
         $fallback = $header === null ? $this->bodyAligns($node) : [];
@@ -54,7 +52,7 @@ final class TypedMarkdownTables
             $out .= $this->row($row, $width) . "\n";
         }
 
-        return $out . "\n";
+        return $this->flattened->captioned($node, $out . "\n", $node->caption, "\n\n");
     }
 
     /**
@@ -90,9 +88,7 @@ final class TypedMarkdownTables
 
     /**
      * Markdown::tableRows(): the first row when it is all header cells, and the others. A header row or cell further
-     * down, and a span, record a loss.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * down, and a cell spanning more than one column or row, are reported. A span placeholder takes the engine path.
      *
      * @return array{0: array<string>|null, 1: array<array<string>>}
      */
@@ -101,22 +97,20 @@ final class TypedMarkdownTables
         $header = null;
         $rows = [];
         foreach ($this->tableRows($node) as $row) {
-            $isHeader = $row->children !== [];
-            foreach ($row->children as $cell) {
-                if (!$cell instanceof TableCell || $cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
-                    throw new UnsupportedNode();
-                }
+            $rowCells = $this->cells($row);
+            $isHeader = $rowCells !== [];
+            foreach ($rowCells as $cell) {
                 $isHeader = $isHeader && $cell->header;
             }
             $first = $header === null && $rows === [];
-            if ($isHeader ? !$first : $this->holdsHeaderCell($row)) {
-                throw new UnsupportedNode();
+            if ($isHeader && !$first) {
+                $this->run->losses->record($row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
             }
             $cells = [];
-            foreach ($row->children as $cell) {
-                $cells[] = $this->cellText($cell);
+            foreach ($rowCells as $cell) {
+                $cells[] = $this->cell($cell, $isHeader);
             }
-            if ($isHeader) {
+            if ($isHeader && $first) {
                 $header = $cells;
             } else {
                 $rows[] = $cells;
@@ -126,15 +120,39 @@ final class TypedMarkdownTables
         return [$header, $rows];
     }
 
-    private function holdsHeaderCell(TableRow $row): bool
+    /**
+     * The cells of a row; a span placeholder takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Generated\TableCell>
+     */
+    private function cells(TableRow $row): array
     {
+        $cells = [];
         foreach ($row->children as $cell) {
-            if ($cell instanceof TableCell && $cell->header) {
-                return true;
+            if (!$cell instanceof TableCell || $cell->span !== null) {
+                throw new UnsupportedNode();
             }
+            $cells[] = $cell;
         }
 
-        return false;
+        return $cells;
+    }
+
+    /**
+     * Markdown::tableCells() for one cell.
+     */
+    private function cell(TableCell $cell, bool $headerRow): string
+    {
+        if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
+            $this->run->losses->record($cell, 'table-span-flattened', 'Flattened a spanned table cell while rendering markdown');
+        }
+        if (!$headerRow && $cell->header) {
+            $this->run->losses->record($cell, 'table-header-cell-demoted', 'Wrote a header cell as an ordinary cell in Markdown');
+        }
+
+        return $this->cellText($cell);
     }
 
     /**
