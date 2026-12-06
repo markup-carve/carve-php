@@ -29,6 +29,11 @@ final class TypedSpans
      */
     public int $derivedRemaining = 0;
 
+    /**
+     * Every loss sends the render to the engine path (TypedHtmlRenderer::strict()).
+     */
+    public bool $strict = false;
+
     public function __construct(private Options $o, private AttrWriter $aw, private TypedInlineRenderer $inline)
     {
     }
@@ -113,15 +118,20 @@ final class TypedSpans
     /**
      * C2-H-098, C2-H-099: an abbreviation with its expansion as title; the expansion draws on the derived-text budget,
      * whose overrun the engine path reports.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function abbreviation(Abbreviation $node): string
     {
         $term = Escape::text($node->key);
+        if ($node->expansion === null && $this->strict) {
+            // The parse ran out of derived text before this one; the engine path resolves again and reports it.
+            throw new UnsupportedNode();
+        }
         if ($this->abbrSpan > 0 || $node->expansion === null) {
             return $term;
         }
         $this->spend(strlen($node->expansion));
-
         $attrs = $this->inline->attrsOf($node->attrs);
 
         $built = $this->aw->build([['title', $node->expansion]], null, $attrs, $node->lang, dir: $node->dir);

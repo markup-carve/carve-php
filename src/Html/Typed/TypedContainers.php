@@ -58,21 +58,16 @@ final class TypedContainers
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
             $this->r->blocks($node->children, $depth + 1),
         );
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]);
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->r->line($node->pos));
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
     }
 
     /**
-     * C2-H-158: a directive that places nothing is a div of its kind; the `footnotes` directive takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-158: a directive that places nothing is a div of its kind, a `footnotes` directive past the first one too.
      */
     public function directive(Directive $node, int $depth): string
     {
-        if ($node->kind === 'footnotes') {
-            throw new UnsupportedNode();
-        }
         $children = array_merge(
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
             $this->r->blocks($node->children, $depth + 1),
@@ -84,6 +79,7 @@ final class TypedContainers
             $node->lang,
             [$node->kind],
             style: ['align' => true],
+            sourceLine: $this->r->line($node->pos),
             dir: $node->dir,
         );
 
@@ -115,7 +111,9 @@ final class TypedContainers
             $this->r->blocks($node->children, $depth + 1),
         );
         $kinds = ['admonition', $node->kind];
-        $open = '<aside' . $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, dir: $node->dir) . '>';
+        $line = $this->r->line($node->pos);
+        $built = $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, sourceLine: $line, dir: $node->dir);
+        $open = '<aside' . $built . '>';
 
         return $this->r->container($open, '</aside>', $children, $depth);
     }
@@ -167,6 +165,7 @@ final class TypedContainers
             [],
             ['line-block'],
             style: ['align' => true],
+            sourceLine: $this->r->line($node->pos),
             dir: $node->dir,
         ) . '>';
 
@@ -182,14 +181,16 @@ final class TypedContainers
         $pad = $this->r->pad($depth + 1);
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir) . '>'
+                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir, line: $this->r->line($child->pos)) . '>'
                     . $this->inline->inlines($child->children) . '</dt>';
             } elseif ($child instanceof DefinitionDescription) {
                 $lines[] = $this->description($child, $depth + 1);
             }
         }
 
-        return $this->r->container('<dl' . $this->r->attrs($node->attrs, $node->lang, $node->dir) . '>', '</dl>', $lines, $depth);
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos));
+
+        return $this->r->container('<dl' . $attrs . '>', '</dl>', $lines, $depth);
     }
 
     /**
@@ -197,7 +198,7 @@ final class TypedContainers
      */
     private function description(DefinitionDescription $node, int $depth): string
     {
-        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir) . '>';
+        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos)) . '>';
         $visible = array_values(array_filter($node->children, $this->r->visible(...)));
         if ($visible === []) {
             return $this->r->pad($depth) . $open . '</dd>';

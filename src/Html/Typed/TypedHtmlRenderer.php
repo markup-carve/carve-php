@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -29,10 +28,10 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -77,6 +76,16 @@ final class TypedHtmlRenderer
     private bool $includesExpanded = true;
 
     /**
+     * `sourceLines` is set and the document kept its positions.
+     */
+    private bool $lines = false;
+
+    /**
+     * Every loss sends the render to the engine path: under `strictLosses`, or for a caller that reports losses.
+     */
+    private bool $strict = false;
+
+    /**
      * The code blocks of this render for the `codeBlockRenderer`, with their default HTML.
      *
      * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\CodeBlock, 1: string}>
@@ -113,8 +122,9 @@ final class TypedHtmlRenderer
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
+     * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      */
-    public function render(Document $doc, bool $includes = true): ?string
+    public function render(Document $doc, bool $includes = true, bool $lossless = false): ?string
     {
         if (!$this->supports()) {
             return null;
@@ -125,12 +135,14 @@ final class TypedHtmlRenderer
         $this->used = true;
         $this->hosted = [];
         $this->includesExpanded = $includes;
+        $this->lines = $this->o->sourceLines;
+        $this->strict = $lossless || $this->o->strictLosses;
         $gc = gc_enabled();
         gc_disable();
         try {
             $html = $this->document($doc);
             // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
-            if ($this->o->strictLosses && $this->log->count() > 0) {
+            if ($this->strict && $this->log->count() > 0) {
                 return null;
             }
 
@@ -148,7 +160,7 @@ final class TypedHtmlRenderer
     {
         $o = $this->o;
 
-        return $o->profile === 'full' && !$o->roundtrip && !$o->sourceLines && $o->extensions === [] && $o->rendered === []
+        return $o->profile === 'full' && !$o->roundtrip && $o->extensions === [] && $o->rendered === []
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === 'generic';
     }
@@ -184,16 +196,31 @@ final class TypedHtmlRenderer
      * @param string|null $dir
      * @param array<array{0: string, 1: string|null}> $structural
      * @param array{decl?: string, first?: bool, align?: bool} $style
+     * @param int|null $line
      *
      * @return string
      */
-    public function attrs(?Attributes $attributes, ?string $lang, ?string $dir, array $structural = [], array $style = []): string
-    {
-        if ($attributes === null && $lang === null && $dir === null && $structural === [] && !isset($style['decl'])) {
+    public function attrs(
+        ?Attributes $attributes,
+        ?string $lang,
+        ?string $dir,
+        array $structural = [],
+        array $style = [],
+        ?int $line = null,
+    ): string {
+        if ($attributes === null && $lang === null && $dir === null && $structural === [] && !isset($style['decl']) && $line === null) {
             return '';
         }
 
-        return $this->aw->build($structural, null, $this->inline->attrsOf($attributes), $lang, style: $style, dir: $dir);
+        return $this->aw->build($structural, null, $this->inline->attrsOf($attributes), $lang, style: $style, sourceLine: $line, dir: $dir);
+    }
+
+    /**
+     * C2-H-016: the source line a block element carries under `sourceLines`, the first line of its node.
+     */
+    public function line(?Position $pos): ?int
+    {
+        return $this->lines ? $pos?->startLine : null;
     }
 
     /**
@@ -204,12 +231,18 @@ final class TypedHtmlRenderer
     {
         $this->inline->document = $doc;
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
+        $this->inline->spans->strict = $this->strict;
         $definitions = false;
+        $placing = null;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
             $definitions = $definitions || $child instanceof Footnote;
+            // C2-H-093: the first `footnotes` directive among the document's blocks places the notes.
+            if ($placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
+                $placing = $child;
+            }
         }
         $out = [];
         $open = [];
@@ -226,6 +259,11 @@ final class TypedHtmlRenderer
 
                 continue;
             }
+            if ($child === $placing) {
+                array_push($out, ...(new TypedNoteRenderer($this, $this->inline, $this->aw))->place($child, count($open)));
+
+                continue;
+            }
             $html = $this->block($child, count($open));
             if ($html !== null) {
                 $out[] = $html;
@@ -239,7 +277,7 @@ final class TypedHtmlRenderer
         if ($this->inline->notes === null && $definitions) {
             $this->inline->notes = new TypedNotes($doc);
         }
-        if ($this->inline->notes !== null && $this->inline->notes->notes !== []) {
+        if ($placing === null && $this->inline->notes !== null && $this->inline->notes->notes !== []) {
             $out[] = (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
         }
 
@@ -348,41 +386,17 @@ final class TypedHtmlRenderer
             return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
         }
         $content = $this->inline->inlines($node->children);
-        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+        if ($node->attrs === null && $node->lang === null && $node->dir === null && ($bare || !$this->lines)) {
             return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
         }
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->line($node->pos));
 
-        return $this->pad($depth) . '<p' . $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]) . '>'
-            . $content . '</p>';
+        return $this->pad($depth) . '<p' . $attrs . '>' . $content . '</p>';
     }
 
-    /**
-     * C2-H-018, C2-M-092: a paragraph of only images keeps its `<p>` where the bare form would split into image
-     * paragraphs on import (C2-M-013). Block images, which would join a bare run (C2-M-012), take the engine path.
-     */
     public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool
     {
-        if ($node instanceof IncludeNode) {
-            return !($next instanceof Paragraph && $next->caption === null && $next->role === 'image' && $this->figures->blockImage($next));
-        }
-        if ($next instanceof Paragraph && $next->caption === null && $next->role === 'image' && $this->figures->blockImage($next)) {
-            return false;
-        }
-        $image = false;
-        foreach ($node->children as $kid) {
-            if ($kid instanceof Image) {
-                $image = true;
-            } elseif (
-                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
-            ) {
-                return true;
-            }
-        }
-        if (!$image) {
-            return true;
-        }
-
-        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+        return $this->figures->bareReadsBack($node, $next);
     }
 
     /**
@@ -421,7 +435,7 @@ final class TypedHtmlRenderer
         if ($level > 6) {
             return $this->deepHeading($node, $level, $depth, $inSection);
         }
-        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+        if ($node->attrs === null && $node->lang === null && $node->dir === null && !$this->lines) {
             $id = $inSection ? null : $node->generatedId;
             $open = $id !== null && $id !== ''
                 ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
@@ -435,6 +449,7 @@ final class TypedHtmlRenderer
                 $this->inline->attrsOf($node->attrs),
                 $node->lang,
                 style: ['align' => true],
+                sourceLine: $this->line($node->pos),
                 dir: $node->dir,
             ) . '>';
         }
@@ -457,13 +472,16 @@ final class TypedHtmlRenderer
             return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
         }
 
-        return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir) . '><code class="language-html">'
+        return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos))
+            . '><code class="language-html">'
             . Escape::text($node->value) . '</code></pre>';
     }
 
     private function thematicBreak(ThematicBreak $node, int $depth): string
     {
-        return $this->pad($depth) . '<hr' . $this->attrs($node->attrs, $node->lang, $node->dir) . ($this->o->xhtml ? ' />' : '>');
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos));
+
+        return $this->pad($depth) . '<hr' . $attrs . ($this->o->xhtml ? ' />' : '>');
     }
 
     /**
@@ -525,7 +543,9 @@ final class TypedHtmlRenderer
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
-        return '<pre' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir) . '><code' . $class . '>'
+        $built = $this->aw->build($structural, null, $attrs, $node->lang, sourceLine: $this->line($node->pos), dir: $node->dir);
+
+        return '<pre' . $built . '><code' . $class . '>'
             . Escape::text($node->value) . '</code></pre>';
     }
 
@@ -534,7 +554,7 @@ final class TypedHtmlRenderer
      */
     public function quote(BlockQuote $node, int $depth): string
     {
-        $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir) . '>';
+        $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
         $visible = array_values(array_filter($this->expanded($node->children), $this->visible(...)));
         if (count($visible) === 1 && $this->leadParagraph($visible[0])) {
             $p = $this->lead($visible[0], 0, false);
@@ -568,8 +588,16 @@ final class TypedHtmlRenderer
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->orderedAttributes($marker) : [];
         $open = '<' . $tag . ($task
-            ? $this->aw->build($structural, null, $this->inline->attrsOf($node->attrs), $node->lang, ['task-list'], dir: $node->dir)
-            : $this->attrs($node->attrs, $node->lang, $node->dir, $structural)) . '>';
+            ? $this->aw->build(
+                $structural,
+                null,
+                $this->inline->attrsOf($node->attrs),
+                $node->lang,
+                ['task-list'],
+                sourceLine: $this->line($node->pos),
+                dir: $node->dir,
+            )
+            : $this->attrs($node->attrs, $node->lang, $node->dir, $structural, line: $this->line($node->pos))) . '>';
         if ($items === []) {
             return $this->pad($depth) . $open . "\n" . $this->pad($depth) . '</' . $tag . '>';
         }
@@ -607,7 +635,7 @@ final class TypedHtmlRenderer
     private function item(ListItem $item, int $depth, bool $tight, bool $ordered): string
     {
         $open = $item->task === null
-            ? $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir) . '>'
+            ? $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir, line: $this->line($item->pos)) . '>'
             : $this->pad($depth) . $this->tasks->open($item, $item->task->mark, $ordered);
         $rest = array_values(array_filter($this->expanded($item->children), $this->visible(...)));
         if ($rest === []) {
@@ -617,7 +645,7 @@ final class TypedHtmlRenderer
         $lead = $rest[0];
         $leads = $lead instanceof Paragraph ? $this->writesParagraph($lead) : $this->leadParagraph($lead);
         if ($leads && ($lead instanceof Paragraph || $lead instanceof IncludeNode)) {
-            $first = (string)$this->lead($lead, 0, $tight && $this->bareReadsBack($lead, $rest[1] ?? null));
+            $first = (string)$this->lead($lead, 0, $tight && $this->figures->bareReadsBack($lead, $rest[1] ?? null));
             $rest = array_slice($rest, 1);
             if ($rest === []) {
                 return $open . $first . '</li>';
@@ -719,14 +747,14 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level. Under `strictLosses` the shift
+     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level. When losses count, the shift
      * that raised it is the engine path's to report.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function deepHeading(Heading $node, int $level, int $depth, bool $inSection): string
     {
-        if ($this->o->strictLosses && $this->o->headingShift !== 0) {
+        if ($this->strict && $this->o->headingShift !== 0) {
             throw new UnsupportedNode();
         }
         $id = $node->attrs->id ?? $node->generatedId;
@@ -737,10 +765,19 @@ final class TypedHtmlRenderer
             $this->inline->attrsOf($node->attrs),
             $node->lang,
             style: ['align' => true],
+            sourceLine: $this->line($node->pos),
             dir: $node->dir,
         );
 
         return $this->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';
+    }
+
+    /**
+     * Whether a loss sends the render to the engine path.
+     */
+    public function strict(): bool
+    {
+        return $this->strict;
     }
 
     public function table(Table $table, int $depth): string

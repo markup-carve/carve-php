@@ -57,6 +57,49 @@ final class TypedHtmlRendererTest extends TestCase
     }
 
     /**
+     * renderWithDiagnostics() reads the readonly nodes of a document whose render loses nothing, and the engine path
+     * reports every loss: the result equals the engine's for every clause case.
+     */
+    public function testRenderWithDiagnosticsMatchesTheEnginePath(): void
+    {
+        $readonly = 0;
+        foreach (Corpus::clauseCases() as $id => $case) {
+            if (!is_string($case['input'] ?? null)) {
+                continue;
+            }
+            try {
+                [$options, $host] = Opts::render(Corpus::caseOptions($case));
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
+                $engine = Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host);
+            } catch (Throwable) {
+                continue;
+            }
+            $result = Carve::renderWithDiagnostics($doc, $options, $host);
+            self::assertSame($engine->html, $result->html, $id);
+            self::assertEquals($engine->toArray(), $result->toArray(), $id);
+            $readonly += $host === null && $engine->diagnostics === [] ? 1 : 0;
+        }
+        self::assertGreaterThan(1500, $readonly);
+    }
+
+    /**
+     * C2-H-201: an abbreviation the parse left without its expansion, the derived text spent, is a loss the engine path
+     * reports; under `strictLosses` the render fails as there.
+     */
+    public function testAnAbbreviationPastTheBudgetIsTheEnginePathsLoss(): void
+    {
+        $doc = Carve::parse('*[A]: ' . str_repeat('x', 2000) . "\n\n" . str_repeat('A ', 600) . "\n");
+
+        self::assertNotNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
+        self::assertSame(['derived-text-budget'], array_map(
+            static fn ($entry): string => $entry->code,
+            Carve::renderWithDiagnostics($doc)->diagnostics,
+        ));
+        $this->expectException(RenderError::class);
+        Carve::render($doc, new Options(strictLosses: true));
+    }
+
+    /**
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
     public static function documents(): array
@@ -144,6 +187,20 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'verse lines with inline elements' => [
+                "::: |\n  *lead  em*  tail\n   [link  text](http://e.com)  x\n_a_ `c`  [s  p]{.x} ^[n  1]\n\n  *  *\n:::\n",
+                null,
+            ],
+            'placed notes' => [
+                "# A\n\nx[^a] y^[inline]\n\n::: footnotes\nBefore the notes.\n:::\n\n## B\n\nz[^b]\n\n> ::: footnotes\n> :::\n\n"
+                . "[^a]: Note a.\n\n[^b]: Note b[^a].\n",
+                null,
+            ],
+            'a footnotes directive with no notes' => ["::: footnotes\nonly\n:::\n", null],
+            'source lines' => [
+                $prose . "\n- [ ] task\n\n:: t\n: d\n\n::: note\nn\n:::\n\n![a](i.png)\n^ Cap\n\n{{ inc.md }}\n\nx[^f]\n\n[^f]: Note.\n",
+                new Options(sourceLines: true),
+            ],
         ];
     }
 

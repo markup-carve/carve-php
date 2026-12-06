@@ -72,12 +72,18 @@ final class TypedIncludes
      */
     public function unexpanded(IncludeNode $node, int $depth, bool $bare): string
     {
-        if ($this->r->o->strictLosses) {
+        if ($this->r->strict()) {
             throw new UnsupportedNode();
         }
         $text = Escape::text($this->text($node));
 
-        return $this->r->pad($depth) . ($bare ? $text : '<p>' . $text . '</p>');
+        if ($bare) {
+            return $this->r->pad($depth) . $text;
+        }
+        // C2-H-016: the paragraph of an unexpanded include is the element of a block node.
+        $line = $this->r->line($node->pos);
+
+        return $this->r->pad($depth) . ($line === null ? '<p>' : '<p data-source-line="' . $line . '">') . $text . '</p>';
     }
 
     /**

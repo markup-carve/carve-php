@@ -8,10 +8,14 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 
@@ -122,7 +126,9 @@ final class TypedFigures
         }
         $children = $inner === null ? [] : [$inner];
         $children[] = $this->caption('figcaption', $caption, $depth + 1);
-        $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, $panel ? ['carve-figure-panel'] : [], dir: $node->dir) . '>';
+        $base = $panel ? ['carve-figure-panel'] : [];
+        $line = $this->r->line($node->pos);
+        $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, $base, sourceLine: $line, dir: $node->dir) . '>';
 
         return $this->r->container($open, '</figure>', $children, $depth);
     }
@@ -138,7 +144,8 @@ final class TypedFigures
                 ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null
                     => $this->captioned($child, $depth + 1, true),
                 $child instanceof Table => $this->r->container(
-                    '<figure class="carve-figure-panel">',
+                    '<figure' . $this->aw->build([], null, null, null, ['carve-figure-panel'], sourceLine: $this->r->line($child->pos))
+                        . '>',
                     '</figure>',
                     [$this->r->table($child, $depth + 2)],
                     $depth + 1,
@@ -153,7 +160,9 @@ final class TypedFigures
             $children[] = $this->caption('figcaption', $node->caption, $depth + 1);
         }
         $attrs = $this->inline->attrsOf($node->attrs);
-        $open = '<figure' . $this->aw->build([], null, $attrs, $node->lang, ['carve-figure-group'], dir: $node->dir) . '>';
+        $line = $this->r->line($node->pos);
+        $built = $this->aw->build([], null, $attrs, $node->lang, ['carve-figure-group'], sourceLine: $line, dir: $node->dir);
+        $open = '<figure' . $built . '>';
 
         return $this->r->container($open, '</figure>', $children, $depth);
     }
@@ -186,5 +195,34 @@ final class TypedFigures
         }
 
         return $this->r->container($open, '</' . $tag . '>', $blocks, $depth);
+    }
+
+    /**
+     * C2-H-018, C2-M-092: a paragraph of only images keeps its `<p>` where the bare form would split into image
+     * paragraphs on import (C2-M-013). Block images, which would join a bare run (C2-M-012), take the engine path.
+     */
+    public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool
+    {
+        if ($node instanceof IncludeNode) {
+            return !($next instanceof Paragraph && $next->caption === null && $next->role === 'image' && $this->blockImage($next));
+        }
+        if ($next instanceof Paragraph && $next->caption === null && $next->role === 'image' && $this->blockImage($next)) {
+            return false;
+        }
+        $image = false;
+        foreach ($node->children as $kid) {
+            if ($kid instanceof Image) {
+                $image = true;
+            } elseif (
+                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
+            ) {
+                return true;
+            }
+        }
+        if (!$image) {
+            return true;
+        }
+
+        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
     }
 }
