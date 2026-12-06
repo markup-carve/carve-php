@@ -183,14 +183,14 @@ final class TypedTableFactory
      */
     private function groups(Frame $frame, int $headCount, int $footStart, ?array $plan): array
     {
-        $head = [];
-        $body = [];
-        $foot = [];
-        $pendingComments = [];
-        $trailing = [];
-        $width = 0;
-        $rowIndex = 0;
-        $lastRow = null;
+        $state = $this->scanGroups($frame, $headCount, $footStart);
+
+        return [$this->assembleGroups($state, $plan), $state->width];
+    }
+
+    private function scanGroups(Frame $frame, int $headCount, int $footStart): TypedTableGroupState
+    {
+        $state = new TypedTableGroupState();
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
                 $comment = new Comment(
@@ -198,63 +198,85 @@ final class TypedTableFactory
                     Utf8::repairIfNeeded($item->value),
                     pos: $this->positions?->typedPosition($item->start, $item->end),
                 );
-                if ($this->precedesContinuation($item, $lastRow)) {
+                if ($this->precedesContinuation($item, $state->lastRow)) {
                     $this->appendContinuationComment(
                         $comment,
-                        $rowIndex,
+                        $state->rowIndex,
                         $headCount,
                         $footStart,
-                        $head,
-                        $body,
-                        $foot,
+                        $state->head,
+                        $state->body,
+                        $state->foot,
                     );
                 } else {
-                    $pendingComments[] = $comment;
+                    $state->pendingComments[] = $comment;
                 }
 
                 continue;
             }
-            if ($pendingComments !== []) {
-                if ($foot !== []) {
-                    array_push($foot, ...$pendingComments);
-                } elseif ($body !== []) {
-                    array_push($body, ...$pendingComments);
-                } elseif ($head !== []) {
-                    array_push($head, ...$pendingComments);
-                } else {
-                    array_push($trailing, ...$pendingComments);
-                }
-                $pendingComments = [];
-            }
+            $this->flushPendingComments($state);
             $this->checkRow($item);
-            $width = max($width, count($item->cells));
+            $state->width = max($state->width, count($item->cells));
             $row = $this->row($item);
-            if ($rowIndex < $headCount) {
-                $head[] = $row;
-            } elseif ($rowIndex >= $footStart) {
-                $foot[] = $row;
+            if ($state->rowIndex < $headCount) {
+                $state->head[] = $row;
+            } elseif ($state->rowIndex >= $footStart) {
+                $state->foot[] = $row;
             } else {
-                $body[] = $row;
+                $state->body[] = $row;
             }
-            $lastRow = $item;
-            $rowIndex++;
+            $state->lastRow = $item;
+            $state->rowIndex++;
         }
-        array_push($trailing, ...$pendingComments);
+        array_push($state->trailing, ...$state->pendingComments);
+
+        return $state;
+    }
+
+    private function flushPendingComments(TypedTableGroupState $state): void
+    {
+        if ($state->pendingComments === []) {
+            return;
+        }
+        if ($state->foot !== []) {
+            array_push($state->foot, ...$state->pendingComments);
+        } elseif ($state->body !== []) {
+            array_push($state->body, ...$state->pendingComments);
+        } elseif ($state->head !== []) {
+            array_push($state->head, ...$state->pendingComments);
+        } else {
+            array_push($state->trailing, ...$state->pendingComments);
+        }
+        $state->pendingComments = [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TypedTableGroupState $state
+     * @param list<array{rows: int, headers: int, columns: int|null}>|null $plan
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function assembleGroups(TypedTableGroupState $state, ?array $plan): array
+    {
         $groups = [];
-        if ($head !== []) {
-            $groups[] = new TableHead($head, pos: $this->groupPosition($head));
+        if ($state->head !== []) {
+            $groups[] = new TableHead($state->head, pos: $this->groupPosition($state->head));
+        }
+        if ($plan !== null && $state->body === [] && $state->foot === []) {
+            array_push($groups, ...$state->trailing);
+            $state->trailing = [];
         }
         if ($plan !== null) {
-            array_push($groups, ...$this->splitBodies($body, $plan));
-        } elseif ($body !== []) {
-            $groups[] = new TableBody($body, pos: $this->groupPosition($body));
+            array_push($groups, ...$this->splitBodies($state->body, $plan));
+        } elseif ($state->body !== []) {
+            $groups[] = new TableBody($state->body, pos: $this->groupPosition($state->body));
         }
-        if ($foot !== []) {
-            $groups[] = new TableFoot($foot, pos: $this->groupPosition($foot));
+        if ($state->foot !== []) {
+            $groups[] = new TableFoot($state->foot, pos: $this->groupPosition($state->foot));
         }
-        array_push($groups, ...$trailing);
+        array_push($groups, ...$state->trailing);
 
-        return [$groups, $width];
+        return $groups;
     }
 
     private function precedesContinuation(TableItem $comment, ?TableItem $row): bool

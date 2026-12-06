@@ -775,4 +775,19 @@ final class TypedTreeSinkTest extends TestCase
             self::assertSame($kind === Admonition::class ? 'A' : 'T', $block->title[0]->value);
         }
     }
+
+    public function testTrailingTableCommentPrecedesDeclaredEmptyBody(): void
+    {
+        $source = "{body-rows=0}\n|= H |\n%% c\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame(['table_head', 'comment', 'table_body'], array_map(
+            static fn ($node): string => $node->type()->value,
+            $table->children,
+        ));
+    }
 }
