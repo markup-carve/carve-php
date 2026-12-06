@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 
@@ -41,13 +43,27 @@ final class ParseMessages
      */
     public static function of(string $code, string $s, Node $node, int $from): string
     {
+        $anchor = new ParseMessageAnchor(NodeType::from($node->type), $node->start, $node->end);
+
+        return self::ofAnchor($code, $s, $anchor, $from);
+    }
+
+    public static function ofFrame(string $code, string $s, Frame $frame, int $from): string
+    {
+        $anchor = new ParseMessageAnchor(NodeType::from($frame->node), $frame->start, $frame->end);
+
+        return self::ofAnchor($code, $s, $anchor, $from);
+    }
+
+    private static function ofAnchor(string $code, string $s, ParseMessageAnchor $node, int $from): string
+    {
         $start = self::opener($s, $node, $from);
 
         return match ($code) {
             'unclosed-code-fence' => self::unclosedCode($s, $node, $start),
             'unclosed-comment-fence' => self::unclosedComment($s, $node, $start),
             'unclosed-container-fence' => self::unclosedContainer($s, $node, $start),
-            'fence-title-syntax' => self::title($s, $start, $from, $node->type === 'code_block'),
+            'fence-title-syntax' => self::title($s, $start, $from, $node->kind === NodeType::CodeBlock),
             'fence-opener-fallback' => self::fallback($s, $node, $start, $from),
             default => Message::fill($code),
         };
@@ -58,12 +74,12 @@ final class ParseMessages
      * fence character.
      *
      * @param string $s
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Diagnostics\ParseMessageAnchor $node
      * @param int $from
      *
      * @return int
      */
-    private static function opener(string $s, Node $node, int $from): int
+    private static function opener(string $s, ParseMessageAnchor $node, int $from): int
     {
         $n = strlen($s);
         if ($from >= 0) {
@@ -108,12 +124,12 @@ final class ParseMessages
         return $at < strlen($s) ? substr($s, $at, strspn($s, $s[$at], $at)) : '';
     }
 
-    private static function toEnd(string $s, Node $node): bool
+    private static function toEnd(string $s, ParseMessageAnchor $node): bool
     {
         return $node->end < 0 || trim(substr($s, $node->end), " \t\r\n") === '';
     }
 
-    private static function unclosedCode(string $s, Node $node, int $start): string
+    private static function unclosedCode(string $s, ParseMessageAnchor $node, int $start): string
     {
         $ending = self::toEnd($s, $node) ? 'it runs to the end of the document'
             : 'it ends at the end of its container on line ' . (substr_count($s, "\n", 0, $node->end) + 1);
@@ -121,20 +137,20 @@ final class ParseMessages
         return Message::fill('unclosed-code-fence', ['marker' => self::run($s, $start), 'ending' => $ending]);
     }
 
-    private static function unclosedComment(string $s, Node $node, int $start): string
+    private static function unclosedComment(string $s, ParseMessageAnchor $node, int $start): string
     {
         return Message::fill('unclosed-comment-fence', ['opener' => self::run($s, $start)]);
     }
 
-    private static function unclosedContainer(string $s, Node $node, int $start): string
+    private static function unclosedContainer(string $s, ParseMessageAnchor $node, int $start): string
     {
         $run = self::run($s, $start);
         $rest = substr($s, $start + strlen($run), self::lineEnd($s, $start) - $start - strlen($run));
-        if ($node->type === 'div' && trim($rest, " \t\r") === '') {
+        if ($node->kind === NodeType::Div && trim($rest, " \t\r") === '') {
             return Message::fill('unclosed-container-fence', ['width' => strlen($run)], 1);
         }
 
-        return Message::fill('unclosed-container-fence', ['width' => strlen($run), 'kind' => self::DIV_WORDS[$node->type] ?? 'div']);
+        return Message::fill('unclosed-container-fence', ['width' => strlen($run), 'kind' => self::DIV_WORDS[$node->kind->value] ?? 'div']);
     }
 
     /**
@@ -256,13 +272,13 @@ final class ParseMessages
      * C2-B-105: an attribute block after a fence language or an admonition name.
      *
      * @param string $s
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Diagnostics\ParseMessageAnchor $node
      * @param int $start
      * @param int $from
      *
      * @return string
      */
-    private static function fallback(string $s, Node $node, int $start, int $from): string
+    private static function fallback(string $s, ParseMessageAnchor $node, int $start, int $from): string
     {
         $lineEnd = self::lineEnd($s, $start);
         $end = $from;
@@ -278,6 +294,8 @@ final class ParseMessages
 
         $slots = ['attributes' => $attributes, 'opener' => $opener];
 
-        return Message::fill('fence-opener-fallback', $slots, in_array($node->type, ['code_block', 'raw_block'], true) ? 0 : 1);
+        $variant = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock], true) ? 0 : 1;
+
+        return Message::fill('fence-opener-fallback', $slots, $variant);
     }
 }
