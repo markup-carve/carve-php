@@ -36,7 +36,7 @@ final class CodeAcrossCloser
     {
         $bracketed = [];
         foreach ($nodes as $k => $node) {
-            if (is_array($node) && isset(self::BRACKETED[$node['type'] ?? '']) && self::holdsTick($node)) {
+            if (is_array($node) && is_string($node['type'] ?? null) && isset(self::BRACKETED[$node['type']]) && self::holdsTick($node)) {
                 $bracketed[] = $k;
             }
         }
@@ -75,8 +75,9 @@ final class CodeAcrossCloser
      * Whether a run in the content of the node at `$k` has a run of the same length in a sibling behind it.
      *
      * @param array<\MarkupCarve\Carve\Writer\TickRun> $runs
+     * @param string|int $k
      */
-    private static function pairsBehind(array $runs, int|string $k): bool
+    private static function pairsBehind(array $runs, string|int $k): bool
     {
         $inside = [];
         foreach ($runs as $run) {
@@ -100,8 +101,9 @@ final class CodeAcrossCloser
      * the bulk candidate leaves of that run.
      *
      * @param array<\MarkupCarve\Carve\Writer\TickRun> $runs
+     * @param string|int $k
      */
-    private static function opensIntoNode(array $runs, int|string $k): bool
+    private static function opensIntoNode(array $runs, string|int $k): bool
     {
         $pair = false;
         $singles = 0;
@@ -166,10 +168,10 @@ final class CodeAcrossCloser
      * @param array<mixed> $node
      * @param mixed $before
      * @param mixed $after
-     * @param int|string $sibling
+     * @param string|int $sibling
      * @param array<\MarkupCarve\Carve\Writer\TickRun> $runs
      */
-    private static function nodeRuns(array $node, mixed $before, mixed $after, int|string $sibling, array &$runs): void
+    private static function nodeRuns(array $node, mixed $before, mixed $after, string|int $sibling, array &$runs): void
     {
         $type = $node['type'] ?? null;
         if (($type === 'code' || $type === 'raw_inline') && is_string($node['value'] ?? null)) {
@@ -191,13 +193,28 @@ final class CodeAcrossCloser
             return;
         }
         $text = is_string($node['value'] ?? null) ? $node['value'] : '';
-        $beforeCode = is_array($after) && isset(self::CODE[$after['type'] ?? '']);
-        $behindCode = is_array($before) && isset(self::CODE[$before['type'] ?? '']);
+        self::textRuns($text, self::isCode($before), self::isCode($after), $sibling, $runs);
+    }
+
+    /**
+     * @param string $text
+     * @param bool $behindCode
+     * @param bool $beforeCode
+     * @param string|int $sibling
+     * @param array<\MarkupCarve\Carve\Writer\TickRun> $runs
+     */
+    private static function textRuns(string $text, bool $behindCode, bool $beforeCode, string|int $sibling, array &$runs): void
+    {
         preg_match_all('/`+/', $text, $matches, PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as [$run, $at]) {
             $glued = ($beforeCode && $at + strlen($run) === strlen($text)) || ($behindCode && $at === 0);
             $runs[] = new TickRun(strlen($run), $glued, $sibling);
         }
+    }
+
+    private static function isCode(mixed $node): bool
+    {
+        return is_array($node) && is_string($node['type'] ?? null) && isset(self::CODE[$node['type']]);
     }
 
     /**
