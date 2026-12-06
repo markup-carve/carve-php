@@ -34,7 +34,7 @@ final class TypedTreeSink implements Sink
         if (
             !in_array($frame->kind, [
                 Frame::DOCUMENT, Frame::QUOTE, Frame::FOOTNOTE, Frame::LIST,
-                Frame::ITEM, Frame::DLIST, Frame::DESC,
+                Frame::ITEM, Frame::DLIST, Frame::DESC, Frame::DIV,
             ], true)
         ) {
             throw new LogicException('Typed container closure is not implemented');

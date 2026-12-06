@@ -7,12 +7,16 @@ namespace MarkupCarve\Carve\Block;
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
@@ -29,6 +33,7 @@ use MarkupCarve\Carve\Ast\Value\ListItemTask;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
@@ -188,7 +193,73 @@ final class TypedLeafFactory
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
+            Frame::DIV => $this->div($frame, $children),
             default => throw new LogicException('Frame kind cannot close as a typed container'),
+        };
+    }
+
+    /**
+     * Close a basic fenced container after its children have become readonly.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @throws \LogicException
+     */
+    private function div(Frame $frame, array $children): Node
+    {
+        if ($frame->title !== null) {
+            throw new LogicException('Fenced titles need typed inline closure');
+        }
+        $attrs = new Attrs();
+        if ($frame->nameClass !== '') {
+            $attrs->classes[] = $frame->nameClass;
+        }
+        if ($frame->attrs !== null) {
+            $attrs->merge($frame->attrs);
+        }
+        if ($frame->sigilClass !== '') {
+            $attrs->classes[] = $frame->sigilClass;
+        }
+        $blocks = $this->blockChildren($children);
+
+        return match ($frame->node) {
+            'div' => new Div(
+                children: $blocks,
+                groupLabel: $frame->label,
+                attrs: $attrs->finishTyped(),
+                pos: $this->position($frame),
+                lang: $attrs->lang,
+            ),
+            'block_quote' => new BlockQuote(
+                children: $blocks,
+                attrs: $attrs->finishTyped(),
+                pos: $this->position($frame),
+                lang: $attrs->lang,
+            ),
+            'figure_group' => new FigureGroup(
+                children: $blocks,
+                attrs: $attrs->finishTyped(),
+                pos: $this->position($frame),
+                lang: $attrs->lang,
+            ),
+            'admonition' => new Admonition(
+                children: $blocks,
+                kind: $frame->divKind,
+                groupLabel: $frame->label,
+                attrs: $attrs->finishTyped(),
+                pos: $this->position($frame),
+                lang: $attrs->lang,
+            ),
+            'directive' => new Directive(
+                children: $blocks,
+                kind: $frame->divKind,
+                groupLabel: $frame->label,
+                attrs: $attrs->finishTyped(),
+                pos: $this->position($frame),
+                lang: $attrs->lang,
+            ),
+            default => throw new LogicException('Fenced container needs typed closure'),
         };
     }
 

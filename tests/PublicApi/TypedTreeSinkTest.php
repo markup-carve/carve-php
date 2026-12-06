@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -96,6 +97,19 @@ final class TypedTreeSinkTest extends TestCase
         $block = $sink->root->children[0];
         self::assertInstanceOf(CodeBlock::class, $block);
         self::assertSame('example', $block->groupLabel);
+    }
+
+    public function testNamedFenceClosesToTypedAdmonition(): void
+    {
+        $source = "::: note\n***\n:::\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $admonition = $sink->root->children[0];
+        self::assertInstanceOf(Admonition::class, $admonition);
+        self::assertSame('note', $admonition->kind);
+        self::assertInstanceOf(ThematicBreak::class, $admonition->children[0]);
     }
 
     public function testLinkDefinitionClosesWithTypedFields(): void
