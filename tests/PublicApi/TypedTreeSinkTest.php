@@ -146,7 +146,7 @@ final class TypedTreeSinkTest extends TestCase
 
     public function testEscapedPunctuationAndSpacesCloseAsReadonlyInlines(): void
     {
-        $source = "a \\* b\\ c";
+        $source = 'a \\* b\\ c';
         $sink = new TypedTreeSink($source);
         (new BlockParser($sink))->parse($source);
 
@@ -457,6 +457,37 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(TableBody::class, $table->children[1]);
         self::assertInstanceOf(TableFoot::class, $table->children[2]);
         self::assertNull($table->attrs);
+    }
+
+    public function testTypedBodyPlanSplitsRowsAndMarksSectionHeaders(): void
+    {
+        $source = "{body-rows=2,1 body-header-rows=1,0 body-header-cols=1,0}\n| a |\n| b |\n| c |\n| d |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertCount(2, $table->children);
+        self::assertSame(1, $table->children[0]->rowHeadColumns);
+        self::assertTrue($table->children[0]->children[0]->children[0]->header);
+        self::assertSame(0, $table->children[1]->rowHeadColumns);
+        self::assertNull($table->attrs);
+    }
+
+    public function testEmptyBodyPlanLeavesTheDeclaredFooterOutsideTheHead(): void
+    {
+        $source = "{footer-rows=2 body-rows}\n|= H |\n|= F |\n|= G |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertInstanceOf(TableHead::class, $table->children[0]);
+        self::assertInstanceOf(TableFoot::class, $table->children[1]);
+        self::assertCount(1, $table->children[0]->children);
+        self::assertCount(2, $table->children[1]->children);
     }
 
     public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void

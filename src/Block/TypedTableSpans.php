@@ -22,16 +22,41 @@ final class TypedTableSpans
     private int $footStart = 0;
 
     /**
+     * @var array<int, true>
+     */
+    private array $bodyStarts = [];
+
+    /**
      * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
      * @param int|null $declaredHead
      * @param int|null $declaredFoot
+     * @param bool $emptyBodyPlan
      */
-    public function prepare(array $rows, ?int $declaredHead = null, ?int $declaredFoot = null): void
-    {
+    public function configure(
+        array $rows,
+        ?int $declaredHead = null,
+        ?int $declaredFoot = null,
+        bool $emptyBodyPlan = false,
+    ): void {
         $total = count($rows);
         $this->headRows = min($declaredHead ?? $this->countHeaderRows($rows), $total);
+        if (
+            $declaredHead === null && $declaredFoot !== null && $declaredFoot > 0 && $declaredFoot <= $total
+            && $this->headRows > $total - $declaredFoot && $emptyBodyPlan
+        ) {
+            $this->headRows = $total - $declaredFoot;
+        }
         $this->footStart = $declaredFoot === null || $declaredFoot <= 0
             ? $total : max($this->headRows, $total - $declaredFoot);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
+     * @param array<int, true> $bodyStarts
+     */
+    public function prepare(array $rows, array $bodyStarts = []): void
+    {
+        $this->bodyStarts = $bodyStarts;
         foreach ($rows as $rowIndex => $row) {
             $this->prepareRow($row, $rowIndex);
         }
@@ -142,7 +167,7 @@ final class TypedTableSpans
             return $target !== null && $target->rowspan === 1 && $target->col + $target->colspan === $column
                 ? $target : null;
         }
-        if ($row === 0 || $row === $this->headRows || $row === $this->footStart) {
+        if ($row === 0 || $row === $this->headRows || $row === $this->footStart || isset($this->bodyStarts[$row])) {
             return null;
         }
         $target = $this->previous[$column] ?? null;

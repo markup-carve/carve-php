@@ -42,9 +42,14 @@ final class TypedTableFactory
         $headCount = TableBuilder::count($frame->attrs, 'header-rows');
         $footCount = TableBuilder::count($frame->attrs, 'footer-rows');
         $spans = new TypedTableSpans();
-        $spans->prepare($rows, $headCount, $footCount);
-        [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart());
+        $emptyBody = $footCount !== null
+            && (new TypedTableBodyPlan($frame->attrs, 0))->sections() === [];
+        $spans->configure($rows, $headCount, $footCount, $emptyBody);
+        $bodyPlan = new TypedTableBodyPlan($frame->attrs, $spans->footStart() - $spans->headRows());
+        $spans->prepare($rows, $bodyPlan->starts($spans->headRows()));
+        [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart(), $bodyPlan->sections());
         $columns = $this->columns($width, $frame->attrs);
+        $bodyPlan->consume();
         if ($headCount !== null) {
             $frame->attrs?->removeExact('header-rows');
         }
@@ -62,9 +67,14 @@ final class TypedTableFactory
     }
 
     /**
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param int $headCount
+     * @param int $footStart
+     * @param list<array{rows: int, headers: int, columns: int|null}>|null $plan
+     *
      * @return array{list<\MarkupCarve\Carve\Ast\Node>, int}
      */
-    private function groups(Frame $frame, int $headCount, int $footStart): array
+    private function groups(Frame $frame, int $headCount, int $footStart, ?array $plan): array
     {
         $head = [];
         $body = [];
@@ -112,7 +122,9 @@ final class TypedTableFactory
         if ($head !== []) {
             $groups[] = new TableHead($head, pos: $this->groupPosition($head));
         }
-        if ($body !== []) {
+        if ($plan !== null) {
+            array_push($groups, ...$this->splitBodies($body, $plan));
+        } elseif ($body !== []) {
             $groups[] = new TableBody($body, pos: $this->groupPosition($body));
         }
         if ($foot !== []) {
@@ -128,11 +140,54 @@ final class TypedTableFactory
         if ($frame->delimited !== '') {
             throw new LogicException('Typed delimited rows are not implemented');
         }
-        foreach (['body-rows', 'body-header-rows', 'body-header-cols'] as $key) {
-            if ($frame->attrs?->exact($key) !== null) {
-                throw new LogicException('Typed table section counts are not implemented');
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $children
+     * @param list<array{rows: int, headers: int, columns: int|null}> $plan
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\TableBody>
+     */
+    private function splitBodies(array $children, array $plan): array
+    {
+        $parts = array_fill(0, count($plan), []);
+        $index = 0;
+        $inBody = 0;
+        $last = count($plan) - 1;
+        foreach ($children as $child) {
+            if ($child instanceof TableRow) {
+                while ($index < $last && $inBody >= $plan[$index]['rows'] + $plan[$index]['headers']) {
+                    $index++;
+                    $inBody = 0;
+                }
+                if ($inBody < $plan[$index]['headers']) {
+                    $child = $this->headerRow($child);
+                }
+                $inBody++;
             }
+            $parts[$index][] = $child;
         }
+        $bodies = [];
+        foreach ($plan as $at => $section) {
+            $part = $parts[$at];
+            $bodies[] = new TableBody(
+                $part,
+                rowHeadColumns: $section['columns'],
+                pos: $part === [] ? null : $this->groupPosition($part),
+            );
+        }
+
+        return $bodies;
+    }
+
+    private function headerRow(TableRow $row): TableRow
+    {
+        $cells = [];
+        foreach ($row->children as $cell) {
+            $cells[] = $cell instanceof ClosedCell && $cell->span === null ? $cell->withHeader(true) : $cell;
+        }
+
+        return $row->withChildren($cells);
     }
 
     /**
