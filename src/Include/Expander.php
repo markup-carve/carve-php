@@ -42,8 +42,7 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Options $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
-     * @param \Closure(string, array<string, string>, bool, array{array<string, true>, array<string, string>, 2?: bool}|null,
-     *     array<string, true>): array{0: \MarkupCarve\Carve\Node,
+     * @param \Closure(string, array<string, string>, bool, array<string, true>): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
      */
     public function __construct(private Options $options, private Findings $findings, private Closure $parse)
@@ -272,11 +271,11 @@ final class Expander
         $inheritedLinks = $this->linkKeys[$from ?? ''] ?? [];
         $whole = null;
         if ($selected !== $content) {
-            [$whole] = ($this->parse)($content, $inherited, true, null, $inheritedLinks);
+            [$whole] = ($this->parse)($content, $inherited, true, $inheritedLinks);
             $inherited = self::ownAbbreviations($whole) + $inherited;
             $inheritedLinks = self::ownLinkKeys($whole) + $inheritedLinks;
         }
-        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks);
+        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, $inheritedLinks);
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
         $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
         $this->findings->merge($notes, $id);

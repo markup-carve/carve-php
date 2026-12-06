@@ -21,9 +21,9 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Inline\Finisher;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
@@ -502,12 +502,12 @@ trait ParseOperations
     private static function parsed(string $source, Options $opts, bool $keep = false, bool $origins = false): array
     {
         $gc = self::collectorOff();
-        $abbreviations = Finisher::$abbreviations;
+        $tally = new InlineTally();
         $readScope = ReadScope::$scope;
         ReadScope::$scope = null;
         try {
-            [$doc, $findings, $hasInclude] = self::stages($source, [], true, $readScope);
-            self::expand($doc, $findings, $opts, $hasInclude);
+            [$doc, $findings, $hasInclude] = self::stages($source, $tally, [], true, $readScope);
+            self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
                 Extensions::apply(
@@ -523,7 +523,7 @@ trait ParseOperations
             }
             $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.
-            if (!$keep && ($opts->extensions !== [] || Finisher::$abbreviations !== $abbreviations)) {
+            if (!$keep && ($opts->extensions !== [] || $tally->abbreviation)) {
                 TreeEncoder::limitParsedExpansions($doc, strlen($source));
             }
 
@@ -590,6 +590,7 @@ trait ParseOperations
      * Parse without resolving.
      *
      * @param string $source
+     * @param \MarkupCarve\Carve\Inline\InlineTally $tally
      * @param array<string, string> $inheritedAbbreviations
      * @param bool $fileStart
      * @param array{array<string, true>, array<string, string>, 2?: bool}|null $scope The scope of an outer document (`ReadScope`).
@@ -599,6 +600,7 @@ trait ParseOperations
      */
     private static function stages(
         string $source,
+        InlineTally $tally,
         array $inheritedAbbreviations = [],
         bool $fileStart = true,
         ?array $scope = null,
@@ -621,6 +623,7 @@ trait ParseOperations
             $ctx->abbreviations[$key] ??= $expansion;
         }
         InlineRunner::run($doc, $source, $ctx);
+        $tally->abbreviation = $tally->abbreviation || $ctx->abbreviation;
         // What the parse made, so a document with no snippet skips the snippet walks (C2-N-090, C2-N-091).
         $doc->layout['parsedSnippetUse'] = $sink->hasSnippetUse || $ctx->snippetUse;
         $doc->layout['parsedSnippetDefinition'] = $sink->hasSnippetDefinition;
@@ -631,7 +634,7 @@ trait ParseOperations
         return [$doc, $sink->findings, $sink->hasInclude];
     }
 
-    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude): void
+    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude, InlineTally $tally): void
     {
         if ($opts->includeResolver !== null) {
             $doc->f['stages'] = ['includeExpansion'];
@@ -639,6 +642,8 @@ trait ParseOperations
         if (!$hasInclude) {
             return;
         }
-        (new Expander($opts, $findings, self::stages(...)))->expand($doc);
+        // An included file reads with no outer scope (ReadScope); only the document of the call can carry one.
+        $parse = static fn (string $s, array $abbr, bool $at, array $keys): array => self::stages($s, $tally, $abbr, $at, null, $keys);
+        (new Expander($opts, $findings, $parse))->expand($doc);
     }
 }

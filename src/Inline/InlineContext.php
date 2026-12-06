@@ -47,6 +47,11 @@ final class InlineContext
     public bool $snippetUse = false;
 
     /**
+     * Whether the inline pass read an abbreviation (C2-I-098).
+     */
+    public bool $abbreviation = false;
+
+    /**
      * One blank node per kind for this parse. The inline pass clones them: a clone costs about a third of a
      * constructor call, which pays for the kind each node carries.
      *

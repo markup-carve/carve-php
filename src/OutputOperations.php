@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Include\Selection;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -82,8 +83,9 @@ trait OutputOperations
         }
         $gc = self::collectorOff();
         try {
-            [$doc, , $hasInclude] = self::stages($source);
-            self::expand($doc, new Findings(), $opts, $hasInclude);
+            $tally = new InlineTally();
+            [$doc, , $hasInclude] = self::stages($source, $tally);
+            self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
                 Extensions::apply(
