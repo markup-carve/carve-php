@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\TableRenderer;
 
@@ -23,6 +24,13 @@ use MarkupCarve\Carve\Html\TableRenderer;
  */
 final class TypedTableRenderer
 {
+    /**
+     * @var array<string>
+     */
+    private const READ_KEYS = [
+        'aligns', 'valigns', 'widths', 'header-rows', 'footer-rows', 'body-rows', 'body-header-rows', 'body-header-cols',
+    ];
+
     public function __construct(private TypedHtmlRenderer $r, private TypedInlineRenderer $inline, private AttrWriter $aw)
     {
     }
@@ -32,7 +40,6 @@ final class TypedTableRenderer
         if ($table->caption !== null) {
             throw new UnsupportedNode();
         }
-        $this->inline->plain($table->attrs, $table->lang, $table->dir);
         $lines = [];
         $colgroup = $this->colgroup($table->columns, $depth + 1);
         if ($colgroup !== null) {
@@ -49,18 +56,32 @@ final class TypedTableRenderer
             if ($tag === null) {
                 continue;
             }
-            $this->inline->plain($group->attrs, $group->lang, $group->dir);
             $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
             $rows = $this->rows($group->children, $group instanceof TableHead, $rowHeads, $table->columns, $depth + 2);
             if ($rows !== []) {
-                $lines[] = $pad . '<' . $tag . '>' . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
+                $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir) . '>';
+                $lines[] = $pad . $open . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
             }
         }
+        $open = '<table' . $this->aw->build([], null, $this->tableAttrs($table), $table->lang, dir: $table->dir) . '>';
         if ($lines === []) {
-            return $this->r->pad($depth) . "<table>\n" . $this->r->pad($depth) . '</table>';
+            return $this->r->pad($depth) . $open . "\n" . $this->r->pad($depth) . '</table>';
         }
 
-        return $this->r->container('<table>', '</table>', $lines, $depth);
+        return $this->r->container($open, '</table>', $lines, $depth);
+    }
+
+    /**
+     * C2-H-153: the table keys that are read and never written are left out.
+     */
+    private function tableAttrs(Table $table): ?Attrs
+    {
+        $attrs = $this->inline->attrsOf($table->attrs);
+        foreach ($attrs === null ? [] : self::READ_KEYS as $key) {
+            $attrs?->remove($key);
+        }
+
+        return $attrs;
     }
 
     /**
@@ -104,8 +125,8 @@ final class TypedTableRenderer
             if (!$row instanceof TableRow) {
                 continue;
             }
-            $this->inline->plain($row->attrs, $row->lang, $row->dir);
-            $rows[] = $this->r->pad($depth) . '<tr>' . $this->cells($row, $head, $rowHeads, $columns) . '</tr>';
+            $rows[] = $this->r->pad($depth) . '<tr' . $this->r->attrs($row->attrs, $row->lang, $row->dir) . '>'
+                . $this->cells($row, $head, $rowHeads, $columns) . '</tr>';
         }
 
         return $rows;
@@ -131,14 +152,15 @@ final class TypedTableRenderer
             if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
                 throw new UnsupportedNode();
             }
-            $this->inline->plain($cell->attrs, $cell->lang, $cell->dir);
             $header = $cell->header || $index < $rowHeads;
             $tag = $header ? 'th' : 'td';
             $attrs = $this->aw->build(
                 $this->structural($cell, $head, $header),
                 null,
-                null,
+                $cell->attrs === null ? null : $this->cellAttrs($cell),
+                $cell->lang,
                 style: $this->style($cell, $columns[$index] ?? null),
+                dir: $cell->dir,
             );
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell) . '</' . $tag . '>';
         }
@@ -186,13 +208,32 @@ final class TypedTableRenderer
         return $decl === [] ? [] : ['decl' => implode(' ', $decl), 'first' => true];
     }
 
+    /**
+     * The authored attributes of a cell without `rowspan` and `colspan`, which the cell's own spans write.
+     */
+    private function cellAttrs(TableCell $cell): ?Attrs
+    {
+        $attrs = $this->inline->attrsOf($cell->attrs);
+        if ($attrs === null) {
+            return null;
+        }
+        $kept = [];
+        foreach ($attrs->pairs as $pair) {
+            if (!in_array(strtolower($pair[0]), ['rowspan', 'colspan'], true)) {
+                $kept[] = $pair;
+            }
+        }
+        $attrs->pairs = $kept;
+
+        return $attrs;
+    }
+
     private function content(TableCell $cell): string
     {
         $kids = $cell->children;
         if (count($kids) !== 1 || !$kids[0] instanceof CellParagraph) {
             throw new UnsupportedNode();
         }
-        $this->inline->plain($kids[0]->attrs, $kids[0]->lang, $kids[0]->dir);
 
         return $this->inline->inlines($kids[0]->children);
     }

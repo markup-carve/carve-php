@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,6 +67,13 @@ final class TypedHtmlRendererTest extends TestCase
             'br breaks' => [$prose . "\nline\nnext\n", new Options(softBreak: SoftBreak::Br)],
             'plain typography' => [$prose . "\nit's \"so\" -- yes\n", new Options(smartTypography: false)],
             'unresolved' => ["[a][missing] [b][] [c]\n", null],
+            'attributes' => [
+                "{#top .lead}\n# Title {.h}\n\n{:de}\nText _em_{.x} `c`{#k} [l](http://e.com){rel=\"me x\" .a}\n\n"
+                . "{dir=rtl}\n> quote\n\n{.l}\n- {.i} item\n\n{aligns=lr .t}\n| a | b |\n|---|---|\n| {.c} 1 | 2 |\n\n"
+                . "[r][d]{lang=it}\n\n[d]: /u {.dc :fr}\n",
+                null,
+            ],
+            'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
 
@@ -86,6 +94,18 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
         self::assertSame(Carve::toHtml("A note[^n].\n\n[^n]: The note.\n"), Carve::render($doc));
+    }
+
+    public function testOneRendererServesDocumentsInTurn(): void
+    {
+        $renderer = new TypedHtmlRenderer(self::engineOptions(new Options(strictLosses: true)));
+        $lossy = Carve::parse("{data-marker=x}\ntext\n");
+        $clean = Carve::parse("[b][r]\n");
+
+        self::assertNull($renderer->render($lossy));
+        self::assertSame('<p>[b][r]</p>', $renderer->render($clean));
+        $this->expectException(RenderError::class);
+        Carve::render($lossy, new Options(strictLosses: true));
     }
 
     public function testAnotherHeadingIdModeResolvesAgain(): void

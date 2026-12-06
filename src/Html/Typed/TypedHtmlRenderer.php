@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -43,10 +44,21 @@ final class TypedHtmlRenderer
 
     private AttrWriter $aw;
 
+    private RenderLog $log;
+
     public function __construct(public readonly Options $o)
     {
-        $this->aw = new AttrWriter($o, new RenderLog());
-        $this->inline = new TypedInlineRenderer($o, $this->aw);
+        $this->start();
+    }
+
+    /**
+     * Fresh per-render state: the loss log and the link definitions of one document.
+     */
+    private function start(): void
+    {
+        $this->log = new RenderLog();
+        $this->aw = new AttrWriter($this->o, $this->log);
+        $this->inline = new TypedInlineRenderer($this->o, $this->aw);
         $this->tables = new TypedTableRenderer($this, $this->inline, $this->aw);
     }
 
@@ -59,10 +71,16 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
+        if ($this->log->count() > 0 || $this->inline->linkDefs !== []) {
+            $this->start();
+        }
         $gc = gc_enabled();
         gc_disable();
         try {
-            return $this->document($doc);
+            $html = $this->document($doc);
+
+            // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
+            return $this->o->strictLosses && $this->log->count() > 0 ? null : $html;
         } catch (UnsupportedNode) {
             return null;
         } finally {
@@ -105,6 +123,26 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * HtmlRenderer::attrs() for a block element: nothing when the node and the caller add nothing.
+     *
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attributes
+     * @param string|null $lang
+     * @param string|null $dir
+     * @param array<array{0: string, 1: string|null}> $structural
+     * @param array{decl?: string, first?: bool, align?: bool} $style
+     *
+     * @return string
+     */
+    public function attrs(?Attributes $attributes, ?string $lang, ?string $dir, array $structural = [], array $style = []): string
+    {
+        if ($attributes === null && $lang === null && $dir === null && $structural === [] && !isset($style['decl'])) {
+            return '';
+        }
+
+        return $this->aw->build($structural, null, $this->inline->attrsOf($attributes), $lang, style: $style, dir: $dir);
+    }
+
+    /**
      * C2-H-001, C2-H-026, C2-H-027: under `sections` a heading opens a section that ends at the next heading of its
      * level or above.
      */
@@ -119,12 +157,11 @@ final class TypedHtmlRenderer
         $open = [];
         foreach ($doc->children as $child) {
             if ($this->o->sections && $child instanceof Heading) {
-                $this->inline->plain($child->attrs, $child->lang, $child->dir);
                 while ($open !== [] && end($open) >= $child->level) {
                     array_pop($open);
                     $out[] = $this->pad(count($open)) . '</section>';
                 }
-                $out[] = $this->pad(count($open)) . '<section' . $this->sectionId($child->generatedId) . '>';
+                $out[] = $this->pad(count($open)) . '<section' . $this->sectionId($child->attrs->id ?? $child->generatedId) . '>';
                 $open[] = $child->level;
                 $out[] = $this->heading($child, count($open), true);
 
@@ -202,13 +239,16 @@ final class TypedHtmlRenderer
         if ($node->caption !== null || $node->role !== null) {
             throw new UnsupportedNode();
         }
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         if (!$this->visible($node)) {
             return null;
         }
         $content = $this->inline->inlines($node->children);
+        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+            return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
+        }
 
-        return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
+        return $this->pad($depth) . '<p' . $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]) . '>'
+            . $content . '</p>';
     }
 
     /**
@@ -231,23 +271,34 @@ final class TypedHtmlRenderer
 
     private function heading(Heading $node, int $depth, bool $inSection): string
     {
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $level = $node->level;
         if ($level > 6) {
             throw new UnsupportedNode();
         }
-        $id = $inSection ? null : $node->generatedId;
-        $open = $id !== null && $id !== ''
-            ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
+        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+            $id = $inSection ? null : $node->generatedId;
+            $open = $id !== null && $id !== ''
+                ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
+        } else {
+            // The id argument of AttrWriter::build: an authored empty id is left to the attributes (C2-A-032).
+            $id = $node->attrs->id ?? $node->generatedId;
+            $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
+            $open = '<h' . $level . $this->aw->build(
+                [],
+                $id,
+                $this->inline->attrsOf($node->attrs),
+                $node->lang,
+                style: ['align' => true],
+                dir: $node->dir,
+            ) . '>';
+        }
 
         return $this->pad($depth) . $open . $this->inline->inlines($node->children) . '</h' . $level . '>';
     }
 
     private function thematicBreak(ThematicBreak $node, int $depth): string
     {
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
-
-        return $this->pad($depth) . ($this->o->xhtml ? '<hr />' : '<hr>');
+        return $this->pad($depth) . '<hr' . $this->attrs($node->attrs, $node->lang, $node->dir) . ($this->o->xhtml ? ' />' : '>');
     }
 
     /**
@@ -260,11 +311,11 @@ final class TypedHtmlRenderer
         if ($node->caption !== null || $node->title !== null) {
             throw new UnsupportedNode();
         }
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
-        return $this->pad($depth) . '<pre><code' . $class . '>' . Escape::text($node->value) . '</code></pre>';
+        return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir) . '><code' . $class . '>'
+            . Escape::text($node->value) . '</code></pre>';
     }
 
     /**
@@ -277,16 +328,16 @@ final class TypedHtmlRenderer
         if ($node->caption !== null) {
             throw new UnsupportedNode();
         }
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
+        $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir) . '>';
         $visible = array_values(array_filter($node->children, $this->visible(...)));
         if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
             $p = $this->paragraph($visible[0], 0, false);
             if ($p !== null) {
-                return $this->pad($depth) . '<blockquote>' . $p . '</blockquote>';
+                return $this->pad($depth) . $open . $p . '</blockquote>';
             }
         }
 
-        return $this->container('<blockquote>', '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
+        return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
     }
 
     /**
@@ -296,7 +347,6 @@ final class TypedHtmlRenderer
      */
     private function list(ListNode $node, int $depth): string
     {
-        $this->inline->plain($node->attrs, $node->lang, $node->dir);
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
         $tight = $node->spacing !== 'loose';
@@ -309,7 +359,7 @@ final class TypedHtmlRenderer
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->orderedAttributes($marker) : [];
-        $open = '<' . $tag . $this->aw->build($structural, null, null) . '>';
+        $open = '<' . $tag . $this->attrs($node->attrs, $node->lang, $node->dir, $structural) . '>';
         if ($items === []) {
             return $this->pad($depth) . $open . "\n" . $this->pad($depth) . '</' . $tag . '>';
         }
@@ -346,8 +396,7 @@ final class TypedHtmlRenderer
      */
     private function item(ListItem $item, int $depth, bool $tight): string
     {
-        $this->inline->plain($item->attrs, $item->lang, $item->dir);
-        $open = $this->pad($depth) . '<li>';
+        $open = $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir) . '>';
         $rest = array_values(array_filter($item->children, $this->visible(...)));
         if ($rest === []) {
             return $open . '</li>';
