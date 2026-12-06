@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
@@ -16,8 +18,13 @@ use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
@@ -234,11 +241,162 @@ final class TypedInlineRenderer
         if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
             return $this->noteMark($node);
         }
+        $html = $this->rare($node);
+        if ($html !== null) {
+            return $html;
+        }
         if ($node instanceof Comment) {
             throw new CommentInList();
         }
 
         throw new UnsupportedNode();
+    }
+
+    /**
+     * The inline kinds ordinary prose seldom holds, checked after the common ones; null for a kind it does not write.
+     */
+    private function rare(InlineContent $node): ?string
+    {
+        return match (true) {
+            $node instanceof Span => $this->span($node),
+            $node instanceof Autolink => $this->autolink($node),
+            $node instanceof Math => $this->math($node),
+            $node instanceof NonBreakingSpace => '&nbsp;',
+            $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
+                ? Escape::text($node->value)
+                : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
+                    . Escape::text($node->value) . '</span>',
+            $node instanceof SmallCaps => '<span'
+                . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir) . '>'
+                . $this->inlines($node->children, true) . '</span>',
+            $node instanceof CriticComment => '<span' . $this->aw->build(
+                [],
+                null,
+                AttrWriter::revision('critic_comment', $this->attrsOf($node->attrs)),
+                $node->lang,
+                ['critic-comment'],
+                dir: $node->dir,
+            ) . '>' . Escape::text($node->value) . '</span>',
+            default => null,
+        };
+    }
+
+    /**
+     * C2-H-075, C2-H-099, C2-H-175: the semantic keys of a span become elements, nested from inside out.
+     */
+    private function span(Span $node): string
+    {
+        $attrs = $this->attrsOf($node->attrs);
+        $layers = [];
+        $rest = $attrs;
+        if ($attrs !== null) {
+            $rest = clone $attrs;
+            foreach ($this->o->semanticKeys as [$key, $target]) {
+                $value = $rest->exact($key);
+                if ($value !== null) {
+                    $rest->remove($key);
+                    $layers[] = [$key, $target, $value];
+                }
+            }
+        }
+        $citation = $this->quoteCitation($layers);
+        $inner = $this->inlines($node->children, true);
+        if ($layers === []) {
+            return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $inner . '</span>';
+        }
+        $last = count($layers) - 1;
+        foreach ($layers as $i => [$key, $target, $value]) {
+            $structural = $this->semanticStructural($key, $target, $value, $citation, $i === $last, $rest);
+            $attr = $i === $last
+                ? $this->aw->build($structural, null, $rest, $node->lang, dir: $node->dir)
+                : AttrWriter::join($structural, $this->o->xhtml);
+            $inner = '<' . $key . $attr . '>' . $inner . '</' . $key . '>';
+        }
+
+        return $inner;
+    }
+
+    /**
+     * C2-H-175: a `q` layer takes the value of a `cite` layer as its citation.
+     *
+     * @param array<array{0: string, 1: string|null, 2: string}> $layers
+     */
+    private function quoteCitation(array &$layers): ?string
+    {
+        if ($layers === [] || $layers[count($layers) - 1][0] !== 'q') {
+            return null;
+        }
+        foreach ($layers as $at => [$key, , $value]) {
+            if ($key === 'cite' && $value !== '') {
+                array_splice($layers, $at, 1);
+
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<array{0: string, 1: string}>
+     */
+    private function semanticStructural(string $key, ?string $target, string $value, ?string $citation, bool $outer, ?Attrs $rest): array
+    {
+        if ($key === 'q' && $citation !== null) {
+            return [['cite', $this->aw->filterValue('cite', $citation)]];
+        }
+        if ($target === null || $value === '' || ($outer && $rest?->get($target) !== null)) {
+            return [];
+        }
+
+        return [[$target, $this->aw->filterValue($target, $value)]];
+    }
+
+    /**
+     * C2-H-073: an autolink writes its text; inside a link it writes no `<a>`.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function autolink(Autolink $node): string
+    {
+        $text = Escape::text($node->text ?? $node->href);
+        if ($this->linkDepth > 0) {
+            return $text;
+        }
+        if (!UrlPolicy::passes($node->href, $this->o)) {
+            // A denied destination is reported; the engine renderer owns the log.
+            throw new UnsupportedNode();
+        }
+        $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
+        $structural = [['href', $node->href]];
+        $rel = $attrs === null ? null : $this->rel($attrs);
+        if ($rel !== null) {
+            $structural[] = ['rel', $rel];
+        }
+
+        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir, element: 'a') . '>' . $text . '</a>';
+    }
+
+    /**
+     * C2-H-072, C2-H-151: inline or display math, with the number of a numbered equation.
+     */
+    private function math(Math $node): string
+    {
+        $out = '<span' . $this->aw->build(
+            [],
+            null,
+            $this->attrsOf($node->attrs),
+            $node->lang,
+            ['math', $node->display ? 'display' : 'inline'],
+            [],
+            [['role', 'math']],
+            dir: $node->dir,
+        ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
+        if ($node->display && $node->number !== null && $node->numberPrefix !== null) {
+            $out .= ' <span class="equation-number">' . Escape::text($node->numberPrefix . ' ' . $node->number) . '</span>';
+        }
+
+        return $out;
     }
 
     /**

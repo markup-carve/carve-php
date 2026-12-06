@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
@@ -23,9 +28,14 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
@@ -157,7 +167,8 @@ final class TypedNotes
             $node instanceof Text || $node instanceof SoftBreak || $node instanceof Code || $node instanceof FootnoteRef
             || $node instanceof HardBreak || $node instanceof SmartPunctuation || $node instanceof Comment
             || $node instanceof CodeBlock || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
-            || $node instanceof TableColumn
+            || $node instanceof TableColumn || $node instanceof Autolink || $node instanceof Math
+            || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
         ) {
             return [$node->attrs, []];
         }
@@ -168,7 +179,8 @@ final class TypedNotes
             || $node instanceof TableRow || $node instanceof TableCell || $node instanceof CellParagraph
             || $node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
-            || $node instanceof Superscript || $node instanceof Underline
+            || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
+            || $node instanceof DefinitionList || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
         ) {
             return [$node->attrs, $node->children];
         }
