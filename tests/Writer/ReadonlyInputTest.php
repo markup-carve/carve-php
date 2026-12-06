@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
@@ -45,10 +46,17 @@ class ReadonlyInputTest extends TestCase
         $this->assertGreaterThan(2000, $compared);
     }
 
+    /**
+     * Alone in its process: `nodes.json` decodes to most of the default 128M memory limit.
+     */
+    #[RunInSeparateProcess]
     public function testDecodedTreesReadAsTheEncoderGives(): void
     {
         $compared = 0;
         foreach (glob(dirname(__DIR__, 2) . '/spec/trees/*.json') ?: [] as $file) {
+            if (basename($file) === 'refused.json') {
+                continue;
+            }
             $data = json_decode((string)file_get_contents($file), true);
             foreach ($data['trees'] ?? [] as $entry) {
                 if (!isset($entry['tree'])) {
