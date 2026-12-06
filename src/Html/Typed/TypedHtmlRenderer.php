@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
@@ -353,6 +356,9 @@ final class TypedHtmlRenderer
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
             $node instanceof DefinitionList => $this->definitionList($node, $depth),
+            $node instanceof Div => $this->div($node, $depth),
+            $node instanceof Admonition => $this->admonition($node, $depth),
+            $node instanceof Directive => $this->directive($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote => null,
             default => throw new UnsupportedNode(),
         };
@@ -519,6 +525,90 @@ final class TypedHtmlRenderer
         }
 
         return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
+    }
+
+    /**
+     * C2-H-042, C2-H-154: the title and label paragraphs of a div, an admonition or a directive.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent>|null $title
+     * @param int $depth
+     * @param string|null $label
+     *
+     * @return array<string>
+     */
+    private function titleAndLabel(?array $title, ?string $label, int $depth): array
+    {
+        $out = [];
+        if ($title !== null) {
+            $out[] = $this->pad($depth) . '<p class="admonition-title">' . $this->inline->inlines($title) . '</p>';
+        }
+        if ($label !== null) {
+            $out[] = $this->pad($depth) . '<p class="div-label">' . Escape::text($label) . '</p>';
+        }
+
+        return $out;
+    }
+
+    private function div(Div $node, int $depth): string
+    {
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true]);
+
+        return $this->container('<div' . $attrs . '>', '</div>', $children, $depth);
+    }
+
+    /**
+     * C2-H-158: a directive that places nothing is a div of its kind; the `footnotes` directive takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function directive(Directive $node, int $depth): string
+    {
+        if ($node->kind === 'footnotes') {
+            throw new UnsupportedNode();
+        }
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $attrs = $this->aw->build(
+            [],
+            null,
+            $this->inline->attrsOf($node->attrs),
+            $node->lang,
+            [$node->kind],
+            style: ['align' => true],
+            dir: $node->dir,
+        );
+
+        return $this->container('<div' . $attrs . '>', '</div>', $children, $depth);
+    }
+
+    /**
+     * C2-H-154 to C2-H-156: an admonition is labeled by its kind; a titled one needs a generated id, which takes the
+     * engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admonition(Admonition $node, int $depth): string
+    {
+        $attrs = $this->inline->attrsOf($node->attrs);
+        $named = $attrs !== null && ($attrs->get('aria-label') !== null || $attrs->get('aria-labelledby') !== null);
+        if ($node->title !== null && !$named) {
+            throw new UnsupportedNode();
+        }
+        $generated = $named ? [] : [['aria-label', $this->o->label('admonition' . ucfirst($node->kind))]];
+        $children = array_merge(
+            $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
+            $this->blocks($node->children, $depth + 1),
+        );
+        $kinds = ['admonition', $node->kind];
+        $open = '<aside' . $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, dir: $node->dir) . '>';
+
+        return $this->container($open, '</aside>', $children, $depth);
     }
 
     /**

@@ -89,6 +89,11 @@ final class TypedHtmlRendererTest extends TestCase
                 . "- ![x](a.png) text\n- more\n\n[r]: /r.png {.d}\n",
                 new Options(idPrefix: 'p-'),
             ],
+            'divs and admonitions' => [
+                "::: note\ninside *x*\n:::\n\n::: {.box}\ndiv\n:::\n\n::: my-div Title [^a]\n- a\n:::\n\n"
+                . "{aria-label=\"L\"}\n::: tip Titled\nbody\n:::\n\n::: bibliography\n:::\n\n[^a]: Note.\n",
+                null,
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
@@ -106,7 +111,7 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = "::: warning\nCareful.\n:::\n";
+        $source = "::: |\nline one\nline two\n:::\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
