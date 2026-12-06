@@ -325,6 +325,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('c', $figure->children[1]->value);
     }
 
+    public function testPendingFigureCaptionTakesInterveningComment(): void
+    {
+        $source = "::: figure\nhello\n:::\n%% c\n^ Caption\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertCount(1, $sink->root->children);
+        $figure = $sink->root->children[0];
+        self::assertInstanceOf(FigureGroup::class, $figure);
+        self::assertSame('hello', $figure->children[0]->children[0]->value);
+        self::assertSame('comment', $figure->children[1]->type()->value);
+        self::assertSame('c', $figure->children[1]->value);
+        self::assertSame('Caption', $figure->caption?->children[0]->children[0]->value);
+    }
+
     public function testPlainPipeTableClosesWithTypedRowsCellsAndColumns(): void
     {
         $source = "|= Name |= Qty |\n| Apples | 3 |\n";

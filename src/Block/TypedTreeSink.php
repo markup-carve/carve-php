@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -167,19 +168,15 @@ final class TypedTreeSink implements Sink
                 continue;
             }
             if ($child instanceof TypedFrameBuilder) {
+                if (NodeType::tryFrom($child->frame->node) === NodeType::FigureGroup) {
+                    array_push($child->children, ...$this->figureComments($builder, $at));
+                }
                 $child->caption = $caption;
 
                 return;
             }
             if ($child instanceof FigureGroup && $at + 1 < count($builder->children)) {
-                $comments = array_slice($builder->children, $at + 1);
-                foreach ($comments as $comment) {
-                    if (!$comment instanceof Comment) {
-                        throw new LogicException('Figure caption followers must be comments');
-                    }
-                }
-                $child = $child->withChildren([...$child->children, ...$comments]);
-                array_splice($builder->children, $at + 1);
+                $child = $child->withChildren([...$child->children, ...$this->figureComments($builder, $at)]);
             }
             $target->handle = $this->leaves->withCaption($child, $caption, $target);
             array_splice($builder->children, $at, 1, [$target->handle]);
@@ -188,5 +185,23 @@ final class TypedTreeSink implements Sink
         }
 
         throw new LogicException('Typed caption target is missing');
+    }
+
+    /**
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     */
+    private function figureComments(TypedFrameBuilder $parent, int $at): array
+    {
+        $followers = array_slice($parent->children, $at + 1);
+        foreach ($followers as $follower) {
+            if (!$follower instanceof Comment) {
+                throw new LogicException('Figure caption followers must be comments');
+            }
+        }
+        array_splice($parent->children, $at + 1);
+
+        return $followers;
     }
 }
