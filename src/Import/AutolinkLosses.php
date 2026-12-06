@@ -79,6 +79,10 @@ final class AutolinkLosses
         if (!is_string($href)) {
             return false;
         }
+        // An angle autolink needs a URL scheme or an email address; a relative target has neither.
+        if (!str_contains($href, ':') && !str_contains($href, '@')) {
+            return false;
+        }
         $text = $node['text'] ?? null;
         $body = is_string($text) && str_starts_with($href, 'mailto:') ? substr($href, 7) : $href;
         try {
