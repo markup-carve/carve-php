@@ -30,6 +30,7 @@ final class CodeAcrossCloser7701Test extends TestCase
             'code span behind' => ['``a[\\`a]() `b`', '``a[\\`a]() `b`' . "\n"],
             'two single ticks in the content' => ['``a[a\\`b\\`]()', '``a[a\\`b\\`]()' . "\n"],
             'heading keeps its written marker' => ['# ``a[\\`a]()a`', '= ``a[\\`a]()a`' . "\n"],
+            'run of two behind the link' => ['[\\`a]() `` b \\`c', '[\\`a]() `` b \\`c' . "\n"],
         ];
     }
 
