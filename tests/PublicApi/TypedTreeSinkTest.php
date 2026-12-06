@@ -31,8 +31,12 @@ final class TypedTreeSinkTest extends TestCase
     public function testUnsupportedBlocksRefuseWithoutReturningPartialTree(): void
     {
         $sink = new TypedTreeSink("hello\n");
-        $this->expectException(LogicException::class);
-        (new BlockParser($sink))->parse("hello\n");
+        try {
+            (new BlockParser($sink))->parse("hello\n");
+            self::fail('An unsupported block must refuse');
+        } catch (LogicException $exception) {
+            self::assertSame('Frame kind cannot close as a typed leaf', $exception->getMessage());
+        }
         self::assertNull($sink->root);
     }
 
