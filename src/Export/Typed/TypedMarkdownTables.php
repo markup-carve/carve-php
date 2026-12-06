@@ -100,7 +100,7 @@ final class TypedMarkdownTables
             $rowCells = $this->cells($row);
             $isHeader = $rowCells !== [];
             foreach ($rowCells as $cell) {
-                $isHeader = $isHeader && $cell->header;
+                $isHeader = $isHeader && ($cell->header || $cell->span !== null);
             }
             $first = $header === null && $rows === [];
             if ($isHeader && !$first) {
@@ -121,7 +121,7 @@ final class TypedMarkdownTables
     }
 
     /**
-     * The cells of a row; a span placeholder takes the engine path.
+     * The cells of a row; any other node takes the engine path.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      *
@@ -131,7 +131,7 @@ final class TypedMarkdownTables
     {
         $cells = [];
         foreach ($row->children as $cell) {
-            if (!$cell instanceof TableCell || $cell->span !== null) {
+            if (!$cell instanceof TableCell) {
                 throw new UnsupportedNode();
             }
             $cells[] = $cell;
@@ -152,7 +152,7 @@ final class TypedMarkdownTables
             $this->run->losses->record($cell, 'table-header-cell-demoted', 'Wrote a header cell as an ordinary cell in Markdown');
         }
 
-        return $this->cellText($cell);
+        return $cell->span === null ? $this->cellText($cell) : '';
     }
 
     /**

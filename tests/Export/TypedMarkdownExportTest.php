@@ -86,7 +86,8 @@ final class TypedMarkdownExportTest extends TestCase
      */
     public function testTheReadonlyExportReportsTheLossesOfTheEngineExport(): void
     {
-        $source = "{#intro}\nA paragraph.\n\n```=html\n<b>x</b>\n```\n\n{{ missing.crv }}\n\n1. {.x}\n   a\n\n"
+        $source = "::: {.box} \"A **bold** title\"\ninside\n:::\n\n"
+            . "{#intro}\nA paragraph.\n\n```=html\n<b>x</b>\n```\n\n{{ missing.crv }}\n\n1. {.x}\n   a\n\n"
             . "| a |\n|= b |\n^ The table.\n";
         $doc = Carve::parse($source);
 
@@ -101,8 +102,8 @@ final class TypedMarkdownExportTest extends TestCase
         }
         self::assertSame(
             [
-                'markdown-attributes-dropped', 'raw-html-escaped', 'include-unresolved', 'markdown-attributes-dropped',
-                'table-header-row-demoted', 'markdown-caption-flattened',
+                'markdown-container-flattened', 'markdown-attributes-dropped', 'raw-html-escaped', 'include-unresolved',
+                'markdown-attributes-dropped', 'table-header-row-demoted', 'markdown-caption-flattened',
             ],
             (new MarkdownExporter())->export($doc)->codes(),
         );
@@ -123,12 +124,11 @@ final class TypedMarkdownExportTest extends TestCase
      */
     public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
     {
-        $div = Carve::parse("::: {.box}\ninside\n:::\n");
+        $div = Carve::parse("::: list-table\n- - a\n  - b\n:::\n");
         $ascii = Carve::parse("# Héllo\n\nSee </#Hello>.\n", new Options(headingIds: HeadingIds::Ascii));
         $plain = Carve::parse("Just text.\n");
 
         self::assertNull((new TypedExports())->markdown($div, null));
-        self::assertSame(['markdown-container-flattened'], (new MarkdownExporter())->export($div)->codes());
         self::assertNull((new TypedExports())->markdown($ascii, null));
         self::assertNull((new TypedExports())->markdown($plain, new Options(headingShift: 1)));
         self::assertNotNull((new TypedExports())->markdown($plain, null));

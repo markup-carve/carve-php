@@ -14,25 +14,38 @@ use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
@@ -146,9 +159,22 @@ final class TypedMarkdownExport
 
     /**
      * The containers Markdown has no form for; a div records a loss, and an unexpanded include writes its source line.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function writeFlat(BlockRun $run, BlockContent $node): bool
     {
+        if ($node instanceof Div) {
+            // A div named `list-table` is written as the table it stands for, on the engine path.
+            if (($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1) {
+                throw new UnsupportedNode();
+            }
+            $this->run->losses->record($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+            $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
+            $this->writeBlocks($run, $node->children);
+
+            return true;
+        }
         if ($node instanceof Admonition || $node instanceof Directive) {
             $this->attributesLoss($node, $node->attrs);
             $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
@@ -231,7 +257,10 @@ final class TypedMarkdownExport
 
     public function block(BlockContent $node): string
     {
-        if ($node instanceof Admonition || $node instanceof Directive || $node instanceof DefinitionList || $node instanceof IncludeNode) {
+        if (
+            $node instanceof Admonition || $node instanceof Directive || $node instanceof Div || $node instanceof DefinitionList
+            || $node instanceof IncludeNode
+        ) {
             $run = new BlockRun();
             $this->writeBlock($run, $node);
 
@@ -258,14 +287,15 @@ final class TypedMarkdownExport
     {
         return match (true) {
             $node instanceof LineBlock => $this->attributed($node, $node->attrs, fn (): string => $this->lineBlock($node)),
-            $node instanceof FigureGroup => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->figureGroup($node)),
+            $node instanceof FigureGroup
+                => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->figureGroup($node)),
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
             $node instanceof AbbreviationDef
                 => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter => '',
-            // Divs, extensions and snippets have writers of their own.
+            // Extensions and snippets have writers of their own.
             default => throw new UnsupportedNode(),
         };
     }
@@ -371,17 +401,12 @@ final class TypedMarkdownExport
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent>|null $title
      * @param string|null $label
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function titleLines(?array $title, ?string $label): string
     {
         $out = '';
         if ($title !== null) {
-            if ($this->holdsStrong($title)) {
-                throw new UnsupportedNode();
-            }
-            $out = Markdown::strongLine($this->oneLine($title));
+            $out = Markdown::strongLine($this->oneLine($this->unwrapStrong($title)));
         }
         if ($label !== null && $label !== '') {
             $out .= Markdown::strongLine(Markdown::escapeText($label));
@@ -391,22 +416,51 @@ final class TypedMarkdownExport
     }
 
     /**
-     * Whether Markdown::unwrapStrong() would change `$nodes`: a strong outside an inline footnote.
+     * Markdown::unwrapStrong(): bold in a bold title line would close the run early, so a strong without attributes
+     * gives its children in its place. A node whose children change is copied, and its losses stay with the original.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function holdsStrong(array $nodes): bool
+    private function unwrapStrong(array $nodes): array
     {
+        $out = [];
         foreach ($nodes as $node) {
-            if ($node instanceof Strong) {
-                return true;
-            }
-            if (!$node instanceof InlineFootnote && $this->holdsStrong($this->run->nodes->children($node) ?? [])) {
-                return true;
+            $children = $node instanceof InlineFootnote ? null : $this->run->nodes->children($node);
+            if ($node instanceof Strong && !Markdown::hasAttributes($this->run->nodes->attrs($node->attrs))) {
+                array_push($out, ...$this->unwrapStrong($node->children));
+            } elseif ($children !== null) {
+                $out[] = $this->withChildren($node, $this->unwrapStrong($children));
+            } else {
+                $out[] = $node;
             }
         }
 
-        return false;
+        return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function withChildren(InlineContent $node, array $children): InlineContent
+    {
+        if ($children === $this->run->nodes->children($node)) {
+            return $node;
+        }
+        $copy = match (true) {
+            $node instanceof Emphasis, $node instanceof Strong, $node instanceof Strike, $node instanceof Delete,
+            $node instanceof Underline, $node instanceof Subscript, $node instanceof Superscript, $node instanceof Highlight,
+            $node instanceof Insert, $node instanceof SmallCaps => $node->withChildren($children),
+            $node instanceof Span, $node instanceof Link => $node->withChildren($children),
+            default => throw new UnsupportedNode(),
+        };
+        $this->run->losses->copied($copy, $node);
+
+        return $copy;
     }
 
     private function listMark(ListNode $node): string
