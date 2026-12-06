@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Html;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
@@ -109,6 +110,11 @@ final class TypedHtmlRendererTest extends TestCase
                 "::: |\nline one\n  indented  twice\n\n\tstanza two\\\nafter a break `code`\n:::\n\n"
                 . "{.v}\n::: |\n   lead ![i](i.png)\n:::\n",
                 null,
+            ],
+            'mentions, tags and symbols' => ["Hi @alice and #news{.n}, :smile: and :x:{.s}, [@in](http://e.com).\n", null],
+            'linked mentions and tags' => [
+                "Hi @alice and #news{rel=me}.\n",
+                new Options(social: new Social(mentionUrl: 'https://m.example/{name}', tagUrl: 'https://t.example/{name}')),
             ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];

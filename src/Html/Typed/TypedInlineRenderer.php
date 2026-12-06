@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
@@ -31,6 +32,8 @@ use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
 use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -39,6 +42,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
+use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Html\VerseText;
 use MarkupCarve\Carve\Options;
@@ -313,7 +317,22 @@ final class TypedInlineRenderer
             $node instanceof Autolink => $this->autolink($node),
             $node instanceof Math => $this->math($node),
             $node instanceof NonBreakingSpace => '&nbsp;',
+            default => $this->rarer($node),
+        };
+    }
+
+    /**
+     * Raw and literal text, mentions, tags, symbols and the other text-like kinds; null for a kind it does not write.
+     */
+    private function rarer(InlineContent $node): ?string
+    {
+        return match (true) {
             $node instanceof RawInline => $this->rawInline($node),
+            $node instanceof Mention, $node instanceof Tag => $this->social($node),
+            $node instanceof Symbol => $node->attrs === null && $node->lang === null
+                ? $this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')
+                : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
+                    . ($this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')) . '</span>',
             $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
                 ? Escape::text($node->value)
                 : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
@@ -331,6 +350,45 @@ final class TypedInlineRenderer
             ) . '>' . Escape::text($node->value) . '</span>',
             default => null,
         };
+    }
+
+    /**
+     * C2-H-100, C2-H-126: an inert span, or a link when `social` gives a URL. A resolver callback takes the engine
+     * path, so it is never asked twice.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function social(Mention|Tag $node): string
+    {
+        $mention = $node instanceof Mention;
+        if (($mention ? $this->o->resolveMention : $this->o->resolveTag) !== null) {
+            throw new UnsupportedNode();
+        }
+        $name = $node instanceof Mention ? $node->target : $node->name;
+        $label = $node instanceof Mention && $node->label !== null ? $node->label : ($mention ? '@' : '#') . $name;
+        $url = $this->linkDepth > 0 ? null : Social::url($this->o, $mention, $name);
+        $class = $mention ? 'mention' : 'tag';
+        $attrs = $this->attrsOf($node->attrs);
+        if ($url === null) {
+            return '<span' . $this->aw->build([], null, $attrs, $node->lang, [$class], dir: $node->dir) . '><strong>'
+                . Escape::text($label) . '</strong></span>';
+        }
+        if (!UrlPolicy::passes($url, $this->o)) {
+            // A denied destination is reported; the engine renderer owns the log.
+            throw new UnsupportedNode();
+        }
+        $structural = [['href', $url]];
+        $rel = $attrs === null ? null : $this->rel($attrs);
+        if ($rel !== null) {
+            $structural[] = ['rel', $rel];
+        }
+        $built = $this->aw->build($structural, null, $attrs, $node->lang, [$class], dir: $node->dir, element: 'a');
+        // C2-H-011: on a mention or a tag the class stands first.
+        if (preg_match('/ class="[^"]*"/', $built, $m) === 1) {
+            $built = $m[0] . str_replace($m[0], '', $built);
+        }
+
+        return '<a' . $built . '>' . Escape::text($label) . '</a>';
     }
 
     /**
