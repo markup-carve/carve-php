@@ -145,7 +145,7 @@ final class TypedCallbacks
     {
         $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
         foreach ($types as $member) {
-            if ($member instanceof ReflectionNamedType && $member->getName() === self::ENGINE_NODE) {
+            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && is_a($member->getName(), self::ENGINE_NODE, true)) {
                 return true;
             }
         }
