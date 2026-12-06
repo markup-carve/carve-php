@@ -217,7 +217,35 @@ final class TypedContentCollector
         }
     }
 
-    private function reserveClosed(AstNode $root): void
+    /**
+     * Closed nodes hold their child nodes directly in properties; only metadata needs the slot walker.
+     */
+    private function reserveClosed(AstNode $node): void
+    {
+        $vars = get_object_vars($node);
+        if (($vars['metadata'] ?? null) !== null) {
+            $this->reserveWalked($node);
+
+            return;
+        }
+        $attrs = $vars['attrs'] ?? null;
+        if ($attrs instanceof Attributes && $attrs->id !== null && $node->type() !== NodeType::IncludeNode) {
+            $this->taken[$attrs->id] = true;
+        }
+        foreach ($vars as $value) {
+            if ($value instanceof AstNode) {
+                $this->reserveClosed($value);
+            } elseif (is_array($value)) {
+                foreach ($value as $item) {
+                    if ($item instanceof AstNode) {
+                        $this->reserveClosed($item);
+                    }
+                }
+            }
+        }
+    }
+
+    private function reserveWalked(AstNode $root): void
     {
         foreach ((new NodeWalker($root))->walk() as $node) {
             if ($node->type() === NodeType::IncludeNode) {

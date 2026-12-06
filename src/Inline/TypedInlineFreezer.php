@@ -101,7 +101,8 @@ final class TypedInlineFreezer
         $f = $node->f;
         $pos = $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end);
         if ($node->type === 'text' && !isset($f['attrs'])) {
-            return new Text($f['value'], pos: $pos, lang: $f['lang'] ?? null);
+            // Positional: named arguments that skip defaults take a slower call path, once per text node.
+            return new Text($f['value'], null, null, $pos, null, null, null, $f['lang'] ?? null);
         }
         $attrs = isset($f['attrs']) ? $this->attrs($f['attrs']) : null;
         $closed = $this->closed($node, $attrs, $pos);
@@ -116,7 +117,7 @@ final class TypedInlineFreezer
     {
         return match ($node->type) {
             'text' => $this->text($node, $attrs, $pos),
-            'soft_break' => new SoftBreak(pos: $pos),
+            'soft_break' => new SoftBreak(null, null, $pos),
             'hard_break' => new HardBreak(attrs: $attrs, pos: $pos),
             'non_breaking_space' => new NonBreakingSpace(attrs: $attrs, pos: $pos),
             'emphasis', 'strong', 'underline', 'strike', 'highlight', 'superscript', 'subscript', 'insert', 'delete',
@@ -144,17 +145,17 @@ final class TypedInlineFreezer
         $lang = $f['lang'] ?? null;
 
         return match ($node->type) {
-            'emphasis' => new Emphasis($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'strong' => new Strong($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'underline' => new Underline($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'strike' => new Strike($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'highlight' => new Highlight($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'superscript' => new Superscript($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'subscript' => new Subscript($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'insert' => new Insert($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'delete' => new Delete($children, attrs: $attrs, pos: $pos, lang: $lang),
-            'small_caps' => new SmallCaps($children, attrs: $attrs, pos: $pos, lang: $lang),
-            default => new Span($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'emphasis' => new Emphasis($children, $attrs, null, $pos, null, null, null, $lang),
+            'strong' => new Strong($children, $attrs, null, $pos, null, null, null, $lang),
+            'underline' => new Underline($children, $attrs, null, $pos, null, null, null, $lang),
+            'strike' => new Strike($children, $attrs, null, $pos, null, null, null, $lang),
+            'highlight' => new Highlight($children, $attrs, null, $pos, null, null, null, $lang),
+            'superscript' => new Superscript($children, $attrs, null, $pos, null, null, null, $lang),
+            'subscript' => new Subscript($children, $attrs, null, $pos, null, null, null, $lang),
+            'insert' => new Insert($children, $attrs, null, $pos, null, null, null, $lang),
+            'delete' => new Delete($children, $attrs, null, $pos, null, null, null, $lang),
+            'small_caps' => new SmallCaps($children, $attrs, null, $pos, null, null, null, $lang),
+            default => new Span($children, $attrs, null, $pos, null, null, null, $lang),
         };
     }
 
