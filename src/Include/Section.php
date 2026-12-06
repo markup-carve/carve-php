@@ -134,7 +134,8 @@ final class Section
     {
         return !in_array($node->kind, [
             NodeType::IncludeNode, NodeType::Comment, NodeType::Frontmatter, NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef,
-            NodeType::Footnote, NodeType::CitationDefinition, NodeType::SnippetDefinition, NodeType::TableRow, NodeType::TableCell, NodeType::ListItem,
+            NodeType::Footnote, NodeType::CitationDefinition, NodeType::SnippetDefinition, NodeType::TableRow,
+            NodeType::TableCell, NodeType::ListItem,
         ], true);
     }
 
@@ -149,7 +150,8 @@ final class Section
             $node = array_pop($stack);
             if (
                 in_array($node->kind, [
-                    NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef, NodeType::Footnote, NodeType::CitationDefinition, NodeType::SnippetDefinition,
+                    NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef, NodeType::Footnote,
+                    NodeType::CitationDefinition, NodeType::SnippetDefinition,
                 ], true)
             ) {
                 $out[] = $node;

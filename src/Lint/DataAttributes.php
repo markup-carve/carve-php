@@ -519,7 +519,7 @@ final class DataAttributes
                 $kept[$pair[0]] = true;
             }
         }
-        $span = $owner->kind === NodeType::Span;
+        $span = $owner->type === NodeType::Span->value;
         $quote = $span && self::quoteOutermost($semantic, $kept);
         $count = count($parts);
         foreach ($parts as $at => $part) {

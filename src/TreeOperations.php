@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\NodeType;
 use Composer\InstalledVersions;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\ExportHeadingIds;

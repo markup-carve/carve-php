@@ -1039,7 +1039,9 @@ final class Resolver
 
     public static function isPanel(Node $node): bool
     {
-        return $node->kind === NodeType::Table || in_array($node->kind, [NodeType::Paragraph, NodeType::CodeBlock, NodeType::BlockQuote, NodeType::Math, NodeType::BlockExtension], true)
+        $kinds = [NodeType::Paragraph, NodeType::CodeBlock, NodeType::BlockQuote, NodeType::Math, NodeType::BlockExtension];
+
+        return $node->kind === NodeType::Table || in_array($node->kind, $kinds, true)
             && ($node->kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
     }
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
-use MarkupCarve\Carve\Ast\NodeType;
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
@@ -43,6 +42,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
@@ -138,9 +138,11 @@ final class TypedInlineFreezer
             NodeType::SoftBreak => new SoftBreak(null, null, $pos),
             NodeType::HardBreak => new HardBreak(attrs: $attrs, pos: $pos),
             NodeType::NonBreakingSpace => new NonBreakingSpace(attrs: $attrs, pos: $pos),
-            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight, NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
+            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
+            NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
             NodeType::Span, NodeType::SmallCaps => $this->wrapper($node, $attrs, $pos),
-            NodeType::Code, NodeType::LiteralInline, NodeType::CriticComment, NodeType::RawInline, NodeType::Math, NodeType::Comment => $this->leaf($node, $attrs, $pos),
+            NodeType::Code, NodeType::LiteralInline, NodeType::CriticComment, NodeType::RawInline, NodeType::Math,
+            NodeType::Comment => $this->leaf($node, $attrs, $pos),
             NodeType::Link => $this->link($node, $attrs, $pos),
             NodeType::Image => $this->image($node, $attrs, $pos),
             default => $this->reference($node, $attrs, $pos),
