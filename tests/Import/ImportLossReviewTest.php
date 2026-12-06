@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\HtmlParser;
 use PHPUnit\Framework\TestCase;
 
 final class ImportLossReviewTest extends TestCase
 {
     public function testDuplicateAnchorAttributesKeepTheOuterSourceRange(): void
     {
+        if (!HtmlParser::html5()) {
+            self::markTestSkipped('The legacy parser does not produce the cloned anchor (#7683).');
+        }
         $html = '<p><a href=/u onclick=x>before<table><tr><td><a href=/u onclick=x>inside</a>'
             . '</td></tr></table>after</a></p>';
         $result = HtmlImporter::import($html);
