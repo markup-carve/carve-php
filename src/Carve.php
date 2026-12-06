@@ -55,6 +55,10 @@ use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Preservation\TablePreservation;
+use MarkupCarve\Carve\Preservation\TablePreservationOutput;
+use MarkupCarve\Carve\Preservation\TablePreservationReport;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -1315,6 +1319,39 @@ final class Carve
         self::onlyOptions($options, ['alignTables', 'normalize', 'extensions']);
 
         return SourcePatcher::format($source, $options);
+    }
+
+    /**
+     * C2-T-074: which table fields `$target` (`html`, `markdown`, `plain` or `ansi`) loses. The report keeps at most
+     * `maxDiagnostics` findings (default 100) and counts all of them; it is never complete.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
+     * @param array<string, mixed> $options `maxDiagnostics`, `strictPreservation`, and the options of the target renderer.
+     *
+     * @return \MarkupCarve\Carve\Preservation\TablePreservationReport
+     */
+    public static function assessTablePreservation(Node $tree, TableTarget|string $target, array $options = []): TablePreservationReport
+    {
+        return (new TablePreservation($target, $options))->assess($tree);
+    }
+
+    /**
+     * C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target
+     * renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
+     *
+     * @param \MarkupCarve\Carve\Node|string $sourceOrTree
+     * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
+     * @param array<string, mixed> $options As for `assessTablePreservation()`.
+     *
+     * @return \MarkupCarve\Carve\Preservation\TablePreservationOutput
+     */
+    public static function renderWithTablePreservation(
+        Node|string $sourceOrTree,
+        TableTarget|string $target,
+        array $options = [],
+    ): TablePreservationOutput {
+        return (new TablePreservation($target, $options))->render($sourceOrTree);
     }
 
     /**

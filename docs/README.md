@@ -209,6 +209,34 @@ The losses are `render-loss` entries with the pointer of their node: `markdown-c
 `include-unresolved` and `derived-text-budget` (all three). The command line writes them with
 `carve render --to markdown|plain|ansi`.
 
+## Table preservation
+
+`assessTablePreservation($tree, $target)` reports which table fields a target loses (C2-T-074). The targets are
+`html`, `markdown`, `plain` and `ansi` (`Preservation\TableTarget`). Each `TableFinding` has a JSON pointer, a
+`TableField` and a `TableReason`. `totalDiagnostics` counts every finding even when `maxDiagnostics` (default 100)
+keeps fewer, and `complete` stays `false`, since the matrix covers table structure only. The other options are those of
+the target renderer.
+
+`renderWithTablePreservation($sourceOrTree, $target, $options)` assesses and renders one input (C2-T-075): `output` and
+`diagnostics` are those of `renderWithDiagnostics()` or the export, and `preservation` is the report. With
+`strictPreservation` a report with findings throws `CarvePreservationError`, which carries the report, even when
+`maxDiagnostics` is 0.
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Preservation\TableField;
+
+$tree = Carve::parse("|= Name |= Qty |\n| Apples | 3 |\n^ Inventory\n");
+$report = Carve::assessTablePreservation($tree, 'markdown');
+assert($report->totalDiagnostics === 3);
+assert($report->diagnostics[0]->field === TableField::CaptionAssociation);
+assert($report->diagnostics[0]->path === '/children/0/caption');
+
+$rendered = Carve::renderWithTablePreservation($tree, 'html');
+assert($rendered->output === Carve::render($tree));
+assert($rendered->preservation->totalDiagnostics === 0);
+```
+
 ## Output writers
 
 `Carve::writers()` returns a registry with the `html` and `carve` targets and the exports under the reserved targets

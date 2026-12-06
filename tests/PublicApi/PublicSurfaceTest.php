@@ -27,13 +27,14 @@ final class PublicSurfaceTest extends TestCase
         $names = array_map(static fn (ReflectionMethod $m): string => $m->getName(), $methods);
         sort($names);
         $this->assertSame([
-            'applyPatch', 'applySourcePatch', 'createEditorSession', 'createSourcePatch', 'decodeTree', 'diffTree', 'encodeEnvelope',
+            'applyPatch', 'applySourcePatch', 'assessTablePreservation', 'createEditorSession', 'createSourcePatch', 'decodeTree',
+            'diffTree', 'encodeEnvelope',
             'encodeTree', 'format',
             'formatSourcePatch', 'formatWithDiagnostics',
             'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'mergeTree', 'migrateTree', 'parse',
             'parseWithDiagnostics',
             'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
-            'renderWithDocumentTransforms',
+            'renderWithDocumentTransforms', 'renderWithTablePreservation',
             'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'supportsIncrementalParagraphReuse', 'tableGrid', 'toHtml',
             'toJson',
             'treeFingerprint', 'tryRenderHtmlStreaming', 'validateLayout',
