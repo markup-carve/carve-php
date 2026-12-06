@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
@@ -264,6 +265,7 @@ final class TypedInlineRenderer
             $node instanceof Autolink => $this->autolink($node),
             $node instanceof Math => $this->math($node),
             $node instanceof NonBreakingSpace => '&nbsp;',
+            $node instanceof RawInline => $this->rawInline($node),
             $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
                 ? Escape::text($node->value)
                 : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
@@ -281,6 +283,21 @@ final class TypedInlineRenderer
             ) . '>' . Escape::text($node->value) . '</span>',
             default => null,
         };
+    }
+
+    /**
+     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is reported by
+     * the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function rawInline(RawInline $node): string
+    {
+        if ($node->format !== 'html') {
+            throw new UnsupportedNode();
+        }
+
+        return $this->o->rawHtml ? $node->value : Escape::text($node->value);
     }
 
     /**
