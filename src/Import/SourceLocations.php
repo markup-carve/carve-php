@@ -450,9 +450,10 @@ final class SourceLocations
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param int $limit
      */
-    private static function bound(array $nodes, int $limit): void
+    private static function bound(array $nodes, int $limit): int
     {
         $next = $limit;
+        $first = PHP_INT_MAX;
         for ($i = count($nodes) - 1; $i >= 0; $i--) {
             $node = $nodes[$i];
             if ($node->sourceStart >= 0 && $next >= $node->contentStart) {
@@ -460,11 +461,16 @@ final class SourceLocations
                 $node->sourceCloseStart = min($node->sourceCloseStart, $next);
                 $next = min($next, $node->sourceStart);
             }
-            $childLimit = $node->sourceCloseStart >= $node->contentStart
+            $childLimit = $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
                 ? min($limit, $node->sourceCloseStart) : $limit;
-            self::bound($node->children, $childLimit);
-            self::bound($node->content ?? [], $childLimit);
+            $childFirst = self::bound($node->children, $childLimit);
+            $contentFirst = self::bound($node->content ?? [], $childLimit);
+            $sourceFirst = $node->sourceStart >= 0 ? $node->sourceStart : PHP_INT_MAX;
+            $first = min($first, $sourceFirst, $childFirst, $contentFirst);
+            $next = min($next, $sourceFirst, $childFirst, $contentFirst);
         }
+
+        return $first;
     }
 
     /**
