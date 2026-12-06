@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Test\Support\Opts;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
@@ -38,7 +39,7 @@ final class EditorDocumentsTest extends TestCase
     public function testEveryInputOfTheOldBridgeTestsRoundTrips(string $source): void
     {
         $tree = Engine::parse($source);
-        $json = (new ProseMirrorRenderer())->renderJson($tree);
+        $json = (new ProseMirrorRenderer())->renderJson(Opts::document($tree));
         $converter = new ProseMirrorToCarve();
 
         $this->assertTrue(TreeEquality::equal(
@@ -146,7 +147,7 @@ final class EditorDocumentsTest extends TestCase
     {
         $source = "# Title\n\nSome _text_ with [a link](/x){.c}.\n";
         $renderer = new ProseMirrorRenderer();
-        $json = $renderer->renderJson(Engine::parse($source));
+        $json = $renderer->renderJson(Carve::parse($source));
         $converter = new ProseMirrorToCarve();
 
         $this->assertSame(json_decode($json, true), $renderer->renderSource($source));
@@ -200,7 +201,7 @@ final class EditorDocumentsTest extends TestCase
     {
         $tree = Engine::parse($source);
         $renderer = new ProseMirrorRenderer();
-        $pm = $renderer->render($tree);
+        $pm = $renderer->render(Opts::document($tree));
 
         $this->assertNotSame([], $renderer->blanked());
         foreach (self::liveDestinations($pm) as $url) {
@@ -237,7 +238,7 @@ final class EditorDocumentsTest extends TestCase
 
     public function testTheHostUrlPolicyApplies(): void
     {
-        $renderer = new ProseMirrorRenderer(['urlPolicy' => ['allow' => ['https']]]);
+        $renderer = new ProseMirrorRenderer(urlPolicy: new UrlPolicy(allow: ['https']));
         $renderer->renderSource('[a](https://a.b) [b](http://a.b)');
 
         $this->assertSame(['http://a.b'], $renderer->blanked());

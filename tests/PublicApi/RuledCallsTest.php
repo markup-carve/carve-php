@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Test\Support\Opts;
 use DateTime;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\PatchError;
@@ -55,7 +56,7 @@ final class RuledCallsTest extends TestCase
         $read = static function (string $json) use (&$seen): Node {
             $seen = $json;
 
-            return Carve::parse('a');
+            return Engine::parse('a');
         };
         TreePatch::apply('{"a~b/c":1}', [['op' => 'replace', 'path' => '/a~0b~1c', 'value' => 2]], null, $read);
         self::assertSame('{"a~b/c":2}', $seen);
@@ -127,8 +128,8 @@ final class RuledCallsTest extends TestCase
         $tree = self::bare("a\n\nb\n");
         $moved = Carve::applyPatch($tree, [['op' => 'move', 'from' => '/children/0', 'path' => '/children/1']]);
         self::assertSame(
-            json_encode(json_decode(TreeEncoder::json(self::bare("b\n\na\n"), null), true)['children']),
-            json_encode(json_decode(TreeEncoder::json($moved, null), true)['children']),
+            json_encode(json_decode(Carve::encodeTree(self::bare("b\n\na\n")), true)['children']),
+            json_encode(json_decode(Carve::encodeTree($moved), true)['children']),
         );
         foreach (['', '/children/0'] as $same) {
             $unchanged = Carve::applyPatch($tree, [['op' => 'move', 'from' => $same, 'path' => $same]]);
@@ -186,8 +187,8 @@ final class RuledCallsTest extends TestCase
         Carve::headingId('A', ...Opts::headingId(['softBreak' => 'br']));
     }
 
-    private static function bare(string $source): Node
+    private static function bare(string $source): Document
     {
-        return Engine::decodeTree(TreeEncoder::json(Engine::parse($source), null));
+        return Carve::decodeTree(TreeEncoder::json(Engine::parse($source), null));
     }
 }

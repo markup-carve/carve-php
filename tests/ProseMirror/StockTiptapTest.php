@@ -192,7 +192,7 @@ final class StockTiptapTest extends TestCase
     {
         $tree = Carve::importDocument("| a | b |\n|---|---:|\n| 1 | 2 |\n", ...Opts::import(['from' => 'gfm']))->tree;
         $before = Carve::encodeTree($tree);
-        $columns = (new ProseMirrorRenderer())->render($tree)['content'][0]['attrs']['carve']['columns'];
+        $columns = (new ProseMirrorRenderer())->render(Opts::document($tree))['content'][0]['attrs']['carve']['columns'];
 
         $this->assertSame([['type' => 'table_column'], ['resolvedAlign' => 'right', 'type' => 'table_column']], $columns);
         $this->assertSame($before, Carve::encodeTree($tree));

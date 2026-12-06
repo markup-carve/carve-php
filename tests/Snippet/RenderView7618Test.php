@@ -21,7 +21,7 @@ final class RenderView7618Test extends TestCase
      */
     private static function viewJson(string $source, array $options = []): string
     {
-        return TreeEncoder::renderViewJson(Carve::renderView($source, ...Opts::render($options)), $source);
+        return Carve::renderView($source, ...Opts::render($options))->json;
     }
 
     public function testNestedBlockCopyMarksOnlyItsParagraphAndNestedRoot(): void
@@ -54,11 +54,11 @@ final class RenderView7618Test extends TestCase
     public function testTransientOriginCannotEnterInterchangeTree(): void
     {
         $view = Carve::renderView("{\$v}: X\n\n{{ \$v }}\n");
-        $this->assertSame('v', $view->children[1]->f['origin']['name']);
+        $this->assertSame('v', json_decode($view->json, true)['children'][1]['origin']['name']);
 
         $this->expectException(TreeError::class);
         $this->expectExceptionMessage('/children/1/origin');
-        Carve::encodeTree($view);
+        Carve::decodeTree($view->json);
     }
 
     public function testInterchangeErrorPointsToAnInlineCopy(): void
@@ -67,7 +67,7 @@ final class RenderView7618Test extends TestCase
 
         $this->expectException(TreeError::class);
         $this->expectExceptionMessage('/children/1/children/1/origin');
-        Carve::encodeTree($view);
+        Carve::decodeTree($view->json);
     }
 
     public function testIncludedDefinitionUsesMainFileForBlockParagraphPosition(): void

@@ -168,7 +168,10 @@ final class TypedTree
         $args = [];
         foreach (self::plan($class) as [$name, $types]) {
             if (property_exists($value, $name)) {
-                $args[$name] = self::decode($types, $value->{$name}, $class);
+                // Taken out of the decoded object, so each decoded node is freed once its readonly node exists.
+                $field = $value->{$name};
+                unset($value->{$name});
+                $args[$name] = self::decode($types, $field, $class);
             }
         }
 
@@ -181,7 +184,7 @@ final class TypedTree
      * @param list<string> $types
      * @param class-string $owner
      */
-    private static function decode(array $types, mixed $value, string $owner): mixed
+    private static function decode(array $types, mixed &$value, string $owner): mixed
     {
         if ($value === null) {
             return null;
@@ -212,7 +215,7 @@ final class TypedTree
      *
      * @return array<array-key, mixed>
      */
-    private static function decodeList(array $types, array $value, string $owner): array
+    private static function decodeList(array $types, array &$value, string $owner): array
     {
         $item = null;
         foreach ($types as $type) {
@@ -224,7 +227,9 @@ final class TypedTree
             return $value;
         }
         $out = [];
-        foreach ($value as $entry) {
+        foreach (array_keys($value) as $key) {
+            $entry = $value[$key];
+            unset($value[$key]);
             $out[] = self::decode($item, $entry, $owner);
         }
 

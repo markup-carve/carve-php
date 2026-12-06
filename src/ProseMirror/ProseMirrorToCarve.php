@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -118,11 +119,11 @@ final class ProseMirrorToCarve
     private array $pointers = [];
 
     /**
-     * @param array<string, mixed> $options `mapping`: the host's own ProseMirror nodes and marks (docs/prosemirror.md).
+     * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
      */
-    public function __construct(array $options = [])
+    public function __construct(?array $mapping = null)
     {
-        $this->mapping = Kit::mapping($options['mapping'] ?? null);
+        $this->mapping = Kit::mapping($mapping);
     }
 
     /**
@@ -209,22 +210,22 @@ final class ProseMirrorToCarve
      * The canonical Carve source of a ProseMirror document.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Engine::write()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::write()`.
      */
-    public function convert(array|string $doc, array $options = []): string
+    public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        return Engine::write(self::withRoles($this->toTree($doc)), null, $options);
+        return Engine::write(self::withRoles($this->toTree($doc)), null, $options ?? []);
     }
 
     /**
      * The nearest Carve source and writer losses of the same tree used by `convert()`.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Engine::writeWithDiagnostics()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::writeWithDiagnostics()`.
      */
-    public function convertWithDiagnostics(array|string $doc, array $options = []): WriteResult
+    public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options);
+        return Engine::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options ?? []);
     }
 
     /**

@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -219,10 +222,10 @@ final class PublicApiTest extends TestCase
                 return 'text';
             }
 
-            public function write(Node $tree, array $options = []): string
+            public function write(Document $tree, ?Options $options = null): string
             {
-                $upper = ($options['upper'] ?? false) === true;
-                $text = $tree->type . ':' . count($tree->children ?? []);
+                $upper = $options?->profile === RenderProfile::Minimal;
+                $text = $tree->type()->value . ':' . count($tree->children);
 
                 return $upper ? strtoupper($text) : $text;
             }
@@ -230,7 +233,7 @@ final class PublicApiTest extends TestCase
         $registry->register($stub);
         $this->assertSame(['html', 'carve', 'markdown', 'plain', 'ansi', 'text'], $registry->targets());
         $this->assertTrue($registry->has('text'));
-        $this->assertSame('DOCUMENT:1', Carve::writeTo('text', $tree, Opts::of(['upper' => true]), $registry));
+        $this->assertSame('DOCUMENT:1', Carve::writeTo('text', $tree, new Options(profile: RenderProfile::Minimal), $registry));
         $this->assertSame('document:1', (new WriterRegistry([$stub]))->write('text', $tree));
         $this->assertFalse(Carve::writers()->has('text'));
 

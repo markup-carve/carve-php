@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\PatchError;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -51,7 +52,7 @@ final class Candidate17TreeCallsTest extends TestCase
     public function testRuledTreeCall(array $case): void
     {
         $source = isset($case['inputBytes']) ? hex2bin(str_replace(' ', '', $case['inputBytes'])) : $case['input'];
-        $tree = static fn (string $text): Node => clone Carve::parse($text);
+        $tree = static fn (string $text): Document => Carve::parse($text, positions: false);
         $expected = $case['expected'];
         if ($case['kind'] === 'fingerprint') {
             $actual = ($case['of'] ?? null) === 'tree'

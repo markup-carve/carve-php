@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -158,11 +159,11 @@ final class Carve
     /**
      * C2-T-054: the resolved render tree before document transforms or HTML.
      */
-    public static function renderView(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): Document
+    public static function renderView(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): RenderView
     {
         $view = Engine::renderView(self::internalInput($input), $options ?? [], $host);
 
-        return TypedTree::fromInternal($view, is_string($input) ? $input : self::typedSourceOf($input));
+        return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : self::typedSourceOf($input)));
     }
 
     /**
@@ -465,14 +466,19 @@ final class Carve
      * in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell
      * fills every slot it covers and a slot no cell reaches is null.
      *
+     * @throws \MarkupCarve\Carve\OptionError For a node that is not a table.
+     *
      * @return array<int, array{
      *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
      *     group: \MarkupCarve\Carve\Ast\Node,
      *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
      * }>
      */
-    public static function tableGrid(Table $table): array
+    public static function tableGrid(TypedNode $table): array
     {
+        if (!$table instanceof Table) {
+            throw new OptionError('tableGrid: not a table node but ' . $table->type()->value);
+        }
         $internal = TypedTree::toInternal($table);
         /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $typed */
         $typed = new SplObjectStorage();

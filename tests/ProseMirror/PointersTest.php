@@ -78,7 +78,7 @@ final class PointersTest extends TestCase
         $nodes = 0;
         $findings = 0;
         foreach (Documents::conformance() as $id => $source) {
-            $doc = Kit::decode($renderer->renderJson(Engine::parse($source)));
+            $doc = Kit::decode($renderer->renderJson(Carve::parse($source)));
             $this->assertIsArray($doc);
             $bridge = new ProseMirrorToCarve();
             ['tree' => $tree, 'pointers' => $own] = $bridge->toTreeWithOrigins($doc);

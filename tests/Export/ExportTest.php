@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
@@ -164,7 +166,7 @@ final class ExportTest extends TestCase
                 return 'markdown';
             }
 
-            public function write(Node $tree, array $options = []): string
+            public function write(Document $tree, ?Options $options = null): string
             {
                 return '';
             }

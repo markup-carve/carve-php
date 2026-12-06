@@ -46,8 +46,8 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         $renderer = new ProseMirrorRenderer();
         $tree = Engine::parse('x');
-        self::assertStringNotContainsString("\n", $renderer->renderJson($tree));
-        self::assertStringContainsString("\n", $renderer->renderJson($tree, JSON_PRETTY_PRINT));
+        self::assertStringNotContainsString("\n", $renderer->renderJson(Opts::document($tree)));
+        self::assertStringContainsString("\n", $renderer->renderJson(Opts::document($tree), JSON_PRETTY_PRINT));
     }
 
     public function testSourceLessCliDiagnosticHasNoInventedCoordinates(): void

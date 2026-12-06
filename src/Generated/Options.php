@@ -385,6 +385,9 @@ final readonly class Options extends OptionSelection
             'allowLosses' => $this->allowLosses,
             'maxLosses' => $this->maxLosses,
         ];
+        if ($this->maxNodes !== null) {
+            $input['maxNodes'] = $this->maxNodes;
+        }
 
         return $input;
     }

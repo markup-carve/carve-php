@@ -202,7 +202,7 @@ final readonly class Image extends InlineNode
         }
         if (
             ($this->decorative === true && $this->alt !== null)
-            || ($this->alt === null && $this->decorative !== true)
+            || ($this->alt === null && $this->decorative === false)
         ) {
             throw new InvalidArgumentException('Image alt and decorative are inconsistent');
         }

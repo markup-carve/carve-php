@@ -111,10 +111,7 @@ final class ImportResult
     public function __get(string $name): Document|array|null
     {
         if ($name === 'tree' && ($this->treeJson !== null || $this->internalTree !== null)) {
-            $internal = $this->internalTree ?? TreeReader::read((string)$this->treeJson);
-            $this->tree = TypedTree::fromInternal($internal, null);
-            $this->treeJson = null;
-            $this->internalTree = null;
+            $this->tree = $this->typedTree();
 
             return $this->tree;
         }
@@ -129,6 +126,31 @@ final class ImportResult
         $this->documentJson = null;
 
         return $this->document;
+    }
+
+    /**
+     * The readonly tree, read from the JSON text where the import kept it: the engine tree is released first, so a
+     * large import never holds both trees.
+     */
+    private function typedTree(): Document
+    {
+        $internal = $this->internalTree;
+        $this->internalTree = null;
+        $json = $this->treeJson ?? $this->documentJson;
+        if ($this->treeJson !== null) {
+            TreeReader::read($this->treeJson);
+        }
+        $this->treeJson = null;
+        if ($json === null) {
+            assert($internal !== null);
+
+            return TypedTree::fromInternal($internal, null);
+        }
+        unset($internal);
+        $decoded = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+        assert($decoded instanceof \stdClass);
+
+        return TypedTree::document($decoded);
     }
 
     public function __isset(string $name): bool

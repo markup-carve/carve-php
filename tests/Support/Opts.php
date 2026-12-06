@@ -51,7 +51,7 @@ final class Opts
             return null;
         }
         $map = self::expandProviders($map);
-        EngineOptions::from($map);
+        EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
         $args = [];
         foreach ($map as $name => $value) {
             $args[$name] = self::value((string)$name, $value);
@@ -176,6 +176,16 @@ final class Opts
     }
 
     /**
+     * A tree for an API that takes only a document: a decoded AST JSON array is read with `decodeTree()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     */
+    public static function document(Document|array $tree): Document
+    {
+        return is_array($tree) ? Carve::decodeTree(self::json($tree)) : $tree;
+    }
+
+    /**
      * A tree argument for `validateTree()`: a decoded AST JSON array is passed as its JSON text.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|string $tree
@@ -203,6 +213,26 @@ final class Opts
         return is_string($tree)
             ? $tree
             : (string)json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
+     * The map as the engine validator reads it: an include resolver object becomes its closure.
+     *
+     * @param array<string, mixed> $map
+     *
+     * @return array<string, mixed>
+     */
+    private static function engineIncludes(array $map): array
+    {
+        $includes = $map['includes'] ?? null;
+        if ($includes instanceof IncludeResolver) {
+            $map['includes'] = $includes->resolve(...);
+        } elseif (is_array($includes) && ($includes['resolver'] ?? null) instanceof IncludeResolver) {
+            $includes['resolver'] = $includes['resolver']->resolve(...);
+            $map['includes'] = $includes;
+        }
+
+        return $map;
     }
 
     /**

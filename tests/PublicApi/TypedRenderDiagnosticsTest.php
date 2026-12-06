@@ -21,7 +21,7 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
 
         self::assertEquals(Carve::renderWithDiagnostics($source, ...Opts::render($legacy)), Carve::renderWithDiagnostics($source, ...Opts::render($typed)));
-        self::assertSame(Carve::encodeTree(Carve::renderView($source, ...Opts::render($legacy))), Carve::encodeTree(Carve::renderView($source, ...Opts::render($typed))));
+        self::assertSame(Carve::renderView($source, ...Opts::render($legacy))->json, Carve::renderView($source, ...Opts::render($typed))->json);
         self::assertEquals(
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($typed)),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
@@ -72,11 +73,11 @@ final class MappingTest extends TestCase
 
     public function testADeclaredMappingSavesAndLoadsTheHostTypes(): void
     {
-        $bridge = new ProseMirrorToCarve(['mapping' => self::MAPPING]);
+        $bridge = new ProseMirrorToCarve(mapping: self::MAPPING);
         $this->assertSame(self::SOURCE, $bridge->convert(self::hostDoc()));
         $this->assertSame([], $bridge->ignoredAttributes());
 
-        $loaded = (new ProseMirrorRenderer(['mapping' => self::MAPPING]))->renderSource(self::SOURCE);
+        $loaded = (new ProseMirrorRenderer(mapping: self::MAPPING))->renderSource(self::SOURCE);
         $paragraph = $loaded['content'][0]['content'];
         $this->assertSame(['type' => 'placeholderToken', 'attrs' => ['name' => 'first']], $paragraph[1]);
         $this->assertSame([['type' => 'textStyle', 'attrs' => ['color' => '#f00']]], $paragraph[3]['marks']);
@@ -104,11 +105,11 @@ final class MappingTest extends TestCase
     #[DataProvider('otherShapes')]
     public function testASpanOfAnotherShapeStaysAKitNode(string $source): void
     {
-        $json = (new ProseMirrorRenderer(['mapping' => self::MAPPING]))->renderJson(Engine::parse($source));
+        $json = (new ProseMirrorRenderer(mapping: self::MAPPING))->renderJson(Carve::parse($source));
         $this->assertStringNotContainsString('"type":"textStyle"', $json);
         $this->assertStringNotContainsString('"type":"placeholderToken"', $json);
         $this->assertStringNotContainsString('"type":"poll"', $json);
-        $back = (new ProseMirrorToCarve(['mapping' => self::MAPPING]))->toTree($json);
+        $back = (new ProseMirrorToCarve(mapping: self::MAPPING))->toTree($json);
         $this->assertTrue(TreeEquality::equal(self::arrays(Kit::decode(Carve::encodeTree(Carve::parse($source)))), self::arrays($back)));
     }
 
@@ -122,12 +123,12 @@ final class MappingTest extends TestCase
                 ['type' => 'note', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'x']]]]],
             ],
         ];
-        $source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc);
+        $source = (new ProseMirrorToCarve(mapping: $mapping))->convert($doc);
         $this->assertSame("{.note}\n:::\nx\n:::\n", $source);
-        $this->assertSame('note', (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source)['content'][0]['type']);
+        $this->assertSame('note', (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source)['content'][0]['type']);
 
         $this->expectExceptionMessage('the ProseMirror node "note" has content; map it with content: true');
-        (new ProseMirrorToCarve(['mapping' => ['nodes' => ['note' => ['as' => 'div', 'class' => 'note']]]]))->convert($doc);
+        (new ProseMirrorToCarve(mapping: ['nodes' => ['note' => ['as' => 'div', 'class' => 'note']]]))->convert($doc);
     }
 
     public function testAHostBlockKeepsItsPlaceOnlyWithTheCarveAttribute(): void
@@ -135,15 +136,15 @@ final class MappingTest extends TestCase
         $source = "{.poll question=Lunch?}\n:::\n:::\n\nText.\n";
         foreach ([true => [0, 1], false => [null, 1]] as $carve => $origins) {
             $mapping = ['nodes' => ['poll' => ['as' => 'div', 'class' => 'poll', 'attributes' => ['question'], 'carve' => (bool)$carve]]];
-            $doc = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+            $doc = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
             $this->assertSame($carve ? ['$index' => 0] : null, $doc['content'][0]['attrs']['carve'] ?? null);
-            $this->assertSame($origins, (new ProseMirrorToCarve(['mapping' => $mapping]))->toTreeWithOrigins($doc)['origins']);
+            $this->assertSame($origins, (new ProseMirrorToCarve(mapping: $mapping))->toTreeWithOrigins($doc)['origins']);
         }
     }
 
     public function testAnUndeclaredAttributeIsReported(): void
     {
-        $bridge = new ProseMirrorToCarve(['mapping' => self::MAPPING]);
+        $bridge = new ProseMirrorToCarve(mapping: self::MAPPING);
         $bridge->convert([
 
             'type' => 'doc',
@@ -203,7 +204,7 @@ final class MappingTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
-        (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc);
+        (new ProseMirrorToCarve(mapping: $mapping))->convert($doc);
     }
 
     public function testCallbacksConvertBothWays(): void
@@ -265,12 +266,12 @@ final class MappingTest extends TestCase
             ],
         ];
         $source = "Hi [Ann]{.mention data-id=7} {=hot=}\n\n::: callout\nNote\n:::\n";
-        $this->assertSame($source, (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc));
-        $loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+        $this->assertSame($source, (new ProseMirrorToCarve(mapping: $mapping))->convert($doc));
+        $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
         $this->assertSame(['type' => 'mention', 'attrs' => ['id' => '7', 'label' => 'Ann']], $loaded['content'][0]['content'][1]);
         $this->assertSame([['type' => 'marker']], $loaded['content'][0]['content'][3]['marks']);
         $this->assertSame('callout', $loaded['content'][1]['type']);
-        $this->assertSame($source, (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($loaded));
+        $this->assertSame($source, (new ProseMirrorToCarve(mapping: $mapping))->convert($loaded));
     }
 
     private static function arrays(mixed $value): mixed

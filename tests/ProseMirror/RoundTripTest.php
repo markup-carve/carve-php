@@ -40,7 +40,7 @@ final class RoundTripTest extends TestCase
         ];
         $renderer = new ProseMirrorRenderer();
         foreach ($sources as $id => $source) {
-            $json = $renderer->renderJson(Engine::parse($source));
+            $json = $renderer->renderJson(Carve::parse($source));
             $this->assertStringContainsString('{"type":"carveSoftBreak","attrs":{"carve":null}', $json, $id);
             $this->assertStringNotContainsString('soft_break', $json, $id);
         }
@@ -84,7 +84,7 @@ final class RoundTripTest extends TestCase
                     $types[$value] = true;
                 }
             });
-            $json = $renderer->renderJson($tree);
+            $json = $renderer->renderJson(Opts::document($tree));
             $back = json_decode((string)json_encode($converter->toTree($json)), true);
             if (!TreeEquality::equal($expected, $back)) {
                 $failures[] = $id . ': tree';
