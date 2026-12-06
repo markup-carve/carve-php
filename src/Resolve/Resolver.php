@@ -244,13 +244,6 @@ final class Resolver
     ];
 
     /**
-     * carve#7116, carve#7174: the document resolvePublishedIds() resolves and the published id of each of its headings.
-     *
-     * @var array{0: \MarkupCarve\Carve\Node, 1: \WeakMap<\MarkupCarve\Carve\Node, string>}|null
-     */
-    private static ?array $published = null;
-
-    /**
      * @param \MarkupCarve\Carve\Node $doc
      *
      * @return string|null The `headingIds` value `$doc` was last resolved with.
@@ -260,8 +253,19 @@ final class Resolver
         return self::$resolvedHeadingIds[$doc] ?? null;
     }
 
-    private function __construct(private Node $doc, private Options $o, private ?Findings $findings)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published carve#7116, carve#7174: the published id of each
+     *     heading, for resolvePublishedIds().
+     */
+    private function __construct(
+        private Node $doc,
+        private Options $o,
+        private ?Findings $findings,
+        private ?WeakMap $published = null,
+    ) {
     }
 
     /**
@@ -275,12 +279,7 @@ final class Resolver
      */
     public static function resolvePublishedIds(Node $doc, WeakMap $published): void
     {
-        self::$published = [$doc, $published];
-        try {
-            self::resolve($doc, null, Options::from([]));
-        } finally {
-            self::$published = null;
-        }
+        self::run($doc, null, Options::from([]), false, null, $published);
     }
 
     /**
@@ -294,6 +293,21 @@ final class Resolver
      */
     public static function resolve(Node $doc, ?string $s, Options $opts, bool $keep = false, ?Findings $findings = null): self
     {
+        return self::run($doc, $s, $opts, $keep, $findings, null);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param string|null $s
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $keep
+     * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published
+     *
+     * @return self
+     */
+    private static function run(Node $doc, ?string $s, Options $opts, bool $keep, ?Findings $findings, ?WeakMap $published): self
+    {
         $gc = gc_enabled();
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
@@ -303,7 +317,7 @@ final class Resolver
                 self::$resolvedHeadingIds ??= new WeakMap();
                 self::$resolvedHeadingIds[$doc] = $opts->headingIds;
             }
-            $r = new self($doc, $opts, $findings);
+            $r = new self($doc, $opts, $findings, $published);
             $r->source = $s;
             $doc->f['astVersion'] = '2.0';
             if ($s !== null) {
@@ -828,7 +842,7 @@ final class Resolver
             return;
         }
         $parse = $this->o->headingIds === self::PARSE_IDS;
-        $published = self::$published !== null && self::$published[0] === $this->doc ? self::$published[1] : null;
+        $published = $this->published;
         $list = $this->headings;
         $count = count($list);
         for ($h = Walk::firstAtOrAfter($list, $at); $h < $count && $list[$h] < $to; $h++) {
