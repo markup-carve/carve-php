@@ -1,8 +1,8 @@
 {
     "source": {
-        "mixed": 3476,
+        "mixed": 3473,
         "undocumented_array": 606,
-        "static_methods": 3571
+        "static_methods": 3570
     },
     "public": {
         "mixed": 44,
