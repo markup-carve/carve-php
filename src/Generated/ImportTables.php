@@ -174,6 +174,7 @@ final class ImportTables
         'data-carve-loose' => true,
         'data-carve-raw' => true,
         'data-carve-ref' => true,
+        'data-carve-ref-attrs' => true,
         'data-carve-ref-collapsed' => true,
         'data-carve-ref-shortcut' => true,
         'data-carve-snippet' => true,
