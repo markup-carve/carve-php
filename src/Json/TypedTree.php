@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Value\CarveStyleRoot;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Writer\HeapPages;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionType;
@@ -29,6 +30,11 @@ use stdClass;
  */
 final class TypedTree
 {
+    /**
+     * @var int
+     */
+    private const RELEASE_EVERY = 4096;
+
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
 
@@ -38,6 +44,8 @@ final class TypedTree
      * @var array<class-string, list<array{0: string, 1: list<string>}>>
      */
     private static array $plans = [];
+
+    private int $converted = 0;
 
     /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
@@ -160,6 +168,10 @@ final class TypedTree
                 $child = $node->children[$at];
                 unset($node->children[$at]);
                 $children[] = $this->engineNode($child);
+                // The pages the released engine nodes leave go back to the allocator for the readonly nodes.
+                if (++$this->converted % self::RELEASE_EVERY === 0) {
+                    HeapPages::release();
+                }
             }
         }
         $value = json_decode(TreeEncoder::json($node, null), false, 4096, JSON_THROW_ON_ERROR);

@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
-use stdClass;
 
 /**
  * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
@@ -138,18 +137,11 @@ final class ImportResult
      */
     private function typedTree(): Document
     {
-        $internal = $this->internalTree;
+        $internal = $this->internalTree ?? TreeReader::read((string)$this->treeJson);
         $this->internalTree = null;
-        if ($internal !== null) {
-            return TypedTree::consumeInternal($internal);
-        }
-        $json = (string)$this->treeJson;
         $this->treeJson = null;
-        TreeReader::read($json);
-        $decoded = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        assert($decoded instanceof stdClass);
 
-        return TypedTree::document($decoded);
+        return TypedTree::consumeInternal($internal);
     }
 
     public function __isset(string $name): bool
