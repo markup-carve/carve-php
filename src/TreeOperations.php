@@ -276,7 +276,7 @@ trait TreeOperations
      */
     public static function migrateTree(array|string $tree, array $options = []): array
     {
-        return TreeMigration::migrate($tree, $options);
+        return (new TreeMigration())->migrate($tree, $options);
     }
 
     /**
