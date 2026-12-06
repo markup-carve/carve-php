@@ -24,6 +24,11 @@ final class TypedNodePaths
     private static array $slotParts = [];
 
     /**
+     * @var int
+     */
+    private const DESCENTS = 8;
+
+    /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
     private WeakMap $paths;
@@ -48,7 +53,8 @@ final class TypedNodePaths
         if ($targets !== null) {
             $unfound = [];
             foreach ($targets as $target) {
-                if (!isset($this->paths[$target]) && !$this->descend($root, $target)) {
+                // A descent per target is cheap for a few findings; many targets share one walk instead.
+                if (count($targets) > self::DESCENTS || (!isset($this->paths[$target]) && !$this->descend($root, $target))) {
                     $unfound[] = $target;
                 }
             }
