@@ -128,6 +128,19 @@ final class TypedTreeSinkTest extends TestCase
         self::assertCount(2, $table->columns);
     }
 
+    public function testDelimitedTableCaptionKeepsFollowingCommentsAsSiblings(): void
+    {
+        $source = "{table}\n```csv\na,b\n```\n%% source\n^ Caption\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertCount(2, $sink->root->children);
+        self::assertInstanceOf(Table::class, $sink->root->children[0]);
+        self::assertSame('Caption', $sink->root->children[0]->caption?->children[0]->children[0]->value);
+        self::assertSame('comment', $sink->root->children[1]->type()->value);
+    }
+
     public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
     {
         $source = "::: \\\n> a\n> b\n:::\n";

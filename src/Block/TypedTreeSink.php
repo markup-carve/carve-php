@@ -182,7 +182,10 @@ final class TypedTreeSink implements Sink
 
                 return;
             }
-            if (($child instanceof FigureGroup || $child instanceof Table) && $at + 1 < count($builder->children)) {
+            if (
+                ($child instanceof FigureGroup || $child instanceof Table && $target->delimited === '')
+                && $at + 1 < count($builder->children)
+            ) {
                 $child = $child->withChildren([...$child->children, ...$this->captionComments($builder, $at)]);
             }
             $target->handle = $this->leaves->withCaption($child, $caption, $target, $builder->hardBreaks);
