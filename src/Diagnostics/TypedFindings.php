@@ -36,6 +36,11 @@ final class TypedFindings
      */
     private array $authored = [];
 
+    /**
+     * @var array<string, true>
+     */
+    private array $snippetDefinitions = [];
+
     public function __construct(private string $source)
     {
     }
@@ -108,6 +113,21 @@ final class TypedFindings
             }
             $seen[$entry->id] = true;
         }
+    }
+
+    public function snippetDefinition(Frame $frame): void
+    {
+        $name = Utf8::repairIfNeeded($frame->value);
+        if (isset($this->snippetDefinitions[$name])) {
+            $code = DiagnosticCode::DuplicateSnippet;
+            $this->note(
+                $frame,
+                $code,
+                message: Message::fill($code->value, ['name' => $name]),
+                range: $frame->start < 0 ? null : new ByteRange($frame->start + 1, $frame->start + 2 + strlen($name)),
+            );
+        }
+        $this->snippetDefinitions[$name] = true;
     }
 
     public function definition(Frame $frame, bool $topLevel): void

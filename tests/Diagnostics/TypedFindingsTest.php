@@ -35,6 +35,7 @@ final class TypedFindingsTest extends TestCase
             "{#x}\n# A\n\n{#x}\n# B\n",
             "{#m}\n---yaml\nk: v\n---\n\n{#m}\n---toml\nk = 1\n---\n",
             "{#x}\n> a\n\n{#x}\n- b\n",
+            "{\$v}: X\n\n{\$v}: Y\n",
         ];
         foreach ($sources as $source) {
             $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);

@@ -105,6 +105,7 @@ final class TypedTreeSink implements Sink
             $this->hasHeading = $this->hasHeading || $frame->kind === Frame::HEADING;
             if ($frame->kind === Frame::SNIPPET_DEF) {
                 $this->hasSnippetDefinition = true;
+                $this->findings->snippetDefinition($frame);
             }
 
             return;
