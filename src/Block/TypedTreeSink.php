@@ -63,10 +63,18 @@ final class TypedTreeSink implements Sink
         if (!$builder instanceof TypedFrameBuilder) {
             throw new LogicException('Typed parent frame is missing');
         }
-        if (in_array($frame->kind, [Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM], true)) {
+        if (
+            in_array($frame->kind, [
+                Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
+                Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
+            ], true)
+        ) {
             $frame->handle = new TypedFrameBuilder($frame);
             $builder->children[] = $frame->handle;
             $this->pendingInline = true;
+            if ($frame->kind === Frame::SNIPPET_DEF) {
+                $this->hasSnippetDefinition = true;
+            }
 
             return;
         }
@@ -77,8 +85,6 @@ final class TypedTreeSink implements Sink
             $this->hasInclude = true;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
             $this->hasSnippetUse = true;
-        } elseif ($frame->kind === Frame::SNIPPET_DEF) {
-            $this->hasSnippetDefinition = true;
         }
     }
 
@@ -132,7 +138,12 @@ final class TypedTreeSink implements Sink
     private function closePending(TypedFrameBuilder $builder): Node
     {
         $frame = $builder->frame;
-        if (in_array($frame->kind, [Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM], true)) {
+        if (
+            in_array($frame->kind, [
+                Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
+                Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
+            ], true)
+        ) {
             return $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame));
         }
 

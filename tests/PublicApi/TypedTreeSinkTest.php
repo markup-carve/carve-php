@@ -9,10 +9,12 @@ use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
@@ -214,5 +216,33 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('2-4', $include->options?->lines);
         self::assertSame('php', $include->options?->code);
         self::assertTrue($sink->hasInclude);
+    }
+
+    public function testSnippetDefinitionClosesWithTypedInlineChild(): void
+    {
+        $source = '{$term .short}: hello';
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $snippet = $sink->root->children[0];
+        self::assertInstanceOf(SnippetDefinition::class, $snippet);
+        self::assertSame('term', $snippet->name);
+        self::assertSame(['short'], $snippet->attrs?->classes);
+        self::assertSame('hello', $snippet->children[0]->value);
+        self::assertTrue($sink->hasSnippetDefinition);
+    }
+
+    public function testLeafExtensionClosesWithTypedInlineChild(): void
+    {
+        $source = '::kbd[hello]';
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $extension = $sink->root->children[0];
+        self::assertInstanceOf(LeafExtension::class, $extension);
+        self::assertSame('kbd', $extension->name);
+        self::assertSame('hello', $extension->children[0]->value);
     }
 }

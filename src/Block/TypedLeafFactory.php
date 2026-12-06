@@ -23,11 +23,13 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Text;
@@ -41,6 +43,7 @@ use MarkupCarve\Carve\Ast\Value\ListItemTask;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Content;
@@ -214,7 +217,7 @@ final class TypedLeafFactory
      *
      * @throws \LogicException
      */
-    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm
+    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension
     {
         return match ($frame->kind) {
             Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH => new Paragraph(
@@ -237,8 +240,37 @@ final class TypedLeafFactory
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
+            Frame::SNIPPET_DEF => new SnippetDefinition(
+                name: Utf8::repairIfNeeded($frame->value),
+                children: $children,
+                attrs: $this->snippetAttrs($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::LEAF_EXTENSION => new LeafExtension(
+                name: Utf8::repairIfNeeded($frame->value),
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
             default => throw new LogicException('Frame kind cannot close as a typed inline parent'),
         };
+    }
+
+    private function snippetAttrs(Frame $frame): ?SnippetDefinitionAttrs
+    {
+        $attrs = $frame->attrs;
+        if ($attrs === null || ($attrs->classes === [] && $attrs->pairs === [])) {
+            return null;
+        }
+        $classes = array_map(Utf8::repairIfNeeded(...), $attrs->classes);
+        $pairs = [];
+        foreach ($attrs->pairs as [$key, $value]) {
+            $pairs[] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
+        }
+
+        return new SnippetDefinitionAttrs($classes === [] ? null : $classes, $pairs === [] ? null : $pairs);
     }
 
     /**
