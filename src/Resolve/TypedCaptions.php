@@ -120,9 +120,10 @@ final class TypedCaptions
     private function math(array $nodes, bool $owned): void
     {
         foreach ($nodes as $node) {
+            $prefix = $node->f['numberPrefix'] ?? null;
             unset($node->f['number']);
-            if (!$owned && ($node->f['display'] ?? false) === true) {
-                $node->f['number'] = $this->next($node->f['numberPrefix']);
+            if (!$owned && is_string($prefix) && ($node->f['display'] ?? false) === true) {
+                $node->f['number'] = $this->next($prefix);
             }
         }
     }

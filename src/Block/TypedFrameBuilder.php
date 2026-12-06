@@ -41,6 +41,9 @@ final class TypedFrameBuilder
      */
     public readonly bool $inline;
 
+    /**
+     * @var array<int, true>
+     */
     public const INLINE_KINDS = [
         Frame::PARAGRAPH => true,
         Frame::ATTR_PARAGRAPH => true,

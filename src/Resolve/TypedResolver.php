@@ -223,8 +223,8 @@ final class TypedResolver
 
                 continue;
             }
-            $key = $node->f['key'];
-            if (isset($this->noteContents[$key])) {
+            $key = $node->f['key'] ?? null;
+            if (is_string($key) && isset($this->noteContents[$key])) {
                 if (!isset($this->footnoteNumber[$key])) {
                     $this->notes[] = $key;
                     $this->footnoteNumber[$key] = count($this->notes);
@@ -285,7 +285,10 @@ final class TypedResolver
     private function references(array $nodes): void
     {
         foreach ($nodes as $node) {
-            $key = $node->f['key'];
+            $key = $node->f['key'] ?? null;
+            if (!is_string($key)) {
+                continue;
+            }
             match ($node->type) {
                 'link', 'image' => $this->linkReference($node, $key),
                 'xref' => $this->xref($node, $key),

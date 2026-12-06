@@ -23,6 +23,9 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedContentCollector
 {
+    /**
+     * @var array<string, true>
+     */
     private const KEYED = [
         'footnote_ref' => true,
         'link' => true,
