@@ -393,6 +393,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('aligns', $sink->root->children[0]->attrs?->keyValues[0][0]);
     }
 
+    public function testTypedTableSpanMarksUpdateTheCoveredCells(): void
+    {
+        $source = "| a | < |\n| b | c |\n| ^ | d |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        $rows = $table->children[0]->children;
+        self::assertSame(2, $rows[0]->children[0]->colspan);
+        self::assertSame('colspan', $rows[0]->children[1]->span);
+        self::assertSame(2, $rows[1]->children[0]->rowspan);
+        self::assertSame('rowspan', $rows[2]->children[0]->span);
+    }
+
     public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void
     {
         $source = "```js\nx\n```\n^ Example\n";

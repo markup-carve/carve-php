@@ -37,7 +37,15 @@ final class TypedTableFactory
         $pendingComments = [];
         $trailing = [];
         $width = 0;
-        $readingHead = true;
+        $rows = [];
+        foreach ($frame->rows as $item) {
+            if ($item->isRow) {
+                $rows[] = $item;
+            }
+        }
+        $headCount = $this->headCount($rows);
+        (new TypedTableSpans($headCount))->prepare($rows);
+        $rowIndex = 0;
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
                 $pendingComments[] = new Comment(
@@ -49,7 +57,7 @@ final class TypedTableFactory
                 continue;
             }
             if ($pendingComments !== []) {
-                if ($head !== [] && $readingHead) {
+                if ($head !== [] && $body === []) {
                     array_push($head, ...$pendingComments);
                 } elseif ($body !== []) {
                     array_push($body, ...$pendingComments);
@@ -61,12 +69,12 @@ final class TypedTableFactory
             $this->checkRow($item);
             $width = max($width, count($item->cells));
             $row = $this->row($item);
-            if ($readingHead && $this->isHeader($item)) {
+            if ($rowIndex < $headCount) {
                 $head[] = $row;
             } else {
-                $readingHead = false;
                 $body[] = $row;
             }
+            $rowIndex++;
         }
         array_push($trailing, ...$pendingComments);
         $groups = [];
@@ -158,23 +166,39 @@ final class TypedTableFactory
             throw new LogicException('Typed table continuations are not implemented');
         }
         foreach ($item->cells as $cell) {
-            if ($cell->mark !== '') {
-                throw new LogicException('Typed table span marks are not implemented');
-            }
             if ($cell->joined || count($cell->lines) > 2) {
                 throw new LogicException('Typed joined table cells are not implemented');
             }
         }
     }
 
-    private function isHeader(TableItem $item): bool
+    /**
+     * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
+     */
+    private function headCount(array $rows): int
     {
-        if ($item->cells === []) {
+        $count = 0;
+        foreach ($rows as $row) {
+            if (!$this->isHeader($row)) {
+                break;
+            }
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private function isHeader(TableItem $row): bool
+    {
+        if ($row->cells === []) {
             return false;
         }
-        foreach ($item->cells as $cell) {
+        foreach ($row->cells as $cell) {
             if (!$cell->header) {
                 return false;
+            }
+            if ($cell->mark !== '') {
+                throw new LogicException('Typed header span marks are not implemented');
             }
         }
 
