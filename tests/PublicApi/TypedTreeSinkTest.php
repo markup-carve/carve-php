@@ -79,6 +79,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('hello', $list->children[0]->children[0]->children[0]->value);
     }
 
+    public function testMultilineParagraphBuildsReadonlySoftBreak(): void
+    {
+        $source = "one  \ntwo\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $children = $sink->root->children[0]->children;
+        self::assertSame('one', $children[0]->value);
+        self::assertSame('soft_break', $children[1]->type()->value);
+        self::assertSame(3, $children[1]->pos?->startOffset);
+        self::assertSame(6, $children[1]->pos?->endOffset);
+        self::assertSame('two', $children[2]->value);
+    }
+
     public function testWholeInlineAtomsCloseWithTypedChildrenAndPositions(): void
     {
         foreach (['*hello*' => 'strong', '/hello/' => 'emphasis', '`hello`' => 'code'] as $source => $kind) {

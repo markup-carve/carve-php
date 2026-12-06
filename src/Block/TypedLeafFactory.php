@@ -34,6 +34,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
@@ -361,7 +362,7 @@ final class TypedLeafFactory
     public function plainInline(Frame $frame): array
     {
         if (count($frame->spans) !== 2) {
-            throw new LogicException('Multiline inline closure is not implemented');
+            return $this->plainMultiline($frame);
         }
         [$start, $end] = $frame->spans;
         $raw = substr($this->source, $start, max(0, $end - $start));
@@ -383,6 +384,40 @@ final class TypedLeafFactory
                 pos: $this->positions?->typedPosition($start, $start + strlen($value)),
             ),
         ];
+    }
+
+    /**
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function plainMultiline(Frame $frame): array
+    {
+        $spans = $frame->spans;
+        $count = count($spans);
+        if ($count < 4 || $count % 2 !== 0) {
+            throw new LogicException('Inline spans are invalid');
+        }
+        $children = [];
+        $previousEnd = null;
+        for ($at = 0; $at < $count; $at += 2) {
+            $start = $spans[$at];
+            $end = $spans[$at + 1];
+            $line = new Frame(Frame::PARAGRAPH, $start);
+            $line->spans = [$start, $end];
+            $inlines = $this->plainInline($line);
+            if ($inlines === []) {
+                throw new LogicException('Empty multiline inline closure needs pairing');
+            }
+            if ($previousEnd !== null) {
+                $children[] = new SoftBreak(pos: $this->positions?->typedPosition($previousEnd, $start));
+            }
+            array_push($children, ...$inlines);
+            $raw = substr($this->source, $start, max(0, $end - $start));
+            $previousEnd = $start + strlen(Content::trimEnd($raw));
+        }
+
+        return $children;
     }
 
     private function inlineAtom(string $value, int $start): ?InlineContent
