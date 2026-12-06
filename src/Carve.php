@@ -25,9 +25,9 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
+use MarkupCarve\Carve\Resolve\TypedTableGrid;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\WriteResult;
-use SplObjectStorage;
 
 /**
  * The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree
@@ -535,21 +535,8 @@ final class Carve
         if (!$table instanceof Table) {
             throw new OptionError('tableGrid: not a table node but ' . $table->type()->value);
         }
-        $internal = TypedTree::toInternal($table);
-        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $typed */
-        $typed = new SplObjectStorage();
-        self::pair($internal, $table, $typed);
-        $grid = [];
-        foreach (Engine::tableGrid($internal) as $row) {
-            $grid[] = [
-                'row' => $typed[$row['row']],
-                'group' => $typed[$row['group']],
-                'cells' => array_map(static fn (?Node $cell): ?TypedNode => $cell === null ? null : $typed[$cell], $row['cells']),
-            ];
-        }
 
-        /** @var array<int, array{row: \MarkupCarve\Carve\Ast\Generated\TableRow, group: \MarkupCarve\Carve\Ast\Node, cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>}> $grid */
-        return $grid;
+        return (new TypedTableGrid())->expand($table);
     }
 
     /**
@@ -612,21 +599,5 @@ final class Carve
         }
 
         return $out;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $internal
-     * @param \MarkupCarve\Carve\Ast\Node $typed
-     * @param \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $map
-     */
-    private static function pair(Node $internal, TypedNode $typed, SplObjectStorage $map): void
-    {
-        $map[$internal] = $typed;
-        $children = property_exists($typed, 'children') && is_array($typed->children) ? $typed->children : [];
-        foreach ($internal->children ?? [] as $at => $child) {
-            if (isset($children[$at]) && $children[$at] instanceof TypedNode) {
-                self::pair($child, $children[$at], $map);
-            }
-        }
     }
 }
