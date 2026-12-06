@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -39,6 +40,12 @@ use MarkupCarve\Carve\Export\Markdown;
  */
 final class TypedMarkdownNodes
 {
+    /**
+     * The document holds an extension node. The extension classes are rarely loaded, and an `instanceof` against a
+     * class that is not loaded looks it up every time, so the hot paths test this first.
+     */
+    public bool $extensions = false;
+
     /**
      * Markdown::inlineLiteral(): the literal text a node writes with nothing of its own around it, before escaping.
      */
@@ -74,8 +81,19 @@ final class TypedMarkdownNodes
             $node instanceof Underline, $node instanceof Subscript, $node instanceof Superscript, $node instanceof Highlight,
             $node instanceof Insert, $node instanceof SmallCaps => $node->children,
             $node instanceof Span, $node instanceof Link, $node instanceof InlineFootnote => $node->children,
-            default => null,
+            default => $this->extensions && $node instanceof InlineExtension ? $node->children : null,
         };
+    }
+
+    /**
+     * Exporter::extensionContent(): what an inline extension with no exporter writes, its fallback where its name is
+     * qualified, else its children.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function extensionContent(InlineExtension $node): array
+    {
+        return str_contains($node->name, '.') && $node->fallback !== null ? $node->fallback : $node->children;
     }
 
     /**

@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -254,7 +255,8 @@ final class TypedMarkdownInlines
     }
 
     /**
-     * Markdown::enterUnderscorePairs(). The readonly export takes no ruby and no extension, so nothing is opaque.
+     * Markdown::enterUnderscorePairs(): an inline extension makes the scan opaque, so the lists below it pair their own
+     * underscores.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      * @param bool $inside
@@ -264,7 +266,8 @@ final class TypedMarkdownInlines
         if (count($list) < 2 && $inside) {
             return false;
         }
-        $count = $this->underscores->count($list);
+        $opaque = false;
+        $count = $this->underscores->count($list, $opaque);
         if ($count > 1 && count($list) > 1) {
             $local = $this->underscores->pairs($list);
             if ($local !== null && $this->underscorePairs !== null) {
@@ -278,7 +281,7 @@ final class TypedMarkdownInlines
         if ($count > 0) {
             return false;
         }
-        $this->underscoreFree = !$inside;
+        $this->underscoreFree = !$inside && !$opaque;
 
         return $this->underscoreFree;
     }
@@ -481,7 +484,8 @@ final class TypedMarkdownInlines
             $node instanceof InlineFootnote => $this->inlineFootnote($node),
             $node instanceof Abbreviation => $this->leaves->abbreviation($node, $this->abbrDepth > 0),
             $node instanceof RawInline => $this->rawInline($node),
-            // Ruby and extensions have writers of their own.
+            $node instanceof InlineExtension => $this->inlines($this->nodes->extensionContent($node)),
+            // Ruby is not produced by the parse.
             default => throw new UnsupportedNode(),
         };
     }

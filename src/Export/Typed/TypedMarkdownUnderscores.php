@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
@@ -40,9 +41,10 @@ final class TypedMarkdownUnderscores
      * Markdown::underscoreScan(): the underscores of the literals and raw HTML of `$children`, counted up to 2.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param bool $opaque Set where the scan meets an inline extension, whose fallback may write lists it does not reach.
      * @param int $count
      */
-    public function count(array $children, int $count = 0): int
+    public function count(array $children, bool &$opaque, int $count = 0): int
     {
         foreach ($children as $node) {
             $value = match (true) {
@@ -56,7 +58,8 @@ final class TypedMarkdownUnderscores
             if ($value !== null) {
                 $count += substr_count($value, '_');
             } else {
-                $count = $this->count($this->nodes->children($node) ?? [], $count);
+                $opaque = $opaque || ($this->nodes->extensions && $node instanceof InlineExtension);
+                $count = $this->count($this->nodes->children($node) ?? [], $opaque, $count);
             }
             if ($count > 1) {
                 return $count;
@@ -127,7 +130,7 @@ final class TypedMarkdownUnderscores
 
             return;
         }
-        $flattened = $node instanceof Span;
+        $flattened = $node instanceof Span || ($this->nodes->extensions && $node instanceof InlineExtension);
         $this->view .= $flattened ? '' : '~';
         $this->add($children);
         $this->view .= $flattened ? '' : '~';

@@ -67,6 +67,7 @@ final class TypedMarkdownExportTest extends TestCase
             'plain typography' => [$doc, new Options(smartTypography: false)],
             'max losses' => [$doc, new Options(maxLosses: 3)],
             'heading shift' => ["# One\n\n##### Five {#five}\n\n> ###### Six\n\nSee [five](#five).\n", new Options(headingShift: 2)],
+            'extensions' => ["See :wiki[Main_Page|home] and :x.y[a_b]{.c} here_too.\n\n::a[x *y*]{}\n", null],
             'roundtrip' => [
                 "::: warning \"Careful\" {#w}\n| a line\n|   indented\n\n:::: {.box}\ninner\n::::\n:::\n\n::: note\nplain\n:::\n\n"
                     . "| verse\n\n::: {.inline}\ndiv body\n:::\n",
