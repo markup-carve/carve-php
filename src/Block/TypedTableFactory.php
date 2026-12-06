@@ -16,10 +16,12 @@ use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -38,6 +40,7 @@ final class TypedTableFactory
         private ?TypedPositions $positions,
         private TypedInlineFactory $inlines,
         private ?TypedFindings $findings = null,
+        private ?LayoutFacts $layout = null,
     ) {
     }
 
@@ -68,6 +71,7 @@ final class TypedTableFactory
         if ($footCount !== null) {
             $frame->attrs?->removeExact('footer-rows');
         }
+        $this->layout?->add(NodeType::Table, $frame->start, $frame->end, ['sourceFormat' => 'pipe']);
 
         return new Table(
             $groups,
@@ -111,6 +115,7 @@ final class TypedTableFactory
         if ($declaredFoot !== null) {
             $frame->attrs?->removeExact('footer-rows');
         }
+        $this->delimitedFacts($frame, $declaredHead !== null ? $head : null);
 
         return new Table(
             $groups,
@@ -119,6 +124,18 @@ final class TypedTableFactory
             pos: $this->positions?->typedPosition($frame->start, $frame->end),
             lang: $frame->attrs?->lang,
         );
+    }
+
+    /**
+     * C2-L-023, C2-L-057: the format of a delimited table and the header rows it declares.
+     */
+    private function delimitedFacts(Frame $frame, ?int $headerRows): void
+    {
+        $facts = ['sourceFormat' => $frame->delimited === ',' ? 'csv' : 'tsv'];
+        if ($headerRows !== null) {
+            $facts['headerRows'] = $headerRows;
+        }
+        $this->layout?->add(NodeType::Table, $frame->start, $frame->end, $facts);
     }
 
     private function bodySourceOffset(Frame $frame, int $offset): int
@@ -462,6 +479,12 @@ final class TypedTableFactory
         );
         if ($item->cont !== []) {
             $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
+            // C2-L-013, C2-L-019: the range from the row to its last continuation row.
+            $this->layout?->addUnplaced($row, [
+                'continuationLines' => count($item->cont),
+                'startByte' => $item->start,
+                'endByte' => max($item->end, $item->continuationEnd),
+            ]);
         }
         $this->findings?->authoredNode($row, $item->attrs, $item->start, $item->end);
 
@@ -479,8 +502,9 @@ final class TypedTableFactory
             );
         }
         $paragraph = new CellParagraph([]);
+        $joins = [];
         if ($cell->joined) {
-            $paragraph = new CellParagraph($this->joinedInline($cell));
+            $paragraph = new CellParagraph($this->joinedInline($cell, $joins));
         } elseif ($cell->ce > $cell->cs) {
             $content = new Frame(Frame::PARAGRAPH, $cell->cs);
             $content->spans = [$cell->cs, $cell->ce];
@@ -503,14 +527,48 @@ final class TypedTableFactory
             lang: $cell->attrs?->lang,
         );
         $this->findings?->authoredNode($closed, $cell->attrs, $cell->start, $cell->end);
+        if ($cell->joined && $this->layout !== null) {
+            $this->joinedCellFacts($cell, $closed, $paragraph, $joins);
+        }
 
         return $closed;
     }
 
     /**
+     * C2-L-013, C2-L-020: the range of a joined cell and where each row's fragment starts in its paragraph.
+     *
+     * @param \MarkupCarve\Carve\Block\TableCell $cell
+     * @param \MarkupCarve\Carve\Ast\Generated\TableCell $closed
+     * @param \MarkupCarve\Carve\Ast\Generated\CellParagraph $paragraph
+     * @param array<int, array{int, int}> $joins
+     */
+    private function joinedCellFacts(TableCell $cell, ClosedCell $closed, CellParagraph $paragraph, array $joins): void
+    {
+        $wraps = [];
+        foreach ($joins as $pair => [$child, $offset]) {
+            [$line, $row, $col] = $cell->wrapAt[$pair] + [0, 0, 0];
+            if ($line > 0) {
+                $wraps[] = ['line' => $line, 'child' => $child, 'offset' => $offset, 'row' => $row, 'col' => $col];
+            }
+        }
+        $this->layout?->addUnplaced($paragraph, [
+            'spansRows' => $cell->rowspan > 1,
+            'spansCols' => $cell->colspan > 1,
+            'cellWraps' => $wraps,
+        ]);
+        $this->layout?->addUnplaced($closed, [
+            'startByte' => $cell->start,
+            'contentEnd' => $cell->lines === [] ? $cell->end : max($cell->lines),
+        ]);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TableCell $cell
+     * @param array<int, array{int, int}> $joins Per fragment line, the child and the offset in its value where it starts.
+     *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function joinedInline(TableCell $cell): array
+    private function joinedInline(TableCell $cell, array &$joins = []): array
     {
         $children = [];
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
@@ -524,6 +582,11 @@ final class TypedTableFactory
             }
             if ($children !== []) {
                 $this->appendJoined($children, new Text(' '));
+                $last = $children[count($children) - 1];
+                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof Text ? strlen($last->value) : 0];
+            } else {
+                // C2-L-048: content that starts in a continuation row has no joining space.
+                $joins[intdiv($at, 2)] = [0, 0];
             }
             foreach ($nodes as $node) {
                 $this->appendJoined($children, $node);

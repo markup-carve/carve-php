@@ -8,11 +8,7 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Block\BlockParser;
-use MarkupCarve\Carve\Block\TypedTreeSink;
-use MarkupCarve\Carve\Diagnostics\Cap;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -85,6 +81,12 @@ final class Carve
      */
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
     {
+        $parse = new TypedParse($options === null
+            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
+            : $options->toInternalFor(['parse', 'resolve']));
+        if ($positions && $parse->takes($source)) {
+            return $parse->withLayout($source);
+        }
         $parsed = Engine::parseWithLayout($source, $options ?? []);
 
         return new LayoutResult(
@@ -569,37 +571,19 @@ final class Carve
         $opts = $options === null
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
-        if (
-            $opts->extensions !== [] || $opts->includeResolver !== null || str_contains($source, "\0")
-            || !mb_check_encoding($source, 'UTF-8')
-        ) {
-            $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
-            // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
-            $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
-
-            return new ParseResult(
-                TypedSources::typed($parsed->tree, $positions ? $source : null, $readable ? $opts->headingIds : null),
-                $parsed->diagnostics,
-                $parsed->suppressedDiagnostics,
-            );
+        $parse = new TypedParse($opts);
+        if ($parse->takes($source)) {
+            return $parse->parse($source, $positions);
         }
-        $gc = gc_enabled();
-        gc_disable();
-        try {
-            $sink = new TypedTreeSink($source, $positions, $opts->headingIds);
-            (new BlockParser($sink))->parse($source);
-            $doc = $sink->root;
-            assert($doc !== null);
-            $entries = array_map(static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(), $sink->findings->finish($doc));
-        } finally {
-            if ($gc) {
-                gc_enable();
-            }
-        }
-        [$entries, $suppressed] = Cap::apply($entries, $opts, false);
-        TypedSources::remember($doc, $positions ? $source : null, $opts->headingIds);
+        $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
+        // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
+        $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 
-        return new ParseResult($doc, $entries, $suppressed);
+        return new ParseResult(
+            TypedSources::typed($parsed->tree, $positions ? $source : null, $readable ? $opts->headingIds : null),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
     }
 
     /**

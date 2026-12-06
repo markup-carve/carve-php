@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Block;
+
+use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Layout\LayoutFacts;
+use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
+use MarkupCarve\Carve\LayoutResult;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\ParseResult;
+
+/**
+ * One parse that builds readonly nodes as the block parser closes its frames, with no engine tree.
+ *
+ * @internal
+ */
+final readonly class TypedParse
+{
+    public function __construct(private Options $options)
+    {
+    }
+
+    /**
+     * Extensions, includes, U+0000 and ill-formed UTF-8 take the engine parse instead.
+     */
+    public function takes(string $source): bool
+    {
+        return $this->options->extensions === [] && $this->options->includeResolver === null
+            && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
+    }
+
+    public function parse(string $source, bool $positions): ParseResult
+    {
+        return $this->run($source, $positions, null);
+    }
+
+    /**
+     * The parse with its source-layout record (C2-L-001, C2-L-003); its tree carries positions.
+     */
+    public function withLayout(string $source): LayoutResult
+    {
+        $facts = new LayoutFacts();
+        $parsed = $this->run($source, true, $facts);
+
+        return new LayoutResult(
+            $parsed->tree,
+            (new TypedLayoutBuilder($source, $facts))->build($parsed->tree),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
+    }
+
+    private function run(string $source, bool $positions, ?LayoutFacts $layout): ParseResult
+    {
+        $gc = gc_enabled();
+        gc_disable();
+        try {
+            $sink = new TypedTreeSink($source, $positions, $this->options->headingIds, layout: $layout);
+            (new BlockParser($sink))->parse($source);
+            $doc = $sink->root;
+            assert($doc !== null);
+            $entries = array_map(
+                static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
+                $sink->findings->finish($doc),
+            );
+        } finally {
+            if ($gc) {
+                gc_enable();
+            }
+        }
+        [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
+        TypedSources::remember($doc, $positions ? $source : null, $this->options->headingIds);
+
+        return new ParseResult($doc, $entries, $suppressed);
+    }
+}
