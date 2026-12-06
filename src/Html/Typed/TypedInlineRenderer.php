@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -258,6 +259,7 @@ final class TypedInlineRenderer
     private function rare(InlineContent $node): ?string
     {
         return match (true) {
+            $node instanceof Image => $this->image($node),
             $node instanceof Span => $this->span($node),
             $node instanceof Autolink => $this->autolink($node),
             $node instanceof Math => $this->math($node),
@@ -279,6 +281,68 @@ final class TypedInlineRenderer
             ) . '>' . Escape::text($node->value) . '</span>',
             default => null,
         };
+    }
+
+    /**
+     * C2-H-080: an inline image with its definition's attributes merged; an unknown alt text writes no `alt`.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function image(Image $node): string
+    {
+        if ($node->longDescription !== null) {
+            throw new UnsupportedNode();
+        }
+        $src = $node->src;
+        if ($src === null) {
+            return $this->unresolvedImage($node);
+        }
+        if (!UrlPolicy::passes($src, $this->o)) {
+            // A denied destination is reported; the engine renderer owns the log.
+            throw new UnsupportedNode();
+        }
+
+        return '<img' . $this->imageAttributes($node, $src, $node->key === null ? null : $this->linkDefs[$node->key] ?? null)
+            . ($this->o->xhtml ? ' />' : '>');
+    }
+
+    /**
+     * `src`, `alt` and `title`, then the image's attributes over its definition's.
+     */
+    private function imageAttributes(Image $node, string $src, ?LinkReferenceDefinition $def): string
+    {
+        $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
+        $structural = [['src', $src]];
+        if ($node->alt !== null || $node->decorative === true) {
+            $structural[] = ['alt', $node->alt ?? ''];
+        }
+        $tooltip = $def === null ? $node->tooltip : $def->tooltip;
+        if ($tooltip !== null) {
+            $structural[] = ['title', $tooltip];
+        }
+        $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
+        $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
+
+        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir, element: 'img');
+    }
+
+    /**
+     * C2-H-085: an unresolved image reference is its alt text in brackets and its label.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function unresolvedImage(Image $node): string
+    {
+        if ($node->key === null) {
+            throw new UnsupportedNode();
+        }
+        $out = '![' . Escape::text($node->alt ?? '') . ']' . match ($node->refForm) {
+            'full' => '[' . Escape::text($node->key) . ']',
+            'collapsed' => '[]',
+            default => '',
+        };
+
+        return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
     }
 
     /**

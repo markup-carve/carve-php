@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -22,6 +23,7 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
@@ -397,6 +399,29 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * C2-H-018, C2-M-092: a paragraph of only images keeps its `<p>` where the bare form would split into image
+     * paragraphs on import (C2-M-013). Block images, which would join a bare run (C2-M-012), take the engine path.
+     */
+    private function bareReadsBack(Paragraph $node): bool
+    {
+        $image = false;
+        foreach ($node->children as $kid) {
+            if ($kid instanceof Image) {
+                $image = true;
+            } elseif (
+                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
+            ) {
+                return true;
+            }
+        }
+        if (!$image) {
+            return true;
+        }
+
+        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+    }
+
+    /**
      * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
      * comments once the breaks C2-H-069 drops are left out.
      */
@@ -526,7 +551,7 @@ final class TypedHtmlRenderer
             return $this->pad($depth) . $open . '</dd>';
         }
         if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
-            return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, true) . '</dd>';
+            return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, $this->bareReadsBack($visible[0])) . '</dd>';
         }
 
         return $this->container($open, '</dd>', $this->blocks($node->children, $depth + 1), $depth);
@@ -596,7 +621,7 @@ final class TypedHtmlRenderer
         $first = '';
         $lead = $rest[0];
         if ($lead instanceof Paragraph) {
-            $first = (string)$this->paragraph($lead, 0, $tight);
+            $first = (string)$this->paragraph($lead, 0, $tight && $this->bareReadsBack($lead));
             $rest = array_slice($rest, 1);
             if ($rest === []) {
                 return $open . $first . '</li>';
