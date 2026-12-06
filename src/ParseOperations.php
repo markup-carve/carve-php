@@ -643,7 +643,14 @@ trait ParseOperations
             return;
         }
         // An included file reads with no outer scope (ReadScope); only the document of the call can carry one.
-        $parse = static fn (string $s, array $abbr, bool $at, array $keys): array => self::stages($s, $tally, $abbr, $at, null, $keys);
+        $parse =
+            /**
+             * @param array<string, string> $abbr
+             * @param array<string, true> $keys
+             *
+             * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
+             */
+            static fn (string $s, array $abbr, bool $at, array $keys): array => self::stages($s, $tally, $abbr, $at, null, $keys);
         (new Expander($opts, $findings, $parse))->expand($doc);
     }
 }
