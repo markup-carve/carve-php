@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
@@ -108,7 +109,7 @@ final class TypedInlineFactory
         return new SnippetDefinitionAttrs($closed->classes, $closed->keyValues);
     }
 
-    public function withCaption(Node $target, Frame $caption, Frame $frame): Node
+    public function withCaption(Node $target, Frame $caption, Frame $frame, bool $hardBreaks = false): Node
     {
         $start = $caption->spans[0] ?? null;
         if ($start === null) {
@@ -117,7 +118,7 @@ final class TypedInlineFactory
         $content = new Frame(Frame::PARAGRAPH, $start);
         $content->spans = $caption->spans;
         $paragraph = new Paragraph(
-            children: $this->plainInline($content),
+            children: $this->plainInline($content, $hardBreaks),
             pos: $this->positions?->typedPosition($start, $caption->end),
         );
         $closed = new Caption(
@@ -143,10 +144,10 @@ final class TypedInlineFactory
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function plainInline(Frame $frame): array
+    public function plainInline(Frame $frame, bool $hardBreaks = false): array
     {
         if (count($frame->spans) !== 2) {
-            return $this->plainMultiline($frame);
+            return $this->plainMultiline($frame, $hardBreaks);
         }
         [$start, $end] = $frame->spans;
         $raw = substr($this->source, $start, max(0, $end - $start));
@@ -238,7 +239,7 @@ final class TypedInlineFactory
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function plainMultiline(Frame $frame): array
+    private function plainMultiline(Frame $frame, bool $hardBreaks): array
     {
         $spans = $frame->spans;
         $count = count($spans);
@@ -257,7 +258,8 @@ final class TypedInlineFactory
                 throw new LogicException('Empty multiline inline closure needs pairing');
             }
             if ($previousEnd !== null) {
-                $children[] = new SoftBreak(pos: $this->positions?->typedPosition($previousEnd, $start));
+                $position = $this->positions?->typedPosition($previousEnd, $start);
+                $children[] = $hardBreaks ? new HardBreak(pos: $position) : new SoftBreak(pos: $position);
             }
             array_push($children, ...$inlines);
             $raw = substr($this->source, $start, max(0, $end - $start));

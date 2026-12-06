@@ -18,7 +18,7 @@ final class TypedFrameBuilder
 
     public ?Frame $caption = null;
 
-    public function __construct(public Frame $frame)
+    public function __construct(public Frame $frame, public bool $hardBreaks = false)
     {
     }
 }

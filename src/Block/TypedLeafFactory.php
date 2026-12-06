@@ -284,17 +284,17 @@ final class TypedLeafFactory
         );
     }
 
-    public function withCaption(Node $target, Frame $caption, Frame $frame): Node
+    public function withCaption(Node $target, Frame $caption, Frame $frame, bool $hardBreaks = false): Node
     {
-        return $this->inlines->withCaption($target, $caption, $frame);
+        return $this->inlines->withCaption($target, $caption, $frame, $hardBreaks);
     }
 
     /**
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function plainInline(Frame $frame): array
+    public function plainInline(Frame $frame, bool $hardBreaks = false): array
     {
-        return $this->inlines->plainInline($frame);
+        return $this->inlines->plainInline($frame, $hardBreaks);
     }
 
     /**

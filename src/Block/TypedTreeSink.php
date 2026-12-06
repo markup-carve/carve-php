@@ -54,7 +54,12 @@ final class TypedTreeSink implements Sink
         ) {
             throw new LogicException('Typed container closure is not implemented');
         }
-        $frame->handle = new TypedFrameBuilder($frame);
+        $inherited = $parent->handle instanceof TypedFrameBuilder && $parent->handle->hardBreaks;
+        $hardBreaks = $frame->kind === Frame::DIV && (
+            $frame->sigilClass === 'hardbreaks' || $frame->nameClass === 'hardbreaks'
+            || ($frame->attrs !== null && in_array('hardbreaks', $frame->attrs->classes, true))
+        );
+        $frame->handle = new TypedFrameBuilder($frame, $inherited || $hardBreaks);
         $this->stack[] = $frame->handle;
         if ($frame->kind === Frame::FOOTNOTE) {
             $this->hasDefinition = true;
@@ -73,7 +78,7 @@ final class TypedTreeSink implements Sink
                 Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
             ], true)
         ) {
-            $frame->handle = new TypedFrameBuilder($frame);
+            $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
             $builder->children[] = $frame->handle;
             $this->pendingInline = true;
             if ($frame->kind === Frame::SNIPPET_DEF) {
@@ -150,12 +155,13 @@ final class TypedTreeSink implements Sink
                 Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
             ], true)
         ) {
-            $node = $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame));
+            $node = $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame, $builder->hardBreaks));
         } else {
             $node = $this->leaves->container($frame, $this->closedChildren($builder));
         }
 
-        return $builder->caption === null ? $node : $this->leaves->withCaption($node, $builder->caption, $frame);
+        return $builder->caption === null
+            ? $node : $this->leaves->withCaption($node, $builder->caption, $frame, $builder->hardBreaks);
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void
@@ -179,7 +185,7 @@ final class TypedTreeSink implements Sink
             if (($child instanceof FigureGroup || $child instanceof Table) && $at + 1 < count($builder->children)) {
                 $child = $child->withChildren([...$child->children, ...$this->captionComments($builder, $at)]);
             }
-            $target->handle = $this->leaves->withCaption($child, $caption, $target);
+            $target->handle = $this->leaves->withCaption($child, $caption, $target, $builder->hardBreaks);
             array_splice($builder->children, $at, 1, [$target->handle]);
 
             return;

@@ -97,6 +97,18 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('two', $children[2]->value);
     }
 
+    public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
+    {
+        $source = "::: \\\n> a\n> b\n:::\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $paragraph = $sink->root->children[0]->children[0]->children[0];
+        self::assertSame('hard_break', $paragraph->children[1]->type()->value);
+        self::assertSame(9, $paragraph->children[1]->pos?->startOffset);
+    }
+
     public function testWholeInlineAtomsCloseWithTypedChildrenAndPositions(): void
     {
         foreach (['*hello*' => 'strong', '/hello/' => 'emphasis', '`hello`' => 'code'] as $source => $kind) {
