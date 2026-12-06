@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -139,6 +140,13 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        if ($input instanceof Document && $host === null) {
+            $html = self::typedHtml($input, $options);
+            if ($html !== null) {
+                return $html;
+            }
+        }
+
         return Engine::render(TypedSources::input($input), $options ?? [], $host);
     }
 
@@ -549,6 +557,26 @@ final class Carve
         return ($registry ?? self::writers())->write($target, $tree, $options);
     }
 
+    /**
+     * The HTML of an unchanged `parse()` result read from its readonly nodes, when the renderer covers its nodes and
+     * the options resolve heading ids as its parse did; null sends the call to the engine path.
+     */
+    private static function typedHtml(Document $doc, ?TypedOptions $options): ?string
+    {
+        $headingIds = TypedSources::typedHeadingIds($doc);
+        if ($headingIds === null) {
+            return null;
+        }
+        $opts = $options === null
+            ? Options::from([], ['parse', 'resolve', 'render'])
+            : $options->toInternalFor(['parse', 'resolve', 'render']);
+        if ($opts->headingIds !== $headingIds) {
+            return null;
+        }
+
+        return TypedHtmlRenderer::render($doc, $opts);
+    }
+
     private static function typedParse(string $source, ?TypedOptions $options, bool $positions): ParseResult
     {
         // The default options are read only here, so one engine form serves every call without options.
@@ -581,9 +609,7 @@ final class Carve
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $opts, false);
-        if ($positions) {
-            TypedSources::remember($doc, $source);
-        }
+        TypedSources::remember($doc, $positions ? $source : null, $opts->headingIds);
 
         return new ParseResult($doc, $entries, $suppressed);
     }

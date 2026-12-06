@@ -18,7 +18,9 @@ use WeakMap;
 final class TypedSources
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, string>|null
+     * The source of a document, and the heading id mode a typed parse resolved it with (null after the engine parse).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array{0: string|null, 1: string|null}>|null
      */
     private static ?WeakMap $sources = null;
 
@@ -30,15 +32,24 @@ final class TypedSources
      */
     private static ?WeakMap $engineTrees = null;
 
-    public static function remember(Document $doc, string $source): void
+    public static function remember(Document $doc, ?string $source, ?string $headingIds = null): void
     {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = $source;
+        self::$sources[$doc] = [$source, $headingIds];
     }
 
     public static function of(Document $doc): ?string
     {
-        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
+        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc][0] : null;
+    }
+
+    /**
+     * The heading id mode of the typed parse that returned `$doc`; null for any other document. A readonly document
+     * cannot change, so its parse results stand for a render with the same mode.
+     */
+    public static function typedHeadingIds(Document $doc): ?string
+    {
+        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc][1] : null;
     }
 
     /**

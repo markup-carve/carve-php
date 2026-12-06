@@ -122,7 +122,7 @@ final class TableRenderer
         return $out . "\n" . $pad . '</colgroup>';
     }
 
-    private static function decimal(float $value): string
+    public static function decimal(float $value): string
     {
         $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         $parts = preg_split('/[eE]/', $raw);
