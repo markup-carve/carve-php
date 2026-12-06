@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\TypedDependencies;
+use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -455,7 +456,7 @@ final class Carve
      */
     public static function encodeEnvelope(Document $tree): string
     {
-        return Engine::encodeEnvelope(TypedSources::internal($tree));
+        return (new Envelope())->json((new ReadonlyInput())->tree($tree));
     }
 
     /**

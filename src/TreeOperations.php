@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
@@ -244,13 +245,7 @@ trait TreeOperations
      */
     public static function encodeEnvelope(Node $tree): string
     {
-        $document = (new TreeEncoder())->encode($tree, self::sourceOf($tree));
-        $envelope = ['astVersion' => $document['astVersion'] ?? '2.0', 'document' => $document];
-        if (isset($document['extensions'])) {
-            $envelope['extensions'] = $document['extensions'];
-        }
-
-        return json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+        return (new Envelope())->json((new TreeEncoder())->encode($tree, self::sourceOf($tree)));
     }
 
     /**

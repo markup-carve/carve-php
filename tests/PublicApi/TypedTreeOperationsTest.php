@@ -39,6 +39,11 @@ final class TypedTreeOperationsTest extends TestCase
         $this->assertSame(Engine::treeFingerprint($engine), Carve::treeFingerprint($typed));
         $this->assertSame(Engine::plainText($engine), Carve::plainText($typed));
         $this->assertSame(Engine::plainText($engine->children ?? []), Carve::plainText($typed->children));
+        // The envelope is not canonical JSON: its members follow the readonly constructors.
+        $this->assertEquals(
+            json_decode(Engine::encodeEnvelope($engine), true),
+            json_decode(Carve::encodeEnvelope($typed), true),
+        );
         // A patch holds decoded JSON objects, so it compares by value.
         $this->assertEquals(
             Engine::diffTree(Engine::parse("x\n", []), $engine),
