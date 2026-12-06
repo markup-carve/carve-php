@@ -20,7 +20,6 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -36,7 +35,7 @@ final class TypedTableFactory
     private array $joinedRowRanges = [];
 
     public function __construct(
-        private ?TreeEncoder $positions,
+        private ?TypedPositions $positions,
         private TypedInlineFactory $inlines,
         private ?TypedFindings $findings = null,
     ) {

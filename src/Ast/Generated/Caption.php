@@ -149,7 +149,7 @@ final readonly class Caption extends Node
         }
         foreach ($children as $item) {
             if (
-                !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'inline')
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
@@ -183,7 +183,7 @@ final readonly class Caption extends Node
         if ($short !== null) {
             foreach ($short as $item) {
                 if (
-                    !is_object($item) || !isset(self::SHORT_CLASSES[$item::class])
+                    !isset(self::SHORT_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'block')
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [

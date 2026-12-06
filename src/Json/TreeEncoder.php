@@ -66,10 +66,6 @@ final class TreeEncoder
 
     private int $bom = 0;
 
-    private ?bool $asciiSource = null;
-
-    private int $asciiCursor = 0;
-
     private int $cacheLine = -1;
 
     private int $cacheOffset = 0;
@@ -614,50 +610,9 @@ final class TreeEncoder
      */
     public function typedPosition(int $start, int $end, ?string $file = null): Position
     {
-        $this->asciiSource ??= preg_match('/[\x80-\xFF]/', $this->s) === 0;
-        if (!$this->asciiSource) {
-            [$startLine, $startColumn] = $this->lineColumn($start);
-            [$endLine, $endColumn] = $this->lineColumn($end);
+        [$startLine, $startColumn] = $this->lineColumn($start);
+        [$endLine, $endColumn] = $this->lineColumn($end);
 
-            return new Position($startLine, $endLine, $startColumn, $endColumn, $start, $end, $file);
-        }
-        $startLine = $this->asciiLine($start);
-        $startColumn = $start - $this->lineStarts[$startLine] + 1;
-        $endLine = $this->asciiLine($end);
-
-        return new Position(
-            $startLine + 1,
-            $endLine + 1,
-            $startColumn,
-            $end - $this->lineStarts[$endLine] + 1,
-            $start,
-            $end,
-            $file,
-        );
-    }
-
-    /**
-     * In an ASCII source a column is a byte count; closure mostly asks for nearby lines, so the last one is tried first.
-     */
-    private function asciiLine(int $offset): int
-    {
-        $line = $this->asciiCursor;
-        $next = $this->lineStarts[$line + 1] ?? PHP_INT_MAX;
-        if ($this->lineStarts[$line] <= $offset && $offset < $next) {
-            return $line;
-        }
-        $lo = 0;
-        $hi = count($this->lineStarts) - 1;
-        while ($lo < $hi) {
-            $mid = ($lo + $hi + 1) >> 1;
-            if ($this->lineStarts[$mid] <= $offset) {
-                $lo = $mid;
-            } else {
-                $hi = $mid - 1;
-            }
-        }
-        $this->asciiCursor = $lo;
-
-        return $lo;
+        return new Position($startLine, $endLine, $startColumn, $endColumn, $start, $end, $file);
     }
 }

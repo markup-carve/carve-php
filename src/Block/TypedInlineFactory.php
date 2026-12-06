@@ -27,7 +27,6 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Inline\TypedInlineFreezer;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
 
@@ -51,7 +50,7 @@ final class TypedInlineFactory
 
     private bool $repair;
 
-    public function __construct(private string $source, private ?TreeEncoder $positions, ?TypedFindings $findings = null)
+    public function __construct(private string $source, private ?TypedPositions $positions, ?TypedFindings $findings = null)
     {
         $this->context = new InlineContext();
         $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');

@@ -46,7 +46,6 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -56,7 +55,7 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedLeafFactory
 {
-    private ?TreeEncoder $positions;
+    private ?TypedPositions $positions;
 
     private TypedInlineFactory $inlines;
 
@@ -64,7 +63,7 @@ final class TypedLeafFactory
 
     public function __construct(private string $source, bool $withPositions = true, ?TypedFindings $findings = null)
     {
-        $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
+        $this->positions = $withPositions ? new TypedPositions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions, $findings);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings);
     }

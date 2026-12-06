@@ -188,7 +188,7 @@ final readonly class Image extends InlineNode
         if ($longDescription !== null) {
             foreach ($longDescription as $item) {
                 if (
-                    !is_object($item) || !isset(self::LONG_DESCRIPTION_CLASSES[$item::class])
+                    !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'inline')
                 ) {
                     ListValidator::elements([$item], Node::class, [

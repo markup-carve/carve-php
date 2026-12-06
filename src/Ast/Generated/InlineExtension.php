@@ -202,7 +202,7 @@ final readonly class InlineExtension extends InlineNode
         }
         foreach ($children as $item) {
             if (
-                !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'block')
             ) {
                 ListValidator::elements([$item], InlineContent::class, [
@@ -271,7 +271,7 @@ final readonly class InlineExtension extends InlineNode
         if ($fallback !== null) {
             foreach ($fallback as $item) {
                 if (
-                    !is_object($item) || !isset(self::FALLBACK_CLASSES[$item::class])
+                    !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'block')
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [

@@ -195,7 +195,7 @@ final readonly class Citation extends Node
         if ($prefix !== null) {
             foreach ($prefix as $item) {
                 if (
-                    !is_object($item) || !isset(self::PREFIX_CLASSES[$item::class])
+                    !isset(self::PREFIX_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'block')
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
@@ -248,7 +248,7 @@ final readonly class Citation extends Node
         if ($suffix !== null) {
             foreach ($suffix as $item) {
                 if (
-                    !is_object($item) || !isset(self::SUFFIX_CLASSES[$item::class])
+                    !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'block')
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [

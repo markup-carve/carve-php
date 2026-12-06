@@ -727,7 +727,7 @@ PHP
             $nodeTypes,
         );
         $this->classConstants[] = "    /** @var array<class-string, true> */\n    private const $constant = [\n        " . implode(",\n        ", $classes) . ",\n    ];\n\n";
-        $condition = "!is_object(\$item) || !isset(self::{$constant}[\$item::class])";
+        $condition = "!isset(self::{$constant}[get_debug_type(\$item)])";
         $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
         if (is_string($mode)) {
             $condition .= "\n                || (\$item instanceof \\MarkupCarve\\Carve\\Ast\\Generated\\SnippetUse && \$item->mode === "

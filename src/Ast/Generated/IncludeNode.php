@@ -147,7 +147,7 @@ final readonly class IncludeNode extends BlockNode
         if ($children !== null) {
             foreach ($children as $item) {
                 if (
-                    !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                    !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'inline')
                 ) {
                     ListValidator::elements([$item], BlockContent::class, [

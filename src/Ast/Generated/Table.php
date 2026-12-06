@@ -92,7 +92,7 @@ final readonly class Table extends BlockNode
             throw new InvalidArgumentException('Invalid children');
         }
         foreach ($children as $item) {
-            if (!is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])) {
+            if (!isset(self::CHILDREN_CLASSES[get_debug_type($item)])) {
                 ListValidator::elements([$item], Node::class, [
                     NodeType::TableHead,
                     NodeType::TableBody,

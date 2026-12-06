@@ -164,7 +164,7 @@ final readonly class RubyPair extends Node
         }
         foreach ($base as $item) {
             if (
-                !is_object($item) || !isset(self::BASE_CLASSES[$item::class])
+                !isset(self::BASE_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'block')
             ) {
                 ListValidator::elements([$item], InlineContent::class, [
@@ -214,7 +214,7 @@ final readonly class RubyPair extends Node
         }
         foreach ($annotation as $item) {
             if (
-                !is_object($item) || !isset(self::ANNOTATION_CLASSES[$item::class])
+                !isset(self::ANNOTATION_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'block')
             ) {
                 ListValidator::elements([$item], InlineContent::class, [

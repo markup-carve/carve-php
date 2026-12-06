@@ -139,7 +139,7 @@ final readonly class Link extends InlineNode
         }
         foreach ($children as $item) {
             if (
-                !is_object($item) || !isset(self::CHILDREN_CLASSES[$item::class])
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'block')
             ) {
                 ListValidator::elements([$item], InlineContent::class, [

@@ -134,7 +134,7 @@ final readonly class CodeBlock extends BlockNode
         if ($title !== null) {
             foreach ($title as $item) {
                 if (
-                    !is_object($item) || !isset(self::TITLE_CLASSES[$item::class])
+                    !isset(self::TITLE_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === 'block')
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [

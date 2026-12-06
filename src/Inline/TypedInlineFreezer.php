@@ -42,12 +42,11 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -55,12 +54,25 @@ use MarkupCarve\Carve\Node;
  *
  * The scanner and finisher still pair on mutable builders; nothing outside the content being closed is copied.
  *
+ * The fields the scanner and finisher set on each builder kind; a missing required field is a parser bug.
+ *
+ * @phpstan-type TextFields array{value: string, lang?: string, attrs?: \MarkupCarve\Carve\Attrs}
+ * @phpstan-type LeafFields array{value: string, lang?: string, format: string, display: bool, number?: int,
+ *     numberPrefix?: string, form: string}
+ * @phpstan-type LinkFields array{href?: string, src?: string, alt?: string, decorative?: bool, tooltip?: string,
+ *     targetKind?: string, key?: string, namespace?: string, lang?: string, refForm?: string}
+ * @phpstan-type ReferenceFields array{key: string, namespace: string, href?: string, display?: string, number?: int,
+ *     name: string, lang?: string}
+ * @phpstan-type NamedFields array{key: string, namespace: string, expansion?: string, href: string, text?: string,
+ *     target: string, kind: string, label?: string, source: string, glyph: string, name: string, mode: string, n?: int,
+ *     lang?: string}
+ *
  * @internal
  */
 final class TypedInlineFreezer
 {
     public function __construct(
-        private ?TreeEncoder $positions,
+        private ?TypedPositions $positions,
         private ?TypedFindings $findings = null,
     ) {
     }
@@ -80,168 +92,197 @@ final class TypedInlineFreezer
         return $out;
     }
 
+    /**
+     * Builders are read field by field without helpers: this runs once per inline node of the document.
+     */
     public function freeze(Node $node): InlineContent
     {
-        $closed = $this->closed($node);
-        $attrs = $node->f['attrs'] ?? null;
-        if ($attrs instanceof Attrs && $attrs->id !== null && $closed instanceof AstNode) {
-            $this->findings?->authoredNode($closed, $attrs, $node->start, $node->end);
+        /** @var TextFields $f */
+        $f = $node->f;
+        $pos = $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end);
+        if ($node->type === 'text' && !isset($f['attrs'])) {
+            return new Text($f['value'], pos: $pos, lang: $f['lang'] ?? null);
+        }
+        $attrs = isset($f['attrs']) ? $this->attrs($f['attrs']) : null;
+        $closed = $this->closed($node, $attrs, $pos);
+        if ($attrs?->id !== null && $closed instanceof AstNode) {
+            $this->findings?->authoredNode($closed, $f['attrs'], $node->start, $node->end);
         }
 
         return $closed;
     }
 
-    private function closed(Node $node): InlineContent
+    private function closed(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
     {
-        return match ($this->kind($node)) {
-            NodeType::Text => new Text(
-                $this->string($node, 'value'),
-                attrs: $this->attrs($node),
-                pos: $this->pos($node),
-                lang: $this->optString($node, 'lang'),
-            ),
-            NodeType::SoftBreak => new SoftBreak(pos: $this->pos($node)),
-            NodeType::HardBreak => new HardBreak(attrs: $this->attrs($node), pos: $this->pos($node)),
-            NodeType::NonBreakingSpace => new NonBreakingSpace(attrs: $this->attrs($node), pos: $this->pos($node)),
-            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-            NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete, NodeType::Span,
-            NodeType::SmallCaps => $this->wrapper($node),
-            NodeType::Code, NodeType::LiteralInline, NodeType::CriticComment, NodeType::RawInline, NodeType::Math,
-            NodeType::Comment, NodeType::Symbol, NodeType::Tag, NodeType::CaptionNumber => $this->leaf($node),
-            default => $this->reference($node),
+        return match ($node->type) {
+            'text' => $this->text($node, $attrs, $pos),
+            'soft_break' => new SoftBreak(pos: $pos),
+            'hard_break' => new HardBreak(attrs: $attrs, pos: $pos),
+            'non_breaking_space' => new NonBreakingSpace(attrs: $attrs, pos: $pos),
+            'emphasis', 'strong', 'underline', 'strike', 'highlight', 'superscript', 'subscript', 'insert', 'delete',
+            'span', 'small_caps' => $this->wrapper($node, $attrs, $pos),
+            'code', 'literal_inline', 'critic_comment', 'raw_inline', 'math', 'comment' => $this->leaf($node, $attrs, $pos),
+            'link' => $this->link($node, $attrs, $pos),
+            'image' => $this->image($node, $attrs, $pos),
+            default => $this->reference($node, $attrs, $pos),
         };
     }
 
-    private function wrapper(Node $node): InlineContent
+    private function text(Node $node, ?Attributes $attrs, ?Position $pos): Text
+    {
+        /** @var TextFields $f */
+        $f = $node->f;
+
+        return new Text($f['value'], attrs: $attrs, pos: $pos, lang: $f['lang'] ?? null);
+    }
+
+    private function wrapper(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
     {
         $children = $this->freezeAll($node->children ?? []);
-        $attrs = $this->attrs($node);
-        $pos = $this->pos($node);
-        $lang = $this->optString($node, 'lang');
+        /** @var TextFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
 
-        return match ($this->kind($node)) {
-            NodeType::Emphasis => new Emphasis($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Strong => new Strong($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Underline => new Underline($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Strike => new Strike($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Highlight => new Highlight($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Superscript => new Superscript($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Subscript => new Subscript($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Insert => new Insert($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Delete => new Delete($children, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::SmallCaps => new SmallCaps($children, attrs: $attrs, pos: $pos, lang: $lang),
+        return match ($node->type) {
+            'emphasis' => new Emphasis($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'strong' => new Strong($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'underline' => new Underline($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'strike' => new Strike($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'highlight' => new Highlight($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'superscript' => new Superscript($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'subscript' => new Subscript($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'insert' => new Insert($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'delete' => new Delete($children, attrs: $attrs, pos: $pos, lang: $lang),
+            'small_caps' => new SmallCaps($children, attrs: $attrs, pos: $pos, lang: $lang),
             default => new Span($children, attrs: $attrs, pos: $pos, lang: $lang),
         };
     }
 
-    private function leaf(Node $node): InlineContent
+    private function leaf(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
     {
-        $attrs = $this->attrs($node);
-        $pos = $this->pos($node);
-        $lang = $this->optString($node, 'lang');
+        /** @var LeafFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
 
-        return match ($this->kind($node)) {
-            NodeType::Code => new Code($this->string($node, 'value'), attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::LiteralInline => new LiteralInline($this->string($node, 'value'), attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::CriticComment => new CriticComment($this->string($node, 'value'), attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::RawInline => new RawInline(
-                $this->string($node, 'format'),
-                $this->string($node, 'value'),
+        return match ($node->type) {
+            'code' => new Code($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'literal_inline' => new LiteralInline($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'critic_comment' => new CriticComment($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'raw_inline' => new RawInline($f['format'], $f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'math' => new Math(
+                $f['display'] === true,
+                $f['value'],
+                number: $f['number'] ?? null,
+                numberPrefix: $f['numberPrefix'] ?? null,
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::Math => new Math(
-                $node->f['display'] === true,
-                $this->string($node, 'value'),
-                number: $this->optInt($node, 'number'),
-                numberPrefix: $this->optString($node, 'numberPrefix'),
-                attrs: $attrs,
-                pos: $pos,
-                lang: $lang,
-            ),
-            NodeType::Comment => new Comment($this->string($node, 'form'), $this->string($node, 'value'), pos: $pos),
-            NodeType::Symbol => new Symbol($this->string($node, 'name'), attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Tag => new Tag($this->string($node, 'name'), attrs: $attrs, pos: $pos, lang: $lang),
-            default => new CaptionNumber($this->optInt($node, 'n'), attrs: $attrs, pos: $pos, lang: $lang),
+            default => new Comment($f['form'], $f['value'], pos: $pos),
         };
     }
 
-    private function reference(Node $node): InlineContent
+    private function reference(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
     {
-        return match ($this->kind($node)) {
-            NodeType::Link => $this->link($node),
-            NodeType::Image => $this->image($node),
-            NodeType::Xref => new Xref(
-                $this->string($node, 'key'),
-                $this->string($node, 'namespace'),
-                href: $this->optString($node, 'href'),
-                display: $this->optString($node, 'display'),
-                attrs: $this->attrs($node),
-                pos: $this->pos($node),
-                lang: $this->optString($node, 'lang'),
+        /** @var ReferenceFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
+
+        return match ($node->type) {
+            'xref' => new Xref(
+                $f['key'],
+                $f['namespace'],
+                href: $f['href'] ?? null,
+                display: $f['display'] ?? null,
+                attrs: $attrs,
+                pos: $pos,
+                lang: $lang,
             ),
-            NodeType::FootnoteRef => new FootnoteRef(
-                $this->string($node, 'key'),
-                $this->string($node, 'namespace'),
-                number: $this->optInt($node, 'number'),
-                attrs: $this->attrs($node),
-                pos: $this->pos($node),
-                lang: $this->optString($node, 'lang'),
-            ),
-            NodeType::InlineFootnote => new InlineFootnote(
+            'symbol' => new Symbol($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
+            'tag' => new Tag($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
+            'footnote_ref' => new FootnoteRef($f['key'], $f['namespace'], $f['number'] ?? null, $attrs, pos: $pos, lang: $lang),
+            'inline_footnote' => new InlineFootnote(
                 $this->freezeAll($node->children ?? []),
-                number: $this->optInt($node, 'number'),
-                attrs: $this->attrs($node),
-                pos: $this->pos($node),
-                lang: $this->optString($node, 'lang'),
+                number: $f['number'] ?? null,
+                attrs: $attrs,
+                pos: $pos,
+                lang: $lang,
             ),
-            default => $this->named($node),
+            default => $this->named($node, $attrs, $pos),
         };
     }
 
-    private function named(Node $node): InlineContent
+    private function link(Node $node, ?Attributes $attrs, ?Position $pos): Link
     {
-        $attrs = $this->attrs($node);
-        $pos = $this->pos($node);
-        $lang = $this->optString($node, 'lang');
+        /** @var LinkFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
 
-        return match ($this->kind($node)) {
-            NodeType::Abbreviation => new Abbreviation(
-                $this->string($node, 'key'),
-                $this->string($node, 'namespace'),
-                expansion: $this->optString($node, 'expansion'),
+        return new Link(
+            $this->freezeAll($node->children ?? []),
+            href: $f['href'] ?? null,
+            tooltip: $f['tooltip'] ?? null,
+            targetKind: $f['targetKind'] ?? null,
+            key: $f['key'] ?? null,
+            namespace: $f['namespace'] ?? null,
+            attrs: $attrs,
+            pos: $pos,
+            lang: $lang,
+            refForm: $f['refForm'] ?? null,
+        );
+    }
+
+    private function image(Node $node, ?Attributes $attrs, ?Position $pos): Image
+    {
+        /** @var LinkFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
+
+        return new Image(
+            src: $f['src'] ?? null,
+            alt: $f['alt'] ?? null,
+            decorative: $f['decorative'] ?? null,
+            tooltip: $f['tooltip'] ?? null,
+            targetKind: $f['targetKind'] ?? null,
+            key: $f['key'] ?? null,
+            namespace: $f['namespace'] ?? null,
+            refForm: $f['refForm'] ?? null,
+            attrs: $attrs,
+            pos: $pos,
+            lang: $lang,
+        );
+    }
+
+    private function named(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
+    {
+        /** @var NamedFields $f */
+        $f = $node->f;
+        $lang = $f['lang'] ?? null;
+
+        return match ($node->type) {
+            'abbreviation' => new Abbreviation(
+                $f['key'],
+                $f['namespace'],
+                expansion: $f['expansion'] ?? null,
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::Autolink => new Autolink(
-                $this->string($node, 'href'),
-                text: $this->optString($node, 'text'),
+            'autolink' => new Autolink($f['href'], text: $f['text'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'mention' => new Mention($f['target'], $f['kind'], label: $f['label'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'smart_punctuation' => new SmartPunctuation(
+                $f['kind'],
+                $f['source'],
+                $f['glyph'],
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::Mention => new Mention(
-                $this->string($node, 'target'),
-                $this->string($node, 'kind'),
-                label: $this->optString($node, 'label'),
-                attrs: $attrs,
-                pos: $pos,
-                lang: $lang,
-            ),
-            NodeType::SmartPunctuation => new SmartPunctuation(
-                $this->string($node, 'kind'),
-                $this->string($node, 'source'),
-                $this->string($node, 'glyph'),
-                attrs: $attrs,
-                pos: $pos,
-                lang: $lang,
-            ),
-            NodeType::SnippetUse => new SnippetUse($this->string($node, 'name'), $this->string($node, 'mode'), pos: $pos),
-            NodeType::InlineExtension => new InlineExtension(
+            'snippet_use' => new SnippetUse($f['name'], $f['mode'], pos: $pos),
+            'caption_number' => new CaptionNumber($f['n'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'inline_extension' => new InlineExtension(
                 $this->freezeAll($node->children ?? []),
-                $this->string($node, 'name'),
+                $f['name'],
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
@@ -250,49 +291,9 @@ final class TypedInlineFreezer
         };
     }
 
-    private function link(Node $node): Link
+    private function attrs(Attrs $attrs): ?Attributes
     {
-        return new Link(
-            $this->freezeAll($node->children ?? []),
-            href: $this->optString($node, 'href'),
-            tooltip: $this->optString($node, 'tooltip'),
-            targetKind: $this->optString($node, 'targetKind'),
-            key: $this->optString($node, 'key'),
-            namespace: $this->optString($node, 'namespace'),
-            attrs: $this->attrs($node),
-            pos: $this->pos($node),
-            lang: $this->optString($node, 'lang'),
-            refForm: $this->optString($node, 'refForm'),
-        );
-    }
-
-    private function image(Node $node): Image
-    {
-        return new Image(
-            src: $this->optString($node, 'src'),
-            alt: $this->optString($node, 'alt'),
-            decorative: $this->optBool($node, 'decorative'),
-            tooltip: $this->optString($node, 'tooltip'),
-            targetKind: $this->optString($node, 'targetKind'),
-            key: $this->optString($node, 'key'),
-            namespace: $this->optString($node, 'namespace'),
-            refForm: $this->optString($node, 'refForm'),
-            attrs: $this->attrs($node),
-            pos: $this->pos($node),
-            lang: $this->optString($node, 'lang'),
-        );
-    }
-
-    private function kind(Node $node): NodeType
-    {
-        return NodeType::tryFrom($node->type)
-            ?? throw new LogicException('Typed inline closure is not implemented for ' . $node->type);
-    }
-
-    private function attrs(Node $node): ?Attributes
-    {
-        $attrs = $node->f['attrs'] ?? null;
-        if (!$attrs instanceof Attrs || ($attrs->id === null && $attrs->classes === [] && $attrs->pairs === [])) {
+        if ($attrs->id === null && $attrs->classes === [] && $attrs->pairs === []) {
             return null;
         }
 
@@ -301,41 +302,5 @@ final class TypedInlineFreezer
             classes: $attrs->classes === [] ? null : array_values($attrs->classes),
             keyValues: $attrs->pairs === [] ? null : array_values($attrs->pairs),
         );
-    }
-
-    private function pos(Node $node): ?Position
-    {
-        return $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end);
-    }
-
-    private function string(Node $node, string $field): string
-    {
-        $value = $node->f[$field] ?? null;
-        if (!is_string($value)) {
-            throw new LogicException('Inline ' . $node->type . ' is missing ' . $field);
-        }
-
-        return $value;
-    }
-
-    private function optString(Node $node, string $field): ?string
-    {
-        $value = $node->f[$field] ?? null;
-
-        return is_string($value) ? $value : null;
-    }
-
-    private function optInt(Node $node, string $field): ?int
-    {
-        $value = $node->f[$field] ?? null;
-
-        return is_int($value) ? $value : null;
-    }
-
-    private function optBool(Node $node, string $field): ?bool
-    {
-        $value = $node->f[$field] ?? null;
-
-        return is_bool($value) ? $value : null;
     }
 }

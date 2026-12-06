@@ -86,7 +86,7 @@ final readonly class MetadataValueBlocks extends MetadataValue
         }
         foreach ($value as $item) {
             if (
-                !is_object($item) || !isset(self::VALUE_CLASSES[$item::class])
+                !isset(self::VALUE_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === 'inline')
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
