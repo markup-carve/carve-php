@@ -75,6 +75,11 @@ final class TypedResolver
     private array $byOwner = [];
 
     /**
+     * @var array<int, list<\MarkupCarve\Carve\Node>>
+     */
+    private array $innerNotes = [];
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Block\TypedFrameBuilder>
      */
     private array $noteBlocks = [];
@@ -118,6 +123,7 @@ final class TypedResolver
         }
         $this->taken = $collector->taken;
         $this->byOwner = $collector->byOwner;
+        $this->innerNotes = $collector->innerNotes;
         $this->numberFootnotes($body);
         $ranges = [$body];
         foreach ($this->notes as $note) {
@@ -135,12 +141,12 @@ final class TypedResolver
         $captions->number($bodyBlocks, $this->noteBlocksInOrder());
         $this->xrefIds += $captions->xrefIds;
         foreach ($all as $content) {
-            $this->references($content->nodes);
+            $this->references($content->refs);
         }
         if ($this->definitions->hasAbbreviations()) {
             $budget = max(self::MIN_EXPANSION_BUDGET, min($this->sourceLength, intdiv(PHP_INT_MAX, 8)) * 8);
             foreach ($all as $content) {
-                $this->limitExpansions($content->nodes, $budget);
+                $this->limitExpansions($content->refs, $budget);
             }
         }
     }
@@ -161,9 +167,6 @@ final class TypedResolver
                 } else {
                     $budget -= strlen($expansion);
                 }
-            }
-            if ($node->children !== null) {
-                $this->limitExpansions($node->children, $budget);
             }
         }
     }
@@ -192,18 +195,18 @@ final class TypedResolver
     private function numberFootnotes(array $body): void
     {
         foreach ($body as $content) {
-            $this->noteRefs($content->nodes);
+            $this->noteRefs($content->notes);
         }
         // The queue grows while it is read: a note can reference a later note.
         for ($at = 0; isset($this->notes[$at]); $at++) {
             $note = $this->notes[$at];
             if ($note instanceof Node) {
-                $this->noteRefs($note->children ?? []);
+                $this->noteRefs($this->innerNotes[spl_object_id($note)] ?? []);
 
                 continue;
             }
             foreach ($this->noteContents[$note] as $content) {
-                $this->noteRefs($content->nodes);
+                $this->noteRefs($content->notes);
             }
         }
     }
@@ -220,18 +223,13 @@ final class TypedResolver
 
                 continue;
             }
-            $key = $node->f['key'] ?? null;
-            if ($node->type === NodeType::FootnoteRef->value && is_string($key) && isset($this->noteContents[$key])) {
+            $key = $node->f['key'];
+            if (isset($this->noteContents[$key])) {
                 if (!isset($this->footnoteNumber[$key])) {
                     $this->notes[] = $key;
                     $this->footnoteNumber[$key] = count($this->notes);
                 }
                 $node->f['number'] = $this->footnoteNumber[$key];
-
-                continue;
-            }
-            if ($node->children !== null) {
-                $this->noteRefs($node->children);
             }
         }
     }
@@ -287,18 +285,12 @@ final class TypedResolver
     private function references(array $nodes): void
     {
         foreach ($nodes as $node) {
-            $key = $node->f['key'] ?? null;
-            if (is_string($key)) {
-                match (NodeType::tryFrom($node->type)) {
-                    NodeType::Link, NodeType::Image => $this->linkReference($node, $key),
-                    NodeType::Xref => $this->xref($node, $key),
-                    NodeType::Abbreviation => $this->abbreviation($node, $key),
-                    default => null,
-                };
-            }
-            if ($node->children !== null) {
-                $this->references($node->children);
-            }
+            $key = $node->f['key'];
+            match ($node->type) {
+                'link', 'image' => $this->linkReference($node, $key),
+                'xref' => $this->xref($node, $key),
+                default => $this->abbreviation($node, $key),
+            };
         }
     }
 

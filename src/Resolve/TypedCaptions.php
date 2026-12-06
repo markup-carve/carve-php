@@ -70,7 +70,7 @@ final class TypedCaptions
         }
         foreach ($contents as $content) {
             if (!$content->caption) {
-                $this->math($content->nodes, $owned);
+                $this->math($content->maths, $owned);
             }
         }
         $figure = $this->nodeType($item->frame) === NodeType::FigureGroup;
@@ -83,7 +83,7 @@ final class TypedCaptions
         }
         foreach ($contents as $content) {
             if ($content->caption) {
-                $this->math($content->nodes, $owned);
+                $this->math($content->maths, $owned);
             }
         }
     }
@@ -120,15 +120,9 @@ final class TypedCaptions
     private function math(array $nodes, bool $owned): void
     {
         foreach ($nodes as $node) {
-            $prefix = $node->f['numberPrefix'] ?? null;
-            if ($node->type === NodeType::Math->value && is_string($prefix)) {
-                unset($node->f['number']);
-                if (!$owned && ($node->f['display'] ?? false) === true) {
-                    $node->f['number'] = $this->next($prefix);
-                }
-            }
-            if ($node->children !== null) {
-                $this->math($node->children, $owned);
+            unset($node->f['number']);
+            if (!$owned && ($node->f['display'] ?? false) === true) {
+                $node->f['number'] = $this->next($node->f['numberPrefix']);
             }
         }
     }

@@ -23,6 +23,14 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedContentCollector
 {
+    private const KEYED = [
+        'footnote_ref' => true,
+        'link' => true,
+        'image' => true,
+        'xref' => true,
+        'abbreviation' => true,
+    ];
+
     /**
      * Authored ids in the whole document (C2-H-024).
      *
@@ -36,6 +44,23 @@ final class TypedContentCollector
      * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
      */
     public array $byOwner = [];
+
+    /**
+     * The footnote references and inline footnotes directly inside each inline footnote, by object id.
+     *
+     * @var array<int, list<\MarkupCarve\Carve\Node>>
+     */
+    public array $innerNotes = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Node>
+     */
+    private array $maths = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Node>
+     */
+    private array $refs = [];
 
     public function __construct(private TypedLeafFactory $leaves)
     {
@@ -131,8 +156,11 @@ final class TypedContentCollector
     private function add(array &$out, TypedFrameBuilder $owner, array $spans, int $mode, bool $caption = false): void
     {
         $nodes = $this->leaves->pair($spans, $mode);
-        $this->reserveInline($nodes);
-        $content = new TypedContent($nodes, $owner, $caption);
+        $notes = [];
+        $this->maths = [];
+        $this->refs = [];
+        $this->index($nodes, $notes);
+        $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs);
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
     }
@@ -152,17 +180,39 @@ final class TypedContentCollector
     }
 
     /**
+     * One walk per content: reserves authored ids and lists the nodes resolution visits, so its passes skip the
+     * rest of the tree.
+     *
      * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Node> $notes
      */
-    private function reserveInline(array $nodes): void
+    private function index(array $nodes, array &$notes): void
     {
         foreach ($nodes as $node) {
-            $attrs = $node->f['attrs'] ?? null;
-            if ($attrs instanceof Attrs) {
-                $this->reserveAttrs($attrs);
+            $f = $node->f;
+            if (isset($f['attrs']) && $f['attrs'] instanceof Attrs) {
+                $this->reserveAttrs($f['attrs']);
+            }
+            $type = $node->type;
+            if ($type === 'inline_footnote') {
+                $notes[] = $node;
+                $inner = [];
+                $this->index($node->children ?? [], $inner);
+                $this->innerNotes[spl_object_id($node)] = $inner;
+
+                continue;
+            }
+            if (isset(self::KEYED[$type]) && isset($f['key']) && is_string($f['key'])) {
+                if ($type === 'footnote_ref') {
+                    $notes[] = $node;
+                } else {
+                    $this->refs[] = $node;
+                }
+            } elseif ($type === 'math' && isset($f['numberPrefix']) && is_string($f['numberPrefix'])) {
+                $this->maths[] = $node;
             }
             if ($node->children !== null) {
-                $this->reserveInline($node->children);
+                $this->index($node->children, $notes);
             }
         }
     }

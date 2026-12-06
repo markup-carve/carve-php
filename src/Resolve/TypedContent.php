@@ -18,9 +18,20 @@ final readonly class TypedContent
      * @param list<\MarkupCarve\Carve\Node> $nodes
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner The block whose content or caption this is.
      * @param bool $caption Whether this is the owner's caption.
+     * @param list<\MarkupCarve\Carve\Node> $notes Footnote references and inline footnotes outside any inline
+     *     footnote, in document order.
+     * @param list<\MarkupCarve\Carve\Node> $maths Math nodes with a number prefix, in document order.
+     * @param list<\MarkupCarve\Carve\Node> $refs Keyed links, images, cross-references and abbreviations, in
+     *     document order.
      */
-    public function __construct(public array $nodes, public TypedFrameBuilder $owner, public bool $caption = false)
-    {
+    public function __construct(
+        public array $nodes,
+        public TypedFrameBuilder $owner,
+        public bool $caption = false,
+        public array $notes = [],
+        public array $maths = [],
+        public array $refs = [],
+    ) {
     }
 
     public function heading(): ?TypedFrameBuilder
