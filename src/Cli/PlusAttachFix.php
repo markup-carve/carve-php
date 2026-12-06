@@ -18,8 +18,11 @@ final class PlusAttachFix
 {
     /**
      * An item marker line whose text is a single `+`.
+     *
+     * @var string
      */
-    private const MARKER_PLUS = '/^[ \t>]*(?:[-*]|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])[ \t]+(?:\[[^\]\n]\][ \t]+)?\+[ \t]*$/';
+    private const MARKER_PLUS = '/^[ \t>]*(?:[-*]|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])[ \t]+'
+        . '(?:\[[^\]\n]\][ \t]+)?\+[ \t]*$/';
 
     /**
      * @param string $source

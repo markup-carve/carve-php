@@ -16,12 +16,24 @@ final class PlusRules
 {
     /**
      * A line whose content behind quote marks, indentation and item markers is a single `+` (0.1 continuation).
+     *
+     * @var string
      */
     private const LEGACY = '/^((?:[ \t>]*|[ \t]*(?:(?:>[ \t]*)|(?:[-*]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])[ \t]+)*'
-        . '(?:[-*]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])(?:[ \t]+\[[ xX]\])?[ \t]+))\+[ \t]*\r?$/m';
+        . '(?:[-*]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])(?:[ \t]+\[[ xX]\])?[ \t]+))'
+        . '\+[ \t]*\r?$/m';
 
-    private const MARKER_PREFIX = '/(?:^|[ \t>])(?:[-*+]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])(?:[ \t]+\[[ xX]\])?[ \t]+$/';
+    /**
+     * @var string
+     */
+    private const MARKER_PREFIX = '/(?:^|[ \t>])(?:[-*+]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])'
+        . '(?:[ \t]+\[[ xX]\])?[ \t]+$/';
 
+    /**
+     * The message index of each refusal reason.
+     *
+     * @var array<string, int>
+     */
     private const REFUSED = [
         PlusEvent::BLANK_ABOVE => 0,
         PlusEvent::NEXT_BLANK => 1,
@@ -90,10 +102,15 @@ final class PlusRules
     {
         $ranges = [];
         foreach ($c->layout->nodes() as $node) {
-            if (($node['type'] ?? null) !== 'list_item' || !is_array($node['pos'] ?? null)) {
+            $pos = $node['pos'] ?? null;
+            if (($node['type'] ?? null) !== 'list_item' || !is_array($pos)) {
                 continue;
             }
-            $ranges[] = [(int)($node['pos']['startOffset'] ?? 0), (int)($node['pos']['endOffset'] ?? 0)];
+            $start = $pos['startOffset'] ?? null;
+            $end = $pos['endOffset'] ?? null;
+            if (is_int($start) && is_int($end)) {
+                $ranges[] = [$start, $end];
+            }
         }
 
         return $ranges;

@@ -311,36 +311,67 @@ final class BlockParser
             }
         }
         if ($s[$j] === '%' && $j + 1 < $le && $s[$j + 1] === '%' && ($j + 2 >= $le || $s[$j + 2] !== '%')) {
-            if ($this->regionMarker($j)) {
-                if ($this->virtual && $this->regionMarkerEnds($owner)) {
-                    $this->endRegion($ls, $le);
-
-                    return;
-                }
-                $this->closeLeaf();
-                $this->closeTo($owner);
-                $this->emitComment($j, $this->trimEnd($j));
-                $this->closed = null;
-                $this->closedParent = null;
-                $this->blank = 0;
-
-                return;
-            }
-            if ($this->virtual && $this->commentEnds($owner)) {
-                $this->endRegion($ls, $le);
-
-                return;
-            }
-            if ($forced) {
-                $this->closeTo($this->bodyContainerKeep($owner));
-            }
-            $this->commentLine($j);
+            $this->percentLine($owner, $j, $forced);
 
             return;
         }
+        $this->contentLine($leaf, $owner, $top, $j, $c);
+    }
+
+    /**
+     * A region marker or a comment-only line (C2-B-137, C2-B-217).
+     *
+     * @param int $owner
+     * @param int $j
+     * @param bool $forced
+     *
+     * @return void
+     */
+    private function percentLine(int $owner, int $j, bool $forced): void
+    {
+        if ($this->regionMarker($j)) {
+            if ($this->virtual && $this->regionMarkerEnds($owner)) {
+                $this->endRegion($this->ls, $this->le);
+
+                return;
+            }
+            $this->closeLeaf();
+            $this->closeTo($owner);
+            $this->emitComment($j, $this->trimEnd($j));
+            $this->closed = null;
+            $this->closedParent = null;
+            $this->blank = 0;
+
+            return;
+        }
+        if ($this->virtual && $this->commentEnds($owner)) {
+            $this->endRegion($this->ls, $this->le);
+
+            return;
+        }
+        if ($forced) {
+            $this->closeTo($this->bodyContainerKeep($owner));
+        }
+        $this->commentLine($j);
+    }
+
+    /**
+     * A line that continues the open leaf, adds a sibling item or opens a block.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame|null $leaf
+     * @param int $owner
+     * @param int $top
+     * @param int $j
+     * @param int $c
+     *
+     * @return void
+     */
+    private function contentLine(?Frame $leaf, int $owner, int $top, int $j, int $c): void
+    {
+        $s = $this->s;
         $ch = $s[$j];
         if ($this->virtual && $leaf === null && $this->opensBesideTarget($owner, $j)) {
-            $this->endRegion($ls, $le);
+            $this->endRegion($this->ls, $this->le);
 
             return;
         }
@@ -355,7 +386,7 @@ final class BlockParser
             return;
         }
         if ($this->virtual && $this->opensBesideTarget($owner, $j)) {
-            $this->endRegion($ls, $le);
+            $this->endRegion($this->ls, $this->le);
 
             return;
         }

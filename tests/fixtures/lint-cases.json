@@ -1593,7 +1593,7 @@
    "findings": [
     [
      "figure-group-empty",
-     "/children/1",
+     "/children/0/children/0/children/1",
      6,
      38,
      "This \"::: figure\" group holds no captionable panel; the panels wrapper renders around the preserved content only."
@@ -1621,7 +1621,7 @@
    "findings": [
     [
      "figure-group-opener-metadata",
-     "/children/1",
+     "/children/0/children/0/children/1",
      6,
      20,
      "A \"::: figure\" opener carrying a quoted title or [label] is not a figure group; it is a plain container with the class \"figure\" (C2-B-127). Drop the title or label to open a figure group, and use a caption line below it."

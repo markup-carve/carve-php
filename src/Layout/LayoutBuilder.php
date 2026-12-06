@@ -365,8 +365,8 @@ final class LayoutBuilder
      */
     private function plusLines(Node $root): void
     {
-        foreach ($root->layout['plus'] ?? [] as $event) {
-            if (!$event instanceof PlusEvent || $event->refused !== null) {
+        foreach (PlusEvent::of($root) as $event) {
+            if ($event->refused !== null) {
                 continue;
             }
             $this->plusLine[$event->ls] = false;
