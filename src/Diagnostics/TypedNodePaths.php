@@ -36,6 +36,7 @@ final class TypedNodePaths
     /**
      * The path of every node, or with `$targets` only of those nodes; that walk stops once each target has a path.
      *
+     * @param \MarkupCarve\Carve\Ast\Node $root
      * @param list<\MarkupCarve\Carve\Ast\Node>|null $targets
      *
      * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
