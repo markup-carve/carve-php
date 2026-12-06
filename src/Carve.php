@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Json\Envelope;
@@ -190,6 +191,10 @@ final class Carve
      */
     public static function renderView(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): RenderView
     {
+        $json = $input instanceof Document ? (new ReadonlyRenderView())->of($input, $options, $host) : null;
+        if ($json !== null) {
+            return new RenderView($json);
+        }
         $view = Engine::renderView(TypedSources::input($input), $options ?? [], $host);
 
         return new RenderView(TreeEncoder::renderViewJson($view, is_string($input) ? $input : TypedSources::origin($input)?->source));
