@@ -187,6 +187,16 @@ final class TypedHtmlRendererTest extends TestCase
             'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
             'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
             'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
+            'roundtrip carriers' => [
+                $prose . "\n* star\n* list\n\n::: {}\nplain div\n:::\n\n::: |\nverse\n:::\n\n```js\nx\n```\n\n"
+                . "See <http://e.com>, [r][] and ![i][r] with `<b>`{=html} and a note[^n].\n\n"
+                . "![p](p.png)\n^ Figure #: cap\n\n[^n]: Note.\n",
+                new Options(roundtrip: true),
+            ],
+            'roundtrip with a heading shift' => [
+                "# A {#a}\n\n## B\n\n### C\n",
+                new Options(roundtrip: true, headingShift: 4, sections: false),
+            ],
             'verse lines with inline elements' => [
                 "::: |\n  *lead  em*  tail\n   [link  text](http://e.com)  x\n_a_ `c`  [s  p]{.x} ^[n  1]\n\n  *  *\n:::\n",
                 null,

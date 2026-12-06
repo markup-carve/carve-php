@@ -83,7 +83,12 @@ final class TypedNoteRenderer
             $lines = $this->noteBlocks($note->children, $depth, $back);
         }
 
-        return $pad . '<li' . $this->aw->build([['id', $id]], null, null) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
+        $structural = [['id', $id]];
+        if ($this->r->o->roundtrip) {
+            $structural[] = $note instanceof Footnote ? ['data-carve-footnote-label', $note->key] : ['data-carve-inline-footnote', null];
+        }
+
+        return $pad . '<li' . $this->aw->build($structural, null, null) . ">\n" . implode("\n", $lines) . "\n" . $pad . '</li>';
     }
 
     /**

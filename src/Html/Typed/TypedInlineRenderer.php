@@ -6,10 +6,8 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\CriticComment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
@@ -21,12 +19,9 @@ use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
-use MarkupCarve\Carve\Ast\Generated\RawInline;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
@@ -34,7 +29,6 @@ use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Subscript;
 use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
@@ -106,6 +100,8 @@ final class TypedInlineRenderer
 
     public TypedSpans $spans;
 
+    private TypedLeaves $leaves;
+
     /**
      * Generated text: smart punctuation as its source while smart typography is off (PlainText::written()).
      */
@@ -128,6 +124,7 @@ final class TypedInlineRenderer
     public function __construct(private Options $o, private AttrWriter $aw)
     {
         $this->spans = new TypedSpans($o, $aw, $this);
+        $this->leaves = new TypedLeaves($o, $aw, $this);
         $this->plain = new TypedPlainText(!$o->smartTypography, $o->smartTypography ? $o->quotes : null);
         $this->hardBreak = $o->xhtml ? "<br />\n" : "<br>\n";
         $this->softBreak = match ($o->softBreak) {
@@ -357,43 +354,12 @@ final class TypedInlineRenderer
             $node instanceof Image => $this->image($node),
             $node instanceof Span => $this->spans->span($node),
             $node instanceof Autolink => $this->autolink($node),
-            $node instanceof Math => $this->math($node),
+            $node instanceof Math => $this->leaves->math($node),
             $node instanceof NonBreakingSpace => '&nbsp;',
             $node instanceof Abbreviation => $this->spans->abbreviation($node),
-            $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
             $node instanceof Xref => $this->xref($node),
-            default => $this->rarer($node),
-        };
-    }
-
-    /**
-     * Raw and literal text, mentions, tags, symbols and the other text-like kinds; null for a kind it does not write.
-     */
-    private function rarer(InlineContent $node): ?string
-    {
-        return match (true) {
-            $node instanceof RawInline => $this->rawInline($node),
             $node instanceof Mention, $node instanceof Tag => $this->social($node),
-            $node instanceof Symbol => $node->attrs === null && $node->lang === null
-                ? $this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')
-                : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
-                    . ($this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')) . '</span>',
-            $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
-                ? Escape::text($node->value)
-                : '<span' . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
-                    . Escape::text($node->value) . '</span>',
-            $node instanceof SmallCaps => '<span'
-                . $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir) . '>'
-                . $this->inlines($node->children, true) . '</span>',
-            $node instanceof CriticComment => '<span' . $this->aw->build(
-                [],
-                null,
-                AttrWriter::revision('critic_comment', $this->attrsOf($node->attrs)),
-                $node->lang,
-                ['critic-comment'],
-                dir: $node->dir,
-            ) . '>' . Escape::text($node->value) . '</span>',
-            default => null,
+            default => $this->leaves->of($node),
         };
     }
 
@@ -437,21 +403,6 @@ final class TypedInlineRenderer
     }
 
     /**
-     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is reported by
-     * the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function rawInline(RawInline $node): string
-    {
-        if ($node->format !== 'html') {
-            throw new UnsupportedNode();
-        }
-
-        return $this->o->rawHtml ? $node->value : Escape::text($node->value);
-    }
-
-    /**
      * C2-H-080: an inline image with its definition's attributes merged; an unknown alt text writes no `alt`.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
@@ -487,6 +438,9 @@ final class TypedInlineRenderer
         $tooltip = $def === null ? $node->tooltip : $def->tooltip;
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
+        }
+        if ($this->o->roundtrip && $node->key !== null) {
+            array_push($structural, ...$this->refCarriers($node->key, $node->refForm));
         }
         $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
@@ -534,30 +488,11 @@ final class TypedInlineRenderer
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
-
-        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir, element: 'a') . '>' . $text . '</a>';
-    }
-
-    /**
-     * C2-H-072, C2-H-151: inline or display math, with the number of a numbered equation.
-     */
-    private function math(Math $node): string
-    {
-        $out = '<span' . $this->aw->build(
-            [],
-            null,
-            $this->attrsOf($node->attrs),
-            $node->lang,
-            ['math', $node->display ? 'display' : 'inline'],
-            [],
-            [['role', 'math']],
-            dir: $node->dir,
-        ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
-        if ($node->display && $node->number !== null && $node->numberPrefix !== null) {
-            $out .= ' <span class="equation-number">' . Escape::text($node->numberPrefix . ' ' . $node->number) . '</span>';
+        if ($this->o->roundtrip) {
+            $structural[] = ['data-carve-autolink', null];
         }
 
-        return $out;
+        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir, element: 'a') . '>' . $text . '</a>';
     }
 
     /**
@@ -580,6 +515,9 @@ final class TypedInlineRenderer
             $this->collectLongImages($node->children);
         }
         $structural = [['id', $id], ['href', '#' . $noteId], ['role', 'doc-noteref']];
+        if ($this->o->roundtrip && $node instanceof FootnoteRef) {
+            $structural[] = ['data-carve-footnote-label', $node->key];
+        }
         $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
@@ -672,6 +610,9 @@ final class TypedInlineRenderer
         $rel = $merged === null ? null : $this->rel($merged);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
+        }
+        if ($this->o->roundtrip && $node->key !== null) {
+            array_push($structural, ...$this->refCarriers($node->key, $node->refForm));
         }
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
 
@@ -785,7 +726,23 @@ final class TypedInlineRenderer
             throw new UnsupportedNode();
         }
 
-        return '<a' . $this->aw->build([['href', $href]], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir, element: 'a')
+        $structural = $this->o->roundtrip ? [['href', $href], ['data-carve-xref', null]] : [['href', $href]];
+
+        return '<a' . $this->aw->build($structural, null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir, element: 'a')
             . '>' . $text . '</a>';
+    }
+
+    /**
+     * C2-H-139: the label and form of a reference, which `roundtrip` keeps.
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function refCarriers(string $key, ?string $refForm): array
+    {
+        return match ($refForm) {
+            'collapsed' => [['data-carve-ref', $key], ['data-carve-ref-collapsed', null]],
+            'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
+            default => [['data-carve-ref', $key]],
+        };
     }
 }
