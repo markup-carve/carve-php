@@ -98,7 +98,7 @@ final class TypedInlineFactory
         if ($attrs === null || ($attrs->classes === [] && $attrs->pairs === [])) {
             return null;
         }
-        $classes = array_map(Utf8::repairIfNeeded(...), $attrs->classes);
+        $classes = array_values(array_map(Utf8::repairIfNeeded(...), $attrs->classes));
         $pairs = [];
         foreach ($attrs->pairs as [$key, $value]) {
             $pairs[] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
