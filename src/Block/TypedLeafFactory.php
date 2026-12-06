@@ -7,15 +7,24 @@ namespace MarkupCarve\Carve\Block;
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\ListItemTask;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
@@ -33,7 +42,7 @@ final class TypedLeafFactory
         $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
     }
 
-    public function create(Frame $frame): BlockContent
+    public function create(Frame $frame): Node
     {
         return match ($frame->kind) {
             Frame::THEMATIC => new ThematicBreak(
@@ -62,7 +71,7 @@ final class TypedLeafFactory
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
-            Frame::CODE => $this->rawBlock($frame),
+            Frame::CODE => $this->code($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
         };
     }
@@ -104,29 +113,125 @@ final class TypedLeafFactory
 
     /**
      * @param \MarkupCarve\Carve\Block\Frame $frame
-     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $children
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
      *
      * @throws \LogicException
+     * @throws \LogicException
      */
-    public function container(Frame $frame, array $children): BlockQuote|Footnote
+    public function container(Frame $frame, array $children): Node
     {
         return match ($frame->kind) {
             Frame::QUOTE => new BlockQuote(
-                children: $children,
+                children: $this->blockChildren($children),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::FOOTNOTE => new Footnote(
-                children: $children,
+                children: $this->blockChildren($children),
                 key: NodeFactory::v($frame->value),
                 namespace: 'footnote',
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
+            Frame::LIST => $this->listNode($frame, $children),
+            Frame::ITEM => new ListItem(
+                children: $this->blockChildren($children),
+                task: $frame->task === null ? null : new ListItemTask($frame->task),
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::DLIST => new DefinitionList(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::DESC => new DefinitionDescription(
+                children: $this->blockChildren($children),
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
             default => throw new LogicException('Frame kind cannot close as a typed container'),
         };
+    }
+
+    /**
+     * List children are list items, which are nodes outside the block-content union.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @throws \LogicException
+     */
+    private function listNode(Frame $frame, array $children): ListNode
+    {
+        $marker = $frame->marker;
+        if ($marker === null) {
+            throw new LogicException('List marker is missing');
+        }
+        $value = $marker->value < 0 ? 1 : $marker->value;
+        $written = $frame->attrs?->get('start');
+        if (
+            $marker->ordered && $written !== null && $written !== '' && strlen($written) <= 9
+            && ctype_digit($written) && ($marker->style === '1' || (int)$written >= 1)
+        ) {
+            $value = (int)$written;
+            $frame->attrs->remove('start');
+        }
+        $typed = $marker->ordered
+            ? new ListNodeMarkerOrdered('ordered', $marker->style, $marker->delimiter, $value === 1 ? null : $value)
+            : new ListNodeMarkerBullet('bullet', $marker->char);
+
+        return new ListNode(
+            children: $children,
+            marker: $typed,
+            spacing: $frame->loose ? 'loose' : 'tight',
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    /**
+     * A block container accepts only block content. List items remain in their list frame.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public function blockChildren(array $children): array
+    {
+        foreach ($children as $child) {
+            if (!$child instanceof BlockContent) {
+                throw new LogicException('Typed block content is required');
+            }
+        }
+
+        return $children;
+    }
+
+    private function code(Frame $frame): RawBlock|CodeBlock
+    {
+        if ($frame->delimited !== '') {
+            throw new LogicException('Delimited tables need a typed closure path');
+        }
+        if ($frame->raw !== null) {
+            return $this->rawBlock($frame);
+        }
+
+        return new CodeBlock(
+            value: NodeFactory::v($this->body($frame)),
+            syntax: $frame->syntax === '' ? null : $frame->syntax,
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
     }
 
     private function rawBlock(Frame $frame): RawBlock

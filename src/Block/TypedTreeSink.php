@@ -31,7 +31,12 @@ final class TypedTreeSink implements Sink
 
     public function enter(Frame $frame, Frame $parent): void
     {
-        if (!in_array($frame->kind, [Frame::DOCUMENT, Frame::QUOTE, Frame::FOOTNOTE], true)) {
+        if (
+            !in_array($frame->kind, [
+                Frame::DOCUMENT, Frame::QUOTE, Frame::FOOTNOTE, Frame::LIST,
+                Frame::ITEM, Frame::DLIST, Frame::DESC,
+            ], true)
+        ) {
             throw new LogicException('Typed container closure is not implemented');
         }
         $frame->handle = new TypedFrameBuilder($frame);
@@ -54,7 +59,7 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            $this->root = new Document($builder->children, '2.0', strlen($this->source));
+            $this->root = new Document($this->leaves->blockChildren($builder->children), '2.0', strlen($this->source));
 
             return;
         }

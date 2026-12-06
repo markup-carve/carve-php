@@ -6,7 +6,11 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
 use PHPUnit\Framework\TestCase;
@@ -51,5 +55,33 @@ final class TypedTreeSinkTest extends TestCase
         $quote = $sink->root->children[0];
         self::assertInstanceOf(BlockQuote::class, $quote);
         self::assertInstanceOf(ThematicBreak::class, $quote->children[0]);
+    }
+
+    public function testOrderedListClosesReadonlyChildrenAndMarker(): void
+    {
+        $source = "3. ***\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $list = $sink->root->children[0];
+        self::assertInstanceOf(ListNode::class, $list);
+        self::assertInstanceOf(ListNodeMarkerOrdered::class, $list->marker);
+        self::assertSame(3, $list->marker->start);
+        self::assertInstanceOf(ListItem::class, $list->children[0]);
+        self::assertInstanceOf(ThematicBreak::class, $list->children[0]->children[0]);
+    }
+
+    public function testCodeFenceClosesToReadonlyCodeBlock(): void
+    {
+        $source = "```php\nx\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0];
+        self::assertInstanceOf(CodeBlock::class, $block);
+        self::assertSame('php', $block->syntax);
+        self::assertSame("x\n", $block->value);
     }
 }
