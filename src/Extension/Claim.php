@@ -35,6 +35,8 @@ final class Claim
     /**
      * A deep copy of the claimed node, for the fallback of the extension node the transform returns (C2-X-016).
      *
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
      * @return \MarkupCarve\Carve\Node
      */
     public function copyNode(): Node

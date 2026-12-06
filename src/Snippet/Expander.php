@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Resolve\Walk;
  * before resolution and document transforms. What the pass leaves for the renderer goes in the `layout` of the nodes:
  * `snippetCarrier` on the element that carries the roundtrip carriers, `snippetMark` on copied note references and
  * links, and on the document `snippetLosses` and `snippetBudget`.
+ *
+ * @internal
  */
 final class Expander
 {

@@ -4284,35 +4284,6 @@
             "readonly ?array $keyValues"
         ]
     },
-    "MarkupCarve\\Carve\\Attrs": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "applyTo(MarkupCarve\\Carve\\Node $node): void",
-            "exact(string $key): ?string",
-            "finishTyped(bool $span = false): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
-            "get(string $key): ?string",
-            "isEmpty(): bool",
-            "merge(MarkupCarve\\Carve\\Attrs $other): void",
-            "remove(string $key): void",
-            "removeExact(string $key): void",
-            "setKey(string $key, string $value): void"
-        ],
-        "properties": [
-            "?array $idRange = NULL",
-            "?string $id = NULL",
-            "?string $lang = NULL",
-            "array $classes = array (\n)",
-            "array $pairs = array (\n)"
-        ]
-    },
     "MarkupCarve\\Carve\\Carve": {
         "kind": "class",
         "modifiers": [
@@ -4618,7 +4589,8 @@
         "constants": [],
         "methods": [
             "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $node, array $source, Closure $sourceName, Closure $divSource)",
-            "copyNode(): MarkupCarve\\Carve\\Node"
+            "copyNode(): MarkupCarve\\Carve\\Node",
+            "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
             "readonly Closure $divSource",
@@ -4987,9 +4959,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '')",
+            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '', ?MarkupCarve\\Carve\\Json\\TypedNodeMap $map = NULL)",
             "attribute(string $name, string $value, ?string $element = NULL): string",
-            "attributes(MarkupCarve\\Carve\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
+            "attributes(MarkupCarve\\Carve\\Ast\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
+            "engineAttributes(MarkupCarve\\Carve\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
+            "forTyped(MarkupCarve\\Carve\\Json\\TypedNodeMap $map): MarkupCarve\\Carve\\Extension\\RenderHost",
             "isUrlAllowed(string $url): bool",
             "label(string $key, string $default = ''): string",
             "static escapeAttribute(string $value): string",
@@ -5061,25 +5035,6 @@
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node"
-        ],
-        "properties": []
-    },
-    "MarkupCarve\\Carve\\Extension\\Standard": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "static definitions(string $name): ?array",
-            "static inline(MarkupCarve\\Carve\\Extension\\Claim $claim): MarkupCarve\\Carve\\Node",
-            "static rendered(string $name): bool",
-            "static renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure",
-            "static row(string $name): ?string"
         ],
         "properties": []
     },
@@ -5847,42 +5802,6 @@
             "readonly string $reason"
         ]
     },
-    "MarkupCarve\\Carve\\Node": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [
-            "const INLINE_PARENTS = {\"paragraph\":true,\"heading\":true,\"definition_term\":true,\"cell_paragraph\":true,\"line\":true,\"citation_definition\":true,\"emphasis\":true,\"strong\":true,\"underline\":true,\"strike\":true,\"highlight\":true,\"superscript\":true,\"subscript\":true,\"insert\":true,\"delete\":true,\"span\":true,\"link\":true,\"inline_footnote\":true,\"inline_extension\":true,\"leaf_extension\":true,\"small_caps\":true}"
-        ],
-        "methods": [
-            "__construct(string $type, ?array $children = NULL)",
-            "static at(string $type, int $start, int $end): MarkupCarve\\Carve\\Node",
-            "static text(string $value, int $start, int $end): MarkupCarve\\Carve\\Node"
-        ],
-        "properties": [
-            "?MarkupCarve\\Carve\\Node $linkDefinition = NULL",
-            "?MarkupCarve\\Carve\\Node $noteDefinition = NULL",
-            "?array $children = NULL",
-            "?array $lines = NULL",
-            "?string $file = NULL",
-            "?string $sourceName = NULL",
-            "array $f = array (\n)",
-            "array $includeChain = array (\n)",
-            "array $includeSources = array (\n)",
-            "array $layout = array (\n)",
-            "bool $slotView = false",
-            "int $end = -1",
-            "int $ownStart = -1",
-            "int $start = -1",
-            "string $treePos = ''",
-            "string $type"
-        ]
-    },
     "MarkupCarve\\Carve\\OptionError": {
         "kind": "class",
         "modifiers": [
@@ -6119,61 +6038,6 @@
         ],
         "properties": [
             "readonly string $json"
-        ]
-    },
-    "MarkupCarve\\Carve\\Resolve\\PlainText": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "static node(MarkupCarve\\Carve\\Node $node, ?array $symbols = NULL): string",
-            "static nodes(mixed $value): array",
-            "static of(array $nodes, ?array $symbols = NULL): string",
-            "static quotedGlyph(MarkupCarve\\Carve\\Node $node, array $quotes): string",
-            "static str(mixed $value): string",
-            "static usesChildren(string $type): bool",
-            "static withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed",
-            "static written(array $nodes): string"
-        ],
-        "properties": []
-    },
-    "MarkupCarve\\Carve\\Snippet\\Expander": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [
-            "const DEPTH = 16",
-            "const NODES = 100000",
-            "const NODE_COST = 32"
-        ],
-        "methods": [
-            "static budgetFor(int $bytes): int",
-            "static budgetLeft(MarkupCarve\\Carve\\Node $doc): ?array",
-            "static budgetOf(MarkupCarve\\Carve\\Node $doc): int",
-            "static carrierText(MarkupCarve\\Carve\\Node $node): string",
-            "static carry(MarkupCarve\\Carve\\Node $from, MarkupCarve\\Carve\\Node $view): void",
-            "static eachList(MarkupCarve\\Carve\\Node $node, callable $visit, bool $children = true): void",
-            "static expand(MarkupCarve\\Carve\\Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void",
-            "static holds(MarkupCarve\\Carve\\Node $doc, bool $definitions): bool",
-            "static losses(MarkupCarve\\Carve\\Node $doc): array",
-            "static mark(MarkupCarve\\Carve\\Node $node): ?int",
-            "static markDefinitions(MarkupCarve\\Carve\\Node $doc): void",
-            "static refuseTransformed(MarkupCarve\\Carve\\Node $view): void",
-            "static registry(MarkupCarve\\Carve\\Node $doc, ?callable $duplicate = NULL): array"
-        ],
-        "properties": [
-            "static ?array $testLimits = NULL"
         ]
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {

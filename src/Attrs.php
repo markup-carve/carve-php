@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 /**
  * The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang`
  * field (C2-A-037).
+ *
+ * @internal
  */
 final class Attrs
 {

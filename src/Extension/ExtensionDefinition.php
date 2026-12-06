@@ -14,12 +14,24 @@ use MarkupCarve\Carve\OptionError;
  */
 final class ExtensionDefinition
 {
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null
+     */
     public readonly ?Closure $transform;
 
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
+     */
     public readonly ?Closure $renderer;
 
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
+     */
     public readonly ?Closure $buildTimeRenderer;
 
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null
+     */
     public readonly ?Closure $documentTransform;
 
     /**

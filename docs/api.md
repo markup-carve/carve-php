@@ -230,13 +230,6 @@ Fields: `?array $allow`, `?array $deny`.
 
 ## Tree
 
-### `MarkupCarve\Carve\Node`
-
-Class. One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than `type`, `children` and `pos` live in `$f` under their schema names. Positions are byte offsets into the source; lines and columns are derived when the tree is encoded (C2-A-140).
-
-- `static at(string $type, int $start, int $end): Node`
-- `static text(string $value, int $start, int $end): Node`
-
 ### `MarkupCarve\Carve\Ast\Node`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
@@ -2133,7 +2126,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 
 Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, C2-X-011).
 
-- `copyNode(): Node`: A deep copy of the claimed node, for the fallback of the extension node the transform returns (C2-X-016).
+- `typedNode(): Node`: The claimed node as a readonly node, for a transform that builds readonly nodes and returns one.
 
 ### `MarkupCarve\Carve\Extension\RenderHost`
 
@@ -2151,10 +2144,6 @@ Class. The host helpers an extension renderer receives (C2-X-033): child lists, 
 Class. The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
 
 - `static extensions(bool $renderer = false, string $mode = 'css'): array`: The two registrations; `$renderer` adds the tabs renderer to `carve.tabs` in `css` or `aria` mode.
-- `static transform(Claim $claim): ?Node`: C2-X-040 to C2-X-042: a `tabs` div whose body is one or more `tab` divs with a nonempty quoted title.
-- `static render(Node $node, RenderHost $host): string`: C2-X-043 to C2-X-048: one radio input, one linked label and one panel per tab; every panel stays in the HTML.
-- `static renderAria(Node $node, RenderHost $host): string`: C2-X-043: WAI-ARIA tablist controls and named panels, with no script.
-- `static renderStatic(Node $node, RenderHost $host): string`: C2-X-043: the build-time channel has content sections and no controls.
 
 ### `MarkupCarve\Carve\Extension\DocumentTransform`
 
@@ -2175,9 +2164,6 @@ Class. Provisional. The diagram fences (`carve.fencedRender.<word>`): the fence 
 
 - `static name(string $word): string`: The qualified name of one claimed fence word.
 - `static bundle(array|string $language, ?string $cssClass = null, ?string $tag = null, string $contentMode = 'text', bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle`
-- `static transform(Claim $claim): ?Node`
-- `static bareFallback(Node $node): Node`: C2-X-035: the attributes live on the extension node, so the fallback does not repeat them.
-- `static source(Node $node): string`: The fence body without its final line break, as the client libraries read it.
 - `static mermaid(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle`: The `mermaid` preset; the parameters are those of `bundle()`.
 - `static d2(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle`: The `d2` preset; the parameters are those of `bundle()`.
 - `static graphviz(?string $cssClass = null, ?string $tag = null, bool $wrapInFigure = false, ?string $figureClass = null, ?string $label = null, ?Closure $build = null): Bundle`: The `dot, graphviz` preset; the parameters are those of `bundle()`.
@@ -2193,23 +2179,18 @@ Class. Provisional. The diagram fences (`carve.fencedRender.<word>`): the fence 
 Class. Provisional. A `math` fence as `<div class="math display">\[…\]</div>`, the delimiters KaTeX and MathJax read.
 
 - `static bundle(string $language = 'math', ?Closure $build = null): Bundle`
-- `static transform(Claim $claim): ?Node`
 
 ### `MarkupCarve\Carve\Extension\CodeGroup`
 
 Class. Provisional. `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
 
 - `static bundle(string $mode = 'css', string $wrapperClass = 'code-group', string $panelClass = 'code-group-panel', string $labelClass = 'code-group-label', string $radioClass = 'code-group-radio', string $idPrefix = 'codegroup', ?string $groupLabel = null, ?Closure $highlighter = null): Bundle`
-- `static transform(Claim $claim): ?Node`
 
 ### `MarkupCarve\Carve\Extension\CodeCallouts`
 
 Class. Provisional. `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their list: a document transform (C2-X-053, C2-X-054) that inserts `carve.codeCallouts.code` and `carve.codeCallouts.list`.
 
 - `static bundle(): Bundle`
-- `static transform(Node $view): Node`
-- `static renderCode(Node $node, RenderHost $host): string`
-- `static renderList(Node $node, RenderHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\Details`
 
@@ -2217,32 +2198,24 @@ Class. Provisional. `::: details "Title"` as a native disclosure (`carve.details
 
 - `static bundle(): Bundle`
 - `static definition(string $name, string $source, Closure $render, Closure $static): ExtensionDefinition`: The definition of a titled div with the slots `title` and `body`.
-- `static titledFallback(array $title, array $body): array`: C2-X-042 precedent: the title as a `strong` paragraph, then the body.
-- `static container(string $head, string $inner, array $body, string $tail, RenderHost $host): string`: Writes `head`, `inner` and the body one level in, then `tail`; the body is rendered at its actual depth.
-- `static attrs(Node $node, RenderHost $host, ?string $base = null): string`
-- `static disclosure(Node $node, RenderHost $host, string $label, ?string $base = null): string`: The disclosure element of a titled div; `open` is added in static mode unless authored.
 
 ### `MarkupCarve\Carve\Extension\Spoiler`
 
 Class. Provisional. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host stylesheet or a disclosure, revealed in static mode.
 
 - `static bundle(): Bundle`
-- `static transform(Claim $claim): ?Node`
 
 ### `MarkupCarve\Carve\Extension\ListTable`
 
 Class. Provisional. `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<` cells span from above and from the left. Both channels write the same HTML.
 
 - `static bundle(): Bundle`
-- `static transform(Claim $claim): ?Node`
-- `static render(Node $node, RenderHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\ColorSwatch`
 
 Class. Provisional. `:color[value]` (`carve.colorSwatch`) with a swatch chip for a safe CSS color, and the fallback for any other value. Both channels write the same HTML.
 
 - `static bundle(string $position = 'before', string $shape = 'square', bool $tint = false, bool $reveal = false): Bundle`
-- `static transform(Claim $claim): ?Node`
 
 ### `MarkupCarve\Carve\Extension\SemanticSpan`
 
@@ -2279,8 +2252,6 @@ Class. Provisional. `:term[word]` (`carve.term`) links a use to its entry in a `
 
 - `static bundle(): Bundle`
 - `static termDefinition(): ExtensionDefinition`
-- `static transform(Node $view): Node`
-- `static renderTerm(Node $node, RenderHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\IndexTerms`
 
@@ -2288,8 +2259,6 @@ Class. Provisional. Invisible `:index[term]` markers (`carve.indexTerm`), collec
 
 - `static bundle(string $backrefLabel = 'Back to'): Bundle`
 - `static markerDefinition(): ExtensionDefinition`
-- `static transform(Node $view, string $backrefLabel): Node`
-- `static renderMarker(Node $node, RenderHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\Citations`
 
@@ -2298,8 +2267,6 @@ Class. Provisional. `:cite[key]` (`carve.cite`, C2-X-058) resolved against the e
 - `static bundle(string $mode = 'numbered', ?array $bibliography = null): Bundle`
 - `static standardDefinitions(string $mode): array`: C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render without `renderWithDocumentTransforms()` runs it.
 - `static citeDefinition(): ExtensionDefinition`: C2-X-058: the registered `cite` matcher. Without the transform each citation keeps its core-text fallback.
-- `static claim(Claim $claim): ?Node`
-- `static transform(Node $view, string $mode, ?array $bibliography): Node`
 
 ### `MarkupCarve\Carve\Extension\Navigation`
 
@@ -2352,42 +2319,11 @@ Enum. The configuration names of the extensions a host can switch on, as the fra
 - `static values(): array`
 - `create(array $options = []): array`: Builds the extensions this name stands for.
 
-### `MarkupCarve\Carve\Attrs`
-
-Class. The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang` field (C2-A-037).
-
-- `isEmpty(): bool`
-- `merge(Attrs $other): void`: C2-A-035, C2-I-039: classes add up, a later id, language or key replaces an earlier one; key names compare without ASCII case and keep the first spelling and place.
-- `setKey(string $key, string $value): void`
-- `get(string $key): ?string`
-- `exact(string $key): ?string`: A key a construct consumes, matched in the letter case written (C2-B-227, carve-php#5788).
-- `removeExact(string $key): void`: Removes a key matched in the letter case written.
-- `remove(string $key): void`
-- `applyTo(Node $node): void`
-
 ### `MarkupCarve\Carve\Export\ExportHost`
 
 Class. The current target's core fallback writer for a registered extension.
 
 - `fallback(): string`
-
-### `MarkupCarve\Carve\Snippet\Expander`
-
-Class. C2-N-090 to C2-N-096: the snippet registry and the one expansion pass over the render's own tree, after includes and before resolution and document transforms. What the pass leaves for the renderer goes in the `layout` of the nodes: `snippetCarrier` on the element that carries the roundtrip carriers, `snippetMark` on copied note references and links, and on the document `snippetLosses` and `snippetBudget`.
-
-- `static budgetOf(Node $doc): int`: C2-H-201: the derived-text budget of one render of `$doc`.
-- `static budgetFor(int $bytes): int`: C2-H-201: the derived-text budget for a source of `$bytes` bytes.
-- `static expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void`: C2-N-091: expands the snippet uses of `$doc` in place, which must be the render's own tree, once.
-- `static losses(Node $doc): array`: The findings the pass left on `$doc`: code, node and message.
-- `static carry(Node $from, Node $view): void`: C2-N-093, C2-N-094: the findings and the budget of the pass go on with the view a document transform returned, also with a new root.
-- `static budgetLeft(Node $doc): ?array`: C2-N-094: the derived-text budget the pass left on `$doc`, its remainder and whether it was reported, or null.
-- `static carrierText(Node $node): string`: C2-H-215: the carriers of the expanded use whose element `$node` is, or ''.
-- `static mark(Node $node): ?int`: C2-H-215: the `N` of the innermost expanded use around a copied note reference or link, or null.
-- `static registry(Node $doc, ?callable $duplicate = null): array`: C2-N-090: the registry of the expanded tree in document order: each name with its first definition and the expanded include whose file holds it. Each later definition of a name goes to `$duplicate`.
-- `static holds(Node $doc, bool $definitions): bool`: Whether `$doc` holds a snippet use, or with `$definitions` a snippet definition, anywhere.
-- `static eachList(Node $node, callable $visit, bool $children = true): void`: Calls `$visit` with each list of child nodes of `$node`, by reference, so a list can change in place.
-- `static refuseTransformed(Node $view): void`: C2-N-095: in a view a document transform returned, a snippet use is written as its source text and a snippet definition the transform added enters no registry; each reports `snippet-unexpanded-transform`.
-- `static markDefinitions(Node $doc): void`: C2-N-095: marks the definitions of the view the transforms receive, so a definition a transform adds is told apart. A copy of the view keeps the marks.
 
 ### `MarkupCarve\Carve\Extension\ImgFence`
 
@@ -2395,28 +2331,3 @@ Class. C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when ren
 
 - `static bundle(): Bundle`
 - `static definition(string $language): ExtensionDefinition`
-- `static transform(Claim $claim): ?Node`
-- `static render(Node $node, RenderHost $host): string`
-
-### `MarkupCarve\Carve\Extension\Standard`
-
-Class. The named standard matchers in the 0.2 extension catalog.
-
-- `static definitions(string $name): ?array`
-- `static renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure`
-- `static row(string $name): ?string`: The row whose renderer choice a node without a row of its own follows, as `carve.codeCallouts` for `carve.codeCallouts.code` (C2-X-072).
-- `static rendered(string $name): bool`: Whether `'standard'` names a renderer for the row: its own, or that of a node it registers.
-- `static inline(Claim $claim): Node`: C2-X-057: the plain text of the parsed content is the inline fallback.
-
-### `MarkupCarve\Carve\Resolve\PlainText`
-
-Class. The plain text of inline content (C2-H-143): the text heading slugs, cross-reference text, task labels and caption sequence keys are made from.
-
-- `static withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed`: Runs `$run` with plain text writing smart punctuation as a render with `$smart` and `$quotes` writes it (C2-H-143: the glyph a node is written as; C2-H-078: its source while smart typography is off).
-- `static written(array $nodes): string`: The plain text a render writes as generated text (cross-reference text, task names, index back-link names): the source of smart punctuation while smart typography is off, as 0.1 wrote it. Ids and keys keep `of()`.
-- `static quotedGlyph(Node $node, array $quotes): string`: C2-X-075, C2-I-105: the glyph a smart punctuation node is written as under `$quotes`. A quote or the apostrophe that carries the glyph of its kind takes that of `$quotes`; an authored glyph stays.
-- `static usesChildren(string $type): bool`: C2-H-143: only nodes in the default arm take their children's plain text.
-- `static of(array $nodes, ?array $symbols = null): string`
-- `static node(Node $node, ?array $symbols = null): string`
-- `static nodes(mixed $value): array`
-- `static str(mixed $value): string`

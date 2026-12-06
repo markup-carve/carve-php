@@ -90,6 +90,9 @@ final class FencedRender
         return new Bundle($definitions);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'fence') {
@@ -107,6 +110,8 @@ final class FencedRender
 
     /**
      * C2-X-035: the attributes live on the extension node, so the fallback does not repeat them.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
     public static function bareFallback(Node $node): Node
     {
@@ -118,6 +123,8 @@ final class FencedRender
 
     /**
      * The fence body without its final line break, as the client libraries read it.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
     public static function source(Node $node): string
     {
@@ -154,16 +161,16 @@ final class FencedRender
         $title = is_array($source) ? ($source['title'] ?? null) : null;
         $authored = $node->f['attrs'] ?? null;
         if (!is_string($title) || NodeAttributes::authored($authored instanceof Attrs ? $authored : null, 'title')) {
-            return $host->attributes($named);
+            return $host->engineAttributes($named);
         }
         // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
         $attrs = $named->f['attrs'] ?? null;
         if (!$attrs instanceof Attrs) {
-            return $host->attributes($named);
+            return $host->engineAttributes($named);
         }
         $attrs->pairs = [['title', ''], ...$attrs->pairs];
 
-        return str_replace(' title=""', ' title="' . RenderHost::escapeAttribute($title) . '"', $host->attributes($named));
+        return str_replace(' title=""', ' title="' . RenderHost::escapeAttribute($title) . '"', $host->engineAttributes($named));
     }
 
     /**

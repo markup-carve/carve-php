@@ -143,6 +143,7 @@ $document = Carve::decodeTree($json); // typed readonly Document
 - An `OutputWriter` implements `write(Document $tree, ?Options $options = null): string`.
 - `ProseMirrorRenderer` takes `($mapping, $urlPolicy)` and renders a `Document`; `ProseMirrorToCarve` takes `($mapping)` and its `convert()` takes `Options`.
 - `Options(extensions: ...)` accepts bundles (`ExtensionProvider`) as well as single registrations.
+- Extension callbacks that declare readonly nodes receive them: a renderer `(BlockExtension $node, RenderHost $host)`, an exporter, a document transform `(Document $view): Document` and the `codeBlockRenderer` option. A transform that declares a readonly return type may return one; it reads the claimed node with `Claim::typedNode()`. The `RenderHost` helpers take the readonly nodes the callback received.
 
 ## Diagnostics and errors
 

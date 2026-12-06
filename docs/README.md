@@ -272,7 +272,9 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 $embed = new class implements ExtensionProvider {
     public function definitions(): array
@@ -282,20 +284,16 @@ $embed = new class implements ExtensionProvider {
             '1',
             ['caption'],
             matcher: ['form' => 'fence', 'name' => 'embed'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('block_extension', []);
-                $node->f = [
-                    'name' => 'media.embed',
-                    'version' => '1',
-                    'slots' => ['caption' => []],
-                    'props' => ['url' => trim($claim->source['body'] ?? '')],
-                    'fallback' => [$claim->copyNode()],
-                ];
-
-                return $node;
-            },
-            renderer: static fn (Node $node, RenderHost $host): string
-                => '<iframe src="' . RenderHost::escapeAttribute((string)($node->f['props']['url'] ?? '')) . '"></iframe>',
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [],
+                name: 'media.embed',
+                version: '1',
+                props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                slots: new NodeSlots(['caption' => []]),
+                fallback: [$claim->typedNode()],
+            ),
+            renderer: static fn (BlockExtension $node, RenderHost $host): string
+                => '<iframe src="' . RenderHost::escapeAttribute((string)(json_decode($node->props->json ?? '{}', true)['url'] ?? '')) . '"></iframe>',
         )];
     }
 };

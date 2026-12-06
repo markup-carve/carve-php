@@ -37,6 +37,7 @@ final class RenderHost
      * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
      * @param bool $captioned The host already writes the figure of a claimed captioned fence.
      * @param string $idPrefix
+     * @param \MarkupCarve\Carve\Json\TypedNodeMap|null $map
      */
     public function __construct(
         public readonly Closure $blocks,
@@ -55,6 +56,7 @@ final class RenderHost
         public readonly bool $stripAuthoredStyle = false,
         public readonly bool $captioned = false,
         public readonly string $idPrefix = '',
+        private readonly ?TypedNodeMap $map = null,
     ) {
     }
 
@@ -67,7 +69,6 @@ final class RenderHost
         $blocks = $this->blocks;
         $inlines = $this->inlines;
         $plainText = $this->plainText;
-        $attributes = $this->attributes;
 
         return new self(
             static fn (array $nodes, int $depth = 0): string => $blocks($map->engineNodes($nodes), $depth),
@@ -77,12 +78,7 @@ final class RenderHost
             $this->profile,
             $this->groupLabel,
             $this->idTaken,
-            $attributes === null ? null : static fn (
-                TypedNode|Node $node,
-                bool $block = true,
-                bool $bare = false,
-                ?string $element = null,
-            ): string => $attributes($map->engineNode($node), $block, $bare, $element),
+            $this->attributes,
             $this->mode,
             $this->labels,
             $this->sourceLines,
@@ -91,6 +87,7 @@ final class RenderHost
             $this->stripAuthoredStyle,
             $this->captioned,
             $this->idPrefix,
+            $map,
         );
     }
 
@@ -106,13 +103,19 @@ final class RenderHost
      * C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated
      * source line of a block element.
      */
-    public function attributes(TypedNode|Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    public function attributes(TypedNode $node, bool $block = true, bool $bare = false, ?string $element = null): string
     {
-        if ($this->attributes === null) {
-            return '';
-        }
+        $engine = $this->map?->engineNode($node) ?? TypedTree::toInternal($node);
 
-        return ($this->attributes)($node instanceof Node ? $node : TypedTree::toInternal($node), $block, $bare, $element);
+        return $this->attributes === null ? '' : ($this->attributes)($engine, $block, $bare, $element);
+    }
+
+    /**
+     * @internal `attributes()` for the engine nodes the built-in renderers receive.
+     */
+    public function engineAttributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    {
+        return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare, $element);
     }
 
     public function label(string $key, string $default = ''): string

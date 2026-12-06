@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * The named standard matchers in the 0.2 extension catalog.
+ *
+ * @internal
  */
 final class Standard
 {

@@ -76,6 +76,9 @@ final class Glossary
         return $node->type === 'directive' && ($node->f['kind'] ?? null) === 'glossary';
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Node $view): Node
     {
         [$targets, $ids] = self::entries($view);
@@ -204,6 +207,9 @@ final class Glossary
         return AuthorAttrs::withClass($attrs instanceof Attrs ? $attrs : null, $class);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function renderTerm(Node $node, RenderHost $host): string
     {
         $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];

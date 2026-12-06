@@ -40,6 +40,8 @@ final class Tabs
     /**
      * C2-X-040 to C2-X-042: a `tabs` div whose body is one or more `tab` divs with a nonempty quoted title.
      *
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
      * @param \MarkupCarve\Carve\Extension\Claim $claim
      *
      * @return \MarkupCarve\Carve\Node|null
@@ -117,6 +119,8 @@ final class Tabs
     /**
      * C2-X-043 to C2-X-048: one radio input, one linked label and one panel per tab; every panel stays in the HTML.
      *
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
      * @param \MarkupCarve\Carve\Node $node
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
@@ -151,6 +155,8 @@ final class Tabs
 
     /**
      * C2-X-043: WAI-ARIA tablist controls and named panels, with no script.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
     public static function renderAria(Node $node, RenderHost $host): string
     {
@@ -193,7 +199,7 @@ final class Tabs
             $pairs[] = ['aria-label', $host->groupLabel];
         }
 
-        return '<div' . $host->attributes(NodeAttributes::with($node, ['tabs'], $pairs, true)) . '>';
+        return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['tabs'], $pairs, true)) . '>';
     }
 
     /**
@@ -220,6 +226,8 @@ final class Tabs
 
     /**
      * C2-X-043: the build-time channel has content sections and no controls.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
     public static function renderStatic(Node $node, RenderHost $host): string
     {
