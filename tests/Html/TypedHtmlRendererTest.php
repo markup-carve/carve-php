@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Html;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Options;
@@ -132,6 +134,14 @@ final class TypedHtmlRendererTest extends TestCase
             ],
             'abbreviations' => ["*[HTML]: Hyper Text Markup Language\n\nThe HTML spec and [HTML]{abbr=\"x\"} here.\n", null],
             'block images' => ["{.p}\n![alt](i.png){.i}\n\n- ![x](a.png)\n\n  ![y](b.png)\n", null],
+            'unexpanded includes' => [
+                "{{ a.md }}\n\n> {{ \"b c.md\"#part @lines:1-3 @code }}\n\n- {{ d.md @cols:\"x,y\" }}\n- e\n\n"
+                . "{{ f.md }}\n^ A *caption*^[n]\n",
+                null,
+            ],
+            'heading shift' => ["# One\n\n## Two\n\n### Three\n\n#### Four {#four}\n", new Options(headingShift: 3)],
+            'heading shift without sections' => ["# One\n\n#### Four {.f}\n", new Options(headingShift: 4, sections: false)],
+            'static mode' => ["# A\n\ntext\n", new Options(mode: RenderMode::Static)],
         ];
     }
 
@@ -175,6 +185,24 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertStringContainsString('<p>Long x.</p>', $html);
         self::assertStringNotContainsString('Not written.', $html);
         self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
+    }
+
+    /**
+     * An expanded include writes its blocks in its place, as if they stood there (HtmlRenderer::documentBlocks()).
+     */
+    public function testExpandedIncludesWriteTheirBlocks(): void
+    {
+        $options = new Options(includes: new Includes(resolver: static fn (string $path): string => $path === 'p.crv'
+            ? "# Included\n\nOne paragraph.\n" : "only\n"));
+        $source = "Before.\n\n{{ p.crv }}\n\n> {{ q.crv }}\n\n- {{ q.crv }}\n";
+        $doc = Carve::parse($source, $options);
+
+        $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($html, Carve::render($doc, $options));
+        self::assertTrue(TypedSources::origin($doc)?->includes);
     }
 
     public function testOneRendererServesDocumentsInTurn(): void

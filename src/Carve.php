@@ -142,12 +142,12 @@ final class Carve
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
         // An unchanged `parse()` result whose heading ids the options resolve alike is read from its readonly nodes.
-        $headingIds = $input instanceof Document && $host === null ? TypedSources::origin($input)?->headingIds : null;
-        if ($input instanceof Document && $headingIds !== null) {
+        $origin = $input instanceof Document && $host === null ? TypedSources::origin($input) : null;
+        if ($input instanceof Document && $origin?->headingIds !== null) {
             $opts = $options === null
                 ? Options::from([], ['parse', 'resolve', 'render'])
                 : $options->toInternalFor(['parse', 'resolve', 'render']);
-            $html = $opts->headingIds === $headingIds ? (new TypedHtmlRenderer($opts))->render($input) : null;
+            $html = $opts->headingIds === $origin->headingIds ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes) : null;
             if ($html !== null) {
                 return $html;
             }
@@ -574,9 +574,11 @@ final class Carve
             || !mb_check_encoding($source, 'UTF-8')
         ) {
             $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
+            // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
+            $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 
             return new ParseResult(
-                TypedSources::typed($parsed->tree, $positions ? $source : null),
+                TypedSources::typed($parsed->tree, $positions ? $source : null, $readable ? $opts->headingIds : null),
                 $parsed->diagnostics,
                 $parsed->suppressedDiagnostics,
             );

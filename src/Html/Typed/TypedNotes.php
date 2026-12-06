@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Line;
@@ -297,6 +298,9 @@ final class TypedNotes
         }
         if ($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) {
             return [$node->attrs, array_merge($node->title ?? [], $node->children)];
+        }
+        if ($node instanceof IncludeNode) {
+            return [$node->attrs, $node->children ?? ($node->caption === null ? [] : [$node->caption])];
         }
 
         throw new UnsupportedNode();

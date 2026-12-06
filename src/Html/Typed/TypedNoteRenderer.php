@@ -91,7 +91,7 @@ final class TypedNoteRenderer
     {
         $visible = array_values(array_filter($children, $this->r->visible(...)));
         $last = $visible === [] ? null : $visible[count($visible) - 1];
-        $hosted = $last !== null && $this->r->leadParagraph($last);
+        $hosted = $last instanceof Paragraph && $this->r->writesParagraph($last);
         $lines = [];
         foreach ($visible as $block) {
             $html = match (true) {

@@ -102,8 +102,9 @@ final class TypedTaskItems
             $inlines = match (true) {
                 $node instanceof Paragraph, $node instanceof Heading, $node instanceof DefinitionTerm,
                 $node instanceof CellParagraph, $node instanceof Line => $node->children,
-                $node instanceof LeafExtension, $node instanceof SnippetDefinition, $node instanceof IncludeNode
-                    => throw new UnsupportedNode(),
+                // Walk::kids() skips the caption of an expanded include, which the walker would visit twice.
+                $node instanceof LeafExtension, $node instanceof SnippetDefinition,
+                $node instanceof IncludeNode && $node->children !== null && $node->caption !== null => throw new UnsupportedNode(),
                 default => null,
             };
             if ($inlines !== null) {
