@@ -73,7 +73,7 @@ final class ExtensionExportTest extends TestCase
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree)->output);
         $this->assertSame(
             "Watch [YouTube]($url).\n",
-            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]])))->output,
+            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output,
         );
         $this->assertSame("Watch $url.\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
         $this->assertSame(
@@ -139,7 +139,7 @@ final class ExtensionExportTest extends TestCase
         $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, Opts::of([
             'extensions' => [$definition],
             'strictLosses' => true,
-        ])->output);
+        ]))->output);
 
         $this->expectException(CarveExportError::class);
         (new MarkdownExporter())->export($tree, Opts::of(['strictLosses' => true]));
