@@ -5730,7 +5730,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '64f1fd8a67a4f40606cb5f54db2982f549453279',
+        'commit' => 'fbe964318b3f65454f235cea66cb0178aec09d44',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6888,15 +6888,15 @@ final class Tables
         'deprecated-continuation-marker' => [
             [
                 'when' => 'the `+` is a standalone line outside a list item',
-                'text' => 'The plus continuation marker was removed in 0.2 and is text here. If a block was intended, write that block after a blank line.',
+                'text' => 'This 0.1 plus continuation reads as text in 0.2; write its intended block with indentation.',
             ],
             [
                 'when' => 'the `+` is a standalone line inside a list item but not its marker line',
-                'text' => 'The plus continuation marker was removed in 0.2 and is text inside this list item. Put the intended block after a blank line, indented past the list marker so it belongs to this item.',
+                'text' => 'This 0.1 plus continuation reads as text in 0.2; write its intended block with indentation.',
             ],
             [
                 'when' => 'the `+` is the text of a list item marker line',
-                'text' => 'The plus continuation marker was removed in 0.2 and is text here. Put the intended block after a blank line, indented past the list marker so it belongs to this item.',
+                'text' => 'This 0.1 plus continuation reads as text in 0.2; write its intended block with indentation.',
             ],
         ],
         'deprecated-indented-line-under-heading' => [
@@ -7270,6 +7270,31 @@ final class Tables
         ],
         'platform-mention-token' => [
             '${host} re-linkifies an at-prefixed word in published output, so "${text}" becomes a link that notifies or references something unrelated; move the example into a fenced code block, or strip the sigil and rephrase.',
+        ],
+        'plus-attach' => [
+            'This `+` attaches a block; write the plus-free form.',
+        ],
+        'plus-refused' => [
+            [
+                'when' => 'a blank line precedes the plus',
+                'text' => 'This `+` is text: remove the blank line above it.',
+            ],
+            [
+                'when' => 'the next line is blank',
+                'text' => 'This `+` is text: the next line is blank.',
+            ],
+            [
+                'when' => 'the next line is indented',
+                'text' => 'This `+` is text: the next line is indented and needs no `+`.',
+            ],
+            [
+                'when' => 'a comment intervenes after a marker-line plus',
+                'text' => 'This `+` is text: a comment cannot stand between the marker and its block.',
+            ],
+            [
+                'when' => 'another condition refuses the plus',
+                'text' => 'This `+` is text: no block can attach here.',
+            ],
         ],
         'profile-construct-degraded' => [
             [

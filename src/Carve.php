@@ -645,9 +645,14 @@ final class Carve
         array $inheritedLinkKeys = [],
     ): array {
         $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source, $fileStart);
+        $parser = new BlockParser($sink);
+        $parser->parse($source, $fileStart);
         $doc = $sink->root;
         assert($doc !== null);
+        if ($parser->plusEvents !== []) {
+            $doc->layout['plus'] = $parser->plusEvents;
+        }
+        unset($parser);
         $ctx = $sink->hasDefinition ? InlineContext::collect($doc, $source) : new InlineContext();
         if ($scope !== null) {
             if ($scope[2] ?? false) {

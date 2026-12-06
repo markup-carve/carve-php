@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use MarkupCarve\Carve\Block\PlusEvent;
 use MarkupCarve\Carve\Lint\Layout as LintLayout;
 use MarkupCarve\Carve\Node;
 
@@ -54,6 +55,13 @@ final class LayoutBuilder
 
     private LintLayout $measure;
 
+    /**
+     * Region lines of effective plus forms by start offset: true for an indented line, false for a line that is none.
+     *
+     * @var array<int, bool>
+     */
+    private array $plusLine = [];
+
     private function __construct(private SourceLines $lines)
     {
         $this->measure = new LintLayout($lines->s);
@@ -68,6 +76,7 @@ final class LayoutBuilder
     public static function build(string $source, Node $root): array
     {
         $builder = new self(new SourceLines($source));
+        $builder->plusLines($root);
         $builder->walk($root, '', null, 0, false);
         $utf8 = mb_check_encoding($source, 'UTF-8');
 
@@ -346,6 +355,27 @@ final class LayoutBuilder
         return $facts;
     }
 
+    /**
+     * C2-L-052: an effective plus reads its region lines with the host prefix. Its plus line, or the line merged into
+     * a marker line, is no continuation line; every other region line is indented.
+     *
+     * @param \MarkupCarve\Carve\Node $root
+     *
+     * @return void
+     */
+    private function plusLines(Node $root): void
+    {
+        foreach ($root->layout['plus'] ?? [] as $event) {
+            if (!$event instanceof PlusEvent || $event->refused !== null) {
+                continue;
+            }
+            $this->plusLine[$event->ls] = false;
+            foreach ($event->lines as $k => [$ls]) {
+                $this->plusLine[$ls] = !($event->marker && $k === 0);
+            }
+        }
+    }
+
     private function continuationStyle(Node $node, ?int $column, int $quotes): string
     {
         $source = $this->lines->s;
@@ -356,6 +386,13 @@ final class LayoutBuilder
         $later = false;
         while ($feed !== false && $feed + 1 < $node->end) {
             $line = $feed + 1;
+            $virtual = $this->plusLine[$line] ?? null;
+            if ($virtual !== null) {
+                $later = $later || $virtual;
+                $feed = strpos($source, "\n", $line);
+
+                continue;
+            }
             $end = $this->lines->lineEnd($line);
             $at = $this->lines->prefix($line, $end, $quotes)[0];
             $at += strspn($source, " \t", $at, max(0, $end - $at));
@@ -374,6 +411,9 @@ final class LayoutBuilder
             $feed = strpos($source, "\n", $node->start); $feed !== false && $feed + 1 < $node->end;
             $feed = strpos($source, "\n", $feed + 1)
         ) {
+            if ($this->plusLine[$feed + 1] ?? false) {
+                return 'indent';
+            }
             $at = $this->lines->prefix($feed + 1, $this->lines->lineEnd($feed + 1), $quotes)[0];
             $at += strspn($source, " \t", $at);
             if ($this->measure->columnOf($at, $quotes) >= $column) {
