@@ -721,4 +721,16 @@ final class TypedTreeSinkTest extends TestCase
             self::assertSame(strlen($source) - 1, $group->pos?->endOffset);
         }
     }
+
+    public function testMalformedDelimitedQuoteStillClosesReadonlyTable(): void
+    {
+        $source = "{table}\n```csv\na,\"b\nc\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertSame("b\nc", $table->children[0]->children[0]->children[1]->children[0]->children[0]->value);
+    }
 }

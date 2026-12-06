@@ -79,7 +79,10 @@ final class TypedTableFactory
         $reader = new TypedDelimitedRecords($body, $frame->delimited);
         $records = $reader->rows();
         if ($reader->malformedAt !== null) {
-            throw new LogicException('Typed delimited table diagnostics are not implemented');
+            $frame->findings[] = [
+                'delimited-table-malformed',
+                $this->bodySourceOffset($frame, $reader->malformedAt),
+            ];
         }
         $total = count($records);
         $declaredHead = TableBuilder::count($frame->attrs, 'header-rows');
@@ -112,6 +115,19 @@ final class TypedTableFactory
             pos: $this->positions?->typedPosition($frame->start, $frame->end),
             lang: $frame->attrs?->lang,
         );
+    }
+
+    private function bodySourceOffset(Frame $frame, int $offset): int
+    {
+        for ($at = 0, $count = count($frame->spans); $at + 1 < $count; $at += 2) {
+            $length = $frame->spans[$at + 1] - $frame->spans[$at];
+            if ($offset <= $length) {
+                return $frame->spans[$at] + $offset;
+            }
+            $offset -= $length + 1;
+        }
+
+        return $frame->start;
     }
 
     /**
