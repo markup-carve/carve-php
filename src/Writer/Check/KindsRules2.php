@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @phpstan-import-type Starts from \MarkupCarve\Carve\Writer\Check\Kinds
  * @phpstan-import-type BraceContext from \MarkupCarve\Carve\Writer\Check\Kinds
@@ -28,10 +30,10 @@ trait KindsRules2
         $cursor = 0;
         while (($entry = array_pop($pending)) !== null) {
             [$node, $inCell] = $entry;
-            if ($node->type !== 'text') {
+            if ($node->kind !== NodeType::Text) {
                 $children = $node->children();
                 for ($at = count($children) - 1; $at >= 0; $at--) {
-                    $pending[] = [$children[$at], $inCell || $node->type === 'table_cell'];
+                    $pending[] = [$children[$at], $inCell || $node->kind === NodeType::TableCell];
                 }
 
                 continue;
@@ -77,7 +79,10 @@ trait KindsRules2
         $ranges = [];
         $pending = $nodes;
         while (($node = array_pop($pending)) !== null) {
-            if (($node->type === 'code' || $node->type === 'literal_inline' || $node->type === 'math') && $node->start !== null) {
+            if (
+                in_array($node->kind, [NodeType::Code, NodeType::LiteralInline, NodeType::Math], true)
+                && $node->start !== null
+            ) {
                 $ranges[] = [$node->start, $node->end ?? $node->start];
             } else {
                 array_push($pending, ...$node->children());
@@ -141,10 +146,10 @@ trait KindsRules2
         $ranges = [];
         $pending = $nodes;
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'text' && $node->start !== null) {
+            if ($node->kind === NodeType::Text && $node->start !== null) {
                 $ranges[] = [$node->start, $node->end ?? $node->start];
             }
-            $comment = $node->type === 'critic_comment' || ($node->type === 'comment' && $node->field('form') === 'braced');
+            $comment = $node->kind === NodeType::CriticComment || ($node->kind === NodeType::Comment && $node->field('form') === 'braced');
             if ($comment && $node->start !== null) {
                 $comments[$node->start] = true;
             }

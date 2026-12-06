@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-069, C2-W-070: whether an emphasis or strong node is written braced whatever stands around it (carve-js
  * write-inline.ts `bracedPair` with `kindsBelow`, `edgeComment`, `edgeSpace`, `pairingMark` and `edgeMark`). The
@@ -28,17 +30,17 @@ final class PairForm
             return false;
         }
 
-        return $inside || self::holdsKind($node, $node->type) || self::edgeComment($node) || self::edgeSpace($node)
+        return $inside || self::holdsKind($node, $node->kind) || self::edgeComment($node) || self::edgeSpace($node)
             || self::pairingMark($node, $mark) || self::edgeMark($node, $mark);
     }
 
     /**
      * Whether a node of type `type` stands anywhere below `node` (C2-W-070).
      */
-    private static function holdsKind(Node $node, string $type): bool
+    private static function holdsKind(Node $node, ?NodeType $type): bool
     {
         foreach ($node->children() as $child) {
-            if ($child->type === $type || self::holdsKind($child, $type)) {
+            if ($child->kind === $type || self::holdsKind($child, $type)) {
                 return true;
             }
         }
@@ -56,8 +58,8 @@ final class PairForm
         $first = $children[0] ?? null;
         $last = $children[count($children) - 1] ?? null;
 
-        return ($first?->type === 'comment' && $first->field('form') === 'line')
-            || ($last?->type === 'comment' && $last->field('form') === 'line');
+        return ($first?->kind === NodeType::Comment && $first->field('form') === 'line')
+            || ($last?->kind === NodeType::Comment && $last->field('form') === 'line');
     }
 
     /**
@@ -69,20 +71,20 @@ final class PairForm
         $children = $node->children();
         $first = $children[0] ?? null;
         $last = $children[count($children) - 1] ?? null;
-        if ($first?->type === 'text') {
+        if ($first?->kind === NodeType::Text) {
             if (preg_match('/^[ \t\n\x{A0}\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u', $first->value ?? '') === 1) {
                 return true;
             }
-        } elseif ($first?->type === 'soft_break' || $first?->type === 'non_breaking_space') {
+        } elseif ($first?->kind === NodeType::SoftBreak || $first?->kind === NodeType::NonBreakingSpace) {
             return true;
         }
-        if ($last?->type === 'text') {
+        if ($last?->kind === NodeType::Text) {
             $value = $last->value ?? '';
 
             return $value === '' || preg_match('/[ \t\n\x{A0}]$/u', $value) === 1;
         }
 
-        return in_array($last?->type, ['soft_break', 'hard_break', 'non_breaking_space'], true);
+        return in_array($last?->kind, [NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace], true);
     }
 
     /**
@@ -94,10 +96,10 @@ final class PairForm
         $children = $node->children();
         $first = $children[0] ?? null;
         $last = $children[count($children) - 1] ?? null;
-        if ($first?->type === 'text' && str_starts_with($first->value ?? '', $mark)) {
+        if ($first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)) {
             return true;
         }
-        if ($last?->type !== 'text') {
+        if ($last?->kind !== NodeType::Text) {
             return false;
         }
         $value = $last->value ?? '';
@@ -115,7 +117,7 @@ final class PairForm
     {
         $children = $node->children();
         foreach ($children as $index => $child) {
-            if ($child->type !== 'text') {
+            if ($child->kind !== NodeType::Text) {
                 continue;
             }
             $value = $child->value ?? '';
@@ -154,7 +156,7 @@ final class PairForm
     private static function splitCloseMark(string $value, string $mark, ?Node $next): bool
     {
         $length = strlen($value);
-        if ($next?->type !== 'text' || !str_starts_with($next->value ?? '', '}') || $length <= 1 || $value[$length - 1] !== $mark) {
+        if ($next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', '}') || $length <= 1 || $value[$length - 1] !== $mark) {
             return false;
         }
         $previous = $value[$length - 2];

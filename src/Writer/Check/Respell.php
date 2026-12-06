@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -248,7 +249,7 @@ final class Respell
     {
         // Case one leads only when this parse formed no node of this kind.
         foreach ($c->parsed as $candidate) {
-            if ($candidate->type !== 'text') {
+            if ($candidate->kind !== NodeType::Text) {
                 return false;
             }
         }
@@ -262,7 +263,7 @@ final class Respell
         $first = $node->children()[0] ?? null;
 
         // C2-W-125: case one precedes the content-start trial where both could form this node.
-        return $mark !== null && $first?->type === 'text' && str_starts_with($first->value ?? '', $mark)
+        return $mark !== null && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
             && Compare::escapeOpeningBrace($c, $node);
     }
 
@@ -276,7 +277,7 @@ final class Respell
     private static function escapeAttributeKey(Check $c, array $es, int $i): bool
     {
         $first = $es[$i]->children()[0] ?? null;
-        if ($first?->type !== 'text') {
+        if ($first?->kind !== NodeType::Text) {
             return false;
         }
         $value = $first->value ?? '';
@@ -321,12 +322,12 @@ final class Respell
      */
     private static function escapeKeyCaret(Check $c, Node $e): bool
     {
-        if ($e->type !== 'link' || ($c->flags & Spell::IN_NOTE) !== 0 || !self::keyIsContent($e)) {
+        if ($e->kind !== NodeType::Link || ($c->flags & Spell::IN_NOTE) !== 0 || !self::keyIsContent($e)) {
             return false;
         }
         $first = $e->children()[0] ?? null;
 
-        return $first?->type === 'text' && str_starts_with($first->value ?? '', '^') && !Compare::isEscaped($c, $first, 0)
+        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^') && !Compare::isEscaped($c, $first, 0)
             && Compare::escapeAt($c, $first, 0);
     }
 
@@ -345,13 +346,13 @@ final class Respell
      */
     private static function escapeNoteCaret(Check $c, Node $e): bool
     {
-        if ($e->type !== 'inline_footnote') {
+        if ($e->kind !== NodeType::InlineFootnote) {
             return false;
         }
         $asked = false;
         foreach ($e->children() as $child) {
             $first = $child->children()[0] ?? null;
-            if (Compare::leadingCaret($child) && $first?->type === 'text' && !Compare::isEscaped($c, $first, 0)) {
+            if (Compare::leadingCaret($child) && $first?->kind === NodeType::Text && !Compare::isEscaped($c, $first, 0)) {
                 $asked = Compare::escapeAt($c, $first, 0) || $asked;
             }
         }
@@ -374,7 +375,7 @@ final class Respell
         $asked = false;
         for ($j = $from; $j < $i; $j++) {
             $text = $es[$j];
-            if ($text->type !== 'text') {
+            if ($text->kind !== NodeType::Text) {
                 continue;
             }
             $value = $text->value ?? '';
@@ -404,7 +405,7 @@ final class Respell
     private static function escapeLoneBracket(Check $c, array $es, int $i): bool
     {
         $e = $es[$i];
-        if (($e->type !== 'inline_footnote' && $e->type !== 'inline_extension') || !$e->hasChildren()) {
+        if (($e->kind !== NodeType::InlineFootnote && $e->kind !== NodeType::InlineExtension) || !$e->hasChildren()) {
             return false;
         }
         $kindless = !Compare::readsBracketConstruct($c, $e);
@@ -549,11 +550,11 @@ final class Respell
     private static function escapeBeforeExtension(Check $c, array $es, int $i): bool
     {
         $e = $es[$i];
-        if ($e->type !== 'inline_extension' || !str_starts_with($c->w->spell->inlines($c->w, [$e], $c->flags), ':')) {
+        if ($e->kind !== NodeType::InlineExtension || !str_starts_with($c->w->spell->inlines($c->w, [$e], $c->flags), ':')) {
             return false;
         }
         $at = $i - 1;
-        while ($at >= 0 && $es[$at]->type === 'comment' && $es[$at]->field('form') === 'braced') {
+        while ($at >= 0 && $es[$at]->kind === NodeType::Comment && $es[$at]->field('form') === 'braced') {
             $at--;
         }
         $text = $at >= 0 ? Compare::lastText($es[$at]) : null;
@@ -596,7 +597,7 @@ final class Respell
         $mark = Compare::CLOSING_MARKS[$e->type] ?? null;
         $first = $e->children()[0] ?? null;
 
-        return $mark !== null && $mark !== ']' && $first?->type === 'text' && str_starts_with($first->value ?? '', $mark)
+        return $mark !== null && $mark !== ']' && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
             && Compare::escapeAt($c, $first, 0);
     }
 
@@ -605,14 +606,14 @@ final class Respell
      */
     private static function escapeContentOpener(Check $c, Node $e): bool
     {
-        if ($e->type !== 'superscript' || !$e->hasChildren()) {
+        if ($e->kind !== NodeType::Superscript || !$e->hasChildren()) {
             return false;
         }
         $found = false;
         foreach ($e->children() as $child) {
             $value = $child->value ?? '';
             // A run made entirely of openers follows the ordinary repair and budget rule.
-            if ($child->type !== 'text' || preg_match('/[^{^]/', $value) !== 1) {
+            if ($child->kind !== NodeType::Text || preg_match('/[^{^]/', $value) !== 1) {
                 continue;
             }
             for ($at = strpos($value, '{^'); $at !== false; $at = strpos($value, '{^', $at + 1)) {
@@ -625,18 +626,18 @@ final class Respell
 
     private static function escapeFootnoteBrace(Check $c, Node $e): bool
     {
-        if ($e->type !== 'inline_footnote') {
+        if ($e->kind !== NodeType::InlineFootnote) {
             return false;
         }
         $children = $e->children();
         $first = $children[0] ?? null;
         $last = $children === [] ? null : $children[count($children) - 1];
-        if ($first?->type !== 'text' || $last?->type !== 'comment' || $last->field('form') !== 'line') {
+        if ($first?->kind !== NodeType::Text || $last?->kind !== NodeType::Comment || $last->field('form') !== 'line') {
             return false;
         }
         $paired = false;
         foreach ($children as $node) {
-            $paired = $paired || $node->type === 'strong' || $node->type === 'emphasis';
+            $paired = $paired || $node->kind === NodeType::Strong || $node->kind === NodeType::Emphasis;
         }
         if (!$paired || preg_match('/\{[*\/]/', $first->value ?? '', $match, PREG_OFFSET_CAPTURE) !== 1) {
             return false;
@@ -687,7 +688,7 @@ final class Respell
     {
         $e = $es[$i] ?? null;
         $next = $es[$i + 1] ?? null;
-        if ($e === null || $next?->type !== 'text' || !str_starts_with($next->value ?? '', '}')) {
+        if ($e === null || $next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', '}')) {
             return false;
         }
         if (!str_contains(Compare::lastText($e)->value ?? '', '{')) {
@@ -710,14 +711,14 @@ final class Respell
         $w->escapes = [];
         $w->escaped = [];
         foreach ($expected as $node) {
-            foreach ($node->type === 'text' ? [$node] : Compare::textsBelow($node) as $text) {
+            foreach ($node->kind === NodeType::Text ? [$node] : Compare::textsBelow($node) as $text) {
                 $own = $c->w->escapes[spl_object_id($text)] ?? null;
                 if ($own !== null) {
                     $w->escapes[spl_object_id($text)] = $own;
                     $w->escaped[spl_object_id($text)] = $text;
                 }
             }
-            if ($w->linkFallback && $node->type !== 'text') {
+            if ($w->linkFallback && $node->kind !== NodeType::Text) {
                 self::pairLinkLone($w, $node);
             }
         }
@@ -947,10 +948,10 @@ final class Respell
         $openers = [];
         for ($at = $from + 1, $count = count($expected); $at < $count; $at++) {
             $next = $expected[$at];
-            if ($next->type === 'code') {
+            if ($next->kind === NodeType::Code) {
                 continue;
             }
-            if ($next->type !== 'text' || $next->value !== '[') {
+            if ($next->kind !== NodeType::Text || $next->value !== '[') {
                 break;
             }
             if (!in_array(0, $w->escapesOf($next), true)) {
@@ -1018,7 +1019,7 @@ final class Respell
     private static function hasNonAtom(array $expected): bool
     {
         foreach ($expected as $node) {
-            if ($node->type !== 'text' && $node->type !== 'code') {
+            if ($node->kind !== NodeType::Text && $node->kind !== NodeType::Code) {
                 return true;
             }
         }
@@ -1217,7 +1218,7 @@ final class Respell
         $source = $w->spell->inlines($w, $expected, $flags) . "\n";
         $parsed = Compare::parseChunk($c->w, $source)->children();
         $block = $parsed[0] ?? null;
-        if (count($parsed) !== 1 || $block?->type !== 'paragraph') {
+        if (count($parsed) !== 1 || $block?->kind !== NodeType::Paragraph) {
             return null;
         }
         $probe = new Check($w);
@@ -1228,7 +1229,7 @@ final class Respell
         $probe->formsAround = $formsAround;
         $probe->flags = $flags;
         $probe->source = $source;
-        if ($e->type === 'inline_footnote' && !Compare::readsBracketConstruct($c, $e)) {
+        if ($e->kind === NodeType::InlineFootnote && !Compare::readsBracketConstruct($c, $e)) {
             $probe->note = $e;
         }
         Compare::compareInlines($probe, $expected, $block->children(), $e);
@@ -1243,7 +1244,7 @@ final class Respell
         // C2-W-088: a probe round escapes every opener of each kind its parse reports (kind rounds, write-kinds.ts).
         // A closer that ended a node early is no reported construct: its backslash is C2-W-125's and gives no kind.
         if ($w->kindRounds) {
-            $leaf = [Node::of('paragraph', $expected)];
+            $leaf = [Node::of(NodeType::Paragraph, $expected)];
             Kinds::escapeKinds($probe, $leaf, $probe->closers + $probe->readOn);
             Kinds::escapePartnerClosers($probe, $leaf);
         }
@@ -1347,8 +1348,8 @@ final class Respell
     {
         $w = $c->w;
         $id = spl_object_id($node);
-        $escapes = $node->type === 'text' ? ($w->escapes[$id] ?? null) : null;
-        $marks = $node->type === 'text' ? ($c->marks[$id] ?? null) : null;
+        $escapes = $node->kind === NodeType::Text ? ($w->escapes[$id] ?? null) : null;
+        $marks = $node->kind === NodeType::Text ? ($c->marks[$id] ?? null) : null;
         $form = $w->forms[$id] ?? null;
         $keys = $w->lostKeys[$id] ?? null;
         $lost = isset($w->lost[$id]);
@@ -1371,7 +1372,7 @@ final class Respell
         }
         $word = self::standIn($c->w, $e, 'word', 'x');
         $flat = array_map(
-            static fn (Node $node): Node => $node->type === 'soft_break' ? self::standIn($c->w, $node, 'space', ' ') : $node,
+            static fn (Node $node): Node => $node->kind === NodeType::SoftBreak ? self::standIn($c->w, $node, 'space', ' ') : $node,
             $children,
         );
         // A content that starts with a line break reads as a paragraph only behind the word.
@@ -1421,7 +1422,7 @@ final class Respell
         $takes = self::acrossCloserTakes($e, $outer, $closer, $word, $mark, $marks);
         $before = count($c->escapes);
         // A note's content is read behind its sigil, which the probe stands in for with a mark that opens nothing.
-        $sigil = $e->type === 'inline_footnote' ? self::standIn($c->w, $e, 'sigil', ';') : null;
+        $sigil = $e->kind === NodeType::InlineFootnote ? self::standIn($c->w, $e, 'sigil', ';') : null;
         $found = self::probeAcrossCloser($c, $e, $inlines, $flags, $sigil, $word, $takes);
         if ($found && $outer !== []) {
             self::reportOpeners($c, $before);
@@ -1450,7 +1451,7 @@ final class Respell
     ): Closure {
         $behind = [];
         foreach ($outer as $node) {
-            foreach ($node->type === 'text' ? [$node] : Compare::textsBelow($node) as $text) {
+            foreach ($node->kind === NodeType::Text ? [$node] : Compare::textsBelow($node) as $text) {
                 $behind[spl_object_id($text)] = true;
             }
         }
@@ -1505,7 +1506,7 @@ final class Respell
      */
     private static function unformable(Node $node, int $flags): bool
     {
-        if ($node->type !== 'span' || ($flags & Spell::IN_CELL) !== 0) {
+        if ($node->kind !== NodeType::Span || ($flags & Spell::IN_CELL) !== 0) {
             return false;
         }
 
@@ -1559,7 +1560,7 @@ final class Respell
      */
     private static function mayCross(Check $c, Node $e, int $flags): bool
     {
-        if ((!self::isPairedMark($e) && $e->type !== 'span' && $e->type !== 'inline_footnote') || !$e->hasChildren()) {
+        if ((!self::isPairedMark($e) && $e->kind !== NodeType::Span && $e->kind !== NodeType::InlineFootnote) || !$e->hasChildren()) {
             return false;
         }
         $opens = false;
@@ -1570,7 +1571,7 @@ final class Respell
             return false;
         }
 
-        return $e->type !== 'link' || self::canCrossLinkCloser($c->w, $e->children(), $flags);
+        return $e->kind !== NodeType::Link || self::canCrossLinkCloser($c->w, $e->children(), $flags);
     }
 
     /**
@@ -1625,7 +1626,7 @@ final class Respell
         $marks = $mark ?? '';
         foreach ($c->around as [$list, $at]) {
             $owner = $list[$at];
-            if (self::isPairedMark($owner) && $owner->type !== 'link') {
+            if (self::isPairedMark($owner) && $owner->kind !== NodeType::Link) {
                 $marks .= Compare::CLOSING_MARKS[$owner->type] ?? '';
             }
         }
@@ -1638,7 +1639,7 @@ final class Respell
      */
     private static function closingStandIn(Node $node, string $suffix): string
     {
-        return isset(Compare::BRACKETED[$node->type]) || $node->type === 'link' ? $suffix : str_repeat(';', strlen($suffix));
+        return isset(Compare::BRACKETED[$node->type]) || $node->kind === NodeType::Link ? $suffix : str_repeat(';', strlen($suffix));
     }
 
     /**
@@ -1670,12 +1671,12 @@ final class Respell
     {
         $children = $link->children();
         foreach ($children as $child) {
-            if ($child->type === 'link') {
+            if ($child->kind === NodeType::Link) {
                 return true;
             }
         }
 
-        return count($children) === 1 && $children[0]->type === 'text';
+        return count($children) === 1 && $children[0]->kind === NodeType::Text;
     }
 
     /**
@@ -1714,24 +1715,24 @@ final class Respell
         $pending = array_reverse(array_map(static fn (Node $node): array => [$node, $flags], $children));
         while (($item = array_pop($pending)) !== null) {
             [$node, $itemFlags] = $item;
-            if ($node->type === 'link') {
+            if ($node->kind === NodeType::Link) {
                 if (!self::settledTerminal($node) || self::canCrossLinkCloser($w, $node->children(), $itemFlags | Spell::IN_BRACKET)) {
                     return true;
                 }
 
                 continue;
             }
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 if (self::textCanCross($w, $node, $itemFlags, $brackets)) {
                     return true;
                 }
 
                 continue;
             }
-            if ($node->type !== 'strong' && $node->type !== 'emphasis') {
+            if ($node->kind !== NodeType::Strong && $node->kind !== NodeType::Emphasis) {
                 return true;
             }
-            $inside = $itemFlags | ($node->type === 'strong' ? Spell::IN_STRONG : Spell::IN_EMPHASIS);
+            $inside = $itemFlags | ($node->kind === NodeType::Strong ? Spell::IN_STRONG : Spell::IN_EMPHASIS);
             $kids = $node->children();
             for ($at = count($kids) - 1; $at >= 0; $at--) {
                 $pending[] = [$kids[$at], $inside];

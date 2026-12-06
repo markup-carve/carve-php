@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -62,11 +64,11 @@ trait PassesRules1
     private static function onlyPlain(array $group): bool
     {
         foreach ($group as $node) {
-            if ($node->type !== 'paragraph' || $node->field('metadata') !== null) {
+            if ($node->kind !== NodeType::Paragraph || $node->field('metadata') !== null) {
                 return false;
             }
             foreach ($node->children() as $child) {
-                if ($child->type !== 'text' || preg_match('/^[\p{L}\p{N} .,;:!?\-_~=*]*$/u', $child->value ?? '') !== 1) {
+                if ($child->kind !== NodeType::Text || preg_match('/^[\p{L}\p{N} .,;:!?\-_~=*]*$/u', $child->value ?? '') !== 1) {
                     return false;
                 }
             }
@@ -87,7 +89,7 @@ trait PassesRules1
     {
         if (
             !in_array($w->planWhy, ['line start [', 'depth cap'], true) || !$first || $w->groupFirst !== 0
-            || count($group) !== 1 || count($document->children()) !== 1 || $group[0]->type !== 'paragraph'
+            || count($group) !== 1 || count($document->children()) !== 1 || $group[0]->kind !== NodeType::Paragraph
             || $w->linkKeys !== [] || $w->abbreviations !== [] || ($w->options['extensions'] ?? []) !== []
         ) {
             return false;
@@ -263,11 +265,11 @@ trait PassesRules1
         $stack = $group;
         while (($node = array_pop($stack)) !== null) {
             // A term's first line starts behind its marker; its later lines read like paragraph text (C2-B-069).
-            if ($node->type === 'paragraph') {
+            if ($node->kind === NodeType::Paragraph) {
                 self::scanCaretLines($node->children(), true, $found);
-            } elseif ($node->type === 'definition_term') {
+            } elseif ($node->kind === NodeType::DefinitionTerm) {
                 self::scanCaretLines($node->children(), false, $found);
-            } elseif ($node->type === 'line') {
+            } elseif ($node->kind === NodeType::Line) {
                 self::testCaretLine($node->children(), 0, $found);
             }
             foreach ($node->slotLists() as $children) {
@@ -287,12 +289,12 @@ trait PassesRules1
     {
         $start = $lineStart;
         foreach ($nodes as $at => $node) {
-            if ($node->type === 'soft_break' || $node->type === 'hard_break') {
+            if ($node->kind === NodeType::SoftBreak || $node->kind === NodeType::HardBreak) {
                 $start = true;
 
                 continue;
             }
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 if ($start) {
                     self::testCaretLine($nodes, $at, $found);
                 }
@@ -318,14 +320,14 @@ trait PassesRules1
     private static function testCaretLine(array $nodes, int $at, array &$found): void
     {
         $node = $nodes[$at] ?? null;
-        if ($node === null || $node->type !== 'text') {
+        if ($node === null || $node->kind !== NodeType::Text) {
             return;
         }
         $value = $node->value ?? '';
         $line = preg_match('/^\^ [ \t]*[^ \t]/', $value) === 1;
         // The rule reads a line without its line comment, so a comment alone behind the caret is no content.
         $next = $nodes[$at + 1] ?? null;
-        $behind = $next !== null && !$next->isBreak() && !($next->type === 'comment' && $next->field('form') === 'line');
+        $behind = $next !== null && !$next->isBreak() && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
         if ($line || (preg_match('/^\^ [ \t]*$/', $value) === 1 && $behind)) {
             $found[spl_object_id($node)] = $node;
         }

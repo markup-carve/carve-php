@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -297,7 +298,7 @@ trait CompareRules1
     private static function leadingTexts(array $nodes, int $from): array
     {
         $texts = [];
-        for ($at = $from; ($nodes[$at] ?? null)?->type === 'text'; $at++) {
+        for ($at = $from; ($nodes[$at] ?? null)?->kind === NodeType::Text; $at++) {
             $texts[] = $nodes[$at];
         }
 
@@ -381,12 +382,12 @@ trait CompareRules1
             return;
         }
         $first = $nodes[$from] ?? null;
-        if (self::escapeLeadingOpener($c, self::leadingTexts($nodes, $from), $owner->type === 'line')) {
+        if (self::escapeLeadingOpener($c, self::leadingTexts($nodes, $from), $owner->kind === NodeType::Line)) {
             return;
         }
         $nodesCount = count($nodes);
         for ($at = $from + 1; $at < $nodesCount && !$nodes[$at]->isBreak(); $at++) {
-            if ($nodes[$at]->type === 'text' && self::escapeAt($c, $nodes[$at], 0)) {
+            if ($nodes[$at]->kind === NodeType::Text && self::escapeAt($c, $nodes[$at], 0)) {
                 return;
             }
         }
@@ -411,7 +412,7 @@ trait CompareRules1
     {
         $first = $nodes[0] ?? null;
         if (
-            $first?->type !== 'text' || $from === 0 || !($nodes[$from - 1] ?? null)?->isBreak()
+            $first?->kind !== NodeType::Text || $from === 0 || !($nodes[$from - 1] ?? null)?->isBreak()
             || ($owner->children()[0] ?? null) !== $first
         ) {
             return false;
@@ -425,7 +426,7 @@ trait CompareRules1
                     return false;
                 }
                 $line = '';
-            } elseif ($node->type === 'text') {
+            } elseif ($node->kind === NodeType::Text) {
                 $line .= $node->value ?? '';
             } else {
                 return false;
@@ -449,10 +450,10 @@ trait CompareRules1
             return false;
         }
         // C2-W-069: a pair braced for its content or place has no bare form; asking for one would only restart the rounds.
-        if ($node->type === 'emphasis' || $node->type === 'strong') {
+        if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
             return !$c->w->isBracedAnyway($node);
         }
-        if ($node->type === 'comment') {
+        if ($node->kind === NodeType::Comment) {
             return true;
         }
 
@@ -468,7 +469,7 @@ trait CompareRules1
             if ($at === null) {
                 return null;
             }
-            if ($at->type === 'text') {
+            if ($at->kind === NodeType::Text) {
                 return $at;
             }
             $children = $at->children();
@@ -578,7 +579,7 @@ trait CompareRules1
                 if ($inner !== null) {
                     $inner[] = $node;
                 }
-            } elseif ($node->type === 'text') {
+            } elseif ($node->kind === NodeType::Text) {
                 self::pairBrackets($node, $bare, $open, $closers);
             } else {
                 $children = $node->writtenInlines();

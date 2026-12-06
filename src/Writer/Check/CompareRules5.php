@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -27,7 +29,7 @@ trait CompareRules5
             $taken->start = $taken->offset;
             $taken->offset += strlen($taken->spelled);
             for (; $at->i < $to; $at->i++) {
-                $c->losses[] = [$es[$at->i], $es[$at->i]->type === 'text' ? 'value' : null];
+                $c->losses[] = [$es[$at->i], $es[$at->i]->kind === NodeType::Text ? 'value' : null];
             }
         }
     }
@@ -58,7 +60,7 @@ trait CompareRules5
     {
         $node = $nodes[$at] ?? null;
 
-        return $node?->type === 'code' && $node->field('attrs') === null && ($nodes[$at + 1] ?? null)?->type === 'code';
+        return $node?->kind === NodeType::Code && $node->field('attrs') === null && ($nodes[$at + 1] ?? null)?->kind === NodeType::Code;
     }
 
     /**
@@ -90,7 +92,7 @@ trait CompareRules5
      */
     private static function repairCommentCloser(Check $c, array $es, int $at, Node $expected, Node $actual): void
     {
-        if ($expected->type !== 'comment' || $actual->type !== 'comment' || $expected->field('form') !== 'line') {
+        if ($expected->kind !== NodeType::Comment || $actual->kind !== NodeType::Comment || $expected->field('form') !== 'line') {
             return;
         }
         $want = $expected->value ?? '';
@@ -106,7 +108,7 @@ trait CompareRules5
             return;
         }
         $before = $es[$at - 1] ?? null;
-        if ($before?->type !== 'text') {
+        if ($before?->kind !== NodeType::Text) {
             return;
         }
         foreach (self::bracketsBeforeComment($before->value ?? '') as $bracket) {
@@ -127,7 +129,7 @@ trait CompareRules5
     {
         $before = $es[$at - 1] ?? null;
         $value = $before->value ?? '';
-        if ($before?->type !== 'text' || !str_contains($value, '[{*{*')) {
+        if ($before?->kind !== NodeType::Text || !str_contains($value, '[{*{*')) {
             return false;
         }
         $open = strrpos($value, '[');
@@ -168,7 +170,7 @@ trait CompareRules5
             if ($node->isBreak()) {
                 return;
             }
-            if ($node->type !== 'text') {
+            if ($node->kind !== NodeType::Text) {
                 continue;
             }
             $value = $node->value ?? '';
@@ -297,7 +299,7 @@ trait CompareRules5
     {
         $expected = $es[$at->i] ?? null;
         $actual = $as[$at->j] ?? null;
-        if ($expected?->type !== 'text' || $actual?->type !== 'text' || $at->vi !== 0) {
+        if ($expected?->kind !== NodeType::Text || $actual?->kind !== NodeType::Text || $at->vi !== 0) {
             return false;
         }
         $kept = ltrim($expected->value ?? '', " \t");
@@ -380,7 +382,7 @@ trait CompareRules5
      */
     private static function resyncNextConstructLine(Check $c, array $es, array $as, Cursor $at): bool
     {
-        if (($es[$at->i] ?? null)?->type === 'text') {
+        if (($es[$at->i] ?? null)?->kind === NodeType::Text) {
             return false;
         }
         $i = self::nextBreak($es, $at->i + 1);
@@ -476,7 +478,7 @@ trait CompareRules5
      */
     public static function hasNoSpelling(WriterState $w, Node $node): bool
     {
-        return ($node->type === 'ruby' || $node->type === 'small_caps') && $w->isLost($node);
+        return ($node->kind === NodeType::Ruby || $node->kind === NodeType::SmallCaps) && $w->isLost($node);
     }
 
     /**
@@ -484,7 +486,7 @@ trait CompareRules5
      */
     private static function lostContent(Check $c, Node $node): array
     {
-        if ($node->type !== 'ruby') {
+        if ($node->kind !== NodeType::Ruby) {
             return $node->children();
         }
         $nodes = [];
@@ -560,7 +562,7 @@ trait CompareRules5
     {
         // A leading word keeps a spelling that starts like a block opener inline; the space keeps it apart from it.
         $read = self::parseChunk($w, self::LEAD . $w->spell->inlines($w, [$node], 0) . "\n")->children()[0] ?? null;
-        $inlines = $read?->type === 'paragraph' ? array_map(static fn (Node $n): array => $n->toArray(), $read->children()) : [];
+        $inlines = $read?->kind === NodeType::Paragraph ? array_map(static fn (Node $n): array => $n->toArray(), $read->children()) : [];
         $first = $inlines[0] ?? null;
         $value = is_string($first['value'] ?? null) ? $first['value'] : '';
         if (($first['type'] ?? null) !== 'text' || !str_starts_with($value, self::LEAD)) {
