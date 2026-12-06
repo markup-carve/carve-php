@@ -48,9 +48,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const CRASHES = [
-        'test-html-7624cd3f70' => 'carve-php#6687',
-    ];
+    public const CRASHES = [];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
