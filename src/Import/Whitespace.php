@@ -740,7 +740,7 @@ final class Whitespace
                 $previous?->isElement('br') && $node->isText() && $node->sourceStart >= 0
                 && $node->name !== '' && ($node->name[0] === "\n" || $node->name[0] === "\r")
             ) {
-                return $node;
+                return ($nodes[0] ?? null) === $previous ? $previous : $node;
             }
             $previous = $node;
         }
