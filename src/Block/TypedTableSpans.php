@@ -19,17 +19,32 @@ final class TypedTableSpans
 
     private int $headRows = 0;
 
+    private int $footStart = 0;
+
     /**
      * @param list<\MarkupCarve\Carve\Block\TableItem> $rows
+     * @param int|null $declaredHead
+     * @param int|null $declaredFoot
      */
-    public function prepare(array $rows): int
+    public function prepare(array $rows, ?int $declaredHead = null, ?int $declaredFoot = null): void
     {
-        $this->headRows = $this->countHeaderRows($rows);
+        $total = count($rows);
+        $this->headRows = min($declaredHead ?? $this->countHeaderRows($rows), $total);
+        $this->footStart = $declaredFoot === null || $declaredFoot <= 0
+            ? $total : max($this->headRows, $total - $declaredFoot);
         foreach ($rows as $rowIndex => $row) {
             $this->prepareRow($row, $rowIndex);
         }
+    }
 
+    public function headRows(): int
+    {
         return $this->headRows;
+    }
+
+    public function footStart(): int
+    {
+        return $this->footStart;
     }
 
     /**
@@ -127,7 +142,7 @@ final class TypedTableSpans
             return $target !== null && $target->rowspan === 1 && $target->col + $target->colspan === $column
                 ? $target : null;
         }
-        if ($row === 0 || $row === $this->headRows) {
+        if ($row === 0 || $row === $this->headRows || $row === $this->footStart) {
             return null;
         }
         $target = $this->previous[$column] ?? null;

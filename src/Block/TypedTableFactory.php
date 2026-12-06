@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell as ClosedCell;
 use MarkupCarve\Carve\Ast\Generated\TableColumn;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -32,18 +33,45 @@ final class TypedTableFactory
     public function create(Frame $frame): Table
     {
         $this->checkTable($frame);
-        $head = [];
-        $body = [];
-        $pendingComments = [];
-        $trailing = [];
-        $width = 0;
         $rows = [];
         foreach ($frame->rows as $item) {
             if ($item->isRow) {
                 $rows[] = $item;
             }
         }
-        $headCount = (new TypedTableSpans())->prepare($rows);
+        $headCount = TableBuilder::count($frame->attrs, 'header-rows');
+        $footCount = TableBuilder::count($frame->attrs, 'footer-rows');
+        $spans = new TypedTableSpans();
+        $spans->prepare($rows, $headCount, $footCount);
+        [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart());
+        $columns = $this->columns($width, $frame->attrs);
+        if ($headCount !== null) {
+            $frame->attrs?->removeExact('header-rows');
+        }
+        if ($footCount !== null) {
+            $frame->attrs?->removeExact('footer-rows');
+        }
+
+        return new Table(
+            $groups,
+            $columns,
+            attrs: $frame->attrs?->finishTyped(),
+            pos: $this->positions?->typedPosition($frame->start, $frame->end),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    /**
+     * @return array{list<\MarkupCarve\Carve\Ast\Node>, int}
+     */
+    private function groups(Frame $frame, int $headCount, int $footStart): array
+    {
+        $head = [];
+        $body = [];
+        $foot = [];
+        $pendingComments = [];
+        $trailing = [];
+        $width = 0;
         $rowIndex = 0;
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
@@ -56,10 +84,12 @@ final class TypedTableFactory
                 continue;
             }
             if ($pendingComments !== []) {
-                if ($head !== [] && $body === []) {
-                    array_push($head, ...$pendingComments);
+                if ($foot !== []) {
+                    array_push($foot, ...$pendingComments);
                 } elseif ($body !== []) {
                     array_push($body, ...$pendingComments);
+                } elseif ($head !== []) {
+                    array_push($head, ...$pendingComments);
                 } else {
                     array_push($trailing, ...$pendingComments);
                 }
@@ -70,6 +100,8 @@ final class TypedTableFactory
             $row = $this->row($item);
             if ($rowIndex < $headCount) {
                 $head[] = $row;
+            } elseif ($rowIndex >= $footStart) {
+                $foot[] = $row;
             } else {
                 $body[] = $row;
             }
@@ -83,16 +115,12 @@ final class TypedTableFactory
         if ($body !== []) {
             $groups[] = new TableBody($body, pos: $this->groupPosition($body));
         }
+        if ($foot !== []) {
+            $groups[] = new TableFoot($foot, pos: $this->groupPosition($foot));
+        }
         array_push($groups, ...$trailing);
-        $columns = $this->columns($width, $frame->attrs);
 
-        return new Table(
-            $groups,
-            $columns,
-            attrs: $frame->attrs?->finishTyped(),
-            pos: $this->positions?->typedPosition($frame->start, $frame->end),
-            lang: $frame->attrs?->lang,
-        );
+        return [$groups, $width];
     }
 
     private function checkTable(Frame $frame): void
@@ -100,7 +128,7 @@ final class TypedTableFactory
         if ($frame->delimited !== '') {
             throw new LogicException('Typed delimited rows are not implemented');
         }
-        foreach (['header-rows', 'footer-rows', 'body-rows', 'body-header-rows', 'body-header-cols'] as $key) {
+        foreach (['body-rows', 'body-header-rows', 'body-header-cols'] as $key) {
             if ($frame->attrs?->exact($key) !== null) {
                 throw new LogicException('Typed table section counts are not implemented');
             }

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
@@ -421,6 +422,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(TableHead::class, $table->children[0]);
         self::assertCount(2, $table->children[0]->children);
         self::assertSame(2, $table->children[0]->children[1]->children[0]->colspan);
+    }
+
+    public function testExplicitTableCountsBuildHeadBodyAndFoot(): void
+    {
+        $source = "{header-rows=1 footer-rows=1}\n| a |\n| b |\n| c |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertInstanceOf(TableHead::class, $table->children[0]);
+        self::assertInstanceOf(TableBody::class, $table->children[1]);
+        self::assertInstanceOf(TableFoot::class, $table->children[2]);
+        self::assertNull($table->attrs);
     }
 
     public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void
