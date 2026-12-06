@@ -29,6 +29,8 @@ use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -254,6 +256,7 @@ final class TypedNotes
             || $node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
             || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
+            || $node instanceof LineBlock || $node instanceof Line
             || $node instanceof DefinitionList || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
         ) {
             return [$node->attrs, $node->children];

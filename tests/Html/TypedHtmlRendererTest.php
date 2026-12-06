@@ -105,6 +105,11 @@ final class TypedHtmlRendererTest extends TestCase
                 . "[^a]: ::: warning \"In a note\"\n    w\n    :::\n",
                 new Options(idPrefix: 'p-'),
             ],
+            'line blocks' => [
+                "::: |\nline one\n  indented  twice\n\n\tstanza two\\\nafter a break `code`\n:::\n\n"
+                . "{.v}\n::: |\n   lead ![i](i.png)\n:::\n",
+                null,
+            ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }
@@ -122,7 +127,7 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = "::: |\nline one\nline two\n:::\n";
+        $source = "![a](x.png)\n^ A caption\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));

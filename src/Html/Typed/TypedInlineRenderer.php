@@ -40,6 +40,7 @@ use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Html\VerseText;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -87,6 +88,8 @@ final class TypedInlineRenderer
      */
     public array $linkDefs = [];
 
+    private ?VerseText $verseText = null;
+
     private string $softBreak;
 
     private string $hardBreak;
@@ -127,6 +130,51 @@ final class TypedInlineRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * C2-H-043: one line of a line block, its whitespace kept. A line with an element that holds inlines or with a
+     * comment takes the engine path, whose verse state reaches into nested lists.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function verseLine(array $nodes): string
+    {
+        $this->verseText ??= new VerseText();
+        $out = '';
+        $lead = true;
+        foreach ($nodes as $node) {
+            $written = strlen($out);
+            if ($node instanceof Text) {
+                $out .= $this->verseText->write($node->value, $lead);
+            } elseif ($node instanceof SoftBreak) {
+                $out .= $this->softBreak;
+            } else {
+                $out .= $this->verseLeaf($node);
+            }
+            // A node that writes nothing leaves the lead of the line in place.
+            $lead = $lead && strlen($out) === $written;
+        }
+
+        return $out;
+    }
+
+    /**
+     * An inline of a line that holds no inlines of its own, which verse does not change.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function verseLeaf(InlineContent $node): string
+    {
+        if (
+            $node instanceof HardBreak || $node instanceof Code || $node instanceof SmartPunctuation
+            || $node instanceof Image || $node instanceof Math || $node instanceof NonBreakingSpace
+            || $node instanceof RawInline || $node instanceof LiteralInline || $node instanceof CriticComment
+        ) {
+            return $this->other($node);
+        }
+
+        throw new UnsupportedNode();
     }
 
     /**
