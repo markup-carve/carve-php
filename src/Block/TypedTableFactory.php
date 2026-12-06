@@ -27,12 +27,18 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedTableFactory
 {
+    /**
+     * @var array<int, array{0: int, 1: int}>
+     */
+    private array $joinedRowRanges = [];
+
     public function __construct(private ?TreeEncoder $positions, private TypedInlineFactory $inlines)
     {
     }
 
     public function create(Frame $frame): Table
     {
+        $this->joinedRowRanges = [];
         $this->checkTable($frame);
         $rows = [];
         foreach ($frame->rows as $item) {
@@ -271,7 +277,12 @@ final class TypedTableFactory
             $cells[] = $cell instanceof ClosedCell && $cell->span === null ? $cell->withHeader(true) : $cell;
         }
 
-        return $row->withChildren($cells);
+        $closed = $row->withChildren($cells);
+        if (isset($this->joinedRowRanges[spl_object_id($row)])) {
+            $this->joinedRowRanges[spl_object_id($closed)] = $this->joinedRowRanges[spl_object_id($row)];
+        }
+
+        return $closed;
     }
 
     /**
@@ -328,12 +339,9 @@ final class TypedTableFactory
 
     private function checkRow(TableItem $item): void
     {
-        if ($item->cont !== []) {
-            throw new LogicException('Typed table continuations are not implemented');
-        }
         foreach ($item->cells as $cell) {
-            if ($cell->joined || count($cell->lines) > 2) {
-                throw new LogicException('Typed joined table cells are not implemented');
+            if (!$cell->joined && count($cell->lines) > 2) {
+                throw new LogicException('Typed table cell fragments are invalid');
             }
         }
     }
@@ -345,12 +353,17 @@ final class TypedTableFactory
             $children[] = $this->cell($cell);
         }
 
-        return new TableRow(
+        $row = new TableRow(
             $children,
             attrs: $item->attrs?->finishTyped(),
-            pos: $this->positions?->typedPosition($item->start, $item->end),
+            pos: $item->cont === [] ? $this->positions?->typedPosition($item->start, $item->end) : null,
             lang: $item->attrs?->lang,
         );
+        if ($item->cont !== []) {
+            $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
+        }
+
+        return $row;
     }
 
     private function cell(TableCell $cell): ClosedCell
@@ -364,7 +377,9 @@ final class TypedTableFactory
             );
         }
         $paragraph = new CellParagraph([]);
-        if ($cell->ce > $cell->cs) {
+        if ($cell->joined) {
+            $paragraph = new CellParagraph($this->joinedInline($cell));
+        } elseif ($cell->ce > $cell->cs) {
             $content = new Frame(Frame::PARAGRAPH, $cell->cs);
             $content->spans = [$cell->cs, $cell->ce];
             $paragraph = new CellParagraph(
@@ -381,9 +396,44 @@ final class TypedTableFactory
             align: $cell->align,
             valign: $cell->valign,
             attrs: $cell->attrs?->finishTyped(),
-            pos: $this->positions?->typedPosition($cell->start, $cell->end),
+            pos: $cell->joined || $cell->start < 0 || $cell->end < $cell->start
+                ? null : $this->positions?->typedPosition($cell->start, $cell->end),
             lang: $cell->attrs?->lang,
         );
+    }
+
+    /**
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function joinedInline(TableCell $cell): array
+    {
+        $value = '';
+        $first = null;
+        $last = null;
+        for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
+            $start = $cell->lines[$at];
+            $end = $cell->lines[$at + 1];
+            $frame = new Frame(Frame::PARAGRAPH, $start);
+            $frame->spans = [$start, $end];
+            $nodes = $this->inlines->plainInline($frame);
+            if ($nodes === []) {
+                continue;
+            }
+            if (count($nodes) !== 1 || !$nodes[0] instanceof Text) {
+                throw new LogicException('Tokenized table continuations need typed closure');
+            }
+            $value .= ($value === '' ? '' : ' ') . $nodes[0]->value;
+            $first ??= $start;
+            $last = $end;
+        }
+        if ($first === null) {
+            return [];
+        }
+        $position = count($cell->lines) === 2 ? $this->positions?->typedPosition($first, $last) : null;
+
+        return [new Text($value, pos: $position)];
     }
 
     /**
@@ -391,12 +441,24 @@ final class TypedTableFactory
      */
     private function groupPosition(array $rows): ?Position
     {
-        $first = $rows[0]->pos;
-        $last = $rows[count($rows) - 1]->pos;
-        if ($first === null || $last === null) {
+        $start = $this->rowRange($rows[0]);
+        $end = $this->rowRange($rows[count($rows) - 1]);
+        if ($start === null || $end === null) {
             return null;
         }
 
-        return $this->positions?->typedPosition($first->startOffset, $last->endOffset);
+        return $this->positions?->typedPosition($start[0], $end[1]);
+    }
+
+    /**
+     * @return array{0: int, 1: int}|null
+     */
+    private function rowRange(TableRow|Comment $node): ?array
+    {
+        if ($node->pos !== null) {
+            return [$node->pos->startOffset, $node->pos->endOffset];
+        }
+
+        return $this->joinedRowRanges[spl_object_id($node)] ?? null;
     }
 }

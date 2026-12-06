@@ -141,6 +141,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('comment', $sink->root->children[1]->type()->value);
     }
 
+    public function testPipeTableContinuationJoinsReadonlyCellText(): void
+    {
+        $source = "| a | b |\n+ c | d |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        $row = $table->children[0]->children[0];
+        self::assertNull($row->pos);
+        self::assertSame('a c', $row->children[0]->children[0]->children[0]->value);
+        self::assertSame('b d', $row->children[1]->children[0]->children[0]->value);
+        self::assertSame(strlen($source) - 1, $table->children[0]->pos?->endOffset);
+    }
+
     public function testHardBreakModeFlowsThroughNestedTypedFrames(): void
     {
         $source = "::: \\\n> a\n> b\n:::\n";

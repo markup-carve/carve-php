@@ -150,7 +150,70 @@ final class TypedTableSpans
             $current[$column] = $target;
             $column++;
         }
+        $this->joinContinuations($row, $current, $rowIndex);
         $this->previous = $current;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TableItem $row
+     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cover
+     * @param int $rowIndex
+     */
+    private function joinContinuations(TableItem $row, array &$cover, int $rowIndex): void
+    {
+        $joins = [];
+        foreach ($row->cont as $line => $fragments) {
+            $slots = $row->contSlots[$line] ?? [];
+            $header = $this->continuationHeader($row->cells, $cover);
+            for ($at = 0, $count = count($fragments); $at + 1 < $count; $at += 2) {
+                $column = intdiv($at, 2);
+                if (!isset($cover[$column])) {
+                    $cell = new TableCell($slots[$column] ?? $fragments[$at], -1);
+                    $cell->row = $rowIndex;
+                    $cell->col = $column;
+                    $cell->header = $header;
+                    $row->cells[$column] = $cell;
+                    $cover[$column] = $cell;
+                }
+                if ($fragments[$at + 1] > $fragments[$at]) {
+                    $cover[$column]->joined = true;
+                    $joins[$column][] = [$cover[$column], $fragments[$at], $fragments[$at + 1], $line + 1];
+                }
+            }
+        }
+        ksort($joins);
+        foreach ($joins as $column => $pieces) {
+            foreach ($pieces as [$cell, $start, $end, $line]) {
+                if ($cell->wrapAt === [] && $cell->lines !== []) {
+                    $cell->wrapAt[] = [0, 0];
+                }
+                $cell->lines[] = $start;
+                $cell->lines[] = $end;
+                $cell->wrapAt[] = [$line, $rowIndex - $cell->row, $column - $cell->col];
+            }
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Block\TableCell> $cells
+     * @param array<int, \MarkupCarve\Carve\Block\TableCell> $cover
+     */
+    private function continuationHeader(array $cells, array $cover): bool
+    {
+        if ($cells === []) {
+            return false;
+        }
+        foreach ($cells as $column => $cell) {
+            if ($cell->mark === '^') {
+                return false;
+            }
+            $visible = $cell->mark === '<' ? ($cover[$column] ?? $cell) : $cell;
+            if (!$visible->header) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
