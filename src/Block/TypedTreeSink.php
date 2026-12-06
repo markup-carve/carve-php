@@ -16,7 +16,10 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
-use MarkupCarve\Carve\Resolve\TypedHeadingIds;
+use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Resolve\TypedDefinitions;
+use MarkupCarve\Carve\Resolve\TypedResolver;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -47,7 +50,7 @@ final class TypedTreeSink implements Sink
 
     private InlineContext $context;
 
-    private bool $hasHeading = false;
+    private TypedDefinitions $definitions;
 
     /**
      * @var list<\MarkupCarve\Carve\Block\Frame>
@@ -62,6 +65,7 @@ final class TypedTreeSink implements Sink
     ) {
         $this->findings = new TypedFindings($source);
         $this->context = new InlineContext();
+        $this->definitions = new TypedDefinitions();
         $this->leaves = new TypedLeafFactory($source, $positions, $this->findings);
     }
 
@@ -102,7 +106,6 @@ final class TypedTreeSink implements Sink
         ) {
             $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
             $builder->place($frame->handle, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
-            $this->hasHeading = $this->hasHeading || $frame->kind === Frame::HEADING;
             if ($frame->kind === Frame::SNIPPET_DEF) {
                 $this->hasSnippetDefinition = true;
                 $this->findings->snippetDefinition($frame);
@@ -118,7 +121,7 @@ final class TypedTreeSink implements Sink
         $this->recordLeafFindings($frame);
         $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
         if (($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) && $node instanceof Node) {
-            $this->define($node);
+            $this->define($node, $parent->kind === Frame::DOCUMENT);
             $this->hasDefinition = true;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
@@ -160,13 +163,16 @@ final class TypedTreeSink implements Sink
         }
         if ($frame->kind === Frame::DOCUMENT) {
             $this->leaves->useContext($this->context);
-            // Ids authored on cells and rows are reserved before heading ids are generated.
-            $this->closeLeaves($builder);
-            if ($this->hasHeading && $this->headingIds !== 'off') {
-                (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
-            }
+            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source)))
+                ->resolve($builder);
             $children = $this->closedChildren($builder);
-            $root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
+            $root = new Document(
+                $this->leaves->blockChildren($children),
+                '2.0',
+                strlen($this->source),
+                stages: $this->includeResolverConfigured
+                    ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,
+            );
             $this->root = $root;
             $this->recordIncludeFindings();
             $this->findings->finishDefinitions();
@@ -180,6 +186,9 @@ final class TypedTreeSink implements Sink
         }
         if ($frame->kind === Frame::FOOTNOTE) {
             $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
+            if ($parent->frame->kind === Frame::DOCUMENT) {
+                $this->definitions->addFootnote(Utf8::repairIfNeeded($frame->value), $builder);
+            }
         }
         // Titles are inline content too: every container closes once the definitions are known.
         $parent->append($builder, $frame->start);
@@ -193,13 +202,22 @@ final class TypedTreeSink implements Sink
         }
     }
 
-    private function define(Node $definition): void
+    /**
+     * The inline pass sees every definition (C2-I-125); references resolve against top-level ones only.
+     */
+    private function define(Node $definition, bool $topLevel): void
     {
         if ($definition instanceof LinkReferenceDefinition) {
             $this->context->linkKeys[Chars::fold($definition->key)] = true;
+            if ($topLevel) {
+                $this->definitions->addLink($definition);
+            }
         } elseif ($definition instanceof AbbreviationDef) {
             // C2-B-084: the first definition of a term counts.
             $this->context->abbreviations[Chars::fold($definition->key)] ??= $definition->expansion;
+            if ($topLevel) {
+                $this->definitions->addAbbreviation($definition);
+            }
         }
     }
 
@@ -212,20 +230,6 @@ final class TypedTreeSink implements Sink
             $node = $frame->handle;
             if ($node instanceof IncludeNode) {
                 $this->findings->includeWithoutResolver($frame, $node);
-            }
-        }
-    }
-
-    private function closeLeaves(TypedFrameBuilder $builder): void
-    {
-        foreach ($builder->children as $at => $child) {
-            if (!$child instanceof TypedFrameBuilder) {
-                continue;
-            }
-            if ($child->leaf && $child->caption === null) {
-                $builder->children[$at] = $this->closePending($child);
-            } elseif (!$child->leaf) {
-                $this->closeLeaves($child);
             }
         }
     }

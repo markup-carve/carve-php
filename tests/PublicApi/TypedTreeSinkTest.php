@@ -6,11 +6,14 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
@@ -25,6 +28,8 @@ use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
@@ -93,6 +98,42 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('guide', $cellLink->key);
         $captionLink = $table->caption?->children[0]->children[1];
         self::assertInstanceOf(Link::class, $captionLink);
+    }
+
+    public function testFootnotesNumberBodyFirstThenNotesInOrder(): void
+    {
+        $source = "a [^b] ^[in [^c]] [^c] [^b]\n\n[^b]: B\n\n[^c]: C\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $numbers = [];
+        foreach ((new NodeWalker($sink->root))->walk() as $node) {
+            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+                $numbers[] = $node->number;
+            }
+        }
+        self::assertSame([1, 2, 3, 1], $numbers);
+    }
+
+    public function testNumberedFigureCaptionsReachPanelCrossReferences(): void
+    {
+        $source = "{#t}\n::: figure\n{#t-a}\n| a |\n^ (a) One\n:::\n^ Table #: Both\n\nSee </#t-a>.";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $numbers = [];
+        $hrefs = [];
+        foreach ((new NodeWalker($sink->root))->walk() as $node) {
+            if ($node instanceof CaptionNumber) {
+                $numbers[] = $node->n;
+            } elseif ($node instanceof Xref) {
+                $hrefs[] = $node->href;
+            }
+        }
+        self::assertSame([1], $numbers);
+        self::assertSame(['#t-a'], $hrefs);
     }
 
     public function testAttributeParagraphKeepsItsSourcePlaceBeforeAComment(): void

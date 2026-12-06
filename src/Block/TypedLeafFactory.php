@@ -74,6 +74,17 @@ final class TypedLeafFactory
         $this->inlines->useContext($context);
     }
 
+    /**
+     * @param array<int> $spans
+     * @param int $mode
+     *
+     * @return list<\MarkupCarve\Carve\Node>
+     */
+    public function pair(array $spans, int $mode): array
+    {
+        return $this->inlines->pair($spans, $mode);
+    }
+
     public function create(Frame $frame): Node
     {
         return match ($frame->kind) {

@@ -39,6 +39,13 @@ final class TypedInlineFactory
 {
     private InlineContext $context;
 
+    /**
+     * Contents paired ahead of closure, by spans and mode.
+     *
+     * @var array<string, list<\MarkupCarve\Carve\Node>>
+     */
+    private array $paired = [];
+
     private TypedInlineFreezer $freezer;
 
     public function __construct(private string $source, private ?TreeEncoder $positions, ?TypedFindings $findings = null)
@@ -182,8 +189,26 @@ final class TypedInlineFactory
     public function plainInline(Frame $frame, bool $hardBreaks = false, int $mode = 0): array
     {
         $mode |= $hardBreaks ? Scanner::HARD_BREAKS : 0;
+        $key = implode(',', $frame->spans) . ':' . $mode;
+        $nodes = $this->paired[$key] ?? InlineRunner::parse($this->source, $frame->spans, $this->context, 0, $mode);
+        unset($this->paired[$key]);
 
-        return $this->freezer->freezeAll(InlineRunner::parse($this->source, $frame->spans, $this->context, 0, $mode));
+        return $this->freezer->freezeAll($nodes);
+    }
+
+    /**
+     * Pairs a content ahead of its closure, so resolution can fill in its results first.
+     *
+     * @param array<int> $spans
+     * @param int $mode Scanner mode bits.
+     *
+     * @return list<\MarkupCarve\Carve\Node>
+     */
+    public function pair(array $spans, int $mode): array
+    {
+        $key = implode(',', $spans) . ':' . $mode;
+
+        return $this->paired[$key] ??= array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
     }
 
     private function attributes(Frame $frame): ?Attributes
