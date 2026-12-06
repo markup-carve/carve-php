@@ -32,6 +32,14 @@ final class ReadonlyInput
     private int $expansionBudget = 0;
 
     /**
+     * @param bool $jsonObjects Keep the objects of JSON payloads as objects, as the canonical JSON and a JSON tree need:
+     *   an empty one is `{}` there, not `[]`. The writer reads them as arrays.
+     */
+    public function __construct(private bool $jsonObjects = false)
+    {
+    }
+
+    /**
      * @return array<string, DecodedValue>
      */
     public function tree(Document $document): array
@@ -158,7 +166,7 @@ final class ReadonlyInput
             return $this->node($value);
         }
         if ($value instanceof JsonValue) {
-            return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
+            return json_decode($value->json, !$this->jsonObjects, 4096, JSON_THROW_ON_ERROR);
         }
         if ($value instanceof BackedEnum) {
             return $value->value;
@@ -168,7 +176,8 @@ final class ReadonlyInput
         }
         $fields = get_object_vars($value);
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
-            return $this->list($fields['items']);
+            // A map of a value object: data, slots and metadata fields are JSON objects.
+            return $this->jsonObjects ? (object)$this->list($fields['items']) : $this->list($fields['items']);
         }
         $out = [];
         foreach ($fields as $field => $item) {
@@ -177,6 +186,6 @@ final class ReadonlyInput
             }
         }
 
-        return $out;
+        return $this->jsonObjects && $out === [] ? (object)[] : $out;
     }
 }

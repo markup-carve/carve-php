@@ -158,8 +158,8 @@ final class EditorSession
     private function build(string $source, int $revision, ?array $fast, array $changes = []): array
     {
         if ($fast === null) {
-            $parsed = Engine::parseWithLayout($source, $this->options ?? []);
-            $ast = json_decode(Engine::encodeTree($parsed->tree), true, 512, JSON_THROW_ON_ERROR);
+            $parsed = Carve::parseWithLayout($source, $this->options);
+            $ast = json_decode(Carve::encodeTree($parsed->tree), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($ast)) {
                 throw new InvalidArgumentException('Parsed tree must be an object.');
             }

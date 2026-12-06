@@ -48,6 +48,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -75,6 +76,7 @@ final class TypedInlineFreezer
     public function __construct(
         private ?TypedPositions $positions,
         private ?TypedFindings $findings = null,
+        private ?LayoutFacts $layout = null,
     ) {
     }
 
@@ -124,6 +126,11 @@ final class TypedInlineFreezer
         }
         $attrs = isset($f['attrs']) ? $this->attrs($f['attrs']) : null;
         $closed = $this->closed($node, $attrs, $pos);
+        $refEnd = $node->layout['refEnd'] ?? null;
+        if (is_int($refEnd) && $node->kind !== null) {
+            // C2-L-049: where the reference of a link or image closes.
+            $this->layout?->add($node->kind, $node->start, $node->end, ['refEnd' => $refEnd]);
+        }
         if ($attrs?->id !== null && $closed instanceof AstNode) {
             $this->findings?->authoredNode($closed, $f['attrs'], $node->start, $node->end);
         }

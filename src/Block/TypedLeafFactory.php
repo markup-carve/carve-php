@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -61,11 +62,15 @@ final class TypedLeafFactory
 
     private TypedTableFactory $tables;
 
-    public function __construct(private string $source, bool $withPositions = true, ?TypedFindings $findings = null)
-    {
+    public function __construct(
+        private string $source,
+        bool $withPositions = true,
+        ?TypedFindings $findings = null,
+        private ?LayoutFacts $layout = null,
+    ) {
         $this->positions = $withPositions ? new TypedPositions($source) : null;
-        $this->inlines = new TypedInlineFactory($source, $this->positions, $findings);
-        $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings);
+        $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout);
+        $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings, $layout);
     }
 
     public function useContext(InlineContext $context): void
@@ -175,6 +180,10 @@ final class TypedLeafFactory
     private function includeNode(Frame $frame): IncludeNode
     {
         $fields = $frame->include;
+        $spelling = $fields["\0spelling"] ?? null;
+        if (is_array($spelling)) {
+            $this->fact(NodeType::IncludeNode, $frame->start, $frame->end, ['optionSpelling' => array_filter($spelling, is_string(...))]);
+        }
         $path = $fields['path'] ?? null;
         if (!is_string($path)) {
             throw new LogicException('Include path is missing');
@@ -335,6 +344,9 @@ final class TypedLeafFactory
         $content = new Frame(Frame::PARAGRAPH, $start);
         $content->spans = [$start, $end];
         $children = $end <= $start ? [] : $this->inlines->plainInline($content, mode: Scanner::LINE_BLOCK);
+        if ($lazyComments !== []) {
+            $this->fact(NodeType::Line, $start, $lazyComments[count($lazyComments) - 1][1], ['lazyComments' => $lazyComments]);
+        }
         foreach ($lazyComments as [$commentStart, $commentEnd, $value]) {
             $children[] = new Comment(
                 form: 'line',
@@ -401,12 +413,7 @@ final class TypedLeafFactory
     public function container(Frame $frame, array $children): Node
     {
         return match ($frame->kind) {
-            Frame::QUOTE => new BlockQuote(
-                children: $this->blockChildren($children),
-                attrs: $this->attributes($frame),
-                pos: $this->position($frame),
-                lang: $frame->attrs?->lang,
-            ),
+            Frame::QUOTE => $this->quote($frame, $children),
             Frame::FOOTNOTE => new Footnote(
                 children: $this->blockChildren($children),
                 key: Utf8::repairIfNeeded($frame->value),
@@ -441,6 +448,23 @@ final class TypedLeafFactory
     }
 
     /**
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     */
+    private function quote(Frame $frame, array $children): BlockQuote
+    {
+        // C2-L-017
+        $this->fact(NodeType::BlockQuote, $frame->start, $frame->end, ['fenced' => false]);
+
+        return new BlockQuote(
+            children: $this->blockChildren($children),
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    /**
      * Close a basic fenced container after its children have become readonly.
      *
      * @param \MarkupCarve\Carve\Block\Frame $frame
@@ -462,8 +486,14 @@ final class TypedLeafFactory
             $attrs->classes[] = $frame->sigilClass;
         }
         $blocks = $this->blockChildren($children);
+        $kind = NodeType::tryFrom($frame->node);
+        if ($kind === NodeType::BlockQuote) {
+            $this->fact($kind, $frame->start, $frame->end, ['fenced' => true]);
+        } elseif ($kind !== null && in_array('hardbreaks', $attrs->classes, true)) {
+            $this->fact($kind, $frame->start, $frame->end, ['hardBreakOpener' => $frame->sigilClass === 'hardbreaks']);
+        }
 
-        return match (NodeType::tryFrom($frame->node)) {
+        return match ($kind) {
             NodeType::Div => new Div(
                 children: $blocks,
                 title: $title,
@@ -543,6 +573,10 @@ final class TypedLeafFactory
         ) {
             $value = (int)$written;
             $frame->attrs->remove('start');
+        }
+        if ($marker->ordered) {
+            // C2-L-016: the form of the first marker.
+            $this->fact(NodeType::ListNode, $frame->start, $frame->end, ['bare' => $marker->value < 0]);
         }
         $typed = $marker->ordered
             ? new ListNodeMarkerOrdered('ordered', $marker->style, $marker->delimiter, $value === 1 ? null : $value)
@@ -638,6 +672,19 @@ final class TypedLeafFactory
     private function position(Frame $frame): ?Position
     {
         return $this->positions?->typedPosition($frame->start, $frame->end);
+    }
+
+    /**
+     * C2-L-016 to C2-L-018: a fact only the parse knows, for the source-layout record.
+     *
+     * @param \MarkupCarve\Carve\Ast\NodeType $kind
+     * @param int $start
+     * @param int $end
+     * @param array<string, bool|int|string|array<array-key, int|string|array<array-key, int|string>>> $facts
+     */
+    private function fact(NodeType $kind, int $start, int $end, array $facts): void
+    {
+        $this->layout?->add($kind, $start, $end, $facts);
     }
 
     private function body(Frame $frame): string

@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Resolve\TypedResolver;
@@ -62,11 +63,12 @@ final class TypedTreeSink implements Sink
         bool $positions = true,
         private string $headingIds = 'keep-case',
         private bool $includeResolverConfigured = false,
+        ?LayoutFacts $layout = null,
     ) {
         $this->findings = new TypedFindings($source);
         $this->context = new InlineContext();
         $this->definitions = new TypedDefinitions();
-        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings);
+        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout);
     }
 
     public function enter(Frame $frame, Frame $parent): void

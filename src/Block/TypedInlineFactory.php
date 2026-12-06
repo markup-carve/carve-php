@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Inline\TypedInlineFreezer;
+use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
 
@@ -50,11 +51,15 @@ final class TypedInlineFactory
 
     private bool $repair;
 
-    public function __construct(private string $source, private ?TypedPositions $positions, ?TypedFindings $findings = null)
-    {
+    public function __construct(
+        private string $source,
+        private ?TypedPositions $positions,
+        ?TypedFindings $findings = null,
+        private ?LayoutFacts $layout = null,
+    ) {
         $this->context = new InlineContext();
         $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
-        $this->freezer = new TypedInlineFreezer($positions, $findings);
+        $this->freezer = new TypedInlineFreezer($positions, $findings, $layout);
     }
 
     /**
@@ -159,6 +164,7 @@ final class TypedInlineFactory
             pos: $this->position($caption),
         );
         $position = $this->positions?->typedPosition($frame->start, $caption->end);
+        $this->layout?->extend($target->type(), $frame->start, $frame->end, $caption->end);
 
         return match (true) {
             $target instanceof CodeBlock => $target->withCaption($closed)->withPos($position),

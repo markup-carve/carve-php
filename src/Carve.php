@@ -8,11 +8,7 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Block\BlockParser;
-use MarkupCarve\Carve\Block\TypedTreeSink;
-use MarkupCarve\Carve\Diagnostics\Cap;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -21,13 +17,17 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Include\TypedDependencies;
+use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Resolve\TypedPlainText;
+use MarkupCarve\Carve\Resolve\TypedTableGrid;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\WriteResult;
-use SplObjectStorage;
 
 /**
  * The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree
@@ -85,6 +85,12 @@ final class Carve
      */
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
     {
+        $parse = new TypedParse($options === null
+            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
+            : $options->toInternalFor(['parse', 'resolve']));
+        if ($positions && $parse->takes($source)) {
+            return $parse->withLayout($source);
+        }
         $parsed = Engine::parseWithLayout($source, $options ?? []);
 
         return new LayoutResult(
@@ -292,7 +298,14 @@ final class Carve
      */
     public static function includeDependencies(Document|string $input, ?TypedOptions $options = null): array
     {
-        return Engine::includeDependencies(is_string($input) ? $input : TypedTree::toInternal($input), $options ?? []);
+        if (is_string($input)) {
+            return Engine::includeDependencies($input, $options ?? []);
+        }
+        $opts = $options === null
+            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
+            : $options->toInternalFor(['parse', 'resolve']);
+
+        return (new TypedDependencies())->of($input, $opts->includeFile);
     }
 
     /**
@@ -394,7 +407,7 @@ final class Carve
      */
     public static function treeFingerprint(Document $tree): string
     {
-        return Engine::treeFingerprint(TypedSources::internal($tree));
+        return TreePatch::fingerprint(self::encodeTree($tree));
     }
 
     /**
@@ -405,7 +418,7 @@ final class Carve
      */
     public static function diffTree(Document $a, Document $b): array
     {
-        return Engine::diffTree(TypedSources::internal($a), TypedSources::internal($b));
+        return TreePatch::diff(self::encodeTree($a), self::encodeTree($b));
     }
 
     /**
@@ -427,7 +440,7 @@ final class Carve
             $treeOptions['fingerprint'] = $fingerprint;
         }
 
-        return TypedTree::fromInternal(Engine::applyPatch(TypedSources::internal($tree), $patch, $treeOptions), null);
+        return TypedTree::fromInternal(Engine::applyPatch(self::encodeTree($tree), $patch, $treeOptions), null);
     }
 
     /**
@@ -435,7 +448,7 @@ final class Carve
      */
     public static function encodeTree(Document $tree): string
     {
-        return Engine::encodeTree(TypedSources::internal($tree));
+        return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($tree));
     }
 
     /**
@@ -443,7 +456,7 @@ final class Carve
      */
     public static function encodeEnvelope(Document $tree): string
     {
-        return Engine::encodeEnvelope(TypedSources::internal($tree));
+        return (new Envelope())->json((new ReadonlyInput(jsonObjects: true))->tree($tree));
     }
 
     /**
@@ -488,7 +501,7 @@ final class Carve
 
             return;
         }
-        Engine::validateTree(TypedTree::toInternal($tree), $treeOptions);
+        Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), $treeOptions);
     }
 
     /**
@@ -501,7 +514,7 @@ final class Carve
     {
         $list = $nodes instanceof TypedNode ? [$nodes] : $nodes;
 
-        return Engine::plainText(array_map(static fn (TypedNode $node): Node => TypedTree::toInternal($node), $list));
+        return (new TypedPlainText())->of($list);
     }
 
     /**
@@ -522,21 +535,8 @@ final class Carve
         if (!$table instanceof Table) {
             throw new OptionError('tableGrid: not a table node but ' . $table->type()->value);
         }
-        $internal = TypedTree::toInternal($table);
-        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $typed */
-        $typed = new SplObjectStorage();
-        self::pair($internal, $table, $typed);
-        $grid = [];
-        foreach (Engine::tableGrid($internal) as $row) {
-            $grid[] = [
-                'row' => $typed[$row['row']],
-                'group' => $typed[$row['group']],
-                'cells' => array_map(static fn (?Node $cell): ?TypedNode => $cell === null ? null : $typed[$cell], $row['cells']),
-            ];
-        }
 
-        /** @var array<int, array{row: \MarkupCarve\Carve\Ast\Generated\TableRow, group: \MarkupCarve\Carve\Ast\Node, cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>}> $grid */
-        return $grid;
+        return (new TypedTableGrid())->expand($table);
     }
 
     /**
@@ -569,37 +569,19 @@ final class Carve
         $opts = $options === null
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
-        if (
-            $opts->extensions !== [] || $opts->includeResolver !== null || str_contains($source, "\0")
-            || !mb_check_encoding($source, 'UTF-8')
-        ) {
-            $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
-            // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
-            $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
-
-            return new ParseResult(
-                TypedSources::typed($parsed->tree, $positions ? $source : null, $readable ? $opts->headingIds : null),
-                $parsed->diagnostics,
-                $parsed->suppressedDiagnostics,
-            );
+        $parse = new TypedParse($opts);
+        if ($parse->takes($source)) {
+            return $parse->parse($source, $positions);
         }
-        $gc = gc_enabled();
-        gc_disable();
-        try {
-            $sink = new TypedTreeSink($source, $positions, $opts->headingIds);
-            (new BlockParser($sink))->parse($source);
-            $doc = $sink->root;
-            assert($doc !== null);
-            $entries = array_map(static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(), $sink->findings->finish($doc));
-        } finally {
-            if ($gc) {
-                gc_enable();
-            }
-        }
-        [$entries, $suppressed] = Cap::apply($entries, $opts, false);
-        TypedSources::remember($doc, $positions ? $source : null, $opts->headingIds);
+        $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
+        // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
+        $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 
-        return new ParseResult($doc, $entries, $suppressed);
+        return new ParseResult(
+            TypedSources::typed($parsed->tree, $positions ? $source : null, $readable ? $opts->headingIds : null),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
     }
 
     /**
@@ -617,21 +599,5 @@ final class Carve
         }
 
         return $out;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $internal
-     * @param \MarkupCarve\Carve\Ast\Node $typed
-     * @param \SplObjectStorage<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Ast\Node> $map
-     */
-    private static function pair(Node $internal, TypedNode $typed, SplObjectStorage $map): void
-    {
-        $map[$internal] = $typed;
-        $children = property_exists($typed, 'children') && is_array($typed->children) ? $typed->children : [];
-        foreach ($internal->children ?? [] as $at => $child) {
-            if (isset($children[$at]) && $children[$at] instanceof TypedNode) {
-                self::pair($child, $children[$at], $map);
-            }
-        }
     }
 }

@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Lint\Layout as LintLayout;
 use MarkupCarve\Carve\Node;
 
 /**
- * Builds the source-layout record (source-layout.md) of a parsed tree: the ranges, the blank lines of C2-L-047 and the
+ * Builds the source-layout record (source-layout.md) of an engine tree: the ranges, the blank lines of C2-L-047 and the
  * facts the parser recorded on its nodes. The measured facts of the section "Measured facts carried over" other than
  * the blank lines are not measured, which C2-L-014 allows: an absent fact means unknown.
  *
@@ -17,85 +16,8 @@ use MarkupCarve\Carve\Node;
  */
 final class LayoutBuilder
 {
-    /**
-     * C2-L-047: the types that exist only inside a container and still have the blank-line facts.
-     *
-     * @var array<string, true>
-     */
-    private const OWN_BLANKS = [
-        NodeType::ListItem->value => true,
-        NodeType::DefinitionTerm->value => true,
-        NodeType::DefinitionDescription->value => true,
-        NodeType::Caption->value => true,
-    ];
-
-    /**
-     * The types whose `children` are a list of blocks (C2-A-051); a caption is read apart, its blocks have no facts.
-     *
-     * @var array<string, true>
-     */
-    private const BLOCK_PARENTS = [
-        NodeType::Document->value => true,
-        NodeType::BlockQuote->value => true,
-        NodeType::ListItem->value => true,
-        NodeType::DefinitionDescription->value => true,
-        NodeType::Footnote->value => true,
-        NodeType::Div->value => true,
-        NodeType::Admonition->value => true,
-        NodeType::Directive->value => true,
-        NodeType::FigureGroup->value => true,
-        NodeType::Section->value => true,
-        NodeType::BlockExtension->value => true,
-    ];
-
-    /**
-     * The marker each marked block opens with; a definition marker ends in its metadata separator.
-     *
-     * @var array<string, string>
-     */
-    private const MARKERS = [
-        NodeType::Heading->value => '/\G[\#=]+/',
-        NodeType::DefinitionTerm->value => '/\G::/',
-        NodeType::DefinitionDescription->value => '/\G:/',
-        NodeType::ListItem->value => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
-        NodeType::Footnote->value => self::DEFINITION_MARKER,
-        NodeType::LinkReferenceDefinition->value => self::DEFINITION_MARKER,
-        NodeType::AbbreviationDef->value => '/\G\*\[[^\]\n]+\]:/',
-    ];
-
-    /**
-     * @var string
-     */
-    private const DEFINITION_MARKER = '/\G\[[^\]\n]+\]:/';
-
-    /**
-     * The types with source facts of their own (C2-L-047); a code block or comment adds them to the marked blocks.
-     *
-     * @var array<string, string|true>
-     */
-    private const FACT_TYPES = self::MARKERS + [NodeType::CodeBlock->value => true, NodeType::Comment->value => true];
-
-    /**
-     * The types whose content column the measure registers.
-     *
-     * @var array<string, true>
-     */
-    private const CONTENT_COLUMN = [
-        NodeType::ListItem->value => true,
-        NodeType::DefinitionDescription->value => true,
-        NodeType::Footnote->value => true,
-    ];
-
-    /**
-     * @var array<array<string, mixed>>
-     */
-    private array $entries = [];
-
-    private LintLayout $measure;
-
-    private function __construct(private SourceLines $lines)
+    private function __construct(private SourceFacts $facts)
     {
-        $this->measure = new LintLayout($lines->s);
     }
 
     /**
@@ -106,19 +28,10 @@ final class LayoutBuilder
      */
     public static function build(string $source, Node $root): array
     {
-        $builder = new self(new SourceLines($source));
+        $builder = new self(new SourceFacts(new SourceLines($source)));
         $builder->walk($root, '', null, 0, false);
-        $utf8 = mb_check_encoding($source, 'UTF-8');
 
-        return [
-            'version' => 2,
-            // C2-L-056
-            'encoding' => $utf8 ? 'utf-8' : 'base64',
-            'source' => $utf8 ? $source : base64_encode($source),
-            'lineEndings' => $builder->lines->lineEndings(),
-            'bom' => str_starts_with($source, "\u{FEFF}"),
-            'nodes' => $builder->entries,
-        ];
+        return $builder->facts->record();
     }
 
     /**
@@ -145,12 +58,12 @@ final class LayoutBuilder
         }
         // C2-N-082: the blocks of an expanded include have no entries.
         if ($node->children !== null && $node->kind !== NodeType::IncludeNode) {
-            $blocks = !$inner && isset(self::BLOCK_PARENTS[$node->type]);
+            $blocks = !$inner && isset(SourceFacts::BLOCK_PARENTS[$node->type]);
             $this->list($node->children, $path . '/children', $node, $quotes, $blocks, $inner);
         }
         $caption = $node->f['caption'] ?? null;
         if ($caption instanceof Node) {
-            $around = $inCaption ? null : [max(0, $node->start), $blanks[1] ?? strlen($this->lines->s)];
+            $around = $inCaption ? null : [max(0, $node->start), $blanks[1] ?? strlen($this->facts->lines->s)];
             $this->walk($caption, $path . '/caption', $around, $quotes, true);
         }
         $short = $node->f['short'] ?? null;
@@ -198,7 +111,7 @@ final class LayoutBuilder
     private function list(array $list, string $path, Node $parent, int $quotes, bool $blocks, bool $inCaption): void
     {
         $limit = $parent->end >= 0 && $parent->kind !== NodeType::Document && $parent->kind !== NodeType::BlockQuote
-            ? $parent->end : strlen($this->lines->s);
+            ? $parent->end : strlen($this->facts->lines->s);
         $previousEnd = max(0, $parent->start);
         $list = array_values($list);
         foreach ($list as $i => $child) {
@@ -207,7 +120,7 @@ final class LayoutBuilder
             }
             $next = $list[$i + 1] ?? null;
             $nextStart = $next instanceof Node && $next->start >= 0 ? $next->start : $limit;
-            $own = $blocks || (!$inCaption && isset(self::OWN_BLANKS[$child->type]));
+            $own = $blocks || (!$inCaption && isset(SourceFacts::OWN_BLANKS[$child->type]));
             $this->walk($child, $path . '/' . $i, $own ? [$previousEnd, $nextStart] : null, $quotes, $inCaption);
             if ($child->end >= 0) {
                 $previousEnd = $child->end;
@@ -225,186 +138,25 @@ final class LayoutBuilder
      */
     private function entry(Node $node, string $path, ?array $blanks, int $quotes): void
     {
-        $start = $node->start;
-        $end = $node->end;
-        $facts = $node->layout;
-        if (is_int($facts['startByte'] ?? null) && is_int($facts['endByte'] ?? null)) {
-            $start = $facts['startByte'];
-            $end = $facts['endByte'];
-        }
-        if (is_int($facts['startByte'] ?? null) && is_int($facts['contentEnd'] ?? null)) {
-            $start = $facts['startByte'];
-            $end = $facts['contentEnd'] + strspn($this->lines->s, " \t", $facts['contentEnd']);
-        }
-        unset($facts['startByte'], $facts['endByte'], $facts['contentEnd']);
-        if (is_int($facts['refEnd'] ?? null)) {
-            $facts = ['rawRef' => $this->rawRef($node, $facts['refEnd'], $quotes)] + $facts;
-        }
-        unset($facts['refEnd'], $facts['wrapAt'], $facts['spansRows'], $facts['spansCols'], $facts['cellWraps']);
-        unset($facts['parsedSnippetUse'], $facts['parsedSnippetDefinition']);
-        $facts += $this->sourceFacts($node, $path, $quotes);
-        if ($node->kind === NodeType::TableCell) {
-            $facts += $this->wraps($node, $path);
-        }
-        if ($node->kind === NodeType::Caption) {
-            // C2-L-054: a parse gives every caption the attachment `preceding`.
-            $facts['attachment'] = 'preceding';
-        }
-        if ($blanks !== null && $start >= 0) {
-            $facts['blankLinesBefore'] = $this->lines->blankBefore($start, $blanks[0], $quotes);
-            $facts['blankLinesAfter'] = $this->lines->blankAfter(
-                $end,
-                $blanks[1],
-                $node->kind === NodeType::BlockQuote ? $quotes + 1 : $quotes,
-            );
-            if ($node->kind === NodeType::BlockQuote && $facts['blankLinesAfter'] === 0) {
-                $facts['blankLinesAfter'] = $this->lines->blankAfter($end, $blanks[1], $quotes);
-            }
-        }
-        if ($start < 0 || $facts === []) {
+        if ($blanks === null && $node->layout === [] && !isset(SourceFacts::MEASURED[$node->type])) {
             return;
         }
-        $this->entries[] = ['path' => $path, 'startByte' => $start, 'endByte' => $end] + $facts;
-    }
-
-    /**
-     * Facts measured from source bytes, including the required continuation style of C2-L-052.
-     *
-     * @return array<string, mixed>
-     */
-    private function sourceFacts(Node $node, string $path, int $quotes): array
-    {
-        if ($node->start < 0 || $node->end < 0) {
-            return [];
+        $cell = [];
+        if ($node->kind === NodeType::TableCell) {
+            $para = $node->children[0] ?? null;
+            $cell = $para instanceof Node ? $para->layout : [];
         }
-        if (!isset(self::FACT_TYPES[$node->type])) {
-            return [];
-        }
-        $facts = [];
-        if (isset(self::CONTENT_COLUMN[$node->type])) {
-            $this->measure->register($path, [
-                'type' => $node->type,
-                'pos' => ['startOffset' => $node->start, 'endOffset' => $node->end],
-                'task' => $node->f['task'] ?? null,
-            ], $quotes, '');
-            $content = $this->measure->contentColumn($path);
-            if ($content !== null) {
-                $facts['contentColumn'] = $content;
-            }
-            $facts['continuationStyle'] = $this->continuationStyle($node, $content, $quotes);
-        }
-
-        return $facts + $this->markerFacts($node, $quotes) + $this->fenceFacts($node, $quotes)
-            + $this->commentFacts($node, $quotes);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function markerFacts(Node $node, int $quotes): array
-    {
-        $source = $this->lines->s;
-        $firstEnd = $this->lines->lineEnd($node->start);
-        $facts = [];
-        $marker = self::MARKERS[$node->type] ?? null;
-        if ($marker !== null && preg_match($marker, $source, $found, 0, $node->start) === 1) {
-            $facts['markerRaw'] = $found[0];
-            $facts['markerColumn'] = $this->measure->columnOf($node->start, $quotes);
-            if (
-                $node->kind === NodeType::Footnote || $node->kind === NodeType::LinkReferenceDefinition
-                || $node->kind === NodeType::AbbreviationDef
-            ) {
-                $after = $node->start + strlen($found[0]) - 1;
-                $facts['metadataSeparatorRaw'] = ':' . substr(
-                    $source,
-                    $after + 1,
-                    strspn($source, " \t", $after + 1, max(0, $firstEnd - $after - 1)),
-                );
-            } elseif ($node->kind === NodeType::DefinitionTerm) {
-                $after = $node->start + 2;
-                $facts['metadataSeparatorRaw'] = substr(
-                    $source,
-                    $after,
-                    strspn($source, " \t", $after, max(0, $firstEnd - $after)),
-                );
-            }
-        }
-
-        return $facts;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function fenceFacts(Node $node, int $quotes): array
-    {
-        $source = $this->lines->s;
-        $facts = [];
-        if ($node->kind === NodeType::CodeBlock && isset($source[$node->start]) && in_array($source[$node->start], ['`', '~'], true)) {
-            $char = $source[$node->start];
-            $facts['openerRaw'] = str_repeat($char, strspn($source, $char, $node->start));
-            $last = $this->lines->lineStart(max($node->start, $node->end - 1));
-            $content = $this->lines->prefix($last, $node->end, $quotes)[0];
-            $closer = trim(substr($source, $content, max(0, $node->end - $content)));
-            $facts['closerRaw'] = $closer !== '' && strspn($closer, $char) === strlen($closer) ? $closer : '';
-        }
-
-        return $facts;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function commentFacts(Node $node, int $quotes): array
-    {
-        $facts = [];
-        if ($node->kind === NodeType::Comment && $quotes > 0) {
-            $line = $this->lines->lineStart($node->start);
-            [$prefix, $marks] = $this->lines->prefix($line, $node->start, $quotes);
-            if ($marks === $quotes && $prefix > $line) {
-                $facts['markerColumn'] = $this->measure->columnOf($prefix - 2, $quotes - 1);
-            }
-        }
-
-        return $facts;
-    }
-
-    private function continuationStyle(Node $node, ?int $column, int $quotes): string
-    {
-        $source = $this->lines->s;
-        $feed = strpos($source, "\n", $node->start);
-        if ($feed === false || $feed >= $node->end || $column === null) {
-            return 'marker_line';
-        }
-        $later = false;
-        while ($feed !== false && $feed + 1 < $node->end) {
-            $line = $feed + 1;
-            $end = $this->lines->lineEnd($line);
-            $at = $this->lines->prefix($line, $end, $quotes)[0];
-            $at += strspn($source, " \t", $at, max(0, $end - $at));
-            if ($at < $end) {
-                $later = true;
-                if ($this->measure->columnOf($at, $quotes) < $column && $this->paragraphAt($node, $at)) {
-                    return 'lazy';
-                }
-            }
-            $feed = strpos($source, "\n", $line);
-        }
-        if (!$later) {
-            return 'marker_line';
-        }
-        for (
-            $feed = strpos($source, "\n", $node->start); $feed !== false && $feed + 1 < $node->end;
-            $feed = strpos($source, "\n", $feed + 1)
-        ) {
-            $at = $this->lines->prefix($feed + 1, $this->lines->lineEnd($feed + 1), $quotes)[0];
-            $at += strspn($source, " \t", $at);
-            if ($this->measure->columnOf($at, $quotes) >= $column) {
-                return 'indent';
-            }
-        }
-
-        return 'none';
+        $this->facts->entry(
+            $node->kind,
+            $node->start,
+            $node->end,
+            $node->layout,
+            $path,
+            $blanks,
+            $quotes,
+            isset(SourceFacts::CONTENT_COLUMN[$node->type]) ? fn (int $offset): bool => $this->paragraphAt($node, $offset) : null,
+            $cell,
+        );
     }
 
     private function paragraphAt(Node $node, int $offset): bool
@@ -419,59 +171,6 @@ final class LayoutBuilder
         }
 
         return false;
-    }
-
-    /**
-     * C2-L-020, C2-L-048: the wraps of a cell, sorted by line, row and col; `row` only on a cell that spans rows, `col`
-     * only on a cell that covers more than one column.
-     *
-     * @param \MarkupCarve\Carve\Node $cell
-     * @param string $path
-     *
-     * @return array<string, mixed>
-     */
-    private function wraps(Node $cell, string $path): array
-    {
-        $para = $cell->children[0] ?? null;
-        $found = $para instanceof Node && is_array($para->layout['cellWraps'] ?? null) ? $para->layout['cellWraps'] : [];
-        if ($found === []) {
-            return [];
-        }
-        // The fields a wrap keeps besides line, path and offset.
-        $kept = array_filter([
-            'row' => ($para->layout['spansRows'] ?? false) === true,
-            'col' => ($para->layout['spansCols'] ?? false) === true,
-        ]);
-        $wraps = [];
-        foreach ($found as $wrap) {
-            if (!is_array($wrap) || !is_int($wrap['line'] ?? null) || !is_int($wrap['child'] ?? null)) {
-                continue;
-            }
-            $child = $path . '/children/0/children/' . $wrap['child'];
-            $entry = ['line' => $wrap['line'], 'path' => $child, 'offset' => $wrap['offset'] ?? 0];
-            $wraps[] = $entry + array_intersect_key($wrap + ['row' => 0, 'col' => 0], $kept);
-        }
-        usort($wraps, static fn (array $a, array $b): int => self::wrapKey($a) <=> self::wrapKey($b));
-
-        return ['wraps' => $wraps];
-    }
-
-    /**
-     * @param array<string, mixed> $wrap
-     *
-     * @return array<mixed>
-     */
-    private static function wrapKey(array $wrap): array
-    {
-        return [$wrap['line'], $wrap['row'] ?? 0, $wrap['col'] ?? 0];
-    }
-
-    private function rawRef(Node $node, int $stop, int $quotes): string
-    {
-        // C2-L-049: from the opening bracket, without the `!` of an image.
-        $start = $node->start + ($node->kind === NodeType::Image ? 1 : 0);
-
-        return $this->lines->joined($start, $stop, $quotes);
     }
 
     private static function escape(string $part): string

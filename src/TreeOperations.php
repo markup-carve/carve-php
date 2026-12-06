@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
@@ -197,7 +198,7 @@ trait TreeOperations
     /**
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
-     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Node|string $tree A tree, or its canonical JSON (`encodeTree()`).
      * @param array<mixed> $patch The operations, as arrays or `stdClass` objects.
      * @param array<string, mixed> $options `fingerprint`, the `treeFingerprint` of the tree the patch was made against,
      *   and `extensions` as for `decodeTree`.
@@ -206,7 +207,7 @@ trait TreeOperations
      *
      * @return \MarkupCarve\Carve\Node
      */
-    public static function applyPatch(Node $tree, array $patch, array $options = []): Node
+    public static function applyPatch(Node|string $tree, array $patch, array $options = []): Node
     {
         $fingerprint = $options['fingerprint'] ?? null;
         if ($fingerprint !== null && !is_string($fingerprint)) {
@@ -216,7 +217,7 @@ trait TreeOperations
         $reader = self::treeOptions($options);
 
         return TreePatch::apply(
-            self::encodeTree($tree),
+            is_string($tree) ? $tree : self::encodeTree($tree),
             $patch,
             $fingerprint,
             static fn (string $json): Node => TreeReader::read($json, $reader),
@@ -244,13 +245,7 @@ trait TreeOperations
      */
     public static function encodeEnvelope(Node $tree): string
     {
-        $document = (new TreeEncoder())->encode($tree, self::sourceOf($tree));
-        $envelope = ['astVersion' => $document['astVersion'] ?? '2.0', 'document' => $document];
-        if (isset($document['extensions'])) {
-            $envelope['extensions'] = $document['extensions'];
-        }
-
-        return json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+        return (new Envelope())->json((new TreeEncoder())->encode($tree, self::sourceOf($tree)));
     }
 
     /**
