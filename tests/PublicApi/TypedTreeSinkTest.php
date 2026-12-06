@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
@@ -263,5 +264,32 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame([], $block->children[1]->children);
         self::assertNull($block->children[1]->pos);
         self::assertSame('b', $block->children[2]->children[0]->value);
+    }
+
+    public function testCaptionCopiesClosedCodeBlockWithReadonlyContent(): void
+    {
+        $source = "```js\nx\n```\n^ Example\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $code = $sink->root->children[0];
+        self::assertInstanceOf(CodeBlock::class, $code);
+        self::assertSame('Example', $code->caption?->children[0]->children[0]->value);
+        self::assertSame(21, $code->pos?->endOffset);
+        self::assertSame(12, $code->caption?->pos?->startOffset);
+    }
+
+    public function testCaptionCopiesClosedFigureGroup(): void
+    {
+        $source = "::: figure\n***\n:::\n^ Caption\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $figure = $sink->root->children[0];
+        self::assertInstanceOf(FigureGroup::class, $figure);
+        self::assertSame('Caption', $figure->caption?->children[0]->children[0]->value);
+        self::assertSame(28, $figure->pos?->endOffset);
     }
 }

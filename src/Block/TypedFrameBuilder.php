@@ -16,6 +16,8 @@ final class TypedFrameBuilder
      */
     public array $children = [];
 
+    public ?Frame $caption = null;
+
     public function __construct(public Frame $frame)
     {
     }

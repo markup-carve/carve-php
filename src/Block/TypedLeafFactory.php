@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -34,6 +35,7 @@ use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -319,6 +321,34 @@ final class TypedLeafFactory
             children: $this->plainInline($content),
             pos: $this->positions?->typedPosition($start, $end),
         );
+    }
+
+    public function withCaption(Node $target, Frame $caption, Frame $frame): Node
+    {
+        $start = $caption->spans[0] ?? null;
+        if ($start === null) {
+            throw new LogicException('Caption content is missing');
+        }
+        $content = new Frame(Frame::PARAGRAPH, $start);
+        $content->spans = $caption->spans;
+        $paragraph = new Paragraph(
+            children: $this->plainInline($content),
+            pos: $this->positions?->typedPosition($start, $caption->end),
+        );
+        $closed = new Caption(
+            children: [$paragraph],
+            pos: $this->position($caption),
+        );
+        $position = $this->positions?->typedPosition($frame->start, $caption->end);
+
+        return match (true) {
+            $target instanceof CodeBlock => $target->withCaption($closed)->withPos($position),
+            $target instanceof FigureGroup => $target->withCaption($closed)->withPos($position),
+            $target instanceof IncludeNode => $target->withCaption($closed)->withPos($position),
+            $target instanceof Paragraph => $target->withCaption($closed)->withPos($position),
+            $target instanceof Table => $target->withCaption($closed)->withPos($position),
+            default => throw new LogicException('Typed caption target is unsupported'),
+        };
     }
 
     /**

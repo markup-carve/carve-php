@@ -78,7 +78,8 @@ final class TypedTreeSink implements Sink
 
             return;
         }
-        $builder->children[] = $this->leaves->create($frame);
+        $frame->handle = $this->leaves->create($frame);
+        $builder->children[] = $frame->handle;
         if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
             $this->hasDefinition = true;
         } elseif ($frame->kind === Frame::INCLUDE) {
@@ -107,8 +108,9 @@ final class TypedTreeSink implements Sink
         if ($parent === null) {
             throw new LogicException('Typed parent frame is missing');
         }
-        $parent->children[] = $this->hasPendingChild($builder)
+        $frame->handle = $this->hasPendingChild($builder)
             ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
+        $parent->children[] = $frame->handle;
     }
 
     private function hasPendingChild(TypedFrameBuilder $builder): bool
@@ -144,14 +146,35 @@ final class TypedTreeSink implements Sink
                 Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
             ], true)
         ) {
-            return $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame));
+            $node = $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame));
+        } else {
+            $node = $this->leaves->container($frame, $this->closedChildren($builder));
         }
 
-        return $this->leaves->container($frame, $this->closedChildren($builder));
+        return $builder->caption === null ? $node : $this->leaves->withCaption($node, $builder->caption, $frame);
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void
     {
-        throw new LogicException('Typed caption closure is not implemented');
+        $builder = $parent->handle;
+        if (!$builder instanceof TypedFrameBuilder) {
+            throw new LogicException('Typed caption parent is missing');
+        }
+        foreach ($builder->children as $at => $child) {
+            if ($child !== $target->handle) {
+                continue;
+            }
+            if ($child instanceof TypedFrameBuilder) {
+                $child->caption = $caption;
+
+                return;
+            }
+            $target->handle = $this->leaves->withCaption($child, $caption, $target);
+            $builder->children[$at] = $target->handle;
+
+            return;
+        }
+
+        throw new LogicException('Typed caption target is missing');
     }
 }
