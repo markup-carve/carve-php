@@ -440,7 +440,7 @@ final class Carve
             $treeOptions['fingerprint'] = $fingerprint;
         }
 
-        return TypedTree::fromInternal(Engine::applyPatch(TypedSources::internal($tree), $patch, $treeOptions), null);
+        return TypedTree::fromInternal(Engine::applyPatch(self::encodeTree($tree), $patch, $treeOptions), null);
     }
 
     /**

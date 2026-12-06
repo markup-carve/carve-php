@@ -198,7 +198,7 @@ trait TreeOperations
     /**
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
-     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Node|string $tree A tree, or its canonical JSON (`encodeTree()`).
      * @param array<mixed> $patch The operations, as arrays or `stdClass` objects.
      * @param array<string, mixed> $options `fingerprint`, the `treeFingerprint` of the tree the patch was made against,
      *   and `extensions` as for `decodeTree`.
@@ -207,7 +207,7 @@ trait TreeOperations
      *
      * @return \MarkupCarve\Carve\Node
      */
-    public static function applyPatch(Node $tree, array $patch, array $options = []): Node
+    public static function applyPatch(Node|string $tree, array $patch, array $options = []): Node
     {
         $fingerprint = $options['fingerprint'] ?? null;
         if ($fingerprint !== null && !is_string($fingerprint)) {
@@ -217,7 +217,7 @@ trait TreeOperations
         $reader = self::treeOptions($options);
 
         return TreePatch::apply(
-            self::encodeTree($tree),
+            is_string($tree) ? $tree : self::encodeTree($tree),
             $patch,
             $fingerprint,
             static fn (string $json): Node => TreeReader::read($json, $reader),
