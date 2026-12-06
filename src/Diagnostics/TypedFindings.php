@@ -27,6 +27,16 @@ final class TypedFindings
     private array $notes = [];
 
     /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
+     */
+    private array $deferredDefinitions = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
+     */
+    private array $deferredSnippets = [];
+
+    /**
      * @var array<int, array<string, true>>
      */
     private array $definitions = [];
@@ -120,7 +130,7 @@ final class TypedFindings
         $name = Utf8::repairIfNeeded($frame->value);
         if (isset($this->snippetDefinitions[$name])) {
             $code = DiagnosticCode::DuplicateSnippet;
-            $this->note(
+            $this->deferredSnippets[] = new TypedFindingNote(
                 $frame,
                 $code,
                 message: Message::fill($code->value, ['name' => $name]),
@@ -146,7 +156,7 @@ final class TypedFindings
         }
         $key = Utf8::repairIfNeeded($frame->value);
         if (isset($this->definitions[$frame->kind][$key])) {
-            $this->note(
+            $this->deferredDefinitions[] = new TypedFindingNote(
                 $frame,
                 $code,
                 message: Message::fill($code->value, ['label' => $key]),
@@ -156,6 +166,13 @@ final class TypedFindings
             return;
         }
         $this->definitions[$frame->kind][$key] = true;
+    }
+
+    public function finishDefinitions(): void
+    {
+        array_push($this->notes, ...$this->deferredDefinitions, ...$this->deferredSnippets);
+        $this->deferredDefinitions = [];
+        $this->deferredSnippets = [];
     }
 
     private function footnoteMarker(Frame $frame): ?ByteRange

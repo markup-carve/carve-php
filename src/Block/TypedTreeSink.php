@@ -165,6 +165,7 @@ final class TypedTreeSink implements Sink
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
             $this->recordIncludeFindings();
+            $this->findings->finishDefinitions();
             $this->findings->duplicateAuthoredIds();
 
             return;
