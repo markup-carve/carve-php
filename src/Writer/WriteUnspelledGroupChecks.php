@@ -532,7 +532,7 @@ trait WriteUnspelledGroupChecks
      * @return array{
      *     array<string, true>,
      *     array<string, string>,
-     *     array{linkKeys: array<string, true>, abbreviations: array<string, string>, folded: true}
+     *     \MarkupCarve\Carve\Writer\ReadbackScope
      * }
      */
     private function passesScope(array $children): array
@@ -559,7 +559,7 @@ trait WriteUnspelledGroupChecks
             $foldedTerms[Chars::fold((string)$key)] ??= $expansion;
         }
 
-        return [$linkKeys, $abbreviations, ['linkKeys' => $foldedKeys, 'abbreviations' => $foldedTerms, 'folded' => true]];
+        return [$linkKeys, $abbreviations, new ReadbackScope($foldedKeys, $foldedTerms, true)];
     }
 
     /**
@@ -568,7 +568,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, mixed> $options
      * @param array<mixed> $children
      * @param array<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param mixed $authored
+     * @param string|null $authored
      */
     private function passesPlanWhy(
         array $tree,
@@ -576,9 +576,9 @@ trait WriteUnspelledGroupChecks
         array $options,
         array $children,
         array $nodes,
-        mixed $authored,
+        ?string $authored,
     ): ?string {
-        if (!is_string($authored) || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
+        if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
             return null;
         }
         $plan = new Plan();
@@ -604,10 +604,10 @@ trait WriteUnspelledGroupChecks
      * @param int $first
      * @param array<string, true> $linkKeys
      * @param array<string, string> $abbreviations
-     * @param array{linkKeys: array<string, true>, abbreviations: array<string, string>, folded: true} $foldedScope
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $foldedScope
      * @param array<string, mixed> $parseOptions
      * @param string|null $planWhy
-     * @param mixed $authored
+     * @param string|null $authored
      */
     private function passesGroupState(
         ?array $layout,
@@ -622,9 +622,9 @@ trait WriteUnspelledGroupChecks
         int $rewritten,
         array $linkKeys,
         array $abbreviations,
-        array $foldedScope,
+        ReadbackScope $foldedScope,
         array $parseOptions,
-        mixed $authored,
+        ?string $authored,
         ?string $planWhy,
     ): WriterState {
         $w = new WriterState(new TreeSpell(), $this->text, $this->compare);
@@ -642,7 +642,7 @@ trait WriteUnspelledGroupChecks
         $w->abbreviations = $abbreviations;
         $w->foldedScope = $foldedScope;
         $w->options = $parseOptions;
-        $w->authored = is_string($authored) ? $authored : null;
+        $w->authored = $authored;
         $w->planWhy = $planWhy;
 
         return $w;

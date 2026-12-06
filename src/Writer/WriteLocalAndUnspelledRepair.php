@@ -386,11 +386,8 @@ trait WriteLocalAndUnspelledRepair
         $refused = false;
         $layoutIndex = $this->layoutIndex($layout);
         $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
-        $authored = $layout['source'] ?? null;
-        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
-            $authored = base64_decode($authored, true);
-        }
-        $sourceBytes = is_string($authored) ? strlen($authored) : 0;
+        $authored = $this->authoredSource($layout);
+        $sourceBytes = $authored !== null ? strlen($authored) : 0;
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
@@ -440,6 +437,21 @@ trait WriteLocalAndUnspelledRepair
     private function groupFormAfterGap(string $form, string $between): string
     {
         return str_ends_with($between, "\n") && str_starts_with($form, "\n") ? substr($form, 1) : $form;
+    }
+
+    /**
+     * The authored source the layout carries (C2-W-133), decoded from base64 where the layout says so.
+     *
+     * @param array<mixed>|null $layout
+     */
+    private function authoredSource(?array $layout): ?string
+    {
+        $authored = $layout['source'] ?? null;
+        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
+            $authored = base64_decode($authored, true);
+        }
+
+        return is_string($authored) ? $authored : null;
     }
 
     /**
