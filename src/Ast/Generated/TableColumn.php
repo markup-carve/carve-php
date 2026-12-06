@@ -61,6 +61,8 @@ final readonly class TableColumn extends Node
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         ?string $align = null,
@@ -76,11 +78,58 @@ final readonly class TableColumn extends Node
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->align = $this->validateAlign($align);
-        $this->valign = $this->validateValign($valign);
-        $this->width = $this->validateWidth($width);
-        $this->resolvedAlign = $this->validateResolvedAlign($resolvedAlign);
-        $this->resolvedValign = $this->validateResolvedValign($resolvedValign);
+        if (
+            $align !== null && !in_array($align, [
+                0 => 'left',
+                1 => 'right',
+                2 => 'center',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid align');
+        }
+        $this->align = $align;
+        if (
+            $valign !== null && !in_array($valign, [
+                0 => 'top',
+                1 => 'middle',
+                2 => 'bottom',
+                3 => 'baseline',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid valign');
+        }
+        $this->valign = $valign;
+        if ($width !== null && !is_finite($width)) {
+            throw new InvalidArgumentException('Invalid width');
+        }
+        if ($width !== null && $width > 1) {
+            throw new InvalidArgumentException('Invalid width');
+        }
+        if ($width !== null && $width <= 0) {
+            throw new InvalidArgumentException('Invalid width');
+        }
+        $this->width = $width;
+        if (
+            $resolvedAlign !== null && !in_array($resolvedAlign, [
+                0 => 'left',
+                1 => 'right',
+                2 => 'center',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid resolvedAlign');
+        }
+        $this->resolvedAlign = $resolvedAlign;
+        if (
+            $resolvedValign !== null && !in_array($resolvedValign, [
+                0 => 'top',
+                1 => 'middle',
+                2 => 'bottom',
+                3 => 'baseline',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid resolvedValign');
+        }
+        $this->resolvedValign = $resolvedValign;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
@@ -312,83 +361,6 @@ final readonly class TableColumn extends Node
             dir: $this->dir,
             lang: $lang,
         );
-    }
-
-    private function validateAlign(?string $align): ?string
-    {
-        if (
-            $align !== null && !in_array($align, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid align');
-        }
-
-        return $align;
-    }
-
-    private function validateValign(?string $valign): ?string
-    {
-        if (
-            $valign !== null && !in_array($valign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid valign');
-        }
-
-        return $valign;
-    }
-
-    private function validateWidth(?float $width): ?float
-    {
-        if ($width !== null && !is_finite($width)) {
-            throw new InvalidArgumentException('Invalid width');
-        }
-        if ($width !== null && $width > 1) {
-            throw new InvalidArgumentException('Invalid width');
-        }
-        if ($width !== null && $width <= 0) {
-            throw new InvalidArgumentException('Invalid width');
-        }
-
-        return $width;
-    }
-
-    private function validateResolvedAlign(?string $resolvedAlign): ?string
-    {
-        if (
-            $resolvedAlign !== null && !in_array($resolvedAlign, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid resolvedAlign');
-        }
-
-        return $resolvedAlign;
-    }
-
-    private function validateResolvedValign(?string $resolvedValign): ?string
-    {
-        if (
-            $resolvedValign !== null && !in_array($resolvedValign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid resolvedValign');
-        }
-
-        return $resolvedValign;
     }
 
     /**

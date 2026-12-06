@@ -23,6 +23,14 @@ use OutOfBoundsException;
 final readonly class TableBody extends Node
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        TableRow::class => true,
+        Comment::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\Node>
      */
     public array $children;
@@ -56,6 +64,8 @@ final readonly class TableBody extends Node
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -68,14 +78,43 @@ final readonly class TableBody extends Node
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->children = $this->validateChildren($children);
-        $this->rowHeadColumns = $this->validateRowHeadColumns($rowHeadColumns);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (!isset(self::CHILDREN_CLASSES[get_debug_type($item)])) {
+                ListValidator::elements([$item], Node::class, [
+                    NodeType::TableRow,
+                    NodeType::Comment,
+                ]);
+            }
+        }
+        $this->children = $children;
+        if ($rowHeadColumns !== null && $rowHeadColumns < 0) {
+            throw new InvalidArgumentException('Invalid rowHeadColumns');
+        }
+        $this->rowHeadColumns = $rowHeadColumns;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
     }
 
@@ -234,68 +273,5 @@ final readonly class TableBody extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, Node::class, [
-            NodeType::TableRow,
-            NodeType::Comment,
-        ]);
-
-        return $children;
-    }
-
-    private function validateRowHeadColumns(?int $rowHeadColumns): ?int
-    {
-        if ($rowHeadColumns !== null && $rowHeadColumns < 0) {
-            throw new InvalidArgumentException('Invalid rowHeadColumns');
-        }
-
-        return $rowHeadColumns;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 }

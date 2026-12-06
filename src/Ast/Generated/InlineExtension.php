@@ -28,6 +28,91 @@ use OutOfBoundsException;
 final readonly class InlineExtension extends InlineNode
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        self::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const FALLBACK_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public array $children;
@@ -91,6 +176,8 @@ final readonly class InlineExtension extends InlineNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -110,10 +197,73 @@ final readonly class InlineExtension extends InlineNode
         ?string $lang = null,
         ?InlineExtensionSource $source = null,
     ) {
-        $this->children = $this->validateChildren($children);
-        $this->name = $this->validateName($name);
-        $this->version = $this->validateVersion($version);
-        $this->props = $this->validateProps($props);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
+                || ($item instanceof SnippetUse && $item->mode === 'block')
+            ) {
+                ListValidator::elements([$item], InlineContent::class, [
+                    NodeType::Abbreviation,
+                    NodeType::Autolink,
+                    NodeType::CaptionNumber,
+                    NodeType::CitationGroup,
+                    NodeType::Code,
+                    NodeType::Comment,
+                    NodeType::CriticComment,
+                    NodeType::Delete,
+                    NodeType::Emphasis,
+                    NodeType::FootnoteRef,
+                    NodeType::HardBreak,
+                    NodeType::Highlight,
+                    NodeType::Image,
+                    NodeType::InlineExtension,
+                    NodeType::InlineFootnote,
+                    NodeType::Insert,
+                    NodeType::Link,
+                    NodeType::LiteralInline,
+                    NodeType::Math,
+                    NodeType::Mention,
+                    NodeType::NonBreakingSpace,
+                    NodeType::RawInline,
+                    NodeType::Ruby,
+                    NodeType::SmallCaps,
+                    NodeType::SmartPunctuation,
+                    NodeType::SnippetUse,
+                    NodeType::SoftBreak,
+                    NodeType::Span,
+                    NodeType::Strike,
+                    NodeType::Strong,
+                    NodeType::Subscript,
+                    NodeType::Superscript,
+                    NodeType::Symbol,
+                    NodeType::Tag,
+                    NodeType::Text,
+                    NodeType::Underline,
+                    NodeType::Xref,
+                ], 'block');
+            }
+        }
+        $this->children = $children;
+        if (
+            preg_match(
+                '~^(?:(?=[A-Za-z_])[A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+)$~uD',
+                $name,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid name');
+        }
+        $this->name = $name;
+        if ($version !== null && $version === '') {
+            throw new InvalidArgumentException('Invalid version');
+        }
+        $this->version = $version;
+        if ($props !== null && !$props->isNonEmptyObject()) {
+            throw new InvalidArgumentException('Invalid props');
+        }
+        $this->props = $props;
         $this->slots = $slots;
         $this->fallback = $this->validateFallback($fallback);
         $this->payload = $this->validatePayload($payload);
@@ -521,93 +671,6 @@ final readonly class InlineExtension extends InlineNode
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, InlineContent::class, [
-            NodeType::Abbreviation,
-            NodeType::Autolink,
-            NodeType::CaptionNumber,
-            NodeType::CitationGroup,
-            NodeType::Code,
-            NodeType::Comment,
-            NodeType::CriticComment,
-            NodeType::Delete,
-            NodeType::Emphasis,
-            NodeType::FootnoteRef,
-            NodeType::HardBreak,
-            NodeType::Highlight,
-            NodeType::Image,
-            NodeType::InlineExtension,
-            NodeType::InlineFootnote,
-            NodeType::Insert,
-            NodeType::Link,
-            NodeType::LiteralInline,
-            NodeType::Math,
-            NodeType::Mention,
-            NodeType::NonBreakingSpace,
-            NodeType::RawInline,
-            NodeType::Ruby,
-            NodeType::SmallCaps,
-            NodeType::SmartPunctuation,
-            NodeType::SnippetUse,
-            NodeType::SoftBreak,
-            NodeType::Span,
-            NodeType::Strike,
-            NodeType::Strong,
-            NodeType::Subscript,
-            NodeType::Superscript,
-            NodeType::Symbol,
-            NodeType::Tag,
-            NodeType::Text,
-            NodeType::Underline,
-            NodeType::Xref,
-        ], 'block');
-
-        return $children;
-    }
-
-    private function validateName(string $name): string
-    {
-        if (
-            preg_match(
-                '~^(?:(?=[A-Za-z_])[A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+)$~uD',
-                $name,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid name');
-        }
-
-        return $name;
-    }
-
-    private function validateVersion(?string $version): ?string
-    {
-        if ($version !== null && $version === '') {
-            throw new InvalidArgumentException('Invalid version');
-        }
-
-        return $version;
-    }
-
-    private function validateProps(?JsonValue $props): ?JsonValue
-    {
-        if ($props !== null && !$props->isNonEmptyObject()) {
-            throw new InvalidArgumentException('Invalid props');
-        }
-
-        return $props;
-    }
-
-    /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $fallback
      *
      * @throws \InvalidArgumentException
@@ -620,44 +683,51 @@ final readonly class InlineExtension extends InlineNode
             throw new InvalidArgumentException('Invalid fallback');
         }
         if ($fallback !== null) {
-            ListValidator::elements($fallback, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
+            foreach ($fallback as $item) {
+                if (
+                    !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
         }
 
         return $fallback;

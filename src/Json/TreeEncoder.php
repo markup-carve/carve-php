@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use stdClass;
@@ -602,5 +603,16 @@ final class TreeEncoder
     public function position(int $packed): array
     {
         return $this->pos($packed >> 32, $packed & 0xFFFFFFFF);
+    }
+
+    /**
+     * Build the readonly position while a typed subtree closes, using the same source index as AST encoding.
+     */
+    public function typedPosition(int $start, int $end, ?string $file = null): Position
+    {
+        [$startLine, $startColumn] = $this->lineColumn($start);
+        [$endLine, $endColumn] = $this->lineColumn($end);
+
+        return new Position($startLine, $endLine, $startColumn, $endColumn, $start, $end, $file);
     }
 }

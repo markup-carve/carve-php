@@ -28,10 +28,34 @@ final readonly class CarveStyleRootPageMarginsPt
         float $bottom,
         float $left,
     ) {
-        $this->top = $this->validateTop($top);
-        $this->right = $this->validateRight($right);
-        $this->bottom = $this->validateBottom($bottom);
-        $this->left = $this->validateLeft($left);
+        if (!is_finite($top)) {
+            throw new InvalidArgumentException('Invalid top');
+        }
+        if ($top < 0) {
+            throw new InvalidArgumentException('Invalid top');
+        }
+        $this->top = $top;
+        if (!is_finite($right)) {
+            throw new InvalidArgumentException('Invalid right');
+        }
+        if ($right < 0) {
+            throw new InvalidArgumentException('Invalid right');
+        }
+        $this->right = $right;
+        if (!is_finite($bottom)) {
+            throw new InvalidArgumentException('Invalid bottom');
+        }
+        if ($bottom < 0) {
+            throw new InvalidArgumentException('Invalid bottom');
+        }
+        $this->bottom = $bottom;
+        if (!is_finite($left)) {
+            throw new InvalidArgumentException('Invalid left');
+        }
+        if ($left < 0) {
+            throw new InvalidArgumentException('Invalid left');
+        }
+        $this->left = $left;
     }
 
     public function withTop(float $top): self
@@ -72,53 +96,5 @@ final readonly class CarveStyleRootPageMarginsPt
             bottom: $this->bottom,
             left: $left,
         );
-    }
-
-    private function validateTop(float $top): float
-    {
-        if (!is_finite($top)) {
-            throw new InvalidArgumentException('Invalid top');
-        }
-        if ($top < 0) {
-            throw new InvalidArgumentException('Invalid top');
-        }
-
-        return $top;
-    }
-
-    private function validateRight(float $right): float
-    {
-        if (!is_finite($right)) {
-            throw new InvalidArgumentException('Invalid right');
-        }
-        if ($right < 0) {
-            throw new InvalidArgumentException('Invalid right');
-        }
-
-        return $right;
-    }
-
-    private function validateBottom(float $bottom): float
-    {
-        if (!is_finite($bottom)) {
-            throw new InvalidArgumentException('Invalid bottom');
-        }
-        if ($bottom < 0) {
-            throw new InvalidArgumentException('Invalid bottom');
-        }
-
-        return $bottom;
-    }
-
-    private function validateLeft(float $left): float
-    {
-        if (!is_finite($left)) {
-            throw new InvalidArgumentException('Invalid left');
-        }
-        if ($left < 0) {
-            throw new InvalidArgumentException('Invalid left');
-        }
-
-        return $left;
     }
 }

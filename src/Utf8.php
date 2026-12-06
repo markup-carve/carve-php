@@ -12,6 +12,14 @@ namespace MarkupCarve\Carve;
 final class Utf8
 {
     /**
+     * Preserve the common already-valid string without a PHP byte loop.
+     */
+    public static function repairIfNeeded(string $bytes): string
+    {
+        return !str_contains($bytes, "\0") && mb_check_encoding($bytes, 'UTF-8') ? $bytes : self::repair($bytes);
+    }
+
+    /**
      * @param string $bytes
      *
      * @return string

@@ -26,6 +26,38 @@ use OutOfBoundsException;
 final readonly class Document extends Node
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Frontmatter::class => true,
+        Admonition::class => true,
+        BlockExtension::class => true,
+        BlockQuote::class => true,
+        CodeBlock::class => true,
+        Comment::class => true,
+        DefinitionList::class => true,
+        Directive::class => true,
+        Div::class => true,
+        FigureGroup::class => true,
+        Heading::class => true,
+        IncludeNode::class => true,
+        LeafExtension::class => true,
+        LineBlock::class => true,
+        ListNode::class => true,
+        Paragraph::class => true,
+        RawBlock::class => true,
+        Section::class => true,
+        SnippetUse::class => true,
+        Table::class => true,
+        ThematicBreak::class => true,
+        Footnote::class => true,
+        LinkReferenceDefinition::class => true,
+        AbbreviationDef::class => true,
+        SnippetDefinition::class => true,
+        CitationDefinition::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\BlockContent>
      */
     public array $children;
@@ -80,6 +112,8 @@ final readonly class Document extends Node
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\MetadataRoot|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -96,11 +130,76 @@ final readonly class Document extends Node
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->children = $this->validateChildren($children);
-        $this->astVersion = $this->validateAstVersion($astVersion);
-        $this->srcByteLength = $this->validateSrcByteLength($srcByteLength);
-        $this->extensions = $this->validateExtensions($extensions);
-        $this->stages = $this->validateStages($stages);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
+                || ($item instanceof SnippetUse && $item->mode === 'inline')
+            ) {
+                ListValidator::elements([$item], BlockContent::class, [
+                    NodeType::Frontmatter,
+                    NodeType::Admonition,
+                    NodeType::BlockExtension,
+                    NodeType::BlockQuote,
+                    NodeType::CodeBlock,
+                    NodeType::Comment,
+                    NodeType::DefinitionList,
+                    NodeType::Directive,
+                    NodeType::Div,
+                    NodeType::FigureGroup,
+                    NodeType::Heading,
+                    NodeType::IncludeNode,
+                    NodeType::LeafExtension,
+                    NodeType::LineBlock,
+                    NodeType::ListNode,
+                    NodeType::Paragraph,
+                    NodeType::RawBlock,
+                    NodeType::Section,
+                    NodeType::SnippetUse,
+                    NodeType::Table,
+                    NodeType::ThematicBreak,
+                    NodeType::Footnote,
+                    NodeType::LinkReferenceDefinition,
+                    NodeType::AbbreviationDef,
+                    NodeType::SnippetDefinition,
+                    NodeType::CitationDefinition,
+                ], 'inline');
+            }
+        }
+        $this->children = $children;
+        if (
+            preg_match(
+                '~^2\\.(0|[1-9][0-9]*)$~uD',
+                $astVersion,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid astVersion');
+        }
+        $this->astVersion = $astVersion;
+        if ($srcByteLength !== null && $srcByteLength < 0) {
+            throw new InvalidArgumentException('Invalid srcByteLength');
+        }
+        $this->srcByteLength = $srcByteLength;
+        if ($extensions !== null && !array_is_list($extensions)) {
+            throw new InvalidArgumentException('Invalid extensions');
+        }
+        if ($extensions !== null) {
+            ListValidator::elements($extensions, DocumentExtensionsItem::class);
+        }
+        $this->extensions = $extensions;
+        if ($stages !== null && !array_is_list($stages)) {
+            throw new InvalidArgumentException('Invalid stages');
+        }
+        if ($stages !== null) {
+            ListValidator::elements($stages, 'string', [
+                0 => 'includeExpansion',
+                1 => 'referenceResolution',
+                2 => 'tableAlignment',
+            ]);
+        }
+        $this->stages = $stages;
         $this->resources = $this->validateResources($resources);
         $this->attrs = $attrs;
         $this->data = $data;
@@ -387,115 +486,6 @@ final readonly class Document extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, BlockContent::class, [
-            NodeType::Frontmatter,
-            NodeType::Admonition,
-            NodeType::BlockExtension,
-            NodeType::BlockQuote,
-            NodeType::CodeBlock,
-            NodeType::Comment,
-            NodeType::DefinitionList,
-            NodeType::Directive,
-            NodeType::Div,
-            NodeType::FigureGroup,
-            NodeType::Heading,
-            NodeType::IncludeNode,
-            NodeType::LeafExtension,
-            NodeType::LineBlock,
-            NodeType::ListNode,
-            NodeType::Paragraph,
-            NodeType::RawBlock,
-            NodeType::Section,
-            NodeType::SnippetUse,
-            NodeType::Table,
-            NodeType::ThematicBreak,
-            NodeType::Footnote,
-            NodeType::LinkReferenceDefinition,
-            NodeType::AbbreviationDef,
-            NodeType::SnippetDefinition,
-            NodeType::CitationDefinition,
-        ], 'inline');
-
-        return $children;
-    }
-
-    private function validateAstVersion(string $astVersion): string
-    {
-        if (
-            preg_match(
-                '~^2\\.(0|[1-9][0-9]*)$~uD',
-                $astVersion,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid astVersion');
-        }
-
-        return $astVersion;
-    }
-
-    private function validateSrcByteLength(?int $srcByteLength): ?int
-    {
-        if ($srcByteLength !== null && $srcByteLength < 0) {
-            throw new InvalidArgumentException('Invalid srcByteLength');
-        }
-
-        return $srcByteLength;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem>|null $extensions
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem>|null
-     */
-    private function validateExtensions(?array $extensions): ?array
-    {
-        if ($extensions !== null && !array_is_list($extensions)) {
-            throw new InvalidArgumentException('Invalid extensions');
-        }
-        if ($extensions !== null) {
-            ListValidator::elements($extensions, DocumentExtensionsItem::class);
-        }
-
-        return $extensions;
-    }
-
-    /**
-     * @param array<int, string>|null $stages
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>|null
-     */
-    private function validateStages(?array $stages): ?array
-    {
-        if ($stages !== null && !array_is_list($stages)) {
-            throw new InvalidArgumentException('Invalid stages');
-        }
-        if ($stages !== null) {
-            ListValidator::elements($stages, 'string', [
-                0 => 'includeExpansion',
-                1 => 'referenceResolution',
-                2 => 'tableAlignment',
-            ]);
-        }
-
-        return $stages;
     }
 
     /**

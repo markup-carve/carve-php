@@ -20,8 +20,14 @@ final readonly class CarveSourceImporter
 
     public function __construct(string $name, string $version)
     {
-        $this->name = $this->validateName($name);
-        $this->version = $this->validateVersion($version);
+        if ($name === '') {
+            throw new InvalidArgumentException('Invalid name');
+        }
+        $this->name = $name;
+        if ($version === '') {
+            throw new InvalidArgumentException('Invalid version');
+        }
+        $this->version = $version;
     }
 
     public function withName(string $name): self
@@ -38,23 +44,5 @@ final readonly class CarveSourceImporter
             name: $this->name,
             version: $version,
         );
-    }
-
-    private function validateName(string $name): string
-    {
-        if ($name === '') {
-            throw new InvalidArgumentException('Invalid name');
-        }
-
-        return $name;
-    }
-
-    private function validateVersion(string $version): string
-    {
-        if ($version === '') {
-            throw new InvalidArgumentException('Invalid version');
-        }
-
-        return $version;
     }
 }

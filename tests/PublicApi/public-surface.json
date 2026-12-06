@@ -4297,6 +4297,7 @@
         "methods": [
             "applyTo(MarkupCarve\\Carve\\Node $node): void",
             "exact(string $key): ?string",
+            "finishTyped(bool $span = false): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "get(string $key): ?string",
             "isEmpty(): bool",
             "merge(MarkupCarve\\Carve\\Attrs $other): void",

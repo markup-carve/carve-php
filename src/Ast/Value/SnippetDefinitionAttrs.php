@@ -37,8 +37,26 @@ final readonly class SnippetDefinitionAttrs
         if ($classes === null && $keyValues === null) {
             throw new InvalidArgumentException('At least one field is required');
         }
-        $this->classes = $this->validateClasses($classes);
-        $this->keyValues = $this->validateKeyValues($keyValues);
+        if ($classes !== null && !array_is_list($classes)) {
+            throw new InvalidArgumentException('Invalid classes');
+        }
+        if ($classes !== null && count($classes) < 1) {
+            throw new InvalidArgumentException('Invalid classes');
+        }
+        if ($classes !== null) {
+            ListValidator::elements($classes, 'string');
+        }
+        $this->classes = $classes;
+        if ($keyValues !== null && !array_is_list($keyValues)) {
+            throw new InvalidArgumentException('Invalid keyValues');
+        }
+        if ($keyValues !== null && count($keyValues) < 1) {
+            throw new InvalidArgumentException('Invalid keyValues');
+        }
+        if ($keyValues !== null) {
+            ListValidator::elements($keyValues, 'array', [], null, '~^(?![iI][dD]$|[cC][lL][aA][sS][sS]$)[A-Za-z_][A-Za-z0-9_-]*$~uD');
+        }
+        $this->keyValues = $keyValues;
     }
 
     /**
@@ -61,49 +79,5 @@ final readonly class SnippetDefinitionAttrs
             classes: $this->classes,
             keyValues: $keyValues,
         );
-    }
-
-    /**
-     * @param array<int, string>|null $classes
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>|null
-     */
-    private function validateClasses(?array $classes): ?array
-    {
-        if ($classes !== null && !array_is_list($classes)) {
-            throw new InvalidArgumentException('Invalid classes');
-        }
-        if ($classes !== null && count($classes) < 1) {
-            throw new InvalidArgumentException('Invalid classes');
-        }
-        if ($classes !== null) {
-            ListValidator::elements($classes, 'string');
-        }
-
-        return $classes;
-    }
-
-    /**
-     * @param array<int, array{string, string}>|null $keyValues
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<array{string, string}>|null
-     */
-    private function validateKeyValues(?array $keyValues): ?array
-    {
-        if ($keyValues !== null && !array_is_list($keyValues)) {
-            throw new InvalidArgumentException('Invalid keyValues');
-        }
-        if ($keyValues !== null && count($keyValues) < 1) {
-            throw new InvalidArgumentException('Invalid keyValues');
-        }
-        if ($keyValues !== null) {
-            ListValidator::elements($keyValues, 'array', [], null, '~^(?![iI][dD]$|[cC][lL][aA][sS][sS]$)[A-Za-z_][A-Za-z0-9_-]*$~uD');
-        }
-
-        return $keyValues;
     }
 }

@@ -55,6 +55,8 @@ final readonly class AbbreviationDef extends BlockNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $expansion,
@@ -70,13 +72,31 @@ final readonly class AbbreviationDef extends BlockNode
     ) {
         $this->expansion = $expansion;
         $this->key = $key;
-        $this->namespace = $this->validateNamespace($namespace);
+        if ($namespace !== 'abbr') {
+            throw new InvalidArgumentException('Invalid namespace');
+        }
+        $this->namespace = $namespace;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
     }
 
@@ -246,48 +266,5 @@ final readonly class AbbreviationDef extends BlockNode
             dir: $this->dir,
             lang: $lang,
         );
-    }
-
-    private function validateNamespace(string $namespace): string
-    {
-        if ($namespace !== 'abbr') {
-            throw new InvalidArgumentException('Invalid namespace');
-        }
-
-        return $namespace;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 }

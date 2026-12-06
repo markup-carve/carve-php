@@ -20,8 +20,19 @@ final readonly class ListNodeMarkerBullet extends ListNodeMarker
 
     public function __construct(string $kind, string $char)
     {
-        $this->kind = $this->validateKind($kind);
-        $this->char = $this->validateChar($char);
+        if ($kind !== 'bullet') {
+            throw new InvalidArgumentException('Invalid kind');
+        }
+        $this->kind = $kind;
+        if (
+            !in_array($char, [
+                0 => '-',
+                1 => '*',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid char');
+        }
+        $this->char = $char;
     }
 
     public function withKind(string $kind): self
@@ -38,28 +49,5 @@ final readonly class ListNodeMarkerBullet extends ListNodeMarker
             kind: $this->kind,
             char: $char,
         );
-    }
-
-    private function validateKind(string $kind): string
-    {
-        if ($kind !== 'bullet') {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-
-        return $kind;
-    }
-
-    private function validateChar(string $char): string
-    {
-        if (
-            !in_array($char, [
-                0 => '-',
-                1 => '*',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid char');
-        }
-
-        return $char;
     }
 }

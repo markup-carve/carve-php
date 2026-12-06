@@ -24,6 +24,49 @@ use OutOfBoundsException;
 final readonly class Span extends InlineNode
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        self::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public array $children;
@@ -54,6 +97,8 @@ final readonly class Span extends InlineNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -65,13 +110,77 @@ final readonly class Span extends InlineNode
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->children = $this->validateChildren($children);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
+                || ($item instanceof SnippetUse && $item->mode === 'block')
+            ) {
+                ListValidator::elements([$item], InlineContent::class, [
+                    NodeType::Abbreviation,
+                    NodeType::Autolink,
+                    NodeType::CaptionNumber,
+                    NodeType::CitationGroup,
+                    NodeType::Code,
+                    NodeType::Comment,
+                    NodeType::CriticComment,
+                    NodeType::Delete,
+                    NodeType::Emphasis,
+                    NodeType::FootnoteRef,
+                    NodeType::HardBreak,
+                    NodeType::Highlight,
+                    NodeType::Image,
+                    NodeType::InlineExtension,
+                    NodeType::InlineFootnote,
+                    NodeType::Insert,
+                    NodeType::Link,
+                    NodeType::LiteralInline,
+                    NodeType::Math,
+                    NodeType::Mention,
+                    NodeType::NonBreakingSpace,
+                    NodeType::RawInline,
+                    NodeType::Ruby,
+                    NodeType::SmallCaps,
+                    NodeType::SmartPunctuation,
+                    NodeType::SnippetUse,
+                    NodeType::SoftBreak,
+                    NodeType::Span,
+                    NodeType::Strike,
+                    NodeType::Strong,
+                    NodeType::Subscript,
+                    NodeType::Superscript,
+                    NodeType::Symbol,
+                    NodeType::Tag,
+                    NodeType::Text,
+                    NodeType::Underline,
+                    NodeType::Xref,
+                ], 'block');
+            }
+        }
+        $this->children = $children;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
     }
 
@@ -207,94 +316,5 @@ final readonly class Span extends InlineNode
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, InlineContent::class, [
-            NodeType::Abbreviation,
-            NodeType::Autolink,
-            NodeType::CaptionNumber,
-            NodeType::CitationGroup,
-            NodeType::Code,
-            NodeType::Comment,
-            NodeType::CriticComment,
-            NodeType::Delete,
-            NodeType::Emphasis,
-            NodeType::FootnoteRef,
-            NodeType::HardBreak,
-            NodeType::Highlight,
-            NodeType::Image,
-            NodeType::InlineExtension,
-            NodeType::InlineFootnote,
-            NodeType::Insert,
-            NodeType::Link,
-            NodeType::LiteralInline,
-            NodeType::Math,
-            NodeType::Mention,
-            NodeType::NonBreakingSpace,
-            NodeType::RawInline,
-            NodeType::Ruby,
-            NodeType::SmallCaps,
-            NodeType::SmartPunctuation,
-            NodeType::SnippetUse,
-            NodeType::SoftBreak,
-            NodeType::Span,
-            NodeType::Strike,
-            NodeType::Strong,
-            NodeType::Subscript,
-            NodeType::Superscript,
-            NodeType::Symbol,
-            NodeType::Tag,
-            NodeType::Text,
-            NodeType::Underline,
-            NodeType::Xref,
-        ], 'block');
-
-        return $children;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 }

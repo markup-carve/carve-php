@@ -25,6 +25,75 @@ use OutOfBoundsException;
 final readonly class Caption extends Node
 {
     /**
+     * @var array<class-string, true>
+     */
+    private const CHILDREN_CLASSES = [
+        Admonition::class => true,
+        BlockExtension::class => true,
+        BlockQuote::class => true,
+        CodeBlock::class => true,
+        Comment::class => true,
+        DefinitionList::class => true,
+        Directive::class => true,
+        Div::class => true,
+        FigureGroup::class => true,
+        Heading::class => true,
+        IncludeNode::class => true,
+        LeafExtension::class => true,
+        LineBlock::class => true,
+        ListNode::class => true,
+        Paragraph::class => true,
+        RawBlock::class => true,
+        Section::class => true,
+        SnippetUse::class => true,
+        Table::class => true,
+        ThematicBreak::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const SHORT_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
      * @var list<\MarkupCarve\Carve\Ast\BlockContent>
      */
     public array $children;
@@ -61,6 +130,8 @@ final readonly class Caption extends Node
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
@@ -73,8 +144,91 @@ final readonly class Caption extends Node
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->children = $this->validateChildren($children);
-        $this->short = $this->validateShort($short);
+        if (!array_is_list($children)) {
+            throw new InvalidArgumentException('Invalid children');
+        }
+        foreach ($children as $item) {
+            if (
+                !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
+                || ($item instanceof SnippetUse && $item->mode === 'inline')
+            ) {
+                ListValidator::elements([$item], BlockContent::class, [
+                    NodeType::Admonition,
+                    NodeType::BlockExtension,
+                    NodeType::BlockQuote,
+                    NodeType::CodeBlock,
+                    NodeType::Comment,
+                    NodeType::DefinitionList,
+                    NodeType::Directive,
+                    NodeType::Div,
+                    NodeType::FigureGroup,
+                    NodeType::Heading,
+                    NodeType::IncludeNode,
+                    NodeType::LeafExtension,
+                    NodeType::LineBlock,
+                    NodeType::ListNode,
+                    NodeType::Paragraph,
+                    NodeType::RawBlock,
+                    NodeType::Section,
+                    NodeType::SnippetUse,
+                    NodeType::Table,
+                    NodeType::ThematicBreak,
+                ], 'inline');
+            }
+        }
+        $this->children = $children;
+        if ($short !== null && !array_is_list($short)) {
+            throw new InvalidArgumentException('Invalid short');
+        }
+        if ($short !== null) {
+            foreach ($short as $item) {
+                if (
+                    !isset(self::SHORT_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->short = $short;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
@@ -242,101 +396,6 @@ final readonly class Caption extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private function validateChildren(array $children): array
-    {
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
-        }
-        ListValidator::elements($children, BlockContent::class, [
-            NodeType::Admonition,
-            NodeType::BlockExtension,
-            NodeType::BlockQuote,
-            NodeType::CodeBlock,
-            NodeType::Comment,
-            NodeType::DefinitionList,
-            NodeType::Directive,
-            NodeType::Div,
-            NodeType::FigureGroup,
-            NodeType::Heading,
-            NodeType::IncludeNode,
-            NodeType::LeafExtension,
-            NodeType::LineBlock,
-            NodeType::ListNode,
-            NodeType::Paragraph,
-            NodeType::RawBlock,
-            NodeType::Section,
-            NodeType::SnippetUse,
-            NodeType::Table,
-            NodeType::ThematicBreak,
-        ], 'inline');
-
-        return $children;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $short
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validateShort(?array $short): ?array
-    {
-        if ($short !== null && !array_is_list($short)) {
-            throw new InvalidArgumentException('Invalid short');
-        }
-        if ($short !== null) {
-            ListValidator::elements($short, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $short;
     }
 
     /**

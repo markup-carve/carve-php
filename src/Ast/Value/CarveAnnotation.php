@@ -21,10 +21,19 @@ final readonly class CarveAnnotation implements DataValue
 
     /**
      * @param array<int, string> $ids
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(array $ids)
     {
-        $this->ids = $this->validateIds($ids);
+        if (!array_is_list($ids)) {
+            throw new InvalidArgumentException('Invalid ids');
+        }
+        if (count(array_unique($ids)) !== count($ids)) {
+            throw new InvalidArgumentException('Invalid ids');
+        }
+        ListValidator::elements($ids, 'string', [], null, null, 1);
+        $this->ids = $ids;
     }
 
     /**
@@ -35,25 +44,5 @@ final readonly class CarveAnnotation implements DataValue
         return new self(
             ids: $ids,
         );
-    }
-
-    /**
-     * @param array<int, string> $ids
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<string>
-     */
-    private function validateIds(array $ids): array
-    {
-        if (!array_is_list($ids)) {
-            throw new InvalidArgumentException('Invalid ids');
-        }
-        if (count(array_unique($ids)) !== count($ids)) {
-            throw new InvalidArgumentException('Invalid ids');
-        }
-        ListValidator::elements($ids, 'string', [], null, null, 1);
-
-        return $ids;
     }
 }

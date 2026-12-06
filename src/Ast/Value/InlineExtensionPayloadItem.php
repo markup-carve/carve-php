@@ -20,8 +20,14 @@ final readonly class InlineExtensionPayloadItem
 
     public function __construct(string $format, JsonValue $value)
     {
-        $this->format = $this->validateFormat($format);
-        $this->value = $this->validateValue($value);
+        if ($format === '') {
+            throw new InvalidArgumentException('Invalid format');
+        }
+        $this->format = $format;
+        if ($value->isNull()) {
+            throw new InvalidArgumentException('Invalid value');
+        }
+        $this->value = $value;
     }
 
     public function withFormat(string $format): self
@@ -38,23 +44,5 @@ final readonly class InlineExtensionPayloadItem
             format: $this->format,
             value: $value,
         );
-    }
-
-    private function validateFormat(string $format): string
-    {
-        if ($format === '') {
-            throw new InvalidArgumentException('Invalid format');
-        }
-
-        return $format;
-    }
-
-    private function validateValue(JsonValue $value): JsonValue
-    {
-        if ($value->isNull()) {
-            throw new InvalidArgumentException('Invalid value');
-        }
-
-        return $value;
     }
 }

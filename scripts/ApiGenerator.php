@@ -22,6 +22,9 @@ final class ApiGenerator
 
     private string $hash;
 
+    /** @var list<string> Class constants of the class being emitted. */
+    private array $classConstants = [];
+
     public function __construct(private readonly string $root)
     {
         $data = $root . '/spec/data/';
@@ -311,6 +314,7 @@ PHP
                 $this->describe($schema['additionalProperties'], $name . 'Item')['php'],
             ))->emit();
         }
+        $this->classConstants = [];
         $fields = $this->fields($schema, $name, $typeBody !== null);
         $extends = $base === null ? '' : " extends $base";
         if ($namespace === 'MarkupCarve\\Carve\\Ast\\Value'
@@ -318,6 +322,7 @@ PHP
             $interfaces = ' implements DataValue';
         }
         $code = $this->header($namespace) . $this->pendingSurfaceDoc() . "final readonly class $name$extends$interfaces\n{\n";
+        $code .= implode('', $this->classConstants);
         $args = [];
         $params = [];
         foreach ($fields as $field) {
@@ -344,9 +349,21 @@ PHP
             $code .= '        if (' . implode(' && ', $empty) . ") {\n"
                 . "            throw new \\InvalidArgumentException('At least one field is required');\n        }\n";
         }
+        // Checks run inline: on every node a method call per field costs more than the check itself. Fields past the
+        // complexity budget keep a validation method, so a constructor stays under the cap of 15.
+        $budget = 14;
+        $methods = [];
         foreach ($fields as $field) {
             $value = '$' . $field['name'];
-            if ($field['checks'] !== []) {
+            $cost = $this->checkComplexity($field['checks']);
+            if ($cost > 0 && $cost <= $budget) {
+                $budget -= $cost;
+                foreach ($field['checks'] as $check) {
+                    $code .= "        $check\n";
+                }
+            } elseif ($cost > 0) {
+                $budget--;
+                $methods[] = $field;
                 $value = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
             }
             $code .= "        \$this->{$field['name']} = $value;\n";
@@ -377,12 +394,20 @@ PHP
                 }
             }
         }
-        foreach ($fields as $field) {
-            if ($field['checks'] !== []) {
-                $code .= $this->validationMethod($field);
-            }
+        foreach ($methods as $field) {
+            $code .= $this->validationMethod($field);
         }
         return $code . "}\n";
+    }
+
+    /**
+     * The decision points the checks add to the method they are emitted in, as the complexity sniff counts them.
+     *
+     * @param list<string> $checks
+     */
+    private function checkComplexity(array $checks): int
+    {
+        return (int) preg_match_all('/\bif \(|\bforeach \(|&&|\|\||\?\?|\?->|(?<![?:])\?(?![?>-])/', implode("\n", $checks));
     }
 
     /**
@@ -391,7 +416,6 @@ PHP
     private function validationMethod(array $field): string
     {
         $name = $field['name'];
-        $method = 'validate' . $this->name($name);
         $code = "\n";
         if ($field['doc'] !== null) {
             $documented = str_replace('list<', 'array<int, ', $field['doc']);
@@ -400,7 +424,7 @@ PHP
             $code .= "    /**\n     * @param $documented" . ($nullable ? '|null' : '')
                 . " \$$name\n     * @return $outputType\n     */\n";
         }
-        $code .= "    private function $method({$field['php']} \$$name): {$field['php']}\n    {\n";
+        $code .= '    private function validate' . $this->name($name) . "({$field['php']} \$$name): {$field['php']}\n    {\n";
         foreach ($field['checks'] as $check) {
             $code .= "        $check\n";
         }
@@ -728,8 +752,35 @@ PHP
         $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, $itemType::class$arguments);";
         if (in_array($itemType, ['string', 'int', 'float', 'bool', 'array'], true)) {
             $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, '$itemType'$arguments);";
+        } elseif ($info['nodeTypes'] !== []) {
+            $call = $this->nodeListCheck($name, $itemType, $info['nodeTypes'], $arguments, $schema);
         }
         return [$optional ? "if (\$$name !== null) {\n            $call\n        }" : $call];
+    }
+
+    /**
+     * Generated node classes of an allowed kind pass on a class lookup; anything else gets the full check, which
+     * throws the same error as before.
+     *
+     * @param list<string> $nodeTypes
+     * @param array<string, scalar|array|null> $schema
+     */
+    private function nodeListCheck(string $name, string $itemType, array $nodeTypes, string $arguments, array $schema): string
+    {
+        $constant = strtoupper((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $name)) . '_CLASSES';
+        $classes = array_map(
+            fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\Generated\\' . $this->nodeName($kind) . '::class => true',
+            $nodeTypes,
+        );
+        $this->classConstants[] = "    /** @var array<class-string, true> */\n    private const $constant = [\n        " . implode(",\n        ", $classes) . ",\n    ];\n\n";
+        $condition = "!isset(self::{$constant}[get_debug_type(\$item)])";
+        $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
+        if (is_string($mode)) {
+            $condition .= "\n                || (\$item instanceof \\MarkupCarve\\Carve\\Ast\\Generated\\SnippetUse && \$item->mode === "
+                . var_export($mode, true) . ')';
+        }
+        return "foreach (\$$name as \$item) {\n            if ($condition) {\n                "
+            . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements([\$item], $itemType::class$arguments);\n            }\n        }";
     }
 
     /** @param array<string, scalar|array|null> $schema

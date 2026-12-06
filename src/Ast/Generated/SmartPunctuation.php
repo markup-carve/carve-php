@@ -55,6 +55,8 @@ final readonly class SmartPunctuation extends InlineNode
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $kind,
@@ -68,15 +70,55 @@ final readonly class SmartPunctuation extends InlineNode
         ?string $dir = null,
         ?string $lang = null,
     ) {
-        $this->kind = $this->validateKind($kind);
+        if (
+            !in_array($kind, [
+                0 => 'not_equal',
+                1 => 'trademark',
+                2 => 'plus_minus',
+                3 => 'rightwards_arrow',
+                4 => 'ellipsis',
+                5 => 'leftwards_arrow',
+                6 => 'left_right_arrow',
+                7 => 'less_than_or_equal',
+                8 => 'leftwards_double_arrow',
+                9 => 'left_right_double_arrow',
+                10 => 'rightwards_double_arrow',
+                11 => 'greater_than_or_equal',
+                12 => 'left_double_quote',
+                13 => 'left_single_quote',
+                14 => 'right_double_quote',
+                15 => 'right_single_quote',
+                16 => 'apostrophe',
+                17 => 'em_dash',
+                18 => 'en_dash',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid kind');
+        }
+        $this->kind = $kind;
         $this->source = $source;
         $this->glyph = $glyph;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+        $this->dir = $dir;
         $this->lang = $lang;
     }
 
@@ -246,70 +288,5 @@ final readonly class SmartPunctuation extends InlineNode
             dir: $this->dir,
             lang: $lang,
         );
-    }
-
-    private function validateKind(string $kind): string
-    {
-        if (
-            !in_array($kind, [
-                0 => 'not_equal',
-                1 => 'trademark',
-                2 => 'plus_minus',
-                3 => 'rightwards_arrow',
-                4 => 'ellipsis',
-                5 => 'leftwards_arrow',
-                6 => 'left_right_arrow',
-                7 => 'less_than_or_equal',
-                8 => 'leftwards_double_arrow',
-                9 => 'left_right_double_arrow',
-                10 => 'rightwards_double_arrow',
-                11 => 'greater_than_or_equal',
-                12 => 'left_double_quote',
-                13 => 'left_single_quote',
-                14 => 'right_double_quote',
-                15 => 'right_single_quote',
-                16 => 'apostrophe',
-                17 => 'em_dash',
-                18 => 'en_dash',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-
-        return $kind;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 }

@@ -17,6 +17,17 @@ final class BlockParser
 
     public function parse(string $source, bool $fileStart = true): Frame
     {
-        return (new ParseSession($this->sink))->parse($source, $fileStart);
+        // The parse builds an acyclic tree; cycle collection while it grows costs time quadratic in the node count.
+        $collecting = gc_enabled();
+        if ($collecting) {
+            gc_disable();
+        }
+        try {
+            return (new ParseSession($this->sink))->parse($source, $fileStart);
+        } finally {
+            if ($collecting) {
+                gc_enable();
+            }
+        }
     }
 }

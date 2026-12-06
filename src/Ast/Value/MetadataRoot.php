@@ -6,6 +6,61 @@ namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\Section;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -17,6 +72,118 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final readonly class MetadataRoot
 {
+    /**
+     * @var array<class-string, true>
+     */
+    private const TITLE_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const SUBTITLE_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const ABSTRACT_CLASSES = [
+        Admonition::class => true,
+        BlockExtension::class => true,
+        BlockQuote::class => true,
+        CodeBlock::class => true,
+        Comment::class => true,
+        DefinitionList::class => true,
+        Directive::class => true,
+        Div::class => true,
+        FigureGroup::class => true,
+        Heading::class => true,
+        IncludeNode::class => true,
+        LeafExtension::class => true,
+        LineBlock::class => true,
+        ListNode::class => true,
+        Paragraph::class => true,
+        RawBlock::class => true,
+        Section::class => true,
+        SnippetUse::class => true,
+        Table::class => true,
+        ThematicBreak::class => true,
+    ];
+
     /**
      * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
@@ -69,6 +236,8 @@ final readonly class MetadataRoot
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent>|null $abstract
      * @param array<int, string>|null $keywords
      * @param \MarkupCarve\Carve\Ast\Value\MetadataRootFields|null $fields
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         ?array $title = null,
@@ -82,8 +251,110 @@ final readonly class MetadataRoot
         ?array $keywords = null,
         ?MetadataRootFields $fields = null,
     ) {
-        $this->title = $this->validateTitle($title);
-        $this->subtitle = $this->validateSubtitle($subtitle);
+        if ($title !== null && !array_is_list($title)) {
+            throw new InvalidArgumentException('Invalid title');
+        }
+        if ($title !== null) {
+            foreach ($title as $item) {
+                if (
+                    !isset(self::TITLE_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->title = $title;
+        if ($subtitle !== null && !array_is_list($subtitle)) {
+            throw new InvalidArgumentException('Invalid subtitle');
+        }
+        if ($subtitle !== null) {
+            foreach ($subtitle as $item) {
+                if (
+                    !isset(self::SUBTITLE_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->subtitle = $subtitle;
         $this->authors = $this->validateAuthors($authors);
         $this->date = $date;
         $this->bibliography = $bibliography;
@@ -276,120 +547,6 @@ final readonly class MetadataRoot
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $title
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validateTitle(?array $title): ?array
-    {
-        if ($title !== null && !array_is_list($title)) {
-            throw new InvalidArgumentException('Invalid title');
-        }
-        if ($title !== null) {
-            ListValidator::elements($title, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $title;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $subtitle
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validateSubtitle(?array $subtitle): ?array
-    {
-        if ($subtitle !== null && !array_is_list($subtitle)) {
-            throw new InvalidArgumentException('Invalid subtitle');
-        }
-        if ($subtitle !== null) {
-            ListValidator::elements($subtitle, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $subtitle;
-    }
-
-    /**
      * @param array<int, string>|null $authors
      *
      * @throws \InvalidArgumentException
@@ -459,28 +616,35 @@ final readonly class MetadataRoot
             throw new InvalidArgumentException('Invalid abstract');
         }
         if ($abstract !== null) {
-            ListValidator::elements($abstract, BlockContent::class, [
-                NodeType::Admonition,
-                NodeType::BlockExtension,
-                NodeType::BlockQuote,
-                NodeType::CodeBlock,
-                NodeType::Comment,
-                NodeType::DefinitionList,
-                NodeType::Directive,
-                NodeType::Div,
-                NodeType::FigureGroup,
-                NodeType::Heading,
-                NodeType::IncludeNode,
-                NodeType::LeafExtension,
-                NodeType::LineBlock,
-                NodeType::ListNode,
-                NodeType::Paragraph,
-                NodeType::RawBlock,
-                NodeType::Section,
-                NodeType::SnippetUse,
-                NodeType::Table,
-                NodeType::ThematicBreak,
-            ], 'inline');
+            foreach ($abstract as $item) {
+                if (
+                    !isset(self::ABSTRACT_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                ) {
+                    ListValidator::elements([$item], BlockContent::class, [
+                        NodeType::Admonition,
+                        NodeType::BlockExtension,
+                        NodeType::BlockQuote,
+                        NodeType::CodeBlock,
+                        NodeType::Comment,
+                        NodeType::DefinitionList,
+                        NodeType::Directive,
+                        NodeType::Div,
+                        NodeType::FigureGroup,
+                        NodeType::Heading,
+                        NodeType::IncludeNode,
+                        NodeType::LeafExtension,
+                        NodeType::LineBlock,
+                        NodeType::ListNode,
+                        NodeType::Paragraph,
+                        NodeType::RawBlock,
+                        NodeType::Section,
+                        NodeType::SnippetUse,
+                        NodeType::Table,
+                        NodeType::ThematicBreak,
+                    ], 'inline');
+                }
+            }
         }
 
         return $abstract;

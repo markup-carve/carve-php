@@ -42,6 +42,8 @@ final readonly class IncludeNodeOptions
      * @param array<int, string>|string|null $cols
      * @param string|int|null $shift
      * @param string|bool|null $code
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         ?string $lines = null,
@@ -51,10 +53,45 @@ final readonly class IncludeNodeOptions
         string|int|null $shift = null,
         string|bool|null $code = null,
     ) {
-        $this->lines = $this->validateLines($lines);
-        $this->region = $this->validateRegion($region);
-        $this->rows = $this->validateRows($rows);
-        $this->cols = $this->validateCols($cols);
+        if (
+            $lines !== null && preg_match(
+                '~^[1-9][0-9]*-[1-9][0-9]*$~uD',
+                $lines,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid lines');
+        }
+        $this->lines = $lines;
+        if (
+            $region !== null && preg_match(
+                '~^[A-Za-z_][A-Za-z0-9_-]*$~uD',
+                $region,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid region');
+        }
+        $this->region = $region;
+        if (
+            $rows !== null && preg_match(
+                '~^[1-9][0-9]*-[1-9][0-9]*$~uD',
+                $rows,
+            ) !== 1
+        ) {
+            throw new InvalidArgumentException('Invalid rows');
+        }
+        $this->rows = $rows;
+        if (
+            $cols !== null && !(
+                (is_string($cols) && preg_match('~^[1-9][0-9]*-[1-9][0-9]*$~uD', $cols) === 1)
+                || (is_array($cols) && array_is_list($cols) && count($cols) >= 1)
+            )
+        ) {
+            throw new InvalidArgumentException('Invalid cols');
+        }
+        if (is_array($cols)) {
+            ListValidator::elements($cols, 'string', [], null, null, 1);
+        }
+        $this->cols = $cols;
         $this->shift = $this->validateShift($shift);
         $this->code = $this->validateCode($code);
     }
@@ -138,72 +175,6 @@ final readonly class IncludeNodeOptions
             shift: $this->shift,
             code: $code,
         );
-    }
-
-    private function validateLines(?string $lines): ?string
-    {
-        if (
-            $lines !== null && preg_match(
-                '~^[1-9][0-9]*-[1-9][0-9]*$~uD',
-                $lines,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid lines');
-        }
-
-        return $lines;
-    }
-
-    private function validateRegion(?string $region): ?string
-    {
-        if (
-            $region !== null && preg_match(
-                '~^[A-Za-z_][A-Za-z0-9_-]*$~uD',
-                $region,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid region');
-        }
-
-        return $region;
-    }
-
-    private function validateRows(?string $rows): ?string
-    {
-        if (
-            $rows !== null && preg_match(
-                '~^[1-9][0-9]*-[1-9][0-9]*$~uD',
-                $rows,
-            ) !== 1
-        ) {
-            throw new InvalidArgumentException('Invalid rows');
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param array<int, string>|string|null $cols
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<int, string>|string|null
-     */
-    private function validateCols(array|string|null $cols): array|string|null
-    {
-        if (
-            $cols !== null && !(
-                (is_string($cols) && preg_match('~^[1-9][0-9]*-[1-9][0-9]*$~uD', $cols) === 1)
-                || (is_array($cols) && array_is_list($cols) && count($cols) >= 1)
-            )
-        ) {
-            throw new InvalidArgumentException('Invalid cols');
-        }
-        if (is_array($cols)) {
-            ListValidator::elements($cols, 'string', [], null, null, 1);
-        }
-
-        return $cols;
     }
 
     /**

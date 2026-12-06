@@ -23,6 +23,92 @@ use MarkupCarve\Carve\Ast\Value\Position;
  */
 final readonly class Citation extends Node
 {
+    /**
+     * @var array<class-string, true>
+     */
+    private const PREFIX_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
+    /**
+     * @var array<class-string, true>
+     */
+    private const SUFFIX_CLASSES = [
+        Abbreviation::class => true,
+        Autolink::class => true,
+        CaptionNumber::class => true,
+        CitationGroup::class => true,
+        Code::class => true,
+        Comment::class => true,
+        CriticComment::class => true,
+        Delete::class => true,
+        Emphasis::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        Highlight::class => true,
+        Image::class => true,
+        InlineExtension::class => true,
+        InlineFootnote::class => true,
+        Insert::class => true,
+        Link::class => true,
+        LiteralInline::class => true,
+        Math::class => true,
+        Mention::class => true,
+        NonBreakingSpace::class => true,
+        RawInline::class => true,
+        Ruby::class => true,
+        SmallCaps::class => true,
+        SmartPunctuation::class => true,
+        SnippetUse::class => true,
+        SoftBreak::class => true,
+        Span::class => true,
+        Strike::class => true,
+        Strong::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Symbol::class => true,
+        Tag::class => true,
+        Text::class => true,
+        Underline::class => true,
+        Xref::class => true,
+    ];
+
     public string $key;
 
     public string $namespace;
@@ -78,6 +164,8 @@ final readonly class Citation extends Node
      * @param string|null $lang
      * @param string|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
+     *
+     * @throws \InvalidArgumentException
      */
     public function __construct(
         string $key,
@@ -97,12 +185,77 @@ final readonly class Citation extends Node
         ?string $lang = null,
     ) {
         $this->key = $key;
-        $this->namespace = $this->validateNamespace($namespace);
-        $this->prefix = $this->validatePrefix($prefix);
+        if ($namespace !== 'citation') {
+            throw new InvalidArgumentException('Invalid namespace');
+        }
+        $this->namespace = $namespace;
+        if ($prefix !== null && !array_is_list($prefix)) {
+            throw new InvalidArgumentException('Invalid prefix');
+        }
+        if ($prefix !== null) {
+            foreach ($prefix as $item) {
+                if (
+                    !isset(self::PREFIX_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+        $this->prefix = $prefix;
         $this->locator = $locator;
         $this->suffix = $this->validateSuffix($suffix);
-        $this->mode = $this->validateMode($mode);
-        $this->number = $this->validateNumber($number);
+        if (
+            $mode !== null && !in_array($mode, [
+                0 => 'author-in-text',
+                1 => 'suppress-author',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid mode');
+        }
+        $this->mode = $mode;
+        if ($number !== null && $number < 0) {
+            throw new InvalidArgumentException('Invalid number');
+        }
+        $this->number = $number;
         $this->useIndex = $useIndex;
         $this->attrs = $attrs;
         $this->data = $data;
@@ -442,72 +595,6 @@ final readonly class Citation extends Node
         );
     }
 
-    private function validateNamespace(string $namespace): string
-    {
-        if ($namespace !== 'citation') {
-            throw new InvalidArgumentException('Invalid namespace');
-        }
-
-        return $namespace;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $prefix
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function validatePrefix(?array $prefix): ?array
-    {
-        if ($prefix !== null && !array_is_list($prefix)) {
-            throw new InvalidArgumentException('Invalid prefix');
-        }
-        if ($prefix !== null) {
-            ListValidator::elements($prefix, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
-        }
-
-        return $prefix;
-    }
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $suffix
      *
@@ -521,71 +608,55 @@ final readonly class Citation extends Node
             throw new InvalidArgumentException('Invalid suffix');
         }
         if ($suffix !== null) {
-            ListValidator::elements($suffix, InlineContent::class, [
-                NodeType::Abbreviation,
-                NodeType::Autolink,
-                NodeType::CaptionNumber,
-                NodeType::CitationGroup,
-                NodeType::Code,
-                NodeType::Comment,
-                NodeType::CriticComment,
-                NodeType::Delete,
-                NodeType::Emphasis,
-                NodeType::FootnoteRef,
-                NodeType::HardBreak,
-                NodeType::Highlight,
-                NodeType::Image,
-                NodeType::InlineExtension,
-                NodeType::InlineFootnote,
-                NodeType::Insert,
-                NodeType::Link,
-                NodeType::LiteralInline,
-                NodeType::Math,
-                NodeType::Mention,
-                NodeType::NonBreakingSpace,
-                NodeType::RawInline,
-                NodeType::Ruby,
-                NodeType::SmallCaps,
-                NodeType::SmartPunctuation,
-                NodeType::SnippetUse,
-                NodeType::SoftBreak,
-                NodeType::Span,
-                NodeType::Strike,
-                NodeType::Strong,
-                NodeType::Subscript,
-                NodeType::Superscript,
-                NodeType::Symbol,
-                NodeType::Tag,
-                NodeType::Text,
-                NodeType::Underline,
-                NodeType::Xref,
-            ], 'block');
+            foreach ($suffix as $item) {
+                if (
+                    !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
         }
 
         return $suffix;
-    }
-
-    private function validateMode(?string $mode): ?string
-    {
-        if (
-            $mode !== null && !in_array($mode, [
-                0 => 'author-in-text',
-                1 => 'suppress-author',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid mode');
-        }
-
-        return $mode;
-    }
-
-    private function validateNumber(?int $number): ?int
-    {
-        if ($number !== null && $number < 0) {
-            throw new InvalidArgumentException('Invalid number');
-        }
-
-        return $number;
     }
 
     /**

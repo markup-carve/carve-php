@@ -18,18 +18,6 @@ final readonly class ListItemTask
 
     public function __construct(string $mark)
     {
-        $this->mark = $this->validateMark($mark);
-    }
-
-    public function withMark(string $mark): self
-    {
-        return new self(
-            mark: $mark,
-        );
-    }
-
-    private function validateMark(string $mark): string
-    {
         if (
             !in_array($mark, [
                 0 => ' ',
@@ -44,7 +32,13 @@ final readonly class ListItemTask
         ) {
             throw new InvalidArgumentException('Invalid mark');
         }
+        $this->mark = $mark;
+    }
 
-        return $mark;
+    public function withMark(string $mark): self
+    {
+        return new self(
+            mark: $mark,
+        );
     }
 }
