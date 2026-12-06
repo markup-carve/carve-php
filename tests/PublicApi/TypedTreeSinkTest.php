@@ -790,4 +790,17 @@ final class TypedTreeSinkTest extends TestCase
             $table->children,
         ));
     }
+
+    public function testOrdinaryAndFencedQuoteCaptionsCloseReadonly(): void
+    {
+        foreach (["> quote\n^ Cap\n", "::: >\nquote\n:::\n^ Cap\n"] as $source) {
+            $sink = new TypedTreeSink($source);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            $quote = $sink->root->children[0];
+            self::assertInstanceOf(BlockQuote::class, $quote);
+            self::assertSame('Cap', $quote->caption?->children[0]->children[0]->value);
+        }
+    }
 }

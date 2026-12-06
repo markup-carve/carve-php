@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -135,6 +136,7 @@ final class TypedInlineFactory
 
         return match (true) {
             $target instanceof CodeBlock => $target->withCaption($closed)->withPos($position),
+            $target instanceof BlockQuote => $target->withCaption($closed)->withPos($position),
             $target instanceof FigureGroup => $target->withCaption($closed)->withPos($position),
             $target instanceof IncludeNode => $target->withCaption($closed)->withPos($position),
             $target instanceof Paragraph => $target->withCaption($closed)->withPos($position),
