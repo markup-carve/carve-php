@@ -302,9 +302,7 @@ trait TableWriterRules3
 
                 continue;
             }
-            if (isset($group['attrs'])) {
-                $this->w->lose($at, $type, 'attrs');
-            }
+            $this->loseGroupFields($group, $at);
             foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $e => $entry) {
                 if (is_array($entry)) {
                     $this->w->lose($at . '/children/' . $e, self::typeOf($entry), null);

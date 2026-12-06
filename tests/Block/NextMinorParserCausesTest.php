@@ -29,7 +29,7 @@ final class NextMinorParserCausesTest extends TestCase
             '6724 task item' => [
                 "- [ ] > %%%\n> %%%\n",
                 "<ul class=\"task-list\">\n"
-                . "  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled> \n"
+                . "  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"Task\"> \n"
                 . "    <blockquote>\n\n    </blockquote>\n  </li>\n</ul>\n<blockquote>\n\n</blockquote>",
             ],
             '6705 tab before the second dot' => [". \t. x\n", "<p>. \t. x</p>"],

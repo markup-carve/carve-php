@@ -100,6 +100,8 @@ final class HtmlRenderer
 
     private NoteRenderer $notes;
 
+    private TaskName $taskName;
+
     private function __construct(private Node $doc, public Options $o, ?string $source, ?Facts $facts)
     {
         $this->log = new RenderLog();
@@ -116,6 +118,7 @@ final class HtmlRenderer
             $this->profile->renderState = $this->state;
         }
         $this->aw = new AttrWriter($o, $this->log);
+        $this->taskName = new TaskName($o);
         $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->host(...));
         $this->inline->profile = $this->profile;
         $this->tables = new TableRenderer($this);
@@ -1604,14 +1607,21 @@ final class HtmlRenderer
         $structural = $state !== null ? [['data-task-state', $state]] : [];
         $style = $ordered ? [] : ['decl' => 'list-style: none', 'first' => false];
         $label = [];
+        $otherContent = false;
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
                 $label[] = PlainText::written($child->children ?? []);
+                $otherContent = true;
+            } elseif (!isset(self::SILENT[$child->type])) {
+                $otherContent = true;
             }
         }
         $text = implode(' ', $label);
+        if ($this->taskName->isBlank($text)) {
+            $text = $this->taskName->fallback($item, $otherContent);
+        }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
-            . ($text !== '' ? ' aria-label="' . Escape::attr($text) . '"' : '') . ($this->o->xhtml ? ' /> ' : '> ');
+            . ' aria-label="' . Escape::attr($text) . '"' . ($this->o->xhtml ? ' /> ' : '> ');
 
         return [$box, $structural, ['task'], $style];
     }

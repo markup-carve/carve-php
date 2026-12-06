@@ -169,7 +169,7 @@ final class ApiGenerator
 
     private function pendingSurfaceDoc(): string
     {
-        return "/**\n * Generated AST type awaiting the stage C public-surface inventory.\n *\n * @internal\n */\n";
+        return "/**\n * Readonly AST type generated from the pinned 0.2 schema.\n */\n";
     }
 
     /** @param array<string, array<string, scalar|array|null>> $defs */
@@ -280,7 +280,7 @@ PHP
 
     private function emitListValidator(): string
     {
-        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . $this->pendingSurfaceDoc()
+        return $this->header('MarkupCarve\\Carve\\Ast\\Value') . "/**\n * Internal generated-list validator.\n *\n * @internal\n */\n"
             . $this->readTemplate('list-validator.php.tpl');
     }
 
@@ -368,6 +368,14 @@ PHP
         }
         foreach ($fields as $field) {
             $code .= $this->withMethod($fields, $field);
+        }
+        if ($typeBody !== null) {
+            foreach ($fields as $field) {
+                if ($field['name'] === 'children' && $field['doc'] !== null) {
+                    $nullable = str_starts_with($field['php'], '?') || str_contains($field['php'], 'null');
+                    $code .= (new ApiChildMethod($field['doc'], $nullable))->emit();
+                }
+            }
         }
         foreach ($fields as $field) {
             if ($field['checks'] !== []) {

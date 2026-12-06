@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Generated\Option;
 
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\OptionError;
 
 /**
  * PHP host import format, kept separate from normative Options.
  *
- * @internal
  */
 final readonly class PhpImport
 {
@@ -49,6 +49,39 @@ final readonly class PhpImport
             if ($this->{$name} !== null) {
                 throw new OptionError('option ' . $name . ': Markdown or GFM only');
             }
+        }
+    }
+
+    /**
+     * @internal Host-only switches passed to the importer boundary.
+     *
+     * @return array{from: string, maxDepth?: int, preserveHeadingIds?: list<string>, math?: bool,
+     *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool}
+     */
+    public function toArray(): array
+    {
+        $out = ['from' => $this->from->value];
+        foreach (['maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs', 'attributes',
+            'inlineFootnotes', 'abbreviations'] as $name) {
+            if ($this->{$name} !== null) {
+                $out[$name] = $this->{$name};
+            }
+        }
+
+        return $out;
+    }
+
+    /** @internal The default typed GFM request can use the direct table reader. */
+    public function usesSimpleGfm(Options $options): bool
+    {
+        return $this->toArray() === ['from' => 'gfm'] && $options->isUnselected();
+    }
+
+    /** @internal A host companion belongs to the typed options entry path. */
+    public function assertTypedOptions(bool $typed): void
+    {
+        if (!$typed) {
+            throw new OptionError('option import: a PHP companion requires typed Options', path: '/import');
         }
     }
 }

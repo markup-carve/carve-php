@@ -24,32 +24,6 @@ final class SourceLocations
      */
     private const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
-    /**
-     * HTML void elements have no closing token.
-     *
-     * @var array<string, true>
-     */
-    private const VOID = [
-        'area' => true,
-        'base' => true,
-        'basefont' => true,
-        'bgsound' => true,
-        'br' => true,
-        'col' => true,
-        'embed' => true,
-        'frame' => true,
-        'hr' => true,
-        'img' => true,
-        'input' => true,
-        'keygen' => true,
-        'link' => true,
-        'meta' => true,
-        'param' => true,
-        'source' => true,
-        'track' => true,
-        'wbr' => true,
-    ];
-
     public static function assign(string $html, HtmlNode $root): void
     {
         // Start, opening end, whole-element end and closing start packed per tag.
@@ -313,7 +287,7 @@ final class SourceLocations
         self::implicitTableClose($tag, $stack);
         $foreign = $tag === 'svg' || $tag === 'math' || in_array('svg', $stack, true) || in_array('math', $stack, true);
         $selfClosed = $foreign && preg_match('~/\s*>$~', $token) === 1;
-        if (!isset(self::VOID[$tag]) && !$selfClosed) {
+        if (!isset(VoidElements::ALL[$tag]) && !$selfClosed) {
             $stack[] = $tag;
         }
     }
@@ -420,7 +394,7 @@ final class SourceLocations
         // SVG and MathML root tags accept a self-closing slash; HTML non-void tags do not.
         $foreignSelfClosing = in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1;
 
-        return $tag[0] === '#' || isset(self::VOID[$tag]) || $foreignSelfClosing;
+        return $tag[0] === '#' || isset(VoidElements::ALL[$tag]) || $foreignSelfClosing;
     }
 
     private static function rawCloses(string $tag, string $source): bool

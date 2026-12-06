@@ -9,7 +9,6 @@ use MarkupCarve\Carve\OptionError;
 /**
  * A standard extension renderer, optionally configured with a mode or locale.
  *
- * @internal
  */
 final readonly class StandardRenderer
 {

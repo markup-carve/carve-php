@@ -252,6 +252,7 @@ final class PublicApiTest extends TestCase
             'bad extensions' => [static fn () => Carve::render('a', ['extensions' => ['x']]), OptionError::class],
             'bad includes' => [static fn () => Carve::render('a', ['includes' => 'dir']), OptionError::class],
             'relative root' => [static fn () => FileResolver::forRoot('rel'), OptionError::class],
+            'include region mode' => [static fn () => Carve::selectIncludeRegion('x', 'a', 'invalid'), OptionError::class],
             'lint rule' => [static fn () => Carve::lint('a', ['rules' => ['nope' => 'on']]), OptionError::class],
             'import format' => [static fn () => Carve::importDocument('<p>a</p>', ['from' => 'rst']), OptionError::class],
             'decode option' => [static fn () => Carve::decodeTree('{}', ['sections' => true]), OptionError::class],

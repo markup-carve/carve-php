@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Render;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Descendant and Unicode fallback names from C2-H-174.
+ */
+final class TaskName6928Test extends TestCase
+{
+    public function testCaptionOfDirectImageParagraphNamesTask(): void
+    {
+        $html = Carve::toHtml("- [ ] ![](a.png)\n  ^ Caption text");
+
+        self::assertStringContainsString('disabled aria-label="Caption text"', $html);
+    }
+
+    public function testNonBreakingSpaceUsesDefaultName(): void
+    {
+        $html = Carve::toHtml("- [ ] \u{00A0}");
+
+        self::assertStringContainsString('disabled aria-label="Task"', $html);
+    }
+
+    public function testWhitespaceOnlyLocalizedNameUsesEnglishDefault(): void
+    {
+        $html = Carve::toHtml('- [x] %% hidden', ['labels' => ['task' => "\u{00A0}"]]);
+
+        self::assertStringContainsString('checked disabled aria-label="Task"', $html);
+    }
+}

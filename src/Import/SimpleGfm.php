@@ -48,6 +48,21 @@ final class SimpleGfm
         return new ImportResult(TreeReader::read($json), $document, $diagnostics, $source);
     }
 
+    /**
+     * Try the direct reader only for the default GFM request.
+     *
+     * @internal
+     */
+    public static function importWhenDefault(string $input, bool $eligible): ?ImportResult
+    {
+        if (!$eligible) {
+            return null;
+        }
+        HubImporter::requireLibrary('gfm');
+
+        return self::import($input);
+    }
+
     private static function assessment(string $type, int $line): Diagnostic
     {
         $code = 'markdown-' . match ($type) {

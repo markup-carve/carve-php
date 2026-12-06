@@ -1,0 +1,553 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve;
+
+use Composer\InstalledVersions;
+use MarkupCarve\Carve\Export\AnsiExporter;
+use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\ExportHeadingIds;
+use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Extension\Citations;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeMigration;
+use MarkupCarve\Carve\Json\TreePatch;
+use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Output\CarveWriter;
+use MarkupCarve\Carve\Output\HtmlWriter;
+use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Resolve\Slug;
+use MarkupCarve\Carve\Resolve\TableGrid;
+use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use WeakMap;
+
+/**
+ * Operations extracted from the facade without changing their call contract.
+ *
+ * @internal
+ */
+trait TreeOperations
+{
+/**
+ * The HTML-only caller budgets, which a hub import refuses.
+ *
+ * @param array<string, mixed> $options
+ *
+ * @throws \MarkupCarve\Carve\OptionError
+ */
+    private static function refuseHtmlBudgets(array $options): void
+    {
+        if (array_key_exists('maxNodes', $options)) {
+            throw new OptionError('option maxNodes: HTML only');
+        }
+        if (array_key_exists('maxDepth', $options)) {
+            $depth = $options['maxDepth'];
+
+            throw new OptionError(is_int($depth) && $depth >= 0 ? 'option maxDepth: HTML only' : 'option maxDepth: not a count');
+        }
+    }
+
+    /**
+     * A Markdown and GFM switch of the hub import (`math`, `highlight`), taken out of the options.
+     *
+     * @param array<string, mixed> $options
+     * @param string $name
+     * @param string $from
+     * @param bool $default Value when the flag is absent.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function hubFlag(array &$options, string $name, string $from, bool $default = false): bool
+    {
+        if (!array_key_exists($name, $options)) {
+            return $default;
+        }
+        $value = $options[$name];
+        if (!is_bool($value)) {
+            throw new OptionError('option ' . $name . ': not a boolean');
+        }
+        if ($from !== 'markdown' && $from !== 'gfm') {
+            throw new OptionError('option ' . $name . ': Markdown or GFM only');
+        }
+        unset($options[$name]);
+
+        return $value;
+    }
+
+    /**
+     * C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
+     *
+     * @param string $source The source bytes, as `parse` takes them.
+     * @param mixed $offset
+     *
+     * @throws \MarkupCarve\Carve\OptionError An offset outside the source, or inside one code point or one ill-formed
+     *   sequence that a U+FFFD replaces (C2-B-218).
+     *
+     * @return array{line: int, column: int}
+     */
+    public static function positionOf(string $source, mixed $offset): array
+    {
+        $length = strlen($source);
+        if (!is_int($offset) || $offset < 0 || $offset > $length) {
+            throw new OptionError('option offset: ' . json_encode($offset) . ' is no offset into ' . $length . ' bytes');
+        }
+        $line = 1;
+        $column = 1;
+        $at = $offset >= 3 && str_starts_with($source, "\xEF\xBB\xBF") ? 3 : 0;
+        while ($at < $offset) {
+            if ($source[$at] === "\n") {
+                $line++;
+                $column = 1;
+            } else {
+                $column++;
+            }
+            $at += Utf8::unitLength($source, $at);
+        }
+        if ($at !== $offset) {
+            throw new OptionError('option offset: ' . $offset . ' is inside the bytes of one code point');
+        }
+
+        return ['line' => $line, 'column' => $column];
+    }
+
+    /**
+     * The version of this package as Composer installed it, or null outside a Composer install.
+     *
+     * @return string|null
+     */
+    public static function version(): ?string
+    {
+        if (!class_exists(InstalledVersions::class) || !InstalledVersions::isInstalled('markup-carve/carve-php')) {
+            return null;
+        }
+
+        return InstalledVersions::getPrettyVersion('markup-carve/carve-php');
+    }
+
+    /**
+     * The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to
+     * C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
+     *
+     * @param string $text
+     * @param array<string, mixed> $options `headingIds`, `keep-case` unless given.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return string|null
+     */
+    public static function headingId(string $text, array $options = []): ?string
+    {
+        foreach (array_keys($options) as $name) {
+            if ($name !== 'headingIds') {
+                throw new OptionError('option ' . $name . ': not an option of headingId');
+            }
+        }
+        $mode = Options::from($options)->headingIds;
+
+        return $mode === 'off' ? null : Slug::of($text, $mode);
+    }
+
+    /**
+     * The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
+     *
+     * @param string $source
+     *
+     * @return string
+     */
+    public static function sourceFingerprint(string $source): string
+    {
+        return TreePatch::fingerprint($source);
+    }
+
+    /**
+     * The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     *
+     * @return string
+     */
+    public static function treeFingerprint(Node $tree): string
+    {
+        return TreePatch::fingerprint(self::encodeTree($tree));
+    }
+
+    /**
+     * The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths.
+     * Object values are `stdClass`, as `json_decode()` gives them.
+     *
+     * @param \MarkupCarve\Carve\Node $a
+     * @param \MarkupCarve\Carve\Node $b
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function diffTree(Node $a, Node $b): array
+    {
+        return TreePatch::diff(self::encodeTree($a), self::encodeTree($b));
+    }
+
+    /**
+     * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     * @param array<mixed> $patch The operations, as arrays or `stdClass` objects.
+     * @param array<string, mixed> $options `fingerprint`, the `treeFingerprint` of the tree the patch was made against,
+     *   and `extensions` as for `decodeTree`.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function applyPatch(Node $tree, array $patch, array $options = []): Node
+    {
+        $fingerprint = $options['fingerprint'] ?? null;
+        if ($fingerprint !== null && !is_string($fingerprint)) {
+            throw new OptionError('option fingerprint: not a string');
+        }
+        unset($options['fingerprint']);
+        $reader = self::treeOptions($options);
+
+        return TreePatch::apply(
+            self::encodeTree($tree),
+            $patch,
+            $fingerprint,
+            static fn (string $json): Node => TreeReader::read($json, $reader),
+        );
+    }
+
+    /**
+     * C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     *
+     * @return string
+     */
+    public static function encodeTree(Node $tree): string
+    {
+        return TreeEncoder::json($tree, self::sourceOf($tree));
+    }
+
+    /**
+     * C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     *
+     * @return string
+     */
+    public static function encodeEnvelope(Node $tree): string
+    {
+        $document = (new TreeEncoder())->encode($tree, self::sourceOf($tree));
+        $envelope = ['astVersion' => $document['astVersion'] ?? '2.0', 'document' => $document];
+        if (isset($document['extensions'])) {
+            $envelope['extensions'] = $document['extensions'];
+        }
+
+        return json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+    }
+
+    /**
+     * C2-A-188: reads the JSON of a 2.0 tree or envelope.
+     *
+     * @param string $json
+     * @param array<string, mixed> $options `extensions` and optional `annotations`, the annotation-range sidecar (C2-T-005).
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function decodeTree(string $json, array $options = []): Node
+    {
+        return TreeReader::read($json, self::treeOptions($options));
+    }
+
+    /**
+     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and
+     * `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
+     *
+     * @param array<string, mixed>|string $tree A bare document or envelope, or its JSON spelling.
+     * @param array<string, mixed> $options Optional original source for the source-layout record.
+     *
+     * @return array<string, mixed> The document, optional envelope, layout and migration diagnostics.
+     */
+    public static function migrateTree(array|string $tree, array $options = []): array
+    {
+        return TreeMigration::migrate($tree, $options);
+    }
+
+    /**
+     * C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * @param array<string, mixed> $options `extensions` and optional `annotations`, the annotation-range sidecar (C2-T-005).
+     *
+     * @return void
+     */
+    public static function validateTree(Node|array $tree, array $options = []): void
+    {
+        self::readTree($tree, self::treeOptions($options));
+    }
+
+    /**
+     * C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer.
+     * A block node gives the plain text of its children.
+     *
+     * @param \MarkupCarve\Carve\Node|array<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return string
+     */
+    public static function plainText(Node|array $nodes): string
+    {
+        return PlainText::of($nodes instanceof Node ? [$nodes] : PlainText::nodes($nodes));
+    }
+
+    /**
+     * The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan:
+     * per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell
+     * spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many
+     * columns as the widest.
+     *
+     * @param \MarkupCarve\Carve\Node $table
+     *
+     * @throws \MarkupCarve\Carve\OptionError For a node that is not a table.
+     *
+     * @return array<int, array{
+     *     row: \MarkupCarve\Carve\Node,
+     *     group: \MarkupCarve\Carve\Node,
+     *     cells: array<int, \MarkupCarve\Carve\Node|null>,
+     * }>
+     */
+    public static function tableGrid(Node $table): array
+    {
+        if ($table->type !== 'table') {
+            throw new OptionError('tableGrid: not a table node but ' . $table->type);
+        }
+
+        return TableGrid::expand($table);
+    }
+
+    /**
+     * The shortest code fence of `$marker` (three at least) that is longer than every run of it opening a line of
+     * `$content`, so the content cannot close the fence.
+     *
+     * @param string $content
+     * @param string $marker A backtick or a tilde.
+     *
+     * @return string
+     */
+    public static function safeCodeFence(string $content, string $marker = '`'): string
+    {
+        return CodeFence::safe($content, $marker);
+    }
+
+    /**
+     * A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`; register
+     * further `OutputWriter`s on it.
+     *
+     * @return \MarkupCarve\Carve\Output\WriterRegistry
+     */
+    public static function writers(): WriterRegistry
+    {
+        return new WriterRegistry([
+            new HtmlWriter(),
+            new CarveWriter(),
+            new MarkdownExporter(),
+            new PlainTextExporter(),
+            new AnsiExporter(),
+        ]);
+    }
+
+    /**
+     * Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
+     *
+     * @param string $target
+     * @param \MarkupCarve\Carve\Node $tree
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Output\WriterRegistry|null $registry
+     *
+     * @return string
+     */
+    public static function writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string
+    {
+        return ($registry ?? self::writers())->write($target, $tree, $options);
+    }
+
+    /**
+     * Expands `ExtensionProvider` items of `extensions` and wraps an `IncludeResolver` in `includes`.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
+    private static function normalize(array $options): array
+    {
+        if (isset($options['extensions']) && is_array($options['extensions'])) {
+            $list = [];
+            $cite = self::citeMode($options['renderers'] ?? null);
+            foreach ($options['extensions'] as $item) {
+                if ($item === Citations::CITE && $cite !== null) {
+                    array_push($list, ...Citations::standardDefinitions($cite));
+
+                    continue;
+                }
+                if ($item instanceof ExtensionProvider) {
+                    foreach ($item->definitions() as $definition) {
+                        $list[] = $definition;
+                    }
+
+                    continue;
+                }
+                $list[] = $item;
+            }
+            $options['extensions'] = $list;
+        }
+        $includes = $options['includes'] ?? null;
+        if ($includes instanceof IncludeResolver) {
+            $options['includes'] = $includes->resolve(...);
+        } elseif (is_array($includes) && ($includes['resolver'] ?? null) instanceof IncludeResolver) {
+            $includes['resolver'] = $includes['resolver']->resolve(...);
+            $options['includes'] = $includes;
+        }
+
+        return $options;
+    }
+
+    // C2-X-058: the standard cite renderer needs the bundle's references directive and its transform.
+
+    private static function citeMode(mixed $renderers): ?string
+    {
+        $renderer = is_array($renderers) ? $renderers[Citations::CITE] ?? null : null;
+        if ($renderer === 'standard') {
+            return Citations::MODES[0];
+        }
+        $mode = is_array($renderer) && array_keys($renderer) === ['standard'] && is_array($renderer['standard'])
+            && array_keys($renderer['standard']) === ['mode'] ? $renderer['standard']['mode'] : null;
+
+        return in_array($mode, Citations::MODES, true) ? $mode : null;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array{extensions?: array<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>}
+     */
+    private static function treeOptions(array $options): array
+    {
+        $hasAnnotations = array_key_exists('annotations', $options);
+        $annotations = $options['annotations'] ?? null;
+        unset($options['annotations']);
+        $reader = self::readerExtensions(Options::from(self::normalize($options), ['tree'])->extensions);
+        if ($hasAnnotations) {
+            $reader['annotations'] = $annotations;
+        }
+
+        return $reader;
+    }
+
+    /**
+     * The tree reader takes the definitions (for the standard tabs) and their versions by name (C2-X-003) in one list.
+     *
+     * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
+     *
+     * @return array{extensions?: array<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>}
+     */
+    private static function readerExtensions(array $definitions): array
+    {
+        if ($definitions === []) {
+            return [];
+        }
+        $list = $definitions;
+        foreach ($definitions as $definition) {
+            $list[$definition->name] = $definition->version;
+        }
+
+        return ['extensions' => $list];
+    }
+
+    private static function remember(Node $doc, string $source): Node
+    {
+        self::$sources ??= new WeakMap();
+        self::$sources[$doc] = $source;
+
+        return $doc;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * @param array<string, mixed> $options
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    private static function readTree(Node|array $tree, array $options): Node
+    {
+        if ($tree instanceof Node && self::sourceOf($tree) === null) {
+            return TreeReader::readNode($tree, $options);
+        }
+        $json = $tree instanceof Node ? TreeEncoder::json($tree, self::sourceOf($tree))
+            : json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return TreeReader::read($json === false ? '' : $json, $options);
+    }
+
+    /**
+     * A copy of a tree, resolved for `$opts`: a `Node` of `parse()` is copied with its source; any other tree is read
+     * and checked first.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $expand Run the snippet expansion (C2-N-091); the editor bridge keeps the authored uses.
+     * @param bool $exportIds Resolve with the heading ids of the tree's parse, as an export does (C2-H-022, C2-H-131).
+     * @param bool $origins
+     *
+     * @return array{0: \MarkupCarve\Carve\Node, 1: string|null, 2: \MarkupCarve\Carve\Resolve\Facts|null}
+     */
+    private static function resolvedTree(
+        Node|array $tree,
+        Options $opts,
+        bool $expand = true,
+        bool $exportIds = false,
+        bool $origins = false,
+    ): array {
+        $source = $tree instanceof Node ? self::sourceOf($tree) : null;
+        $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions));
+        if ($source !== null) {
+            self::checkRenderInput($source, $opts);
+        }
+        if ($exportIds) {
+            $opts = clone $opts;
+            $opts->headingIds = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null);
+        }
+        $gc = self::collectorOff();
+        try {
+            // A tree may have changed since its parse, so its source tells nothing about its uses.
+            if ($expand) {
+                SnippetExpander::expand($doc, $opts->roundtrip, false, $origins);
+            }
+            $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
+        } finally {
+            if ($gc) {
+                gc_enable();
+            }
+        }
+
+        return [$doc, $source, $facts];
+    }
+
+    private static function sourceOf(Node $tree): ?string
+    {
+        return self::$sources !== null && isset(self::$sources[$tree]) ? self::$sources[$tree] : null;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     *
+     * @return array<string, mixed>
+     */
+    private static function treeArray(Node|array $tree): array
+    {
+        return $tree instanceof Node ? (new TreeEncoder())->encode($tree, self::sourceOf($tree)) : $tree;
+    }
+}

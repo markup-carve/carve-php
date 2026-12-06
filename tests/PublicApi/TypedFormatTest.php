@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\PublicApi;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\OptionError;
+use PHPUnit\Framework\TestCase;
+
+final class TypedFormatTest extends TestCase
+{
+    public function testTypedOptionsKeepBothFormatterResults(): void
+    {
+        $source = "|= Name |= Value |\n| a | bb |\n";
+        $legacy = ['alignTables' => true];
+        $typed = new Options(alignTables: true);
+
+        self::assertSame(Carve::format($source, $legacy), Carve::format($source, $typed));
+        self::assertEquals(
+            Carve::formatWithDiagnostics($source, $legacy),
+            Carve::formatWithDiagnostics($source, $typed),
+        );
+    }
+
+    public function testFormatRefusesAnExplicitRenderOption(): void
+    {
+        try {
+            Carve::format('Text.', new Options(profile: RenderProfile::Full));
+            self::fail('a render option must be refused by format');
+        } catch (OptionError $error) {
+            self::assertSame('/profile', $error->path);
+        }
+    }
+}

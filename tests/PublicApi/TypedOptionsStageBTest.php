@@ -33,8 +33,6 @@ final class TypedOptionsStageBTest extends TestCase
     public function testNamedPropertiesCoverPinnedRowsAndForwardOptions(): void
     {
         $names = array_keys(Tables::OPTIONS);
-        $names[] = 'xrefDisplay';
-        $names[] = 'idPrefix';
         sort($names);
         $properties = array_map(
             static fn ($property): string => $property->getName(),

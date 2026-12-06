@@ -11,46 +11,206 @@ change in 0.2.x. See [the guide](README.md) for examples and [the migration guid
 
 Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree JSON, include dependencies and the output writers. Every call validates its options and throws only errors that implement `CarveException`.
 
-- `static parse(string $source, array $options = []): Node`: Parse and resolve: the tree of a source.
-- `static parseWithDiagnostics(string $source, array $options = []): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
-- `static parseWithLayout(string $source, array $options = []): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
-- `static supportsIncrementalParagraphReuse(): bool`
-- `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
-- `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
-- `static renderWithDiagnostics(Node|array|string $input, array $options = []): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
-- `static renderView(Node|array|string $input, array $options = []): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
-- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, array $options = []): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
-- `static toHtml(string $source, array $options = []): string`: Carve source to HTML; `render()` takes a tree as well.
-- `static toJson(string $source, array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
-- `static lint(string $source, array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
-- `static importHtml(string $html, array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
-- `static includeDependencies(Node|string $input, array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
-- `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it. `start` and `end` are the one-based first and last selected line; an empty region has `end` one less than `start`. Where the directive would report `include-region-invalid`, `ok` is false.
-- `static write(Node|array $tree, ?array $layout = null, array $options = []): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
-- `static writeWithDiagnostics(Node|array $tree, ?array $layout = null, array $options = []): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
-- `static format(string $source, array $options = [], ?array $layout = null): string`: C2-W-100: parse and write again.
-- `static formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
-- `static render(Node|array|string $input, array $options = []): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
-- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
-- `static tryRenderHtmlStreaming(string $source, callable $sink, array $options = []): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
-- `static importDocument(string $input, array $options = []): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
+- `static toHtml(string $source, Options|array $options = [], ?PhpRender $host = null): string`: Carve source to HTML; `render()` takes a tree as well.
+- `static parse(string $source, Options|array $options = [], bool $positions = true): Node`: Parse and resolve: the tree of a source.
+- `static parseWithDiagnostics(string $source, Options|array $options = [], bool $positions = true): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
 - `static positionOf(string $source, mixed $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
+- `static parseWithLayout(string $source, Options|array $options = [], bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
+- `static supportsIncrementalParagraphReuse(): bool`
+- `static toJson(string $source, Options|array $options = []): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
+- `static createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
+- `static lint(PreparedLint|string $source, Options|array $options = []): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. Options: `rules` (rule id to `on` or `off`), `platforms` (`['github']`), `upgrade` (`true` turns on the 0.1 migration notices, which also run for a document whose line-1 frontmatter declares `carve: 0.1`; C2-W-156), `headingIds` (C2-T-042) and `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
+- `static validateLayout(string $json, ?array $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static headingId(string $text, array $options = []): ?string`: The id the `headingIds` option generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
+- `static prepareLint(string $source, ?Options $options = null): PreparedLint`
+- `static renderWithDiagnostics(Node|array|string $input, Options|array $options = [], ?PhpRender $host = null): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
+- `static importHtml(string $html, Options|array $options = []): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options: `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`, `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
+- `static renderView(Node|array|string $input, Options|array $options = [], ?PhpRender $host = null): Node`: C2-T-054: the resolved render tree before document transforms or HTML.
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
+- `static includeDependencies(Node|string $input, Options|array $options = []): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
+- `static renderWithDocumentTransforms(Node|array|string $input, array $transforms, Options|array $options = [], ?PhpRender $host = null): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
+- `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it. `start` and `end` are the one-based first and last selected line; an empty region has `end` one less than `start`. Where the directive would report `include-region-invalid`, `ok` is false.
 - `static encodeTree(Node $tree): string`: C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
 - `static encodeEnvelope(Node $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
+- `static write(Node|array $tree, ?array $layout = null, Options|array $options = []): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells. A successful call returns the canonical Carve source string.
+- `static writeWithDiagnostics(Node|array $tree, ?array $layout = null, Options|array $options = []): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
 - `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
+- `static format(string $source, Options|array $options = [], ?array $layout = null): string`: C2-W-100: parse and write again.
 - `static validateTree(Node|array $tree, array $options = []): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
+- `static formatWithDiagnostics(string $source, Options|array $options = [], ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
+- `static render(Node|array|string $input, Options|array $options = [], ?PhpRender $host = null): string`: C2-T-005 `render`: the HTML of Carve source or of a tree. A tree is a `Node` of `parse()` or `decodeTree()`, or the decoded AST JSON as an array; it is validated (C2-A-188) and resolved again with the render options on a copy, so the caller's tree is not changed.
 - `static tableGrid(Node $table): array`: The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many columns as the widest.
 - `static safeCodeFence(string $content, string $marker = '`'): string`: The shortest code fence of `$marker` (three at least) that is longer than every run of it opening a line of `$content`, so the content cannot close the fence.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`; register further `OutputWriter`s on it.
+- `static renderDiff(Node $before, Node $after, array $options = []): string`: C2-H-219: render the change between two document trees as an HTML fragment.
 - `static writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
+- `static tryRenderHtmlStreaming(string $source, callable $sink, Options|array $options = [], ?PhpRender $host = null): string`: Render the complete document before delivering it to the sink. A failed render never calls the sink.
+- `static importDocument(string $input, Options|array $options = [], ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats. `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown, GFM and Djot.
+
+### `MarkupCarve\Carve\Generated\Options`
+
+Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
+
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+
+- `static defaults(): Options`
+- `withProfile(RenderProfile $profile): Options`
+- `withRawHtml(bool $rawHtml): Options`
+- `withHeadingShift(int $headingShift): Options`
+
+### `MarkupCarve\Carve\Generated\Option\Adapter`
+
+Enum. HTML importer adapter selected by the typed options API.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\HeadingIds`
+
+Enum. Heading ID policy selected by the typed options API.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\ImportFormat`
+
+Enum. Source format for PHP import operations.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Includes`
+
+Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
+
+Fields: `Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\OptionDefault`
+
+Enum. Distinguishes an omitted named option from an explicitly supplied default value.
+
+Fields: `string $name`.
+
+- `static cases(): array`
+
+### `MarkupCarve\Carve\Generated\Option\PhpImport`
+
+Class. PHP host import format, kept separate from normative Options.
+
+Fields: `ImportFormat $from`, `?int $maxDepth`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`.
+
+### `MarkupCarve\Carve\Generated\Option\PhpRender`
+
+Class. PHP host render switches outside the normative options table.
+
+Fields: `bool $xhtml`, `bool $stripAuthoredStyle`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\Platform`
+
+Enum. Lint platform selected by the typed options API.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\RenderMode`
+
+Enum. Rendering mode selected by the typed options API.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\RenderProfile`
+
+Enum. Rendering profile selected by the typed options API.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Renderers`
+
+Class. Named extension renderer registrations (C2-H-123).
+
+Fields: `array $byName`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\RuleState`
+
+Enum. State of a configured lint rule.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\Social`
+
+Class. Host social-link settings (C2-H-126).
+
+Fields: `?string $mentionUrl`, `?string $tagUrl`, `?Closure $resolveMention`, `?Closure $resolveTag`, `?SocialContext $context`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Generated\Option\SocialContext`
+
+Class. Presence is represented by the wrapper, so a present null differs from no context.
+
+Fields: `object|array|string|int|float|bool|null $value`.
+
+### `MarkupCarve\Carve\Generated\Option\SoftBreak`
+
+Enum. Rendering of a soft line break.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\StandardRenderer`
+
+Class. A standard extension renderer, optionally configured with a mode or locale.
+
+Fields: `?string $mode`, `?string $locale`.
+
+- `toLegacy(): array|string`
+
+### `MarkupCarve\Carve\Generated\Option\UrlPolicy`
+
+Class. A single allow or deny list of URL schemes (C2-H-128).
+
+Fields: `?array $allow`, `?array $deny`.
+
+- `toArray(): array`
 
 ## Tree
 
@@ -61,7 +221,1648 @@ Class. One node of the AST 2.0 tree (C2-A-021). The type name is the schema type
 - `static at(string $type, int $start, int $end): Node`
 - `static text(string $value, int $start, int $end): Node`
 
+### `MarkupCarve\Carve\Ast\Node`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+
+### `MarkupCarve\Carve\Ast\BlockNode`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\InlineNode`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\BlockContent`
+
+Interface. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+
+### `MarkupCarve\Carve\Ast\InlineContent`
+
+Interface. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+
+### `MarkupCarve\Carve\Ast\NodeType`
+
+Enum. Readonly AST type generated from the pinned 0.2 schema.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\NodeWalker`
+
+Class. Visits a readonly tree in the pinned schema's structural slot order.
+
+- `walk(): Generator`
+- `filter(NodeType|string $filter): Generator`
+
+### `MarkupCarve\Carve\Ast\Generated\Abbreviation`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withKey(string $key): Abbreviation`
+- `withNamespace(string $namespace): Abbreviation`
+- `withExpansion(?string $expansion): Abbreviation`
+- `withAttrs(?Attributes $attrs): Abbreviation`
+- `withData(?NodeData $data): Abbreviation`
+- `withPos(?Position $pos): Abbreviation`
+- `withSegments(?array $segments): Abbreviation`
+- `withMetadata(?Metadata $metadata): Abbreviation`
+- `withDir(?string $dir): Abbreviation`
+- `withLang(?string $lang): Abbreviation`
+
+### `MarkupCarve\Carve\Ast\Generated\AbbreviationDef`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withExpansion(string $expansion): AbbreviationDef`
+- `withKey(string $key): AbbreviationDef`
+- `withNamespace(string $namespace): AbbreviationDef`
+- `withAttrs(?Attributes $attrs): AbbreviationDef`
+- `withData(?NodeData $data): AbbreviationDef`
+- `withPos(?Position $pos): AbbreviationDef`
+- `withSegments(?array $segments): AbbreviationDef`
+- `withMetadata(?Metadata $metadata): AbbreviationDef`
+- `withDir(?string $dir): AbbreviationDef`
+- `withLang(?string $lang): AbbreviationDef`
+
+### `MarkupCarve\Carve\Ast\Generated\Admonition`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Admonition`
+- `withKind(string $kind): Admonition`
+- `withTitle(?array $title): Admonition`
+- `withGroupLabel(?string $groupLabel): Admonition`
+- `withAttrs(?Attributes $attrs): Admonition`
+- `withData(?NodeData $data): Admonition`
+- `withPos(?Position $pos): Admonition`
+- `withSegments(?array $segments): Admonition`
+- `withMetadata(?Metadata $metadata): Admonition`
+- `withDir(?string $dir): Admonition`
+- `withLang(?string $lang): Admonition`
+- `withChild(int $index, BlockContent $child): Admonition`
+
+### `MarkupCarve\Carve\Ast\Generated\Autolink`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withHref(string $href): Autolink`
+- `withText(?string $text): Autolink`
+- `withAttrs(?Attributes $attrs): Autolink`
+- `withData(?NodeData $data): Autolink`
+- `withPos(?Position $pos): Autolink`
+- `withSegments(?array $segments): Autolink`
+- `withMetadata(?Metadata $metadata): Autolink`
+- `withDir(?string $dir): Autolink`
+- `withLang(?string $lang): Autolink`
+
+### `MarkupCarve\Carve\Ast\Generated\BlockExtension`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): BlockExtension`
+- `withName(string $name): BlockExtension`
+- `withFallback(array $fallback): BlockExtension`
+- `withVersion(string $version): BlockExtension`
+- `withProps(?JsonValue $props): BlockExtension`
+- `withSlots(?NodeSlots $slots): BlockExtension`
+- `withPayload(?array $payload): BlockExtension`
+- `withResourceIds(?array $resourceIds): BlockExtension`
+- `withAttrs(?Attributes $attrs): BlockExtension`
+- `withData(?NodeData $data): BlockExtension`
+- `withPos(?Position $pos): BlockExtension`
+- `withSegments(?array $segments): BlockExtension`
+- `withMetadata(?Metadata $metadata): BlockExtension`
+- `withDir(?string $dir): BlockExtension`
+- `withLang(?string $lang): BlockExtension`
+- `withSource(?BlockExtensionSource $source): BlockExtension`
+- `withChild(int $index, BlockContent $child): BlockExtension`
+
+### `MarkupCarve\Carve\Ast\Generated\BlockQuote`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): BlockQuote`
+- `withCaption(?Caption $caption): BlockQuote`
+- `withAttrs(?Attributes $attrs): BlockQuote`
+- `withData(?NodeData $data): BlockQuote`
+- `withPos(?Position $pos): BlockQuote`
+- `withSegments(?array $segments): BlockQuote`
+- `withMetadata(?Metadata $metadata): BlockQuote`
+- `withDir(?string $dir): BlockQuote`
+- `withLang(?string $lang): BlockQuote`
+- `withChild(int $index, BlockContent $child): BlockQuote`
+
+### `MarkupCarve\Carve\Ast\Generated\Caption`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Caption`
+- `withShort(?array $short): Caption`
+- `withAttrs(?Attributes $attrs): Caption`
+- `withData(?NodeData $data): Caption`
+- `withPos(?Position $pos): Caption`
+- `withSegments(?array $segments): Caption`
+- `withMetadata(?Metadata $metadata): Caption`
+- `withDir(?string $dir): Caption`
+- `withLang(?string $lang): Caption`
+- `withChild(int $index, BlockContent $child): Caption`
+
+### `MarkupCarve\Carve\Ast\Generated\CaptionNumber`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withN(?int $n): CaptionNumber`
+- `withAttrs(?Attributes $attrs): CaptionNumber`
+- `withData(?NodeData $data): CaptionNumber`
+- `withPos(?Position $pos): CaptionNumber`
+- `withSegments(?array $segments): CaptionNumber`
+- `withMetadata(?Metadata $metadata): CaptionNumber`
+- `withDir(?string $dir): CaptionNumber`
+- `withLang(?string $lang): CaptionNumber`
+
+### `MarkupCarve\Carve\Ast\Generated\CellParagraph`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): CellParagraph`
+- `withAttrs(?Attributes $attrs): CellParagraph`
+- `withData(?NodeData $data): CellParagraph`
+- `withPos(?Position $pos): CellParagraph`
+- `withSegments(?array $segments): CellParagraph`
+- `withMetadata(?Metadata $metadata): CellParagraph`
+- `withDir(?string $dir): CellParagraph`
+- `withLang(?string $lang): CellParagraph`
+- `withChild(int $index, InlineContent $child): CellParagraph`
+
+### `MarkupCarve\Carve\Ast\Generated\Citation`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withKey(string $key): Citation`
+- `withNamespace(string $namespace): Citation`
+- `withPrefix(?array $prefix): Citation`
+- `withLocator(?CitationLocator $locator): Citation`
+- `withSuffix(?array $suffix): Citation`
+- `withMode(?string $mode): Citation`
+- `withNumber(?int $number): Citation`
+- `withUseIndex(?bool $useIndex): Citation`
+- `withAttrs(?Attributes $attrs): Citation`
+- `withData(?NodeData $data): Citation`
+- `withPos(?Position $pos): Citation`
+- `withSegments(?array $segments): Citation`
+- `withMetadata(?Metadata $metadata): Citation`
+- `withDir(?string $dir): Citation`
+- `withLang(?string $lang): Citation`
+
+### `MarkupCarve\Carve\Ast\Generated\CitationDefinition`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): CitationDefinition`
+- `withKey(string $key): CitationDefinition`
+- `withNamespace(string $namespace): CitationDefinition`
+- `withAttrs(?Attributes $attrs): CitationDefinition`
+- `withData(?NodeData $data): CitationDefinition`
+- `withPos(?Position $pos): CitationDefinition`
+- `withSegments(?array $segments): CitationDefinition`
+- `withMetadata(?Metadata $metadata): CitationDefinition`
+- `withDir(?string $dir): CitationDefinition`
+- `withLang(?string $lang): CitationDefinition`
+- `withChild(int $index, InlineContent $child): CitationDefinition`
+
+### `MarkupCarve\Carve\Ast\Generated\CitationGroup`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): CitationGroup`
+- `withRaw(string $raw): CitationGroup`
+- `withAttrs(?Attributes $attrs): CitationGroup`
+- `withData(?NodeData $data): CitationGroup`
+- `withPos(?Position $pos): CitationGroup`
+- `withSegments(?array $segments): CitationGroup`
+- `withMetadata(?Metadata $metadata): CitationGroup`
+- `withDir(?string $dir): CitationGroup`
+- `withLang(?string $lang): CitationGroup`
+- `withChild(int $index, Node $child): CitationGroup`
+
+### `MarkupCarve\Carve\Ast\Generated\Code`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withValue(string $value): Code`
+- `withAttrs(?Attributes $attrs): Code`
+- `withData(?NodeData $data): Code`
+- `withPos(?Position $pos): Code`
+- `withSegments(?array $segments): Code`
+- `withMetadata(?Metadata $metadata): Code`
+- `withDir(?string $dir): Code`
+- `withLang(?string $lang): Code`
+
+### `MarkupCarve\Carve\Ast\Generated\CodeBlock`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withValue(string $value): CodeBlock`
+- `withCaption(?Caption $caption): CodeBlock`
+- `withSyntax(?string $syntax): CodeBlock`
+- `withTitle(?array $title): CodeBlock`
+- `withGroupLabel(?string $groupLabel): CodeBlock`
+- `withAttrs(?Attributes $attrs): CodeBlock`
+- `withData(?NodeData $data): CodeBlock`
+- `withPos(?Position $pos): CodeBlock`
+- `withSegments(?array $segments): CodeBlock`
+- `withMetadata(?Metadata $metadata): CodeBlock`
+- `withDir(?string $dir): CodeBlock`
+- `withLang(?string $lang): CodeBlock`
+
+### `MarkupCarve\Carve\Ast\Generated\Comment`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withForm(string $form): Comment`
+- `withValue(string $value): Comment`
+- `withAttrs(?Attributes $attrs): Comment`
+- `withData(?NodeData $data): Comment`
+- `withPos(?Position $pos): Comment`
+- `withSegments(?array $segments): Comment`
+- `withMetadata(?Metadata $metadata): Comment`
+- `withDir(?string $dir): Comment`
+- `withLang(?string $lang): Comment`
+
+### `MarkupCarve\Carve\Ast\Generated\CriticComment`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withValue(string $value): CriticComment`
+- `withAttrs(?Attributes $attrs): CriticComment`
+- `withData(?NodeData $data): CriticComment`
+- `withPos(?Position $pos): CriticComment`
+- `withSegments(?array $segments): CriticComment`
+- `withMetadata(?Metadata $metadata): CriticComment`
+- `withDir(?string $dir): CriticComment`
+- `withLang(?string $lang): CriticComment`
+
+### `MarkupCarve\Carve\Ast\Generated\DefinitionDescription`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): DefinitionDescription`
+- `withAttrs(?Attributes $attrs): DefinitionDescription`
+- `withData(?NodeData $data): DefinitionDescription`
+- `withPos(?Position $pos): DefinitionDescription`
+- `withSegments(?array $segments): DefinitionDescription`
+- `withMetadata(?Metadata $metadata): DefinitionDescription`
+- `withDir(?string $dir): DefinitionDescription`
+- `withLang(?string $lang): DefinitionDescription`
+- `withChild(int $index, BlockContent $child): DefinitionDescription`
+
+### `MarkupCarve\Carve\Ast\Generated\DefinitionList`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): DefinitionList`
+- `withAttrs(?Attributes $attrs): DefinitionList`
+- `withData(?NodeData $data): DefinitionList`
+- `withPos(?Position $pos): DefinitionList`
+- `withSegments(?array $segments): DefinitionList`
+- `withMetadata(?Metadata $metadata): DefinitionList`
+- `withDir(?string $dir): DefinitionList`
+- `withLang(?string $lang): DefinitionList`
+- `withChild(int $index, Node $child): DefinitionList`
+
+### `MarkupCarve\Carve\Ast\Generated\DefinitionTerm`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): DefinitionTerm`
+- `withAttrs(?Attributes $attrs): DefinitionTerm`
+- `withData(?NodeData $data): DefinitionTerm`
+- `withPos(?Position $pos): DefinitionTerm`
+- `withSegments(?array $segments): DefinitionTerm`
+- `withMetadata(?Metadata $metadata): DefinitionTerm`
+- `withDir(?string $dir): DefinitionTerm`
+- `withLang(?string $lang): DefinitionTerm`
+- `withChild(int $index, InlineContent $child): DefinitionTerm`
+
+### `MarkupCarve\Carve\Ast\Generated\Delete`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Delete`
+- `withAttrs(?Attributes $attrs): Delete`
+- `withData(?NodeData $data): Delete`
+- `withPos(?Position $pos): Delete`
+- `withSegments(?array $segments): Delete`
+- `withMetadata(?Metadata $metadata): Delete`
+- `withDir(?string $dir): Delete`
+- `withLang(?string $lang): Delete`
+- `withChild(int $index, InlineContent $child): Delete`
+
+### `MarkupCarve\Carve\Ast\Generated\Directive`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Directive`
+- `withKind(string $kind): Directive`
+- `withTitle(?array $title): Directive`
+- `withGroupLabel(?string $groupLabel): Directive`
+- `withTocTarget(?string $tocTarget): Directive`
+- `withAttrs(?Attributes $attrs): Directive`
+- `withData(?NodeData $data): Directive`
+- `withPos(?Position $pos): Directive`
+- `withSegments(?array $segments): Directive`
+- `withMetadata(?Metadata $metadata): Directive`
+- `withDir(?string $dir): Directive`
+- `withLang(?string $lang): Directive`
+- `withChild(int $index, BlockContent $child): Directive`
+
+### `MarkupCarve\Carve\Ast\Generated\Div`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Div`
+- `withTitle(?array $title): Div`
+- `withGroupLabel(?string $groupLabel): Div`
+- `withAttrs(?Attributes $attrs): Div`
+- `withData(?NodeData $data): Div`
+- `withPos(?Position $pos): Div`
+- `withSegments(?array $segments): Div`
+- `withMetadata(?Metadata $metadata): Div`
+- `withDir(?string $dir): Div`
+- `withLang(?string $lang): Div`
+- `withChild(int $index, BlockContent $child): Div`
+
+### `MarkupCarve\Carve\Ast\Generated\Document`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Document`
+- `withAstVersion(string $astVersion): Document`
+- `withSrcByteLength(?int $srcByteLength): Document`
+- `withExtensions(?array $extensions): Document`
+- `withStages(?array $stages): Document`
+- `withResources(?array $resources): Document`
+- `withAttrs(?Attributes $attrs): Document`
+- `withData(?DocumentData $data): Document`
+- `withPos(?Position $pos): Document`
+- `withSegments(?array $segments): Document`
+- `withMetadata(?MetadataRoot $metadata): Document`
+- `withDir(?string $dir): Document`
+- `withLang(?string $lang): Document`
+- `withChild(int $index, BlockContent $child): Document`
+
+### `MarkupCarve\Carve\Ast\Generated\Emphasis`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Emphasis`
+- `withAttrs(?Attributes $attrs): Emphasis`
+- `withData(?NodeData $data): Emphasis`
+- `withPos(?Position $pos): Emphasis`
+- `withSegments(?array $segments): Emphasis`
+- `withMetadata(?Metadata $metadata): Emphasis`
+- `withDir(?string $dir): Emphasis`
+- `withLang(?string $lang): Emphasis`
+- `withChild(int $index, InlineContent $child): Emphasis`
+
+### `MarkupCarve\Carve\Ast\Generated\FigureGroup`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): FigureGroup`
+- `withCaption(?Caption $caption): FigureGroup`
+- `withAttrs(?Attributes $attrs): FigureGroup`
+- `withData(?NodeData $data): FigureGroup`
+- `withPos(?Position $pos): FigureGroup`
+- `withSegments(?array $segments): FigureGroup`
+- `withMetadata(?Metadata $metadata): FigureGroup`
+- `withDir(?string $dir): FigureGroup`
+- `withLang(?string $lang): FigureGroup`
+- `withChild(int $index, BlockContent $child): FigureGroup`
+
+### `MarkupCarve\Carve\Ast\Generated\Footnote`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Footnote`
+- `withKey(string $key): Footnote`
+- `withNamespace(string $namespace): Footnote`
+- `withAttrs(?Attributes $attrs): Footnote`
+- `withData(?NodeData $data): Footnote`
+- `withPos(?Position $pos): Footnote`
+- `withSegments(?array $segments): Footnote`
+- `withMetadata(?Metadata $metadata): Footnote`
+- `withDir(?string $dir): Footnote`
+- `withLang(?string $lang): Footnote`
+- `withChild(int $index, BlockContent $child): Footnote`
+
+### `MarkupCarve\Carve\Ast\Generated\FootnoteRef`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withKey(string $key): FootnoteRef`
+- `withNamespace(string $namespace): FootnoteRef`
+- `withNumber(?int $number): FootnoteRef`
+- `withAttrs(?Attributes $attrs): FootnoteRef`
+- `withData(?NodeData $data): FootnoteRef`
+- `withPos(?Position $pos): FootnoteRef`
+- `withSegments(?array $segments): FootnoteRef`
+- `withMetadata(?Metadata $metadata): FootnoteRef`
+- `withDir(?string $dir): FootnoteRef`
+- `withLang(?string $lang): FootnoteRef`
+
+### `MarkupCarve\Carve\Ast\Generated\Frontmatter`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withFormat(string $format): Frontmatter`
+- `withValue(string $value): Frontmatter`
+- `withAttrs(?Attributes $attrs): Frontmatter`
+- `withData(?NodeData $data): Frontmatter`
+- `withPos(?Position $pos): Frontmatter`
+- `withSegments(?array $segments): Frontmatter`
+- `withMetadata(?Metadata $metadata): Frontmatter`
+- `withDir(?string $dir): Frontmatter`
+- `withLang(?string $lang): Frontmatter`
+
+### `MarkupCarve\Carve\Ast\Generated\HardBreak`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withAttrs(?Attributes $attrs): HardBreak`
+- `withData(?NodeData $data): HardBreak`
+- `withPos(?Position $pos): HardBreak`
+- `withSegments(?array $segments): HardBreak`
+- `withMetadata(?Metadata $metadata): HardBreak`
+- `withDir(?string $dir): HardBreak`
+- `withLang(?string $lang): HardBreak`
+
+### `MarkupCarve\Carve\Ast\Generated\Heading`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Heading`
+- `withLevel(int $level): Heading`
+- `withGeneratedId(?string $generatedId): Heading`
+- `withAttrs(?Attributes $attrs): Heading`
+- `withData(?NodeData $data): Heading`
+- `withPos(?Position $pos): Heading`
+- `withSegments(?array $segments): Heading`
+- `withMetadata(?Metadata $metadata): Heading`
+- `withDir(?string $dir): Heading`
+- `withLang(?string $lang): Heading`
+- `withChild(int $index, InlineContent $child): Heading`
+
+### `MarkupCarve\Carve\Ast\Generated\Highlight`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Highlight`
+- `withAttrs(?Attributes $attrs): Highlight`
+- `withData(?NodeData $data): Highlight`
+- `withPos(?Position $pos): Highlight`
+- `withSegments(?array $segments): Highlight`
+- `withMetadata(?Metadata $metadata): Highlight`
+- `withDir(?string $dir): Highlight`
+- `withLang(?string $lang): Highlight`
+- `withChild(int $index, InlineContent $child): Highlight`
+
+### `MarkupCarve\Carve\Ast\Generated\Image`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withSrc(?string $src): Image`
+- `withAlt(?string $alt): Image`
+- `withDecorative(?bool $decorative): Image`
+- `withTooltip(?string $tooltip): Image`
+- `withTargetKind(?string $targetKind): Image`
+- `withKey(?string $key): Image`
+- `withNamespace(?string $namespace): Image`
+- `withResourceId(?string $resourceId): Image`
+- `withAttrs(?Attributes $attrs): Image`
+- `withData(?NodeData $data): Image`
+- `withPos(?Position $pos): Image`
+- `withSegments(?array $segments): Image`
+- `withMetadata(?Metadata $metadata): Image`
+- `withDir(?string $dir): Image`
+- `withLang(?string $lang): Image`
+- `withRefForm(?string $refForm): Image`
+- `withLongDescription(?array $longDescription): Image`
+
+### `MarkupCarve\Carve\Ast\Generated\IncludeNode`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withPath(string $path): IncludeNode`
+- `withSection(?string $section): IncludeNode`
+- `withOptions(?IncludeNodeOptions $options): IncludeNode`
+- `withInvalid(?array $invalid): IncludeNode`
+- `withFile(?string $file): IncludeNode`
+- `withChildren(?array $children): IncludeNode`
+- `withCaption(?Caption $caption): IncludeNode`
+- `withAttrs(?Attributes $attrs): IncludeNode`
+- `withData(?NodeData $data): IncludeNode`
+- `withPos(?Position $pos): IncludeNode`
+- `withSegments(?array $segments): IncludeNode`
+- `withMetadata(?Metadata $metadata): IncludeNode`
+- `withDir(?string $dir): IncludeNode`
+- `withLang(?string $lang): IncludeNode`
+- `withChild(int $index, BlockContent $child): IncludeNode`
+
+### `MarkupCarve\Carve\Ast\Generated\InlineExtension`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): InlineExtension`
+- `withName(string $name): InlineExtension`
+- `withVersion(?string $version): InlineExtension`
+- `withProps(?JsonValue $props): InlineExtension`
+- `withSlots(?NodeSlots $slots): InlineExtension`
+- `withFallback(?array $fallback): InlineExtension`
+- `withPayload(?array $payload): InlineExtension`
+- `withResourceIds(?array $resourceIds): InlineExtension`
+- `withAttrs(?Attributes $attrs): InlineExtension`
+- `withData(?NodeData $data): InlineExtension`
+- `withPos(?Position $pos): InlineExtension`
+- `withSegments(?array $segments): InlineExtension`
+- `withMetadata(?Metadata $metadata): InlineExtension`
+- `withDir(?string $dir): InlineExtension`
+- `withLang(?string $lang): InlineExtension`
+- `withSource(?InlineExtensionSource $source): InlineExtension`
+- `withChild(int $index, InlineContent $child): InlineExtension`
+
+### `MarkupCarve\Carve\Ast\Generated\InlineFootnote`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): InlineFootnote`
+- `withNumber(?int $number): InlineFootnote`
+- `withAttrs(?Attributes $attrs): InlineFootnote`
+- `withData(?NodeData $data): InlineFootnote`
+- `withPos(?Position $pos): InlineFootnote`
+- `withSegments(?array $segments): InlineFootnote`
+- `withMetadata(?Metadata $metadata): InlineFootnote`
+- `withDir(?string $dir): InlineFootnote`
+- `withLang(?string $lang): InlineFootnote`
+- `withChild(int $index, InlineContent $child): InlineFootnote`
+
+### `MarkupCarve\Carve\Ast\Generated\Insert`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Insert`
+- `withAttrs(?Attributes $attrs): Insert`
+- `withData(?NodeData $data): Insert`
+- `withPos(?Position $pos): Insert`
+- `withSegments(?array $segments): Insert`
+- `withMetadata(?Metadata $metadata): Insert`
+- `withDir(?string $dir): Insert`
+- `withLang(?string $lang): Insert`
+- `withChild(int $index, InlineContent $child): Insert`
+
+### `MarkupCarve\Carve\Ast\Generated\LeafExtension`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withName(string $name): LeafExtension`
+- `withChildren(array $children): LeafExtension`
+- `withAttrs(?Attributes $attrs): LeafExtension`
+- `withData(?NodeData $data): LeafExtension`
+- `withPos(?Position $pos): LeafExtension`
+- `withSegments(?array $segments): LeafExtension`
+- `withMetadata(?Metadata $metadata): LeafExtension`
+- `withDir(?string $dir): LeafExtension`
+- `withLang(?string $lang): LeafExtension`
+- `withChild(int $index, InlineContent $child): LeafExtension`
+
+### `MarkupCarve\Carve\Ast\Generated\Line`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Line`
+- `withAttrs(?Attributes $attrs): Line`
+- `withData(?NodeData $data): Line`
+- `withPos(?Position $pos): Line`
+- `withSegments(?array $segments): Line`
+- `withMetadata(?Metadata $metadata): Line`
+- `withDir(?string $dir): Line`
+- `withLang(?string $lang): Line`
+- `withChild(int $index, InlineContent $child): Line`
+
+### `MarkupCarve\Carve\Ast\Generated\LineBlock`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): LineBlock`
+- `withAttrs(?Attributes $attrs): LineBlock`
+- `withData(?NodeData $data): LineBlock`
+- `withPos(?Position $pos): LineBlock`
+- `withSegments(?array $segments): LineBlock`
+- `withMetadata(?Metadata $metadata): LineBlock`
+- `withDir(?string $dir): LineBlock`
+- `withLang(?string $lang): LineBlock`
+- `withChild(int $index, Node $child): LineBlock`
+
+### `MarkupCarve\Carve\Ast\Generated\Link`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Link`
+- `withHref(?string $href): Link`
+- `withTooltip(?string $tooltip): Link`
+- `withTargetKind(?string $targetKind): Link`
+- `withKey(?string $key): Link`
+- `withNamespace(?string $namespace): Link`
+- `withAttrs(?Attributes $attrs): Link`
+- `withData(?NodeData $data): Link`
+- `withPos(?Position $pos): Link`
+- `withSegments(?array $segments): Link`
+- `withMetadata(?Metadata $metadata): Link`
+- `withDir(?string $dir): Link`
+- `withLang(?string $lang): Link`
+- `withRefForm(?string $refForm): Link`
+- `withChild(int $index, InlineContent $child): Link`
+
+### `MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withHref(string $href): LinkReferenceDefinition`
+- `withKey(string $key): LinkReferenceDefinition`
+- `withNamespace(string $namespace): LinkReferenceDefinition`
+- `withAttrs(?Attributes $attrs): LinkReferenceDefinition`
+- `withData(?NodeData $data): LinkReferenceDefinition`
+- `withPos(?Position $pos): LinkReferenceDefinition`
+- `withSegments(?array $segments): LinkReferenceDefinition`
+- `withMetadata(?Metadata $metadata): LinkReferenceDefinition`
+- `withDir(?string $dir): LinkReferenceDefinition`
+- `withLang(?string $lang): LinkReferenceDefinition`
+- `withTooltip(?string $tooltip): LinkReferenceDefinition`
+
+### `MarkupCarve\Carve\Ast\Generated\ListItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): ListItem`
+- `withTask(?ListItemTask $task): ListItem`
+- `withAttrs(?Attributes $attrs): ListItem`
+- `withData(?NodeData $data): ListItem`
+- `withPos(?Position $pos): ListItem`
+- `withSegments(?array $segments): ListItem`
+- `withMetadata(?Metadata $metadata): ListItem`
+- `withDir(?string $dir): ListItem`
+- `withLang(?string $lang): ListItem`
+- `withChild(int $index, BlockContent $child): ListItem`
+
+### `MarkupCarve\Carve\Ast\Generated\ListNode`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): ListNode`
+- `withMarker(ListNodeMarker $marker): ListNode`
+- `withSpacing(string $spacing): ListNode`
+- `withAttrs(?Attributes $attrs): ListNode`
+- `withData(?NodeData $data): ListNode`
+- `withPos(?Position $pos): ListNode`
+- `withSegments(?array $segments): ListNode`
+- `withMetadata(?Metadata $metadata): ListNode`
+- `withDir(?string $dir): ListNode`
+- `withLang(?string $lang): ListNode`
+- `withChild(int $index, Node $child): ListNode`
+
+### `MarkupCarve\Carve\Ast\Generated\LiteralInline`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withValue(string $value): LiteralInline`
+- `withAttrs(?Attributes $attrs): LiteralInline`
+- `withData(?NodeData $data): LiteralInline`
+- `withPos(?Position $pos): LiteralInline`
+- `withSegments(?array $segments): LiteralInline`
+- `withMetadata(?Metadata $metadata): LiteralInline`
+- `withDir(?string $dir): LiteralInline`
+- `withLang(?string $lang): LiteralInline`
+
+### `MarkupCarve\Carve\Ast\Generated\Math`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withDisplay(bool $display): Math`
+- `withValue(string $value): Math`
+- `withNumber(?int $number): Math`
+- `withNumberPrefix(?string $numberPrefix): Math`
+- `withAttrs(?Attributes $attrs): Math`
+- `withData(?NodeData $data): Math`
+- `withPos(?Position $pos): Math`
+- `withSegments(?array $segments): Math`
+- `withMetadata(?Metadata $metadata): Math`
+- `withDir(?string $dir): Math`
+- `withLang(?string $lang): Math`
+
+### `MarkupCarve\Carve\Ast\Generated\Mention`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withTarget(string $target): Mention`
+- `withKind(string $kind): Mention`
+- `withLabel(?string $label): Mention`
+- `withAttrs(?Attributes $attrs): Mention`
+- `withData(?NodeData $data): Mention`
+- `withPos(?Position $pos): Mention`
+- `withSegments(?array $segments): Mention`
+- `withMetadata(?Metadata $metadata): Mention`
+- `withDir(?string $dir): Mention`
+- `withLang(?string $lang): Mention`
+
+### `MarkupCarve\Carve\Ast\Generated\NonBreakingSpace`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withAttrs(?Attributes $attrs): NonBreakingSpace`
+- `withData(?NodeData $data): NonBreakingSpace`
+- `withPos(?Position $pos): NonBreakingSpace`
+- `withSegments(?array $segments): NonBreakingSpace`
+- `withMetadata(?Metadata $metadata): NonBreakingSpace`
+- `withDir(?string $dir): NonBreakingSpace`
+- `withLang(?string $lang): NonBreakingSpace`
+
+### `MarkupCarve\Carve\Ast\Generated\Paragraph`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Paragraph`
+- `withCaption(?Caption $caption): Paragraph`
+- `withAttrs(?Attributes $attrs): Paragraph`
+- `withData(?NodeData $data): Paragraph`
+- `withPos(?Position $pos): Paragraph`
+- `withSegments(?array $segments): Paragraph`
+- `withMetadata(?Metadata $metadata): Paragraph`
+- `withDir(?string $dir): Paragraph`
+- `withLang(?string $lang): Paragraph`
+- `withRole(?string $role): Paragraph`
+- `withChild(int $index, InlineContent $child): Paragraph`
+
+### `MarkupCarve\Carve\Ast\Generated\RawBlock`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withFormat(string $format): RawBlock`
+- `withValue(string $value): RawBlock`
+- `withAttrs(?Attributes $attrs): RawBlock`
+- `withData(?NodeData $data): RawBlock`
+- `withPos(?Position $pos): RawBlock`
+- `withSegments(?array $segments): RawBlock`
+- `withMetadata(?Metadata $metadata): RawBlock`
+- `withDir(?string $dir): RawBlock`
+- `withLang(?string $lang): RawBlock`
+
+### `MarkupCarve\Carve\Ast\Generated\RawInline`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withFormat(string $format): RawInline`
+- `withValue(string $value): RawInline`
+- `withAttrs(?Attributes $attrs): RawInline`
+- `withData(?NodeData $data): RawInline`
+- `withPos(?Position $pos): RawInline`
+- `withSegments(?array $segments): RawInline`
+- `withMetadata(?Metadata $metadata): RawInline`
+- `withDir(?string $dir): RawInline`
+- `withLang(?string $lang): RawInline`
+
+### `MarkupCarve\Carve\Ast\Generated\Ruby`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withPairs(array $pairs): Ruby`
+- `withAttrs(?Attributes $attrs): Ruby`
+- `withData(?NodeData $data): Ruby`
+- `withPos(?Position $pos): Ruby`
+- `withSegments(?array $segments): Ruby`
+- `withMetadata(?Metadata $metadata): Ruby`
+- `withDir(?string $dir): Ruby`
+- `withLang(?string $lang): Ruby`
+
+### `MarkupCarve\Carve\Ast\Generated\RubyPair`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withBase(array $base): RubyPair`
+- `withAnnotation(array $annotation): RubyPair`
+- `withAttrs(?Attributes $attrs): RubyPair`
+- `withData(?NodeData $data): RubyPair`
+- `withPos(?Position $pos): RubyPair`
+- `withSegments(?array $segments): RubyPair`
+- `withMetadata(?Metadata $metadata): RubyPair`
+- `withDir(?string $dir): RubyPair`
+- `withLang(?string $lang): RubyPair`
+
+### `MarkupCarve\Carve\Ast\Generated\Section`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Section`
+- `withLevel(?int $level): Section`
+- `withAttrs(?Attributes $attrs): Section`
+- `withData(?NodeData $data): Section`
+- `withPos(?Position $pos): Section`
+- `withSegments(?array $segments): Section`
+- `withMetadata(?Metadata $metadata): Section`
+- `withDir(?string $dir): Section`
+- `withLang(?string $lang): Section`
+- `withChild(int $index, BlockContent $child): Section`
+
+### `MarkupCarve\Carve\Ast\Generated\SmallCaps`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): SmallCaps`
+- `withAttrs(?Attributes $attrs): SmallCaps`
+- `withData(?NodeData $data): SmallCaps`
+- `withPos(?Position $pos): SmallCaps`
+- `withSegments(?array $segments): SmallCaps`
+- `withMetadata(?Metadata $metadata): SmallCaps`
+- `withDir(?string $dir): SmallCaps`
+- `withLang(?string $lang): SmallCaps`
+- `withChild(int $index, InlineContent $child): SmallCaps`
+
+### `MarkupCarve\Carve\Ast\Generated\SmartPunctuation`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withKind(string $kind): SmartPunctuation`
+- `withSource(string $source): SmartPunctuation`
+- `withGlyph(string $glyph): SmartPunctuation`
+- `withAttrs(?Attributes $attrs): SmartPunctuation`
+- `withData(?NodeData $data): SmartPunctuation`
+- `withPos(?Position $pos): SmartPunctuation`
+- `withSegments(?array $segments): SmartPunctuation`
+- `withMetadata(?Metadata $metadata): SmartPunctuation`
+- `withDir(?string $dir): SmartPunctuation`
+- `withLang(?string $lang): SmartPunctuation`
+
+### `MarkupCarve\Carve\Ast\Generated\SnippetDefinition`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withName(string $name): SnippetDefinition`
+- `withChildren(array $children): SnippetDefinition`
+- `withAttrs(?SnippetDefinitionAttrs $attrs): SnippetDefinition`
+- `withData(?NodeData $data): SnippetDefinition`
+- `withPos(?Position $pos): SnippetDefinition`
+- `withSegments(?array $segments): SnippetDefinition`
+- `withMetadata(?Metadata $metadata): SnippetDefinition`
+- `withDir(?string $dir): SnippetDefinition`
+- `withLang(?string $lang): SnippetDefinition`
+- `withChild(int $index, InlineContent $child): SnippetDefinition`
+
+### `MarkupCarve\Carve\Ast\Generated\SnippetUse`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withName(string $name): SnippetUse`
+- `withMode(string $mode): SnippetUse`
+- `withData(?NodeData $data): SnippetUse`
+- `withPos(?Position $pos): SnippetUse`
+- `withSegments(?array $segments): SnippetUse`
+
+### `MarkupCarve\Carve\Ast\Generated\SoftBreak`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withAttrs(?Attributes $attrs): SoftBreak`
+- `withData(?NodeData $data): SoftBreak`
+- `withPos(?Position $pos): SoftBreak`
+- `withSegments(?array $segments): SoftBreak`
+- `withMetadata(?Metadata $metadata): SoftBreak`
+- `withDir(?string $dir): SoftBreak`
+- `withLang(?string $lang): SoftBreak`
+
+### `MarkupCarve\Carve\Ast\Generated\Span`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Span`
+- `withAttrs(?Attributes $attrs): Span`
+- `withData(?NodeData $data): Span`
+- `withPos(?Position $pos): Span`
+- `withSegments(?array $segments): Span`
+- `withMetadata(?Metadata $metadata): Span`
+- `withDir(?string $dir): Span`
+- `withLang(?string $lang): Span`
+- `withChild(int $index, InlineContent $child): Span`
+
+### `MarkupCarve\Carve\Ast\Generated\Strike`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Strike`
+- `withAttrs(?Attributes $attrs): Strike`
+- `withData(?NodeData $data): Strike`
+- `withPos(?Position $pos): Strike`
+- `withSegments(?array $segments): Strike`
+- `withMetadata(?Metadata $metadata): Strike`
+- `withDir(?string $dir): Strike`
+- `withLang(?string $lang): Strike`
+- `withChild(int $index, InlineContent $child): Strike`
+
+### `MarkupCarve\Carve\Ast\Generated\Strong`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Strong`
+- `withAttrs(?Attributes $attrs): Strong`
+- `withData(?NodeData $data): Strong`
+- `withPos(?Position $pos): Strong`
+- `withSegments(?array $segments): Strong`
+- `withMetadata(?Metadata $metadata): Strong`
+- `withDir(?string $dir): Strong`
+- `withLang(?string $lang): Strong`
+- `withChild(int $index, InlineContent $child): Strong`
+
+### `MarkupCarve\Carve\Ast\Generated\Subscript`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Subscript`
+- `withAttrs(?Attributes $attrs): Subscript`
+- `withData(?NodeData $data): Subscript`
+- `withPos(?Position $pos): Subscript`
+- `withSegments(?array $segments): Subscript`
+- `withMetadata(?Metadata $metadata): Subscript`
+- `withDir(?string $dir): Subscript`
+- `withLang(?string $lang): Subscript`
+- `withChild(int $index, InlineContent $child): Subscript`
+
+### `MarkupCarve\Carve\Ast\Generated\Superscript`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Superscript`
+- `withAttrs(?Attributes $attrs): Superscript`
+- `withData(?NodeData $data): Superscript`
+- `withPos(?Position $pos): Superscript`
+- `withSegments(?array $segments): Superscript`
+- `withMetadata(?Metadata $metadata): Superscript`
+- `withDir(?string $dir): Superscript`
+- `withLang(?string $lang): Superscript`
+- `withChild(int $index, InlineContent $child): Superscript`
+
+### `MarkupCarve\Carve\Ast\Generated\Symbol`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withName(string $name): Symbol`
+- `withAttrs(?Attributes $attrs): Symbol`
+- `withData(?NodeData $data): Symbol`
+- `withPos(?Position $pos): Symbol`
+- `withSegments(?array $segments): Symbol`
+- `withMetadata(?Metadata $metadata): Symbol`
+- `withDir(?string $dir): Symbol`
+- `withLang(?string $lang): Symbol`
+
+### `MarkupCarve\Carve\Ast\Generated\Table`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Table`
+- `withColumns(array $columns): Table`
+- `withCaption(?Caption $caption): Table`
+- `withAttrs(?Attributes $attrs): Table`
+- `withData(?NodeData $data): Table`
+- `withPos(?Position $pos): Table`
+- `withSegments(?array $segments): Table`
+- `withMetadata(?Metadata $metadata): Table`
+- `withDir(?string $dir): Table`
+- `withLang(?string $lang): Table`
+- `withChild(int $index, Node $child): Table`
+
+### `MarkupCarve\Carve\Ast\Generated\TableBody`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): TableBody`
+- `withRowHeadColumns(?int $rowHeadColumns): TableBody`
+- `withAttrs(?Attributes $attrs): TableBody`
+- `withData(?NodeData $data): TableBody`
+- `withPos(?Position $pos): TableBody`
+- `withSegments(?array $segments): TableBody`
+- `withMetadata(?Metadata $metadata): TableBody`
+- `withDir(?string $dir): TableBody`
+- `withLang(?string $lang): TableBody`
+- `withChild(int $index, Node $child): TableBody`
+
+### `MarkupCarve\Carve\Ast\Generated\TableCell`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): TableCell`
+- `withHeader(bool $header): TableCell`
+- `withSpan(?string $span): TableCell`
+- `withColspan(?int $colspan): TableCell`
+- `withRowspan(?int $rowspan): TableCell`
+- `withAlign(?string $align): TableCell`
+- `withValign(?string $valign): TableCell`
+- `withAttrs(?Attributes $attrs): TableCell`
+- `withData(?NodeData $data): TableCell`
+- `withPos(?Position $pos): TableCell`
+- `withSegments(?array $segments): TableCell`
+- `withMetadata(?Metadata $metadata): TableCell`
+- `withDir(?string $dir): TableCell`
+- `withLang(?string $lang): TableCell`
+- `withScope(?string $scope): TableCell`
+- `withHeaderIds(?array $headerIds): TableCell`
+- `withChild(int $index, Node $child): TableCell`
+
+### `MarkupCarve\Carve\Ast\Generated\TableColumn`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withAlign(?string $align): TableColumn`
+- `withValign(?string $valign): TableColumn`
+- `withWidth(?float $width): TableColumn`
+- `withResolvedAlign(?string $resolvedAlign): TableColumn`
+- `withResolvedValign(?string $resolvedValign): TableColumn`
+- `withAttrs(?Attributes $attrs): TableColumn`
+- `withData(?NodeData $data): TableColumn`
+- `withPos(?Position $pos): TableColumn`
+- `withSegments(?array $segments): TableColumn`
+- `withMetadata(?Metadata $metadata): TableColumn`
+- `withDir(?string $dir): TableColumn`
+- `withLang(?string $lang): TableColumn`
+
+### `MarkupCarve\Carve\Ast\Generated\TableFoot`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): TableFoot`
+- `withAttrs(?Attributes $attrs): TableFoot`
+- `withData(?NodeData $data): TableFoot`
+- `withPos(?Position $pos): TableFoot`
+- `withSegments(?array $segments): TableFoot`
+- `withMetadata(?Metadata $metadata): TableFoot`
+- `withDir(?string $dir): TableFoot`
+- `withLang(?string $lang): TableFoot`
+- `withChild(int $index, Node $child): TableFoot`
+
+### `MarkupCarve\Carve\Ast\Generated\TableHead`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): TableHead`
+- `withAttrs(?Attributes $attrs): TableHead`
+- `withData(?NodeData $data): TableHead`
+- `withPos(?Position $pos): TableHead`
+- `withSegments(?array $segments): TableHead`
+- `withMetadata(?Metadata $metadata): TableHead`
+- `withDir(?string $dir): TableHead`
+- `withLang(?string $lang): TableHead`
+- `withChild(int $index, Node $child): TableHead`
+
+### `MarkupCarve\Carve\Ast\Generated\TableRow`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): TableRow`
+- `withAttrs(?Attributes $attrs): TableRow`
+- `withData(?NodeData $data): TableRow`
+- `withPos(?Position $pos): TableRow`
+- `withSegments(?array $segments): TableRow`
+- `withMetadata(?Metadata $metadata): TableRow`
+- `withDir(?string $dir): TableRow`
+- `withLang(?string $lang): TableRow`
+- `withChild(int $index, Node $child): TableRow`
+
+### `MarkupCarve\Carve\Ast\Generated\Tag`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withName(string $name): Tag`
+- `withAttrs(?Attributes $attrs): Tag`
+- `withData(?NodeData $data): Tag`
+- `withPos(?Position $pos): Tag`
+- `withSegments(?array $segments): Tag`
+- `withMetadata(?Metadata $metadata): Tag`
+- `withDir(?string $dir): Tag`
+- `withLang(?string $lang): Tag`
+
+### `MarkupCarve\Carve\Ast\Generated\Text`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withValue(string $value): Text`
+- `withAttrs(?Attributes $attrs): Text`
+- `withData(?NodeData $data): Text`
+- `withPos(?Position $pos): Text`
+- `withSegments(?array $segments): Text`
+- `withMetadata(?Metadata $metadata): Text`
+- `withDir(?string $dir): Text`
+- `withLang(?string $lang): Text`
+
+### `MarkupCarve\Carve\Ast\Generated\ThematicBreak`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withAttrs(?Attributes $attrs): ThematicBreak`
+- `withData(?NodeData $data): ThematicBreak`
+- `withPos(?Position $pos): ThematicBreak`
+- `withSegments(?array $segments): ThematicBreak`
+- `withMetadata(?Metadata $metadata): ThematicBreak`
+- `withDir(?string $dir): ThematicBreak`
+- `withLang(?string $lang): ThematicBreak`
+
+### `MarkupCarve\Carve\Ast\Generated\Underline`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withChildren(array $children): Underline`
+- `withAttrs(?Attributes $attrs): Underline`
+- `withData(?NodeData $data): Underline`
+- `withPos(?Position $pos): Underline`
+- `withSegments(?array $segments): Underline`
+- `withMetadata(?Metadata $metadata): Underline`
+- `withDir(?string $dir): Underline`
+- `withLang(?string $lang): Underline`
+- `withChild(int $index, InlineContent $child): Underline`
+
+### `MarkupCarve\Carve\Ast\Generated\Xref`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `type(): NodeType`
+- `withKey(string $key): Xref`
+- `withNamespace(string $namespace): Xref`
+- `withHref(?string $href): Xref`
+- `withAttrs(?Attributes $attrs): Xref`
+- `withData(?NodeData $data): Xref`
+- `withPos(?Position $pos): Xref`
+- `withSegments(?array $segments): Xref`
+- `withMetadata(?Metadata $metadata): Xref`
+- `withDir(?string $dir): Xref`
+- `withLang(?string $lang): Xref`
+- `withDisplay(?string $display): Xref`
+
+### `MarkupCarve\Carve\Ast\Value\Attributes`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withId(?string $id): Attributes`
+- `withClasses(?array $classes): Attributes`
+- `withKeyValues(?array $keyValues): Attributes`
+
+### `MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withFormat(string $format): BlockExtensionPayloadItem`
+- `withValue(JsonValue $value): BlockExtensionPayloadItem`
+
+### `MarkupCarve\Carve\Ast\Value\BlockExtensionSource`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withForm(string $form): BlockExtensionSource`
+- `withName(string $name): BlockExtensionSource`
+- `withBody(string $body): BlockExtensionSource`
+- `withTitle(?string $title): BlockExtensionSource`
+- `withGroupLabel(?string $groupLabel): BlockExtensionSource`
+
+### `MarkupCarve\Carve\Ast\Value\CarveAnnotation`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withIds(array $ids): CarveAnnotation`
+
+### `MarkupCarve\Carve\Ast\Value\CarveSource`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withFormat(string $format): CarveSource`
+- `withLocator(CarveSourceLocator $locator): CarveSource`
+- `withImporter(CarveSourceImporter $importer): CarveSource`
+
+### `MarkupCarve\Carve\Ast\Value\CarveSourceImporter`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withName(string $name): CarveSourceImporter`
+- `withVersion(string $version): CarveSourceImporter`
+
+### `MarkupCarve\Carve\Ast\Value\CarveSourceLocator`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withPart(?string $part): CarveSourceLocator`
+- `withPath(?string $path): CarveSourceLocator`
+- `withId(?string $id): CarveSourceLocator`
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleNode`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withNamedStyle(?string $namedStyle): CarveStyleNode`
+- `withAlignment(?string $alignment): CarveStyleNode`
+- `withIndentPt(?float $indentPt): CarveStyleNode`
+- `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleNode`
+- `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleNode`
+- `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleNode`
+- `withKeepWithNext(?bool $keepWithNext): CarveStyleNode`
+- `withLanguage(?string $language): CarveStyleNode`
+- `withDirection(?string $direction): CarveStyleNode`
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleRoot`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withNamedStyle(?string $namedStyle): CarveStyleRoot`
+- `withAlignment(?string $alignment): CarveStyleRoot`
+- `withIndentPt(?float $indentPt): CarveStyleRoot`
+- `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleRoot`
+- `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleRoot`
+- `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleRoot`
+- `withKeepWithNext(?bool $keepWithNext): CarveStyleRoot`
+- `withLanguage(?string $language): CarveStyleRoot`
+- `withDirection(?string $direction): CarveStyleRoot`
+- `withNamedStyles(?CarveStyleRootNamedStyles $namedStyles): CarveStyleRoot`
+- `withPage(?CarveStyleRootPage $page): CarveStyleRoot`
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStyles`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleRootNamedStylesItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withNamedStyle(?string $namedStyle): CarveStyleRootNamedStylesItem`
+- `withAlignment(?string $alignment): CarveStyleRootNamedStylesItem`
+- `withIndentPt(?float $indentPt): CarveStyleRootNamedStylesItem`
+- `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleRootNamedStylesItem`
+- `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleRootNamedStylesItem`
+- `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleRootNamedStylesItem`
+- `withKeepWithNext(?bool $keepWithNext): CarveStyleRootNamedStylesItem`
+- `withLanguage(?string $language): CarveStyleRootNamedStylesItem`
+- `withDirection(?string $direction): CarveStyleRootNamedStylesItem`
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleRootPage`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withWidthPt(float $widthPt): CarveStyleRootPage`
+- `withHeightPt(float $heightPt): CarveStyleRootPage`
+- `withMarginsPt(CarveStyleRootPageMarginsPt $marginsPt): CarveStyleRootPage`
+
+### `MarkupCarve\Carve\Ast\Value\CarveStyleRootPageMarginsPt`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withTop(float $top): CarveStyleRootPageMarginsPt`
+- `withRight(float $right): CarveStyleRootPageMarginsPt`
+- `withBottom(float $bottom): CarveStyleRootPageMarginsPt`
+- `withLeft(float $left): CarveStyleRootPageMarginsPt`
+
+### `MarkupCarve\Carve\Ast\Value\CitationLocator`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withChildren(array $children): CitationLocator`
+- `withLabel(?string $label): CitationLocator`
+
+### `MarkupCarve\Carve\Ast\Value\DataValue`
+
+Interface. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\DocumentData`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withName(string $name): DocumentExtensionsItem`
+- `withRequired(bool $required): DocumentExtensionsItem`
+- `withVersion(string $version): DocumentExtensionsItem`
+- `withSlots(array $slots): DocumentExtensionsItem`
+
+### `MarkupCarve\Carve\Ast\Value\DocumentResourcesItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withId(string $id): DocumentResourcesItem`
+- `withMediaType(string $mediaType): DocumentResourcesItem`
+- `withDigest(string $digest): DocumentResourcesItem`
+- `withHref(?string $href): DocumentResourcesItem`
+- `withSize(?int $size): DocumentResourcesItem`
+
+### `MarkupCarve\Carve\Ast\Value\IncludeNodeOptions`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withLines(?string $lines): IncludeNodeOptions`
+- `withRegion(?string $region): IncludeNodeOptions`
+- `withRows(?string $rows): IncludeNodeOptions`
+- `withCols(array|string|null $cols): IncludeNodeOptions`
+- `withShift(string|int|null $shift): IncludeNodeOptions`
+- `withCode(string|bool|null $code): IncludeNodeOptions`
+
+### `MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withFormat(string $format): InlineExtensionPayloadItem`
+- `withValue(JsonValue $value): InlineExtensionPayloadItem`
+
+### `MarkupCarve\Carve\Ast\Value\InlineExtensionSource`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withForm(string $form): InlineExtensionSource`
+- `withName(string $name): InlineExtensionSource`
+- `withBody(string $body): InlineExtensionSource`
+- `withTitle(?string $title): InlineExtensionSource`
+- `withGroupLabel(?string $groupLabel): InlineExtensionSource`
+
+### `MarkupCarve\Carve\Ast\Value\JsonValue`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `isObject(): bool`
+- `isNull(): bool`
+- `isNonEmptyObject(): bool`
+- `isEmptyObject(): bool`
+
+### `MarkupCarve\Carve\Ast\Value\ListItemTask`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withMark(string $mark): ListItemTask`
+
+### `MarkupCarve\Carve\Ast\Value\ListNodeMarker`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): ListNodeMarkerBullet`
+- `withChar(string $char): ListNodeMarkerBullet`
+
+### `MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): ListNodeMarkerOrdered`
+- `withStyle(string $style): ListNodeMarkerOrdered`
+- `withDelimiter(string $delimiter): ListNodeMarkerOrdered`
+- `withStart(?int $start): ListNodeMarkerOrdered`
+
+### `MarkupCarve\Carve\Ast\Value\Metadata`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withTitle(?array $title): Metadata`
+- `withSubtitle(?array $subtitle): Metadata`
+- `withAuthors(?array $authors): Metadata`
+- `withDate(?string $date): Metadata`
+- `withBibliography(?MetadataBibliography $bibliography): Metadata`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataBibliography`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withTitle(?array $title): MetadataBibliography`
+- `withContainerTitle(?array $containerTitle): MetadataBibliography`
+- `withAuthors(?array $authors): MetadataBibliography`
+- `withIssued(?string $issued): MetadataBibliography`
+- `withDoi(?string $doi): MetadataBibliography`
+- `withUrl(?string $url): MetadataBibliography`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataRoot`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withTitle(?array $title): MetadataRoot`
+- `withSubtitle(?array $subtitle): MetadataRoot`
+- `withAuthors(?array $authors): MetadataRoot`
+- `withDate(?string $date): MetadataRoot`
+- `withBibliography(?MetadataRootBibliography $bibliography): MetadataRoot`
+- `withHeaders(?array $headers): MetadataRoot`
+- `withFooters(?array $footers): MetadataRoot`
+- `withAbstract(?array $abstract): MetadataRoot`
+- `withKeywords(?array $keywords): MetadataRoot`
+- `withFields(?MetadataRootFields $fields): MetadataRoot`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataRootBibliography`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withTitle(?array $title): MetadataRootBibliography`
+- `withContainerTitle(?array $containerTitle): MetadataRootBibliography`
+- `withAuthors(?array $authors): MetadataRootBibliography`
+- `withIssued(?string $issued): MetadataRootBibliography`
+- `withDoi(?string $doi): MetadataRootBibliography`
+- `withUrl(?string $url): MetadataRootBibliography`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataRootFields`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\MetadataRootFootersItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withPlacement(string $placement): MetadataRootFootersItem`
+- `withChildren(array $children): MetadataRootFootersItem`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataRootHeadersItem`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withPlacement(string $placement): MetadataRootHeadersItem`
+- `withChildren(array $children): MetadataRootHeadersItem`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValue`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueBlocks`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueBlocks`
+- `withValue(array $value): MetadataValueBlocks`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueBoolean`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueBoolean`
+- `withValue(bool $value): MetadataValueBoolean`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueInlines`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueInlines`
+- `withValue(array $value): MetadataValueInlines`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueList`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueList`
+- `withValue(array $value): MetadataValueList`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueMap`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueMap`
+- `withValue(MetadataValueMapValue $value): MetadataValueMap`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueMapValue`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueNumber`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueNumber`
+- `withValue(float $value): MetadataValueNumber`
+
+### `MarkupCarve\Carve\Ast\Value\MetadataValueString`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withKind(string $kind): MetadataValueString`
+- `withValue(string $value): MetadataValueString`
+
+### `MarkupCarve\Carve\Ast\Value\NodeData`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+### `MarkupCarve\Carve\Ast\Value\NodeSlots`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `assertInline(): void`
+- `assertBlock(): void`
+- `assertTab(): void`
+
+### `MarkupCarve\Carve\Ast\Value\Position`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withStartLine(int $startLine): Position`
+- `withEndLine(int $endLine): Position`
+- `withStartColumn(int $startColumn): Position`
+- `withEndColumn(int $endColumn): Position`
+- `withStartOffset(int $startOffset): Position`
+- `withEndOffset(int $endOffset): Position`
+- `withFile(?string $file): Position`
+
+### `MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs`
+
+Class. Readonly AST type generated from the pinned 0.2 schema.
+
+- `withClasses(?array $classes): SnippetDefinitionAttrs`
+- `withKeyValues(?array $keyValues): SnippetDefinitionAttrs`
+
 ## Results
+
+### `MarkupCarve\Carve\PreparedLint`
+
+Class. A resolved parse and its source-layout facts for lint callers that also inspect the document.
+
+Fields: `LayoutResult $parsed`, `string $source`, `Options $options`.
+
+- `document(): Node`
 
 ### `MarkupCarve\Carve\ParseResult`
 
@@ -146,9 +1947,9 @@ Fields: `string $reason`, `string $pointer`.
 
 ### `MarkupCarve\Carve\Json\PatchError`
 
-Class. A patch that cannot be applied: `pointer` points into the patch, or into the tree the patch gave (C2-A-167).
+Class. A patch that cannot be applied: `path` points into the patch or the resulting tree (C2-T-045).
 
-Fields: `string $pointer`, `string $reason`.
+Fields: `string $path`, `string $reason`.
 
 ### `MarkupCarve\Carve\Layout\LayoutError`
 

@@ -52,6 +52,7 @@ trait RoundRules1
         self::extendForms($w, $check, $group);
         self::extendClosers($w, $check, $group);
         Compare::escapeCappedRun($check);
+        CloserBatch::extend($check);
         self::dropEscapesAfterConstruct($w, $group, $first, $check);
         self::retestTrials($w, $group, $first, $check);
         PassMemo::logTrials($w, $check->escapes);
@@ -67,7 +68,7 @@ trait RoundRules1
         $w->lastCheck = $check;
 
         if ($step !== null) {
-            $step->escape = self::openerOnly($check);
+            $step->escape = CloserBatch::openerOnly($check);
         }
         $changed = self::applyChanges($w, $check);
         self::trace($w, $document, $check, $traceSource, $beforeEscapes);

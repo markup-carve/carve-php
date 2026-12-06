@@ -1,0 +1,655 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve;
+
+use MarkupCarve\Carve\Ast\EditorSession;
+use MarkupCarve\Carve\Block\BlockParser;
+use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Extension\CopyLedger;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Include\Expander;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\Finisher;
+use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\ViewCheck;
+use MarkupCarve\Carve\Layout\LayoutBuilder;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\ReadScope;
+use MarkupCarve\Carve\Writer\Writer;
+use Throwable;
+use UnexpectedValueException;
+
+/**
+ * Operations extracted from the facade without changing their call contract.
+ *
+ * @internal
+ */
+trait ParseOperations
+{
+/**
+ * Parse and resolve: the tree of a source.
+ *
+ * @param string $source
+ * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+ * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+ *
+ * @return \MarkupCarve\Carve\Node
+ */
+    public static function parse(string $source, TypedOptions|array $options = [], bool $positions = true): Node
+    {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
+        $doc = self::parsed($source, $opts)[0];
+
+        return $positions ? self::remember($doc, $source) : $doc;
+    }
+
+    /**
+     * Parse and resolve, with the entries of the parse channel (C2-A-173).
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+     *
+     * @return \MarkupCarve\Carve\ParseResult
+     */
+    public static function parseWithDiagnostics(
+        string $source,
+        TypedOptions|array $options = [],
+        bool $positions = true,
+    ): ParseResult {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
+        [$doc, $findings] = self::parsed($source, $opts);
+        [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
+
+        return new ParseResult($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
+    }
+
+    /**
+     * Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+     *
+     * @return \MarkupCarve\Carve\LayoutResult
+     */
+    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): LayoutResult
+    {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve'])
+            : Options::from(self::normalize($options), ['parse', 'resolve']);
+        [$doc, $findings] = self::parsed($source, $opts);
+        [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
+
+        return new LayoutResult(
+            $positions ? self::remember($doc, $source) : $doc,
+            LayoutBuilder::build($source, $doc),
+            $entries,
+            $suppressed,
+        );
+    }
+
+    public static function supportsIncrementalParagraphReuse(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
+     */
+    public static function createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession
+    {
+        return new EditorSession($source, $options, $priorTree);
+    }
+
+    /**
+     * Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
+     *
+     * @param string $json
+     * @param array<mixed>|null $tree The decoded tree the record belongs to, for the order of extension slots.
+     *
+     * @return array<mixed>
+     */
+    public static function validateLayout(string $json, ?array $tree = null): array
+    {
+        return LayoutReader::read($json, $tree);
+    }
+
+    /**
+     * Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input Carve source, or a tree (see `render()`).
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     *
+     * @return \MarkupCarve\Carve\RenderResult
+     */
+    public static function renderWithDiagnostics(
+        Node|array|string $input,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+    ): RenderResult {
+        return self::renderDetailed($input, [], $options, $host);
+    }
+
+    /**
+     * C2-T-054: the resolved render tree before document transforms or HTML.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     */
+    public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
+    {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
+
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): Node => self::renderViewWith($input, $opts),
+        );
+    }
+
+    /**
+     * Builds the transient render view inside the render typography context.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Options $opts
+     */
+    private static function renderViewWith(Node|array|string $input, Options $opts): Node
+    {
+        if (is_string($input)) {
+            self::checkRenderInput($input, $opts);
+            [$doc] = self::parsed($input, $opts, true, true);
+        } else {
+            [$doc] = self::resolvedTree($input, $opts, true, false, true);
+        }
+        HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        $source = is_string($input) ? $input : ($input instanceof Node ? self::sourceOf($input) : null);
+        TreeEncoder::materializeRenderOrigins($doc, $source);
+
+        return $doc;
+    }
+
+    /**
+     * C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     */
+    public static function renderWithDocumentTransforms(
+        Node|array|string $input,
+        array $transforms,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+    ): RenderResult {
+        return self::renderDetailed($input, $transforms, $options, $host);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     */
+    private static function renderDetailed(
+        Node|array|string $input,
+        array $transforms,
+        TypedOptions|array $options,
+        ?PhpRender $host = null,
+    ): RenderResult {
+        $opts = $options instanceof TypedOptions
+            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
+
+        return PlainText::withTextTypography(
+            $opts->smartTypography,
+            $opts->quotes,
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
+        );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Options $opts
+     */
+    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
+    {
+        $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
+        if (is_string($input)) {
+            $source = $input;
+            self::checkRenderInput($source, $opts);
+            [$doc, $findings, $facts] = self::parsed($source, $opts, true);
+            // carve#7241: the TOC placement budget measures authored title nodes with their positions.
+            $doc->layout['transformSource'] = $source;
+        } else {
+            [$doc, $source, $facts] = self::resolvedTree($input, $opts);
+            $findings = new Findings();
+        }
+        $shiftAbove = HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        $shiftPath = $shiftAbove !== null ? (Findings::paths($doc)[$shiftAbove] ?? null) : null;
+        $transformEntries = [];
+        $findingsRoot = $doc;
+        if ($transforms !== []) {
+            SnippetExpander::markDefinitions($doc);
+            [$view, $transformEntries] = self::transformWithoutCollector($doc, $opts, $transforms);
+            // The parse findings name nodes of the resolved document, which a transformed view does not hold.
+            $findingsRoot = $view ?? new Node('document');
+            if ($view !== null) {
+                SnippetExpander::carry($doc, $view);
+                $doc = $view;
+                SnippetExpander::refuseTransformed($doc);
+                $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
+            }
+        }
+        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
+        $entries = $findings->finish($findingsRoot);
+        array_push($entries, ...$transformEntries);
+        $losses = new Findings();
+        foreach ($log->entries as $entry) {
+            [$start, $end] = self::renderLossRange($source, $entry);
+            $losses->add(
+                $entry['code'],
+                $entry['node'],
+                $entry['file'] ?? $entry['node']?->file,
+                $start,
+                $end,
+                $entry['message'],
+            );
+        }
+        foreach ($losses->finish($doc) as $i => $loss) {
+            $entry = $log->entries[$i];
+            $severity = $opts->strictLosses ? 'error' : $entry['severity'];
+            $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
+            if ($source === null && $path !== null && $entry['field'] !== null) {
+                $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
+            }
+            $entries[] = new Diagnostic(
+                $entry['code'],
+                $severity,
+                $entry['channel'],
+                $entry['message'],
+                $path,
+                $loss->startOffset,
+                $loss->endOffset,
+                $loss->file,
+            );
+        }
+
+        [$entries, $suppressed] = Cap::apply($entries, $opts, true);
+
+        return new RenderResult($opts->strictLosses && $log->entries !== [] ? '' : $html, $entries, $suppressed);
+    }
+
+    /**
+     * The HTML of a render that runs the registered document transforms; under `strictLosses` a loss, a failed
+     * transform included, throws.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options $opts
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     *
+     * @return string
+     */
+    private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, Options $opts): string
+    {
+        $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
+        $result = self::renderDetailed($input, [], $options, $host);
+        $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === 'render-loss'));
+        if ($lost !== [] && $opts->strictLosses) {
+            throw new RenderError($lost);
+        }
+
+        return $result->html;
+    }
+
+    /**
+     * C2-X-053: the document transforms of the registered extensions, in registration order.
+     *
+     * @param array<mixed> $extensions
+     *
+     * @return array<\MarkupCarve\Carve\Extension\DocumentTransform>
+     */
+    private static function registeredTransforms(array $extensions): array
+    {
+        $transforms = [];
+        foreach ($extensions as $extension) {
+            if ($extension instanceof ExtensionDefinition && $extension->documentTransform !== null) {
+                $transforms[] = new DocumentTransform($extension->name, $extension->documentTransform);
+            }
+        }
+
+        return $transforms;
+    }
+
+    /**
+     * `applyDocumentTransforms()` with the cycle collector off: the view copies are acyclic, and a collector run
+     * on the copies of a large document costs more than the transforms.
+     *
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param array<mixed> $transforms
+     *
+     * @return array{\MarkupCarve\Carve\Node|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
+     */
+    private static function transformWithoutCollector(Node $doc, Options $opts, array $transforms): array
+    {
+        $gc = self::collectorOff();
+        try {
+            return self::applyDocumentTransforms($doc, $opts, $transforms);
+        } finally {
+            if ($gc) {
+                gc_enable();
+            }
+        }
+    }
+
+    /**
+     * C2-X-055: a view a transform gives back unchanged is not checked again, since every node it kept passed the same
+     * checks before the transform ran.
+     *
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param array<mixed> $transforms
+     *
+     * @return array{\MarkupCarve\Carve\Node|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>} The final view,
+     *   or null when no transform changed the resolved document, and the failures.
+     */
+    private static function applyDocumentTransforms(Node $doc, Options $opts, array $transforms): array
+    {
+        $view = $doc;
+        $changedView = false;
+        $entries = [];
+        $beforeIds = null;
+        foreach ($transforms as $transform) {
+            if (!$transform instanceof DocumentTransform) {
+                throw new OptionError('document transform: invalid registration');
+            }
+            $candidate = Extensions::copy($view);
+            try {
+                [$changed, $copies] = CopyLedger::run($transform->run, $candidate);
+                if ($changed->type !== 'document') {
+                    throw new UnexpectedValueException('document transform did not return a document');
+                }
+                if (Extensions::same($changed, $view)) {
+                    $view = $changed;
+
+                    continue;
+                }
+                $beforeIds ??= self::authoredIdCounts($view, $opts);
+                $afterIds = self::authoredIdCounts($changed, $opts);
+                foreach ($afterIds as $id => $count) {
+                    if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
+                        throw new UnexpectedValueException('document transform duplicated an authored id');
+                    }
+                }
+                $reader = self::readerExtensions($opts->extensions);
+                if (!ViewCheck::passes($changed, $reader, $copies)) {
+                    TreeReader::checkTreeOf($changed, $reader);
+                }
+                $view = $changed;
+                $changedView = true;
+                $beforeIds = $afterIds;
+            } catch (Throwable) {
+                $entries[] = new Diagnostic(
+                    'extension-transform-failed',
+                    'warning',
+                    'render-loss',
+                    'Document transform failed: ' . $transform->name . '.',
+                    '',
+                );
+            }
+        }
+
+        return [$changedView ? $view : null, $entries];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private static function authoredIdCounts(Node $doc, Options $opts): array
+    {
+        Walk::$rendered = $opts->rendered;
+        $counts = [];
+        $pending = [$doc];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $attrs = $node->f['attrs'] ?? null;
+            if ($attrs instanceof Attrs && $attrs->id !== null) {
+                $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
+            }
+            // A count needs no document order.
+            array_push($pending, ...Walk::kids($node));
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param string|null $source
+     * @param array{code: string, node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>} $entry
+     *
+     * @return array{int, int}
+     */
+    private static function renderLossRange(?string $source, array $entry): array
+    {
+        $node = $entry['node'];
+        if ($source === null || $node === null || $node->start < 0) {
+            return [-1, -1];
+        }
+        $start = $node->start;
+        $end = $node->end;
+        if ($entry['code'] === 'carrier-attribute-dropped') {
+            $key = $entry['slots']['key'] ?? null;
+            $at = is_string($key) ? stripos($source, $key, $start) : false;
+            if ($at !== false && $at < $end) {
+                $start = $at;
+                $close = strpos($source, '}', $at);
+                $end = $close === false ? $at + strlen($key) : $close;
+            }
+        } elseif ($entry['code'] === 'destination-denied') {
+            $url = $node->f[$node->type === 'image' ? 'src' : 'href'] ?? null;
+            $at = is_string($url) ? strpos($source, $url, $start) : false;
+            if ($at !== false && $at < $end) {
+                $start = $at;
+                $end = $at + strlen($url);
+            }
+        }
+
+        return [$start, $end];
+    }
+
+    private static function checkRenderInput(string $source, Options $opts): void
+    {
+        $max = Profile::maxLength($opts->profile);
+        if ($max !== null && strlen($source) > $max) {
+            throw new InputError('the source exceeds the profile byte limit');
+        }
+    }
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $keep Keep the facts of the resolve for the renderer.
+     * @param bool $origins
+     *
+     * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: \MarkupCarve\Carve\Resolve\Facts|null}
+     */
+    private static function parsed(string $source, Options $opts, bool $keep = false, bool $origins = false): array
+    {
+        $gc = self::collectorOff();
+        $abbreviations = Finisher::$abbreviations;
+        $readScope = ReadScope::$scope;
+        ReadScope::$scope = null;
+        try {
+            [$doc, $findings, $hasInclude] = self::stages($source, [], true, $readScope);
+            self::expand($doc, $findings, $opts, $hasInclude);
+            if ($opts->extensions !== []) {
+                $linkKeys = self::linkKeysByFile($doc);
+                Extensions::apply(
+                    $doc,
+                    $opts->extensions,
+                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    $findings,
+                );
+            }
+            if ($keep) {
+                SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === [], $origins);
+            }
+            $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings)->facts;
+            // Only an abbreviation of the parse or a node of an extension can carry an expansion.
+            if (!$keep && ($opts->extensions !== [] || Finisher::$abbreviations !== $abbreviations)) {
+                TreeEncoder::limitParsedExpansions($doc, strlen($source));
+            }
+
+            return [$doc, $findings, $facts];
+        } finally {
+            if ($gc) {
+                gc_enable();
+            }
+        }
+    }
+
+    /**
+     * C2-X-026: the canonical spelling of the blocks of a div, for the source record of an extension.
+     *
+     * @param \MarkupCarve\Carve\Node $div
+     * @param array<string, true> $linkKeys
+     *
+     * @return string
+     */
+    private static function divBody(Node $div, array $linkKeys): string
+    {
+        $blocks = (new TreeEncoder())->encode($div, null)['children'] ?? [];
+
+        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys]);
+    }
+
+    /**
+     * The inline pass of each included file sees its own definitions.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private static function linkKeysByFile(Node $doc): array
+    {
+        $byFile = [];
+        $stack = [$doc];
+        while ($stack !== []) {
+            $node = array_pop($stack);
+            if ($node->type === 'link_reference_definition' && is_string($node->f['key'] ?? null)) {
+                $byFile[$node->file ?? ''][Chars::fold($node->f['key'])] = true;
+            }
+            foreach ($node->children ?? [] as $child) {
+                $stack[] = $child;
+            }
+        }
+
+        return $byFile;
+    }
+
+    /**
+     * The tree is acyclic and freed whole; the cycle collector would rescan it on every allocation
+     * burst, which made large documents superlinear. The caller restores the state.
+     *
+     * @return bool Whether the collector was on.
+     */
+    private static function collectorOff(): bool
+    {
+        $gc = gc_enabled();
+        gc_disable();
+
+        return $gc;
+    }
+
+    /**
+     * Parse without resolving.
+     *
+     * @param string $source
+     * @param array<string, string> $inheritedAbbreviations
+     * @param bool $fileStart
+     * @param array{array<string, true>, array<string, string>, 2?: bool}|null $scope The scope of an outer document (`ReadScope`).
+     * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
+     *
+     * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
+     */
+    private static function stages(
+        string $source,
+        array $inheritedAbbreviations = [],
+        bool $fileStart = true,
+        ?array $scope = null,
+        array $inheritedLinkKeys = [],
+    ): array {
+        $sink = new TreeSink($source);
+        (new BlockParser($sink))->parse($source, $fileStart);
+        $doc = $sink->root;
+        assert($doc !== null);
+        $ctx = $sink->hasDefinition ? InlineContext::collect($doc, $source) : new InlineContext();
+        if ($scope !== null) {
+            if ($scope[2] ?? false) {
+                $ctx->scopeFolded($scope[0], $scope[1]);
+            } else {
+                $ctx->scope($scope[0], $scope[1]);
+            }
+        }
+        $ctx->linkKeys += $inheritedLinkKeys;
+        foreach ($inheritedAbbreviations as $key => $expansion) {
+            $ctx->abbreviations[$key] ??= $expansion;
+        }
+        InlineRunner::run($doc, $source, $ctx);
+        // What the parse made, so a document with no snippet skips the snippet walks (C2-N-090, C2-N-091).
+        $doc->layout['parsedSnippetUse'] = $sink->hasSnippetUse || $ctx->snippetUse;
+        $doc->layout['parsedSnippetDefinition'] = $sink->hasSnippetDefinition;
+        if (str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8')) {
+            NulReplacer::apply($doc);
+        }
+
+        return [$doc, $sink->findings, $sink->hasInclude];
+    }
+
+    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude): void
+    {
+        if ($opts->includeResolver !== null) {
+            $doc->f['stages'] = ['includeExpansion'];
+        }
+        if (!$hasInclude) {
+            return;
+        }
+        (new Expander($opts, $findings, self::stages(...)))->expand($doc);
+    }
+}

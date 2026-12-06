@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Options as LegacyOptions;
  * Host social-link settings (C2-H-126).
  *
  * @phpstan-import-type HostContextValue from SocialContext
- * @internal
  */
 final readonly class Social
 {

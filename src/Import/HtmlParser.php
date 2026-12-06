@@ -37,13 +37,6 @@ final class HtmlParser
     private const LEGACY_ROOT = 'carve-import-root';
 
     /**
-     * Void elements libxml below 2.14 does not know: it lets them hold the content that follows.
-     *
-     * @var array<string>
-     */
-    private const LEGACY_VOIDS = ['bgsound', 'embed', 'keygen', 'source', 'track', 'wbr'];
-
-    /**
      * @var array<string>
      */
     private const RAW_TEXT = ['iframe', 'noembed', 'noframes', 'script', 'style', 'textarea', 'title', 'xmp'];
@@ -577,7 +570,7 @@ final class HtmlParser
      */
     private static function emptyVoids(DOMDocument $document, string $html): void
     {
-        foreach (self::LEGACY_VOIDS as $name) {
+        foreach (VoidElements::LIBXML_LEGACY as $name) {
             if (stripos($html, '<' . $name) === false) {
                 continue;
             }

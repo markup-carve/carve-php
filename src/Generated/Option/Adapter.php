@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 /**
- * Internal engine type.
+ * HTML importer adapter selected by the typed options API.
  *
- * @internal
  */
 enum Adapter: string
 {

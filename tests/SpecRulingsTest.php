@@ -53,10 +53,10 @@ final class SpecRulingsTest extends TestCase
         $this->assertStringContainsString('<td class="a b">x</td>', Carve::toHtml($source));
     }
 
-    public function testC2H174TaskBoxWithoutDirectTextHasNoLabel(): void
+    public function testC2H174TaskBoxUsesDescendantTextWhenDirectTextIsEmpty(): void
     {
-        foreach (['. [x] . x', '- [ ] - nested', '1. [!] > quote'] as $source) {
-            $this->assertStringNotContainsString(' aria-label=', Carve::toHtml($source), $source);
+        foreach (['. [x] . x' => 'x', '- [ ] - nested' => 'nested', '1. [!] > quote' => 'quote'] as $source => $name) {
+            $this->assertStringContainsString(' aria-label="' . $name . '"', Carve::toHtml($source), $source);
         }
     }
 

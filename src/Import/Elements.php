@@ -72,30 +72,6 @@ final class Elements
     /**
      * @var array<string, true>
      */
-    private const VOID = [
-        'area' => true,
-        'base' => true,
-        'basefont' => true,
-        'bgsound' => true,
-        'br' => true,
-        'col' => true,
-        'embed' => true,
-        'frame' => true,
-        'hr' => true,
-        'img' => true,
-        'input' => true,
-        'keygen' => true,
-        'link' => true,
-        'meta' => true,
-        'param' => true,
-        'source' => true,
-        'track' => true,
-        'wbr' => true,
-    ];
-
-    /**
-     * @var array<string, true>
-     */
     private const RAW_TEXT = [
         'style' => true,
         'script' => true,
@@ -294,7 +270,7 @@ final class Elements
             }
         }
         $out .= '>';
-        if (!$node->foreign && isset(self::VOID[$node->name])) {
+        if (!$node->foreign && isset(VoidElements::ALL[$node->name])) {
             return $out;
         }
         foreach ($node->content ?? $node->children as $child) {
