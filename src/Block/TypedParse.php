@@ -45,14 +45,19 @@ final readonly class TypedParse
     public function withLayout(string $source): LayoutResult
     {
         $facts = new LayoutFacts();
-        $parsed = $this->run($source, true, $facts);
+        // The walk holds the whole tree; a collector run there finds no garbage, as in the parse.
+        $gc = gc_enabled();
+        gc_disable();
+        try {
+            $parsed = $this->run($source, true, $facts);
+            $layout = (new TypedLayoutBuilder($source, $facts))->build($parsed->tree);
+        } finally {
+            if ($gc) {
+                gc_enable();
+            }
+        }
 
-        return new LayoutResult(
-            $parsed->tree,
-            (new TypedLayoutBuilder($source, $facts))->build($parsed->tree),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return new LayoutResult($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
     private function run(string $source, bool $positions, ?LayoutFacts $layout): ParseResult
