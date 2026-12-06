@@ -178,13 +178,13 @@ final class Command
      */
     public static function main(array $args, $in, $out, $err): int
     {
-        if (MergeCommand::applies($args)) {
-            return MergeCommand::main(array_slice($args, 1), $out, $err);
-        }
         if (in_array('--version', $args, true)) {
             fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
 
             return 0;
+        }
+        if (MergeCommand::applies($args)) {
+            return MergeCommand::main(array_slice($args, 1), $out, $err);
         }
         if (in_array('--help', $args, true)) {
             if (self::commandHelp($args[0] ?? null, $out)) {

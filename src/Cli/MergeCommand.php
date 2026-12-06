@@ -21,7 +21,7 @@ final class MergeCommand
     /**
      * @var string
      */
-    private const USAGE = "Usage: carve merge [--json] BASE OURS THEIRS\nAll three files are required.\n";
+    private const USAGE = "Usage: carve merge [--json] BASE OURS THEIRS\nAll three files are required.\nFlags: --help, --json, --version\n";
 
     /**
      * Whether the arguments name the merge command: a first operand `merge` is a file name only when such a file

@@ -245,6 +245,32 @@ final class MergeSourcePatchCasesTest extends TestCase
         }
     }
 
+    public function testVersionWinsOverTheMergeCommand(): void
+    {
+        [$status, $stdout] = self::call(['merge', '--version']);
+        $this->assertSame(0, $status);
+        $this->assertStringStartsWith('carve-php ', $stdout);
+    }
+
+    public function testAFileNamedMergeRendersUnlessThreeOperandsFollow(): void
+    {
+        $dir = sys_get_temp_dir() . '/carve-merge-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $cwd = (string)getcwd();
+        file_put_contents($dir . '/merge', "a\n");
+        chdir($dir);
+        try {
+            [$rendered, $html] = self::call(['merge']);
+            [$merged, $source] = self::call(['merge', 'merge', 'merge', 'merge']);
+        } finally {
+            chdir($cwd);
+            unlink($dir . '/merge');
+            rmdir($dir);
+        }
+        $this->assertSame([0, "<p>a</p>\n"], [$rendered, $html]);
+        $this->assertSame([0, "a\n"], [$merged, $source]);
+    }
+
     /**
      * @param array<string> $args
      *
