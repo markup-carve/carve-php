@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListItemTask;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
@@ -225,27 +226,27 @@ final class TypedLeafFactory
         }
         $blocks = $this->blockChildren($children);
 
-        return match ($frame->node) {
-            'div' => new Div(
+        return match (NodeType::tryFrom($frame->node)) {
+            NodeType::Div => new Div(
                 children: $blocks,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
             ),
-            'block_quote' => new BlockQuote(
+            NodeType::BlockQuote => new BlockQuote(
                 children: $blocks,
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
             ),
-            'figure_group' => new FigureGroup(
+            NodeType::FigureGroup => new FigureGroup(
                 children: $blocks,
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
             ),
-            'admonition' => new Admonition(
+            NodeType::Admonition => new Admonition(
                 children: $blocks,
                 kind: $frame->divKind,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
@@ -253,7 +254,7 @@ final class TypedLeafFactory
                 pos: $this->position($frame),
                 lang: $attrs->lang,
             ),
-            'directive' => new Directive(
+            NodeType::Directive => new Directive(
                 children: $blocks,
                 kind: $frame->divKind,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
