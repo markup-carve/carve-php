@@ -19,6 +19,11 @@ final class TypedTreeSink implements Sink
 
     private TypedLeafFactory $leaves;
 
+    /**
+     * @var list<\MarkupCarve\Carve\Block\TypedFrameBuilder>
+     */
+    private array $stack = [];
+
     public function __construct(private string $source, bool $positions = true)
     {
         $this->leaves = new TypedLeafFactory($source, $positions);
@@ -26,10 +31,11 @@ final class TypedTreeSink implements Sink
 
     public function enter(Frame $frame, Frame $parent): void
     {
-        if ($frame->kind !== Frame::DOCUMENT) {
+        if (!in_array($frame->kind, [Frame::DOCUMENT, Frame::QUOTE, Frame::FOOTNOTE], true)) {
             throw new LogicException('Typed container closure is not implemented');
         }
         $frame->handle = new TypedFrameBuilder($frame);
+        $this->stack[] = $frame->handle;
     }
 
     public function leaf(Frame $frame, Frame $parent): void
@@ -43,11 +49,20 @@ final class TypedTreeSink implements Sink
 
     public function exit(Frame $frame): void
     {
-        $builder = $frame->handle;
-        if (!$builder instanceof TypedFrameBuilder || $frame->kind !== Frame::DOCUMENT) {
+        $builder = array_pop($this->stack);
+        if (!$builder instanceof TypedFrameBuilder || $builder->frame !== $frame) {
             throw new LogicException('Typed container closure is not implemented');
         }
-        $this->root = new Document($builder->children, '2.0', strlen($this->source));
+        if ($frame->kind === Frame::DOCUMENT) {
+            $this->root = new Document($builder->children, '2.0', strlen($this->source));
+
+            return;
+        }
+        $parent = $this->stack[count($this->stack) - 1] ?? null;
+        if ($parent === null) {
+            throw new LogicException('Typed parent frame is missing');
+        }
+        $parent->children[] = $this->leaves->container($frame, $builder->children);
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void

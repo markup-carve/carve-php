@@ -6,8 +6,10 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
@@ -97,6 +99,33 @@ final class TypedLeafFactory
                 lang: $frame->attrs?->lang,
             ),
             default => throw new LogicException('Frame kind cannot close as a typed inline parent'),
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $children
+     *
+     * @throws \LogicException
+     */
+    public function container(Frame $frame, array $children): BlockQuote|Footnote
+    {
+        return match ($frame->kind) {
+            Frame::QUOTE => new BlockQuote(
+                children: $children,
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            Frame::FOOTNOTE => new Footnote(
+                children: $children,
+                key: NodeFactory::v($frame->value),
+                namespace: 'footnote',
+                attrs: $this->attributes($frame),
+                pos: $this->position($frame),
+                lang: $frame->attrs?->lang,
+            ),
+            default => throw new LogicException('Frame kind cannot close as a typed container'),
         };
     }
 

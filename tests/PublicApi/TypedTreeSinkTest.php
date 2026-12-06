@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
@@ -33,5 +34,18 @@ final class TypedTreeSinkTest extends TestCase
         $this->expectException(LogicException::class);
         (new BlockParser($sink))->parse("hello\n");
         self::assertNull($sink->root);
+    }
+
+    public function testNestedQuoteClosesIntoItsParent(): void
+    {
+        $source = "> ***\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        self::assertCount(1, $sink->root->children);
+        $quote = $sink->root->children[0];
+        self::assertInstanceOf(BlockQuote::class, $quote);
+        self::assertInstanceOf(ThematicBreak::class, $quote->children[0]);
     }
 }
