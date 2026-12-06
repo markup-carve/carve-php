@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Tables;
+
+/**
+ * A render profile over readonly nodes (C2-H-129, C2-H-163 to C2-H-167), the policy of Profile. A degraded inline node
+ * is written here; a document that degrades a block, nests past the profile's limit or holds notes takes the engine
+ * path.
+ *
+ * @internal
+ */
+final class TypedProfile
+{
+    use TypedChildren;
+
+    /**
+     * @var array<string, true>|null
+     */
+    private ?array $allowedBlock = null;
+
+    /**
+     * @var array<string, true>|null
+     */
+    private ?array $allowedInline = null;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $deniedBlock;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $deniedInline;
+
+    private ?int $maxNesting;
+
+    private ?int $maxLength;
+
+    /**
+     * C2-H-167: the words every link of the profile carries in `rel`.
+     *
+     * @var array<string>
+     */
+    public readonly array $rel;
+
+    /**
+     * Whether `link` is admitted, so a mention, a tag or an autolink may link.
+     */
+    public readonly bool $links;
+
+    /**
+     * Whether `heading` is admitted; a reference to a heading writes as unresolved otherwise (C2-H-177).
+     */
+    public readonly bool $headings;
+
+    /**
+     * C2-H-160: the `comment` profile writes a link whose destination the URL policy denies as its text.
+     */
+    public readonly bool $deniedLinksAsText;
+
+    /**
+     * The blocks the engine degrades, by object id.
+     *
+     * @var array<int, true>
+     */
+    private array $degraded = [];
+
+    public function __construct(public readonly string $name)
+    {
+        $spec = Tables::PROFILES[$name] ?? [];
+        if (isset($spec['allowed_block'])) {
+            $this->allowedBlock = array_fill_keys($spec['allowed_block'], true);
+        }
+        if (isset($spec['allowed_inline'])) {
+            $this->allowedInline = array_fill_keys($spec['allowed_inline'], true);
+        }
+        $this->deniedBlock = array_fill_keys($spec['denied_block'] ?? [], true);
+        $this->deniedInline = array_fill_keys($spec['denied_inline'] ?? [], true);
+        $this->maxNesting = isset($spec['max_nesting']) ? (int)$spec['max_nesting'] : null;
+        $this->maxLength = isset($spec['max_length']) ? (int)$spec['max_length'] : null;
+        $this->rel = $spec['link_rel'] ?? [];
+        $this->links = $this->allowsInlineType(NodeType::Link->value);
+        $this->headings = $this->allowsBlockType(NodeType::Heading->value);
+        $this->deniedLinksAsText = $name === RenderProfile::Comment->value;
+    }
+
+    /**
+     * Whether the readonly renderer writes `$doc` under the profile as the engine does, and which blocks it degrades:
+     * only among the document's own blocks, and no numbered note. Under `$strict` any degraded node is a loss the engine
+     * reports.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param bool $strict
+     */
+    public function admits(Document $doc, bool $strict): bool
+    {
+        $this->degraded = [];
+        if ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength) {
+            return false;
+        }
+        $stack = [];
+        foreach ($doc->children as $child) {
+            $stack[] = [$child, 0, false, true];
+        }
+        while ($stack !== []) {
+            [$node, $level, $inDegraded, $atTop] = array_pop($stack);
+            // Notes are numbered over the whole tree, degraded blocks included.
+            if ($node instanceof Footnote || $node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+                return false;
+            }
+            if (!$inDegraded) {
+                if ($node instanceof ListNode || $node instanceof BlockQuote || $node instanceof Div || $node instanceof Admonition) {
+                    $level++;
+                }
+                $verdict = $this->verdict($node, $level, $strict);
+                // A container whose one block is degraded writes it inline; only the document's own blocks are
+                // degraded here.
+                if ($verdict === null || ($verdict === false && !$atTop)) {
+                    return false;
+                }
+                if ($verdict === false) {
+                    $this->degraded[spl_object_id($node)] = true;
+                    $inDegraded = true;
+                }
+            }
+            foreach ($this->childrenOf($node)[1] as $kid) {
+                $stack[] = [$kid, $level, $inDegraded, false];
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the engine degrades `$node`, a block the readonly renderer writes in its place.
+     */
+    public function degrades(object $node): bool
+    {
+        return isset($this->degraded[spl_object_id($node)]);
+    }
+
+    /**
+     * True for a node the profile admits, false for a block it degrades, null for what takes the engine path.
+     */
+    private function verdict(object $node, int $level, bool $strict): ?bool
+    {
+        // C2-H-166: a list item shares its list's level.
+        $tooDeep = $this->maxNesting !== null && $level > $this->maxNesting && !$node instanceof ListItem;
+        if ($node instanceof InlineContent && !$node instanceof Comment) {
+            return $tooDeep || ($strict && !$this->allowsInline($node)) ? null : true;
+        }
+        if ($node instanceof Paragraph && $node->role === 'image' && !$this->allowsInlineType(NodeType::Image->value)) {
+            return null;
+        }
+        if (!$tooDeep && $this->allowsBlockType($this->blockType($node))) {
+            return true;
+        }
+        if ($strict) {
+            return null;
+        }
+        // C2-H-178: a definition writes nothing and is not reported; the other silent kinds are reported.
+        if (
+            $node instanceof AbbreviationDef || $node instanceof LinkReferenceDefinition || $node instanceof Comment
+            || $node instanceof Frontmatter
+        ) {
+            return $tooDeep ? null : true;
+        }
+
+        return $node instanceof ListItem ? null : false;
+    }
+
+    /**
+     * A captioned paragraph, code block or quote is a `figure`.
+     */
+    private function blockType(object $node): string
+    {
+        $captioned = ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote)
+            && $node->caption !== null;
+
+        return $captioned ? 'figure' : ($node instanceof AstNode ? $node->type()->value : '');
+    }
+
+    private function allowsBlockType(string $type): bool
+    {
+        return ($this->allowedBlock === null || isset($this->allowedBlock[$type])) && !isset($this->deniedBlock[$type]);
+    }
+
+    private function allowsInlineType(string $type): bool
+    {
+        return ($this->allowedInline === null || isset($this->allowedInline[$type])) && !isset($this->deniedInline[$type]);
+    }
+
+    /**
+     * C2-H-167: an autolink is admitted where `link` is.
+     */
+    public function allowsInline(InlineContent $node): bool
+    {
+        if ($node instanceof Autolink && $this->links) {
+            return !isset($this->deniedInline[NodeType::Autolink->value]);
+        }
+
+        return $this->allowsInlineType($node->type()->value);
+    }
+
+    /**
+     * C2-H-165: the plain text a degraded inline node writes, before escaping.
+     */
+    public function text(InlineContent $node, TypedPlainText $plain): string
+    {
+        return match (true) {
+            $node instanceof Text, $node instanceof Code, $node instanceof LiteralInline, $node instanceof Math,
+            $node instanceof RawInline => $node->value,
+            $node instanceof SoftBreak, $node instanceof HardBreak => ' ',
+            $node instanceof NonBreakingSpace => "\u{00A0}",
+            $node instanceof Comment, $node instanceof CriticComment, $node instanceof CaptionNumber => '',
+            $node instanceof Symbol => ':' . $node->name . ':',
+            $node instanceof Mention => '@' . $node->target,
+            $node instanceof Tag => '#' . $node->name,
+            $node instanceof Abbreviation => $node->key,
+            $node instanceof Image => '[img: ' . ($node->alt ?? '') . ']',
+            $node instanceof SmartPunctuation => $plain->of([$node]),
+            $node instanceof Autolink => $node->text ?? $node->href,
+            default => $this->childrenText($node, $plain),
+        };
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function childrenText(InlineContent $node, TypedPlainText $plain): string
+    {
+        if (
+            !$node instanceof Emphasis && !$node instanceof Strong && !$node instanceof Delete && !$node instanceof Insert
+            && !$node instanceof Highlight && !$node instanceof Strike && !$node instanceof Subscript
+            && !$node instanceof Superscript && !$node instanceof Underline && !$node instanceof SmallCaps
+            && !$node instanceof Span && !$node instanceof Link
+        ) {
+            throw new UnsupportedNode();
+        }
+        $out = '';
+        foreach ($node->children as $kid) {
+            $out .= $this->text($kid, $plain);
+        }
+
+        return $out;
+    }
+}
