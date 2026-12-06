@@ -51,8 +51,14 @@ final class TypedSources
         }
         $node = TypedTree::toInternal($doc);
         $source = self::of($doc);
+        if ($source === null) {
+            return $node;
+        }
+        // The engine copies a tree with a source before it changes anything, so the readonly document's engine form
+        // can serve every later call; a tree without one is read, which takes its packed positions.
+        self::$engineTrees ??= new WeakMap();
 
-        return $source === null ? $node : Engine::rememberSource($node, $source);
+        return self::$engineTrees[$doc] = Engine::rememberSource($node, $source);
     }
 
     /**
