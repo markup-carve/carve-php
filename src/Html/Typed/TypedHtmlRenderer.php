@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -15,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
@@ -33,11 +35,13 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Snippet\Expander;
 
 /**
  * The HTML of a readonly tree, read from its nodes with no engine tree in between. It covers the block and inline
@@ -57,11 +61,17 @@ final class TypedHtmlRenderer
 
     private TypedTableRenderer $tables;
 
+    private TypedFigures $figures;
+
+    private TypedTaskItems $tasks;
+
     private AttrWriter $aw;
 
     private RenderLog $log;
 
     private bool $used = false;
+
+    private ?TypedPlainText $glyphs = null;
 
     public function __construct(public readonly Options $o)
     {
@@ -76,7 +86,9 @@ final class TypedHtmlRenderer
         $this->log = new RenderLog();
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw);
-        $this->tables = new TypedTableRenderer($this, $this->inline, $this->aw);
+        $this->figures = new TypedFigures($this, $this->inline, $this->aw);
+        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
+        $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
     }
 
     /**
@@ -167,6 +179,7 @@ final class TypedHtmlRenderer
     private function document(Document $doc): string
     {
         $this->inline->document = $doc;
+        $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $definitions = false;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
@@ -229,7 +242,7 @@ final class TypedHtmlRenderer
      *
      * @return array<string>
      */
-    private function blocks(array $nodes, int $depth): array
+    public function blocks(array $nodes, int $depth): array
     {
         $out = [];
         foreach ($nodes as $node) {
@@ -245,11 +258,13 @@ final class TypedHtmlRenderer
     public function block(BlockContent $node, int $depth): ?string
     {
         return match (true) {
-            $node instanceof Paragraph => $this->paragraph($node, $depth, false),
+            $node instanceof Paragraph => $node->caption === null
+                ? $this->paragraphBlock($node, $depth) : $this->figures->captioned($node, $depth),
             $node instanceof Heading => $this->heading($node, $depth, false),
             $node instanceof ListNode => $this->list($node, $depth),
-            $node instanceof CodeBlock => $this->codeBlock($node, $depth),
-            $node instanceof BlockQuote => $this->quote($node, $depth),
+            $node instanceof CodeBlock => $node->caption === null
+                ? $this->codeBlock($node, $depth) : $this->figures->captioned($node, $depth),
+            $node instanceof BlockQuote => $node->caption === null ? $this->quote($node, $depth) : $this->figures->captioned($node, $depth),
             $node instanceof Table => $this->tables->table($node, $depth),
             $node instanceof ThematicBreak => $this->thematicBreak($node, $depth),
             default => $this->rareBlock($node, $depth),
@@ -270,24 +285,36 @@ final class TypedHtmlRenderer
             $node instanceof Directive => $this->directive($node, $depth),
             $node instanceof RawBlock => $this->rawBlock($node, $depth),
             $node instanceof LineBlock => $this->lineBlock($node, $depth),
+            $node instanceof FigureGroup => $this->figures->figureGroup($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
-            $node instanceof Frontmatter => null,
+            $node instanceof Frontmatter, $node instanceof AbbreviationDef => null,
             default => throw new UnsupportedNode(),
         };
     }
 
     /**
+     * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
+     */
+    public function paragraphBlock(Paragraph $node, int $depth): ?string
+    {
+        $from = count($this->inline->longImages);
+        $html = $this->paragraph($node, $depth, false);
+
+        return count($this->inline->longImages) === $from
+            ? $html : $this->figures->withLongDescriptions($html, array_slice($this->inline->longImages, $from), $depth);
+    }
+
+    /**
      * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
-        if ($node->caption !== null || $node->role !== null) {
-            throw new UnsupportedNode();
-        }
         if (!$this->visible($node)) {
             return null;
+        }
+        $image = $node->role === 'image' ? $this->figures->blockImage($node) : null;
+        if ($image !== null) {
+            return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
         }
         $content = $this->inline->inlines($node->children);
         if ($node->attrs === null && $node->lang === null && $node->dir === null) {
@@ -302,8 +329,11 @@ final class TypedHtmlRenderer
      * C2-H-018, C2-M-092: a paragraph of only images keeps its `<p>` where the bare form would split into image
      * paragraphs on import (C2-M-013). Block images, which would join a bare run (C2-M-012), take the engine path.
      */
-    private function bareReadsBack(Paragraph $node): bool
+    private function bareReadsBack(Paragraph $node, ?BlockContent $next = null): bool
     {
+        if ($next instanceof Paragraph && $next->caption === null && $next->role === 'image' && $this->figures->blockImage($next)) {
+            return false;
+        }
         $image = false;
         foreach ($node->children as $kid) {
             if ($kid instanceof Image) {
@@ -329,7 +359,7 @@ final class TypedHtmlRenderer
     {
         if (!$node instanceof Paragraph) {
             return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment && !$node instanceof Footnote
-                && !$node instanceof Frontmatter;
+                && !$node instanceof Frontmatter && !$node instanceof AbbreviationDef;
         }
         $hard = false;
         foreach ($node->children as $kid) {
@@ -404,34 +434,37 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-047, C2-H-048.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function codeBlock(CodeBlock $node, int $depth): string
     {
-        if ($node->caption !== null || $node->title !== null) {
-            throw new UnsupportedNode();
+        return $this->pad($depth) . $this->pre($node, $this->inline->attrsOf($node->attrs));
+    }
+
+    /**
+     * The `<pre>` of a code block with `$attrs` for its authored attributes; a title stands in `title` unless one is
+     * authored.
+     */
+    public function pre(CodeBlock $node, ?Attrs $attrs): string
+    {
+        $structural = [];
+        if ($node->title !== null && $attrs?->get('title') === null) {
+            $structural[] = ['title', $this->plainOf($node->title)];
         }
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
-        return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir) . '><code' . $class . '>'
+        return '<pre' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir) . '><code' . $class . '>'
             . Escape::text($node->value) . '</code></pre>';
     }
 
     /**
      * C2-H-006, C2-H-041: a quote of one paragraph stands on one line.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function quote(BlockQuote $node, int $depth): string
+    public function quote(BlockQuote $node, int $depth): string
     {
-        if ($node->caption !== null) {
-            throw new UnsupportedNode();
-        }
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir) . '>';
         $visible = array_values(array_filter($node->children, $this->visible(...)));
-        if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
+        if (count($visible) === 1 && $this->leadParagraph($visible[0])) {
             $p = $this->paragraph($visible[0], 0, false);
             if ($p !== null) {
                 return $this->pad($depth) . $open . $p . '</blockquote>';
@@ -615,7 +648,7 @@ final class TypedHtmlRenderer
         if ($visible === []) {
             return $this->pad($depth) . $open . '</dd>';
         }
-        if (count($visible) === 1 && $visible[0] instanceof Paragraph) {
+        if (count($visible) === 1 && $this->leadParagraph($visible[0])) {
             return $this->pad($depth) . $open . $this->paragraph($visible[0], 0, $this->bareReadsBack($visible[0])) . '</dd>';
         }
 
@@ -633,15 +666,19 @@ final class TypedHtmlRenderer
         $ordered = $marker instanceof ListNodeMarkerOrdered;
         $tight = $node->spacing !== 'loose';
         $items = [];
+        $task = false;
         foreach ($node->children as $item) {
-            if (!$item instanceof ListItem || $item->task !== null) {
+            if (!$item instanceof ListItem) {
                 throw new UnsupportedNode();
             }
-            $items[] = $this->item($item, $depth + 1, $tight);
+            $task = $task || $item->task !== null;
+            $items[] = $this->item($item, $depth + 1, $tight, $ordered);
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->orderedAttributes($marker) : [];
-        $open = '<' . $tag . $this->attrs($node->attrs, $node->lang, $node->dir, $structural) . '>';
+        $open = '<' . $tag . ($task
+            ? $this->aw->build($structural, null, $this->inline->attrsOf($node->attrs), $node->lang, ['task-list'], dir: $node->dir)
+            : $this->attrs($node->attrs, $node->lang, $node->dir, $structural)) . '>';
         if ($items === []) {
             return $this->pad($depth) . $open . "\n" . $this->pad($depth) . '</' . $tag . '>';
         }
@@ -676,17 +713,19 @@ final class TypedHtmlRenderer
     /**
      * C2-H-007, C2-H-034, C2-H-035: the lead paragraph of a tight item is written bare on the `<li>` line.
      */
-    private function item(ListItem $item, int $depth, bool $tight): string
+    private function item(ListItem $item, int $depth, bool $tight, bool $ordered): string
     {
-        $open = $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir) . '>';
+        $open = $item->task === null
+            ? $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir) . '>'
+            : $this->pad($depth) . $this->tasks->open($item, $item->task->mark, $ordered);
         $rest = array_values(array_filter($item->children, $this->visible(...)));
         if ($rest === []) {
             return $open . '</li>';
         }
         $first = '';
         $lead = $rest[0];
-        if ($lead instanceof Paragraph) {
-            $first = (string)$this->paragraph($lead, 0, $tight && $this->bareReadsBack($lead));
+        if ($this->leadParagraph($lead)) {
+            $first = (string)$this->paragraph($lead, 0, $tight && $this->bareReadsBack($lead, $rest[1] ?? null));
             $rest = array_slice($rest, 1);
             if ($rest === []) {
                 return $open . $first . '</li>';
@@ -694,7 +733,8 @@ final class TypedHtmlRenderer
         }
         $lines = [];
         foreach ($rest as $child) {
-            $html = $child instanceof Paragraph ? $this->paragraph($child, $depth + 1, false) : $this->block($child, $depth + 1);
+            $html = $child instanceof Paragraph && $child->caption === null
+                ? $this->paragraph($child, $depth + 1, false) : $this->block($child, $depth + 1);
             if ($html !== null) {
                 $lines[] = $html;
             }
@@ -704,5 +744,31 @@ final class TypedHtmlRenderer
         }
 
         return $open . $first . "\n" . implode("\n", $lines) . "\n" . $this->pad($depth) . '</li>';
+    }
+
+    /**
+     * A paragraph written as the lead of its container: no caption, and not a block image, which stands on its own line.
+     *
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Paragraph $node
+     */
+    public function leadParagraph(BlockContent $node): bool
+    {
+        return $node instanceof Paragraph && $node->caption === null
+            && ($node->role !== 'image' || $this->figures->blockImage($node) === null);
+    }
+
+    public function table(Table $table, int $depth): string
+    {
+        return $this->tables->table($table, $depth);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function plainOf(array $nodes): string
+    {
+        $this->glyphs ??= new TypedPlainText(false, $this->o->smartTypography ? $this->o->quotes : null);
+
+        return $this->glyphs->of($nodes);
     }
 }

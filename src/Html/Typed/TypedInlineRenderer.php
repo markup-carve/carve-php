@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\CriticComment;
@@ -94,12 +96,29 @@ final class TypedInlineRenderer
 
     private ?VerseText $verseText = null;
 
+    public TypedSpans $spans;
+
+    /**
+     * Generated text: smart punctuation as its source while smart typography is off (PlainText::written()).
+     */
+    public readonly TypedPlainText $plain;
+
+    /**
+     * The images with long descriptions met so far, in document order; a paragraph among blocks writes those it
+     * added after itself (C2-H-080).
+     *
+     * @var array<\MarkupCarve\Carve\Ast\Generated\Image>
+     */
+    public array $longImages = [];
+
     private string $softBreak;
 
     private string $hardBreak;
 
     public function __construct(private Options $o, private AttrWriter $aw)
     {
+        $this->spans = new TypedSpans($o, $aw, $this);
+        $this->plain = new TypedPlainText(!$o->smartTypography, $o->smartTypography ? $o->quotes : null);
         $this->hardBreak = $o->xhtml ? "<br />\n" : "<br>\n";
         $this->softBreak = match ($o->softBreak) {
             'br' => $this->hardBreak,
@@ -313,10 +332,12 @@ final class TypedInlineRenderer
     {
         return match (true) {
             $node instanceof Image => $this->image($node),
-            $node instanceof Span => $this->span($node),
+            $node instanceof Span => $this->spans->span($node),
             $node instanceof Autolink => $this->autolink($node),
             $node instanceof Math => $this->math($node),
             $node instanceof NonBreakingSpace => '&nbsp;',
+            $node instanceof Abbreviation => $this->spans->abbreviation($node),
+            $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
             default => $this->rarer($node),
         };
     }
@@ -414,7 +435,7 @@ final class TypedInlineRenderer
     private function image(Image $node): string
     {
         if ($node->longDescription !== null) {
-            throw new UnsupportedNode();
+            $this->longImages[] = $node;
         }
         $src = $node->src;
         if ($src === null) {
@@ -466,77 +487,6 @@ final class TypedInlineRenderer
         };
 
         return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
-    }
-
-    /**
-     * C2-H-075, C2-H-099, C2-H-175: the semantic keys of a span become elements, nested from inside out.
-     */
-    private function span(Span $node): string
-    {
-        $attrs = $this->attrsOf($node->attrs);
-        $layers = [];
-        $rest = $attrs;
-        if ($attrs !== null) {
-            $rest = clone $attrs;
-            foreach ($this->o->semanticKeys as [$key, $target]) {
-                $value = $rest->exact($key);
-                if ($value !== null) {
-                    $rest->remove($key);
-                    $layers[] = [$key, $target, $value];
-                }
-            }
-        }
-        $citation = $this->quoteCitation($layers);
-        $inner = $this->inlines($node->children, true);
-        if ($layers === []) {
-            return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $inner . '</span>';
-        }
-        $last = count($layers) - 1;
-        foreach ($layers as $i => [$key, $target, $value]) {
-            $structural = $this->semanticStructural($key, $target, $value, $citation, $i === $last, $rest);
-            $attr = $i === $last
-                ? $this->aw->build($structural, null, $rest, $node->lang, dir: $node->dir)
-                : AttrWriter::join($structural, $this->o->xhtml);
-            $inner = '<' . $key . $attr . '>' . $inner . '</' . $key . '>';
-        }
-
-        return $inner;
-    }
-
-    /**
-     * C2-H-175: a `q` layer takes the value of a `cite` layer as its citation.
-     *
-     * @param array<array{0: string, 1: string|null, 2: string}> $layers
-     */
-    private function quoteCitation(array &$layers): ?string
-    {
-        if ($layers === [] || $layers[count($layers) - 1][0] !== 'q') {
-            return null;
-        }
-        foreach ($layers as $at => [$key, , $value]) {
-            if ($key === 'cite' && $value !== '') {
-                array_splice($layers, $at, 1);
-
-                return $value;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<array{0: string, 1: string}>
-     */
-    private function semanticStructural(string $key, ?string $target, string $value, ?string $citation, bool $outer, ?Attrs $rest): array
-    {
-        if ($key === 'q' && $citation !== null) {
-            return [['cite', $this->aw->filterValue('cite', $citation)]];
-        }
-        if ($target === null || $value === '' || ($outer && $rest?->get($target) !== null)) {
-            return [];
-        }
-
-        return [[$target, $this->aw->filterValue($target, $value)]];
     }
 
     /**
@@ -601,7 +551,11 @@ final class TypedInlineRenderer
                 ? $this->inlines($node->children, true)
                 : Escape::text('[^' . $node->key . ']' . InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
         }
-        $structural = [['id', $id], ['href', '#' . $this->notes->noteIds[$number]], ['role', 'doc-noteref']];
+        $noteId = $this->notes->noteIds[$number];
+        if ($node instanceof InlineFootnote) {
+            $this->collectLongImages($node->children);
+        }
+        $structural = [['id', $id], ['href', '#' . $noteId], ['role', 'doc-noteref']];
         $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
@@ -751,5 +705,20 @@ final class TypedInlineRenderer
         };
 
         return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+    }
+
+    /**
+     * The images with long descriptions inside an inline footnote, whose content the mark does not write.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function collectLongImages(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Image && $node->longDescription !== null) {
+                $this->longImages[] = $node;
+            }
+            $this->collectLongImages($node instanceof InlineFootnote ? $node->children : $this->plain->children($node));
+        }
     }
 }

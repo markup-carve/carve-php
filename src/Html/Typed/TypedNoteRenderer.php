@@ -91,12 +91,12 @@ final class TypedNoteRenderer
     {
         $visible = array_values(array_filter($children, $this->r->visible(...)));
         $last = $visible === [] ? null : $visible[count($visible) - 1];
-        $hosted = $last instanceof Paragraph && $last->caption === null;
+        $hosted = $last !== null && $this->r->leadParagraph($last);
         $lines = [];
         foreach ($visible as $block) {
             $html = match (true) {
                 $hosted && $block === $last => $this->backlinkParagraph($last, $depth + 1, $back),
-                $block instanceof Paragraph => $this->r->paragraph($block, $depth + 1, false),
+                $block instanceof Paragraph && $block->caption === null => $this->r->paragraph($block, $depth + 1, false),
                 default => $this->r->block($block, $depth + 1),
             };
             if ($html !== null) {
@@ -132,14 +132,9 @@ final class TypedNoteRenderer
 
     /**
      * C2-H-091: the last paragraph of a note with the backlinks before its closing tag.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function backlinkParagraph(Paragraph $node, int $depth, string $back): string
     {
-        if ($node->caption !== null || $node->role !== null) {
-            throw new UnsupportedNode();
-        }
         if (!$this->r->visible($node)) {
             return $this->r->pad($depth) . '<p>' . $back . '</p>';
         }

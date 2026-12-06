@@ -117,6 +117,21 @@ final class TypedHtmlRendererTest extends TestCase
                 new Options(social: new Social(mentionUrl: 'https://m.example/{name}', tagUrl: 'https://t.example/{name}')),
             ],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
+            'task lists' => [
+                "- [ ] open *one*\n- [x] done\n- [ ]\n\n1. [-] ordered\n\n- [ ] ::: note \"Titled\"\n      body\n      :::\n",
+                null,
+            ],
+            'captions and figures' => [
+                "![a](i.png){.c}\n^ A *caption*[^n]\n\n{#code .wide .line-numbers data-line-start=4 data-x=y}\n```php \"src/a.php\"\n"
+                . "a = 1;\n```\n^ The code.\n\n> quoted\n^ Said.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n^ Table: numbers\n\n[^n]: Note.\n",
+                null,
+            ],
+            'table spans and block cells' => [
+                "| a | b | c |\n|---|---|---|\n| {colspan=2} 1 | 3 |\n| {rowspan=2} x | y | z |\n| q | r |\n",
+                null,
+            ],
+            'abbreviations' => ["*[HTML]: Hyper Text Markup Language\n\nThe HTML spec and [HTML]{abbr=\"x\"} here.\n", null],
+            'block images' => ["{.p}\n![alt](i.png){.i}\n\n- ![x](a.png)\n\n  ![y](b.png)\n", null],
         ];
     }
 
@@ -133,11 +148,33 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = "![a](x.png)\n^ A caption\n";
+        $source = "# A\n\nSee </#A>.\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
         self::assertSame(Carve::toHtml($source), Carve::render($doc));
+    }
+
+    /**
+     * C2-H-080: only a paragraph among blocks writes the long descriptions of its images after itself; a source never
+     * spells one, so the tree is decoded.
+     */
+    public function testLongDescriptionsFollowAParagraphAmongBlocks(): void
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse("a [![x](i.png)](http://e.com) b\n\n- ![y](j.png) c\n\n![z](k.png)\n")), true);
+        self::assertIsArray($tree);
+        $long = static fn (string $text): array => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $text]]]];
+        $tree['children'][0]['children'][1]['children'][0]['longDescription'] = $long('Long x.');
+        $tree['children'][1]['children'][0]['children'][0]['children'][0]['longDescription'] = $long('Not written.');
+        $tree['children'][2]['children'][0]['longDescription'] = $long('Long z.');
+        $doc = Carve::decodeTree((string)json_encode($tree));
+
+        $html = (new TypedHtmlRenderer(self::engineOptions(null)))->render($doc);
+
+        self::assertNotNull($html);
+        self::assertStringContainsString('<p>Long x.</p>', $html);
+        self::assertStringNotContainsString('Not written.', $html);
+        self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
     }
 
     public function testOneRendererServesDocumentsInTurn(): void
