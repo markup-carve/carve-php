@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -192,14 +193,20 @@ final class TypedHtmlRendererTest extends TestCase
      */
     public function testExpandedIncludesWriteTheirBlocks(): void
     {
-        $options = new Options(includes: new Includes(resolver: static fn (string $path): string => $path === 'p.crv'
-            ? "# Included\n\nOne paragraph.\n" : "only\n"));
+        $files = ['p.crv' => "# Included\n\nOne paragraph.\n", 'q.crv' => "only\n"];
+        $options = new Options(includes: new Includes(
+            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+        ));
         $source = "Before.\n\n{{ p.crv }}\n\n> {{ q.crv }}\n\n- {{ q.crv }}\n";
         $doc = Carve::parse($source, $options);
+        $include = $doc->children[1];
 
         $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
 
+        self::assertInstanceOf(IncludeNode::class, $include);
+        self::assertNotNull($include->children);
         self::assertNotNull($html);
+        self::assertStringContainsString('<p>One paragraph.</p>', $html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame($html, Carve::render($doc, $options));
         self::assertTrue(TypedSources::origin($doc)?->includes);
