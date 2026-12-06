@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -197,5 +198,21 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(LinkReferenceDefinition::class, $definition);
         self::assertSame('guide', $definition->key);
         self::assertSame('https://example.test/', $definition->href);
+    }
+
+    public function testIncludeClosesWithTypedOptionFields(): void
+    {
+        $source = "{{ chapter.crv #intro @lines:2-4 @code:php }}\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $include = $sink->root->children[0];
+        self::assertInstanceOf(IncludeNode::class, $include);
+        self::assertSame('chapter.crv', $include->path);
+        self::assertSame('intro', $include->section);
+        self::assertSame('2-4', $include->options?->lines);
+        self::assertSame('php', $include->options?->code);
+        self::assertTrue($sink->hasInclude);
     }
 }

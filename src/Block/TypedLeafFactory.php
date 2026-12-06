@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -35,6 +36,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Ast\Value\ListItemTask;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
@@ -92,6 +94,7 @@ final class TypedLeafFactory
             ),
             Frame::CODE => $this->code($frame),
             Frame::LINK_DEF, Frame::ABBR_DEF, Frame::SNIPPET_USE => $this->definition($frame),
+            Frame::INCLUDE => $this->includeNode($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
         };
     }
@@ -123,6 +126,84 @@ final class TypedLeafFactory
             ),
             default => throw new LogicException('Frame kind is not a typed definition'),
         };
+    }
+
+    private function includeNode(Frame $frame): IncludeNode
+    {
+        $fields = $frame->include;
+        $path = $fields['path'] ?? null;
+        if (!is_string($path)) {
+            throw new LogicException('Include path is missing');
+        }
+        $section = $fields['section'] ?? null;
+        $rawInvalid = $fields['invalid'] ?? null;
+        if (($section !== null && !is_string($section)) || ($rawInvalid !== null && !is_array($rawInvalid))) {
+            throw new LogicException('Include fields are invalid');
+        }
+        $invalid = null;
+        if ($rawInvalid !== null) {
+            $invalid = [];
+            foreach ($rawInvalid as $item) {
+                if (!is_string($item)) {
+                    throw new LogicException('Include invalid option is not text');
+                }
+                $invalid[] = Utf8::repairIfNeeded($item);
+            }
+        }
+
+        return new IncludeNode(
+            path: Utf8::repairIfNeeded($path),
+            section: $section === null ? null : Utf8::repairIfNeeded($section),
+            options: $this->includeOptions($frame),
+            invalid: $invalid,
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    private function includeOptions(Frame $frame): ?IncludeNodeOptions
+    {
+        $fields = $frame->include['options'] ?? null;
+        if ($fields === null) {
+            return null;
+        }
+        if (!is_array($fields)) {
+            throw new LogicException('Include options are invalid');
+        }
+        $lines = $fields['lines'] ?? null;
+        $region = $fields['region'] ?? null;
+        $rows = $fields['rows'] ?? null;
+        $cols = $fields['cols'] ?? null;
+        $shift = $fields['shift'] ?? null;
+        $code = $fields['code'] ?? null;
+        if (
+            ($lines !== null && !is_string($lines)) || ($region !== null && !is_string($region))
+            || ($rows !== null && !is_string($rows)) || ($cols !== null && !is_string($cols) && !is_array($cols))
+            || ($shift !== null && !is_int($shift) && !is_string($shift))
+            || ($code !== null && !is_bool($code) && !is_string($code))
+        ) {
+            throw new LogicException('Include option has an invalid type');
+        }
+        if (is_array($cols)) {
+            if (!array_is_list($cols)) {
+                throw new LogicException('Include columns are not a list');
+            }
+            foreach ($cols as $column) {
+                if (!is_string($column)) {
+                    throw new LogicException('Include column is not text');
+                }
+            }
+        }
+
+        return new IncludeNodeOptions(
+            lines: $lines,
+            region: $region,
+            rows: $rows,
+            cols: $cols,
+            shift: $shift,
+            code: $code,
+        );
     }
 
     /**
