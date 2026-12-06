@@ -28,6 +28,7 @@ final class ImportFixturesTest extends TestCase
         'example-41' => true,
         'row-adapters-generic' => true,
         'ticket-carve-7257' => true,
+        'ticket-carve-7441' => true,
         'ticket-carve-7683' => true,
         'ticket-carve-js-6165' => true,
         'ticket-carve-js-6191' => true,

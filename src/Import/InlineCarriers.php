@@ -797,34 +797,12 @@ final class InlineCarriers
      */
     private function spelledForm(HtmlNode $node, string $form, array|string|null $label): string
     {
-        if ($form === 'full') {
-            return $form;
-        }
-        if ($form === 'shortcut' && $node->isElement('a') && self::hasAuthoredLinkAttributes($node)) {
-            $this->context->ignoredCarrier($node, 'data-carve-ref-shortcut', 'attributes prevent a shortcut reference');
-
-            return 'full';
-        }
-        if (!self::blankLabel($label)) {
+        if ($form === 'full' || !self::blankLabel($label)) {
             return $form;
         }
         $this->context->ignoredCarrier($node, 'data-carve-ref-' . $form, 'an empty text spells no ' . $form . ' reference');
 
         return 'full';
-    }
-
-    private static function hasAuthoredLinkAttributes(HtmlNode $node): bool
-    {
-        foreach ($node->attrs as $name => $value) {
-            if (in_array($name, ['href', 'title'], true) || Attrs::isCarrier($name)) {
-                continue;
-            }
-            if (Attrs::dropped($name, $value) === null) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
