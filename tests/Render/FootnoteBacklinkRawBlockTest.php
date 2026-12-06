@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ final class FootnoteBacklinkRawBlockTest extends TestCase
 
     public function testARawBlockTheProfileDegradesTakesTheBacklink(): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=latex\n    xyz\n    ```\n", ['profile' => 'article']);
+        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=latex\n    xyz\n    ```\n", ...Opts::render(['profile' => 'article']));
 
         $this->assertStringContainsString("<p>a</p>\n      <p>xyz<a href=\"#fnref1\" role=\"doc-backlink\"", $html);
     }
@@ -49,7 +50,7 @@ final class FootnoteBacklinkRawBlockTest extends TestCase
     #[DataProvider('emptyFormats')]
     public function testAnEmptyRawBlockTheProfileDegradesWritesNothing(string $format): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=$format\n    ```\n", ['profile' => 'article']);
+        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=$format\n    ```\n", ...Opts::render(['profile' => 'article']));
 
         $this->assertStringContainsString('<p>a<a href="#fnref1" role="doc-backlink"', $html);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,7 +64,7 @@ final class RangedCommentKeptInlineTest extends TestCase
     #[DataProvider('ranges')]
     public function testRangeCountsOnlyKeptInlines(string $html, array $options, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html, $options);
+        $result = Carve::importHtml($html, Opts::of($options));
 
         $this->assertSame($source, $result->source);
         $actual = $result->codes();

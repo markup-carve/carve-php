@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Citations;
@@ -38,7 +39,7 @@ final class ReferenceApparatusTest extends TestCase
      */
     private function html(string $source, Bundle $bundle, array $options = []): string
     {
-        $result = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), ['extensions' => [$bundle]] + $options);
+        $result = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), ...Opts::render(['extensions' => [$bundle]] + $options));
         $failures = array_filter($result->codes(), static fn (string $code): bool => str_starts_with($code, 'extension-'));
         $this->assertSame([], array_values($failures));
 
@@ -156,12 +157,12 @@ final class ReferenceApparatusTest extends TestCase
         ]), Carve::render($source));
         $this->assertSame(
             '<p>Use <span class="abbr">HTTP</span>.</p>',
-            Carve::render('Use :term[HTTP]{.abbr}.', ['extensions' => [Glossary::bundle()->withoutRenderers()]]),
+            Carve::render('Use :term[HTTP]{.abbr}.', ...Opts::render(['extensions' => [Glossary::bundle()->withoutRenderers()]])),
         );
         $bundle = Glossary::bundle();
-        $tree = Carve::parse($source, ['extensions' => [$bundle]]);
+        $tree = Carve::parse($source, Opts::of(['extensions' => [$bundle]]));
         $before = Carve::encodeTree($tree);
-        Carve::renderWithDocumentTransforms($tree, $bundle->transforms(), ['extensions' => [$bundle]]);
+        Carve::renderWithDocumentTransforms(Opts::doc($tree), $bundle->transforms(), ...Opts::render(['extensions' => [$bundle]]));
         $this->assertSame($before, Carve::encodeTree($tree));
     }
 
@@ -199,7 +200,7 @@ final class ReferenceApparatusTest extends TestCase
             $this->html(self::INDEX, IndexTerms::bundle(), ['mode' => 'static']),
         );
         $this->assertSame('<p>A <span class="ext-index">x</span>.</p>', Carve::render('A :index[x].'));
-        $this->assertSame('<p>A .</p>', Carve::render('A :index[x].', ['extensions' => [IndexTerms::bundle()->withoutRenderers()]]));
+        $this->assertSame('<p>A .</p>', Carve::render('A :index[x].', ...Opts::render(['extensions' => [IndexTerms::bundle()->withoutRenderers()]])));
     }
 
     public function testIndexOutputIsCapped(): void
@@ -370,8 +371,8 @@ final class ReferenceApparatusTest extends TestCase
         $source = "See :cite[doe].\n\n" . self::REFS;
         $this->assertSame($this->html($source, Citations::bundle()), $this->html($source, Citations::bundle(), ['mode' => 'static']));
         $this->assertSame('<p><span class="ext-cite">doe</span></p>', Carve::render(":cite[doe]\n"));
-        $this->assertSame('<p>doe</p>', Carve::render(":cite[doe]\n", ['extensions' => [Citations::citeDefinition()]]));
-        $this->assertSame('<p>doe</p>', Carve::render(":cite[doe]\n", ['extensions' => ['carve.cite']]));
+        $this->assertSame('<p>doe</p>', Carve::render(":cite[doe]\n", ...Opts::render(['extensions' => [Citations::citeDefinition()]])));
+        $this->assertSame('<p>doe</p>', Carve::render(":cite[doe]\n", ...Opts::render(['extensions' => ['carve.cite']])));
     }
 
     public function testTheBundlesTogether(): void

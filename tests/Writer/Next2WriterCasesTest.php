@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\TestCase;
@@ -25,7 +26,7 @@ final class Next2WriterCasesTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::writeWithDiagnostics($case['tree'], null, $case['options'] ?? []);
+            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), null, Opts::of($case['options'] ?? []));
             self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             self::assertSame([], $result->diagnostics, $case['id'] . ' diagnostics');
         }
@@ -50,7 +51,7 @@ final class Next2WriterCasesTest extends TestCase
             }
             $seen++;
             $expected = $case['expected'];
-            $result = Carve::writeWithDiagnostics($case['tree'], null, $case['options'] ?? []);
+            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), null, Opts::of($case['options'] ?? []));
             if (isset($expected['carve'])) {
                 self::assertSame($expected['carve'], $result->source, $case['id']);
             }
@@ -83,7 +84,7 @@ final class Next2WriterCasesTest extends TestCase
         );
         $case = array_values(array_filter($spec['cases'], static fn (array $entry): bool => $entry['id'] === 'CC-515'))[0];
         try {
-            Carve::write($case['tree']);
+            Carve::write(Opts::doc($case['tree']));
             self::fail('CC-515 must refuse a decorative field');
         } catch (CarveWriteError $error) {
             self::assertSame('field-unspellable', $error->diagnostics[0]->code);

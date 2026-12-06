@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,7 +29,7 @@ final class TreeFingerprintPartsTest extends TestCase
     #[DataProvider('sources')]
     public function testPartsAreTheFingerprintsOfTheirNodes(string $source): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
         [$whole, $parts] = TreeEquality::fingerprintParts($tree, ['emphasis' => true, 'superscript' => true]);
 
         self::assertSame(TreeEquality::fingerprint($tree), $whole);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -135,7 +136,7 @@ final class TreeNumbersTest extends TestCase
             'metadata' => ['fields' => ['n' => ['kind' => 'number', 'value' => 9007199254740993]]],
         ];
         $this->expectException(TreeError::class);
-        Carve::render($tree);
+        Carve::render(Opts::doc($tree));
     }
 
     /**

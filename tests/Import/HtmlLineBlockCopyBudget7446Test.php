@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Snippet\Expander;
@@ -87,7 +88,7 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
     public function testACopyThatIsNotMadeDoesNotCountAgainstMaxNodes(): void
     {
         Expander::$testLimits = ['derivedTextBytes' => 0];
-        $result = Carve::importHtml(self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>'), ['maxNodes' => 20]);
+        $result = Carve::importHtml(self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>'), Opts::of(['maxNodes' => 20]));
 
         self::assertSame(self::REPAIRED, self::codes($result));
     }
@@ -107,9 +108,9 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
     {
         $source = "{data-carve-line-block=\"\"}\n::: line-block\n_a\nb_\n:::\n";
 
-        self::assertSame("::: |\n/a/\n/b/\n:::\n", Carve::importDocument($source, ['from' => 'djot'])->source);
+        self::assertSame("::: |\n/a/\n/b/\n:::\n", Carve::importDocument($source, ...Opts::import(['from' => 'djot']))->source);
         Expander::$testLimits = ['derivedTextBytes' => 39];
-        self::assertSame("::: |\n/a/\nb\n:::\n", Carve::importDocument($source, ['from' => 'djot'])->source);
+        self::assertSame("::: |\n/a/\nb\n:::\n", Carve::importDocument($source, ...Opts::import(['from' => 'djot']))->source);
     }
 
     private static function read(string $html, ?int $budget = null): ImportResult

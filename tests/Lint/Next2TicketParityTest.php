@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -436,7 +437,7 @@ i) y',
     public function testRule(string $source, string $rule, array $expected): void
     {
         $actual = [];
-        foreach (Carve::lint($source, ['upgrade' => true]) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $diagnostic) {
             if ($diagnostic->code === $rule) {
                 $actual[] = [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset];
             }

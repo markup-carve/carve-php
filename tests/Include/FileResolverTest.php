@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\OptionError;
@@ -24,7 +25,7 @@ final class FileResolverTest extends TestCase
             $this->assertSame($one, $two);
             $this->assertSame(['error' => 'outside_root'], $resolver(['path' => '/etc/passwd', 'options' => []]));
             $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'https://host/a', 'options' => []]));
-            $result = Carve::renderWithDiagnostics('{{ "' . $root . '/../secret.crv" }}', ['includes' => $resolver]);
+            $result = Carve::renderWithDiagnostics('{{ "' . $root . '/../secret.crv" }}', ...Opts::render(['includes' => $resolver]));
             foreach ($result->diagnostics as $diagnostic) {
                 $this->assertStringNotContainsString($root, $diagnostic->message);
             }
@@ -46,13 +47,13 @@ final class FileResolverTest extends TestCase
             'text' => $files[$request['path']],
             'id' => $request['path'],
         ];
-        $result = Carve::renderWithDiagnostics('{{ a.crv }}', ['includes' => $resolver]);
+        $result = Carve::renderWithDiagnostics('{{ a.crv }}', ...Opts::render(['includes' => $resolver]));
         $this->assertContains('include-cycle', $result->codes());
         $this->assertContains('include-unresolved', $result->codes());
         $throwing = static function (array $request): never {
             throw new RuntimeException('private path');
         };
-        $result = Carve::renderWithDiagnostics('{{ a.crv }}', ['includes' => $throwing]);
+        $result = Carve::renderWithDiagnostics('{{ a.crv }}', ...Opts::render(['includes' => $throwing]));
         $this->assertContains('include-unreadable', $result->codes());
         foreach ($result->diagnostics as $diagnostic) {
             $this->assertStringNotContainsString('private path', $diagnostic->message);
@@ -73,7 +74,7 @@ final class FileResolverTest extends TestCase
             $resolver = FileResolver::closure($base . '/root');
             $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'link.crv', 'options' => []]));
             $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'linkdir/secret.crv', 'options' => []]));
-            $result = Carve::renderWithDiagnostics('{{ link.crv }}', ['includes' => $resolver]);
+            $result = Carve::renderWithDiagnostics('{{ link.crv }}', ...Opts::render(['includes' => $resolver]));
             $this->assertContains('include-outside-root', $result->codes());
             foreach ($result->diagnostics as $diagnostic) {
                 $this->assertStringNotContainsString($base, $diagnostic->message);
@@ -96,23 +97,23 @@ final class FileResolverTest extends TestCase
             $files['f' . $i] = $i === 17 ? 'End.' : '{{ f' . ($i + 1) . ' }}';
         }
         $resolver = static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']];
-        $result = Carve::renderWithDiagnostics('{{ f1 }}', ['includes' => $resolver]);
+        $result = Carve::renderWithDiagnostics('{{ f1 }}', ...Opts::render(['includes' => $resolver]));
         $this->assertContains('include-depth', $result->codes());
         $this->assertContains('include-unresolved', $result->codes());
-        $result = Carve::renderWithDiagnostics('{{ big }}', [
+        $result = Carve::renderWithDiagnostics('{{ big }}', ...Opts::render([
 
             'includes' => [
                 'resolver' => static fn (array $request): array => ['text' => '12345', 'id' => 'big'],
                 'bytes' => 4,
             ],
-        ]);
+        ]));
         $this->assertContains('include-budget', $result->codes());
         foreach (["\xFF", "a\0b"] as $binary) {
-            $result = Carve::renderWithDiagnostics('{{ binary }}', [
+            $result = Carve::renderWithDiagnostics('{{ binary }}', ...Opts::render([
 
                 'includes' =>
                 static fn (array $request): array => ['text' => $binary, 'id' => 'binary'],
-            ]);
+            ]));
             $this->assertContains('include-non-text', $result->codes());
         }
     }
@@ -151,7 +152,7 @@ final class FileResolverTest extends TestCase
                 ['{{ nul.crv }}', ['resolver' => $resolver], 'include-non-text'],
             ];
             foreach ($cases as [$source, $include, $expected]) {
-                $result = Carve::renderWithDiagnostics($source, ['includes' => $include]);
+                $result = Carve::renderWithDiagnostics($source, ...Opts::render(['includes' => $include]));
                 $this->assertContains($expected, $result->codes());
                 foreach ($result->diagnostics as $diagnostic) {
                     $this->assertStringNotContainsString($root, $diagnostic->message);
@@ -183,9 +184,9 @@ final class FileResolverTest extends TestCase
             $this->assertSame(['error' => 'non_text'], $resolver(['path' => 'bad.txt', 'options' => [], 'budget' => 1000]));
             $this->assertSame('big.txt', $resolver(['path' => 'big.txt', 'options' => []])['id'] ?? null);
             $options = ['includes' => ['resolver' => $resolver, 'bytes' => 30]];
-            $this->assertContains('include-budget', Carve::renderWithDiagnostics('{{ big.txt @code }}', $options)->codes());
-            $this->assertContains('include-non-text', Carve::renderWithDiagnostics('{{ bad.txt @code }}', $options)->codes());
-            $this->assertContains('include-cycle', Carve::renderWithDiagnostics('{{ self.crv }}', $options)->codes());
+            $this->assertContains('include-budget', Carve::renderWithDiagnostics('{{ big.txt @code }}', ...Opts::render($options))->codes());
+            $this->assertContains('include-non-text', Carve::renderWithDiagnostics('{{ bad.txt @code }}', ...Opts::render($options))->codes());
+            $this->assertContains('include-cycle', Carve::renderWithDiagnostics('{{ self.crv }}', ...Opts::render($options))->codes());
         } finally {
             foreach (array_keys($files) as $name) {
                 unlink($root . '/' . $name);

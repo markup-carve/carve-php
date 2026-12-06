@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -97,7 +99,7 @@ final class HardeningTest extends TestCase
             $trees = [];
             foreach ([1, 8] as $factor) {
                 $source = 'a' . str_repeat($unit, $factor) . $tail;
-                $trees[$factor] = (new TreeEncoder())->encode(Carve::parse($source), $source);
+                $trees[$factor] = (new TreeEncoder())->encode(Engine::parse($source), $source);
             }
             $excess = Linearity::excess(
                 static fn () => Writer::writeWithDiagnostics($trees[1]),
@@ -128,13 +130,13 @@ final class HardeningTest extends TestCase
     {
         foreach (['minimal' => 10001, 'comment' => 100001] as $profile => $size) {
             try {
-                Carve::toHtml(str_repeat('a', $size), ['profile' => $profile]);
+                Carve::toHtml(str_repeat('a', $size), ...Opts::render(['profile' => $profile]));
                 $this->fail('The oversized input was accepted.');
             } catch (InputError) {
                 $this->addToAssertionCount(1);
             }
         }
-        $this->assertSame('<p>a</p>', Carve::toHtml('a', ['profile' => 'minimal']));
+        $this->assertSame('<p>a</p>', Carve::toHtml('a', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H002TextFastPathSkipsOnlyMarkupControlsAndNonAscii(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,10 +46,10 @@ final class RetestedTrialsTest extends TestCase
     {
         $options = $normalize ? ['normalize' => true] : [];
 
-        $result = Carve::formatWithDiagnostics($source, $options);
+        $result = Carve::formatWithDiagnostics($source, Opts::of($options));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
-        $this->assertSame($expected, Carve::format($expected, $options));
+        $this->assertSame($expected, Carve::format($expected, Opts::of($options)));
     }
 }

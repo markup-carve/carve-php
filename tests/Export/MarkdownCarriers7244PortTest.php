@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -25,7 +26,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
         self::assertSame($source, self::reimport($source));
         self::assertSame(
             "<aside class=\"admonition note\" aria-label=\"Note\">\n  <p>Body.</p>\n</aside>",
-            Carve::render(self::reimport($source)),
+            Carve::render(Opts::doc(self::reimport($source))),
         );
     }
 
@@ -33,7 +34,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
     {
         $nested = "::: note\n:::: tip\nInner.\n::::\n\nAfter.\n:::\n";
         self::assertStringContainsString('<!-- carve: :::: tip -->', self::markdown($nested));
-        self::assertSame(Carve::render($nested), Carve::render(self::reimport($nested)));
+        self::assertSame(Carve::render(Opts::doc($nested)), Carve::render(Opts::doc(self::reimport($nested))));
         $attributed = "{#foo .custom}\n::: tip \"Head\" [Label]\nBody.\n:::\n";
         self::assertStringContainsString(
             "<!-- carve: {#foo .custom} -->\n<!-- carve: ::: tip \"Head\" [Label] -->",
@@ -41,16 +42,16 @@ final class MarkdownCarriers7244PortTest extends TestCase
         );
         self::assertSame($attributed, self::reimport($attributed));
         $siblings = "::: note\nOne.\n:::\n\n::: warning\nTwo.\n:::\n";
-        self::assertSame(Carve::render($siblings), Carve::render(self::reimport($siblings)));
+        self::assertSame(Carve::render(Opts::doc($siblings)), Carve::render(Opts::doc(self::reimport($siblings))));
         $shifted = "- Item.\n\n   ::: note\n   Body.\n   :::\n";
-        self::assertSame(Carve::render($shifted), Carve::render(self::reimport($shifted)));
+        self::assertSame(Carve::render(Opts::doc($shifted)), Carve::render(Opts::doc(self::reimport($shifted))));
 
         $mixed = "::: note\n::: wrapper\nInside.\n:::\n:::\n";
-        $mixedExport = (new MarkdownExporter())->export(Carve::parse($mixed), ['roundtrip' => true]);
+        $mixedExport = (new MarkdownExporter())->export(Carve::parse($mixed), Opts::of(['roundtrip' => true]));
         self::assertStringContainsString('<!-- carve: ::: note -->', $mixedExport->output);
         self::assertStringNotContainsString('<!-- carve: :::: wrapper -->', $mixedExport->output);
         self::assertContains('markdown-container-flattened', self::codes($mixed, true));
-        self::assertStringStartsWith("::: note\n", Carve::importDocument($mixedExport->output, ['from' => 'gfm'])->source);
+        self::assertStringStartsWith("::: note\n", Carve::importDocument($mixedExport->output, ...Opts::import(['from' => 'gfm']))->source);
         foreach (["::: |\nline\n:::", "::: figure\n![x](x.png)\n:::"] as $inner) {
             self::assertContains('markdown-container-flattened', self::codes("::: note\n{$inner}\n:::\n", true), $inner);
         }
@@ -87,7 +88,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
     public function testRefusesANonBooleanRoundtrip(): void
     {
         $this->expectException(OptionError::class);
-        (new MarkdownExporter())->export(Carve::parse("x\n"), ['roundtrip' => 'yes']);
+        (new MarkdownExporter())->export(Carve::parse("x\n"), Opts::of(['roundtrip' => 'yes']));
     }
 
     public function testCarries1000VariedAdmonitionsThroughGfmImport(): void
@@ -117,12 +118,12 @@ final class MarkdownCarriers7244PortTest extends TestCase
 
     private static function markdown(string $source): string
     {
-        return (new MarkdownExporter())->export(Carve::parse($source), ['roundtrip' => true])->output;
+        return (new MarkdownExporter())->export(Carve::parse($source), Opts::of(['roundtrip' => true]))->output;
     }
 
     private static function reimport(string $source): string
     {
-        return Carve::importDocument(self::markdown($source), ['from' => 'gfm'])->source;
+        return Carve::importDocument(self::markdown($source), ...Opts::import(['from' => 'gfm']))->source;
     }
 
     /**
@@ -133,7 +134,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
      */
     private static function codes(string $source, bool $roundtrip): array
     {
-        $result = (new MarkdownExporter())->export(Carve::parse($source), ['roundtrip' => $roundtrip]);
+        $result = (new MarkdownExporter())->export(Carve::parse($source), Opts::of(['roundtrip' => $roundtrip]));
 
         return array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
     }

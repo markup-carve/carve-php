@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Parity;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\TestCase;
@@ -75,7 +76,7 @@ final class Candidate15Test extends TestCase
             $case = Corpus::clauseCases()[$id];
             $expected = $case['expected']['diagnostics'][0];
             $found = array_values(array_filter(
-                Carve::lint($case['input'], Corpus::caseOptions($case)),
+                Carve::lint($case['input'], Opts::of(Corpus::caseOptions($case))),
                 static fn ($d): bool => $d->code === $expected['code'],
             ));
             self::assertNotEmpty($found, $id);

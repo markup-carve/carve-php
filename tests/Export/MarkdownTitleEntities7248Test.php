@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,6 @@ final class MarkdownTitleEntities7248Test extends TestCase
     public function testKeepsTheLiteralTitleThroughGfmReimport(): void
     {
         $exported = self::markdown("![a](/i \"a&#124;b\")\n");
-        self::assertStringContainsString('a&#124;b', Carve::importDocument($exported, ['from' => 'gfm'])->source);
+        self::assertStringContainsString('a&#124;b', Carve::importDocument($exported, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

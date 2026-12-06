@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\OptionError;
@@ -68,7 +69,7 @@ final class LintClauseTest extends TestCase
         $expected = $case['expected'];
         if (isset($expected['refusal'])) {
             try {
-                Carve::lint($source, Corpus::caseOptions($case));
+                Carve::lint($source, Opts::of(Corpus::caseOptions($case)));
                 $this->fail('Expected a lint option refusal.');
             } catch (OptionError $error) {
                 $this->assertInstanceOf(OptionError::class, $error);
@@ -80,7 +81,7 @@ final class LintClauseTest extends TestCase
             Corpus::caseOptions($case),
             array_flip(['rules', 'platforms', 'upgrade', 'includes', 'extensions', 'headingIds']),
         );
-        $actual = Carve::lint($source, $options);
+        $actual = Carve::lint($source, Opts::of($options));
         foreach ($actual as $diagnostic) {
             if ($diagnostic->file !== null) {
                 $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code . ' has no includedBy (C2-T-020)');

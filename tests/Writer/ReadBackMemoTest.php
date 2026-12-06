@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -59,9 +60,9 @@ final class ReadBackMemoTest extends TestCase
     #[DataProvider('cases')]
     public function testFormKeptAfterTheRounds(string $source, string $expected, array $options): void
     {
-        $written = Carve::formatWithDiagnostics($source, $options);
+        $written = Carve::formatWithDiagnostics($source, Opts::of($options));
         $this->assertSame($expected, $written->source);
         $this->assertSame([], $written->diagnostics);
-        $this->assertSame($expected, Carve::formatWithDiagnostics($written->source, $options)->source);
+        $this->assertSame($expected, Carve::formatWithDiagnostics($written->source, Opts::of($options))->source);
     }
 }

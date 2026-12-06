@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -41,7 +42,7 @@ final class CodeBlockNewlineTest extends TestCase
         $bridge = new ProseMirrorToCarve();
         $renderer = new ProseMirrorRenderer();
         foreach (["```\nx\n```\n", "```\nx\n\n```\n", "```\n```\n"] as $source) {
-            $tree = Carve::parse($source);
+            $tree = Engine::parse($source);
             $back = $bridge->toTree($renderer->render($tree));
             $this->assertTrue(TreeEquality::equal(
                 json_decode(Carve::encodeTree($tree), true),

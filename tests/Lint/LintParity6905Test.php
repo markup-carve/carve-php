@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -162,7 +163,7 @@ final class LintParity6905Test extends TestCase
 
         return array_map(
             static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->startOffset, $d->endOffset],
-            Carve::lint($source, $options),
+            Carve::lint($source, Opts::of($options)),
         );
     }
 }

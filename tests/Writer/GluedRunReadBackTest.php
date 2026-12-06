@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,7 +64,7 @@ final class GluedRunReadBackTest extends TestCase
     public function testEveryTakenNodeIsReported(array $children, string $source, array $losses): void
     {
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $found = array_map(
             static fn ($d): string => $d->code . ' ' . str_replace('/children/0/children/', '', (string)$d->path),
             $result->diagnostics,

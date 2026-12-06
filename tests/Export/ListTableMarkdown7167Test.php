@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ListTable;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,7 +43,7 @@ final class ListTableMarkdown7167Test extends TestCase
     #[DataProvider('tables')]
     public function testWithTheExtension(string $source, string $expected): void
     {
-        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source, ['extensions' => [ListTable::bundle()]])));
+        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source, Opts::of(['extensions' => [ListTable::bundle()]]))));
     }
 
     public function testWithoutTheExtension(): void

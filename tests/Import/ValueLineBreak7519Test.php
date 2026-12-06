@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +25,7 @@ final class ValueLineBreak7519Test extends TestCase
      */
     private function assertImport(string $input, string $source, array $codes = [self::HINT], string $from = 'html'): void
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
 
         $this->assertSame($source, $result->source, $input);
         $this->assertSame($codes, $result->codes(), $input);
@@ -72,7 +73,7 @@ final class ValueLineBreak7519Test extends TestCase
         $this->assertImport("<p class=\"a\nb\">x</p>", "{.a .b}\nx\n", []);
         $this->assertImport("<p>x <img src=\"/o\" alt=\"a\nb\"></p>", "x ![a\nb](/o)\n", []);
         $range = Carve::importDocument("<p><span class=\"comment-start\" data-comment-id=\"a\nb\">c</span>x"
-            . "<span class=\"comment-end\" data-comment-id=\"a\nb\"></span></p>", ['from' => 'html']);
+            . "<span class=\"comment-end\" data-comment-id=\"a\nb\"></span></p>", ...Opts::import(['from' => 'html']));
         $this->assertNotContains(self::HINT, $range->codes());
     }
 
@@ -80,7 +81,7 @@ final class ValueLineBreak7519Test extends TestCase
     {
         $result = Carve::importDocument('<p><span class="comment-start" data-comment-id="1">c</span>x'
             . "<span class=\"comment-end\" data-comment-id=\"1\"></span> <span title=\"a\nb\"></span>"
-            . "<img src=\"/o\" alt=\"t\" title=\"c\nd\"></p>", ['from' => 'html']);
+            . "<img src=\"/o\" alt=\"t\" title=\"c\nd\"></p>", ...Opts::import(['from' => 'html']));
 
         $this->assertStringContainsString('title="a b"', $result->source);
         $this->assertCount(2, array_keys($result->codes(), self::HINT, true));
@@ -108,7 +109,7 @@ final class ValueLineBreak7519Test extends TestCase
     {
         foreach (['markdown', 'gfm'] as $from) {
             foreach (["\n", "\r\n", "\r"] as $end) {
-                $result = Carve::importDocument(str_replace('@', $end, $input), ['from' => $from]);
+                $result = Carve::importDocument(str_replace('@', $end, $input), ...Opts::import(['from' => $from]));
                 $codes = array_filter($result->codes(), static fn (string $code): bool => !str_starts_with($code, 'markdown-'));
 
                 $this->assertSame($source, $result->source, $input);

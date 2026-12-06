@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Details;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,7 +37,7 @@ final class DiffRendererTest extends TestCase
     #[DataProvider('stagedCases')]
     public function testStagedCase(string $before, string $after, array $options, string $html): void
     {
-        self::assertSame($html, Carve::renderDiff(Carve::parse($before), Carve::parse($after), $options));
+        self::assertSame($html, Carve::renderDiff(Carve::parse($before), Carve::parse($after), Opts::of($options)));
     }
 
     public function testSiblingStructures(): void
@@ -70,7 +71,7 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("```\nold\n```\n"),
             Carve::parse(''),
-            ['codeBlockRenderer' => static fn (): string => '<b>host</b>'],
+            Opts::of(['codeBlockRenderer' => static fn (): string => '<b>host</b>']),
         );
         self::assertStringContainsString('&lt;b&gt;host&lt;/b&gt;', $html);
         self::assertStringNotContainsString('<b>host</b>', $html);
@@ -89,9 +90,9 @@ final class DiffRendererTest extends TestCase
             ],
         ];
         $html = Carve::renderDiff(
-            Carve::parse('', $parseOptions),
-            Carve::parse("::: details\nx\n:::\n\n::: details\ny\n:::\n", $parseOptions),
-            $options,
+            Carve::parse('', Opts::of($parseOptions)),
+            Carve::parse("::: details\nx\n:::\n\n::: details\ny\n:::\n", Opts::of($parseOptions)),
+            Opts::of($options),
         );
         self::assertSame(1, substr_count($html, 'id="box-1" href="#box-1"'));
         self::assertSame(1, substr_count($html, 'id="box-2" href="#box-2"'));
@@ -110,7 +111,7 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("```\ncode\n```\n\nOld.\n"),
             Carve::parse("```\ncode\n```\n\nNew.\n"),
-            $options,
+            Opts::of($options),
         );
         self::assertSame(1, substr_count($html, '<b>highlight</b>'));
         self::assertStringNotContainsString('&lt;b&gt;highlight&lt;/b&gt;', $html);
@@ -122,7 +123,7 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("A[^x]\n\n[^x]: Note\n    ```\n    old\n    ```\n"),
             Carve::parse("A[^x]\n\n[^x]: Safe\n"),
-            $options,
+            Opts::of($options),
         );
         self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
         self::assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);

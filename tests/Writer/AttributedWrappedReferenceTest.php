@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Writer;
@@ -38,8 +39,8 @@ final class AttributedWrappedReferenceTest extends TestCase
         self::assertSame($expected, $formatted->source);
         self::assertSame($expected, Writer::format($expected));
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($expected)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($expected)),
         ));
     }
 }

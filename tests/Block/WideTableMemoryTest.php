@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
@@ -12,8 +13,8 @@ final class WideTableMemoryTest extends TestCase
 {
     public function testPublicParseKeepsEmptyCellsIndependent(): void
     {
-        $first = self::emptyParagraphs(Carve::parse("|||\n"));
-        $again = self::emptyParagraphs(Carve::parse("|||\n"));
+        $first = self::emptyParagraphs(Engine::parse("|||\n"));
+        $again = self::emptyParagraphs(Engine::parse("|||\n"));
         self::assertCount(2, $first);
         self::assertCount(2, $again);
         self::assertNotSame($first[0] ?? null, $first[1] ?? null);

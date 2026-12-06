@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
@@ -14,7 +15,7 @@ final class RendererStateTest extends TestCase
     public function testSourceLineIndexesBelongToEachRender(): void
     {
         $source = "# A\n\n- One\n- Two\n";
-        $document = Carve::parse($source);
+        $document = Engine::parse($source);
         $plain = Options::from([], ['parse', 'resolve', 'render']);
         $lined = Options::from(['sourceLines' => true], ['parse', 'resolve', 'render']);
 

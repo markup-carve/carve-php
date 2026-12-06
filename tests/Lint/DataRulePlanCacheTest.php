@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +17,7 @@ final class DataRulePlanCacheTest extends TestCase
         try {
             $codes = static fn (array $options): array => array_map(
                 static fn ($finding): string => $finding->code,
-                Carve::lint("*bold*\n\n= H ##\n", $options),
+                Carve::lint("*bold*\n\n= H ##\n", Opts::of($options)),
             );
             $on = ['rules' => ['emphasis-as-heading' => 'on']];
             $off = ['rules' => ['heading-closing-hashes' => 'off']];

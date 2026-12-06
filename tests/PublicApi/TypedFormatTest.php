@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
@@ -18,10 +19,10 @@ final class TypedFormatTest extends TestCase
         $legacy = ['alignTables' => true];
         $typed = new Options(alignTables: true);
 
-        self::assertSame(Carve::format($source, $legacy), Carve::format($source, $typed));
+        self::assertSame(Carve::format($source, Opts::of($legacy)), Carve::format($source, Opts::of($typed)));
         self::assertEquals(
-            Carve::formatWithDiagnostics($source, $legacy),
-            Carve::formatWithDiagnostics($source, $typed),
+            Carve::formatWithDiagnostics($source, Opts::of($legacy)),
+            Carve::formatWithDiagnostics($source, Opts::of($typed)),
         );
     }
 

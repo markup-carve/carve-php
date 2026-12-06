@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +38,6 @@ final class Next2FinalParityTest extends TestCase
     #[DataProvider('cases')]
     public function testCoreLint(string $source, array $expected): void
     {
-        self::assertSame($expected, array_map(static fn ($d): string => $d->code, Carve::lint($source, ['upgrade' => true])));
+        self::assertSame($expected, array_map(static fn ($d): string => $d->code, Carve::lint($source, Opts::of(['upgrade' => true]))));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Lint\Linter;
@@ -101,7 +102,7 @@ final class LintRulesTest extends TestCase
     public function testC2W109InvalidOptionsAreRefused(array $options): void
     {
         $this->expectException(OptionError::class);
-        Carve::lint('<', $options);
+        Carve::lint('<', Opts::of($options));
     }
 
     public function testC2W109RuleStates(): void
@@ -182,7 +183,7 @@ final class LintRulesTest extends TestCase
         $resolver = static fn (array $r): array => isset($files[$r['path']]) ? ['text' => $files[$r['path']], 'id' => $r['path']]
             : ['error' => 'not_found'];
         $found = [];
-        foreach (Carve::lint($source, ['includes' => $resolver]) as $d) {
+        foreach (Carve::lint($source, Opts::of(['includes' => $resolver])) as $d) {
             if ($d->code === $code && $d->file !== null) {
                 $found[] = [$d->file, $d->startOffset, $d->endOffset, $d->path];
             }
@@ -200,7 +201,7 @@ final class LintRulesTest extends TestCase
     private static function found(string $source, array $options, string $id): array
     {
         $out = [];
-        foreach (Carve::lint($source, $options) as $d) {
+        foreach (Carve::lint($source, Opts::of($options)) as $d) {
             if ($d->code === $id) {
                 $out[] = [$d->code, $d->path, $d->startOffset, $d->endOffset, $d->message];
             }
@@ -217,6 +218,6 @@ final class LintRulesTest extends TestCase
      */
     private static function codes(string $source, array $options = []): array
     {
-        return array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($source, $options));
+        return array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($source, Opts::of($options)));
     }
 }

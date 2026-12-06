@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +33,7 @@ final class BracketBeforeNodeTest extends TestCase
         $sidecar = Carve::formatWithDiagnostics($input);
         $this->assertSame($input, $sidecar->source);
         $this->assertSame([], $sidecar->diagnostics);
-        $this->assertSame($input, Carve::format($input, ['normalize' => true]));
+        $this->assertSame($input, Carve::format($input, Opts::of(['normalize' => true])));
         $this->assertSame($input, Carve::write(Carve::parse($input)));
     }
 
@@ -42,7 +43,7 @@ final class BracketBeforeNodeTest extends TestCase
         $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'b']], 'attrs' => ['class' => 'c']];
         $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'children' => [$text, $span]]]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame([], $result->diagnostics);
         $read = json_decode(Carve::toJson($result->source), true)['children'][0]['children'];
         $this->assertSame(['text', 'span'], array_column($read, 'type'));

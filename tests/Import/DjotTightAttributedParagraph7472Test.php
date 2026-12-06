@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +27,7 @@ final class DjotTightAttributedParagraph7472Test extends TestCase
     #[DataProvider('tightLists')]
     public function testAttributedParagraphKeepsTheListTight(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -34,6 +35,6 @@ final class DjotTightAttributedParagraph7472Test extends TestCase
     public function testLooseListStaysLoose(): void
     {
         $source = "- = h\n\n  {.c}\n  p\n\n- n\n";
-        self::assertSame($source, Carve::importDocument("- # h\n  {.c}\n  p\n\n- n\n", ['from' => 'djot'])->source);
+        self::assertSame($source, Carve::importDocument("- # h\n  {.c}\n  p\n\n- n\n", ...Opts::import(['from' => 'djot']))->source);
     }
 }

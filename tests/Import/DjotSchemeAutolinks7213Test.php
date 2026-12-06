@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -31,7 +32,7 @@ final class DjotSchemeAutolinks7213Test extends TestCase
     #[DataProvider('autolinks')]
     public function testKeepsTheExplicitScheme(string $input, string $address): void
     {
-        $source = Carve::importDocument($input, ['from' => 'djot'])->source;
+        $source = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
 
         self::assertStringContainsString('<' . $address . '>', $source);
         self::assertStringContainsString('href="' . $address . '"', Carve::toHtml($source));
@@ -39,7 +40,7 @@ final class DjotSchemeAutolinks7213Test extends TestCase
 
     public function testABareAddressTakesMailto(): void
     {
-        $source = Carve::importDocument('<x@y>', ['from' => 'djot'])->source;
+        $source = Carve::importDocument('<x@y>', ...Opts::import(['from' => 'djot']))->source;
 
         self::assertSame("[x@y](mailto:x@y)\n", $source);
         self::assertSame('<p><a href="mailto:x@y">x@y</a></p>', trim(Carve::toHtml($source)));
@@ -47,7 +48,7 @@ final class DjotSchemeAutolinks7213Test extends TestCase
 
     public function testAnAddressNoCarveAutolinkSpellsKeepsItsSchemeAsALink(): void
     {
-        $source = Carve::importDocument('<mailto:a^b@c>', ['from' => 'djot'])->source;
+        $source = Carve::importDocument('<mailto:a^b@c>', ...Opts::import(['from' => 'djot']))->source;
 
         self::assertSame("[mailto:a^b@c](mailto:a^b@c)\n", $source);
         self::assertSame('<p><a href="mailto:a^b@c">mailto:a^b@c</a></p>', trim(Carve::toHtml($source)));

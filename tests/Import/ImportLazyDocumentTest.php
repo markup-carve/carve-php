@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Tables;
@@ -36,7 +37,7 @@ final class ImportLazyDocumentTest extends TestCase
     #[DataProvider('imports')]
     public function testTheDocumentIsDecodedOnFirstRead(string $from, string $input): void
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $property = new ReflectionProperty(ImportResult::class, 'document');
 
         $this->assertFalse($property->isInitialized($result));

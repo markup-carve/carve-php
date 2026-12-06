@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\CopyLedger;
@@ -72,7 +73,7 @@ final class TitleCopyCheckTest extends TestCase
 
             return $view;
         });
-        $result = Carve::renderWithDocumentTransforms(self::DOC, [], ['extensions' => [$wrapper]]);
+        $result = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), [], ...Opts::render(['extensions' => [$wrapper]]));
 
         self::assertContains('extension-transform-failed', $result->codes());
     }
@@ -88,7 +89,7 @@ final class TitleCopyCheckTest extends TestCase
 
             return $view;
         });
-        $result = Carve::renderWithDocumentTransforms("x\n", [], ['extensions' => [$forged]]);
+        $result = Carve::renderWithDocumentTransforms("x\n", [], ...Opts::render(['extensions' => [$forged]]));
         self::assertContains('extension-transform-failed', $result->codes());
 
         $run = $forged->documentTransform;
@@ -96,7 +97,7 @@ final class TitleCopyCheckTest extends TestCase
         $bound = Closure::bind($run, null, Navigation::class);
         self::assertInstanceOf(Closure::class, $bound);
         $rebound = new ExtensionDefinition('x.bound', '1', documentTransform: $bound);
-        $result = Carve::renderWithDocumentTransforms("x\n", [], ['extensions' => [$rebound]]);
+        $result = Carve::renderWithDocumentTransforms("x\n", [], ...Opts::render(['extensions' => [$rebound]]));
         self::assertContains('extension-transform-failed', $result->codes(), 'a closure bound to Navigation is not trusted');
     }
 
@@ -149,7 +150,7 @@ final class TitleCopyCheckTest extends TestCase
 
             return $view;
         });
-        Carve::render($source, ['extensions' => [$spy]]);
+        Carve::render($source, ...Opts::render(['extensions' => [$spy]]));
         self::assertInstanceOf(Node::class, $captured);
 
         return $captured;

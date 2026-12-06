@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Writer;
@@ -124,7 +125,7 @@ final class InlineValueLineFeedLossTest extends TestCase
 
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
         $this->assertFalse(TreeEquality::equal([$block], $read['children']));
     }
 
@@ -160,7 +161,7 @@ final class InlineValueLineFeedLossTest extends TestCase
 
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
         $this->assertTrue(TreeEquality::equal([$block], $read['children']));
     }
 }

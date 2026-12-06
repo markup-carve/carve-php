@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,7 @@ final class HtmlCodeRaw7236Test extends TestCase
     #[DataProvider('cases')]
     public function testDropsRawDescendants(string $html, string $source, array $dropped): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         self::assertSame($source, $result->source);
         self::assertSame($dropped, array_values(array_map(
@@ -56,7 +57,7 @@ final class HtmlCodeRaw7236Test extends TestCase
 
     public function testRawHtmlKeepsCodeValue(): void
     {
-        $result = Carve::importDocument('<pre><code>a<script>secret</script>b</code></pre>', ['from' => 'html', 'rawHtml' => true]);
+        $result = Carve::importDocument('<pre><code>a<script>secret</script>b</code></pre>', ...Opts::import(['from' => 'html', 'rawHtml' => true]));
 
         self::assertSame("```\nasecretb\n```\n", $result->source);
         self::assertSame([], array_values(array_filter(

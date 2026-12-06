@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class WriterLossMessageTest extends TestCase
             ],
         ];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame("f\n", $result->source);
         $this->assertSame('structure-unspellable', $result->diagnostics[0]->code);
         $this->assertSame('/children/0', $result->diagnostics[0]->path);

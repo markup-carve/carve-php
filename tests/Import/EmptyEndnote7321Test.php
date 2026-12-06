@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +69,7 @@ final class EmptyEndnote7321Test extends TestCase
 
     public function testRoundtripPreservesEmptyInlineNote(): void
     {
-        $html = Carve::render("x ^[]\n", ['roundtrip' => true]);
+        $html = Carve::render("x ^[]\n", ...Opts::render(['roundtrip' => true]));
         self::assertSame("x ^[]\n", Carve::importHtml($html)->source);
     }
 

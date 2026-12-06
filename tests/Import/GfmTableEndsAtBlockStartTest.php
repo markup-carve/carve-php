@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +21,7 @@ final class GfmTableEndsAtBlockStartTest extends TestCase
             "| a |\n|---|\n# heading | text\n" => "|= a |\n\n= heading | text\n",
         ];
         foreach ($cases as $input => $expected) {
-            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source, $input);
+            self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source, $input);
         }
     }
 }

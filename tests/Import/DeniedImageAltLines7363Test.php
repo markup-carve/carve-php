@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class DeniedImageAltLines7363Test extends TestCase
 
     public function testDjotSpanKeepsItsEdgeWhitespaceAsIn01(): void
     {
-        $this->assertSame("[ a ]{.c} b\n", Carve::importDocument("[ a ]{.c} b\n", ['from' => 'djot'])->source);
+        $this->assertSame("[ a ]{.c} b\n", Carve::importDocument("[ a ]{.c} b\n", ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testFallbackReadsAsTheSameTextAcrossVariants(): void

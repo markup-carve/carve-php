@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,8 +40,8 @@ final class LinkTextReferencePairTest extends TestCase
 
         self::assertSame($expected, $source);
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($input)),
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($input)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
         ));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +35,7 @@ final class DataRuleCapturesTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $ranges = [];
-            foreach (Carve::lint($source, ['upgrade' => true]) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $finding) {
                 if ($finding->code === $code) {
                     $ranges[] = [$finding->startOffset, $finding->endOffset];
                 }

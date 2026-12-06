@@ -18,7 +18,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 trait TypedBoundary
 {
     /**
-     * @param array<string> $stages
+     * @param list<string> $stages
      */
     private static function internalOptions(?TypedOptions $options, array $stages): Options
     {
@@ -61,8 +61,8 @@ trait TypedBoundary
             $entry->channel->value,
             $entry->message,
             $entry->path,
-            $entry->range?->startOffset ?? -1,
-            $entry->range?->endOffset ?? -1,
+            $entry->range->startOffset ?? -1,
+            $entry->range->endOffset ?? -1,
             $entry->file,
             $entry->foreignType,
             $entry->includedBy,

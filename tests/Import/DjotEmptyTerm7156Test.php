@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -13,7 +14,7 @@ final class DjotEmptyTerm7156Test extends TestCase
 {
     public function testEmptyTerm(): void
     {
-        $result = Carve::importDocument(": ```\n  ok\n  ```\n", ['from' => 'djot']);
+        $result = Carve::importDocument(": ```\n  ok\n  ```\n", ...Opts::import(['from' => 'djot']));
 
         $this->assertSame(":: %%\n: ```\n  ok\n  ```\n", $result->source);
         $this->assertSame(
@@ -26,12 +27,12 @@ final class DjotEmptyTerm7156Test extends TestCase
     {
         $this->assertSame(
             ":: a\n: b\n:: %%\n: ```\n  x\n  ```\n",
-            Carve::importDocument(": a\n\n  b\n\n: ```\n  x\n  ```\n", ['from' => 'djot'])->source,
+            Carve::importDocument(": a\n\n  b\n\n: ```\n  x\n  ```\n", ...Opts::import(['from' => 'djot']))->source,
         );
     }
 
     public function testHtmlStillDropsAnEmptyTerm(): void
     {
-        $this->assertStringNotContainsString('%%', Carve::importDocument('<dl><dt></dt><dd>x</dd></dl>', ['from' => 'html'])->source);
+        $this->assertStringNotContainsString('%%', Carve::importDocument('<dl><dt></dt><dd>x</dd></dl>', ...Opts::import(['from' => 'html']))->source);
     }
 }

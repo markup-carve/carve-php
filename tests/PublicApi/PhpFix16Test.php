@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
@@ -39,26 +40,26 @@ final class PhpFix16Test extends TestCase
         $source = "Watch :embed[abc].\n";
         $expected = '<p>Watch <b>handled</b>.</p>';
 
-        $this->assertSame($expected, Carve::render($source, ['extensions' => [$extension]]));
-        $tree = Carve::parse($source, ['extensions' => [$extension]]);
-        $decoded = Carve::decodeTree(Carve::encodeTree($tree), ['extensions' => [$extension]]);
-        $this->assertSame($expected, Carve::render($decoded, ['extensions' => [$extension]]));
-        $this->assertSame('<p>Watch abc.</p>', Carve::render($decoded));
-        $this->assertSame([], Carve::renderWithDiagnostics($decoded, ['extensions' => [$extension]])->diagnostics);
+        $this->assertSame($expected, Carve::render($source, ...Opts::render(['extensions' => [$extension]])));
+        $tree = Carve::parse($source, Opts::of(['extensions' => [$extension]]));
+        $decoded = Carve::decodeTree(Carve::encodeTree($tree), ...Opts::tree(['extensions' => [$extension]]));
+        $this->assertSame($expected, Carve::render(Opts::doc($decoded), ...Opts::render(['extensions' => [$extension]])));
+        $this->assertSame('<p>Watch abc.</p>', Carve::render(Opts::doc($decoded)));
+        $this->assertSame([], Carve::renderWithDiagnostics(Opts::doc($decoded), ...Opts::render(['extensions' => [$extension]]))->diagnostics);
     }
 
     public function testC2A058EmptyOptionalExtensionFieldsAreOmittedForRoundTrip(): void
     {
         $extension = self::inlineExtension();
         $source = "Watch :embed[abc].\n";
-        $json = Carve::encodeTree(Carve::parse($source, ['extensions' => [$extension]]));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [$extension]])));
         $tree = json_decode($json, true);
 
         $this->assertIsArray($tree);
         $node = $tree['children'][0]['children'][1];
         $this->assertArrayNotHasKey('props', $node);
         $this->assertArrayNotHasKey('slots', $node);
-        $this->assertSame($json, Carve::encodeTree(Carve::decodeTree($json, ['extensions' => [$extension]])));
+        $this->assertSame($json, Carve::encodeTree(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$extension]]))));
     }
 
     public function testC2H016DecodedPositionsSupplySourceLines(): void
@@ -67,15 +68,15 @@ final class PhpFix16Test extends TestCase
         $json = Carve::encodeTree(Carve::parse($source));
         $want = "<p data-source-line=\"1\">a</p>\n<p data-source-line=\"3\">b</p>";
 
-        $this->assertSame($want, Carve::render(Carve::decodeTree($json), ['sourceLines' => true]));
-        $this->assertSame($want, Carve::render(json_decode($json, true), ['sourceLines' => true]));
-        $this->assertSame('<p>a</p>', Carve::render([
+        $this->assertSame($want, Carve::render(Carve::decodeTree($json), ...Opts::render(['sourceLines' => true])));
+        $this->assertSame($want, Carve::render(Opts::doc(json_decode($json, true)), ...Opts::render(['sourceLines' => true])));
+        $this->assertSame('<p>a</p>', Carve::render(Opts::doc([
             'type' => 'document',
             'astVersion' => '2.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'a']]],
             ],
-        ], ['sourceLines' => true]));
+        ]), ...Opts::render(['sourceLines' => true])));
         $paragraph = Node::at('paragraph', 3, 4);
         $paragraph->children = [Node::text('b', 3, 4)];
         $this->assertSame('<p>b</p>', HtmlRenderer::render(new Node('document', [$paragraph]), Options::from(['sourceLines' => true])));
@@ -85,7 +86,7 @@ final class PhpFix16Test extends TestCase
     {
         $child = "{#a}\nx\n\n{#a}\ny\n";
         $resolver = static fn (array $request): array => ['text' => $child, 'id' => 'part.crv'];
-        $findings = Carve::lint("{{ part.crv }}\n", ['includes' => ['resolver' => $resolver, 'file' => 'main.crv']]);
+        $findings = Carve::lint("{{ part.crv }}\n", Opts::of(['includes' => ['resolver' => $resolver, 'file' => 'main.crv']]));
 
         $this->assertCount(1, $findings);
         $this->assertSame('duplicate-id', $findings[0]->code);

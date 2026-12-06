@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Import\HtmlImporter;
@@ -77,15 +78,15 @@ final class EditorAdapterTest extends TestCase
 
     public function testTheHubRefusesAnAdapter(): void
     {
-        $this->assertSame("a\n", Carve::importDocument('a', ['from' => 'markdown', 'adapter' => 'generic'])->source);
+        $this->assertSame("a\n", Carve::importDocument('a', ...Opts::import(['from' => 'markdown', 'adapter' => 'generic']))->source);
         $this->expectException(OptionError::class);
-        Carve::importDocument('a', ['from' => 'gfm', 'adapter' => 'google-docs']);
+        Carve::importDocument('a', ...Opts::import(['from' => 'gfm', 'adapter' => 'google-docs']));
     }
 
     public function testParseRefusesTheImportOption(): void
     {
         $this->expectException(OptionError::class);
-        Carve::parse('a', ['adapter' => 'word']);
+        Carve::parse('a', Opts::of(['adapter' => 'word']));
     }
 
     /**

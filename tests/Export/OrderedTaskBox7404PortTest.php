@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -24,7 +25,7 @@ final class OrderedTaskBox7404PortTest extends TestCase
 
     private static function ansi(string $source): string
     {
-        return (new AnsiExporter())->export(Carve::parse($source), ['useColors' => false])->output;
+        return (new AnsiExporter())->export(Carve::parse($source), Opts::of(['useColors' => false]))->output;
     }
 
     public function testWritesTheTicketInputInMarkdown(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\CoreLayout;
 use PHPUnit\Framework\TestCase;
@@ -17,7 +18,7 @@ final class CoreLayoutTablesTest extends TestCase
             . "| Beta | /soft words/ | x1 |\n";
         $html = CoreLayout::render($source);
         self::assertNotNull($html);
-        self::assertSame(Carve::render($source, ['strictLosses' => false]), $html);
+        self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html);
         self::assertSame($html, Carve::render($source));
     }
 
@@ -40,7 +41,7 @@ final class CoreLayoutTablesTest extends TestCase
     public function testSpaceAfterHeaderMarkerIsTrimmed(): void
     {
         $source = "|=  A |\n| x |\n";
-        self::assertSame(Carve::render($source, ['strictLosses' => false]), CoreLayout::render($source));
+        self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), CoreLayout::render($source));
     }
 
     public function testGeneratedSimpleTablesMatchTheFullPipeline(): void
@@ -57,7 +58,7 @@ final class CoreLayoutTablesTest extends TestCase
                 $lines[] = '| ' . implode(' | ', $cells) . ' |';
             }
             $source = implode("\n", $lines) . "\n";
-            self::assertSame(Carve::render($source, ['strictLosses' => false]), CoreLayout::render($source), $source);
+            self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), CoreLayout::render($source), $source);
         }
     }
 }

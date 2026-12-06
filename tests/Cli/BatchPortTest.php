@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\TestCase;
@@ -77,7 +78,7 @@ final class BatchPortTest extends TestCase
             "<blockquote>\n  <blockquote><p>after</p></blockquote>\n</blockquote>",
             Carve::toHtml("> > %%%\n> > hidden\n> %%%\n> > after\n"),
         );
-        $entries = Carve::lint("> + x\n", ['rules' => ['djot-plus-bullet' => 'on']]);
+        $entries = Carve::lint("> + x\n", Opts::of(['rules' => ['djot-plus-bullet' => 'on']]));
         $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code === 'djot-plus-bullet'));
         $this->assertCount(1, $plus);
         $this->assertSame(2, $plus[0]->startOffset);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Json\TreeError;
@@ -31,9 +32,9 @@ final class DecodedTreeMemoryTest extends TestCase
 
     public function testRenderOfADecodedTreeKeepsItsSourceLines(): void
     {
-        $html = Carve::render(Carve::decodeTree(Carve::toJson(self::SOURCE)), ['sourceLines' => true]);
+        $html = Carve::render(Carve::decodeTree(Carve::toJson(self::SOURCE)), ...Opts::render(['sourceLines' => true]));
 
-        $this->assertSame(Carve::render(self::SOURCE, ['sourceLines' => true]), $html);
+        $this->assertSame(Carve::render(Opts::doc(self::SOURCE), ...Opts::render(['sourceLines' => true])), $html);
         $this->assertStringContainsString('<li data-source-line="6">y</li>', $html);
     }
 
@@ -46,7 +47,7 @@ final class DecodedTreeMemoryTest extends TestCase
 
         $this->expectException(TreeError::class);
         $this->expectExceptionMessage('/children/1/pos/startLine');
-        Carve::render($node);
+        Carve::render(Opts::doc($node));
     }
 
     public function testRenderOfALargeDecodedTreeStaysUnderTheWorkerLimit(): void
@@ -56,7 +57,7 @@ final class DecodedTreeMemoryTest extends TestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
 
-        Carve::render($tree);
+        Carve::render(Opts::doc($tree));
 
         // 31 MB before the fix, 15 MB after.
         $this->assertLessThan(24 * 1024 * 1024, memory_get_peak_usage() - $before);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -39,7 +40,7 @@ final class DocumentTransformTest extends TestCase
     public function testHostDocumentTransformsUseTheClauseCase(array $case): void
     {
         $transforms = ClauseHost::documentTransforms($case);
-        $result = Carve::renderWithDocumentTransforms($case['tree'], $transforms);
+        $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree']), $transforms);
 
         self::assertSame($case['expected']['html'], $result->html);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);

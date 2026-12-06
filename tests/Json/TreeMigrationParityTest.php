@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $cell = Carve::migrateTree($tree)['document']['children'][0]['children'][0]['children'][0]['children'][0];
+        $cell = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['children'][0]['children'][0]['children'][0];
         self::assertSame(['type' => 'cell_paragraph', 'children' => []], $cell['children'][0]);
         self::assertSame(['classes' => ['x']], $cell['attrs']);
     }
@@ -54,7 +55,7 @@ final class TreeMigrationParityTest extends TestCase
                     ],
                 ],
             ]);
-            $code = Carve::migrateTree($tree)['document']['children'][0];
+            $code = Carve::migrateTree(Opts::json($tree))['document']['children'][0];
             self::assertSame([['type' => 'text', 'value' => $effective]], $code['title']);
             self::assertArrayNotHasKey('attrs', $code);
         }
@@ -85,7 +86,7 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $paragraph = Carve::migrateTree($tree)['document']['children'][0]['children'][0]['children'][0]['children'][0]['children'][0];
+        $paragraph = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['children'][0]['children'][0]['children'][0]['children'][0];
         self::assertSame($position, $paragraph['pos']);
         self::assertSame("\t", $paragraph['children'][0]['value']);
     }
@@ -124,7 +125,7 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $groups = Carve::migrateTree($tree)['document']['children'][0]['children'];
+        $groups = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['children'];
         self::assertSame(['table_head', 'table_body'], array_column($groups, 'type'));
     }
 
@@ -145,7 +146,7 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $lines = Carve::migrateTree($tree)['document']['children'][0]['children'];
+        $lines = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['children'];
         self::assertCount(1, $lines);
         self::assertSame(['text', 'hard_break'], array_column($lines[0]['children'], 'type'));
     }
@@ -154,8 +155,8 @@ final class TreeMigrationParityTest extends TestCase
     {
         $source = "éa\n";
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
-        self::assertSame($tree, Carve::migrateTree($tree)['document']);
-        self::assertSame($tree, Carve::migrateTree($tree, ['source' => $source])['document']);
+        self::assertSame($tree, Carve::migrateTree(Opts::json($tree))['document']);
+        self::assertSame($tree, Carve::migrateTree(Opts::json($tree), ...Opts::migrate(['source' => $source]))['document']);
     }
 
     public function testLegacyColumnDropsRetiredFieldsLikeJs(): void
@@ -177,7 +178,7 @@ final class TreeMigrationParityTest extends TestCase
                 ],
             ],
         ]);
-        $columns = Carve::migrateTree($tree)['document']['children'][0]['columns'];
+        $columns = Carve::migrateTree(Opts::json($tree))['document']['children'][0]['columns'];
         self::assertSame([['type' => 'table_column', 'align' => 'left']], $columns);
     }
 

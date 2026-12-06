@@ -92,16 +92,14 @@ final class TypedTree
     }
 
     /**
-     * @param object|array<array-key, object|array<array-key, object|array|scalar|null>|scalar|null>|scalar $value
-     *
-     * @return \stdClass|array<array-key, \stdClass|array<array-key, \stdClass|array|scalar|null>|scalar|null>|scalar|null
+     * JSON values: `mixed` is the honest type of a field read through `get_object_vars()`.
      */
-    private static function encode(object|array|string|int|float|bool $value): stdClass|array|string|int|float|bool|null
+    private static function encode(mixed $value): mixed
     {
         if (is_array($value)) {
             $out = [];
             foreach ($value as $key => $item) {
-                $out[$key] = $item === null ? null : self::encode($item);
+                $out[$key] = self::encode($item);
             }
 
             return array_is_list($out) ? $out : (object)$out;
@@ -113,10 +111,7 @@ final class TypedTree
             return self::encodeNode($value);
         }
         if ($value instanceof JsonValue) {
-            /** @var \stdClass|array<array-key, \stdClass|array|scalar|null>|scalar|null $decoded */
-            $decoded = json_decode($value->json, false, 4096, JSON_THROW_ON_ERROR);
-
-            return $decoded;
+            return json_decode($value->json, false, 4096, JSON_THROW_ON_ERROR);
         }
         $fields = get_object_vars($value);
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
@@ -181,13 +176,12 @@ final class TypedTree
     }
 
     /**
-     * @param list<string> $types
-     * @param \stdClass|array<array-key, \stdClass|array|scalar|null>|scalar|null $value
-     * @param class-string $owner
+     * A decoded JSON value (`mixed`, as `json_decode()` gives it) as the constructor argument its documented type names.
      *
-     * @return object|array<array-key, object|array|scalar|null>|scalar|null
+     * @param list<string> $types
+     * @param class-string $owner
      */
-    private static function decode(array $types, stdClass|array|string|int|float|bool|null $value, string $owner): object|array|string|int|float|bool|null
+    private static function decode(array $types, mixed $value, string $owner): mixed
     {
         if ($value === null) {
             return null;
@@ -213,10 +207,10 @@ final class TypedTree
 
     /**
      * @param list<string> $types
-     * @param array<array-key, \stdClass|array|scalar|null> $value
+     * @param array<array-key, mixed> $value
      * @param class-string $owner
      *
-     * @return array<array-key, object|array|scalar|null>
+     * @return array<array-key, mixed>
      */
     private static function decodeList(array $types, array $value, string $owner): array
     {
@@ -241,7 +235,7 @@ final class TypedTree
      * @param list<string> $types
      * @param class-string $owner
      *
-     * @return object|array<string, object|array|scalar|null>
+     * @return object|array<string, mixed>
      */
     private static function decodeObject(array $types, stdClass $value, string $owner): object|array
     {
@@ -263,7 +257,7 @@ final class TypedTree
      * @param list<string> $item
      * @param class-string $owner
      *
-     * @return array<string, object|array|scalar|null>
+     * @return array<string, mixed>
      */
     private static function decodeMap(array $item, stdClass $value, string $owner): array
     {

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -174,7 +176,7 @@ final class WriterClausesTest extends TestCase
             ];
             $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
             $this->assertSame([], $result->codes(), $after);
-            $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
             $this->assertSame([$paragraph], $read['children'], $after);
         }
     }
@@ -206,7 +208,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
         $this->assertSame([$paragraph], $read['children']);
     }
 
@@ -223,7 +225,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
         $this->assertEquals([$paragraph], $read['children']);
     }
 
@@ -254,7 +256,7 @@ final class WriterClausesTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
         $this->assertSame($tree['children'], $read['children']);
         $this->assertSame($result->source, Carve::format($result->source));
     }
@@ -358,9 +360,9 @@ final class WriterClausesTest extends TestCase
         $layout = ['nodes' => [['path' => '/children/0', 'bare' => false]]];
 
         // C2-L-030, C2-L-031, C2-W-127
-        $this->assertSame(". a\n. b\n", Carve::write($tree));
-        $this->assertSame("1. a\n2. b\n", Carve::write($tree, $layout));
-        $this->assertSame(". a\n. b\n", Carve::write($tree, $layout, ['normalize' => true]));
+        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree)));
+        $this->assertSame("1. a\n2. b\n", Carve::write(Opts::doc($tree), $layout));
+        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree), $layout, Opts::of(['normalize' => true])));
     }
 
     /**

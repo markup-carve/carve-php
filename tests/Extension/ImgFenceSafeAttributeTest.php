@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +20,7 @@ final class ImgFenceSafeAttributeTest extends TestCase
                 . '<rect aria-hidden="true"/></svg>';
             self::assertSame(
                 '<img src="data:image/svg+xml,' . rawurlencode($expected) . '" alt="">',
-                Carve::render("```$language\n$svg\n```\n", $options),
+                Carve::render("```$language\n$svg\n```\n", ...Opts::render($options)),
             );
         }
     }
@@ -30,10 +31,10 @@ final class ImgFenceSafeAttributeTest extends TestCase
         $expected = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
         self::assertSame(
             '<img src="data:image/svg+xml,' . rawurlencode($expected) . '" alt="">',
-            Carve::render("```img\n$svg\n```\n", [
+            Carve::render("```img\n$svg\n```\n", ...Opts::render([
                 'extensions' => ['carve.imgFence.img'],
                 'renderers' => ['carve.imgFence.img' => 'standard'],
-            ]),
+            ])),
         );
     }
 
@@ -58,7 +59,7 @@ final class ImgFenceSafeAttributeTest extends TestCase
                             $expected = str_replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"', $svg);
                             self::assertSame(
                                 '<img src="data:image/svg+xml,' . rawurlencode($expected) . '" alt="">',
-                                Carve::render("```$language\n$svg\n```\n", $options),
+                                Carve::render("```$language\n$svg\n```\n", ...Opts::render($options)),
                                 $language . ' ' . $element . ' ' . $pair . ' siblingFirst=' . (int)$siblingFirst,
                             );
                             ++$checked;

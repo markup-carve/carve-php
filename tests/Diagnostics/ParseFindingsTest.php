@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Diagnostics;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -119,7 +120,7 @@ final class ParseFindingsTest extends TestCase
     {
         $resolver = static fn (array $request): array => ['text' => "{#x}\nq\n", 'id' => $request['path']];
         $options = ['includes' => ['resolver' => $resolver]];
-        $diagnostics = Carve::parseWithDiagnostics("{#x}\np\n\n{{ a.crv }}\n", $options)->diagnostics;
+        $diagnostics = Carve::parseWithDiagnostics("{#x}\np\n\n{{ a.crv }}\n", Opts::of($options))->diagnostics;
         $this->assertCount(1, $diagnostics);
         $this->assertSame('duplicate-id', $diagnostics[0]->code);
         $this->assertSame('a.crv', $diagnostics[0]->file);

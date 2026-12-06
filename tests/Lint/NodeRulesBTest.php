@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Held;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -647,7 +648,7 @@ final class NodeRulesBTest extends TestCase
     private function findings(string $source, string $code, array $options): array
     {
         $out = [];
-        foreach (Carve::lint($source, $options) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of($options)) as $diagnostic) {
             if ($diagnostic->code === $code) {
                 $out[] = [
                     $diagnostic->code,

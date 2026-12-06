@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -89,7 +90,7 @@ final class CaptionWithoutText7502Test extends TestCase
         foreach (["![x](i.png)\n", "| x |\n", "```\nx\n```\n%% c\n", "> x\n"] as $source) {
             $tree = json_decode(Carve::toJson($source), true);
             $tree['children'][0]['caption'] = $caption;
-            $written = Carve::writeWithDiagnostics($tree);
+            $written = Carve::writeWithDiagnostics(Opts::doc($tree));
             self::assertSame($source, $written->source);
             self::assertSame($expected, array_map(
                 static fn ($entry): string => $entry->code . ' ' . $entry->path,

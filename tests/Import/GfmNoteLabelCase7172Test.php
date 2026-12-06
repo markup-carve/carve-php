@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,12 +34,12 @@ final class GfmNoteLabelCase7172Test extends TestCase
     #[DataProvider('labelProvider')]
     public function testLabelAsWritten(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testEveryReferenceStaysLinked(): void
     {
-        $source = Carve::importDocument("Text[^NOTE] and [^note].\n\n[^Note]: Body.\n", ['from' => 'gfm'])->source;
+        $source = Carve::importDocument("Text[^NOTE] and [^note].\n\n[^Note]: Body.\n", ...Opts::import(['from' => 'gfm']))->source;
 
         $this->assertSame(2, substr_count(Carve::render($source), 'role="doc-noteref"'));
     }

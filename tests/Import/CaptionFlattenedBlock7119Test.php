@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -108,7 +109,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
         $tree['children'][0]['caption']['children'][0]['children'][1]['children'] = [
             ['type' => 'autolink', 'href' => 'https://a.test'],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame("![x](i)\n^ x <https://a.test>\n", $result->source);
         self::assertSame(
             [

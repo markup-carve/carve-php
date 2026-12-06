@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
@@ -103,7 +104,7 @@ final class MappingTest extends TestCase
     #[DataProvider('otherShapes')]
     public function testASpanOfAnotherShapeStaysAKitNode(string $source): void
     {
-        $json = (new ProseMirrorRenderer(['mapping' => self::MAPPING]))->renderJson(Carve::parse($source));
+        $json = (new ProseMirrorRenderer(['mapping' => self::MAPPING]))->renderJson(Engine::parse($source));
         $this->assertStringNotContainsString('"type":"textStyle"', $json);
         $this->assertStringNotContainsString('"type":"placeholderToken"', $json);
         $this->assertStringNotContainsString('"type":"poll"', $json);

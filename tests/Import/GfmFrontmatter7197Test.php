@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -23,9 +24,9 @@ final class GfmFrontmatter7197Test extends TestCase
     #[DataProvider('dialects')]
     public function testUnsupportedTypedNamesStayText(string $from): void
     {
-        self::assertSame("-\\--1\n\n***\n", Carve::importDocument("---1\n\n---\n", ['from' => $from])->source);
+        self::assertSame("-\\--1\n\n***\n", Carve::importDocument("---1\n\n---\n", ...Opts::import(['from' => $from]))->source);
         foreach (['---1', '---a', '--- a', '---JSON', '---ini', '---yaml2'] as $opener) {
-            $document = Carve::importDocument("{$opener}\n\n---\n", ['from' => $from])->document;
+            $document = Carve::importDocument("{$opener}\n\n---\n", ...Opts::import(['from' => $from]))->document;
             self::assertSame(['paragraph', 'thematic_break'], array_column($document['children'], 'type'), $opener);
         }
     }
@@ -35,7 +36,7 @@ final class GfmFrontmatter7197Test extends TestCase
     {
         foreach (['yaml', 'toml', 'json'] as $name) {
             foreach (['', ' '] as $gap) {
-                $document = Carve::importDocument("---{$gap}{$name}\nk: v\n---\n", ['from' => $from])->document;
+                $document = Carve::importDocument("---{$gap}{$name}\nk: v\n---\n", ...Opts::import(['from' => $from]))->document;
                 self::assertSame('frontmatter', $document['children'][0]['type']);
                 self::assertSame($name, $document['children'][0]['format']);
                 self::assertSame("k: v\n", $document['children'][0]['value']);

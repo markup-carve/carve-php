@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -14,7 +15,7 @@ final class GfmDollarMath7155Test extends TestCase
 {
     private static function source(string $input, string $from, bool $math = true): string
     {
-        return Carve::importDocument($input, ['from' => $from] + ($math ? ['math' => true] : []))->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => $from] + ($math ? ['math' => true] : [])))->source;
     }
 
     /**
@@ -35,7 +36,7 @@ final class GfmDollarMath7155Test extends TestCase
             "<p>costs $5 and $6 today</p>\n"
             . "<p>inline <span class=\"math display\" role=\"math\">\\[a+b\\]</span> here</p>\n"
             . '<p>gitlab <span class="math inline" role="math">\\(x\\)</span> form</p>',
-            Carve::render($result),
+            Carve::render(Opts::doc($result)),
         );
     }
 

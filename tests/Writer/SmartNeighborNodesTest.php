@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -122,7 +124,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('definedCases')]
     public function testANodeDefinedElsewhereReadsBack(string $source, int $block, int $at): void
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        $tree = TreeEncoder::decoded(Engine::parse($source));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         $leaf = &$tree['children'][$block]['children'];
@@ -166,7 +168,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('leafCases')]
     public function testARunInAnyLeafIsJudged(string $source, array $paths): void
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        $tree = TreeEncoder::decoded(Engine::parse($source));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         self::swapDashes($tree);
@@ -183,7 +185,7 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunBesideAnInlineExtensionIsJudged(): void
     {
         $source = ":wiki[Page] x-----y\n";
-        $tree = TreeEncoder::decoded(Carve::parse($source, ['extensions' => ['carve.wiki']]));
+        $tree = TreeEncoder::decoded(Engine::parse($source, ['extensions' => ['carve.wiki']]));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         self::swapDashes($tree);
         $result = Writer::writeWithDiagnostics($tree);
@@ -200,7 +202,7 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunInAWrappedCellIsJudged(): void
     {
         $source = "| x |\n+ -----y |\n";
-        $read = Carve::parseWithLayout($source);
+        $read = Engine::parseWithLayout($source);
         $tree = TreeEncoder::decoded($read->tree);
         $this->assertSame([], Writer::writeWithDiagnostics($tree, $read->layout)->diagnostics);
         self::swapDashes($tree);
@@ -249,7 +251,7 @@ final class SmartNeighborNodesTest extends TestCase
      */
     private static function shape(string $source): string
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        $tree = TreeEncoder::decoded(Engine::parse($source));
         unset($tree['srcByteLength']);
         self::dropPositions($tree);
 

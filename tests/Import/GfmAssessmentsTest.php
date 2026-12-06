@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -124,7 +125,7 @@ final class GfmAssessmentsTest extends TestCase
     #[DataProvider('inputs')]
     public function testEachConstructIsAssessed(string $input, array $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'gfm']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
         $rows = array_map(
             static fn ($d): array => [$d->code, $d->sourceLine, $d->fidelity, $d->severity],
             $result->diagnostics,
@@ -135,7 +136,7 @@ final class GfmAssessmentsTest extends TestCase
 
     public function testAnAssessmentIsNoLoss(): void
     {
-        $result = Carve::importDocument("<https://e.com/a\\b>\n", ['from' => 'gfm', 'strictLosses' => true, 'maxLosses' => 0]);
+        $result = Carve::importDocument("<https://e.com/a\\b>\n", ...Opts::import(['from' => 'gfm', 'strictLosses' => true, 'maxLosses' => 0]));
 
         $this->assertSame(['info', 'info'], array_map(static fn ($d): string => $d->severity, $result->diagnostics));
         $this->assertSame('import-assessment', $result->diagnostics[0]->channel);
@@ -144,7 +145,7 @@ final class GfmAssessmentsTest extends TestCase
 
     public function testHtmlImportHasNoAssessments(): void
     {
-        $this->assertSame([], Carve::importDocument('<p><a href="/u">a</a></p>', ['from' => 'html'])->diagnostics);
+        $this->assertSame([], Carve::importDocument('<p><a href="/u">a</a></p>', ...Opts::import(['from' => 'html']))->diagnostics);
     }
 
     public function testAssessmentIsLinear(): void
@@ -153,8 +154,8 @@ final class GfmAssessmentsTest extends TestCase
         $small = str_repeat($unit, 100);
         $large = str_repeat($unit, 800);
         $excess = Linearity::excess(
-            static fn () => Carve::importDocument($small, ['from' => 'gfm']),
-            static fn () => Carve::importDocument($large, ['from' => 'gfm']),
+            static fn () => Carve::importDocument($small, ...Opts::import(['from' => 'gfm'])),
+            static fn () => Carve::importDocument($large, ...Opts::import(['from' => 'gfm'])),
             8,
             1,
         );

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -84,7 +85,7 @@ final class InlineDirUnspellableTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
         $this->assertSame(['/children/0/slots/s/0/children/0/dir'], array_map(static fn ($d): ?string => $d->path, $lost));
     }

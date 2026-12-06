@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -79,6 +80,6 @@ final class ConvertWithDiagnosticsTest extends TestCase
         $result = $bridge->convertWithDiagnostics($doc);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertNotSame([], Carve::writeWithDiagnostics($bridge->toTree($doc))->diagnostics);
+        self::assertNotSame([], Carve::writeWithDiagnostics(Opts::doc($bridge->toTree($doc)))->diagnostics);
     }
 }

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class TypedParseParityTest extends TestCase
 
     private function assertParity(string $id, string $source): void
     {
-        $public = Carve::parseWithDiagnostics($source);
+        $public = Engine::parseWithDiagnostics($source);
         $sink = new TypedTreeSink($source);
         (new BlockParser($sink))->parse($source);
         self::assertNotNull($sink->root, $id);

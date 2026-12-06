@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -64,7 +65,7 @@ final class BracketReadBackTest extends TestCase
         $sidecar = Carve::formatWithDiagnostics($input);
         $this->assertSame($input, $sidecar->source);
         $this->assertSame([], $sidecar->diagnostics);
-        $this->assertSame($input, Carve::format($input, ['normalize' => true]));
+        $this->assertSame($input, Carve::format($input, Opts::of(['normalize' => true])));
         $this->assertSame($input, Carve::write(Carve::parse($input)));
     }
 

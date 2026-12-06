@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -27,7 +28,7 @@ final class ScopedReadbackReentryTest extends TestCase
             },
         );
 
-        Carve::parse(':example[x]', ['extensions' => [$extension]]);
+        Carve::parse(':example[x]', Opts::of(['extensions' => [$extension]]));
         ReadbackRound::read(':example[x]', [
             'extensions' => [$extension],
             'scope' => ['linkKeys' => ['key' => true]],

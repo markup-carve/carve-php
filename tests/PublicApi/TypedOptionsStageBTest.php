@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -140,7 +141,7 @@ final class TypedOptionsStageBTest extends TestCase
     public function testHtmlImportAdapterCarriesTheNodeBudget(): void
     {
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml('<p>hello</p>', (new Options(maxNodes: 0))->toHtmlImportArray());
+        Carve::importHtml('<p>hello</p>', Opts::of((new Options(maxNodes: 0))->toHtmlImportArray()));
     }
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void

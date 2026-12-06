@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -79,7 +80,7 @@ final class GluedBacktickRunTest extends TestCase
     #[DataProvider('cases')]
     public function testGluedRun(array $children, string $source, array $losses): void
     {
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
         $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
         sort($found);
         $this->assertSame($source, $result->source);

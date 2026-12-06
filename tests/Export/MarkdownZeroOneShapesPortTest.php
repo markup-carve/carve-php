@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +17,7 @@ final class MarkdownZeroOneShapesPortTest extends TestCase
 {
     private static function md(string $source, bool $smart = true): string
     {
-        return Carve::writeTo('markdown', Carve::parse($source), $smart ? [] : ['smartTypography' => false]);
+        return Carve::writeTo('markdown', Carve::parse($source), Opts::of($smart ? [] : ['smartTypography' => false]));
     }
 
     public function testHeadingSlugTicketInput(): void

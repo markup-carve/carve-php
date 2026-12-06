@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -35,7 +37,7 @@ final class EditorDocumentsTest extends TestCase
     #[DataProvider('legacySources')]
     public function testEveryInputOfTheOldBridgeTestsRoundTrips(string $source): void
     {
-        $tree = Carve::parse($source);
+        $tree = Engine::parse($source);
         $json = (new ProseMirrorRenderer())->renderJson($tree);
         $converter = new ProseMirrorToCarve();
 
@@ -44,7 +46,7 @@ final class EditorDocumentsTest extends TestCase
             json_decode((string)json_encode($converter->toTree($json)), true),
         ));
         try {
-            $direct = Carve::write($tree);
+            $direct = Carve::write(Opts::doc($tree));
         } catch (CarveWriteError) {
             return;
         }
@@ -144,7 +146,7 @@ final class EditorDocumentsTest extends TestCase
     {
         $source = "# Title\n\nSome _text_ with [a link](/x){.c}.\n";
         $renderer = new ProseMirrorRenderer();
-        $json = $renderer->renderJson(Carve::parse($source));
+        $json = $renderer->renderJson(Engine::parse($source));
         $converter = new ProseMirrorToCarve();
 
         $this->assertSame(json_decode($json, true), $renderer->renderSource($source));
@@ -196,7 +198,7 @@ final class EditorDocumentsTest extends TestCase
     #[DataProvider('deniedProvider')]
     public function testADeniedDestinationNeverReachesALiveAttribute(string $source): void
     {
-        $tree = Carve::parse($source);
+        $tree = Engine::parse($source);
         $renderer = new ProseMirrorRenderer();
         $pm = $renderer->render($tree);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -43,7 +44,7 @@ final class IdExtensionsTest extends TestCase
     {
         $codes = array_map(
             static fn (Diagnostic $d): string => $d->code,
-            Carve::lint("[x](#missing)\n", ['extensions' => $extensions]),
+            Carve::lint("[x](#missing)\n", Opts::of(['extensions' => $extensions])),
         );
 
         $this->assertSame($reported, in_array('broken-fragment-link', $codes, true));

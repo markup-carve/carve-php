@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,7 @@ final class PairEscapeReadBackTest extends TestCase
         $out = Carve::format($source);
 
         $this->assertSame($expected, $out);
-        $this->assertSame(Carve::render($source), Carve::render($out));
+        $this->assertSame(Carve::render($source), Carve::render(Opts::doc($out)));
         $this->assertSame($out, Carve::format($out));
     }
 }

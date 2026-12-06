@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
@@ -150,7 +151,7 @@ final class ViewCheckTest extends TestCase
             return $view;
         });
         $numbers = Navigation::headingNumbers();
-        Carve::render(self::DOC, ['extensions' => [$numbers, $spy]]);
+        Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [$numbers, $spy]]));
         self::assertInstanceOf(Node::class, $captured);
 
         return [$captured, ['extensions' => [$numbers, $spy, $numbers->name => $numbers->version, $spy->name => $spy->version]]];

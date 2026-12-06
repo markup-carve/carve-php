@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -76,7 +78,7 @@ final class PointersTest extends TestCase
         $nodes = 0;
         $findings = 0;
         foreach (Documents::conformance() as $id => $source) {
-            $doc = Kit::decode($renderer->renderJson(Carve::parse($source)));
+            $doc = Kit::decode($renderer->renderJson(Engine::parse($source)));
             $this->assertIsArray($doc);
             $bridge = new ProseMirrorToCarve();
             ['tree' => $tree, 'pointers' => $own] = $bridge->toTreeWithOrigins($doc);
@@ -92,7 +94,7 @@ final class PointersTest extends TestCase
                 $nodes++;
             }
             try {
-                $written = Carve::write($tree);
+                $written = Carve::write(Opts::doc($tree));
             } catch (CarveWriteError) {
                 continue;
             }

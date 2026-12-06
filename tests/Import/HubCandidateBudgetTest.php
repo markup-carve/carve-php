@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -31,7 +32,7 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $line = str_repeat('[', self::BOUND);
 
-        $this->assertSame($line . "\n", Carve::importDocument($line . "\n", ['from' => $from])->source);
+        $this->assertSame($line . "\n", Carve::importDocument($line . "\n", ...Opts::import(['from' => $from]))->source);
     }
 
     #[DataProvider('formats')]
@@ -40,7 +41,7 @@ final class HubCandidateBudgetTest extends TestCase
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage($from . ': an inline block holds more than ' . self::BOUND);
 
-        Carve::importDocument(str_repeat('[', self::BOUND + 1) . "\n", ['from' => $from]);
+        Carve::importDocument(str_repeat('[', self::BOUND + 1) . "\n", ...Opts::import(['from' => $from]));
     }
 
     #[DataProvider('formats')]
@@ -48,14 +49,14 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument(self::lines(str_repeat('a*', self::BOUND + 1), "\n"), ['from' => $from]);
+        Carve::importDocument(self::lines(str_repeat('a*', self::BOUND + 1), "\n"), ...Opts::import(['from' => $from]));
     }
 
     public function testCountsLineBreaks(): void
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument(str_repeat("a\n", self::BOUND + 2), ['from' => 'gfm']);
+        Carve::importDocument(str_repeat("a\n", self::BOUND + 2), ...Opts::import(['from' => 'gfm']));
     }
 
     #[DataProvider('formats')]
@@ -63,7 +64,7 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument('> ' . self::lines(str_repeat('[', self::BOUND + 1), "\n"), ['from' => $from]);
+        Carve::importDocument('> ' . self::lines(str_repeat('[', self::BOUND + 1), "\n"), ...Opts::import(['from' => $from]));
     }
 
     #[DataProvider('formats')]
@@ -71,7 +72,7 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $source = str_repeat('[', self::BOUND) . "\n\n" . str_repeat('[', self::BOUND) . "\n";
 
-        $this->assertSame($source, Carve::importDocument($source, ['from' => $from])->source);
+        $this->assertSame($source, Carve::importDocument($source, ...Opts::import(['from' => $from]))->source);
     }
 
     #[DataProvider('formats')]
@@ -79,13 +80,13 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $source = str_repeat('[', self::BOUND - 384) . "\n# " . str_repeat('[', 500) . "\n";
 
-        $this->assertStringEndsWith(str_repeat('[', 500) . "\n", Carve::importDocument($source, ['from' => $from])->source);
+        $this->assertStringEndsWith(str_repeat('[', 500) . "\n", Carve::importDocument($source, ...Opts::import(['from' => $from]))->source);
     }
 
     public function testCountsEachTightListItemOnItsOwn(): void
     {
         $item = '- [a](b) [c](d) ' . str_repeat('*', 64) . "\n";
-        $result = Carve::importDocument(str_repeat($item, intdiv(2 * self::BOUND, 70)), ['from' => 'gfm']);
+        $result = Carve::importDocument(str_repeat($item, intdiv(2 * self::BOUND, 70)), ...Opts::import(['from' => 'gfm']));
 
         $this->assertStringStartsWith('- [a](b) [c](d) ', $result->source);
     }
@@ -95,7 +96,7 @@ final class HubCandidateBudgetTest extends TestCase
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage('nesting limits');
 
-        Carve::importDocument(str_repeat(str_repeat('>', 210) . ' ' . str_repeat('[', 80) . "\n", 3000), ['from' => 'gfm']);
+        Carve::importDocument(str_repeat(str_repeat('>', 210) . ' ' . str_repeat('[', 80) . "\n", 3000), ...Opts::import(['from' => 'gfm']));
     }
 
     public function testRefusesATableRowPastTheBound(): void
@@ -103,12 +104,12 @@ final class HubCandidateBudgetTest extends TestCase
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage('inline candidate positions');
 
-        Carve::importDocument("| a |\n|---|\n| " . str_repeat('[', self::BOUND + 1) . " |\n", ['from' => 'gfm']);
+        Carve::importDocument("| a |\n|---|\n| " . str_repeat('[', self::BOUND + 1) . " |\n", ...Opts::import(['from' => 'gfm']));
     }
 
     public function testKeepsATableRowAtTheBound(): void
     {
-        $result = Carve::importDocument("| a |\n|---|\n|" . str_repeat('[', self::BOUND - 2) . "|\n", ['from' => 'gfm']);
+        $result = Carve::importDocument("| a |\n|---|\n|" . str_repeat('[', self::BOUND - 2) . "|\n", ...Opts::import(['from' => 'gfm']));
 
         $this->assertStringContainsString(str_repeat('[', self::BOUND - 2), $result->source);
     }
@@ -117,14 +118,14 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $source = "```\n" . str_repeat('[*_', self::BOUND) . "\n```\n";
 
-        $this->assertSame($source, Carve::importDocument($source, ['from' => 'gfm'])->source);
+        $this->assertSame($source, Carve::importDocument($source, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testDoesNotCountTheInfoStringOfAFence(): void
     {
         $source = '```' . str_repeat('*', self::BOUND + 1) . "\nhello\n```\n";
 
-        $this->assertStringContainsString('hello', Carve::importDocument($source, ['from' => 'gfm'])->source);
+        $this->assertStringContainsString('hello', Carve::importDocument($source, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     #[DataProvider('formats')]
@@ -132,7 +133,7 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument("a\n# " . str_repeat('[', self::BOUND + 1) . "\n", ['from' => $from]);
+        Carve::importDocument("a\n# " . str_repeat('[', self::BOUND + 1) . "\n", ...Opts::import(['from' => $from]));
     }
 
     #[DataProvider('formats')]
@@ -140,7 +141,7 @@ final class HubCandidateBudgetTest extends TestCase
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument("a\n> " . str_repeat('[', self::BOUND + 1) . "\n", ['from' => $from]);
+        Carve::importDocument("a\n> " . str_repeat('[', self::BOUND + 1) . "\n", ...Opts::import(['from' => $from]));
     }
 
     public function testRefusesBeforeTheLibraryParsesInlines(): void
@@ -149,7 +150,7 @@ final class HubCandidateBudgetTest extends TestCase
         memory_reset_peak_usage();
         $before = memory_get_peak_usage();
         try {
-            Carve::importDocument($source, ['from' => 'gfm']);
+            Carve::importDocument($source, ...Opts::import(['from' => 'gfm']));
             $this->fail('not refused');
         } catch (ImportInputError) {
         }

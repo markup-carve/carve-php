@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
@@ -26,7 +27,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         foreach ($uses as $index => $use) {
             self::assertSame($index < 10, isset($use->f['expansion']));
         }
-        self::assertSame(Carve::toHtml($source), Carve::render($document));
+        self::assertSame(Carve::toHtml($source), Carve::render(Opts::doc($document)));
     }
 
     public function testEncoderBudgetsExtensionChildrenOutsideTheResolutionView(): void

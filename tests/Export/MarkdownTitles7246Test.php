@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +45,7 @@ final class MarkdownTitles7246Test extends TestCase
 
         self::assertSame(
             "[a](/child \"child\")\n",
-            Carve::writeTo('markdown', Carve::parse("[r]: /root {title=\"root\"}\n\n{{ a.crv }}\n", $options)),
+            Carve::writeTo('markdown', Carve::parse("[r]: /root {title=\"root\"}\n\n{{ a.crv }}\n", Opts::of($options))),
         );
     }
 }

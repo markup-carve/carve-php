@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\SimpleGfm;
@@ -60,7 +61,7 @@ final class SimpleGfm7202Test extends TestCase
         $input = "|= Key |= Name |\n" . str_repeat("| r0 | alpha | *v0* | `c` |\n", 5000);
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage('inline candidate positions');
-        Carve::importDocument($input, ['from' => 'gfm']);
+        Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
     }
 
     public function testLongTableRowKeepsInlineCandidateLimit(): void
@@ -69,7 +70,7 @@ final class SimpleGfm7202Test extends TestCase
         self::assertNull(SimpleGfm::import($input));
         $this->expectException(ImportInputError::class);
         $this->expectExceptionMessage('inline candidate positions');
-        Carve::importDocument($input, ['from' => 'gfm']);
+        Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
     }
 
     private static function row(array $cells): string
@@ -82,8 +83,8 @@ final class SimpleGfm7202Test extends TestCase
         if ($directExpected) {
             self::assertNotNull(SimpleGfm::import($input), $input);
         }
-        $direct = Carve::importDocument($input, ['from' => 'gfm']);
-        $hub = Carve::importDocument($input, ['from' => 'gfm', 'strictLosses' => false]);
+        $direct = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
+        $hub = Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'strictLosses' => false]));
         self::assertSame($hub->source, $direct->source, $input);
         self::assertEquals($hub->document, $direct->document, $input);
         self::assertEquals($hub->diagnostics, $direct->diagnostics, $input);

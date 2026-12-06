@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -108,8 +109,8 @@ final class BareParagraphImageRunTest extends TestCase
     public function testTightListRoundTripsUnderRoundtrip(): void
     {
         $source = "- ![](i.png)![](j.png)\n- c\n";
-        $html = Carve::render($source, ['roundtrip' => true]);
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
         self::assertStringContainsString('<ul data-carve-tight>', $html);
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source, ['roundtrip' => true]));
+        self::assertSame($html, Carve::render(Carve::importHtml($html)->source, ...Opts::render(['roundtrip' => true])));
     }
 }

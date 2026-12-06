@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +36,7 @@ final class HtmlEmptyItem7157Test extends TestCase
     #[DataProvider('provider')]
     public function testImport(string $html, string $source, string $rendered): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
@@ -44,12 +45,12 @@ final class HtmlEmptyItem7157Test extends TestCase
 
     public function testEmptyTaskItemKeepsItsMark(): void
     {
-        $this->assertSame("- [ ] %%\n", Carve::importDocument('<ul><li><input type="checkbox"></li></ul>', ['from' => 'html'])->source);
+        $this->assertSame("- [ ] %%\n", Carve::importDocument('<ul><li><input type="checkbox"></li></ul>', ...Opts::import(['from' => 'html']))->source);
     }
 
     public function testItemOfAnEmptyList(): void
     {
-        $result = Carve::importDocument('<ul><li><ul></ul></li></ul>', ['from' => 'html']);
+        $result = Carve::importDocument('<ul><li><ul></ul></li></ul>', ...Opts::import(['from' => 'html']));
 
         $this->assertSame("- %%\n", $result->source);
         $this->assertSame(['import-structure-repaired'], array_map(static fn ($d): string => $d->code, $result->diagnostics));

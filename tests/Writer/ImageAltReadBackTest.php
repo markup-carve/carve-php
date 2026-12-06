@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,7 +41,7 @@ final class ImageAltReadBackTest extends TestCase
         $image = ['type' => 'image', 'src' => 'u', 'alt' => 'a [^n][a](b]) b'];
         $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame([], $result->diagnostics);
         $read = json_decode(Carve::toJson($result->source), true)['children'][0]['children'];
         $this->assertSame([['image', 'a [^n][a](b]) b']], array_map(static fn (array $n): array => [$n['type'], $n['alt'] ?? null], $read));
@@ -52,7 +53,7 @@ final class ImageAltReadBackTest extends TestCase
         $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['alt'] = 'updated';
 
-        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write($tree, $parsed->layout));
+        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write(Opts::doc($tree), $parsed->layout));
     }
 
     public function testADecorativeReferenceImageReportsTheLoss(): void
@@ -61,7 +62,7 @@ final class ImageAltReadBackTest extends TestCase
         $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['decorative'] = true;
 
-        $result = Carve::writeWithDiagnostics($tree, $parsed->layout);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree), $parsed->layout);
         $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
     }
 }

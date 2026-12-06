@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class DjotNoteHeadingIds7053Test extends TestCase
 
     public function testNoteHeadingKeepsItsDjotId(): void
     {
-        $source = Carve::importDocument(self::INPUT, ['from' => 'djot'])->source;
+        $source = Carve::importDocument(self::INPUT, ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertStringContainsString("[^n]: {#a-1}\n  = a\n", $source);
         $this->assertStringNotContainsString('{#a}', $source);
@@ -48,7 +49,7 @@ final class DjotNoteHeadingIds7053Test extends TestCase
     {
         $this->assertStringContainsString(
             "[^n]: > {#a-1}\n  > = a\n",
-            Carve::importDocument("# a\n\n- r[^n]\n\n  [^n]: > # a\n\n# a\n", ['from' => 'djot'])->source,
+            Carve::importDocument("# a\n\n- r[^n]\n\n  [^n]: > # a\n\n# a\n", ...Opts::import(['from' => 'djot']))->source,
         );
     }
 
@@ -56,7 +57,7 @@ final class DjotNoteHeadingIds7053Test extends TestCase
     {
         $this->assertStringContainsString(
             "[^n]: {#a-2}\n  = a\n",
-            Carve::importDocument("[x]{#a} and [y]{#a-1}\n\np[^n]\n\n[^n]: # a\n", ['from' => 'djot'])->source,
+            Carve::importDocument("[x]{#a} and [y]{#a-1}\n\np[^n]\n\n[^n]: # a\n", ...Opts::import(['from' => 'djot']))->source,
         );
     }
 
@@ -64,7 +65,7 @@ final class DjotNoteHeadingIds7053Test extends TestCase
     {
         $this->assertStringContainsString(
             "[^n]: {#x-y-z}\n",
-            Carve::importDocument("p[^n]\n\n[^n]: # x \"y\" 'z'\n", ['from' => 'djot'])->source,
+            Carve::importDocument("p[^n]\n\n[^n]: # x \"y\" 'z'\n", ...Opts::import(['from' => 'djot']))->source,
         );
     }
 }

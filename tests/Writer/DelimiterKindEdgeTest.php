@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use PHPUnit\Framework\TestCase;
@@ -18,7 +19,7 @@ final class DelimiterKindEdgeTest extends TestCase
     {
         $source = "^[/\\`[`[/[^-]]][<] and [lck \\[i0][k] text \\/i0 [c][]\n";
 
-        $result = Carve::formatWithDiagnostics($source, ['normalize' => true]);
+        $result = Carve::formatWithDiagnostics($source, Opts::of(['normalize' => true]));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame("^\\[\\/\\`[\\`\\[\\/[^-]\\]][<] and [lck \\[i0][k] text \\/i0 [c][]\n", $result->source);

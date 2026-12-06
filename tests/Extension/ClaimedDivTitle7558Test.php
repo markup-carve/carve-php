@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\FencedRender;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,8 +55,8 @@ final class ClaimedDivTitle7558Test extends TestCase
     {
         foreach (self::TITLES as $title) {
             $text = Carve::format(self::DEFINITIONS . str_replace('%s', $title, $form));
-            $this->assertSame($text, Carve::format($text, self::OPTIONS));
-            $written = Carve::writeWithDiagnostics(Carve::parse($text, self::OPTIONS));
+            $this->assertSame($text, Carve::format($text, Opts::of(self::OPTIONS)));
+            $written = Carve::writeWithDiagnostics(Carve::parse($text, Opts::of(self::OPTIONS)));
             $this->assertSame([$text, []], [$written->source, $written->diagnostics]);
         }
     }
@@ -72,11 +73,11 @@ final class ClaimedDivTitle7558Test extends TestCase
      */
     public function testWritesTheFallbackWhereTheRecordedTitleIsNotCanonical(): void
     {
-        $tree = json_decode(Carve::toJson("::: details \"T\"\nx\n:::\n", self::OPTIONS), true);
+        $tree = json_decode(Carve::toJson("::: details \"T\"\nx\n:::\n", Opts::of(self::OPTIONS)), true);
         foreach (['a "b"', 'a "b" [c]', 'a" [b] "', "a\nb", '{*b*}', ' x ', 'a" [b', 'a\\\\" [b', 'a\\'] as $title) {
             $tree['children'][0]['source']['title'] = $title;
             foreach ([[], self::OPTIONS] as $options) {
-                $written = Carve::writeWithDiagnostics($tree, null, $options);
+                $written = Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($options));
                 $this->assertSame("*T*\n\nx\n", $written->source, $title);
                 $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $written->diagnostics));
             }
@@ -91,6 +92,6 @@ final class ClaimedDivTitle7558Test extends TestCase
      */
     private static function node(string $source, array $options = self::OPTIONS): array
     {
-        return json_decode(Carve::toJson($source, $options), true)['children'][0];
+        return json_decode(Carve::toJson($source, Opts::of($options)), true)['children'][0];
     }
 }

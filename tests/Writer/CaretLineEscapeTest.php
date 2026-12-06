@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,11 +37,11 @@ final class CaretLineEscapeTest extends TestCase
         if ($case['kind'] === 'write') {
             $tree = $case['tree'];
             $this->assertIsArray($tree);
-            $result = Carve::writeWithDiagnostics($tree, null, $options);
+            $result = Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($options));
         } else {
             $input = $case['input'];
             $this->assertIsString($input);
-            $result = Carve::formatWithDiagnostics($input, $options);
+            $result = Carve::formatWithDiagnostics($input, Opts::of($options));
         }
         $this->assertSame($expected['carve'], $result->source);
         $this->assertSame([], $result->diagnostics);

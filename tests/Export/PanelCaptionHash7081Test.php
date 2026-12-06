@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -40,7 +41,7 @@ final class PanelCaptionHash7081Test extends TestCase
                                 self::assertMatchesRegularExpression('/^\\\\#(?:[ \t]|$)/', $line, $source);
                             }
                         }
-                        $back = Carve::parse(Carve::importDocument($output, ['from' => 'gfm'])->source);
+                        $back = Carve::parse(Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source);
                         self::assertNotContains('heading', array_map(static fn ($n): string => $n->type, $back->children ?? []), $source);
                         $checked++;
                     }
@@ -56,7 +57,7 @@ final class PanelCaptionHash7081Test extends TestCase
         foreach (['#', '# x', '## y', '- x', '+ x', '> x', '1. x', '***'] as $starter) {
             for ($pad = 0; $pad < 36; $pad++) {
                 $output = Carve::writeTo('markdown', Carve::parse(self::group('| a |', $starter . str_repeat(' z', $pad))));
-                $back = Carve::parse(Carve::importDocument($output, ['from' => 'gfm'])->source);
+                $back = Carve::parse(Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source);
                 $types = array_map(static fn ($n): string => $n->type, $back->children ?? []);
                 self::assertSame(['table', 'paragraph', 'paragraph'], $types, $starter);
                 $checked++;

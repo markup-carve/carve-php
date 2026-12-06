@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
@@ -33,15 +34,15 @@ final class SpecRulingsTest extends TestCase
 
     public function testC2H143InlineFootnoteIsSilentInDegradedBlock(): void
     {
-        $this->assertSame('<p># a b</p>', Carve::toHtml('# a^[note] b', ['profile' => 'minimal']));
-        $this->assertSame('<p># a x b</p>', Carve::toHtml('# a *x^[note]* b', ['profile' => 'minimal']));
+        $this->assertSame('<p># a b</p>', Carve::toHtml('# a^[note] b', ...Opts::render(['profile' => 'minimal'])));
+        $this->assertSame('<p># a x b</p>', Carve::toHtml('# a *x^[note]* b', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H034FirstDegradedParagraphIsBareInTightItem(): void
     {
         $source = "- | t |\n  ^ cap\n- b";
         $expected = "<ul>\n  <li>t\n    <p>cap</p>\n  </li>\n  <li>b</li>\n</ul>";
-        $this->assertSame($expected, Carve::toHtml($source, ['profile' => 'minimal']));
+        $this->assertSame($expected, Carve::toHtml($source, ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2B093GluedCellPrefixMergesClasses(): void
@@ -86,7 +87,7 @@ final class SpecRulingsTest extends TestCase
 
     public function testC2H064TablePanelKeepsTableAttributes(): void
     {
-        $html = Carve::toHtml("::: figure\n{#t}\n| a |\n^ Cap\n:::", ['sourceLines' => true]);
+        $html = Carve::toHtml("::: figure\n{#t}\n| a |\n^ Cap\n:::", ...Opts::render(['sourceLines' => true]));
         $this->assertStringContainsString('<figure class="carve-figure-panel" data-source-line="2">', $html);
         $this->assertStringContainsString('<table id="t" data-source-line="2">', $html);
         $this->assertSame(1, substr_count($html, 'id="t"'));
@@ -194,8 +195,8 @@ final class SpecRulingsTest extends TestCase
     {
         $src = '# Ab';
         $default = json_decode(Carve::toJson($src), true, 512, JSON_THROW_ON_ERROR);
-        $off = json_decode(Carve::toJson($src, ['headingIds' => 'off']), true, 512, JSON_THROW_ON_ERROR);
-        $lower = json_decode(Carve::toJson($src, ['headingIds' => 'lower']), true, 512, JSON_THROW_ON_ERROR);
+        $off = json_decode(Carve::toJson($src, Opts::of(['headingIds' => 'off'])), true, 512, JSON_THROW_ON_ERROR);
+        $lower = json_decode(Carve::toJson($src, Opts::of(['headingIds' => 'lower'])), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('Ab', $default['children'][0]['generatedId']);
         $this->assertArrayNotHasKey('generatedId', $off['children'][0]);
         $this->assertSame('ab', $lower['children'][0]['generatedId']);
@@ -220,10 +221,10 @@ final class SpecRulingsTest extends TestCase
         $src = '@ann.b and #topic';
         $social = ['mentionUrl' => 'https://x.org/u/{name}'];
         $this->assertSame('<p><a class="mention" href="https://x.org/u/ann.b">@ann.b</a> and '
-            . '<span class="tag"><strong>#topic</strong></span></p>', Carve::toHtml($src, ['social' => $social]));
+            . '<span class="tag"><strong>#topic</strong></span></p>', Carve::toHtml($src, ...Opts::render(['social' => $social])));
         $this->assertSame(
             '<p><span class="mention"><strong>@ann.b</strong></span></p>',
-            Carve::toHtml('@ann.b', ['social' => $social, 'profile' => 'minimal']),
+            Carve::toHtml('@ann.b', ...Opts::render(['social' => $social, 'profile' => 'minimal'])),
         );
     }
 
@@ -238,11 +239,11 @@ final class SpecRulingsTest extends TestCase
         $this->assertSame(
             '<p><span class="mention"><strong>@ann</strong></span> and '
                 . '<span class="tag"><strong>#topic</strong></span></p>',
-            Carve::toHtml('@ann and #topic', ['social' => $social]),
+            Carve::toHtml('@ann and #topic', ...Opts::render(['social' => $social])),
         );
         $this->assertStringContainsString(
             '<span class="mention"><strong>@ann</strong></span>',
-            Carve::toHtml('@ann', ['social' => $social, 'profile' => 'comment']),
+            Carve::toHtml('@ann', ...Opts::render(['social' => $social, 'profile' => 'comment'])),
         );
     }
 
@@ -323,7 +324,7 @@ final class SpecRulingsTest extends TestCase
         $src = "![i](a.png)\n^ Figure #: cap\n\n| t |\n^ Table #: tc";
         $this->assertSame(
             "<p>[img: i]</p>\n<p>Figure 1: cap</p>\n<p>t</p>\n<p>Table 1: tc</p>",
-            Carve::toHtml($src, ['profile' => 'comment']),
+            Carve::toHtml($src, ...Opts::render(['profile' => 'comment'])),
         );
     }
 
@@ -469,7 +470,7 @@ final class SpecRulingsTest extends TestCase
         $src = "## Sub *em* `code`\n\n[Sub em code][] and </#Sub-em-code>";
         $this->assertSame(
             "<p>## Sub em code</p>\n<p>[Sub em code][] and Sub em code</p>",
-            Carve::toHtml($src, ['profile' => 'comment']),
+            Carve::toHtml($src, ...Opts::render(['profile' => 'comment'])),
         );
     }
 
@@ -558,7 +559,7 @@ final class SpecRulingsTest extends TestCase
         $src = "![i](a.png)\n^ a `x` b $`m`\n\n> q `c` $`n`\n\np $`k`";
         $this->assertSame(
             "<p>[img: i]</p>\n<p>a x b m</p>\n<p>&gt; q c n</p>\n<p>p k</p>",
-            Carve::toHtml($src, ['profile' => 'minimal']),
+            Carve::toHtml($src, ...Opts::render(['profile' => 'minimal'])),
         );
     }
 
@@ -574,7 +575,7 @@ final class SpecRulingsTest extends TestCase
     {
         $this->assertSame(
             "<p><strong>_<sup>a\nb</sup>_</strong></p>",
-            Carve::toHtml("*_{^a\n{%%}\nb^}_*", ['profile' => 'minimal']),
+            Carve::toHtml("*_{^a\n{%%}\nb^}_*", ...Opts::render(['profile' => 'minimal'])),
         );
     }
 

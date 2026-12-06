@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -67,6 +68,6 @@ final class GfmAdmonitionCarriers7217Test extends TestCase
 
     private static function fromGfm(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'gfm'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
     }
 }

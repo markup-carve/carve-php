@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -38,7 +40,7 @@ final class RoundTripTest extends TestCase
         ];
         $renderer = new ProseMirrorRenderer();
         foreach ($sources as $id => $source) {
-            $json = $renderer->renderJson(Carve::parse($source));
+            $json = $renderer->renderJson(Engine::parse($source));
             $this->assertStringContainsString('{"type":"carveSoftBreak","attrs":{"carve":null}', $json, $id);
             $this->assertStringNotContainsString('soft_break', $json, $id);
         }
@@ -75,7 +77,7 @@ final class RoundTripTest extends TestCase
         $failures = [];
         $types = [];
         foreach ($sources as $id => $source) {
-            $tree = Carve::parse($source);
+            $tree = Engine::parse($source);
             $expected = json_decode(Carve::encodeTree($tree), true);
             array_walk_recursive($expected, static function (mixed $value, string|int $key) use (&$types): void {
                 if ($key === 'type' && is_string($value)) {
@@ -90,7 +92,7 @@ final class RoundTripTest extends TestCase
                 continue;
             }
             try {
-                $direct = Carve::write($tree);
+                $direct = Carve::write(Opts::doc($tree));
             } catch (CarveWriteError) {
                 continue;
             }

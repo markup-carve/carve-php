@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Writer;
@@ -52,7 +54,7 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
         self::assertNotNull($span);
         $span->f['value'] = "a\n```\nb";
 
-        $codes = array_map(fn ($d): string => $d->code, Carve::writeWithDiagnostics($tree)->diagnostics);
+        $codes = array_map(fn ($d): string => $d->code, Carve::writeWithDiagnostics(Opts::doc($tree))->diagnostics);
 
         self::assertContains('field-unspellable', $codes);
     }
@@ -89,6 +91,6 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return TreeEncoder::decodedForWriter(Carve::parse($source));
+        return TreeEncoder::decodedForWriter(Engine::parse($source));
     }
 }

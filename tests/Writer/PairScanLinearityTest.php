@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,7 +44,7 @@ final class PairScanLinearityTest extends TestCase
         $small = self::source($unit, $tail, 250);
         $large = self::source($unit, $tail, 2000);
         $options = ['upgrade' => true];
-        $excess = Linearity::excess(static fn () => Carve::lint($small, $options), static fn () => Carve::lint($large, $options), 8, 1);
+        $excess = Linearity::excess(static fn () => Carve::lint($small, Opts::of($options)), static fn () => Carve::lint($large, Opts::of($options)), 8, 1);
 
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }

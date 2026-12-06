@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class ListTableClaimTest extends TestCase
      */
     private static function html(string $source): string
     {
-        return Carve::toHtml($source, ['extensions' => ['carve.listTable'], 'renderers' => ['carve.listTable' => 'standard']]);
+        return Carve::toHtml($source, ...Opts::render(['extensions' => ['carve.listTable'], 'renderers' => ['carve.listTable' => 'standard']]));
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -63,7 +64,7 @@ final class StockTiptapTest extends TestCase
     private function assertSavesAsItsSourceParses(array $doc, string $label = ''): string
     {
         $tree = (new ProseMirrorToCarve())->toTree($doc);
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
         $parsed = Kit::decode(Carve::encodeTree(Carve::parse($source)));
         $this->assertTrue(TreeEquality::equal(self::arrays($parsed), self::arrays($tree)), $label . "\n" . $source);
 
@@ -78,7 +79,7 @@ final class StockTiptapTest extends TestCase
         ]);
 
         $this->assertSame("|= a |= b |\n| merged | < |\n", $this->assertSavesAsItsSourceParses($doc));
-        $this->assertStringContainsString('<td colspan="2">merged</td>', Carve::render((new ProseMirrorToCarve())->toTree($doc)));
+        $this->assertStringContainsString('<td colspan="2">merged</td>', Carve::render(Opts::doc((new ProseMirrorToCarve())->toTree($doc))));
     }
 
     public function testARowSpanStopsAtTheEndOfItsGroup(): void
@@ -189,7 +190,7 @@ final class StockTiptapTest extends TestCase
 
     public function testTheRendererResolvesTheTreeItIsGiven(): void
     {
-        $tree = Carve::importDocument("| a | b |\n|---|---:|\n| 1 | 2 |\n", ['from' => 'gfm'])->tree;
+        $tree = Carve::importDocument("| a | b |\n|---|---:|\n| 1 | 2 |\n", ...Opts::import(['from' => 'gfm']))->tree;
         $before = Carve::encodeTree($tree);
         $columns = (new ProseMirrorRenderer())->render($tree)['content'][0]['attrs']['carve']['columns'];
 

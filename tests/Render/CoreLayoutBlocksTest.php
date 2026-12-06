@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\CoreLayout;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,7 +54,7 @@ final class CoreLayoutBlocksTest extends TestCase
             '</section>',
         ]);
         self::assertSame($expected, CoreLayout::render($source));
-        self::assertSame($expected, Carve::render($source, ['strictLosses' => false]));
+        self::assertSame($expected, Carve::render($source, ...Opts::render(['strictLosses' => false])));
     }
 
     /**
@@ -83,7 +84,7 @@ final class CoreLayoutBlocksTest extends TestCase
     {
         $html = CoreLayout::render($source);
         self::assertNotNull($html);
-        self::assertSame(Carve::render($source, ['strictLosses' => false]), $html);
+        self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html);
         self::assertSame($html, Carve::render($source));
     }
 
@@ -110,7 +111,7 @@ final class CoreLayoutBlocksTest extends TestCase
     {
         $html = CoreLayout::render($source);
         self::assertNotNull($html);
-        self::assertSame(Carve::render($source, ['strictLosses' => false]), $html);
+        self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html);
     }
 
     /**
@@ -203,7 +204,7 @@ final class CoreLayoutBlocksTest extends TestCase
                 continue;
             }
             $accepted++;
-            self::assertSame(Carve::render($source, ['strictLosses' => false]), $html, json_encode($source) ?: '');
+            self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html, json_encode($source) ?: '');
         }
         self::assertGreaterThan(100, $accepted);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Linearity;
@@ -111,6 +112,6 @@ final class BacktickKindReadBackTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return TreeEncoder::decodedForWriter(Carve::parse($source));
+        return TreeEncoder::decodedForWriter(Engine::parse($source));
     }
 }

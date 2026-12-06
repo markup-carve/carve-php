@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -109,7 +110,7 @@ final class DjotHeadingIds6592Test extends TestCase
     #[DataProvider('references')]
     public function testImport(string $input, string $expected, array $codes): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame($codes, array_map(static fn (Diagnostic $entry): string => $entry->code, $result->diagnostics));

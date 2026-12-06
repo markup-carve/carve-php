@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,18 +28,18 @@ final class DjotQuotedCommentPort7042Test extends TestCase
     #[DataProvider('rows')]
     public function testQuotedRefusedCommentsKeepTheirText(string $djot, string $source): void
     {
-        $this->assertSame($source, Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $this->assertSame($source, Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testTheLiteralQuoteMarkRenders(): void
     {
-        $source = Carve::importDocument("> {% a\n> b %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("> {% a\n> b %}\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame("<blockquote><p>{% a\n&gt; b %}</p></blockquote>", Carve::render($source));
     }
 
     public function testTheOuterQuoteKeepsTheRefusedLines(): void
     {
-        $source = Carve::importDocument("> > inner\n> {% c %\n> tail\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("> > inner\n> {% c %\n> tail\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame(
             "<blockquote>\n  <blockquote><p>inner</p></blockquote>\n  <p>{% c %\n&gt; tail</p>\n</blockquote>",
             Carve::render($source),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -53,8 +54,8 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertStringContainsString("> x\n:::\n", $written->source);
 
-        $original = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $readBack = TreeEncoder::decodedForWriter(Carve::parse($written->source));
+        $original = TreeEncoder::decodedForWriter(Engine::parse($source));
+        $readBack = TreeEncoder::decodedForWriter(Engine::parse($written->source));
         unset($original['srcByteLength'], $readBack['srcByteLength']);
         self::assertSame($original, $readBack);
     }
@@ -98,8 +99,8 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         self::assertSame(array_fill(0, 200, 'unclosed-container-fence'), $written->codes());
         self::assertStringContainsString("> \\::::\n> \\:::\n", $written->source);
 
-        $original = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $readBack = TreeEncoder::decodedForWriter(Carve::parse($written->source));
+        $original = TreeEncoder::decodedForWriter(Engine::parse($source));
+        $readBack = TreeEncoder::decodedForWriter(Engine::parse($written->source));
         unset($original['srcByteLength'], $readBack['srcByteLength']);
         self::assertSame($original, $readBack);
     }

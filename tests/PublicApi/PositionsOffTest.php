@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -22,8 +23,8 @@ final class PositionsOffTest extends TestCase
 
         self::assertStringContainsString('"pos":', Carve::encodeTree($withPositions));
         self::assertStringNotContainsString('"pos":', $json);
-        self::assertSame(Carve::render($withPositions), Carve::render($withoutPositions));
-        self::assertSame(Carve::write($withPositions), Carve::write($withoutPositions));
+        self::assertSame(Carve::render(Opts::doc($withPositions)), Carve::render(Opts::doc($withoutPositions)));
+        self::assertSame(Carve::write(Opts::doc($withPositions)), Carve::write(Opts::doc($withoutPositions)));
         self::assertSame($json, Carve::encodeTree(Carve::parseWithDiagnostics($source, positions: false)->tree));
         self::assertSame($json, Carve::encodeTree(Carve::parseWithLayout($source, positions: false)->tree));
     }
@@ -34,14 +35,14 @@ final class PositionsOffTest extends TestCase
         $typed = new Options(headingIds: HeadingIds::Lower);
         $legacy = ['headingIds' => 'lower'];
 
-        self::assertSame(Carve::encodeTree(Carve::parse($source, $legacy)), Carve::encodeTree(Carve::parse($source, $typed)));
+        self::assertSame(Carve::encodeTree(Carve::parse($source, Opts::of($legacy))), Carve::encodeTree(Carve::parse($source, Opts::of($typed))));
         self::assertSame(
-            Carve::encodeTree(Carve::parseWithDiagnostics($source, $legacy)->tree),
-            Carve::encodeTree(Carve::parseWithDiagnostics($source, $typed)->tree),
+            Carve::encodeTree(Carve::parseWithDiagnostics($source, Opts::of($legacy))->tree),
+            Carve::encodeTree(Carve::parseWithDiagnostics($source, Opts::of($typed))->tree),
         );
         self::assertSame(
-            Carve::encodeTree(Carve::parseWithLayout($source, $legacy)->tree),
-            Carve::encodeTree(Carve::parseWithLayout($source, $typed)->tree),
+            Carve::encodeTree(Carve::parseWithLayout($source, Opts::of($legacy))->tree),
+            Carve::encodeTree(Carve::parseWithLayout($source, Opts::of($typed))->tree),
         );
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class UnspelledLocalGroups6328Test extends TestCase
         );
         $tree['children'][] = self::paragraph(self::text('Close ['), self::ruby('漢字', 'kanji'), self::text(']'));
 
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame(
             "= Title words\n\nPlain words, more words.\n\n{*a *\"x\"*}\n\nSee [a link](/u) here.\n\n"
@@ -44,7 +45,7 @@ final class UnspelledLocalGroups6328Test extends TestCase
         $tree = json_decode(Carve::encodeTree(Carve::parse("Some plain words.\n\nMore words, here\nand there.\n")), true);
         $tree['children'][] = self::paragraph(self::text('Ruby '), self::ruby('漢字', 'kanji'));
 
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame("Some plain words.\n\nMore words, here\nand there.\n\nRuby 漢字(kanji)\n", $written->source);
         $this->assertSame(['/children/2/children/1'], array_map(static fn ($d): string => (string)$d->path, $written->diagnostics));

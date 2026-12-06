@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -102,18 +103,18 @@ final class TypedCoreClauseTest extends TestCase
         if (isset($expected['refusal'])) {
             $this->expectException(Throwable::class);
             if ($case['kind'] === 'parse') {
-                Carve::parse($source, $options);
+                Carve::parse($source, Opts::of($options));
             } elseif (isset($case['tree'])) {
                 $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
                 HtmlRenderer::render($node, Options::from($options));
             } else {
-                Carve::toHtml($source, $options);
+                Carve::toHtml($source, ...Opts::render($options));
             }
 
             return;
         }
         if (isset($expected['children'])) {
-            $actual = json_decode(Carve::toJson($source, Corpus::parseOptions($options)), true, 4096, JSON_THROW_ON_ERROR);
+            $actual = json_decode(Carve::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
             if (in_array('C2-N-081', $case['clauses'], true)) {
                 self::assertTrue(TreeEquality::equal($expected['children'], $actual['children']));
             } else {
@@ -123,13 +124,13 @@ final class TypedCoreClauseTest extends TestCase
         }
         if (isset($expected['html'])) {
             if (isset($case['host']['documentTransforms'])) {
-                $result = Carve::renderWithDocumentTransforms($case['tree'] ?? $source, ClauseHost::documentTransforms($case), $options);
+                $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree'] ?? $source), ClauseHost::documentTransforms($case), ...Opts::render($options));
                 self::assertSame($expected['html'], $result->html);
             } elseif (isset($case['tree'])) {
                 $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
                 self::assertSame($expected['html'], HtmlRenderer::render($node, Options::from($options)));
             } else {
-                self::assertSame($expected['html'], Carve::renderWithDiagnostics($source, $options)->html);
+                self::assertSame($expected['html'], Carve::renderWithDiagnostics($source, ...Opts::render($options))->html);
             }
         }
         if (isset($expected['diagnostics']) || isset($expected['notReported'])) {
@@ -161,14 +162,14 @@ final class TypedCoreClauseTest extends TestCase
     private static function actualDiagnostics(array $case, ?string $source, array $options): array
     {
         if (isset($case['host']['documentTransforms'])) {
-            $result = Carve::renderWithDocumentTransforms($case['tree'] ?? $source, ClauseHost::documentTransforms($case), $options);
+            $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree'] ?? $source), ClauseHost::documentTransforms($case), ...Opts::render($options));
 
             return $result->diagnostics;
         }
         if (!isset($case['tree'])) {
             return $case['kind'] === 'parse'
-                ? Carve::parseWithDiagnostics($source, $options)->diagnostics
-                : Carve::renderWithDiagnostics($source, $options)->diagnostics;
+                ? Carve::parseWithDiagnostics($source, Opts::of($options))->diagnostics
+                : Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics;
         }
         $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
         [, $log] = HtmlRenderer::renderWithLog($node, Options::from($options));

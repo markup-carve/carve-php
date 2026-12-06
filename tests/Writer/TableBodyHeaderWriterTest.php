@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -37,6 +38,6 @@ final class TableBodyHeaderWriterTest extends TestCase
         $source = "{body-rows=1 body-header-cols=1}\n|= H | x |\n";
         $tree = Carve::parse($source);
 
-        self::assertSame($source, Carve::write($tree));
+        self::assertSame($source, Carve::write(Opts::doc($tree)));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,8 +39,8 @@ final class CappedWindow6038Test extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertSame($hash, hash('sha256', $written->source));
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($written->source)),
         ));
     }
 }

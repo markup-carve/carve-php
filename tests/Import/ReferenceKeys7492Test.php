@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -99,7 +100,7 @@ final class ReferenceKeys7492Test extends TestCase
     #[DataProvider('htmlProvider')]
     public function testReadsTheCarrierOnlyWhereALabelHoldsItsKey(string $html, string $source, int $ignored): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         $codes = array_column($result->diagnostics, 'code');
         $this->assertSame($source, $result->source);
         $this->assertCount($ignored, array_keys($codes, self::IGNORED, true));
@@ -111,8 +112,8 @@ final class ReferenceKeys7492Test extends TestCase
         $image = '<img src="javascript:x" alt="q" title="T" longdesc="/d"';
         $carried = '<p><a href="/o" data-carve-ref="a[b">x</a> ' . $image . ' data-carve-ref="a[b"></p>';
         $this->assertSame(
-            Carve::importDocument('<p><a href="/o">x</a> ' . $image . '></p>', ['from' => 'html'])->source,
-            Carve::importDocument($carried, ['from' => 'html'])->source,
+            Carve::importDocument('<p><a href="/o">x</a> ' . $image . '></p>', ...Opts::import(['from' => 'html']))->source,
+            Carve::importDocument($carried, ...Opts::import(['from' => 'html']))->source,
         );
     }
 
@@ -132,6 +133,6 @@ final class ReferenceKeys7492Test extends TestCase
     #[DataProvider('djotProvider')]
     public function testKeepsAnUnresolvedDjotReferenceAsText(string $input, string $source): void
     {
-        $this->assertSame($source, Carve::importDocument($input . "\n", ['from' => 'djot'])->source);
+        $this->assertSame($source, Carve::importDocument($input . "\n", ...Opts::import(['from' => 'djot']))->source);
     }
 }

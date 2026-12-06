@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -108,15 +109,15 @@ final class LineBlockVerseImportTest extends TestCase
 
     private function assertRoundTrip(string $source): void
     {
-        $html = Carve::toHtml($source, ['roundtrip' => true]);
+        $html = Carve::toHtml($source, ...Opts::render(['roundtrip' => true]));
         $back = $this->back($source);
 
         $this->assertStringNotContainsString("\u{00A0}", $back, $source);
-        $this->assertSame($html, Carve::toHtml($back, ['roundtrip' => true]), $source);
+        $this->assertSame($html, Carve::toHtml($back, ...Opts::render(['roundtrip' => true])), $source);
     }
 
     private function back(string $source): string
     {
-        return Carve::write(Carve::importHtml(Carve::toHtml($source, ['roundtrip' => true]))->tree);
+        return Carve::write(Carve::importHtml(Carve::toHtml($source, ...Opts::render(['roundtrip' => true])))->tree);
     }
 }

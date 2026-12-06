@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +39,7 @@ final class DjotNestedNoteOrder7353Test extends TestCase
     #[DataProvider('cases')]
     public function testNestedDefinitionsKeepAuthoredPlace(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         if (str_contains($input, '{.c}')) {

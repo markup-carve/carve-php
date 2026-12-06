@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Details;
@@ -55,17 +56,17 @@ final class CoreFallbackTest extends TestCase
     #[DataProvider('shapes')]
     public function testClaimsTheBlockWithoutADiagnostic(string $source, array $extensions, string $html): void
     {
-        $result = Carve::renderWithDiagnostics($source, ['extensions' => $extensions]);
+        $result = Carve::renderWithDiagnostics($source, ...Opts::render(['extensions' => $extensions]));
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($html, $result->html);
-        $json = Carve::encodeTree(Carve::parse($source, ['extensions' => $extensions]));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => $extensions])));
         $this->assertStringNotContainsString('"inline_extension"', (string)json_encode(self::at($json, '/children/0/fallback')));
     }
 
     public function testAnUnqualifiedInlineExtensionInTheFallbackIsItsCoreSpan(): void
     {
         $extensions = [Details::bundle()];
-        $tree = Carve::parse("::: details \"X\"\nY :foo[Z]{#i .c}.\n:::\n", ['extensions' => $extensions]);
+        $tree = Carve::parse("::: details \"X\"\nY :foo[Z]{#i .c}.\n:::\n", Opts::of(['extensions' => $extensions]));
         $json = Carve::encodeTree($tree);
         $this->assertSame('block_extension', self::at($json, '/children/0/type'));
         $this->assertSame(
@@ -75,7 +76,7 @@ final class CoreFallbackTest extends TestCase
             json_encode(self::at($json, '/children/0/fallback/1')),
         );
         $this->assertSame('inline_extension', self::at($json, '/children/0/slots/body/0/children/1/type'));
-        Carve::validateTree($tree, ['extensions' => $extensions]);
+        Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['extensions' => $extensions]));
     }
 
     /**

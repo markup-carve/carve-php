@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -56,7 +57,7 @@ final class PairAndAttributedOpenerTest extends TestCase
             putenv($mode === 'data' ? 'CARVE_LINT_RULES=data' : 'CARVE_LINT_RULES');
             try {
                 $findings = array_values(array_filter(
-                    Carve::lint($source, $options),
+                    Carve::lint($source, Opts::of($options)),
                     static fn ($finding): bool => $finding->code === $rule,
                 ));
                 self::assertSame($reported, $findings !== [], $mode . ': ' . $family . ': ' . $source);

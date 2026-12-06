@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\SmartQuotes;
@@ -28,7 +29,7 @@ final class SmartOffGeneratedText7132Test extends TestCase
         return Carve::renderWithDocumentTransforms(
             $input,
             $bundle->transforms(),
-            ['extensions' => [$bundle], 'smartTypography' => $smartTypography],
+            ...Opts::render(['extensions' => [$bundle], 'smartTypography' => $smartTypography]),
         )->html;
     }
 
@@ -43,13 +44,13 @@ final class SmartOffGeneratedText7132Test extends TestCase
             . "<input type=\"checkbox\" disabled aria-label=\"&quot;q&quot;\"> \"q\"</li>\n"
             . "  </ul>\n"
             . '</section>',
-            Carve::render(self::SOURCE, ['smartTypography' => false]),
+            Carve::render(Opts::doc(self::SOURCE), ...Opts::render(['smartTypography' => false])),
         );
     }
 
     public function testKeepsTheGlyphsWhileSmartTypographyIsOn(): void
     {
-        $html = Carve::render("# \"Q\" a--b\n\n</#Q-a-b>\n\n- [ ] \"q\"...\n", ['smartTypography' => true]);
+        $html = Carve::render("# \"Q\" a--b\n\n</#Q-a-b>\n\n- [ ] \"q\"...\n", ...Opts::render(['smartTypography' => true]));
         $this->assertStringContainsString('<a href="#Q-a-b">“Q” a–b</a>', $html);
         $this->assertStringContainsString('aria-label="“q”…"', $html);
     }
@@ -58,7 +59,7 @@ final class SmartOffGeneratedText7132Test extends TestCase
     {
         $this->assertStringContainsString(
             'aria-label="&quot;q&quot; a--b"',
-            Carve::render("- [ ] \"q\" a--b\n", ['smartTypography' => false, 'profile' => 'comment']),
+            Carve::render("- [ ] \"q\" a--b\n", ...Opts::render(['smartTypography' => false, 'profile' => 'comment'])),
         );
         $source = ":index[\"quoted\" term]\n\n::: index\n:::\n";
         $this->assertStringContainsString('aria-label="Back to &quot;quoted&quot; term"', self::indexed($source, false));
@@ -69,13 +70,13 @@ final class SmartOffGeneratedText7132Test extends TestCase
     {
         $this->assertStringContainsString(
             '<a href="#Q-it-s">"Q" it\'s</a>',
-            Carve::render(self::SOURCE, ['extensions' => [SmartQuotes::bundle('de')], 'smartTypography' => false]),
+            Carve::render(Opts::doc(self::SOURCE), ...Opts::render(['extensions' => [SmartQuotes::bundle('de')], 'smartTypography' => false])),
         );
     }
 
     public function testKeepsTheIdsAndTheHeadingReferencesOfEitherSpelling(): void
     {
-        $html = Carve::render("# \"Q\" a--b\n\n[“Q” a–b][]\n\n[\"Q\" a--b][]\n", ['smartTypography' => false]);
+        $html = Carve::render("# \"Q\" a--b\n\n[“Q” a–b][]\n\n[\"Q\" a--b][]\n", ...Opts::render(['smartTypography' => false]));
         $this->assertStringContainsString('<section id="Q-a-b">', $html);
         $this->assertSame(2, substr_count($html, '<a href="#Q-a-b">'));
     }
@@ -96,7 +97,7 @@ final class SmartOffGeneratedText7132Test extends TestCase
     public function testExportsTakeTheSource(string $target, string $expected): void
     {
         $tree = Carve::parse(self::SOURCE);
-        $this->assertStringContainsString($expected, Carve::writeTo($target, $tree, ['smartTypography' => false]));
-        $this->assertStringContainsString('“Q” it’s', Carve::writeTo($target, $tree, ['smartTypography' => true]));
+        $this->assertStringContainsString($expected, Carve::writeTo($target, $tree, Opts::of(['smartTypography' => false])));
+        $this->assertStringContainsString('“Q” it’s', Carve::writeTo($target, $tree, Opts::of(['smartTypography' => true])));
     }
 }

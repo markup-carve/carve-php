@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
@@ -37,7 +38,7 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     {
         $sidecar = json_decode(self::SIDECAR, false, 512, JSON_THROW_ON_ERROR);
         foreach ([[], ['annotations' => $sidecar]] as $options) {
-            $tree = Carve::decodeTree(self::ENVELOPE, $options);
+            $tree = Carve::decodeTree(self::ENVELOPE, ...Opts::tree($options));
             self::assertSame(self::LIFTED, Carve::encodeTree($tree));
         }
     }
@@ -46,8 +47,8 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     {
         $tree = Carve::decodeTree(self::ENVELOPE);
         $sidecar = json_decode(self::SIDECAR, false, 512, JSON_THROW_ON_ERROR);
-        Carve::validateTree($tree);
-        Carve::validateTree($tree, ['annotations' => $sidecar]);
+        Carve::validateTree(Opts::treeInput($tree));
+        Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['annotations' => $sidecar]));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeEnvelope($tree))));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($tree))));
         $patched = Carve::applyPatch($tree, [['op' => 'test', 'path' => '/astVersion', 'value' => '2.0']]);

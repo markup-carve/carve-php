@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -60,11 +61,11 @@ final class HtmlSigilLengtheningText6398Test extends TestCase
     #[DataProvider('cases')]
     public function testWriter(array $inlines, string $source, array $paths): void
     {
-        $result = Carve::writeWithDiagnostics([
+        $result = Carve::writeWithDiagnostics(Opts::doc([
             'type' => 'document',
             'astVersion' => '2.0',
             'children' => [['type' => 'paragraph', 'children' => $inlines]],
-        ]);
+        ]));
 
         self::assertSame($source, $result->source);
         self::assertSame(

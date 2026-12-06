@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,6 @@ final class DjotQuotePairs6350Test extends TestCase
     #[DataProvider('cases')]
     public function testQuotePairsFollowDjot(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 }

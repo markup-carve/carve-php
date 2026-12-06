@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -69,6 +70,6 @@ final class WriteExamplesTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree, self::LAYOUTS[$id] ?? null, $options);
 
         $this->assertSame($expected, $result->source);
-        $this->assertSame($expected, Carve::format($expected, $options, self::LAYOUTS[$id] ?? null));
+        $this->assertSame($expected, Carve::format($expected, Opts::of($options), self::LAYOUTS[$id] ?? null));
     }
 }

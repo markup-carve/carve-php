@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Include\FileResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -73,7 +74,7 @@ final class IncludeVectorsTest extends TestCase
             if ($include !== []) {
                 $options['includes'] = $include;
             }
-            $result = Carve::renderWithDiagnostics($entry, $options);
+            $result = Carve::renderWithDiagnostics(Opts::doc($entry), ...Opts::render($options));
             $expected = $vector['expected'];
             if (isset($expected['html'])) {
                 $html = self::CODE_FIRST_HTML[$vector['name']] ?? $expected['html'];
@@ -90,7 +91,7 @@ final class IncludeVectorsTest extends TestCase
                 $this->assertSame(self::replaceTmp($expected['dependencies'], $cleanup), self::dependencies($entry, $options));
             }
             if (isset($expected['positions'])) {
-                $tree = json_decode(Carve::toJson($entry, $options), true, 4096, JSON_THROW_ON_ERROR);
+                $tree = json_decode(Carve::toJson($entry, Opts::of($options)), true, 4096, JSON_THROW_ON_ERROR);
                 $this->assertEquals($expected['positions'], self::positions($tree, $expected['positions']));
             }
             if (isset($expected['locations'])) {
@@ -211,7 +212,7 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         $seen = [];
-        foreach (Carve::includeDependencies($entry, $options) as $dep) {
+        foreach (Carve::includeDependencies($entry, Opts::of($options)) as $dep) {
             $place = self::normalize(($dep['from'] === null ? '' : dirname($dep['from']) . '/') . $dep['path']);
             $id = $dep['file'] ?? (str_starts_with($dep['path'], '/') || str_starts_with($place, '../')
                 ? $dep['path'] : $place);

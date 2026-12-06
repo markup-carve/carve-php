@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeError;
@@ -20,11 +21,11 @@ final class HtmlOutputTest extends RenderTestCase
     {
         self::assertSame(
             '<p><span class="math inline" role="math">\\(x\\)</span></p>',
-            Carve::toHtml('$`x`', ['mode' => 'static']),
+            Carve::toHtml('$`x`', ...Opts::render(['mode' => 'static'])),
         );
         self::assertSame(
             '<ul>' . "\n" . '  <li><span class="math display" role="math">\\[x\\]</span></li>' . "\n" . '</ul>',
-            Carve::toHtml('- $$`x`', ['mode' => 'static']),
+            Carve::toHtml('- $$`x`', ...Opts::render(['mode' => 'static'])),
         );
     }
 
@@ -89,20 +90,20 @@ final class HtmlOutputTest extends RenderTestCase
 
     public function testC2H165DegradedLeafUsesPlainText(): void
     {
-        self::assertSame('<p># H</p>' . "\n" . '<p>see H b</p>', Carve::toHtml("# H\n\nsee </#H> b", ['profile' => 'minimal']));
-        self::assertSame('<p>x</p>', Carve::toHtml('`x`{=html}', ['profile' => 'minimal']));
+        self::assertSame('<p># H</p>' . "\n" . '<p>see H b</p>', Carve::toHtml("# H\n\nsee </#H> b", ...Opts::render(['profile' => 'minimal'])));
+        self::assertSame('<p>x</p>', Carve::toHtml('`x`{=html}', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H019ParagraphMadeEmptyByProfileWritesNothing(): void
     {
-        self::assertSame('', Carve::toHtml('[](/u)', ['profile' => 'minimal']));
+        self::assertSame('', Carve::toHtml('[](/u)', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H100LinkedMentionHasNoStrongElement(): void
     {
         self::assertSame(
             '<p><a class="mention" href="https://x.org/u/ann">@ann</a></p>',
-            Carve::toHtml('@ann', ['social' => ['mentionUrl' => 'https://x.org/u/{name}']]),
+            Carve::toHtml('@ann', ...Opts::render(['social' => ['mentionUrl' => 'https://x.org/u/{name}']])),
         );
     }
 
@@ -124,7 +125,7 @@ final class HtmlOutputTest extends RenderTestCase
         self::assertSame('<p><a href="/u">x</a></p>', Carve::toHtml("[x](/u){rel=\"\t\"}"));
         self::assertSame(
             '<p><a href="/u" rel="nofollow ugc">x</a></p>',
-            Carve::toHtml("[x](/u){rel=\"nofollow\tugc\"}", ['profile' => 'comment']),
+            Carve::toHtml("[x](/u){rel=\"nofollow\tugc\"}", ...Opts::render(['profile' => 'comment'])),
         );
     }
 
@@ -136,7 +137,7 @@ final class HtmlOutputTest extends RenderTestCase
     public function testC2H126SocialResolverGetsContextAndIsFinal(): void
     {
         $seen = [];
-        $html = Carve::toHtml('@ann', [
+        $html = Carve::toHtml('@ann', ...Opts::render([
 
             'social' => [
                 'mentionUrl' => '/fallback/{name}',
@@ -147,7 +148,7 @@ final class HtmlOutputTest extends RenderTestCase
                     return null;
                 },
             ],
-        ]);
+        ]));
         self::assertSame('<p><span class="mention"><strong>@ann</strong></span></p>', $html);
         self::assertSame(['kind' => 'mention', 'name' => 'ann', 'context' => ['source' => 'test']], $seen);
     }

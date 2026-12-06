@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class UnspelledSettledGroups6328Test extends TestCase
         $tree['children'][] = ['type' => 'paragraph', 'children' => [$text('r '), $link]];
         $tree['children'][] = ['type' => 'paragraph', 'children' => [$text('Plain tail.')]];
 
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame(
             "See [a link](https://example.com/x) here.\n\n```lua\nlocal n = 1\n```\n\nThe \\_lazy_ dog.\n\n"

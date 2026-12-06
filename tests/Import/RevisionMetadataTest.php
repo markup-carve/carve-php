@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -29,7 +30,7 @@ final class RevisionMetadataTest extends TestCase
             ],
         ];
 
-        $this->assertSame("{#note#}\\{.k} c\n", Carve::write($tree));
+        $this->assertSame("{#note#}\\{.k} c\n", Carve::write(Opts::doc($tree)));
     }
 
     public function testAuthoredTargetKeyIsKeptOnImport(): void

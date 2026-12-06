@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,12 +17,12 @@ final class GfmPort0pt2mTest extends TestCase
 {
     private static function fromGfm(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'gfm'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
     }
 
     private static function html(string $input): string
     {
-        return Carve::render(self::fromGfm($input), ['sections' => false]);
+        return Carve::render(Opts::doc(self::fromGfm($input)), ...Opts::render(['sections' => false]));
     }
 
     /**
@@ -186,9 +187,9 @@ final class GfmPort0pt2mTest extends TestCase
             ["> [a](<a\\\n   b>)", "> [a](<a\\\n> b>)\n", "<blockquote><p>[a](&lt;a<br>\nb&gt;)</p></blockquote>"],
         ];
         foreach ($rows as [$input, $source, $html]) {
-            $imported = Carve::importDocument($input, ['from' => 'gfm']);
+            $imported = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
             $this->assertSame($source, $imported->source);
-            $this->assertSame($html, Carve::render($source, ['sections' => false]));
+            $this->assertSame($html, Carve::render($source, ...Opts::render(['sections' => false])));
             $this->assertSame([], array_values(array_filter(
                 $imported->diagnostics,
                 static fn ($diagnostic): bool => $diagnostic->code === 'markdown-link',

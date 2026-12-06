@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
@@ -52,7 +53,7 @@ final class HostHelpersTest extends TestCase
             },
             renderer: Closure::fromCallable($renderer),
         );
-        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ['extensions' => [$definition]]);
+        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ...Opts::render(['extensions' => [$definition]]));
         $this->assertNotSame([], $seen);
         $this->assertSame([['SKU-#1 @x b #ff8800', 'SKU-#1 @x b #ff8800']], $seen);
     }

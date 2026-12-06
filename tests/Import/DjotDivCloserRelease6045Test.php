@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -31,7 +32,7 @@ final class DjotDivCloserRelease6045Test extends TestCase
     #[DataProvider('provider')]
     public function testImport(string $djot, string $expected, int $losses): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
         $this->assertSame($losses, count(array_keys($codes, 'import-attribute-dropped', true)));

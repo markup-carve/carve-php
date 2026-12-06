@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\RoundTrace;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,7 +32,7 @@ final class DjotReferenceRepair7196Test extends TestCase
             $rounds++;
         };
         try {
-            $result = Carve::importDocument(str_repeat("[a [a][][x]: /u\n", $lines), ['from' => 'djot']);
+            $result = Carve::importDocument(str_repeat("[a [a][][x]: /u\n", $lines), ...Opts::import(['from' => 'djot']));
         } finally {
             RoundTrace::$hook = null;
         }

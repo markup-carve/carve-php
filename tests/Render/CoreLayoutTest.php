@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\CoreLayout;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,7 +37,7 @@ final class CoreLayoutTest extends TestCase
     {
         $html = CoreLayout::render($source);
         self::assertNotNull($html);
-        self::assertSame(Carve::render($source, ['strictLosses' => false]), $html);
+        self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html);
         self::assertSame($html, Carve::render($source));
     }
 
@@ -104,7 +105,7 @@ final class CoreLayoutTest extends TestCase
                 continue;
             }
             $accepted++;
-            self::assertSame(Carve::render($source, ['strictLosses' => false]), $html, json_encode($source) ?: '');
+            self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html, json_encode($source) ?: '');
         }
         self::assertGreaterThan(50, $accepted);
     }

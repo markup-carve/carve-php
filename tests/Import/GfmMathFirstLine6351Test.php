@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +38,6 @@ final class GfmMathFirstLine6351Test extends TestCase
     #[DataProvider('cases')]
     public function testFirstContentLineKeepsItsSourceWhitespace(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm', 'math' => true])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'math' => true]))->source);
     }
 }

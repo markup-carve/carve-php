@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,6 +69,6 @@ final class CaseFiveKindEscapeTest extends TestCase
     #[DataProvider('markdown')]
     public function testMarkdownImport(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'markdown'])->source);
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'markdown']))->source);
     }
 }

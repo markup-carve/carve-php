@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -71,7 +73,7 @@ final class PipeTableHeadCountTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
 
         self::assertSame([], $result->diagnostics);
-        self::assertSame(self::shape(Carve::parse($source)), self::shape(Carve::parse($result->source)));
+        self::assertSame(self::shape(Engine::parse($source)), self::shape(Engine::parse($result->source)));
     }
 
     public function testHeadRowOfSpanMarksNeedsNoCount(): void
@@ -99,7 +101,7 @@ final class PipeTableHeadCountTest extends TestCase
     {
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
         $tree['children'][0]['attrs'] = ['keyValues' => [[$key, 'x']]];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame($expected, $result->source);
         self::assertSame(['field-unspellable'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));

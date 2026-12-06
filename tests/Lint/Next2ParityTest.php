@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -89,6 +90,6 @@ final class Next2ParityTest extends TestCase
         // C2-W-156: the legacy cell prefix is a migration notice, on here by id.
         $options = ['rules' => ['deprecated-cell-alignment' => 'on']];
 
-        return array_map(static fn ($d): array => [$d->code, $d->startOffset, $d->endOffset], Carve::lint($source, $options));
+        return array_map(static fn ($d): array => [$d->code, $d->startOffset, $d->endOffset], Carve::lint($source, Opts::of($options)));
     }
 }

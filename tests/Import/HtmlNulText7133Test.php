@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -27,7 +28,7 @@ final class HtmlNulText7133Test extends TestCase
 
     public function testDjotReferenceToHeadingWithNulLandsOnIt(): void
     {
-        $result = Carve::importDocument("# a\0b\n\n[a\0b][]\n", ['from' => 'djot']);
+        $result = Carve::importDocument("# a\0b\n\n[a\0b][]\n", ...Opts::import(['from' => 'djot']));
         self::assertSame("= a\u{FFFD}b\n\n[a\u{FFFD}b](#a\u{FFFD}b)\n", $result->source);
         self::assertStringContainsString("<section id=\"a\u{FFFD}b\">", Carve::render($result->source));
     }

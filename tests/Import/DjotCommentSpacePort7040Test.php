@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +14,7 @@ final class DjotCommentSpacePort7040Test extends TestCase
 {
     public function testTheSpaceAfterABracedCommentStays(): void
     {
-        $result = Carve::importDocument("{% x %} z\n", ['from' => 'djot']);
+        $result = Carve::importDocument("{% x %} z\n", ...Opts::import(['from' => 'djot']));
         $this->assertSame("{%%} z\n", $result->source);
         $this->assertSame('<p> z</p>', Carve::render($result->source));
         $this->assertSame([], $result->diagnostics);
@@ -21,7 +22,7 @@ final class DjotCommentSpacePort7040Test extends TestCase
 
     public function testACommentInAFootnoteBodyKeepsTheSpace(): void
     {
-        $source = Carve::importDocument("t[^n]\n\n[^n]: text\n {% x %} z\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("t[^n]\n\n[^n]: text\n {% x %} z\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertStringContainsString("<p>text\n z<a href=\"#fnref1\"", Carve::render($source));
     }
 
@@ -42,7 +43,7 @@ final class DjotCommentSpacePort7040Test extends TestCase
     #[DataProvider('blocks')]
     public function testEveryBlockStartKeepsTheSpace(string $djot, string $html): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertStringContainsString($html, Carve::render($result->source));
         $this->assertStringNotContainsString("\u{E000}", $result->source);
         $this->assertSame([], $result->diagnostics);
@@ -65,6 +66,6 @@ final class DjotCommentSpacePort7040Test extends TestCase
     #[DataProvider('inlineContainers')]
     public function testInlineContainersAndTrailingBlanksTakeNoComment(string $djot, string $source): void
     {
-        $this->assertSame($source, Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $this->assertSame($source, Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source);
     }
 }

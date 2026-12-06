@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,8 +40,8 @@ final class EmptyLabelBracketPruneTest extends TestCase
         $this->assertSame([], $written->diagnostics);
         $this->assertSame($written->source, Carve::formatWithDiagnostics($written->source)->source);
         $this->assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source . "\n")),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            TreeEncoder::decodedForWriter(Engine::parse($source . "\n")),
+            TreeEncoder::decodedForWriter(Engine::parse($written->source)),
         ));
     }
 }

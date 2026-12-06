@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ final class NamelessCsvRegionPort6237Test extends TestCase
     public function testNamelessOpenerIsARecord(): void
     {
         $resolver = static fn (): array => ['text' => "#region\n1\n", 'id' => 'd.csv'];
-        $result = Carve::renderWithDiagnostics("{table}\n{{ d.csv @code:csv }}\n", ['includes' => $resolver]);
+        $result = Carve::renderWithDiagnostics("{table}\n{{ d.csv @code:csv }}\n", ...Opts::render(['includes' => $resolver]));
 
         $this->assertSame(
             "<table>\n  <thead>\n    <tr><th scope=\"col\">#region</th></tr>\n  </thead>\n"
@@ -28,7 +29,7 @@ final class NamelessCsvRegionPort6237Test extends TestCase
     public function testValidMarkerStillCountsAsNoRecord(): void
     {
         $resolver = static fn (): array => ['text' => "#region r\na\n#endregion r\nb\n", 'id' => 'd.csv'];
-        $result = Carve::renderWithDiagnostics("{table}\n{{ d.csv @code:csv }}\n", ['includes' => $resolver]);
+        $result = Carve::renderWithDiagnostics("{table}\n{{ d.csv @code:csv }}\n", ...Opts::render(['includes' => $resolver]));
 
         $this->assertStringNotContainsString('region', $result->html);
         $this->assertStringContainsString('<th scope="col">a</th>', $result->html);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\OptionError;
@@ -21,7 +22,7 @@ final class PublishedHeadingIds7116Test extends TestCase
     {
         $out = self::source("# Hello World\n", ['legacy-hello']);
         self::assertSame("{#legacy-hello}\n= Hello World\n", $out);
-        self::assertSame("<section id=\"legacy-hello\">\n  <h1>Hello World</h1>\n</section>", Carve::render($out));
+        self::assertSame("<section id=\"legacy-hello\">\n  <h1>Hello World</h1>\n</section>", Carve::render(Opts::doc($out)));
     }
 
     public function testTakesIdsScrapedFromAPublishedPageOnePerHeading(): void
@@ -48,7 +49,7 @@ final class PublishedHeadingIds7116Test extends TestCase
         self::assertSame("{#custom}\n= A\n\n{#A-2}\n= A\n", $out);
         self::assertSame(
             "<section id=\"custom\">\n  <h1>A</h1>\n</section>\n<section id=\"A-2\">\n  <h1>A</h1>\n</section>",
-            Carve::render($out),
+            Carve::render(Opts::doc($out)),
         );
         self::assertSame("{#x}\n= A\n\n= A\n\n= A\n", self::source("# A\n\n# A\n\n# A\n", ['x', 'A', 'A-2']));
         self::assertSame("= A\n\n= A-2\n\n= A\n", self::source("# A\n\n# A-2\n\n# A\n", ['A', 'A-2', 'A-3']));
@@ -89,12 +90,12 @@ final class PublishedHeadingIds7116Test extends TestCase
     {
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage($message);
-        Carve::importDocument("# A\n", ['from' => $from, 'preserveHeadingIds' => $ids]);
+        Carve::importDocument("# A\n", ...Opts::import(['from' => $from, 'preserveHeadingIds' => $ids]));
     }
 
     public function testIsOffByDefault(): void
     {
-        self::assertSame("= Hello World\n", Carve::importDocument("# Hello World\n", ['from' => 'gfm'])->source);
+        self::assertSame("= Hello World\n", Carve::importDocument("# Hello World\n", ...Opts::import(['from' => 'gfm']))->source);
     }
 
     /**
@@ -104,6 +105,6 @@ final class PublishedHeadingIds7116Test extends TestCase
      */
     private static function source(string $input, array $ids, string $from = 'gfm'): string
     {
-        return Carve::importDocument($input, ['from' => $from, 'preserveHeadingIds' => $ids])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => $from, 'preserveHeadingIds' => $ids]))->source;
     }
 }

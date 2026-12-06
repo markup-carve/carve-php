@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,8 +53,8 @@ final class EarlyNoteCloserTest extends TestCase
             }
             $seen[] = $case['id'];
             $result = $case['kind'] === 'write'
-                ? Carve::writeWithDiagnostics($case['tree'], null, $case['options'])
-                : Carve::formatWithDiagnostics($case['input'], $case['options']);
+                ? Carve::writeWithDiagnostics(Opts::doc($case['tree']), null, Opts::of($case['options']))
+                : Carve::formatWithDiagnostics($case['input'], Opts::of($case['options']));
             self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             self::assertSame([], $result->diagnostics, $case['id'] . ' diagnostics');
         }
@@ -100,7 +101,7 @@ final class EarlyNoteCloserTest extends TestCase
         $tree = json_decode(Carve::toJson($source), true, 4096, JSON_THROW_ON_ERROR);
         self::assertTrue(self::split($tree), $source);
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame($source . "\n", $result->source);
         self::assertSame([], $result->diagnostics);

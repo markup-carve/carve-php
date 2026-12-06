@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -19,11 +20,11 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $legacy = ['profile' => 'article', 'headingShift' => 1];
         $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
 
-        self::assertEquals(Carve::renderWithDiagnostics($source, $legacy), Carve::renderWithDiagnostics($source, $typed));
-        self::assertSame(Carve::encodeTree(Carve::renderView($source, $legacy)), Carve::encodeTree(Carve::renderView($source, $typed)));
+        self::assertEquals(Carve::renderWithDiagnostics($source, ...Opts::render($legacy)), Carve::renderWithDiagnostics($source, ...Opts::render($typed)));
+        self::assertSame(Carve::encodeTree(Carve::renderView($source, ...Opts::render($legacy))), Carve::encodeTree(Carve::renderView($source, ...Opts::render($typed))));
         self::assertEquals(
-            Carve::renderWithDocumentTransforms($source, [], $legacy),
-            Carve::renderWithDocumentTransforms($source, [], $typed),
+            Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
+            Carve::renderWithDocumentTransforms($source, [], ...Opts::render($typed)),
         );
     }
 
@@ -43,9 +44,9 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $legacy = ['profile' => 'article', 'headingShift' => 1];
         $typed = new Options(profile: RenderProfile::Article, headingShift: 1);
 
-        self::assertSame(Carve::render($source, $legacy), Carve::render($source, $typed));
-        self::assertSame(Carve::render(Carve::parse($source), $legacy), Carve::render(Carve::parse($source), $typed));
-        self::assertSame(Carve::toHtml($source, []), Carve::toHtml($source, Options::defaults()));
+        self::assertSame(Carve::render($source, ...Opts::render($legacy)), Carve::render($source, ...Opts::render($typed)));
+        self::assertSame(Carve::render(Carve::parse($source), ...Opts::render($legacy)), Carve::render(Carve::parse($source), ...Opts::render($typed)));
+        self::assertSame(Carve::toHtml($source, ...Opts::render([])), Carve::toHtml($source, Options::defaults()));
     }
 
     public function testTypedOptionsKeepJsonAndIncludeDependencyOutputs(): void
@@ -53,13 +54,13 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $source = "= Heading\n\nText.\n";
         $typed = new Options(headingShift: 0);
 
-        self::assertSame(Carve::toJson($source, []), Carve::toJson($source, Options::defaults()));
+        self::assertSame(Carve::toJson($source, Opts::of([])), Carve::toJson($source, Options::defaults()));
         self::assertSame(
-            Carve::includeDependencies($source, []),
+            Carve::includeDependencies($source, Opts::of([])),
             Carve::includeDependencies($source, Options::defaults()),
         );
         $this->expectException(OptionError::class);
-        Carve::includeDependencies($source, $typed);
+        Carve::includeDependencies($source, Opts::of($typed));
     }
 
     public function testPhpRenderCompanionKeepsXhtmlForAllRenderPaths(): void
@@ -69,23 +70,23 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $host = new PhpRender(xhtml: true);
         $legacy = ['xhtml' => true];
 
-        self::assertSame(Carve::render($source, $legacy), Carve::render($source, $typed, $host));
-        self::assertSame(Carve::toHtml($source, $legacy), Carve::toHtml($source, $typed, $host));
+        self::assertSame(Carve::render($source, ...Opts::render($legacy)), Carve::render($source, Opts::of($typed), $host));
+        self::assertSame(Carve::toHtml($source, ...Opts::render($legacy)), Carve::toHtml($source, Opts::of($typed), $host));
         self::assertEquals(
-            Carve::renderWithDiagnostics($source, $legacy),
-            Carve::renderWithDiagnostics($source, $typed, $host),
+            Carve::renderWithDiagnostics($source, ...Opts::render($legacy)),
+            Carve::renderWithDiagnostics($source, Opts::of($typed), $host),
         );
         self::assertEquals(
-            Carve::renderWithDocumentTransforms($source, [], $legacy),
-            Carve::renderWithDocumentTransforms($source, [], $typed, $host),
+            Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
+            Carve::renderWithDocumentTransforms($source, [], Opts::of($typed), $host),
         );
         $streamed = '';
         self::assertSame(
             'complete',
             Carve::tryRenderHtmlStreaming($source, static function (string $html) use (&$streamed): void {
                 $streamed = $html;
-            }, $typed, $host),
+            }, Opts::of($typed), $host),
         );
-        self::assertSame(Carve::render($source, $legacy), $streamed);
+        self::assertSame(Carve::render($source, ...Opts::render($legacy)), $streamed);
     }
 }

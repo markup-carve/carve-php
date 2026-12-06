@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -79,9 +80,9 @@ final class LeafExtensionTest extends TestCase
     {
         self::assertSame('leaf_extension', self::blocks("::a[x [y] \\] z]\n")[0]['type']);
         self::assertSame('paragraph', self::blocks("::a[x] tail\n")[0]['type']);
-        $broken = Carve::writeWithDiagnostics(self::leaf([['type' => 'text', 'value' => "x\ny"]]));
+        $broken = Carve::writeWithDiagnostics(Opts::doc(self::leaf([['type' => 'text', 'value' => "x\ny"]])));
         self::assertContains('field-unspellable', self::codes($broken->diagnostics));
-        $bracketed = Carve::writeWithDiagnostics(self::leaf([['type' => 'text', 'value' => '[x]y]']]));
+        $bracketed = Carve::writeWithDiagnostics(Opts::doc(self::leaf([['type' => 'text', 'value' => '[x]y]']])));
         self::assertSame("::a[[x]y\\]]\n", $bracketed->source);
         self::assertSame([], $bracketed->diagnostics);
     }
@@ -89,13 +90,13 @@ final class LeafExtensionTest extends TestCase
     public function testPairsLabelBracketsAcrossTextNodesAndEscapesOnlyWhatWouldBreakTheLine(): void
     {
         $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
-        self::assertSame("::a[x\\[y]\n", Carve::write(self::leaf([$text('x[y')])));
+        self::assertSame("::a[x\\[y]\n", Carve::write(Opts::doc(self::leaf([$text('x[y')]))));
         $strong = ['type' => 'strong', 'children' => [$text('y')]];
-        self::assertSame("::a[x[*y*]]\n", Carve::write(self::leaf([$text('x['), $strong, $text(']')])));
-        self::assertSame("::a[\\[x\\](y)]\n", Carve::write(self::leaf([$text('[x](y)')])));
+        self::assertSame("::a[x[*y*]]\n", Carve::write(Opts::doc(self::leaf([$text('x['), $strong, $text(']')]))));
+        self::assertSame("::a[\\[x\\](y)]\n", Carve::write(Opts::doc(self::leaf([$text('[x](y)')]))));
         foreach ([[$text('x[y')], [$text('[x](y)')]] as $children) {
             $expected = [['children' => $children, 'name' => 'a', 'type' => 'leaf_extension']];
-            self::assertSame($expected, self::blocks(Carve::write(self::leaf($children))));
+            self::assertSame($expected, self::blocks(Carve::write(Opts::doc(self::leaf($children)))));
         }
     }
 
@@ -107,16 +108,16 @@ final class LeafExtensionTest extends TestCase
         self::assertSame('test.leaf', $node['name']);
         self::assertSame(['body' => 'x *y*', 'form' => 'leaf', 'name' => 'a'], $node['source']);
         self::assertSame(['classes' => ['wide']], $node['attrs']);
-        $output = Carve::writeWithDiagnostics($tree);
+        $output = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame("::a[x *y*]{.wide}\n", $output->source);
         self::assertSame([], $output->diagnostics);
-        self::assertSame([], Carve::writeWithDiagnostics($tree, null, ['extensions' => [self::definition()]])->diagnostics);
+        self::assertSame([], Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of(['extensions' => [self::definition()]]))->diagnostics);
     }
 
     public function testAClaimedLeafWhoseLabelReadsLikeABlockOpenerWritesBack(): void
     {
         foreach (["::a[# hi]\n", "::a[- item]\n"] as $source) {
-            $output = Carve::writeWithDiagnostics(self::tree($source, ['extensions' => [self::definition()]]));
+            $output = Carve::writeWithDiagnostics(Opts::doc(self::tree($source, ['extensions' => [self::definition()]])));
             self::assertSame($source, $output->source);
             self::assertSame([], $output->diagnostics);
         }
@@ -124,14 +125,14 @@ final class LeafExtensionTest extends TestCase
 
     public function testImportsADivWithAnExtClassAndInlineContentAsALeaf(): void
     {
-        $result = Carve::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ['from' => 'html']);
+        $result = Carve::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ...Opts::import(['from' => 'html']));
         $node = $result->document['children'][0] ?? null;
         self::assertIsArray($node);
         self::assertSame('leaf_extension', $node['type'] ?? null);
         self::assertSame('a', $node['name'] ?? null);
         self::assertSame(['classes' => ['wide']], $node['attrs'] ?? null);
         self::assertSame('<div class="ext-a wide">x <strong>y</strong></div>', Carve::render($result->source));
-        $div = Carve::importDocument('<div class="ext-a"><p>x</p></div>', ['from' => 'html'])->document['children'][0] ?? null;
+        $div = Carve::importDocument('<div class="ext-a"><p>x</p></div>', ...Opts::import(['from' => 'html']))->document['children'][0] ?? null;
         self::assertIsArray($div);
         self::assertSame('div', $div['type'] ?? null);
     }
@@ -230,7 +231,7 @@ final class LeafExtensionTest extends TestCase
      */
     private static function tree(string $source, array $options = []): array
     {
-        $tree = json_decode(Carve::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::toJson($source, Opts::of($options)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
 
         return self::withoutPositions($tree);

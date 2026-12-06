@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -40,6 +41,6 @@ final class FootnoteShapedColon6182Test extends TestCase
             ],
         ];
 
-        self::assertSame("\\:::\n\\[^1]: x\n", Carve::write($tree));
+        self::assertSame("\\:::\n\\[^1]: x\n", Carve::write(Opts::doc($tree)));
     }
 }

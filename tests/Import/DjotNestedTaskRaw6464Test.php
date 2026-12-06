@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +15,7 @@ final class DjotNestedTaskRaw6464Test extends TestCase
         $input = "- [ ] - [x] : ``` =html\n            <b>x</b>\n            ```\n";
         $expected = "- [ ] - [x] :: %%\n            : ```=html\n\n              ```\n\n        <b>x</b>\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -25,7 +26,7 @@ final class DjotNestedTaskRaw6464Test extends TestCase
         $input = "- [ ] - [x] : ``` =html\n               <b>x</b>\n               ```\n";
         $expected = "- [ ] - [x] :: %%\n            : ```=html\n               <b>x</b>\n              ```\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -36,7 +37,7 @@ final class DjotNestedTaskRaw6464Test extends TestCase
         $input = "- [ ] - [x] : ``` =html\n             x\n             ```\ntail\n";
         $expected = "- [ ] - [x] :: %%\n            : ```=html\n              x\n              ```\n\ntail\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -47,7 +48,7 @@ final class DjotNestedTaskRaw6464Test extends TestCase
         $input = "- [ ] - [x] ``` =html\n             x\n             ```\n";
         $expected = "- [ ] - [x] ```=html\n             x\n            ```\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());

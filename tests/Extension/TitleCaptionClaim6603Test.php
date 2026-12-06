@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Spoiler;
@@ -26,16 +27,16 @@ final class TitleCaptionClaim6603Test extends TestCase
 HTML;
         $options = ['extensions' => [Spoiler::bundle()]];
 
-        self::assertSame($expected, Carve::render($source, $options));
-        $json = Carve::toJson($source, $options);
+        self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
+        $json = Carve::toJson($source, Opts::of($options));
         self::assertSame(4, substr_count($json, '"name":"carve.spoiler"'));
-        self::assertSame($expected, Carve::render(Carve::decodeTree($json, $options), $options));
+        self::assertSame($expected, Carve::render(Carve::decodeTree($json, ...Opts::tree($options)), ...Opts::render($options)));
     }
 
     public function testClaimsInTableAndCodeCaptions(): void
     {
         $source = "|= Name |\n| :spoiler[cell] |\n^ Caption :spoiler[table]\n\n```txt\ncode\n```\n^ Caption :spoiler[code]\n";
-        $html = Carve::render($source, ['extensions' => [Spoiler::bundle()]]);
+        $html = Carve::render($source, ...Opts::render(['extensions' => [Spoiler::bundle()]]));
 
         self::assertStringContainsString('<caption>Caption <span class="spoiler">table</span></caption>', $html);
         self::assertStringContainsString('<td><span class="spoiler">cell</span></td>', $html);
@@ -64,7 +65,7 @@ HTML;
                 },
             );
 
-            Carve::render($source, ['includes' => $resolver, 'extensions' => [$extension]]);
+            Carve::render($source, ...Opts::render(['includes' => $resolver, 'extensions' => [$extension]]));
             self::assertSame(1, $calls, $source);
         }
     }

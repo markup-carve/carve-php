@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,12 +31,12 @@ final class HyphenRunAfterPlusTest extends TestCase
     #[DataProvider('cases')]
     public function testTheSecondHyphenIsEscapedBeforeThePlusSign(string $source, string $expected): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
         foreach ([[], ['normalize' => true]] as $options) {
-            $written = Carve::formatWithDiagnostics($source, $options);
+            $written = Carve::formatWithDiagnostics($source, Opts::of($options));
             self::assertSame($expected . "\n", $written->source);
             self::assertSame([], $written->diagnostics);
-            self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($written->source))));
+            self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Engine::parse($written->source))));
         }
     }
 }

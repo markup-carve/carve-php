@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
@@ -31,7 +33,7 @@ final class ReadbackTraceTest extends TestCase
     public function testTracePreservesLiteralTableSpanMark(): void
     {
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
-        $parsed = Carve::parseWithLayout($input);
+        $parsed = Engine::parseWithLayout($input);
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
@@ -42,7 +44,7 @@ final class ReadbackTraceTest extends TestCase
     public function testTraceDoesNotChangeAParagraphLineMarker(): void
     {
         $input = "/a/ [x] /b/\n\n| a \\|\n";
-        $parsed = Carve::parseWithLayout($input);
+        $parsed = Engine::parseWithLayout($input);
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
@@ -219,7 +221,7 @@ final class ReadbackTraceTest extends TestCase
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
             }
-            $parsed = Carve::parseWithLayout($case['input']);
+            $parsed = Engine::parseWithLayout($case['input']);
             $tree = TreeEncoder::decodedForWriter($parsed->tree);
             $source = (new RepairPlanner($tree, $parsed->layout))->repair();
             self::assertSame($case['expected']['carve'], $source);
@@ -242,7 +244,7 @@ final class ReadbackTraceTest extends TestCase
                 continue;
             }
             $source = $case['input'] . ":wiki[Page]\n";
-            $result = Carve::formatWithDiagnostics($source, ['extensions' => ['carve.wiki']]);
+            $result = Carve::formatWithDiagnostics($source, Opts::of(['extensions' => ['carve.wiki']]));
             self::assertSame([], $result->codes());
             self::assertSame($case['expected']['carve'] . ":wiki[Page]\n", $result->source);
 
@@ -276,7 +278,7 @@ final class ReadbackTraceTest extends TestCase
     #[DataProvider('cases')]
     public function testOneReadbackReportsOuterUnexpectedOpener(string $input, int $remainingSpans): void
     {
-        $parsed = Carve::parseWithLayout($input);
+        $parsed = Engine::parseWithLayout($input);
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $candidate = Writer::bareCandidate($tree, $parsed->layout);
         $unmarked = Writer::bareCandidate($tree, $parsed->layout, [], [], false);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use League\CommonMark\CommonMarkConverter;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,7 +19,7 @@ final class MarkdownIntrawordCombined7215Test extends TestCase
 
         self::assertSame("a***y***b\n", $markdown);
         self::assertSame(Carve::render($source), trim((string)(new CommonMarkConverter())->convert($markdown)));
-        self::assertSame(Carve::render($source), Carve::render(Carve::importDocument($markdown, ['from' => 'gfm'])->source));
+        self::assertSame(Carve::render($source), Carve::render(Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source));
     }
 
     public function testNeighboringTextAndContentVariantsReadBack(): void
@@ -35,7 +36,7 @@ final class MarkdownIntrawordCombined7215Test extends TestCase
                     $expected = Carve::render($source);
                     $markdown = Carve::writeTo('markdown', Carve::parse($source));
                     self::assertSame($expected, trim((string)$converter->convert($markdown)), $source);
-                    self::assertSame($expected, Carve::render(Carve::importDocument($markdown, ['from' => 'gfm'])->source), $source);
+                    self::assertSame($expected, Carve::render(Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source), $source);
                     $checked++;
                 }
             }

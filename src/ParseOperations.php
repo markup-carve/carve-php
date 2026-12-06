@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -115,18 +114,6 @@ trait ParseOperations
     public static function supportsIncrementalParagraphReuse(): bool
     {
         return true;
-    }
-
-    /**
-     * Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
-     *
-     * @param string $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
-     */
-    public static function createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession
-    {
-        return new EditorSession($source, $options, $priorTree);
     }
 
     /**

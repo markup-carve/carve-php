@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\LayoutError;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -79,7 +80,7 @@ final class LayoutTest extends TestCase
     #[DataProvider('corpusInputs')]
     public function testC2L012ProducedRecordIsReadAndItsRangesArePositions(string $input): void
     {
-        $result = Carve::parseWithLayout($input);
+        $result = Engine::parseWithLayout($input);
         $tree = (new TreeEncoder())->encode($result->tree, $input);
         $record = Carve::validateLayout((string)json_encode($result->layout), $tree);
         $this->assertSame($input, $record['source']);

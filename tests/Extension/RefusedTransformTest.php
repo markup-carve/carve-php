@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
@@ -21,7 +22,7 @@ final class RefusedTransformTest extends TestCase
 {
     public function testNestedSpoilerClaimsTheOuterOneAndLowersTheInner(): void
     {
-        $json = Carve::toJson("A :spoiler[nested :spoiler[in]] word.\n", ['extensions' => [Spoiler::bundle()]]);
+        $json = Carve::toJson("A :spoiler[nested :spoiler[in]] word.\n", Opts::of(['extensions' => [Spoiler::bundle()]]));
         $tree = self::withoutPositions(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
         self::assertIsArray($tree);
         $blocks = $tree['children'];
@@ -52,13 +53,13 @@ final class RefusedTransformTest extends TestCase
     {
         $source = "A :product[x y] b.\n";
         $options = ['extensions' => self::productWithQualifiedFallback()];
-        $parsed = Carve::parseWithDiagnostics($source, $options);
+        $parsed = Carve::parseWithDiagnostics($source, Opts::of($options));
         $codes = array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->channel . ' ' . $d->path, $parsed->diagnostics);
 
         self::assertSame(['extension-fallback-rendered render-loss /children/0/children/1'], $codes);
-        $read = Carve::decodeTree(Carve::toJson($source, $options), $options);
-        self::assertSame($source, Carve::write($read));
-        self::assertSame([], Carve::lint($source, $options));
+        $read = Carve::decodeTree(Carve::toJson($source, Opts::of($options)), ...Opts::tree($options));
+        self::assertSame($source, Carve::write(Opts::doc($read)));
+        self::assertSame([], Carve::lint($source, Opts::of($options)));
     }
 
     /**
@@ -116,11 +117,11 @@ final class RefusedTransformTest extends TestCase
     public function testTreeReadsBack(string $source, string $html): void
     {
         $options = ['extensions' => [Spoiler::bundle()]];
-        $read = Carve::decodeTree(Carve::toJson($source, $options), $options);
+        $read = Carve::decodeTree(Carve::toJson($source, Opts::of($options)), ...Opts::tree($options));
 
-        self::assertSame($html, trim(Carve::render($source, $options)));
-        self::assertSame($html, trim(Carve::render($read, $options)));
-        self::assertSame($source, Carve::write($read));
+        self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
+        self::assertSame($html, trim(Carve::render(Opts::doc($read), ...Opts::render($options))));
+        self::assertSame($source, Carve::write(Opts::doc($read)));
     }
 
     private static function withoutPositions(mixed $value): mixed

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,14 +41,14 @@ final class DjotNoteAttributes7238Test extends TestCase
     #[DataProvider('cases')]
     public function testReportsOnlyTheDroppedFootnoteAttribute(string $input, int $line): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame([['import-attribute-dropped', $line]], self::lines($result->diagnostics));
     }
 
     public function testKeepsAQuoteAttributeAndReportsEachOfTwoDroppedNoteBlocksOnce(): void
     {
-        $result = Carve::importDocument("{.a}\n> {.b}\n> {.c}\n> [^n]: note\n>\n> x[^n]", ['from' => 'djot']);
+        $result = Carve::importDocument("{.a}\n> {.b}\n> {.c}\n> [^n]: note\n>\n> x[^n]", ...Opts::import(['from' => 'djot']));
 
         self::assertStringContainsString('{.a}', $result->source);
         self::assertSame([['import-attribute-dropped', 2], ['import-attribute-dropped', 3]], self::lines($result->diagnostics));

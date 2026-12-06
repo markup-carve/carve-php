@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +28,7 @@ final class DegradedSmartOff7177Test extends TestCase
      */
     private static function rendered(string $source, bool $smart): array
     {
-        $result = Carve::renderWithDiagnostics($source, ['profile' => 'comment', 'smartTypography' => $smart]);
+        $result = Carve::renderWithDiagnostics($source, ...Opts::render(['profile' => 'comment', 'smartTypography' => $smart]));
 
         $diagnostics = [];
         foreach ($result->diagnostics as $diagnostic) {

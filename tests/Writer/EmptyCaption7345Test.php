@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +16,7 @@ final class EmptyCaption7345Test extends TestCase
     {
         $imported = Carve::importDocument(
             '<figure><img src="i.png" alt=""><figcaption><a></a></figcaption></figure>',
-            ['from' => 'html'],
+            ...Opts::import(['from' => 'html']),
         );
         self::assertSame("![](i.png)\n", $imported->source);
         self::assertSame(
@@ -33,7 +35,7 @@ final class EmptyCaption7345Test extends TestCase
                 ],
             ],
         ];
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame("```\nx\n```\n", $written->source);
         self::assertSame(['structure-unspellable /children/0/caption'], self::losses($written->diagnostics));
     }
@@ -46,13 +48,13 @@ final class EmptyCaption7345Test extends TestCase
             $container = intdiv($variant % 20, 4);
             $sibling = $variant % 4;
             $source = self::variantSource($host, $number, $container, $sibling);
-            $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
-            $baseline = Carve::writeWithDiagnostics($tree);
+            $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
+            $baseline = Carve::writeWithDiagnostics(Opts::doc($tree));
             self::assertSame([], self::losses($baseline->diagnostics), $source);
             $type = ['paragraph', 'code_block', 'table', 'block_quote', 'figure_group'][$host];
             $path = self::hostPath($tree, $type);
             self::assertNotNull($path, $source);
-            $written = Carve::writeWithDiagnostics(self::withEmptyCaption($tree, $path));
+            $written = Carve::writeWithDiagnostics(Opts::doc(self::withEmptyCaption($tree, $path)));
             self::assertSame($baseline->source, $written->source, $source);
             self::assertSame(
                 ['structure-unspellable ' . self::pathString($path) . '/caption'],
@@ -65,9 +67,9 @@ final class EmptyCaption7345Test extends TestCase
     public function testEmptyCaptionDoesNotChangeClosedListEnding(): void
     {
         $source = "- a\n\n  ```\n  x\n  ```\n---son\n";
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
         $path = ['children', 0, 'children', 0, 'children', 1];
-        $written = Carve::writeWithDiagnostics(self::withEmptyCaption($tree, $path));
+        $written = Carve::writeWithDiagnostics(Opts::doc(self::withEmptyCaption($tree, $path)));
 
         self::assertSame($source, $written->source);
         self::assertSame(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Node;
@@ -39,13 +40,13 @@ final class CaptionedCodeLineOptionsTest extends TestCase
     public function testCodeBlockRendererReceivesOnlyTheLineOptions(): void
     {
         $seen = null;
-        Carve::toHtml("{#f .wide .line-numbers data-x=y data-line-start=3}\n```ts\nx\n```\n^ cap\n", [
+        Carve::toHtml("{#f .wide .line-numbers data-x=y data-line-start=3}\n```ts\nx\n```\n^ cap\n", ...Opts::render([
             'codeBlockRenderer' => static function (Node $node, string $default) use (&$seen): ?string {
                 $seen = $node->f['attrs'] ?? null;
 
                 return null;
             },
-        ]);
+        ]));
         $this->assertInstanceOf(Attrs::class, $seen);
         $this->assertNull($seen->id);
         $this->assertSame(['line-numbers'], $seen->classes);

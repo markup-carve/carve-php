@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,7 +67,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
     #[DataProvider('importProvider')]
     public function testHtmlReferenceKeepsItsDefinition(string $html, string $source): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
     }

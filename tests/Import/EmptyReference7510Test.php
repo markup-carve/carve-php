@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,7 +55,7 @@ final class EmptyReference7510Test extends TestCase
 
     public function testReadsTheRenderOfAReferenceWhoseDestinationIsDenied(): void
     {
-        $html = Carve::render("[t][k] ![i][k] [k][]\n\n[k]: javascript:a\n", ['roundtrip' => true]);
+        $html = Carve::render("[t][k] ![i][k] [k][]\n\n[k]: javascript:a\n", ...Opts::render(['roundtrip' => true]));
         $this->assertImport($html, "[t]() ![i]() [k]()\n", [self::IGNORED, self::IGNORED, self::IGNORED]);
     }
 

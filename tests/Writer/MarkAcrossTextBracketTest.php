@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -48,10 +50,10 @@ final class MarkAcrossTextBracketTest extends TestCase
     {
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
 
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
 
         $this->assertSame($expected, $source);
-        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($source))));
+        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Engine::parse($source))));
     }
 
     public function testFormatKeepsTheEscapedStar(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -68,9 +69,9 @@ final class ExportTest extends TestCase
 
     public function testStrictLossesThrows(): void
     {
-        $this->assertSame("a\n", (new MarkdownExporter())->export(Carve::parse("a\n"), ['strictLosses' => true])->output);
+        $this->assertSame("a\n", (new MarkdownExporter())->export(Carve::parse("a\n"), Opts::of(['strictLosses' => true]))->output);
         $this->expectException(CarveExportError::class);
-        (new MarkdownExporter())->export(Carve::parse("```=latex\n\\x\n```\n"), ['strictLosses' => true]);
+        (new MarkdownExporter())->export(Carve::parse("```=latex\n\\x\n```\n"), Opts::of(['strictLosses' => true]));
     }
 
     /**
@@ -92,7 +93,7 @@ final class ExportTest extends TestCase
     public function testABadOptionIsRefused(array $options): void
     {
         $this->expectException(OptionError::class);
-        (new PlainTextExporter())->export(Carve::parse('a'), $options);
+        (new PlainTextExporter())->export(Carve::parse('a'), Opts::of($options));
     }
 
     public function testTheGivenTreeIsNotChanged(): void
@@ -108,7 +109,7 @@ final class ExportTest extends TestCase
     {
         $tree = Carve::parse("a -- b...\n");
         $this->assertSame("a \u{2013} b\u{2026}\n", (new PlainTextExporter())->export($tree)->output);
-        $this->assertSame("a -- b...\n", (new PlainTextExporter())->export($tree, ['smartTypography' => false])->output);
+        $this->assertSame("a -- b...\n", (new PlainTextExporter())->export($tree, Opts::of(['smartTypography' => false]))->output);
     }
 
     /**
@@ -142,7 +143,7 @@ final class ExportTest extends TestCase
         $result = (new MarkdownExporter())->export(Carve::parse("[a](javascript:x) [b](ftp://h/f)\n"));
         $this->assertSame("[a]() [b](ftp://h/f)\n", $result->output);
         $this->assertSame(['destination-denied'], $result->codes());
-        $denied = (new MarkdownExporter())->export(Carve::parse("[b](ftp://h/f)\n"), ['urlPolicy' => ['deny' => ['ftp']]]);
+        $denied = (new MarkdownExporter())->export(Carve::parse("[b](ftp://h/f)\n"), Opts::of(['urlPolicy' => ['deny' => ['ftp']]]));
         $this->assertSame("[b]()\n", $denied->output);
     }
 

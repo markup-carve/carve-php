@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -29,7 +30,7 @@ final class DjotNotePlacement7576Test extends TestCase
     public function testDefinitionKeepsItsSourcePosition(string $dropped, array $codes): void
     {
         $input = "b[^q]\n\n[^q]: two\n\n" . $dropped . "\na[^1]\n\np\n\n[^1]: one\n\nlast\n";
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame("b[^q]\n\n[^q]: two\n\na[^1]\n\np\n\n[^1]: one\n\nlast\n", $result->source);
         self::assertSame($codes, $result->codes());
@@ -49,7 +50,7 @@ final class DjotNotePlacement7576Test extends TestCase
     #[DataProvider('survivingBlocks')]
     public function testSurvivingParagraphStillCountsBeforeDefinition(string $block): void
     {
-        $result = Carve::importDocument("a[^1]\n\n" . $block . "\n\n[^1]: one\n\nlast\n", ['from' => 'djot']);
+        $result = Carve::importDocument("a[^1]\n\n" . $block . "\n\n[^1]: one\n\nlast\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("a[^1]\n\n" . $block . "\n\n[^1]: one\n\nlast\n", $result->source);
     }

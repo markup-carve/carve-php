@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use League\CommonMark\CommonMarkConverter;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,8 +64,8 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $rows = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertCount(68, $rows);
         foreach ($rows as $row) {
-            $document = Carve::migrateTree($row['document'])['document'];
-            $tree = $document instanceof Node ? $document : Carve::decodeTree((string)json_encode($document));
+            $document = Carve::migrateTree(Opts::json($row['document']))['document'];
+            $tree = $document instanceof Node ? $document : Engine::decodeTree((string)json_encode($document));
             self::assertSame($row['markdown'], Carve::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
         }
     }
@@ -158,7 +160,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     public function testNestedMarksKeepTheSourceHierarchy(): void
     {
         // 0.1.18 tests/TestCase/Renderer/MarkdownNestedEmphasisTest.php::testMarkdownPreservesNestedEmphasis (carve#7048).
-        $tree = Carve::parse('{*{/{/x/}/}*}');
+        $tree = Engine::parse('{*{/{/x/}/}*}');
         $markdown = Carve::writeTo('markdown', $tree);
 
         self::assertSame("**<em>*x*</em>**\n", $markdown);
@@ -180,7 +182,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
                     $source = ($mask % 2 === 0 ? 'a ' : '') . implode('', array_map(fn (string $m): string => '{' . $m, $chain))
                         . $word . $mask . implode('', array_map(fn (string $m): string => $m . '}', array_reverse($chain)))
                         . ($mask % 3 === 0 ? ' z' : '');
-                    $tree = Carve::parse($source);
+                    $tree = Engine::parse($source);
                     self::assertSame(
                         self::sourceMarks($tree->children[0]->children ?? []),
                         self::markTree(Carve::writeTo('markdown', $tree)),
@@ -196,7 +198,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     public function testCodeBlockInATableCellExportsItsText(): void
     {
         // carve-js 0.1.17 test/a-block-cell-contributes-content-not-spelling.test.ts (carve-js#5814).
-        $tree = Carve::parse("|= H |\n| x |");
+        $tree = Engine::parse("|= H |\n| x |");
         $cell = self::bodyCell($tree);
         $code = new Node('code_block', []);
         $code->f = ['value' => "first\nsecond\n", 'syntax' => 'js'];

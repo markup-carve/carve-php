@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -33,8 +34,8 @@ final class ExportReferences7145And7148Test extends TestCase
     public function testReferenceStaysUnresolvedWhereTheHtmlOfTheSameOptionLeavesIt(): void
     {
         $source = "# Getting Started\n\nSee </#Getting-Started>.\n";
-        self::assertStringContainsString('<p>See &lt;/#Getting-Started&gt;.</p>', Carve::render($source, ['headingIds' => 'lower']));
-        $tree = Carve::parse($source, ['headingIds' => 'lower']);
+        self::assertStringContainsString('<p>See &lt;/#Getting-Started&gt;.</p>', Carve::render($source, ...Opts::render(['headingIds' => 'lower'])));
+        $tree = Carve::parse($source, Opts::of(['headingIds' => 'lower']));
         self::assertSame("# Getting Started\n\nSee </#Getting-Started>.\n", Carve::writeTo('markdown', $tree));
         foreach (['plain', 'ansi'] as $target) {
             self::assertStringContainsString("\nSee </#Getting-Started>.\n", Carve::writeTo($target, $tree));
@@ -43,14 +44,14 @@ final class ExportReferences7145And7148Test extends TestCase
 
     public function testResolvesTheReferenceTheParseIdsName(): void
     {
-        $tree = Carve::parse("# Getting Started\n\nSee </#getting-started>.\n", ['headingIds' => 'lower']);
+        $tree = Carve::parse("# Getting Started\n\nSee </#getting-started>.\n", Opts::of(['headingIds' => 'lower']));
         self::assertSame("# Getting Started\n\nSee [Getting Started](#getting-started).\n", Carve::writeTo('markdown', $tree));
         self::assertSame("Getting Started\n\nSee Getting Started.\n", Carve::writeTo('plain', $tree));
     }
 
     public function testResolvesNoGeneratedIdUnderOff(): void
     {
-        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", ['headingIds' => 'off']);
+        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", Opts::of(['headingIds' => 'off']));
         self::assertSame("Getting Started\n\nSee </#Getting-Started>.\n", Carve::writeTo('plain', $tree));
     }
 
@@ -62,7 +63,7 @@ final class ExportReferences7145And7148Test extends TestCase
             Carve::render($source),
         );
         self::assertStringContainsString("\nSee Go Big Name and </#go-big-name>.\n", Carve::writeTo('plain', Carve::parse($source)));
-        $lower = Carve::parse($source, ['headingIds' => 'lower']);
+        $lower = Carve::parse($source, Opts::of(['headingIds' => 'lower']));
         self::assertStringContainsString("\nSee </#Go-Big-Name> and Go Big Name.\n", Carve::writeTo('plain', $lower));
     }
 
@@ -71,9 +72,9 @@ final class ExportReferences7145And7148Test extends TestCase
         $source = "{\$v}: Big Name\n\n# go {{ \$v }}\n\nSee </#go-Big-Name> and </#go-big-name>.\n";
         self::assertStringContainsString(
             '<p>See &lt;/#go-Big-Name&gt; and <a href="#go-big-name">go Big Name</a>.</p>',
-            Carve::render($source, ['headingIds' => 'lower']),
+            Carve::render($source, ...Opts::render(['headingIds' => 'lower'])),
         );
-        $tree = Carve::parse($source, ['headingIds' => 'lower']);
+        $tree = Carve::parse($source, Opts::of(['headingIds' => 'lower']));
         self::assertStringContainsString("\nSee </#go-Big-Name> and go Big Name.\n", Carve::writeTo('plain', $tree));
         self::assertStringContainsString("\nSee </#go-Big-Name> and [go Big Name](#go-big-name).\n", Carve::writeTo('markdown', $tree));
         self::assertStringContainsString("\nSee go Big Name and </#go-big-name>.\n", Carve::writeTo('plain', Carve::parse($source)));
@@ -81,7 +82,7 @@ final class ExportReferences7145And7148Test extends TestCase
 
     public function testInfersTheValueAgainWhenAnEditLeftIdsTheResolvedValueDoesNotGive(): void
     {
-        $tree = Carve::parse("{\$v}: Big Name\n\n# go {{ \$v }}\n\nSee </#Go-Big-Name> and </#go-big-name>.\n", ['headingIds' => 'lower']);
+        $tree = Carve::parse("{\$v}: Big Name\n\n# go {{ \$v }}\n\nSee </#Go-Big-Name> and </#go-big-name>.\n", Opts::of(['headingIds' => 'lower']));
         foreach ($tree->children ?? [] as $child) {
             if ($child->type !== 'heading') {
                 continue;
@@ -99,7 +100,7 @@ final class ExportReferences7145And7148Test extends TestCase
 
     public function testATreeThatWasNotResolvedKeepsKeepCase(): void
     {
-        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", ['headingIds' => 'lower']);
+        $tree = Carve::parse("# Getting Started\n\nSee </#Getting-Started>.\n", Opts::of(['headingIds' => 'lower']));
         unset($tree->f['stages']);
         foreach ($tree->children ?? [] as $child) {
             unset($child->f['generatedId']);

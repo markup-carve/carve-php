@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -15,11 +16,11 @@ final class LintIncludeValidationTest extends TestCase
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('option includes: not a resolver or an object with a resolver');
 
-        Carve::lint('plain', ['includes' => 'bad']);
+        Carve::lint('plain', Opts::of(['includes' => 'bad']));
     }
 
     public function testValidIncludesNeedNoSecondParseWithoutAnOpener(): void
     {
-        self::assertSame([], Carve::lint('plain', ['includes' => static fn (array $request): null => null]));
+        self::assertSame([], Carve::lint('plain', Opts::of(['includes' => static fn (array $request): null => null])));
     }
 }

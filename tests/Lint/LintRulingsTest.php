@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -58,7 +59,7 @@ final class LintRulingsTest extends TestCase
     public function testRuling(string $source, string $code, array $expected): void
     {
         $found = [];
-        foreach (Carve::lint($source, ['upgrade' => true]) as $d) {
+        foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $d) {
             if ($d->code === $code) {
                 $found[] = [$d->startOffset, $d->endOffset];
             }

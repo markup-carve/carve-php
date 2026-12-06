@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -91,7 +93,7 @@ final class ExtensionSourceTest extends TestCase
         ]);
 
         // C2-X-027
-        $this->assertSame("x :kbd[A *b*]\n", Carve::write($node(['form' => 'inline', 'name' => 'kbd', 'body' => 'A *b*'])));
+        $this->assertSame("x :kbd[A *b*]\n", Carve::write(Opts::doc($node(['form' => 'inline', 'name' => 'kbd', 'body' => 'A *b*']))));
         // C2-X-028: a qualified name is no inline extension name of the core.
         $result = Writer::writeWithDiagnostics($node(['form' => 'inline', 'name' => 'org.x', 'body' => 'A']));
         $this->assertSame("x F\n", $result->source);
@@ -119,11 +121,11 @@ final class ExtensionSourceTest extends TestCase
     #[DataProvider('parsedInlineCases')]
     public function testParsedInlineSourceFormWritesItsBody(string $source): void
     {
-        $tree = Carve::parse($source, ['extensions' => ['carve.wiki', 'carve.cite']]);
-        $result = Carve::writeWithDiagnostics($tree);
+        $tree = Engine::parse($source, ['extensions' => ['carve.wiki', 'carve.cite']]);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
-        $withExtensions = Carve::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki', 'carve.cite']]);
+        $withExtensions = Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of(['extensions' => ['carve.wiki', 'carve.cite']]));
         $this->assertSame($source, $withExtensions->source);
         $this->assertSame([], $withExtensions->codes());
     }
@@ -146,7 +148,7 @@ final class ExtensionSourceTest extends TestCase
         $this->assertSame("F\n", $result->source);
         $this->assertSame(['structure-unspellable'], $result->codes());
         // Without the extension the core reading decides (C2-X-023).
-        $this->assertSame($source, Carve::write($tree));
+        $this->assertSame($source, Carve::write(Opts::doc($tree)));
     }
 
     public function testWriteBlocks(): void
@@ -174,7 +176,7 @@ final class ExtensionSourceTest extends TestCase
     {
         $text = ":::: tabs\n::: tab \"T0\"\nsee [r0].\n:::\n::::\n";
         $source = "[r0]: http://x/0\n\n" . $text;
-        $parsed = Carve::parseWithLayout($source, ['extensions' => ['carve.tabs']]);
+        $parsed = Engine::parseWithLayout($source, ['extensions' => ['carve.tabs']]);
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $children = $tree['children'] ?? null;
         if (!is_array($children) || !is_array($children[1] ?? null)) {
@@ -194,8 +196,8 @@ final class ExtensionSourceTest extends TestCase
     public function testInlineExtensionBesideDefinitionKeepsItsSource(): void
     {
         $source = "[r0]: http://x/0\n\n:wiki[Page]\n";
-        $tree = Carve::parse($source, ['extensions' => ['carve.wiki']]);
-        $result = Carve::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki']]);
+        $tree = Engine::parse($source, ['extensions' => ['carve.wiki']]);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of(['extensions' => ['carve.wiki']]));
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
     }
@@ -214,10 +216,10 @@ final class ExtensionSourceTest extends TestCase
             'text' => ":::: tabs\n::: tab \"T\"\n[r] lit\n:::\n::::\n",
             'id' => 'child',
         ];
-        $tree = json_decode(Carve::toJson("[r]: /u\n\n{{ child }}\n", [
+        $tree = json_decode(Carve::toJson("[r]: /u\n\n{{ child }}\n", Opts::of([
             'includes' => $resolver,
             'extensions' => ['carve.tabs'],
-        ]), true);
+        ])), true);
         $source = $tree['children'][1]['children'][0]['source']['body'];
         $this->assertSame("::: tab \"T\"\n[r] lit\n:::\n", $source);
     }

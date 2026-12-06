@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
@@ -36,14 +38,14 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         self::assertSame(
             "{#custom}\n= Heading\n",
-            Carve::importDocument("# Heading\n", ['from' => 'djot', 'preserveHeadingIds' => ['custom']])->source,
+            Carve::importDocument("# Heading\n", ...Opts::import(['from' => 'djot', 'preserveHeadingIds' => ['custom']]))->source,
         );
     }
 
     public function testProseMirrorJsonFlagsReachEncoder(): void
     {
         $renderer = new ProseMirrorRenderer();
-        $tree = Carve::parse('x');
+        $tree = Engine::parse('x');
         self::assertStringNotContainsString("\n", $renderer->renderJson($tree));
         self::assertStringContainsString("\n", $renderer->renderJson($tree, JSON_PRETTY_PRINT));
     }

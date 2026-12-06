@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -15,6 +16,6 @@ final class CollapsedLabelNormalizeTest extends TestCase
         $expected = "{*[[*]*[]][]*}\n";
 
         self::assertSame($expected, Carve::format($source));
-        self::assertSame($expected, Carve::format($source, ['normalize' => true]));
+        self::assertSame($expected, Carve::format($source, Opts::of(['normalize' => true])));
     }
 }

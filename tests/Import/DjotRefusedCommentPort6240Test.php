@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +15,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 {
     public function testUnindentedRefusalEndsTheList(): void
     {
-        $source = Carve::importDocument("- a\n{% x\ny %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- a\n{% x\ny %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- a\n\n\\{% x\ny %}\n", $source);
         $this->assertSame("<ul>\n  <li>a</li>\n</ul>\n<p>{% x\ny %}</p>", Carve::toHtml($source));
@@ -22,7 +23,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testRefusalInsideAnItemRemainsLiteral(): void
     {
-        $source = Carve::importDocument("- {% x\n  y %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- {% x\n  y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- \\{% x\n  y %}\n", $source);
         $this->assertStringContainsString('{% x', Carve::toHtml($source));
@@ -31,7 +32,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testIndentedContinuationStillMakesAComment(): void
     {
-        $source = Carve::importDocument("{% x\n  y %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("{% x\n  y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("\n", $source);
     }
@@ -44,14 +45,14 @@ final class DjotRefusedCommentPort6240Test extends TestCase
                 "- a\n {% x\n y %}\n", "- a\n  {% x\n  y %}\n",
             ] as $input
         ) {
-            $source = Carve::importDocument($input, ['from' => 'djot'])->source;
+            $source = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
             $this->assertStringNotContainsString('x', $source, $input);
         }
     }
 
     public function testValidBlockCommentDoesNotOwnTheNextRefusedRun(): void
     {
-        $source = Carve::importDocument("{% a\n  b %}\n{% x\ny %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("{% a\n  b %}\n{% x\ny %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertStringNotContainsString('a', $source);
         $this->assertStringContainsString('{% x', $source);
@@ -60,7 +61,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testCommentTextInsideCodeFenceIsNotEscaped(): void
     {
-        $source = Carve::importDocument("```\n{% x\ny %}\n```\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("```\n{% x\ny %}\n```\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertStringContainsString("{% x\ny %}", $source);
         $this->assertStringNotContainsString('\\{%', $source);
@@ -68,8 +69,8 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testRejectedSingleLineCommentStaysText(): void
     {
-        $list = Carve::importDocument("- a\n{% 50% off %}\n", ['from' => 'djot'])->source;
-        $heading = Carve::importDocument("# a\n{%50%off%}\n", ['from' => 'djot'])->source;
+        $list = Carve::importDocument("- a\n{% 50% off %}\n", ...Opts::import(['from' => 'djot']))->source;
+        $heading = Carve::importDocument("# a\n{%50%off%}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- a\n  \\{% 50% off %}\n", $list);
         $this->assertSame("= a\n  \\{%50%off%}\n", $heading);
@@ -77,15 +78,15 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testRefusalAfterLooseListStaysOutsideTheList(): void
     {
-        $source = Carve::importDocument("- a\n\n  b\n{% x\ny %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- a\n\n  b\n{% x\ny %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- a\n\n  b\n\n\\{% x\ny %}\n", $source);
     }
 
     public function testRefusalEndsAQuotedLazyParagraphAndQuotedList(): void
     {
-        $lazy = Carve::importDocument("> a\nb\n{% x\ny %}\n", ['from' => 'djot'])->source;
-        $list = Carve::importDocument("> - a\n> {% x\n> y %}\n", ['from' => 'djot'])->source;
+        $lazy = Carve::importDocument("> a\nb\n{% x\ny %}\n", ...Opts::import(['from' => 'djot']))->source;
+        $list = Carve::importDocument("> - a\n> {% x\n> y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("> a\n> b\n\n\\{% x\ny %}\n", $lazy);
         $this->assertSame("> - a\n>\n> \\{% x\n> > y %}\n", $list);
@@ -93,14 +94,14 @@ final class DjotRefusedCommentPort6240Test extends TestCase
 
     public function testRefusalInQuoteKeepsLaterCommentMarksAsText(): void
     {
-        $source = Carve::importDocument("> a\n> {% x\n> b\n> c {% d %} e\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("> a\n> {% x\n> b\n> c {% d %} e\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("> a\n> \\{% x\n> b\n> c \\{% d %} e\n", $source);
     }
 
     public function testPlainQuoteKeepsTheRefusedLinePrefixAsText(): void
     {
-        $source = Carve::importDocument("> {% x\n> y %}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("> {% x\n> y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("> \\{% x\n> > y %}\n", $source);
         $this->assertSame("<blockquote><p>{% x\n&gt; y %}</p></blockquote>", Carve::toHtml($source));
@@ -114,7 +115,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
             "- > {% x\n  > y %}\n" => "- > \\{% x\n  > > y %}\n",
         ];
         foreach ($cases as $input => $expected) {
-            $this->assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+            $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
         }
     }
 }

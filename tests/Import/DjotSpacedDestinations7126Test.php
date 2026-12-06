@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -30,14 +31,14 @@ final class DjotSpacedDestinations7126Test extends TestCase
     #[DataProvider('provider')]
     public function testImport(string $djot, string $expected): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
 
         $this->assertSame($expected, $result->source);
     }
 
     public function testRender(): void
     {
-        $source = Carve::importDocument("[x](a` b `c)\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("[x](a` b `c)\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame('<p><a href="a%60%20b%20%60c">x</a></p>', Carve::render($source));
     }

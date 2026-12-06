@@ -5,6 +5,8 @@ declare(strict_types=1);
 // Loads carve-php from src/ alone, so neither league/commonmark nor php-collective/djot can autoload.
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Import\ImportInputError;
 
@@ -22,7 +24,7 @@ spl_autoload_register(static function (string $class) use ($src): void {
 $report = ['libraries' => class_exists('League\\CommonMark\\Environment\\Environment') || class_exists('Djot\\DjotConverter')];
 foreach (['markdown', 'gfm', 'djot'] as $from) {
     try {
-        Carve::importDocument("# Hi\n", ['from' => $from]);
+        Carve::importDocument("# Hi\n", null, new PhpImport(ImportFormat::from($from)));
         $report[$from] = 'imported';
     } catch (ImportInputError $e) {
         $report[$from] = $e->getMessage();

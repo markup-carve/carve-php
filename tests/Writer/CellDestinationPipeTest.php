@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class CellDestinationPipeTest extends TestCase
             foreach (['', '!'] as $image) {
                 $input = '| ' . $image . '[x](/a' . str_repeat('\\', $slashes) . "|b) |\n";
                 $this->assertSame($input, Carve::format($input), $image . ':' . $slashes);
-                $this->assertSame(Carve::render($input), Carve::render(Carve::format($input)));
+                $this->assertSame(Carve::render($input), Carve::render(Opts::doc(Carve::format($input))));
             }
         }
     }

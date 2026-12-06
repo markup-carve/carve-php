@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Snippet;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -20,7 +21,7 @@ final class RenderView7618Test extends TestCase
      */
     private static function viewJson(string $source, array $options = []): string
     {
-        return TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source);
+        return TreeEncoder::renderViewJson(Carve::renderView($source, ...Opts::render($options)), $source);
     }
 
     public function testNestedBlockCopyMarksOnlyItsParagraphAndNestedRoot(): void

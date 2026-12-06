@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -87,7 +88,7 @@ final class LineEndBlanksRoundTest extends TestCase
         $layout = Carve::parseWithLayout($source)->layout;
         $layout['nodes'] = array_map($moved, (array)$layout['nodes']);
         $text = ['type' => 'text', 'value' => ' '];
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
         $paragraph = (array)((array)$tree['children'])[0];
         $inlines = (array)$paragraph['children'];
         array_splice($inlines, 3, 0, [$text]);

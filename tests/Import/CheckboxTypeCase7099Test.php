@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +48,7 @@ final class CheckboxTypeCase7099Test extends TestCase
     public function testTheSecondCheckboxInAnItemIsTheOneReported(): void
     {
         $html = '<ul><li><input type="CHECKBOX"><input type="checkbox"> a</li></ul>';
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         self::assertSame("- [ ] a\n", $result->source);
         $dropped = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-element-dropped'));
@@ -87,7 +88,7 @@ final class CheckboxTypeCase7099Test extends TestCase
      */
     private static function import(string $html): array
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         return [$result->source, array_values(array_map(static fn ($d): string => $d->code . '@' . $d->startOffset, $result->diagnostics))];
     }

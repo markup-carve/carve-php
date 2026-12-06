@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,8 +35,8 @@ final class TreeEncoderLongLineTest extends TestCase
     {
         $small = str_repeat($unit, 400);
         $large = str_repeat($unit, 3200);
-        $smallDoc = Carve::parse($small);
-        $largeDoc = Carve::parse($large);
+        $smallDoc = Engine::parse($small);
+        $largeDoc = Engine::parse($large);
         $excess = Linearity::excess(
             static fn () => (new TreeEncoder())->encode($smallDoc, $small),
             static fn () => (new TreeEncoder())->encode($largeDoc, $large),
@@ -50,7 +51,7 @@ final class TreeEncoderLongLineTest extends TestCase
     {
         $source = str_repeat('é', 700) . ' *a* ' . str_repeat('漢', 500) . ' `b`';
         /** @var array{children: list<array{children: list<array{pos: array<string, int>}>}>} $tree */
-        $tree = (new TreeEncoder())->encode(Carve::parse($source), $source);
+        $tree = (new TreeEncoder())->encode(Engine::parse($source), $source);
         $inline = $tree['children'][0]['children'];
         $strong = $inline[1]['pos'];
         $code = $inline[3]['pos'];

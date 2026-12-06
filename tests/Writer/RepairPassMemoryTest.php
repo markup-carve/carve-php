@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class RepairPassMemoryTest extends TestCase
         $input = str_repeat('[', 400) . str_repeat("[a *[a][]*[x]: /u\n", 200);
         $before = memory_get_usage();
         memory_reset_peak_usage();
-        $result = Carve::importDocument($input, ['from' => 'markdown']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'markdown']));
         $peak = memory_get_peak_usage() - $before;
 
         self::assertSame([], $result->diagnostics);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +25,6 @@ final class FormatOptionsTest extends TestCase
 
     public function testFormatStillReadsItsOwnOptions(): void
     {
-        $this->assertSame("a\n", Carve::format("a\n", ['alignTables' => false, 'normalize' => false]));
+        $this->assertSame("a\n", Carve::format("a\n", Opts::of(['alignTables' => false, 'normalize' => false])));
     }
 }

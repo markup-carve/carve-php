@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -15,19 +16,19 @@ final class CommonMarkLinkForms7258Test extends TestCase
 {
     private static function fromMarkdown(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'markdown'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'markdown']))->source;
     }
 
     public function testKeepsAnAngleUriAutolink(): void
     {
-        $result = Carve::importDocument("<https://example.org/0>\n", ['from' => 'markdown']);
+        $result = Carve::importDocument("<https://example.org/0>\n", ...Opts::import(['from' => 'markdown']));
         $this->assertSame("<https://example.org/0>\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
 
     public function testKeepsAFullReferenceAndItsDefinition(): void
     {
-        $result = Carve::importDocument("[x][k]\n\n[k]: /u\n", ['from' => 'markdown']);
+        $result = Carve::importDocument("[x][k]\n\n[k]: /u\n", ...Opts::import(['from' => 'markdown']));
         $this->assertSame("[x][k]\n\n[k]: /u\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
@@ -50,7 +51,7 @@ final class CommonMarkLinkForms7258Test extends TestCase
     #[DataProvider('siblingShapes')]
     public function testMatchesTheGfmRoute(string $input): void
     {
-        $this->assertSame(Carve::importDocument($input, ['from' => 'gfm'])->source, self::fromMarkdown($input));
+        $this->assertSame(Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source, self::fromMarkdown($input));
     }
 
     public function testKeepsEveryEmptyTitleForm(): void

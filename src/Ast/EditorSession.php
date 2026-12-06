@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 
@@ -61,10 +62,9 @@ final class EditorSession
     {
         self::validUtf8($source);
         if ($priorTree !== null) {
-            Engine::validateTree($priorTree, $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions));
+            Carve::validateTree($priorTree, $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions));
         }
-        $prior = $priorTree;
-        $decodedPrior = $prior === null ? null : json_decode(Engine::encodeTree($prior), true, 512, JSON_THROW_ON_ERROR);
+        $decodedPrior = $priorTree === null ? null : json_decode(Carve::encodeTree($priorTree), true, 512, JSON_THROW_ON_ERROR);
         $this->priorAst = is_array($decodedPrior) ? $decodedPrior : null;
         $this->session = bin2hex(random_bytes(16));
         $this->current = $this->build($source, 0, null);
@@ -153,7 +153,7 @@ final class EditorSession
     private function build(string $source, int $revision, ?array $fast, array $changes = []): array
     {
         if ($fast === null) {
-            $parsed = Engine::parseWithLayout($source, $this->options);
+            $parsed = Engine::parseWithLayout($source, $this->options ?? []);
             $ast = json_decode(Engine::encodeTree($parsed->tree), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($ast)) {
                 throw new InvalidArgumentException('Parsed tree must be an object.');
@@ -992,13 +992,12 @@ final class EditorSession
 
     /**
      * @param string $source
-     * @param array<string, mixed> $options
      *
      * @return array<string, mixed>|null
      */
-    private static function singleParagraph(string $source, array $options): ?array
+    private static function singleParagraph(string $source, ?Options $options): ?array
     {
-        $ast = json_decode(Engine::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $ast = json_decode(Engine::toJson($source, $options ?? []), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($ast) || !is_array($ast['children'] ?? null) || count($ast['children']) !== 1) {
             return null;
         }

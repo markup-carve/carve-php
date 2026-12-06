@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\TestCase;
@@ -63,7 +64,7 @@ final class LintIncludePathsTest extends TestCase
         $resolver = static fn (array $request): ?array => isset($files[$request['path']])
             ? ['text' => $files[$request['path']], 'id' => $request['path']]
             : null;
-        $found = array_filter(Carve::lint($source, ['includes' => $resolver]), static fn (Diagnostic $d): bool => $d->code === $code);
+        $found = array_filter(Carve::lint($source, Opts::of(['includes' => $resolver])), static fn (Diagnostic $d): bool => $d->code === $code);
 
         return array_values($found);
     }

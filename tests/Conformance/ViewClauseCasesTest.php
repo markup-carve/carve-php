@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -37,7 +38,7 @@ final class ViewClauseCasesTest extends TestCase
         $source = $case['input'];
         SnippetExpander::$testLimits = $case['host']['limits'] ?? null;
         try {
-            $view = Carve::renderView($source, Corpus::caseOptions($case));
+            $view = Carve::renderView($source, ...Opts::render(Corpus::caseOptions($case)));
         } finally {
             SnippetExpander::$testLimits = null;
         }
