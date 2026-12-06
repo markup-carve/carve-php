@@ -18,11 +18,11 @@ final class Section
     /**
      * Block parents whose own children are selectable body blocks (C2-N-029).
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const BODY_PARENTS = [
-        'block_quote', 'div', 'admonition', 'directive', 'figure_group', 'section', 'block_extension',
-        'list_item', 'definition_description',
+        NodeType::BlockQuote, NodeType::Div, NodeType::Admonition, NodeType::Directive, NodeType::FigureGroup,
+        NodeType::Section, NodeType::BlockExtension, NodeType::ListItem, NodeType::DefinitionDescription,
     ];
 
     /**
@@ -127,7 +127,7 @@ final class Section
             return $lists;
         }
 
-        return in_array($node->type, self::BODY_PARENTS, true) ? [$node->children ?? []] : [];
+        return in_array($node->kind, self::BODY_PARENTS, true) ? [$node->children ?? []] : [];
     }
 
     private static function eligible(Node $node): bool
