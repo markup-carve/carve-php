@@ -7,23 +7,40 @@ import subprocess
 from pathlib import Path
 
 
-SOURCE = "tests/Conformance/ImportFixturesTest.php"
+SOURCE = "tests/Conformance/ImportFixtureKnownFails.php"
+# Before the per-format lists, the runner kept one HTML list in the test itself.
+LEGACY_SOURCE = "tests/Conformance/ImportFixturesTest.php"
 PATTERN = re.compile(r"^\s*'([^']+)' => true,$", re.MULTILINE)
+FORMAT = re.compile(r"^        '([^']+)' => \[(.*?)^        \],$", re.MULTILINE | re.DOTALL)
 
 
-def failure_ids(source: str) -> set[str]:
+def failure_ids(source: str) -> dict[str, set[str]]:
+    lists = {name: set(PATTERN.findall(body)) for name, body in FORMAT.findall(source)}
+    if not lists:
+        raise SystemExit("import fixture known-fail list is missing")
+    return lists
+
+
+def legacy_failure_ids(source: str) -> dict[str, set[str]]:
     match = re.search(r"public const KNOWN_FAIL = \[(.*?)\n    \];", source, re.DOTALL)
     if match is None:
         raise SystemExit("import fixture known-fail list is missing")
-    return set(PATTERN.findall(match.group(1)))
+    return {"html": set(PATTERN.findall(match.group(1)))}
 
 
-base = subprocess.run(
-    ["git", "show", f"origin/main:{SOURCE}"],
-    capture_output=True,
-    text=True,
-    check=False,
-)
+def show(path: str) -> str | None:
+    shown = subprocess.run(["git", "show", f"origin/main:{path}"], capture_output=True, text=True, check=False)
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def base_failure_ids() -> dict[str, set[str]] | None:
+    source = show(SOURCE)
+    if source is not None:
+        return failure_ids(source)
+    legacy = show(LEGACY_SOURCE)
+    return legacy_failure_ids(legacy) if legacy is not None else None
+
+
 def base_case_ids() -> set[str] | None:
     """The fixture case ids at the spec pin of origin/main; a case new in a pin move brings its own entries."""
     manifest = subprocess.run(
@@ -42,14 +59,20 @@ def base_case_ids() -> set[str] | None:
     return ids
 
 
-if base.returncode == 0:
-    current = failure_ids(Path(SOURCE).read_text())
-    added = current - failure_ids(base.stdout)
+current = failure_ids(Path(SOURCE).read_text())
+base = base_failure_ids()
+if base is None:
+    print("import fixture ratchet: first runner revision")
+else:
     known = base_case_ids()
+    added: set[str] = set()
+    for name, ids in current.items():
+        # A format the runner did not run on origin/main starts its baseline here.
+        if name in base:
+            added |= ids - base[name]
     if known is not None:
         added &= known
     if added:
         raise SystemExit("import fixture expected failures grew: " + ", ".join(sorted(added)))
-    print(f"import fixture ratchet: {len(current)} failures, none added")
-else:
-    print("import fixture ratchet: first runner revision")
+    new = sorted(set(current) - set(base))
+    print(f"import fixture ratchet: {sum(map(len, current.values()))} failures, none added; first run: {', '.join(new) or 'none'}")
