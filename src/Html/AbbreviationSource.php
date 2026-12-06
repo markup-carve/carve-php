@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
 
 /**
  * The canonical source carried by an abbreviation template (C2-H-179, C2-W-047 to C2-W-055).
@@ -15,47 +14,45 @@ use MarkupCarve\Carve\Node;
 final class AbbreviationSource
 {
     /**
-     * @param array<\MarkupCarve\Carve\Node> $run
+     * The canonical source of one definition, its attribute block on the line before; what has no exact spelling is
+     * reported.
+     *
+     * @param string $key
+     * @param string $expansion
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
      * @param \MarkupCarve\Carve\Html\RenderLog $log
      *
      * @return string
      */
-    public static function run(array $run, RenderLog $log): string
+    public static function definition(string $key, string $expansion, ?Attrs $attrs, ?string $lang, RenderLog $log): string
     {
-        $source = [];
-        foreach ($run as $node) {
-            $key = $node->f['key'] ?? '';
-            $expansion = $node->f['expansion'] ?? '';
-            $key = is_string($key) ? $key : '';
-            $expansion = is_string($expansion) ? $expansion : '';
-            if (
-                preg_match('/^[A-Za-z0-9]+$/D', $key) !== 1 || $expansion === ''
-                || strpbrk($expansion, "\r\n") !== false || str_ends_with($expansion, ' ') || str_ends_with($expansion, "\t")
-            ) {
-                $log->loss('field-unspellable', 'warning', ['what' => 'this abbreviation definition exactly']);
-            }
-            // C2-W-055: each line break becomes one space in the nearest spelling.
-            $expansion = rtrim((string)preg_replace('/\r\n|\r|\n/', ' ', $expansion), " \t");
-            $line = self::attributes($node, $log);
-            $source[] = ($line === '' ? '' : $line . "\n") . '*[' . $key . ']: ' . $expansion;
+        if (
+            preg_match('/^[A-Za-z0-9]+$/D', $key) !== 1 || $expansion === ''
+            || strpbrk($expansion, "\r\n") !== false || str_ends_with($expansion, ' ') || str_ends_with($expansion, "\t")
+        ) {
+            $log->loss('field-unspellable', 'warning', ['what' => 'this abbreviation definition exactly']);
         }
+        // C2-W-055: each line break becomes one space in the nearest spelling.
+        $expansion = rtrim((string)preg_replace('/\r\n|\r|\n/', ' ', $expansion), " \t");
+        $line = self::attributes($attrs, $lang, $log);
 
-        return implode("\n\n", $source);
+        return ($line === '' ? '' : $line . "\n") . '*[' . $key . ']: ' . $expansion;
     }
 
     /**
      * C2-W-048 to C2-W-050: one canonical attribute block for a node.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
      * @param \MarkupCarve\Carve\Html\RenderLog $log
      *
      * @return string
      */
-    public static function attributes(Node $node, RenderLog $log): string
+    public static function attributes(?Attrs $attrs, ?string $lang, RenderLog $log): string
     {
         $parts = [];
-        $attrs = $node->attrs();
-        if ($attrs instanceof Attrs) {
+        if ($attrs !== null) {
             if ($attrs->id !== null && strpbrk($attrs->id, "\r\n") === false) {
                 $parts[] = self::name($attrs->id) ? '#' . $attrs->id : 'id=' . self::quoted($attrs->id);
             } elseif ($attrs->id !== null) {
@@ -68,12 +65,12 @@ final class AbbreviationSource
                 }
             }
         }
-        if (is_string($node->f['lang'] ?? null) && preg_match('/^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$/D', $node->f['lang']) === 1) {
-            $parts[] = ':' . $node->f['lang'];
-        } elseif (isset($node->f['lang'])) {
+        if ($lang !== null && preg_match('/^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$/D', $lang) === 1) {
+            $parts[] = ':' . $lang;
+        } elseif ($lang !== null) {
             self::lostAttribute($log);
         }
-        if ($attrs instanceof Attrs) {
+        if ($attrs !== null) {
             foreach ($attrs->pairs as [$key, $value]) {
                 if (preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/D', $key) !== 1 || strpbrk($value, "\r\n") !== false) {
                     self::lostAttribute($log);

@@ -510,7 +510,20 @@ final class HtmlRenderer
      */
     private function abbreviationTemplate(array $run, int $depth): string
     {
-        $source = AbbreviationSource::run($run, $this->log);
+        $source = [];
+        foreach ($run as $node) {
+            $key = $node->f['key'] ?? '';
+            $expansion = $node->f['expansion'] ?? '';
+            $lang = $node->f['lang'] ?? null;
+            $source[] = AbbreviationSource::definition(
+                is_string($key) ? $key : '',
+                is_string($expansion) ? $expansion : '',
+                $node->attrs(),
+                is_string($lang) ? $lang : null,
+                $this->log,
+            );
+        }
+        $source = implode("\n\n", $source);
 
         $presence = $this->o->xhtml ? '=""' : '';
 
