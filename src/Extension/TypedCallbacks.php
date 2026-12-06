@@ -112,7 +112,7 @@ final class TypedCallbacks
      */
     public static function transform(?Closure $callback): ?Closure
     {
-        if ($callback === null || self::isOwn($callback) || self::namesEngineNode((new ReflectionFunction($callback))->getReturnType())) {
+        if ($callback === null || self::isOwn($callback) || self::onlyEngineNode((new ReflectionFunction($callback))->getReturnType())) {
             return $callback;
         }
 
@@ -139,6 +139,22 @@ final class TypedCallbacks
     private static function isOwn(Closure $callback): bool
     {
         return (new ReflectionFunction($callback))->getClosureScopeClass()?->getName() === self::class;
+    }
+
+    /**
+     * A return type that admits no readonly node: the engine node, optionally nullable.
+     */
+    private static function onlyEngineNode(?ReflectionType $type): bool
+    {
+        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+        foreach ($types as $member) {
+            $null = $member instanceof ReflectionNamedType && $member->getName() === 'null';
+            if (!$null && !self::namesEngineNode($member)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function namesEngineNode(?ReflectionType $type): bool

@@ -287,4 +287,23 @@ final class TypedCallbacksTest extends TestCase
         self::assertSame("Intro.\n\nCARD\n", Carve::writeTo('markdown', Carve::parse("Intro.\n\n::: card\nx\n:::\n", $options), $options));
         self::assertSame([3], $lines);
     }
+
+    public function testATransformWhoseReturnTypeAdmitsBothFormsMayReturnAReadonlyNode(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn (Claim $claim): Node|InlineExtension => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>'
+                . ($host->inlines)($node->fallback ?? []) . '</i>',
+        );
+
+        self::assertSame('<p><i>a</i></p>', Carve::render(":y[b]\n", new Options(extensions: [$definition])));
+    }
 }
