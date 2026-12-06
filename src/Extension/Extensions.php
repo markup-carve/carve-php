@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Node;
@@ -124,6 +125,8 @@ final class Extensions
     private static function copyNode(Node $node, array &$ids, array &$origins): Node
     {
         $out = clone $node;
+        // A caller may have edited `type` on the tree it hands in; the copy reads the kind of its current type.
+        $out->kind = NodeType::tryFrom($out->type);
         $ids[spl_object_id($node)] = spl_object_id($out);
         if (is_int($out->layout['snippetOriginScope'] ?? null)) {
             $origins[] = $out;

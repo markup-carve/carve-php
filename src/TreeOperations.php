@@ -303,7 +303,12 @@ trait TreeOperations
      */
     public static function plainText(Node|array $nodes): string
     {
-        return PlainText::of($nodes instanceof Node ? [$nodes] : PlainText::nodes($nodes));
+        $nodes = $nodes instanceof Node ? [$nodes] : PlainText::nodes($nodes);
+        foreach ($nodes as $node) {
+            $node->syncKinds();
+        }
+
+        return PlainText::of($nodes);
     }
 
     /**
@@ -324,6 +329,7 @@ trait TreeOperations
      */
     public static function tableGrid(Node $table): array
     {
+        $table->syncKinds();
         if ($table->kind !== NodeType::Table) {
             throw new OptionError('tableGrid: not a table node but ' . $table->type);
         }

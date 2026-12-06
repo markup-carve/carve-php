@@ -188,6 +188,9 @@ trait OutputOperations
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options));
+        if ($input instanceof Node) {
+            $input->syncKinds();
+        }
         $doc = is_string($input) ? self::parse($input, $options) : $input;
         $out = [];
         $stack = [[$doc, $opts->includeFile]];
