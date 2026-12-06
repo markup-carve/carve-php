@@ -1873,30 +1873,6 @@ parameters:
 			path: ../../src/Lint/SnippetFootnotes.php
 
 		-
-			message: '#^Cannot access offset ''name'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Lint/Snippets.php
-
-		-
-			message: '#^Cannot access property \$f on mixed\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: ../../src/Lint/Snippets.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Lint/Snippets.php
-
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/Snippets.php
-
-		-
 			message: '#^Property MarkupCarve\\Carve\\Options\:\:\$extensions \(array\<MarkupCarve\\Carve\\Extension\\ExtensionDefinition\>\) does not accept list\<mixed\>\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -1963,55 +1939,7 @@ parameters:
 			path: ../../src/Resolve/Slug.php
 
 		-
-			message: '#^Cannot access offset ''name'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access offset ''snippetAuthored'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access offset ''snippetTransform'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access property \$children on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access property \$f on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access property \$layout on mixed\.$#'
-			identifier: property.nonObject
-			count: 3
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
-			count: 7
-			path: ../../src/Snippet/Expander.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Snippet\\Expander\:\:kids\(\) should return array\<MarkupCarve\\Carve\\Node\> but returns array\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Snippet\\Expander\:\:registry\(\) should return array\<string, array\{MarkupCarve\\Carve\\Node, MarkupCarve\\Carve\\Node\|null\}\> but returns array\<array\{mixed, mixed\}\>\.$#'
 			identifier: return.type
 			count: 1
 			path: ../../src/Snippet/Expander.php
@@ -2020,30 +1948,6 @@ parameters:
 			message: '#^Parameter \#1 \$list of method MarkupCarve\\Carve\\Snippet\\Expander\:\:walkRange\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
 			identifier: argument.type
 			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Parameter \#1 \$use of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:spelled\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Parameter \#1 of callable callable\(MarkupCarve\\Carve\\Node\)\: void expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Snippet/Expander.php
-
-		-
-			message: '#^Possibly invalid array key type mixed\.$#'
-			identifier: offsetAccess.invalidOffset
-			count: 3
 			path: ../../src/Snippet/Expander.php
 
 		-

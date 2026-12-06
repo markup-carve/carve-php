@@ -166,6 +166,9 @@ final class Snippets
         $pending = [$document];
         while ($pending !== []) {
             $node = array_pop($pending);
+            if (!$node instanceof Node) {
+                continue;
+            }
             if ($node->kind === NodeType::SnippetUse && is_string($node->f['name'] ?? null)) {
                 $names[$node->f['name']] = true;
             }

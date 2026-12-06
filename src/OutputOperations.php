@@ -84,7 +84,7 @@ trait OutputOperations
         $gc = self::collectorOff();
         try {
             $tally = new InlineTally();
-            [$doc, , $hasInclude] = self::stages($source, $tally);
+            [$doc, , $hasInclude] = self::stages($source, tally: $tally);
             self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);

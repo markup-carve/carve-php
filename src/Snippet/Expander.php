@@ -304,11 +304,14 @@ final class Expander
             [$list, $include, $at] = array_pop($stack);
             for ($count = count($list); $at < $count; $at++) {
                 $child = $list[$at];
+                if (!$child instanceof Node) {
+                    continue;
+                }
                 if ($child->kind === NodeType::SnippetDefinition) {
                     if (isset($child->layout['snippetTransform'])) {
                         continue;
                     }
-                    $name = $child->f['name'] ?? '';
+                    $name = is_string($child->f['name'] ?? null) ? $child->f['name'] : '';
                     if (isset($registry[$name])) {
                         if ($duplicate !== null) {
                             $duplicate($child);
@@ -425,6 +428,9 @@ final class Expander
         $losses = self::losses($view);
         $visit = static function (array &$list, bool $top) use (&$visit, &$losses): void {
             foreach ($list as $at => $node) {
+                if (!$node instanceof Node) {
+                    continue;
+                }
                 if ($node->kind === NodeType::SnippetUse) {
                     $out = self::spelled($node);
                     $list[$at] = $out;

@@ -531,7 +531,7 @@ trait ParseOperations
         $gc = self::collectorOff();
         $tally = new InlineTally();
         try {
-            [$doc, $findings, $hasInclude] = self::stages($source, $tally, [], true, $readScope);
+            [$doc, $findings, $hasInclude] = self::stages($source, scope: $readScope, tally: $tally);
             self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = self::linkKeysByFile($doc);
@@ -615,21 +615,21 @@ trait ParseOperations
      * Parse without resolving.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Inline\InlineTally $tally
      * @param array<string, string> $inheritedAbbreviations
      * @param bool $fileStart
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of an outer document (`parseInScope()`).
      * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
+     * @param \MarkupCarve\Carve\Inline\InlineTally|null $tally Records what the inline pass read, for the caller.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
     private static function stages(
         string $source,
-        InlineTally $tally,
         array $inheritedAbbreviations = [],
         bool $fileStart = true,
         ?ReadbackScope $scope = null,
         array $inheritedLinkKeys = [],
+        ?InlineTally $tally = null,
     ): array {
         $sink = new TreeSink($source);
         (new BlockParser($sink))->parse($source, $fileStart);
@@ -648,7 +648,9 @@ trait ParseOperations
             $ctx->abbreviations[$key] ??= $expansion;
         }
         InlineRunner::run($doc, $source, $ctx);
-        $tally->abbreviation = $tally->abbreviation || $ctx->abbreviation;
+        if ($tally !== null) {
+            $tally->abbreviation = $tally->abbreviation || $ctx->abbreviation;
+        }
         // What the parse made, so a document with no snippet skips the snippet walks (C2-N-090, C2-N-091).
         $doc->layout['parsedSnippetUse'] = $sink->hasSnippetUse || $ctx->snippetUse;
         $doc->layout['parsedSnippetDefinition'] = $sink->hasSnippetDefinition;
@@ -667,15 +669,6 @@ trait ParseOperations
         if (!$hasInclude) {
             return;
         }
-        // An included file reads with no outer scope; only the document of the call can carry one.
-        $parse =
-            /**
-             * @param array<string, string> $abbr
-             * @param array<string, true> $keys
-             *
-             * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
-             */
-            static fn (string $s, array $abbr, bool $at, array $keys): array => self::stages($s, $tally, $abbr, $at, null, $keys);
-        (new Expander($opts, $findings, $parse))->expand($doc);
+        (new Expander($opts, $findings, self::stages(...), $tally))->expand($doc);
     }
 }

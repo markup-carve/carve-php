@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -42,11 +43,17 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Options $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
-     * @param \Closure(string, array<string, string>, bool, array<string, true>): array{0: \MarkupCarve\Carve\Node,
+     * @param \Closure(string, array<string, string>, bool, \MarkupCarve\Carve\Writer\ReadbackScope|null,
+     *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
+     * @param \MarkupCarve\Carve\Inline\InlineTally $tally What the inline pass of each included file read.
      */
-    public function __construct(private Options $options, private Findings $findings, private Closure $parse)
-    {
+    public function __construct(
+        private Options $options,
+        private Findings $findings,
+        private Closure $parse,
+        private InlineTally $tally,
+    ) {
     }
 
     public function expand(Node $root): void
@@ -271,11 +278,11 @@ final class Expander
         $inheritedLinks = $this->linkKeys[$from ?? ''] ?? [];
         $whole = null;
         if ($selected !== $content) {
-            [$whole] = ($this->parse)($content, $inherited, true, $inheritedLinks);
+            [$whole] = ($this->parse)($content, $inherited, true, null, $inheritedLinks, $this->tally);
             $inherited = self::ownAbbreviations($whole) + $inherited;
             $inheritedLinks = self::ownLinkKeys($whole) + $inheritedLinks;
         }
-        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, $inheritedLinks);
+        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks, $this->tally);
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
         $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
         $this->findings->merge($notes, $id);
