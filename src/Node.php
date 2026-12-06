@@ -110,10 +110,11 @@ final class Node
     public string $treePos = '';
 
     /**
-     * The schema kind, derived from `$type` once. Null only for the scratch carriers that are not schema nodes (the
-     * `title` holder of the block pass, a writer read-back holder).
+     * The schema kind of `$type`. Null only for the scratch carriers that are not schema nodes (the `title` holder of
+     * the block pass, a writer read-back holder). An engine-view document transform may rewrite `$type`; syncKinds()
+     * brings the kinds of its result back in step.
      */
-    public readonly ?NodeType $kind;
+    public ?NodeType $kind;
 
     /**
      * @param string $type
@@ -142,6 +143,28 @@ final class Node
         $node->end = $end;
 
         return $node;
+    }
+
+    /**
+     * Derives `$kind` from `$type` again over this subtree, fields included.
+     */
+    public function syncKinds(): void
+    {
+        $this->kind = NodeType::tryFrom($this->type);
+        foreach ($this->children ?? [] as $child) {
+            $child->syncKinds();
+        }
+        foreach ($this->f as $value) {
+            if ($value instanceof self) {
+                $value->syncKinds();
+            } elseif (is_array($value)) {
+                array_walk_recursive($value, static function (object|string|int|float|bool|null $item): void {
+                    if ($item instanceof self) {
+                        $item->syncKinds();
+                    }
+                });
+            }
+        }
     }
 
     public function attrs(): ?Attrs

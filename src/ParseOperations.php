@@ -392,7 +392,8 @@ trait ParseOperations
             $candidate = Extensions::copy($view);
             try {
                 [$changed, $copies] = CopyLedger::run($transform->run, $candidate);
-                if ($changed->kind !== NodeType::Document) {
+                // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
+                if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
                 }
                 if (Extensions::same($changed, $view)) {
@@ -400,6 +401,7 @@ trait ParseOperations
 
                     continue;
                 }
+                $changed->syncKinds();
                 $beforeIds ??= self::authoredIdCounts($view, $opts);
                 $afterIds = self::authoredIdCounts($changed, $opts);
                 foreach ($afterIds as $id => $count) {
