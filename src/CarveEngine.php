@@ -13,28 +13,31 @@ use MarkupCarve\Carve\Writer\WriteResult;
  */
 final readonly class CarveEngine
 {
-    public function __construct(private ?Options $options = null)
+    private Options $options;
+
+    public function __construct(?Options $options = null)
     {
+        $this->options = $options ?? Options::defaults();
     }
 
     public function render(string $source, ?PhpRender $host = null): string
     {
-        return Carve::render($source, $this->options ?? Options::defaults(), $host);
+        return Carve::render($source, $this->options, $host);
     }
 
     public function renderWithDiagnostics(string $source, ?PhpRender $host = null): RenderResult
     {
-        return Carve::renderWithDiagnostics($source, $this->options ?? Options::defaults(), $host);
+        return Carve::renderWithDiagnostics($source, $this->options, $host);
     }
 
     public function format(string $source): string
     {
-        return Carve::format($source, $this->options ?? Options::defaults());
+        return Carve::format($source, $this->options);
     }
 
     public function formatWithDiagnostics(string $source): WriteResult
     {
-        return Carve::formatWithDiagnostics($source, $this->options ?? Options::defaults());
+        return Carve::formatWithDiagnostics($source, $this->options);
     }
 
     /**
@@ -46,7 +49,7 @@ final readonly class CarveEngine
     {
         return $source instanceof PreparedLint
             ? Carve::lint($source)
-            : Carve::lint($source, $this->options ?? Options::defaults());
+            : Carve::lint($source, $this->options);
     }
 
     public function prepareLint(string $source): PreparedLint
