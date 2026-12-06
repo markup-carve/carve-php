@@ -631,7 +631,9 @@ final class Writer
         string $path,
     ): string {
         $slice = self::authoredSlice($authored, $block[0], $block[1]);
-        if (($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
+        // A heading keeps its written marker; only its content is taken as authored (carve#7701).
+        $heading = (self::nodeAt($writtenRead, $path)['type'] ?? null) === 'heading';
+        if (!$heading && ($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
             return $slice;
         }
         $authoredRead ??= ReadbackRound::read($authored, $options);
@@ -7373,6 +7375,7 @@ final class Writer
         $w->planMode = self::planModeFrom($options, $w->plan);
         $w->planEscapes = self::plannedEscapesFrom($options);
         $w->repairTrace = $trace;
+        $w->authoredSource = isset($layout['source']);
         $keepRanges = self::takeKeepRanges();
         $w->recordGroups = self::recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];

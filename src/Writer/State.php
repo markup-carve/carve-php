@@ -130,6 +130,11 @@ final class State
     public array $losses = [];
 
     /**
+     * Whether the layout carries the sidecar's source, which the authored-block fallback of C2-W-088 reads.
+     */
+    public bool $authoredSource = false;
+
+    /**
      * @var array<string, string> C2-I-098: the expansion of each key the document defines as an abbreviation.
      */
     public array $abbreviations = [];
