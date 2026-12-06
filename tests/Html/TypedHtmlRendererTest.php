@@ -237,6 +237,25 @@ final class TypedHtmlRendererTest extends TestCase
     }
 
     /**
+     * A document the readonly path gives up on midway asks the code block renderer once, on the engine path.
+     */
+    public function testACodeBlockRendererIsAskedOnceWhenTheRenderFallsBack(): void
+    {
+        $calls = 0;
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$calls): ?string {
+            $calls++;
+
+            return null;
+        });
+        $doc = Carve::parse("```php\na\n```\n\n" . '{$v}: X' . "\n\n" . 'A {{ $v }}.' . "\n");
+
+        self::assertNull((new TypedHtmlRenderer(self::engineOptions($options)))->render($doc));
+        self::assertSame(0, $calls);
+        Carve::render($doc, $options);
+        self::assertSame(1, $calls);
+    }
+
+    /**
      * C2-H-096, C2-H-097: cross-references take the text of their target, by heading or by numbered caption, with
      * the caption title under `xrefDisplay`.
      */

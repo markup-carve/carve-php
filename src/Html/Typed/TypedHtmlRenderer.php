@@ -76,6 +76,13 @@ final class TypedHtmlRenderer
 
     private bool $includesExpanded = true;
 
+    /**
+     * The code blocks of this render for the `codeBlockRenderer`, with their default HTML.
+     *
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\CodeBlock, 1: string}>
+     */
+    private array $hosted = [];
+
     private ?TypedPlainText $glyphs = null;
 
     public function __construct(public readonly Options $o)
@@ -116,14 +123,18 @@ final class TypedHtmlRenderer
             $this->start();
         }
         $this->used = true;
+        $this->hosted = [];
         $this->includesExpanded = $includes;
         $gc = gc_enabled();
         gc_disable();
         try {
             $html = $this->document($doc);
-
             // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
-            return $this->o->strictLosses && $this->log->count() > 0 ? null : $html;
+            if ($this->o->strictLosses && $this->log->count() > 0) {
+                return null;
+            }
+
+            return $this->hosted === [] ? $html : $this->withHostedCode($html);
         } catch (UnsupportedNode) {
             return null;
         } finally {
@@ -465,22 +476,37 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-206, C2-H-207: the `<pre>` of a code block, or the trusted HTML the `codeBlockRenderer` gives for it.
-     *
-     * @throws \MarkupCarve\Carve\OptionError
      */
     public function code(CodeBlock $node, ?Attrs $attrs): string
     {
         $html = $this->pre($node, $attrs);
-        $renderer = $this->o->typedCodeBlockRenderer;
-        if ($renderer === null) {
+        if ($this->o->typedCodeBlockRenderer === null) {
             return $html;
         }
-        $host = $renderer($node, $html);
-        if ($host !== null && !is_string($host)) {
-            throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+        // The renderer is asked once the whole render has stayed on this path, so a fallback never asks it twice.
+        $this->hosted[] = [$node, $html];
+
+        return "\0" . (count($this->hosted) - 1) . "\0";
+    }
+
+    /**
+     * Asks the `codeBlockRenderer` for each code block in render order and puts its HTML in the block's place.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private function withHostedCode(string $html): string
+    {
+        $renderer = $this->o->typedCodeBlockRenderer;
+        $written = [];
+        foreach ($this->hosted as $at => [$node, $default]) {
+            $host = $renderer === null ? null : $renderer($node, $default);
+            if ($host !== null && !is_string($host)) {
+                throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+            }
+            $written["\0" . $at . "\0"] = $host ?? $default;
         }
 
-        return $host ?? $html;
+        return strtr($html, $written);
     }
 
     /**
