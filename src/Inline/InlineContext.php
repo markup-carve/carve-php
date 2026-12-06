@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -62,6 +67,27 @@ final class InlineContext
                 if ($child->lines === null || $child->children !== null) {
                     $stack[] = $child;
                 }
+            }
+        }
+
+        return $ctx;
+    }
+
+    /**
+     * Read definitions from closed readonly blocks before inline pairing begins.
+     *
+     * @internal
+     */
+    public static function collectTyped(Document $doc): self
+    {
+        $ctx = new self();
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof LinkReferenceDefinition) {
+                $ctx->linkKeys[Chars::fold($node->key)] = true;
+            } elseif ($node instanceof Footnote) {
+                $ctx->footnoteKeys[Chars::fold($node->key)] = true;
+            } elseif ($node instanceof AbbreviationDef) {
+                $ctx->abbreviations[Chars::fold($node->key)] ??= $node->expansion;
             }
         }
 
