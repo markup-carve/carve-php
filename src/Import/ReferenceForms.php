@@ -257,6 +257,11 @@ final class ReferenceForms
         if (!is_string($key)) {
             return null;
         }
+        // C2-H-185: an attribute block can make a shortcut a span, so only the read-back decides; behind `[]` it attaches.
+        $attributed = isset($node['attrs']) || isset($node['lang']) || isset($node['dir']);
+        if ($attributed && ($node['refForm'] ?? null) !== 'collapsed') {
+            return null;
+        }
         if (($node['refForm'] ?? null) === 'shortcut' && !isset($defined[$key])) {
             return false;
         }
@@ -322,7 +327,8 @@ final class ReferenceForms
      */
     private static function probe(array $node): array
     {
-        $common = ['key' => $node['key'], 'namespace' => 'link', 'refForm' => $node['refForm']];
+        $common = ['key' => $node['key'], 'namespace' => 'link', 'refForm' => $node['refForm']]
+            + array_intersect_key($node, ['attrs' => true, 'lang' => true, 'dir' => true]);
         if ($node['type'] === 'image') {
             return ['type' => 'image'] + array_intersect_key($node, ['alt' => true]) + $common;
         }

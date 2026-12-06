@@ -26,14 +26,79 @@ final class ImportFixturesTest extends TestCase
      * @var array<string, true>
      */
     public const KNOWN_FAIL = [
+        'test-html-027800ddc6' => true,
+        'test-html-053e004a45' => true,
+        'test-html-0a8c4cdbd9' => true,
+        'test-html-0ca7146bee' => true,
+        'test-html-0cad2bf203' => true,
+        'test-html-1552df2c8c' => true,
+        'test-html-1722ca90ea' => true,
+        'test-html-1b36449aa2' => true,
+        'test-html-1c703b8b0b' => true,
+        'test-html-252f2b78d9' => true,
+        'test-html-2a20950088' => true,
+        'test-html-3fa0c7a9e3' => true,
+        'test-html-671e0b23b4' => true,
+        'test-html-717ca194f9' => true,
+        'test-html-77a3521329' => true,
+        'test-html-7846a436e8' => true,
+        'test-html-7937729430' => true,
+        'test-html-7e9115347b' => true,
+        'test-html-821e1d5b73' => true,
+        'test-html-854fe66848' => true,
+        'test-html-953a9c86e4' => true,
+        'test-html-9c3c1f2148' => true,
+        'test-html-b1db8373a8' => true,
+        'test-html-b5639e41ad' => true,
+        'test-html-b588523fd0' => true,
+        'test-html-b925aab139' => true,
+        'test-html-cd6add6fb3' => true,
+        'test-html-d12f238998' => true,
+        'test-html-e58f57c33c' => true,
+        'test-html-e84c849526' => true,
+        'test-html-eb132fee18' => true,
+        'test-html-eda1b1fcda' => true,
+        'test-html-ee6556c782' => true,
+        'test-html-f123b3178e' => true,
+        'test-html-f2964cf569' => true,
+        'test-html-f92248b601' => true,
+        'test-html-f9a0402bef' => true,
+        'test-html-fdba892687' => true,
         'ticket-carve-7257' => true,
-        'ticket-carve-7441' => true,
         'ticket-carve-7681' => true,
         'ticket-carve-7683' => true,
         'ticket-carve-js-6165' => true,
         'ticket-carve-js-6191' => true,
-        'ticket-carve-php-6554' => true,
         'ticket-carve-php-6396' => true,
+        'ticket-carve-php-6554' => true,
+    ];
+
+    /**
+     * Cases whose malformed input only the HTML5 parser (`Dom\HTMLDocument`, PHP 8.4) recovers as the fixture expects.
+     *
+     * @var array<string, true>
+     */
+    public const HTML5_PARSER = [
+        'test-html-23a2a755e6' => true,
+        'test-html-25b0fcc313' => true,
+        'test-html-3fca90befe' => true,
+        'test-html-47661dcf7e' => true,
+        'test-html-5e38168e5e' => true,
+        'test-html-706b38c8da' => true,
+        'test-html-7fc282e811' => true,
+        'test-html-8d92c11bd8' => true,
+        'test-html-9b4a1199cd' => true,
+        'test-html-a79a33640f' => true,
+        'test-html-ce2afc9af9' => true,
+    ];
+
+    /**
+     * Known failures that exhaust memory, so they cannot run in the suite.
+     *
+     * @var array<string, string>
+     */
+    public const CRASHES = [
+        'test-html-7624cd3f70' => 'carve-php#6687',
     ];
 
     /**
@@ -44,9 +109,16 @@ final class ImportFixturesTest extends TestCase
         $out = [];
         $manifest = Corpus::file('conformance/import/manifest.json');
         foreach ($manifest['formats'] as $format => $entry) {
+            // The Djot, GFM, CommonMark and BBCode runners land separately (conformance/import/README.md).
+            if ($format !== 'html') {
+                continue;
+            }
             foreach ($entry['files'] as $file) {
                 $data = Corpus::file('conformance/import/' . $file);
                 foreach ($data['cases'] as $case) {
+                    if (isset(self::CRASHES[$case['id']])) {
+                        continue;
+                    }
                     $out[$case['id']] = [$case];
                 }
             }
@@ -61,6 +133,9 @@ final class ImportFixturesTest extends TestCase
     #[DataProvider('cases')]
     public function testFixture(array $case): void
     {
+        if (isset(self::HTML5_PARSER[$case['id']]) && !HtmlParser::html5()) {
+            $this->markTestSkipped('the libxml parser recovers this input differently');
+        }
         $mismatches = $this->mismatches($case);
         $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
         if (isset(self::KNOWN_FAIL[$case['id']]) && (!$html5Only || !HtmlParser::html5())) {

@@ -192,6 +192,9 @@ final class HtmlImporter
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
         $definitions = self::rebuilt($context, $children);
         $definitions = InlinedReferences::bracketKeys($children, $definitions, $context);
+        $kept = array_fill_keys(array_map(static fn (array $d): string => J::str($d, 'key'), $definitions), true);
+        $children = $context->referenceAttrs->restoreUnheld($children, $kept);
+        $context->footnotes = $context->referenceAttrs->restoreUnheld($context->footnotes, $kept);
         $children = array_merge($children, $definitions, $context->footnotes);
         ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
@@ -747,6 +750,9 @@ final class HtmlImporter
         $probe = array_merge($children, $others, $context->footnotes);
         if ($context->referenceForms !== []) {
             ReferenceForms::strip($probe);
+        }
+        if ($context->referenceAttrs->recorded()) {
+            ReferenceAttrs::strip($probe);
         }
         $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
         Resolver::resolve($probe, null, Options::from([]));

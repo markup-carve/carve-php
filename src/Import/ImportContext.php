@@ -76,6 +76,11 @@ final class ImportContext
      */
     public array $referenceForms = [];
 
+    /**
+     * C2-H-225: what `data-carve-ref-attrs` gave each key's definition.
+     */
+    public ReferenceAttrs $referenceAttrs;
+
     public ?string $rootLang = null;
 
     public ?string $rootDir = null;
@@ -148,6 +153,7 @@ final class ImportContext
     public function __construct(public readonly bool $rawHtml, public readonly array $labels, public CopyBudget $copyBudget)
     {
         $this->templates = new SplObjectStorage();
+        $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
     /**
