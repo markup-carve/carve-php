@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Diagnostics;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
+use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
 
 /**
@@ -16,26 +17,114 @@ use WeakMap;
 final class TypedNodePaths
 {
     /**
+     * The slot specifications of each kind, split at their dots.
+     *
+     * @var array<string, list<list<string>>>
+     */
+    private static array $slotParts = [];
+
+    /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
     private WeakMap $paths;
 
     /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>|null
+     */
+    private ?WeakMap $targets = null;
+
+    /**
+     * The path of every node, or with `$targets` only of those nodes; that walk stops once each target has a path.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node>|null $targets
+     *
      * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
-    public function collect(Node $root): WeakMap
+    public function collect(Node $root, ?array $targets = null): WeakMap
     {
         $this->paths = new WeakMap();
+        $this->targets = null;
+        if ($targets !== null) {
+            $unfound = [];
+            foreach ($targets as $target) {
+                if (!isset($this->paths[$target]) && !$this->descend($root, $target)) {
+                    $unfound[] = $target;
+                }
+            }
+            if ($unfound === []) {
+                return $this->paths;
+            }
+            $this->targets = new WeakMap();
+            foreach ($unfound as $target) {
+                $this->targets[$target] = true;
+            }
+            foreach ($targets as $target) {
+                $this->targets[$target] = true;
+            }
+        }
         $stack = [[$root, '']];
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
-            $this->paths[$node] = $path;
-            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
-                $this->at($node, explode('.', $slot), $path, $stack);
+            if ($this->targets === null) {
+                $this->paths[$node] = $path;
+            } elseif (isset($this->targets[$node]) && !isset($this->paths[$node])) {
+                $this->paths[$node] = $path;
+                if (count($this->paths) === count($this->targets)) {
+                    break;
+                }
+            }
+            $kind = $node->type()->value;
+            foreach (self::$slotParts[$kind] ??= self::split(NodeSlotOrder::BY_KIND[$kind]) as $parts) {
+                $this->at($node, $parts, $path, $stack);
             }
         }
 
         return $this->paths;
+    }
+
+    /**
+     * The path of a positioned target, found by descending only into nodes whose range holds the target's range.
+     *
+     * @return bool False when the descent did not reach the target, which a full walk then finds.
+     */
+    private function descend(Node $root, Node $target): bool
+    {
+        $range = property_exists($target, 'pos') ? $target->pos : null;
+        if (!$range instanceof Position) {
+            return false;
+        }
+        $work = [[$root, '']];
+        while ($work !== []) {
+            [$node, $path] = array_pop($work);
+            $children = [];
+            $kind = $node->type()->value;
+            foreach (self::$slotParts[$kind] ??= self::split(NodeSlotOrder::BY_KIND[$kind]) as $parts) {
+                $this->at($node, $parts, $path, $children);
+            }
+            foreach ($children as [$child, $childPath]) {
+                if ($child === $target) {
+                    $this->paths[$target] = $childPath;
+
+                    return true;
+                }
+                $pos = property_exists($child, 'pos') ? $child->pos : null;
+                if ($pos instanceof Position && $pos->startOffset <= $range->startOffset && $range->endOffset <= $pos->endOffset) {
+                    $work[] = [$child, $childPath];
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string> $slots
+     *
+     * @return list<list<string>>
+     */
+    private static function split(array $slots): array
+    {
+        return array_map(static fn (string $slot): array => explode('.', $slot), $slots);
     }
 
     /**
@@ -55,7 +144,7 @@ final class TypedNodePaths
         }
         $part = array_shift($parts);
         if ($part === '*') {
-            $members = is_array($value) ? $value : (get_object_vars($value)['items'] ?? []);
+            $members = is_array($value) ? $value : ($value->items ?? []);
             if (is_array($members)) {
                 foreach ($members as $key => $member) {
                     if (is_object($member) || is_array($member)) {
@@ -66,7 +155,7 @@ final class TypedNodePaths
 
             return;
         }
-        $next = is_array($value) ? ($value[$part] ?? null) : (get_object_vars($value)[$part] ?? null);
+        $next = is_array($value) ? ($value[$part] ?? null) : ($value->{$part} ?? null);
         if (is_array($next) || is_object($next)) {
             $this->at($next, $parts, $path . '/' . $this->escape($part), $stack);
         }

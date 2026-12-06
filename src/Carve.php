@@ -48,6 +48,8 @@ final class Carve
      */
     public const NODE_TYPES = Tables::NODE_TYPES;
 
+    private static ?Options $defaultParseOptions = null;
+
     /**
      * Parse and resolve: the tree of a source.
      *
@@ -549,7 +551,10 @@ final class Carve
 
     private static function typedParse(string $source, ?TypedOptions $options, bool $positions): ParseResult
     {
-        $opts = ($options ?? TypedOptions::defaults())->toInternalFor(['parse', 'resolve']);
+        // The default options are read only here, so one engine form serves every call without options.
+        $opts = $options === null
+            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
+            : $options->toInternalFor(['parse', 'resolve']);
         if (
             $opts->extensions !== [] || $opts->includeResolver !== null || str_contains($source, "\0")
             || !mb_check_encoding($source, 'UTF-8')

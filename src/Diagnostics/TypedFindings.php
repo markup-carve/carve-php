@@ -137,7 +137,13 @@ final class TypedFindings
         if (!$this->repeatsAnId($ids)) {
             return;
         }
-        $paths = (new TypedNodePaths())->collect($root);
+        $targets = [];
+        foreach ($this->notes as $note) {
+            if ($note->frame->handle instanceof Node) {
+                $targets[] = $note->frame->handle;
+            }
+        }
+        $paths = (new TypedNodePaths())->collect($root, $targets);
         usort($ids, function (TypedAuthoredId $left, TypedAuthoredId $right) use ($paths): int {
             $leftNode = $left->frame->handle;
             $rightNode = $right->frame->handle;
@@ -269,7 +275,13 @@ final class TypedFindings
         if ($this->notes === []) {
             return [];
         }
-        $paths = (new TypedNodePaths())->collect($root);
+        $targets = [];
+        foreach ($this->notes as $note) {
+            if ($note->frame->handle instanceof Node) {
+                $targets[] = $note->frame->handle;
+            }
+        }
+        $paths = (new TypedNodePaths())->collect($root, $targets);
         $out = [];
         foreach ($this->notes as $note) {
             $node = $note->frame->handle;
