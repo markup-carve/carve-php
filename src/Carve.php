@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\WriteResult;
 use SplObjectStorage;
 
@@ -314,7 +315,7 @@ final class Carve
      */
     public static function write(Document $tree, ?array $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write(TypedSources::internal($tree), $layout, $options ?? []);
+        return Engine::write((new ReadonlyInput())->tree($tree), $layout, $options ?? []);
     }
 
     /**
@@ -326,7 +327,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?array $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics(TypedSources::internal($tree), $layout, $options ?? []);
+        return Engine::writeWithDiagnostics((new ReadonlyInput())->tree($tree), $layout, $options ?? []);
     }
 
     /**

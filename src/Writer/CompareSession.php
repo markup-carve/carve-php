@@ -150,12 +150,14 @@ final class CompareSession
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $keep Keep the read-back of a long source too, which the caller reads again.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of the whole document a group reads in; an
+     *   array under the `scope` option (`linkKeys`, `abbreviations`, `folded`) gives it too.
      *
      * @return array<string, mixed>
      */
-    public function read(string $source, array $options = [], bool $keep = false): array
+    public function read(string $source, array $options = [], bool $keep = false, ?ReadbackScope $scope = null): array
     {
-        $scope = is_array($options['scope'] ?? null) ? $options['scope'] : null;
+        $scope ??= $this->optionScope($options['scope'] ?? null);
         $memo = !isset($options['extensions']) && $scope === null && $this->memo !== null;
         $known = $memo ? $this->known($source) : null;
         if ($known !== null) {
@@ -186,15 +188,15 @@ final class CompareSession
      *
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<mixed>|null $scope
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      *
      * @return array<string, mixed>|null
      */
-    private function unscopedRead(string $source, array $options, ?array $scope): ?array
+    private function unscopedRead(string $source, array $options, ?ReadbackScope $scope): ?array
     {
         if (
             $scope === null || $this->memo === null || isset($options['extensions'])
-            || ($scope['linkKeys'] ?? []) !== [] || ($scope['abbreviations'] ?? []) !== []
+            || $scope->linkKeys !== [] || $scope->abbreviations !== []
         ) {
             return null;
         }
@@ -292,60 +294,34 @@ final class CompareSession
      *
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<mixed>|null $scope
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private function parse(string $source, array $options, ?array $scope): Node
+    private function parse(string $source, array $options, ?ReadbackScope $scope): Node
     {
-        if ($scope === null) {
-            return Engine::parse($source, $options);
-        }
-
-        if (($scope['folded'] ?? false) === true) {
-            /** @var array<string, true> $keys */
-            $keys = $scope['linkKeys'];
-            /** @var array<string, string> $terms */
-            $terms = $scope['abbreviations'];
-            ReadScope::$scope = [$keys, $terms, true];
-        } else {
-            ReadScope::$scope = [$this->keys($scope['linkKeys'] ?? null), $this->terms($scope['abbreviations'] ?? null)];
-        }
-        try {
-            return Engine::parse($source, $options);
-        } finally {
-            ReadScope::$scope = null;
-        }
+        return $scope === null ? Engine::parse($source, $options) : Engine::parseInScope($source, $options, $scope);
     }
 
-    /**
-     * @return array<string, true>
-     */
-    private function keys(mixed $keys): array
+    private function optionScope(mixed $scope): ?ReadbackScope
     {
-        $out = [];
-        foreach (is_array($keys) ? $keys : [] as $key => $on) {
+        if (!is_array($scope)) {
+            return null;
+        }
+        $keys = [];
+        foreach (is_array($scope['linkKeys'] ?? null) ? $scope['linkKeys'] : [] as $key => $on) {
             if ($on === true) {
-                $out[(string)$key] = true;
+                $keys[(string)$key] = true;
             }
         }
-
-        return $out;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function terms(mixed $terms): array
-    {
-        $out = [];
-        foreach (is_array($terms) ? $terms : [] as $term => $expansion) {
+        $terms = [];
+        foreach (is_array($scope['abbreviations'] ?? null) ? $scope['abbreviations'] : [] as $term => $expansion) {
             if (is_string($expansion)) {
-                $out[(string)$term] = $expansion;
+                $terms[(string)$term] = $expansion;
             }
         }
 
-        return $out;
+        return new ReadbackScope($keys, $terms, ($scope['folded'] ?? false) === true);
     }
 
     /**

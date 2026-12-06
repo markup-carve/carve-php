@@ -122,7 +122,7 @@ trait CompareRules2
      */
     public static function parseChunk(WriterState $w, string $source): Node
     {
-        $plain = self::plainParse($w);
+        $plain = $w->plainParse();
         $cacheable = $plain && strlen($source) <= 8192;
         $cache = $w->shared->parseCache;
         $known = $cacheable && array_key_exists($source, $cache->trees);
@@ -142,7 +142,7 @@ trait CompareRules2
         if ($recent !== null) {
             return $recent;
         }
-        $parsed = self::parsedTree($w, $source, $cacheable);
+        $parsed = $w->parsedTree($source, $cacheable);
         if ($cacheable) {
             $cache->remember($source, $parsed, $known);
         } elseif ($plain && strlen($source) <= 65536) {
@@ -154,41 +154,11 @@ trait CompareRules2
     }
 
     /**
-     * Whether a parse of the writer reads nothing but its source, so a tree of the same source can stand in for it.
-     */
-    private static function plainParse(WriterState $w): bool
-    {
-        return ($w->options['extensions'] ?? []) === [] && $w->abbreviations === [] && $w->linkKeys === [];
-    }
-
-    /**
      * The tree `parseChunk` makes for a short source, uncounted, where a replayed pass stands in for that parse.
      */
     public static function sourceTree(WriterState $w, string $source): Node
     {
-        return self::parsedTree($w, $source, true);
-    }
-
-    /**
-     * A source whose tree the parse cache gave up is counted as `parseChunk` counts it, but its tree is reused.
-     */
-    private static function parsedTree(WriterState $w, string $source, bool $cacheable): Node
-    {
-        $store = $w->shared->parseCache->kept;
-        $short = $cacheable && strlen($source) <= KeptTrees::MAX_PARSED_SOURCE;
-        if ($short && isset($store->parsed[$source])) {
-            return $store->parsed[$source];
-        }
-        // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
-        $options = $w->options + ['scope' => $w->foldedScope ?? ['linkKeys' => $w->linkKeys, 'abbreviations' => $w->abbreviations]];
-        $read = $w->compare->read($source, $options);
-        $parsed = strlen($source) > 65536 ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
-        $parsed->place($source);
-        if ($short) {
-            $store->keep($source, $parsed);
-        }
-
-        return $parsed;
+        return $w->parsedTree($source, true);
     }
 
     /**

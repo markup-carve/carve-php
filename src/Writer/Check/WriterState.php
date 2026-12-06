@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 
 /**
@@ -201,9 +202,9 @@ final class WriterState
     public array $linkKeys = [];
 
     /**
-     * @var array{linkKeys: array<string, true>, abbreviations: array<string, string>, folded: true}|null
+     * The folded definitions of the document, which a group reads back with.
      */
-    public ?array $foldedScope = null;
+    public ?ReadbackScope $foldedScope = null;
 
     /**
      * @var array<string, string> The abbreviation terms of the document, each with its expansion; the first wins.
@@ -345,5 +346,35 @@ final class WriterState
         }
 
         return false;
+    }
+
+    /**
+     * Whether a parse of the writer reads nothing but its source, so a tree of the same source can stand in for it.
+     */
+    public function plainParse(): bool
+    {
+        return ($this->options['extensions'] ?? []) === [] && $this->abbreviations === [] && $this->linkKeys === [];
+    }
+
+    /**
+     * A source whose tree the parse cache gave up is counted as `parseChunk` counts it, but its tree is reused.
+     */
+    public function parsedTree(string $source, bool $cacheable): Node
+    {
+        $store = $this->shared->parseCache->kept;
+        $short = $cacheable && strlen($source) <= KeptTrees::MAX_PARSED_SOURCE;
+        if ($short && isset($store->parsed[$source])) {
+            return $store->parsed[$source];
+        }
+        // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
+        $scope = $this->foldedScope ?? new ReadbackScope($this->linkKeys, $this->abbreviations, false);
+        $read = $this->compare->read($source, $this->options, scope: $scope);
+        $parsed = strlen($source) > 65536 ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
+        $parsed->place($source);
+        if ($short) {
+            $store->keep($source, $parsed);
+        }
+
+        return $parsed;
     }
 }
