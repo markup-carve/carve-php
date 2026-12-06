@@ -27,8 +27,6 @@ final class ImportFixturesTest extends TestCase
     public const KNOWN_FAIL = [
         'example-41' => true,
         'row-adapters-generic' => true,
-        'row-elements-body' => true,
-        'row-elements-html' => true,
         'ticket-carve-7257' => true,
         'ticket-carve-7441' => true,
         'ticket-carve-7515' => true,

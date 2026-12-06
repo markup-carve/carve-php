@@ -288,8 +288,8 @@ final class BlockReader
     {
         $kind = Elements::treatment($node);
         if ($kind === 'drop') {
-            // C2-M-005: the head is reported once; an empty one, which the parser implies, is no fact.
-            if ($node->name !== 'head' || $node->children !== [] || $node->attrs !== []) {
+            // C2-M-005: only a parser-implied empty head is no source fact.
+            if ($node->name !== 'head' || $node->sourceStart >= 0 || $node->children !== [] || $node->attrs !== []) {
                 Elements::drop($node, $this->context);
             }
 
