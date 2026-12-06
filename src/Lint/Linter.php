@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Block\PlusEvent;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -209,6 +210,7 @@ final class Linter
             }
         }
         $entries = DataRules::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
+        $plus = PlusEvent::of($document);
         unset($parsed);
         // The encoder below releases the tree as it goes.
         $snippets = Snippets::findings($document, $source, $options);
@@ -242,6 +244,8 @@ final class Linter
         }
         self::reportSnippetNotes($c, $unresolvedSnippetNotes);
         NodeRulesB::finish($c);
+        PlusRules::run($c, $plus);
+        unset($plus);
         usort($c->leafMask, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
         if ($c->dataRules) {

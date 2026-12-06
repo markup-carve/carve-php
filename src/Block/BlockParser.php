@@ -18,6 +18,8 @@ use MarkupCarve\Carve\Utf8;
  */
 final class BlockParser
 {
+    use PlusLines;
+
     /**
      * Leaves whose body is not read for blocks (C2-B-112, C2-B-114, C2-B-123).
      *
@@ -80,6 +82,13 @@ final class BlockParser
     private int $stripCol = 0;
 
     /**
+     * Plus forms this parse recognized (C2-B-240 to C2-B-253).
+     *
+     * @var array<int, \MarkupCarve\Carve\Block\PlusEvent>
+     */
+    public array $plusEvents = [];
+
+    /**
      * @param \MarkupCarve\Carve\Block\Sink $sink
      */
     public function __construct(private Sink $sink)
@@ -104,6 +113,7 @@ final class BlockParser
         $this->closedParent = null;
         $this->blank = 0;
         $this->depth = 0;
+        $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.
         $pos = str_starts_with($s, "\u{FEFF}") ? 3 : 0;
@@ -124,13 +134,21 @@ final class BlockParser
                     continue;
                 }
             }
-            if ($pos === $end && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
+            if (($this->plus !== null || $s[$pos] === '+') && $this->plusLine($pos, $end)) {
+                $pos = $next;
+
+                continue;
+            }
+            if ($this->region !== null) {
+                $this->regionLine($pos, $end);
+            } elseif ($pos === $end && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
                 $this->emptyLine();
             } else {
                 $this->line($pos, $end);
             }
             $pos = $next;
         }
+        $this->plusAtEnd();
         $this->closeLeaf();
         $this->flushPending();
         $this->closeTo(0);
@@ -138,6 +156,28 @@ final class BlockParser
         $this->sink->exit($doc);
 
         return $doc;
+    }
+
+    /**
+     * Reads one line under the ordinary rules, or with the virtual prefix of an open attachment region.
+     *
+     * @param int $ls
+     * @param int $le
+     *
+     * @return void
+     */
+    private function feed(int $ls, int $le): void
+    {
+        if ($this->region !== null) {
+            $this->regionLine($ls, $le);
+
+            return;
+        }
+        if ($ls === $le && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
+            $this->emptyLine();
+        } else {
+            $this->line($ls, $le);
+        }
     }
 
     /**
@@ -264,7 +304,7 @@ final class BlockParser
         }
         $s = $this->s;
         if (
-            $j === $ls && $s[$j] === '-' && !$forced && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
+            $j === $ls && !$this->virtual && $s[$j] === '-' && !$forced && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
             && LineShapes::typedFrontmatter($s, $j, $le) !== null && $this->listsOnly($owner)
         ) {
             // C2-B-232: with no paragraph open, a column-0 typed opener ends the containers it does not
@@ -278,24 +318,70 @@ final class BlockParser
             }
         }
         if ($s[$j] === '%' && $j + 1 < $le && $s[$j + 1] === '%' && ($j + 2 >= $le || $s[$j + 2] !== '%')) {
-            if ($this->regionMarker($j)) {
-                $this->closeLeaf();
-                $this->closeTo($owner);
-                $this->emitComment($j, $this->trimEnd($j));
-                $this->closed = null;
-                $this->closedParent = null;
-                $this->blank = 0;
-
-                return;
-            }
-            if ($forced) {
-                $this->closeTo($this->bodyContainerKeep($owner));
-            }
-            $this->commentLine($j);
+            $this->percentLine($owner, $j, $forced);
 
             return;
         }
+        $this->contentLine($leaf, $owner, $top, $j, $c);
+    }
+
+    /**
+     * A region marker or a comment-only line (C2-B-137, C2-B-217).
+     *
+     * @param int $owner
+     * @param int $j
+     * @param bool $forced
+     *
+     * @return void
+     */
+    private function percentLine(int $owner, int $j, bool $forced): void
+    {
+        if ($this->regionMarker($j)) {
+            if ($this->virtual && $this->regionMarkerEnds($owner)) {
+                $this->endRegion($this->ls, $this->le);
+
+                return;
+            }
+            $this->closeLeaf();
+            $this->closeTo($owner);
+            $this->emitComment($j, $this->trimEnd($j));
+            $this->closed = null;
+            $this->closedParent = null;
+            $this->blank = 0;
+
+            return;
+        }
+        if ($this->virtual && $this->commentEnds($owner)) {
+            $this->endRegion($this->ls, $this->le);
+
+            return;
+        }
+        if ($forced) {
+            $this->closeTo($this->bodyContainerKeep($owner));
+        }
+        $this->commentLine($j);
+    }
+
+    /**
+     * A line that continues the open leaf, adds a sibling item or opens a block.
+     *
+     * @param \MarkupCarve\Carve\Block\Frame|null $leaf
+     * @param int $owner
+     * @param int $top
+     * @param int $j
+     * @param int $c
+     *
+     * @return void
+     */
+    private function contentLine(?Frame $leaf, int $owner, int $top, int $j, int $c): void
+    {
+        $s = $this->s;
         $ch = $s[$j];
+        if ($this->virtual && $leaf === null && $this->opensBesideTarget($owner, $j)) {
+            $this->endRegion($this->ls, $this->le);
+
+            return;
+        }
         if (($ch === '-' || $ch === '*') && ($leaf === null || $leaf->kind === Frame::PARAGRAPH) && $this->siblingItem($owner, $j, $c)) {
             $this->blank = 0;
 
@@ -303,6 +389,11 @@ final class BlockParser
         }
         if ($leaf !== null && $this->continues($leaf, $owner, $top, $j, $c)) {
             $this->blank = 0;
+
+            return;
+        }
+        if ($this->virtual && $this->opensBesideTarget($owner, $j)) {
+            $this->endRegion($this->ls, $this->le);
 
             return;
         }
@@ -571,7 +662,13 @@ final class BlockParser
         $this->stripI = -1;
         // The end of the space run at the line position, kept across containers so deep nesting reads it once.
         $spaces = -1;
-        for ($k = 1; $k < $n; $k++) {
+        $from = 1;
+        if ($this->virtual && $this->region !== null) {
+            $owner = $from = $this->region->host;
+            $from++;
+            $this->virtualPrefix();
+        }
+        for ($k = $from; $k < $n; $k++) {
             $f = $this->stack[$k];
             $kind = $f->kind;
             if ($kind === Frame::LIST || $kind === Frame::DLIST) {
@@ -1356,6 +1453,9 @@ final class BlockParser
         $content = $m->content;
         $this->i = $content;
         $this->col = $c + self::width($this->s, $j, $content);
+        if ($content < $this->le && $this->s[$content] === '+' && $this->markerPlus($content)) {
+            return;
+        }
         $this->openLine(count($this->stack) - 1, $content, $this->col);
     }
 

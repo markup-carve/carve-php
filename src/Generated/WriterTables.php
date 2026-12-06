@@ -38,6 +38,12 @@ final class WriterTables
         'continuation_plus' => [
             '+',
         ],
+        'continuation_plus_marker' => [
+            '+',
+        ],
+        'continuation_plus_standalone' => [
+            '+',
+        ],
         'definition_shape' => [
             '[',
             '*[',

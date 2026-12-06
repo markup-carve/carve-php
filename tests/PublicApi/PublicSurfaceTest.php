@@ -16,6 +16,9 @@ final class PublicSurfaceTest extends TestCase
      */
     private const PINNED_LAG = [
         'smartTypographyTree' => true,
+        'applyReversibleTreePatch' => true,
+        'createReversibleTreePatch' => true,
+        'summarizeTreeChanges' => true,
     ];
 
     /**

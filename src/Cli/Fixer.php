@@ -57,9 +57,19 @@ final class Fixer
     {
         $edits = [];
         $headings = [];
+        $plus = null;
         foreach (Carve::lint($source, $options) as $entry) {
             if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
                 $headings[$entry->startOffset] = true;
+            }
+            if ($entry->code === 'plus-attach') {
+                $plus ??= PlusAttachFix::edits($source);
+                $edit = $entry->file === null ? $plus[$entry->startOffset] ?? null : null;
+                if ($edit !== null && isset($fixable['plus-attach'])) {
+                    $edits[] = [...$edit, 'plus-attach'];
+                }
+
+                continue;
             }
             $edit = self::regularEdit($source, $entry, $fixable);
             if ($edit !== null) {

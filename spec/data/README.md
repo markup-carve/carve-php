@@ -30,6 +30,7 @@ The files are normative together with the clauses they cite. Every row has a `cl
 | `typography-locales.json` | quote glyphs for the opt-in tree typography call |
 | `attribute-block.json` | the grammar of an attribute block |
 | `url-policy.json` | the characters the scheme test removes, the attributes the renderer drops or tests, and the four profiles |
+| `bbcode-import.json` | the shared BBCode tag mapping and input boundary (C2-T-076 to C2-T-079) |
 | `import-html.json` | what the HTML importer makes of each element and attribute without a carrier, the render conventions it reads, its codes, and what a render without `roundtrip` loses |
 | `options.json` | the 30 options |
 | `lint-rules.json` | every code of the shared diagnostic record for specified operations; the directory migration report and its fixup codes are outside it (C2-T-003, C2-W-106); `hand_written` marks a lint rule that stays engine code (C2-W-139) |
@@ -48,6 +49,10 @@ The files are normative together with the clauses they cite. Every row has a `cl
 | `schemas/carve-range.schema.json` | the optional `carve.range` annotation-range value |
 
 Each file has a JSON Schema in `schemas/`, named after it. The schema says what every field means and which values it takes. A field that is absent from a row does not apply to that row. No value is left open.
+
+`conformance/equivalent.json` holds hand-derived plus attachment pairs. Its comparison drops `pos`, `segments` and `srcByteLength` from both parsed trees and compares every other field (C2-B-253). `scripts/spec2-conformance.mjs` validates it against the shared schema.
+
+A plus candidate is checked before ordinary line ownership (C2-B-242). A refused plus uses the existing text shape, and an effective plus is no paragraph interrupter. Neither form adds a dispatch shape to `line-shapes.json` or an entry to `interrupters.json`.
 
 `scripts/generate-writer-escape-tables.mjs` resolves the parser references of `escape-contexts.json` into `conformance/writer-escape-tables.json`. The generated table is for engine generators; the source catalog, repair table and parser data remain the rules. `npm run spec2:data` checks that it is current.
 
