@@ -41,10 +41,12 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Utf8;
@@ -58,8 +60,11 @@ use MarkupCarve\Carve\Utf8;
  */
 final class TypedInlineFreezer
 {
-    public function __construct(private ?TreeEncoder $positions, private bool $repair = false)
-    {
+    public function __construct(
+        private ?TreeEncoder $positions,
+        private bool $repair = false,
+        private ?TypedFindings $findings = null,
+    ) {
     }
 
     /**
@@ -78,6 +83,17 @@ final class TypedInlineFreezer
     }
 
     public function freeze(Node $node): InlineContent
+    {
+        $closed = $this->closed($node);
+        $attrs = $node->f['attrs'] ?? null;
+        if ($attrs instanceof Attrs && $attrs->id !== null && $closed instanceof AstNode) {
+            $this->findings?->authoredNode($closed, $attrs, $node->start, $node->end);
+        }
+
+        return $closed;
+    }
+
+    private function closed(Node $node): InlineContent
     {
         return match ($this->kind($node)) {
             NodeType::Text => new Text(

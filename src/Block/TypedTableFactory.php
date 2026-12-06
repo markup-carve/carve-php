@@ -454,7 +454,7 @@ final class TypedTableFactory
         if ($item->cont !== []) {
             $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
         }
-        $this->findings?->authoredTableNode($row, $item->attrs, $item->start, $item->end);
+        $this->findings?->authoredNode($row, $item->attrs, $item->start, $item->end);
 
         return $row;
     }
@@ -493,7 +493,7 @@ final class TypedTableFactory
                 ? null : $this->positions?->typedPosition($cell->start, $cell->end),
             lang: $cell->attrs?->lang,
         );
-        $this->findings?->authoredTableNode($closed, $cell->attrs, $cell->start, $cell->end);
+        $this->findings?->authoredNode($closed, $cell->attrs, $cell->start, $cell->end);
 
         return $closed;
     }

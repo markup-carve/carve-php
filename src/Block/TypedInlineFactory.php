@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
+use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -40,11 +41,11 @@ final class TypedInlineFactory
 
     private TypedInlineFreezer $freezer;
 
-    public function __construct(private string $source, private ?TreeEncoder $positions)
+    public function __construct(private string $source, private ?TreeEncoder $positions, ?TypedFindings $findings = null)
     {
         $this->context = new InlineContext();
         $repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
-        $this->freezer = new TypedInlineFreezer($positions, $repair);
+        $this->freezer = new TypedInlineFreezer($positions, $repair, $findings);
     }
 
     /**

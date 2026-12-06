@@ -27,6 +27,16 @@ final class TypedFrameBuilder
 
     public ?Frame $caption = null;
 
+    /**
+     * A leaf whose node is made when the document closes, after its definitions are known.
+     */
+    public bool $leaf = false;
+
+    /**
+     * A leaf already closed before a caption attached to it.
+     */
+    public ?Node $closed = null;
+
     public ?string $generatedId = null;
 
     /**
@@ -36,6 +46,15 @@ final class TypedFrameBuilder
 
     public function __construct(public Frame $frame, public bool $hardBreaks = false)
     {
+    }
+
+    public static function leaf(Frame $frame, bool $hardBreaks, ?Node $closed = null): self
+    {
+        $builder = new self($frame, $hardBreaks);
+        $builder->leaf = true;
+        $builder->closed = $closed;
+
+        return $builder;
     }
 
     public function holdsInline(): bool

@@ -65,7 +65,7 @@ final class TypedLeafFactory
     public function __construct(private string $source, bool $withPositions = true, ?TypedFindings $findings = null)
     {
         $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
-        $this->inlines = new TypedInlineFactory($source, $this->positions);
+        $this->inlines = new TypedInlineFactory($source, $this->positions, $findings);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings);
     }
 
@@ -319,6 +319,32 @@ final class TypedLeafFactory
                 $lazyComments === [] ? $end : $lazyComments[count($lazyComments) - 1][1],
             ),
         );
+    }
+
+    /**
+     * Comments that followed a captioned figure group or pipe table stay inside it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param list<\MarkupCarve\Carve\Ast\Node> $followers
+     *
+     * @throws \LogicException
+     */
+    public function withFollowers(Node $node, array $followers): Node
+    {
+        if ($followers === []) {
+            return $node;
+        }
+        $comments = [];
+        foreach ($followers as $follower) {
+            $comments[] = $follower instanceof Comment
+                ? $follower : throw new LogicException('Caption followers must be comments');
+        }
+
+        return match (true) {
+            $node instanceof FigureGroup => $node->withChildren([...$node->children, ...$comments]),
+            $node instanceof Table => $node->withChildren([...$node->children, ...$comments]),
+            default => throw new LogicException('Only figure groups and tables keep caption followers'),
+        };
     }
 
     public function withCaption(Node $target, Frame $caption, Frame $frame, bool $hardBreaks = false): Node

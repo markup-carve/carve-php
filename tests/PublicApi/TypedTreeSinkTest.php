@@ -79,6 +79,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('r', $link->key);
     }
 
+    public function testTableCellsAndCaptionsCloseAfterLaterDefinitions(): void
+    {
+        $source = "| [guide] | b |\n^ See [guide]\n\n[guide]: /guide\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        $cellLink = $table->children[0]->children[0]->children[0]->children[0]->children[0];
+        self::assertInstanceOf(Link::class, $cellLink);
+        self::assertSame('guide', $cellLink->key);
+        $captionLink = $table->caption?->children[0]->children[1];
+        self::assertInstanceOf(Link::class, $captionLink);
+    }
+
     public function testAttributeParagraphKeepsItsSourcePlaceBeforeAComment(): void
     {
         $source = "{.c}\n%% x\n";

@@ -8,10 +8,8 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -112,12 +110,14 @@ final class TypedTreeSink implements Sink
 
             return;
         }
-        $node = $this->leaves->create($frame);
+        // Cells and lines read the document's definitions, so they close with the rest of the inline content.
+        $deferred = $frame->kind === Frame::TABLE || $frame->kind === Frame::LINE_BLOCK;
+        $node = $deferred ? TypedFrameBuilder::leaf($frame, $builder->hardBreaks) : $this->leaves->create($frame);
         $frame->handle = $node;
         $builder->place($node, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
         $this->recordLeafFindings($frame);
         $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
-        if ($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) {
+        if (($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) && $node instanceof Node) {
             $this->define($node);
             $this->hasDefinition = true;
         } elseif ($frame->kind === Frame::INCLUDE) {
@@ -160,6 +160,8 @@ final class TypedTreeSink implements Sink
         }
         if ($frame->kind === Frame::DOCUMENT) {
             $this->leaves->useContext($this->context);
+            // Ids authored on cells and rows are reserved before heading ids are generated.
+            $this->closeLeaves($builder);
             if ($this->hasHeading && $this->headingIds !== 'off') {
                 (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
             }
@@ -179,9 +181,8 @@ final class TypedTreeSink implements Sink
         if ($frame->kind === Frame::FOOTNOTE) {
             $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
         }
-        $frame->handle = $this->hasPendingChild($builder)
-            ? $builder : $this->leaves->container($frame, $this->closedChildren($builder));
-        $parent->append($frame->handle, $frame->start);
+        // Titles are inline content too: every container closes once the definitions are known.
+        $parent->append($builder, $frame->start);
         $this->findings->authored($frame);
         $this->findings->definition($frame, $parent->frame->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::DIV) {
@@ -215,15 +216,18 @@ final class TypedTreeSink implements Sink
         }
     }
 
-    private function hasPendingChild(TypedFrameBuilder $builder): bool
+    private function closeLeaves(TypedFrameBuilder $builder): void
     {
-        foreach ($builder->children as $child) {
-            if ($child instanceof TypedFrameBuilder) {
-                return true;
+        foreach ($builder->children as $at => $child) {
+            if (!$child instanceof TypedFrameBuilder) {
+                continue;
+            }
+            if ($child->leaf && $child->caption === null) {
+                $builder->children[$at] = $this->closePending($child);
+            } elseif (!$child->leaf) {
+                $this->closeLeaves($child);
             }
         }
-
-        return false;
     }
 
     /**
@@ -250,6 +254,11 @@ final class TypedTreeSink implements Sink
         ) {
             $children = $builder->inlineChildren ?? $this->leaves->plainInline($frame, $builder->hardBreaks);
             $node = $this->leaves->inlineParent($frame, $children, $builder->generatedId);
+        } elseif ($builder->leaf) {
+            $node = $this->leaves->withFollowers(
+                $builder->closed ?? $this->leaves->create($frame),
+                $this->closedChildren($builder),
+            );
         } else {
             $node = $this->leaves->container($frame, $this->closedChildren($builder));
         }
@@ -270,22 +279,16 @@ final class TypedTreeSink implements Sink
             if ($child !== $target->handle) {
                 continue;
             }
-            if ($child instanceof TypedFrameBuilder) {
-                if (NodeType::tryFrom($child->frame->node) === NodeType::FigureGroup) {
-                    array_push($child->children, ...$this->captionComments($builder, $at));
-                }
-                $child->caption = $caption;
-
-                return;
+            if (!$child instanceof TypedFrameBuilder) {
+                $child = TypedFrameBuilder::leaf($target, $builder->hardBreaks, $child);
+                $builder->children[$at] = $child;
+                $target->handle = $child;
             }
-            if (
-                ($child instanceof FigureGroup || $child instanceof Table && $target->delimited === '')
-                && $at + 1 < count($builder->children)
-            ) {
-                $child = $child->withChildren([...$child->children, ...$this->captionComments($builder, $at)]);
+            $figure = NodeType::tryFrom($target->node) === NodeType::FigureGroup;
+            if ($figure || ($target->kind === Frame::TABLE && $target->delimited === '')) {
+                array_push($child->children, ...$this->captionComments($builder, $at));
             }
-            $target->handle = $this->leaves->withCaption($child, $caption, $target, $builder->hardBreaks);
-            array_splice($builder->children, $at, 1, [$target->handle]);
+            $child->caption = $caption;
 
             return;
         }

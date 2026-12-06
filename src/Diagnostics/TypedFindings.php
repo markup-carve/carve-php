@@ -92,7 +92,7 @@ final class TypedFindings
         }
     }
 
-    public function authoredTableNode(Node $node, ?Attrs $attrs, int $start, int $end): void
+    public function authoredNode(Node $node, ?Attrs $attrs, int $start, int $end): void
     {
         if ($attrs?->id === null) {
             return;
