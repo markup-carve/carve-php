@@ -63,4 +63,20 @@ final class ImportLossReviewTest extends TestCase
             self::assertSame($href === '#id', in_array('structure-unspellable', $codes, true), $href);
         }
     }
+
+    public function testWriterAndSupplementalLossesAreReportedOnce(): void
+    {
+        $html = '<figure><img src=x alt=x><figcaption><p><span class="math display" role="math">\\[x\\]</span>'
+            . '</p></figcaption></figure><ul><li><img src="/z" alt="a&#10;- b"></li></ul>'
+            . '<p><a href="#id" data-carve-autolink>#id</a></p>';
+        $actual = array_map(
+            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->path],
+            HtmlImporter::import($html)->diagnostics,
+        );
+
+        self::assertSame([
+            ['field-unspellable', '/children/0/caption/children/0/role'],
+            ['structure-unspellable', '/children/2/children/0'],
+        ], $actual);
+    }
 }

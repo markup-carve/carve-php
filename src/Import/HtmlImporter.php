@@ -18,7 +18,6 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Writer;
-use MarkupCarve\Carve\Writer\WriteResult;
 use WeakMap;
 
 /**
@@ -221,12 +220,11 @@ final class HtmlImporter
         // C2-M-074: the writer's loss entries follow the importer's.
         $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
         $source = $written->source;
-        $diagnostics = array_merge(
-            $diagnostics,
-            self::writerLosses($written, $document, $context->abbreviations),
-            (new CaptionRoles($context->captionRole))->take($document),
-            (new AutolinkLosses($context->autolink))->find($document),
-        );
+        $losses = new ImportLossDedupe($written->diagnostics);
+        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
+        $losses->append((new CaptionRoles($context->captionRole))->take($document));
+        $losses->append((new AutolinkLosses($context->autolink))->find($document));
+        $diagnostics = array_merge($diagnostics, $losses->all());
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
@@ -704,31 +702,6 @@ final class HtmlImporter
         }
 
         return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title)) === 1;
-    }
-
-    /**
-     * The writer's entries, then the abbreviation losses a read-back has not reported at the same field already.
-     *
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, mixed> $document
-     * @param array<string, array<string, mixed>> $abbreviations
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function writerLosses(WriteResult $written, array $document, array $abbreviations): array
-    {
-        $reported = [];
-        foreach ($written->diagnostics as $d) {
-            $reported[$d->code . ' ' . $d->path] = true;
-        }
-        $out = $written->diagnostics;
-        foreach (self::abbreviationLosses($document, $abbreviations) as $d) {
-            if (!isset($reported[$d->code . ' ' . $d->path])) {
-                $out[] = $d;
-            }
-        }
-
-        return $out;
     }
 
     /**
