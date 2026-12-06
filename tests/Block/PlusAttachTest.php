@@ -44,6 +44,14 @@ final class PlusAttachTest extends TestCase
         $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
     }
 
+    public function testProducedPlusBehindABareDotMarkerIsEscaped(): void
+    {
+        $input = ". +\n+\n- sibling\n";
+        $fixed = Fixer::fix($input, []);
+        $this->assertSame(". \\+\n- sibling\n", $fixed);
+        $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
+    }
+
     public function testLayoutReadsRegionLinesAsIndented(): void
     {
         $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout['nodes'];
