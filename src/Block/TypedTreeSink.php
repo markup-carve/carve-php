@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Resolve\TypedHeadingIds;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -45,7 +46,7 @@ final class TypedTreeSink implements Sink
 
     private bool $pendingInline = false;
 
-    public function __construct(private string $source, bool $positions = true)
+    public function __construct(private string $source, bool $positions = true, private string $headingIds = 'keep-case')
     {
         $this->leaves = new TypedLeafFactory($source, $positions);
         $this->findings = new TypedFindings($source);
@@ -142,6 +143,7 @@ final class TypedTreeSink implements Sink
             if ($this->pendingInline && $this->hasAbbreviation) {
                 throw new LogicException('Abbreviation definitions need typed pairing closure');
             }
+            (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
 
@@ -196,7 +198,8 @@ final class TypedTreeSink implements Sink
                 Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
             ], true)
         ) {
-            $node = $this->leaves->inlineParent($frame, $this->leaves->plainInline($frame, $builder->hardBreaks));
+            $children = $builder->inlineChildren ?? $this->leaves->plainInline($frame, $builder->hardBreaks);
+            $node = $this->leaves->inlineParent($frame, $children, $builder->generatedId);
         } else {
             $node = $this->leaves->container($frame, $this->closedChildren($builder));
         }

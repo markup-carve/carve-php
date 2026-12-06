@@ -18,6 +18,13 @@ final class TypedFrameBuilder
 
     public ?Frame $caption = null;
 
+    public ?string $generatedId = null;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    public ?array $inlineChildren = null;
+
     public function __construct(public Frame $frame, public bool $hardBreaks = false)
     {
     }

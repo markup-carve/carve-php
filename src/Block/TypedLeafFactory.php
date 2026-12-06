@@ -234,10 +234,14 @@ final class TypedLeafFactory
     /**
      * @param \MarkupCarve\Carve\Block\Frame $frame
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param string|null $generatedId
      */
-    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension
-    {
-        return $this->inlines->inlineParent($frame, $children);
+    public function inlineParent(
+        Frame $frame,
+        array $children,
+        ?string $generatedId = null,
+    ): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension {
+        return $this->inlines->inlineParent($frame, $children, $generatedId);
     }
 
     private function lineBlock(Frame $frame): LineBlock

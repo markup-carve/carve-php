@@ -55,11 +55,15 @@ final class TypedInlineFactory
      *
      * @param \MarkupCarve\Carve\Block\Frame $frame
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param string|null $generatedId
      *
      * @throws \LogicException
      */
-    public function inlineParent(Frame $frame, array $children): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension
-    {
+    public function inlineParent(
+        Frame $frame,
+        array $children,
+        ?string $generatedId = null,
+    ): Paragraph|Heading|DefinitionTerm|SnippetDefinition|LeafExtension {
         return match ($frame->kind) {
             Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH => new Paragraph(
                 children: $children,
@@ -71,6 +75,7 @@ final class TypedInlineFactory
             Frame::HEADING => new Heading(
                 children: $children,
                 level: $frame->level,
+                generatedId: $generatedId,
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,

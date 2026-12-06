@@ -71,6 +71,19 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame(11, $paragraph->children[0]->pos?->endOffset);
     }
 
+    public function testHeadingIdsAreAssignedBeforeReadonlyClosure(): void
+    {
+        foreach (['keep-case' => ['Alpha', 'Alpha-2'], 'lower' => ['alpha', 'alpha-2'], 'off' => [null, null]] as $policy => $expected) {
+            $source = "# Alpha\n# Alpha\n";
+            $sink = new TypedTreeSink($source, true, $policy);
+            (new BlockParser($sink))->parse($source);
+
+            self::assertNotNull($sink->root);
+            self::assertSame($expected[0], $sink->root->children[0]->generatedId);
+            self::assertSame($expected[1], $sink->root->children[1]->generatedId);
+        }
+    }
+
     public function testNestedPlainParagraphFinalizesInsideList(): void
     {
         $source = "- hello\n";
