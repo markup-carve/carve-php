@@ -46,6 +46,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static createSourcePatch(SourceSnapshot $snapshot, Node $targetTree, array $options = []): SourcePatchResult`: C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics that refused it. The patch reads back as the target; it is never partial.
 - `static applySourcePatch(string $source, SourcePatch $patch): string`: C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
 - `static formatSourcePatch(string $source, array $options = []): SourcePatchResult`: C2-T-069: the exact output of `format()` as a source patch, or the writer losses.
+- `static assessTablePreservation(Node $tree, TableTarget|string $target, array $options = []): TablePreservationReport`: C2-T-074: which table fields `$target` (`html`, `markdown`, `plain` or `ansi`) loses. The report keeps at most `maxDiagnostics` findings (default 100) and counts all of them; it is never complete.
+- `static renderWithTablePreservation(Node|string $sourceOrTree, TableTarget|string $target, array $options = []): TablePreservationOutput`: C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
 - `static encodeTree(Node $tree): string`: C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
 - `static encodeEnvelope(Node $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
@@ -205,6 +207,59 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
+### `MarkupCarve\Carve\Preservation\TablePreservationReport`
+
+Class. C2-T-074: the table preservation report of one target. It is never complete: the matrix covers table structure only.
+
+Fields: `bool $complete`, `bool $truncated`, `TableTarget $target`, `array $diagnostics`, `int $totalDiagnostics`, `int $maxDiagnostics`.
+
+- `checked(): array`
+- `toArray(): array`: The report as JSON-ready data, in the field order of carve-js.
+
+### `MarkupCarve\Carve\Preservation\TablePreservationOutput`
+
+Class. C2-T-075: the output and diagnostics of the target renderer, with the table report of the same tree.
+
+Fields: `string $output`, `array $diagnostics`, `TablePreservationReport $preservation`.
+
+### `MarkupCarve\Carve\Preservation\TableFinding`
+
+Class. One degraded table field: a JSON pointer into the assessed tree, the field and the reason.
+
+Fields: `string $path`, `TableField $field`, `TableReason $reason`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Preservation\TableTarget`
+
+Enum. C2-T-074: the four targets of the table preservation matrix.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Preservation\TableField`
+
+Enum. C2-T-074: the table fields the matrix checks, in report order.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Preservation\TableReason`
+
+Enum. C2-T-074: how a target degrades a table field.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic`
 
 Class. A writer or parse diagnostic of a source patch result, with its byte range where it has one (C2-T-067).
@@ -263,6 +318,12 @@ Class. `CarveMergeError`: a merge that cannot produce a result at all (C2-T-063)
 Class. `CarveSourcePatchError`: a patch that does not apply to the source, with the RFC 6901 pointer into the patch.
 
 Fields: `string $path`, `string $reason`.
+
+### `MarkupCarve\Carve\Preservation\CarvePreservationError`
+
+Class. C2-T-074: `strictPreservation` refused a report with findings; the report rides on the error.
+
+Fields: `TablePreservationReport $report`.
 
 ### `MarkupCarve\Carve\Layout\LayoutError`
 

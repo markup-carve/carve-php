@@ -422,10 +422,12 @@ final class TreeReader
         $annotationIds = [];
         $acceptedTabs = [];
         $resourceReferences = 0;
+        $headers = new HeaderReferences();
         while ($nodes !== []) {
             [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
             self::checkNode($node, $path, $declared);
             self::checkBounds($node, $path, $resourceReferences);
+            $headers->add($node, $path);
             self::checkAnnotationIds($node, $path, $annotationIds);
             $type = is_string($node->type ?? null) ? $node->type : '';
             if ($standardTabs) {
@@ -459,6 +461,7 @@ final class TreeReader
             }
             self::pushNodes($node, $path, [$blocks, $inlines, $qualified, $unqualified], $nodes, $paths, $counters);
         }
+        $headers->check();
     }
 
     /**
@@ -857,15 +860,76 @@ final class TreeReader
 
     private static function rowspans(stdClass $group, string $path): void
     {
-        $rows = $group->children ?? [];
-        $count = count($rows);
-        foreach ($rows as $r => $row) {
-            foreach ($row->children ?? [] as $c => $cell) {
-                if (($cell->rowspan ?? 1) > $count - $r) {
-                    throw new TreeError('table-rowspan-group', $path . '/children/' . $r . '/children/' . $c);
-                }
+        $rows = [];
+        foreach ($group->children ?? [] as $r => $row) {
+            if (($row->type ?? null) === 'table_row') {
+                $rows[] = [$row, $r];
             }
         }
+        foreach ($rows as $offset => [$row, $r]) {
+            $cells = $row->children ?? [];
+            foreach ($cells as $c => $cell) {
+                if (isset($cell->span)) {
+                    continue;
+                }
+                $cellPath = $path . '/children/' . $r . '/children/' . $c;
+                if (($cell->rowspan ?? 1) > count($rows) - $offset) {
+                    throw new TreeError('table-rowspan-group', $cellPath);
+                }
+                self::spanCounts($cell, $cellPath, self::markRun($cells, $c), self::marksBelow($rows, $offset, $c));
+            }
+        }
+    }
+
+    /**
+     * C2-A-093: a count authored beside span marks agrees with the marks it covers.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private static function spanCounts(stdClass $cell, string $path, int $columns, int $rows): void
+    {
+        if ($columns > 0 && isset($cell->colspan) && $cell->colspan !== $columns + 1) {
+            throw new TreeError('a count contradicts its authored span mark', $path . '/colspan');
+        }
+        if ($rows > 0 && isset($cell->rowspan) && $cell->rowspan !== $rows + 1) {
+            throw new TreeError('a count contradicts its authored span mark', $path . '/rowspan');
+        }
+    }
+
+    /**
+     * @param array<mixed> $cells
+     * @param int $at
+     */
+    private static function markRun(array $cells, int $at): int
+    {
+        $count = 0;
+        $total = count($cells);
+        for ($next = $at + 1; $next < $total && self::spanOf($cells[$next]) === 'colspan'; $next++) {
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private static function spanOf(mixed $cell): ?string
+    {
+        return $cell instanceof stdClass && is_string($cell->span ?? null) ? $cell->span : null;
+    }
+
+    /**
+     * @param array<array{0: \stdClass, 1: int}> $rows
+     * @param int $offset
+     * @param int $at
+     */
+    private static function marksBelow(array $rows, int $offset, int $at): int
+    {
+        $count = 0;
+        $total = count($rows);
+        for ($next = $offset + 1; $next < $total && self::spanOf(($rows[$next][0]->children ?? [])[$at] ?? null) === 'rowspan'; $next++) {
+            $count++;
+        }
+
+        return $count;
     }
 
     /**

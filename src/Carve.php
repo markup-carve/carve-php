@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
+use LogicException;
 use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -55,6 +57,10 @@ use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Preservation\TablePreservation;
+use MarkupCarve\Carve\Preservation\TablePreservationOutput;
+use MarkupCarve\Carve\Preservation\TablePreservationReport;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -245,15 +251,22 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param array<string, mixed> $options
+     * @param \Closure(\MarkupCarve\Carve\Node): void|null $assess Reads the parsed tree of a source before it renders.
      */
-    private static function renderDetailed(Node|array|string $input, array $transforms, array $options): RenderResult
-    {
+    private static function renderDetailed(
+        Node|array|string $input,
+        array $transforms,
+        array $options,
+        ?Closure $assess = null,
+    ): RenderResult {
         $opts = Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $assess ??= static function (Node $doc): void {
+        };
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
-            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess),
         );
     }
 
@@ -261,14 +274,16 @@ final class Carve
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Options $opts
+     * @param \Closure(\MarkupCarve\Carve\Node): void $assess
      */
-    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
+    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts, Closure $assess): RenderResult
     {
         $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         if (is_string($input)) {
             $source = $input;
             self::checkRenderInput($source, $opts);
             [$doc, $findings, $facts] = self::parsed($source, $opts, true);
+            $assess($doc);
             // carve#7241: the TOC placement budget measures authored title nodes with their positions.
             $doc->layout['transformSource'] = $source;
         } else {
@@ -1315,6 +1330,53 @@ final class Carve
         self::onlyOptions($options, ['alignTables', 'normalize', 'extensions']);
 
         return SourcePatcher::format($source, $options);
+    }
+
+    /**
+     * C2-T-074: which table fields `$target` (`html`, `markdown`, `plain` or `ansi`) loses. The report keeps at most
+     * `maxDiagnostics` findings (default 100) and counts all of them; it is never complete.
+     *
+     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
+     * @param array<string, mixed> $options `maxDiagnostics`, `strictPreservation`, and the options of the target renderer.
+     *
+     * @return \MarkupCarve\Carve\Preservation\TablePreservationReport
+     */
+    public static function assessTablePreservation(Node $tree, TableTarget|string $target, array $options = []): TablePreservationReport
+    {
+        return (new TablePreservation($target, $options))->assess($tree);
+    }
+
+    /**
+     * C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target
+     * renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
+     *
+     * @param \MarkupCarve\Carve\Node|string $sourceOrTree
+     * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
+     * @param array<string, mixed> $options As for `assessTablePreservation()`.
+     *
+     * @throws \LogicException
+     *
+     * @return \MarkupCarve\Carve\Preservation\TablePreservationOutput
+     */
+    public static function renderWithTablePreservation(
+        Node|string $sourceOrTree,
+        TableTarget|string $target,
+        array $options = [],
+    ): TablePreservationOutput {
+        $run = new TablePreservation($target, $options);
+        if (!is_string($sourceOrTree) || $run->target !== TableTarget::Html) {
+            return $run->render($sourceOrTree);
+        }
+        // C2-T-075: one parse of the source is both assessed and rendered.
+        $report = null;
+        $rendered = self::renderDetailed($sourceOrTree, [], $run->renderOptions, static function (Node $doc) use ($run, &$report): void {
+            $report = $run->assess($doc);
+        });
+
+        $report ??= throw new LogicException('source not assessed');
+
+        return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
     }
 
     /**
