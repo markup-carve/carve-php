@@ -8,11 +8,11 @@ use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The new C2-T-066 merge command remains a pin lag until PHP offers it.
+ * C2-T-065: the merge command takes three file paths, never standard input.
  */
 final class PinnedCliLagTest extends TestCase
 {
-    public function testMergeCommandRemainsUnavailable(): void
+    public function testMergeCommandRefusesStandardInput(): void
     {
         $in = fopen('php://temp', 'r+');
         $out = fopen('php://temp', 'r+');
@@ -24,7 +24,7 @@ final class PinnedCliLagTest extends TestCase
         rewind($in);
         $status = Command::main(['merge', '-'], $in, $out, $err);
         rewind($err);
-        self::assertNotSame(0, $status, 'merge now succeeds: remove the pin lag');
-        self::assertStringContainsString('merge: cannot be read', (string)stream_get_contents($err));
+        self::assertSame(2, $status);
+        self::assertStringStartsWith('carve[usage]:', (string)stream_get_contents($err));
     }
 }

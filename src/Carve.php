@@ -49,6 +49,8 @@ use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Merge\MergeResult;
+use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
@@ -58,6 +60,11 @@ use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\SourcePatch\PatchApplier;
+use MarkupCarve\Carve\SourcePatch\SourcePatch;
+use MarkupCarve\Carve\SourcePatch\SourcePatcher;
+use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
+use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadScope;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -1236,6 +1243,76 @@ final class Carve
     }
 
     /**
+     * C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
+     *
+     * @param \MarkupCarve\Carve\Node $base
+     * @param \MarkupCarve\Carve\Node $ours
+     * @param \MarkupCarve\Carve\Node $theirs
+     * @param array<string, mixed> $options `extensions`, as for `decodeTree`.
+     *
+     * @return \MarkupCarve\Carve\Merge\MergeResult
+     */
+    public static function mergeTree(Node $base, Node $ours, Node $theirs, array $options = []): MergeResult
+    {
+        $reader = self::treeOptions($options);
+        foreach ([$base, $ours, $theirs] as $tree) {
+            self::readTree($tree, $reader);
+        }
+
+        return TreeMerge::merge(
+            self::encodeTree($base),
+            self::encodeTree($ours),
+            self::encodeTree($theirs),
+            static fn (string $json): Node => TreeReader::read($json, $reader),
+        );
+    }
+
+    /**
+     * C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics
+     * that refused it. The patch reads back as the target; it is never partial.
+     *
+     * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
+     * @param \MarkupCarve\Carve\Node $targetTree
+     * @param array<string, mixed> $options `extensions`.
+     *
+     * @return \MarkupCarve\Carve\SourcePatch\SourcePatchResult
+     */
+    public static function createSourcePatch(SourceSnapshot $snapshot, Node $targetTree, array $options = []): SourcePatchResult
+    {
+        self::onlyOptions($options, ['extensions']);
+
+        return SourcePatcher::create($snapshot, $targetTree, $options);
+    }
+
+    /**
+     * C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\SourcePatch\SourcePatch $patch
+     *
+     * @return string
+     */
+    public static function applySourcePatch(string $source, SourcePatch $patch): string
+    {
+        return PatchApplier::apply($source, $patch);
+    }
+
+    /**
+     * C2-T-069: the exact output of `format()` as a source patch, or the writer losses.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options `alignTables`, `normalize` and `extensions`.
+     *
+     * @return \MarkupCarve\Carve\SourcePatch\SourcePatchResult
+     */
+    public static function formatSourcePatch(string $source, array $options = []): SourcePatchResult
+    {
+        self::onlyOptions($options, ['alignTables', 'normalize', 'extensions']);
+
+        return SourcePatcher::format($source, $options);
+    }
+
+    /**
      * C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
      *
      * @param \MarkupCarve\Carve\Node $tree
@@ -1553,6 +1630,21 @@ final class Carve
     private static function sourceOf(Node $tree): ?string
     {
         return self::$sources !== null && isset(self::$sources[$tree]) ? self::$sources[$tree] : null;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param array<string> $allowed
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function onlyOptions(array $options, array $allowed): void
+    {
+        foreach (array_keys($options) as $name) {
+            if (!in_array($name, $allowed, true)) {
+                throw new OptionError('unknown option ' . $name);
+            }
+        }
     }
 
     /**

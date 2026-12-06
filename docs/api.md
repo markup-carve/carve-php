@@ -42,6 +42,10 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static treeFingerprint(Node $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
 - `static diffTree(Node $a, Node $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
 - `static applyPatch(Node $tree, array $patch, array $options = []): Node`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
+- `static mergeTree(Node $base, Node $ours, Node $theirs, array $options = []): MergeResult`: C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
+- `static createSourcePatch(SourceSnapshot $snapshot, Node $targetTree, array $options = []): SourcePatchResult`: C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics that refused it. The patch reads back as the target; it is never partial.
+- `static applySourcePatch(string $source, SourcePatch $patch): string`: C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
+- `static formatSourcePatch(string $source, array $options = []): SourcePatchResult`: C2-T-069: the exact output of `format()` as a source patch, or the writer losses.
 - `static encodeTree(Node $tree): string`: C2-A-012: the bare tree as JSON, without positions where the tree came from JSON without them.
 - `static encodeEnvelope(Node $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
@@ -117,6 +121,99 @@ Fields: `string $code`, `string $severity`, `string $channel`, `string $message`
 
 - `toArray(): array`
 
+### `MarkupCarve\Carve\Merge\MergeResult`
+
+Class. The result of `Carve::mergeTree()` (C2-T-063): a merged tree without positions, or the conflicts and no tree.
+
+Fields: `MergeStatus $status`, `?Node $tree`, `array $conflicts`.
+
+- `static merged(Node $tree): MergeResult`
+- `static conflicted(array $conflicts): MergeResult`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Merge\MergeConflict`
+
+Class. One conflict of `Carve::mergeTree()` (C2-T-064): an RFC 6901 pointer into the base tree and its reason.
+
+Fields: `string $path`, `ConflictReason $reason`, `?string $baseNodeId`, `?string $oursPath`, `?string $theirsPath`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Merge\MergeStatus`
+
+Enum.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Merge\ConflictReason`
+
+Enum. C2-T-064: why a three-way merge could not combine two changes.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\SourcePatch\SourceSnapshot`
+
+Class. A source with the tree and source-layout record of one `Carve::parseWithLayout()` call (C2-T-066).
+
+Fields: `string $source`, `Node $tree`, `array $layout`.
+
+- `static fromLayout(string $source, LayoutResult $parsed): SourceSnapshot`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatch`
+
+Class. A version 2 source patch (C2-T-066, C2-T-068): SHA-256 fingerprints of the source and target tree, and ordered UTF-8 byte edits.
+
+Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string $targetTreeFingerprint`, `array $edits`.
+
+- `static fromArray(array $data): SourcePatch`: Reads the decoded JSON of a patch, as `json_decode($json, true)` gives it.
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourceEdit`
+
+Class. One byte range `[startByte, endByte)` of a UTF-8 source and its replacement text (C2-T-068).
+
+Fields: `int $startByte`, `int $endByte`, `string $replacement`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchResult`
+
+Class. A ready patch, or no patch and the diagnostics that refused it (C2-T-066, C2-T-067).
+
+Fields: `SourcePatchStatus $status`, `?SourcePatch $patch`, `array $diagnostics`.
+
+- `static ready(SourcePatch $patch, array $diagnostics = []): SourcePatchResult`
+- `static unresolved(array $diagnostics): SourcePatchResult`
+- `static refused(string $message): SourcePatchResult`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchStatus`
+
+Enum.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic`
+
+Class. A writer or parse diagnostic of a source patch result, with its byte range where it has one (C2-T-067).
+
+Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?int $endByte`.
+
+- `static from(Diagnostic $entry): SourcePatchDiagnostic`
+- `jsonSerialize(): array`
+
 ## Errors
 
 ### `MarkupCarve\Carve\CarveException`
@@ -156,6 +253,16 @@ Fields: `string $reason`, `string $pointer`.
 Class. A patch that cannot be applied: `pointer` points into the patch, or into the tree the patch gave (C2-A-167).
 
 Fields: `string $pointer`, `string $reason`.
+
+### `MarkupCarve\Carve\Merge\MergeError`
+
+Class. `CarveMergeError`: a merge that cannot produce a result at all (C2-T-063).
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchError`
+
+Class. `CarveSourcePatchError`: a patch that does not apply to the source, with the RFC 6901 pointer into the patch.
+
+Fields: `string $path`, `string $reason`.
 
 ### `MarkupCarve\Carve\Layout\LayoutError`
 
