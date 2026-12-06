@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Writer;
@@ -256,6 +257,29 @@ final class HtmlImporter
         $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
 
         return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
+    }
+
+    /**
+     * C2-M-082, C2-T-006 with the C2-T-040 row, C2-T-079: under `strictLosses` a library import with an unallowed
+     * loss, kept or only counted past `maxLosses`, refuses and returns no tree or source (carve#7720).
+     *
+     * @param \MarkupCarve\Carve\Import\ImportResult $result
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     *
+     * @return \MarkupCarve\Carve\Import\ImportResult
+     */
+    public static function refuseStrictLosses(ImportResult $result, array $options): ImportResult
+    {
+        if (($options['strictLosses'] ?? false) !== true || !$result->hasUnallowedLoss) {
+            return $result;
+        }
+
+        throw new RenderError(array_values(array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+        )));
     }
 
     private static function withRefusal(ImportResult $result, bool $refuses): ImportResult

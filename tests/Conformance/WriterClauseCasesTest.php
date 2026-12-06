@@ -35,6 +35,7 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3119' => 'C2-W-088 star opener at the new spec pin',
         'CC-3122' => 'C2-W-117 caption line at the new spec pin',
         'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
+        'CC-3277' => 'carve#7701 code span and link backtick repair at the new spec pin',
     ];
 
     /**
