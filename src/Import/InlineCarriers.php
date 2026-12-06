@@ -91,6 +91,11 @@ final class InlineCarriers
      */
     private array $holding = [0];
 
+    /**
+     * Set while `indexDocument()` walks: a probe it runs may read a ranged comment the walk has not reached yet.
+     */
+    private bool $indexing = false;
+
     public function __construct(private InlineReader $reader)
     {
         $this->context = $reader->context;
@@ -452,6 +457,10 @@ final class InlineCarriers
      */
     private function rangedComment(HtmlNode $node): array
     {
+        if ($this->indexing) {
+            // A probe only asks whether the comment gives an inline; its reports and claimed ends are not kept.
+            return $node->plain() === '' ? [] : [$this->pointComment($node)];
+        }
         $order = $this->indexDocument($node);
         $last = $order[$node][1];
         $ends = $this->ends[$node->attr('data-comment-id') ?? "\0"] ?? [];
@@ -477,9 +486,18 @@ final class InlineCarriers
         if ($end !== null && $this->rangeHolds($last + 1, $order[$end][0])) {
             $this->context->report($node, 'import-structure-repaired', 'Ranged comment read as a point: its range is lost');
         }
+
+        return [$this->pointComment($node)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pointComment(HtmlNode $node): array
+    {
         $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, ['data-comment-id']), ['comment-start']);
 
-        return [['type' => 'critic_comment', 'value' => $value] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS)];
+        return ['type' => 'critic_comment', 'value' => $node->plain()] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS);
     }
 
     /**
@@ -648,6 +666,7 @@ final class InlineCarriers
         $empty = new SplObjectStorage();
         $pending = [];
         $count = 0;
+        $this->indexing = true;
         $stack = [[$root, false, 0]];
         while ($stack !== []) {
             [$at, $closing, $before] = array_pop($stack);
@@ -674,6 +693,7 @@ final class InlineCarriers
                 $stack[] = [$at->children[$i], false, 0];
             }
         }
+        $this->indexing = false;
         $this->holding = [0];
         foreach ($own as $i => $gives) {
             $this->holding[$i + 1] = $this->holding[$i] + ($gives ? 1 : 0);
