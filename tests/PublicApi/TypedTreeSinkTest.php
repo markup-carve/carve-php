@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -244,5 +246,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(LeafExtension::class, $extension);
         self::assertSame('kbd', $extension->name);
         self::assertSame('hello', $extension->children[0]->value);
+    }
+
+    public function testLineBlockClosesLinesAndBlankStanzaDirectly(): void
+    {
+        $source = "::: |\na\n\nb\n:::\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0];
+        self::assertInstanceOf(LineBlock::class, $block);
+        self::assertCount(3, $block->children);
+        self::assertInstanceOf(Line::class, $block->children[0]);
+        self::assertSame('a', $block->children[0]->children[0]->value);
+        self::assertSame([], $block->children[1]->children);
+        self::assertNull($block->children[1]->pos);
+        self::assertSame('b', $block->children[2]->children[0]->value);
     }
 }

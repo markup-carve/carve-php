@@ -24,6 +24,8 @@ use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -98,6 +100,7 @@ final class TypedLeafFactory
             Frame::CODE => $this->code($frame),
             Frame::LINK_DEF, Frame::ABBR_DEF, Frame::SNIPPET_USE => $this->definition($frame),
             Frame::INCLUDE => $this->includeNode($frame),
+            Frame::LINE_BLOCK => $this->lineBlock($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
         };
     }
@@ -271,6 +274,51 @@ final class TypedLeafFactory
         }
 
         return new SnippetDefinitionAttrs($classes === [] ? null : $classes, $pairs === [] ? null : $pairs);
+    }
+
+    private function lineBlock(Frame $frame): LineBlock
+    {
+        if ($frame->lazyLineComments !== []) {
+            throw new LogicException('Lazy line comments need typed closure');
+        }
+        $comments = $frame->hiddenComments;
+        if ($frame->lineComment !== null) {
+            $comments[] = $frame->lineComment;
+        }
+        $children = [];
+        $commentIndex = 0;
+        $count = count($frame->spans);
+        for ($at = 0; $at < $count; $at += 2) {
+            $start = $frame->spans[$at];
+            while (isset($comments[$commentIndex]) && $comments[$commentIndex]->start < $start) {
+                $children[] = $this->create($comments[$commentIndex++]);
+            }
+            $children[] = $this->line($start, $frame->spans[$at + 1]);
+        }
+        while (isset($comments[$commentIndex])) {
+            $children[] = $this->create($comments[$commentIndex++]);
+        }
+
+        return new LineBlock(
+            children: $children,
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    private function line(int $start, int $end): Line
+    {
+        if ($end <= $start) {
+            return new Line([]);
+        }
+        $content = new Frame(Frame::PARAGRAPH, $start);
+        $content->spans = [$start, $end];
+
+        return new Line(
+            children: $this->plainInline($content),
+            pos: $this->positions?->typedPosition($start, $end),
+        );
     }
 
     /**
