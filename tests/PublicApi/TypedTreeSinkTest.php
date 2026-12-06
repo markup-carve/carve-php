@@ -18,6 +18,9 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
@@ -320,5 +323,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(FigureGroup::class, $figure);
         self::assertSame('comment', $figure->children[1]->type()->value);
         self::assertSame('c', $figure->children[1]->value);
+    }
+
+    public function testPlainPipeTableClosesWithTypedRowsCellsAndColumns(): void
+    {
+        $source = "|= Name |= Qty |\n| Apples | 3 |\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $table = $sink->root->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        self::assertCount(2, $table->columns);
+        self::assertInstanceOf(TableHead::class, $table->children[0]);
+        self::assertInstanceOf(TableBody::class, $table->children[1]);
+        self::assertSame('Name', $table->children[0]->children[0]->children[0]->children[0]->children[0]->value);
+        self::assertTrue($table->children[0]->children[0]->children[0]->header);
+        self::assertSame('Apples', $table->children[1]->children[0]->children[0]->children[0]->children[0]->value);
     }
 }

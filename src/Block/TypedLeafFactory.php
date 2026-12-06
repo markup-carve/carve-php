@@ -56,10 +56,13 @@ final class TypedLeafFactory
 
     private TypedInlineFactory $inlines;
 
+    private TypedTableFactory $tables;
+
     public function __construct(private string $source, bool $withPositions = true)
     {
         $this->positions = $withPositions ? TreeEncoder::positions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions);
+        $this->tables = new TypedTableFactory($this->positions, $this->inlines);
     }
 
     public function create(Frame $frame): Node
@@ -95,6 +98,7 @@ final class TypedLeafFactory
             Frame::LINK_DEF, Frame::ABBR_DEF, Frame::SNIPPET_USE => $this->definition($frame),
             Frame::INCLUDE => $this->includeNode($frame),
             Frame::LINE_BLOCK => $this->lineBlock($frame),
+            Frame::TABLE => $this->tables->create($frame),
             default => throw new LogicException('Frame kind cannot close as a typed leaf'),
         };
     }
