@@ -24,6 +24,11 @@ trait PlusLines
 
     private int $prevLe = -1;
 
+    /**
+     * Whether an opaque body was open when the region line now being reread started.
+     */
+    private bool $bodyBefore = false;
+
     private function resetPlus(): void
     {
         $this->plus = null;
@@ -31,6 +36,7 @@ trait PlusLines
         $this->virtual = false;
         $this->prevLs = -1;
         $this->prevLe = -1;
+        $this->bodyBefore = false;
         $this->plusEvents = [];
     }
 
@@ -60,13 +66,13 @@ trait PlusLines
 
     private function standalone(int $ls, int $le): bool
     {
-        $top = count($this->stack) - 1;
+        // C2-B-242, C2-B-253: an open opaque body has its turn first; its plus-free form keeps the body open, so the
+        // line is no plus line even where the body's container does not own it.
         $leaf = $this->leaf;
-        if ($leaf !== null && isset(self::OPAQUE[$leaf->kind])) {
-            if ($leaf->kind === Frame::LINE_BLOCK || $this->ownerOf($ls, $le) === $top) {
-                return false;
-            }
+        if ($this->bodyBefore || ($leaf !== null && isset(self::OPAQUE[$leaf->kind]))) {
+            return false;
         }
+        $top = count($this->stack) - 1;
         $host = $this->stack[$top];
         $reason = null;
         if ($this->prevLs < 0) {
@@ -246,8 +252,10 @@ trait PlusLines
         }
         $r->event->lines[] = [$ls, $le];
         $this->virtual = true;
+        $this->bodyBefore = $this->leaf !== null && isset(self::OPAQUE[$this->leaf->kind]);
         $this->line($ls, $le);
         $this->virtual = false;
+        $this->bodyBefore = false;
         if ($this->region === $r && $r->target === null) {
             $this->detectTarget($r);
         }
@@ -271,7 +279,9 @@ trait PlusLines
         if ($last !== null && $r->event->lines[$last][0] === $ls) {
             array_pop($r->event->lines);
         }
-        if (!$this->plusLine($ls, $le)) {
+        $taken = $this->plusLine($ls, $le);
+        $this->bodyBefore = false;
+        if (!$taken) {
             $this->feed($ls, $le);
         }
     }
@@ -421,24 +431,6 @@ trait PlusLines
         $m = $this->marker($j);
 
         return $m !== null && Markers::matches($list->marker, $m);
-    }
-
-    /**
-     * The owner of the line under the ordinary rules.
-     *
-     * @param int $ls
-     * @param int $le
-     *
-     * @return int
-     */
-    private function ownerOf(int $ls, int $le): int
-    {
-        if (count($this->stack) === 1) {
-            return 0;
-        }
-        $this->lineAt($ls, $le, $ls, 0, 0);
-
-        return $this->matchContainers();
     }
 
     private function lineAt(int $ls, int $le, int $i, int $col, int $base): void

@@ -56,56 +56,50 @@ final class PlusAttachFix
         $lines = $event->lines;
         $last = count($lines) - 1;
         $end = $lines[$last][1];
-        $tail = self::nextLineStartsAtColumnZero($source, $end);
-        $out = '';
-        $from = 0;
+        $texts = [];
+        $breaks = [];
         if ($event->marker) {
             [$ls, $le] = $lines[0];
-            $line = substr($source, $event->ls, $event->at - $event->ls) . substr($source, $ls, $le - $ls);
-            $out = self::escaped($line, $last === 0 && $tail);
+            $texts[] = substr($source, $event->ls, $event->at - $event->ls) . substr($source, $ls, $le - $ls);
             $previous = $le;
             $from = 1;
         } else {
-            $out = $blank;
+            $texts[] = $blank;
             $previous = $event->le;
+            $from = 0;
         }
         for ($k = $from; $k <= $last; $k++) {
             [$ls, $le] = $lines[$k];
-            $out .= substr($source, $previous, $ls - $previous);
+            $breaks[] = substr($source, $previous, $ls - $previous);
             $text = substr($source, $ls, $le - $ls);
-            $out .= trim($text, " \t") === '' ? $blank : self::escaped($prefix . $text, $k === $last && $tail);
+            $texts[] = trim($text, " \t") === '' ? $blank : $prefix . $text;
             $previous = $le;
         }
+        $feed = strpos($source, "\n", $end);
+        $texts[] = $feed === false ? '' : substr($source, $feed + 1, 1);
+        $out = '';
+        foreach ($breaks as $k => $break) {
+            $out .= self::escaped($texts[$k], $texts[$k + 1]) . $break;
+        }
 
-        return [$event->ls, $end, $out];
+        return [$event->ls, $end, $out . self::escaped($texts[count($breaks)], $texts[count($breaks) + 1])];
     }
 
     /**
-     * C2-B-253: a produced marker-line plus that would take effect in the plus-free form is written `\+`.
+     * C2-B-253: a produced marker-line plus is written `\+` where the next line could let it take effect.
      *
      * @param string $line
-     * @param bool $attaches
+     * @param string $next
      *
      * @return string
      */
-    private static function escaped(string $line, bool $attaches): string
+    private static function escaped(string $line, string $next): string
     {
-        if (!$attaches || preg_match(self::MARKER_PLUS, $line) !== 1) {
+        if ($next === '' || str_contains(" \t\r\n", $next[0]) || preg_match(self::MARKER_PLUS, $line) !== 1) {
             return $line;
         }
         $at = (int)strrpos($line, '+');
 
         return substr($line, 0, $at) . '\\' . substr($line, $at);
-    }
-
-    private static function nextLineStartsAtColumnZero(string $source, int $end): bool
-    {
-        $feed = strpos($source, "\n", $end);
-        if ($feed === false || $feed + 1 >= strlen($source)) {
-            return false;
-        }
-        $ch = $source[$feed + 1];
-
-        return $ch !== ' ' && $ch !== "\t" && $ch !== "\n" && $ch !== "\r";
     }
 }
