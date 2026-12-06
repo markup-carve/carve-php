@@ -320,8 +320,8 @@ final class TypedTree
         $reflection = new ReflectionClass($class);
         if ($reflection->isAbstract()) {
             $kind = $value->kind ?? null;
-            $variant = $class . str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', (string)$kind)));
-            if (!is_string($kind) || !class_exists($variant)) {
+            $variant = is_string($kind) ? $class . str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $kind))) : '';
+            if (!class_exists($variant)) {
                 throw new TreeError('unknown variant of ' . $class . ' in ' . $owner, '');
             }
             $class = $variant;
