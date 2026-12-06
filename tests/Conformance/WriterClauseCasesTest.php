@@ -25,13 +25,8 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-1566' => 'carve#6579 Stage B writer escape',
-        'CC-1568' => 'carve#6579 Stage B writer escape',
         'CC-2627' => 'carve#6579 Stage B writer escape',
-        'CC-2637' => 'carve#6579 Stage B depth-cap rescue',
         'CC-3050' => 'carve#7465 header cell hard break',
-        'CC-3095' => 'carve#6579 Stage B depth-cap rescue',
-        'CC-3105' => 'carve#6579 Stage B writer escape',
     ];
 
     /**
