@@ -147,7 +147,7 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
-        $html = $input instanceof Document && $host === null ? (new ReadonlyHtml())->of($input, $options, false) : null;
+        $html = $input instanceof Document ? (new ReadonlyHtml())->of($input, $options, false, $host) : null;
 
         return $html ?? Engine::render(TypedSources::input($input), $options ?? [], $host);
     }
@@ -161,7 +161,7 @@ final class Carve
         ?PhpRender $host = null,
     ): RenderResult {
         // A render of readonly nodes with no loss has no entries: a tree has no parse entries.
-        $html = $input instanceof Document && $host === null ? (new ReadonlyHtml())->of($input, $options, true) : null;
+        $html = $input instanceof Document ? (new ReadonlyHtml())->of($input, $options, true, $host) : null;
 
         return $html !== null
             ? new RenderResult($html, [])
