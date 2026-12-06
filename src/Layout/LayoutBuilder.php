@@ -240,10 +240,10 @@ final class LayoutBuilder
             return [];
         }
         if (
-            !in_array($node->type, [
-                'list_item', 'definition_description', 'footnote', 'heading', 'definition_term',
-                'link_reference_definition', 'image_reference_definition', 'abbreviation_def',
-                'code_block', 'comment',
+            !in_array($node->kind, [
+                NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote, NodeType::Heading,
+                NodeType::DefinitionTerm, NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef,
+                NodeType::CodeBlock, NodeType::Comment,
             ], true)
         ) {
             return [];
@@ -274,24 +274,21 @@ final class LayoutBuilder
         $source = $this->lines->s;
         $firstEnd = $this->lines->lineEnd($node->start);
         $facts = [];
-        $marker = match ($node->type) {
-            'heading' => '/\G[\#=]+/',
-            'definition_term' => '/\G::/',
-            'definition_description' => '/\G:/',
-            'list_item' => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
-            'footnote', 'link_reference_definition', 'image_reference_definition' => '/\G\[[^\]\n]+\]:/',
-            'abbreviation_def' => '/\G\*\[[^\]\n]+\]:/',
+        $definition = $node->kind === NodeType::Footnote || $node->kind === NodeType::LinkReferenceDefinition
+            || $node->kind === NodeType::AbbreviationDef;
+        $marker = match ($node->kind) {
+            NodeType::Heading => '/\G[\#=]+/',
+            NodeType::DefinitionTerm => '/\G::/',
+            NodeType::DefinitionDescription => '/\G:/',
+            NodeType::ListItem => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
+            NodeType::Footnote, NodeType::LinkReferenceDefinition => '/\G\[[^\]\n]+\]:/',
+            NodeType::AbbreviationDef => '/\G\*\[[^\]\n]+\]:/',
             default => null,
         };
         if ($marker !== null && preg_match($marker, $source, $found, 0, $node->start) === 1) {
             $facts['markerRaw'] = $found[0];
             $facts['markerColumn'] = $this->measure->columnOf($node->start, $quotes);
-            if (
-                in_array($node->type, [
-                    'footnote', 'link_reference_definition', 'image_reference_definition',
-                    'abbreviation_def',
-                ], true)
-            ) {
+            if ($definition) {
                 $after = $node->start + strlen($found[0]) - 1;
                 $facts['metadataSeparatorRaw'] = ':' . substr(
                     $source,
