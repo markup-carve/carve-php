@@ -97,7 +97,7 @@ final class SourceLocations
             }
         }
         $positions = [];
-        $anchors = [];
+        $anchors = new SourceAnchorMatches();
         self::assignNodes($root->children, $positions, $tokens, $anchors);
         self::bound($root->children, strlen($html));
         $textIndex = null;
@@ -394,9 +394,9 @@ final class SourceLocations
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param array<string, int> $positions
      * @param array<string, array<int>> $tokens
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $anchors
+     * @param \MarkupCarve\Carve\Import\SourceAnchorMatches $anchors
      */
-    private static function assignNodes(array $nodes, array &$positions, array $tokens, array &$anchors): void
+    private static function assignNodes(array $nodes, array &$positions, array $tokens, SourceAnchorMatches $anchors): void
     {
         foreach ($nodes as $node) {
             $tag = $node->tag();
@@ -408,10 +408,10 @@ final class SourceLocations
                 $node->sourceCloseStart = $tokens[$tag][4 * $at + 3];
                 $positions[$tag] = $at + 1;
                 if ($tag === 'a') {
-                    $anchors[] = $node;
+                    $anchors->remember($node);
                 }
             } elseif ($tag === 'a' && $node->attrs !== []) {
-                self::matchAdoptedAnchor($node, $anchors);
+                $anchors->match($node);
             }
             if ($node->children !== []) {
                 self::assignNodes($node->children, $positions, $tokens, $anchors);
@@ -419,24 +419,6 @@ final class SourceLocations
             if ($node->content !== null) {
                 self::assignNodes($node->content, $positions, $tokens, $anchors);
             }
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $anchors
-     */
-    private static function matchAdoptedAnchor(HtmlNode $node, array $anchors): void
-    {
-        for ($i = count($anchors) - 1; $i >= 0; $i--) {
-            $candidate = $anchors[$i];
-            if ($candidate->attrs !== $node->attrs) {
-                continue;
-            }
-            $node->reportStart = $candidate->sourceStart;
-            $node->reportEnd = $candidate->sourceEnd;
-
-            return;
         }
     }
 
