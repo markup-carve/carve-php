@@ -55,7 +55,11 @@ final class PlusRules
             if ($event->refused === null) {
                 $effective[$event->at] = true;
                 if ($c->active('plus-attach')) {
-                    $c->report('plus-attach', $event->at, $event->at + 1, '');
+                    $last = $event->lines[count($event->lines) - 1][1] ?? $event->le;
+                    $feed = strpos($c->source, "\n", $last);
+                    $end = $feed === $last || ($feed === $last + 1 && ($c->source[$last] ?? '') === "\r")
+                        ? $feed + 1 : $last;
+                    $c->report('plus-attach', $event->ls, $end, '');
                 }
             } elseif ($c->active('plus-refused')) {
                 $c->report('plus-refused', $event->at, $event->at + 1, '', [], self::REFUSED[$event->refused]);

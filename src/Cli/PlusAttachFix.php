@@ -36,7 +36,7 @@ final class PlusAttachFix
         $edits = [];
         foreach ($parser->plusEvents as $event) {
             if ($event->refused === null && $event->lines !== []) {
-                $edits[$event->at] = self::edit($source, $event);
+                $edits[$event->ls] = self::edit($source, $event);
             }
         }
 
