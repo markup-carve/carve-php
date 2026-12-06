@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -141,19 +141,9 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
-        // An unchanged `parse()` result whose heading ids the options resolve alike is read from its readonly nodes.
-        $origin = $input instanceof Document && $host === null ? TypedSources::origin($input) : null;
-        if ($input instanceof Document && $origin?->headingIds !== null) {
-            $opts = $options === null
-                ? Options::from([], ['parse', 'resolve', 'render'])
-                : $options->toInternalFor(['parse', 'resolve', 'render']);
-            $html = $opts->headingIds === $origin->headingIds ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes) : null;
-            if ($html !== null) {
-                return $html;
-            }
-        }
+        $html = $input instanceof Document && $host === null ? (new ReadonlyHtml())->of($input, $options, false) : null;
 
-        return Engine::render(TypedSources::input($input), $options ?? [], $host);
+        return $html ?? Engine::render(TypedSources::input($input), $options ?? [], $host);
     }
 
     /**
@@ -164,7 +154,12 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        return Engine::renderWithDiagnostics(TypedSources::input($input), $options ?? [], $host);
+        // A render of readonly nodes with no loss has no entries: a tree has no parse entries.
+        $html = $input instanceof Document && $host === null ? (new ReadonlyHtml())->of($input, $options, true) : null;
+
+        return $html !== null
+            ? new RenderResult($html, [])
+            : Engine::renderWithDiagnostics(TypedSources::input($input), $options ?? [], $host);
     }
 
     /**

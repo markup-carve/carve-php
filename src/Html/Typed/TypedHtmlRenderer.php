@@ -77,6 +77,11 @@ final class TypedHtmlRenderer
     private bool $includesExpanded = true;
 
     /**
+     * Every loss sends the render to the engine path: under `strictLosses`, or for a caller that reports losses.
+     */
+    private bool $strict = false;
+
+    /**
      * The code blocks of this render for the `codeBlockRenderer`, with their default HTML.
      *
      * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\CodeBlock, 1: string}>
@@ -113,8 +118,9 @@ final class TypedHtmlRenderer
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
+     * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      */
-    public function render(Document $doc, bool $includes = true): ?string
+    public function render(Document $doc, bool $includes = true, bool $lossless = false): ?string
     {
         if (!$this->supports()) {
             return null;
@@ -125,12 +131,13 @@ final class TypedHtmlRenderer
         $this->used = true;
         $this->hosted = [];
         $this->includesExpanded = $includes;
+        $this->strict = $lossless || $this->o->strictLosses;
         $gc = gc_enabled();
         gc_disable();
         try {
             $html = $this->document($doc);
             // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
-            if ($this->o->strictLosses && $this->log->count() > 0) {
+            if ($this->strict && $this->log->count() > 0) {
                 return null;
             }
 
@@ -204,6 +211,7 @@ final class TypedHtmlRenderer
     {
         $this->inline->document = $doc;
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
+        $this->inline->spans->strict = $this->strict;
         $definitions = false;
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
@@ -719,14 +727,14 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level. Under `strictLosses` the shift
+     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level. When losses count, the shift
      * that raised it is the engine path's to report.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function deepHeading(Heading $node, int $level, int $depth, bool $inSection): string
     {
-        if ($this->o->strictLosses && $this->o->headingShift !== 0) {
+        if ($this->strict && $this->o->headingShift !== 0) {
             throw new UnsupportedNode();
         }
         $id = $node->attrs->id ?? $node->generatedId;
@@ -741,6 +749,14 @@ final class TypedHtmlRenderer
         );
 
         return $this->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';
+    }
+
+    /**
+     * Whether a loss sends the render to the engine path.
+     */
+    public function strict(): bool
+    {
+        return $this->strict;
     }
 
     public function table(Table $table, int $depth): string

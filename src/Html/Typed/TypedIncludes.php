@@ -72,7 +72,7 @@ final class TypedIncludes
      */
     public function unexpanded(IncludeNode $node, int $depth, bool $bare): string
     {
-        if ($this->r->o->strictLosses) {
+        if ($this->r->strict()) {
             throw new UnsupportedNode();
         }
         $text = Escape::text($this->text($node));
