@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Export\Text as Sgr;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+
+/**
+ * Tables as plain text rows or an ANSI box (Text::table()). A spanned cell records a loss, so a table with one takes
+ * the engine path.
+ *
+ * @internal
+ */
+final class TypedTextTables
+{
+    public function __construct(private TypedTextExport $export, private TypedTextInlines $inline)
+    {
+    }
+
+    /**
+     * A table; any other kind left over writes nothing at its place (a comment, a footnote, frontmatter).
+     */
+    public function block(BlockContent $node): string
+    {
+        return $node instanceof Table ? $this->table($node) : '';
+    }
+
+    private function table(Table $node): string
+    {
+        $rows = [];
+        foreach ($node->children as $section) {
+            if (!$section instanceof TableHead && !$section instanceof TableBody && !$section instanceof TableFoot) {
+                continue;
+            }
+            foreach ($section->children as $row) {
+                if ($row instanceof TableRow) {
+                    $rows[] = $this->cells($row);
+                }
+            }
+        }
+        if ($this->inline->ansi) {
+            $out = $this->box($rows);
+        } else {
+            $out = '';
+            foreach ($rows as $cells) {
+                $out .= implode(' | ', array_column($cells, 0)) . "\n";
+            }
+        }
+        if ($node->caption === null) {
+            return $out . "\n";
+        }
+
+        return $this->inline->ansi
+            ? $out . $this->export->captionBlock($node->caption)
+            : Sgr::trimEnd($out) . "\n" . $this->export->captionLine($node->caption) . "\n\n";
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array<array{0: string, 1: bool}>
+     */
+    private function cells(TableRow $row): array
+    {
+        $cells = [];
+        foreach ($row->children as $cell) {
+            if (!$cell instanceof TableCell) {
+                continue;
+            }
+            if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
+                throw new UnsupportedNode();
+            }
+            $cells[] = [$this->text($cell), $cell->header];
+        }
+
+        return $cells;
+    }
+
+    private function text(TableCell $cell): string
+    {
+        $out = '';
+        foreach ($cell->children as $child) {
+            $out .= match (true) {
+                $child instanceof CellParagraph => $this->inline->inlines($child->children),
+                $child instanceof BlockContent => $this->export->blocks([$child]) . "\n",
+                default => '',
+            };
+        }
+
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', Sgr::trim($out));
+    }
+
+    /**
+     * @param array<array<array{0: string, 1: bool}>> $rows
+     */
+    private function box(array $rows): string
+    {
+        if ($rows === []) {
+            return '';
+        }
+        $columns = max(array_map('count', $rows));
+        $widths = array_fill(0, $columns, 0);
+        foreach ($rows as $row) {
+            foreach ($row as $at => [$text]) {
+                $widths[$at] = max($widths[$at], Sgr::displayWidth(Sgr::stripAnsi($text)));
+            }
+        }
+        $out = $this->border('┌', '┬', '┐', $widths);
+        $bar = $this->inline->style('│', Sgr::DIM);
+        $headed = false;
+        foreach ($rows as $row) {
+            $header = $row !== [] && !in_array(false, array_column($row, 1), true);
+            $parts = [];
+            foreach ($widths as $at => $width) {
+                $text = $row[$at][0] ?? '';
+                $padded = $text . str_repeat(' ', max(0, $width - Sgr::displayWidth(Sgr::stripAnsi($text))));
+                $parts[] = ' ' . ($header ? $this->inline->style($padded, Sgr::BOLD) : $padded) . ' ';
+            }
+            $out .= $bar . implode($bar, $parts) . $bar . "\n";
+            if ($header && !$headed) {
+                $out .= $this->border('├', '┼', '┤', $widths);
+                $headed = true;
+            }
+        }
+
+        return $out . $this->border('└', '┴', '┘', $widths);
+    }
+
+    /**
+     * @param string $left
+     * @param string $cross
+     * @param string $right
+     * @param array<int> $widths
+     */
+    private function border(string $left, string $cross, string $right, array $widths): string
+    {
+        $line = $left . implode($cross, array_map(static fn (int $width): string => str_repeat('─', $width + 2), $widths)) . $right;
+
+        return $this->inline->style($line, Sgr::DIM) . "\n";
+    }
+}

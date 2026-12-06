@@ -68,6 +68,14 @@ final class TypedXrefs
         return $this->html[$cache];
     }
 
+    /**
+     * The plain text of a target, or null for an id no target has.
+     */
+    public function plain(string $key): ?string
+    {
+        return $this->text(Resolver::nfc($key), '');
+    }
+
     private function text(string $id, string $display): ?string
     {
         $text = $this->text[$id] ?? null;

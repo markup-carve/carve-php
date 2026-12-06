@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Output\OutputWriter;
@@ -34,7 +35,7 @@ final class AnsiExporter implements OutputWriter
      */
     public function export(Document $tree, ?Options $options = null): ExportResult
     {
-        return Exports::run(
+        return (new TypedExports())->text($tree, $options, true, $this->useColors) ?? Exports::run(
             'ansi',
             TypedSources::internal($tree),
             ($options?->toSelectedArray() ?? []) + ['useColors' => $this->useColors],
