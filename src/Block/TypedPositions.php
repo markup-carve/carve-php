@@ -34,6 +34,11 @@ final class TypedPositions
      */
     private bool $allLines = false;
 
+    /**
+     * The index of the last entry in `$lineStarts`.
+     */
+    private int $lastStart = 0;
+
     private int $line = 0;
 
     private int $lineFrom = 0;
@@ -66,32 +71,50 @@ final class TypedPositions
     }
 
     /**
-     * Moves the cursor to the line holding `$offset`.
+     * Moves the cursor to the line holding `$offset`: a search among the line starts found so far, a scan past them.
+     *
+     * Containers close after their children, so the cursor moves back and forth over lines it has already seen.
      */
     private function seek(int $offset): void
     {
-        $line = $this->line;
-        if ($offset < $this->lineFrom) {
-            $lo = 0;
-            $hi = $line;
-            while ($lo < $hi) {
-                $mid = ($lo + $hi + 1) >> 1;
-                if ($this->lineStarts[$mid] <= $offset) {
-                    $lo = $mid;
-                } else {
-                    $hi = $mid - 1;
-                }
-            }
-            $line = $lo;
-        } else {
-            while ($offset >= $this->lineTo) {
+        $last = $this->lastStart;
+        if ($offset >= $this->lineStarts[$last] && !$this->allLines) {
+            $line = $last;
+            while ($this->nextLineStart($line) <= $offset) {
                 $line++;
-                $this->lineTo = $this->nextLineStart($line);
             }
+        } else {
+            $line = $this->near($offset, $last);
         }
         $this->line = $line;
         $this->lineFrom = $this->lineStarts[$line];
         $this->lineTo = $this->nextLineStart($line);
+    }
+
+    /**
+     * The line holding `$offset` among the line starts found so far: a few steps from the cursor, then a search.
+     */
+    private function near(int $offset, int $last): int
+    {
+        $line = $this->line;
+        $back = $offset < $this->lineFrom;
+        for ($step = 0; $step < 4; $step++) {
+            $line += $back ? -1 : 1;
+            if ($back ? $this->lineStarts[$line] <= $offset : ($this->lineStarts[$line + 1] ?? PHP_INT_MAX) > $offset) {
+                return $line;
+            }
+        }
+        [$lo, $hi] = $back ? [0, $line] : [$line, $last];
+        while ($lo < $hi) {
+            $mid = ($lo + $hi + 1) >> 1;
+            if ($this->lineStarts[$mid] <= $offset) {
+                $lo = $mid;
+            } else {
+                $hi = $mid - 1;
+            }
+        }
+
+        return $lo;
     }
 
     /**
@@ -113,6 +136,7 @@ final class TypedPositions
             return PHP_INT_MAX;
         }
         $this->lineStarts[$line + 1] = $feed + 1;
+        $this->lastStart = $line + 1;
 
         return $feed + 1;
     }

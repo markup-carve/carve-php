@@ -199,6 +199,16 @@ final class TypedInlineFactory
     }
 
     /**
+     * @param list<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function freeze(array $nodes): array
+    {
+        return $this->freezer->freezeAll($nodes);
+    }
+
+    /**
      * Pairs a content ahead of its closure, so resolution can fill in its results first.
      *
      * @param array<int> $spans
@@ -221,7 +231,7 @@ final class TypedInlineFactory
      *
      * @return list<\MarkupCarve\Carve\Node>
      */
-    private function parse(array $spans, int $mode): array
+    public function parse(array $spans, int $mode): array
     {
         $nodes = array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
         if ($this->repair) {

@@ -86,6 +86,23 @@ final class TypedInlineFreezer
     {
         $out = [];
         foreach ($nodes as $node) {
+            // Plain text, most of any content, closes here without a call.
+            if ($node->type === 'text' && !isset($node->f['attrs'])) {
+                /** @var TextFields $f */
+                $f = $node->f;
+                $out[] = new Text(
+                    $f['value'],
+                    null,
+                    null,
+                    $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end),
+                    null,
+                    null,
+                    null,
+                    $f['lang'] ?? null,
+                );
+
+                continue;
+            }
             $out[] = $this->freeze($node);
         }
 

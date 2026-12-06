@@ -98,12 +98,7 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed parent frame is missing');
         }
         $this->findings->authored($frame);
-        if (
-            in_array($frame->kind, [
-                Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
-                Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
-            ], true)
-        ) {
+        if (isset(TypedFrameBuilder::INLINE_KINDS[$frame->kind])) {
             $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
             $builder->place($frame->handle, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
             if ($frame->kind === Frame::SNIPPET_DEF) {
@@ -250,13 +245,10 @@ final class TypedTreeSink implements Sink
     private function closePending(TypedFrameBuilder $builder): Node
     {
         $frame = $builder->frame;
-        if (
-            in_array($frame->kind, [
-                Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
-                Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
-            ], true)
-        ) {
-            $children = $builder->inlineChildren ?? $this->leaves->plainInline($frame, $builder->hardBreaks);
+        if ($builder->inline) {
+            $children = $builder->paired === null
+                ? $this->leaves->plainInline($frame, $builder->hardBreaks)
+                : $this->leaves->freezeInline($builder->paired);
             $node = $this->leaves->inlineParent($frame, $children, $builder->generatedId);
         } elseif ($builder->leaf) {
             $node = $this->leaves->withFollowers(

@@ -95,8 +95,8 @@ final class TypedContentCollector
             return;
         }
         $hard = $item->hardBreaks ? Scanner::HARD_BREAKS : 0;
-        if ($item->holdsInline()) {
-            $this->add($out, $item, $frame->spans, $hard);
+        if ($item->inline) {
+            $item->paired = $this->add($out, $item, $frame->spans, $hard, false, false);
         } elseif ($item->leaf && $item->closed !== null) {
             $this->reserveClosed($item->closed);
         } elseif ($item->leaf) {
@@ -152,10 +152,19 @@ final class TypedContentCollector
      * @param array<int> $spans
      * @param bool $caption
      * @param int $mode
+     * @param bool $keep Keep the builders for closure by spans; the owner's own content is handed over instead.
+     *
+     * @return list<\MarkupCarve\Carve\Node>
      */
-    private function add(array &$out, TypedFrameBuilder $owner, array $spans, int $mode, bool $caption = false): void
-    {
-        $nodes = $this->leaves->pair($spans, $mode);
+    private function add(
+        array &$out,
+        TypedFrameBuilder $owner,
+        array $spans,
+        int $mode,
+        bool $caption = false,
+        bool $keep = true,
+    ): array {
+        $nodes = $keep ? $this->leaves->pair($spans, $mode) : $this->leaves->parseInline($spans, $mode);
         $notes = [];
         $this->maths = [];
         $this->refs = [];
@@ -163,6 +172,8 @@ final class TypedContentCollector
         $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs);
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
+
+        return $nodes;
     }
 
     private function reserveFrame(Frame $frame): void

@@ -30,9 +30,25 @@ final class TypedFrameBuilder
     public ?string $generatedId = null;
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     * The scanner's builders of this block's own inline content, once resolution has paired them.
+     *
+     * @var list<\MarkupCarve\Carve\Node>|null
      */
-    public ?array $inlineChildren = null;
+    public ?array $paired = null;
+
+    /**
+     * Whether this block holds inline content as its children.
+     */
+    public readonly bool $inline;
+
+    public const INLINE_KINDS = [
+        Frame::PARAGRAPH => true,
+        Frame::ATTR_PARAGRAPH => true,
+        Frame::HEADING => true,
+        Frame::TERM => true,
+        Frame::SNIPPET_DEF => true,
+        Frame::LEAF_EXTENSION => true,
+    ];
 
     /**
      * @param \MarkupCarve\Carve\Block\Frame $frame
@@ -46,14 +62,7 @@ final class TypedFrameBuilder
         public bool $leaf = false,
         public ?Node $closed = null,
     ) {
-    }
-
-    public function holdsInline(): bool
-    {
-        return in_array($this->frame->kind, [
-            Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH, Frame::HEADING, Frame::TERM,
-            Frame::SNIPPET_DEF, Frame::LEAF_EXTENSION,
-        ], true);
+        $this->inline = isset(self::INLINE_KINDS[$frame->kind]);
     }
 
     public function append(Node|self $child, int $start): void

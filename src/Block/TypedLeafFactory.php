@@ -84,6 +84,27 @@ final class TypedLeafFactory
         return $this->inlines->pair($spans, $mode);
     }
 
+    /**
+     * @param array<int> $spans
+     * @param int $mode
+     *
+     * @return list<\MarkupCarve\Carve\Node>
+     */
+    public function parseInline(array $spans, int $mode): array
+    {
+        return $this->inlines->parse($spans, $mode);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function freezeInline(array $nodes): array
+    {
+        return $this->inlines->freeze($nodes);
+    }
+
     public function create(Frame $frame): Node
     {
         return match ($frame->kind) {
