@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -37,7 +38,7 @@ final class DisplayMathLineBreak7183Test extends TestCase
     #[DataProvider('inputProvider')]
     public function testImportsWithoutALoss(string $from, string $input): void
     {
-        $result = Carve::importDocument($input, self::options($from));
+        $result = Carve::importDocument($input, ...Opts::import(self::options($from)));
 
         $this->assertSame("\$\$`a\nb`\n", $result->source);
         $this->assertSame([], array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->channel === 'render-loss')));
@@ -62,7 +63,7 @@ final class DisplayMathLineBreak7183Test extends TestCase
     public function testSingleLineFormulaKeepsTheRole(string $from): void
     {
         $input = $from === 'html' ? '<p><span class="math display">\\[a+b\\]</span></p>' : "\$\$a+b\$\$\n";
-        $paragraph = Carve::importDocument($input, self::options($from))->document['children'][0];
+        $paragraph = Carve::importDocument($input, ...Opts::import(self::options($from)))->document['children'][0];
 
         $this->assertSame('paragraph', $paragraph['type']);
         $this->assertSame('math', $paragraph['role'] ?? null);

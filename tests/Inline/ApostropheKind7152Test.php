@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -32,14 +34,14 @@ final class ApostropheKind7152Test extends TestCase
                 $walk($child);
             }
         };
-        $walk(Carve::parse($source));
+        $walk(Engine::parse($source));
 
         return $out;
     }
 
     private static function localized(string $source, string $locale): string
     {
-        return Carve::render($source, ['extensions' => [SmartQuotes::bundle($locale)], 'smartTypography' => true]);
+        return Carve::render($source, ...Opts::render(['extensions' => [SmartQuotes::bundle($locale)], 'smartTypography' => true]));
     }
 
     public function testKindBetweenWordCharactersAndBeforeADigitOnly(): void
@@ -77,17 +79,23 @@ final class ApostropheKind7152Test extends TestCase
     public function testTakesCloseSingleQuoteAndTheDefaultApostrophe(): void
     {
         $call = SmartQuotes::bundle('de', closeSingleQuote: '!');
-        $this->assertSame('<p>It!s ‚x!</p>', Carve::render("It's 'x'\n", ['extensions' => [$call], 'smartTypography' => true]));
+        $this->assertSame(
+            '<p>It!s ‚x!</p>',
+            Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$call], 'smartTypography' => true])),
+        );
         $bare = new ExtensionDefinition('my.quotes', '1', quotes: ['a', 'b', 'c', 'd']);
-        $this->assertSame('<p>It’s cxd</p>', Carve::render("It's 'x'\n", ['extensions' => [$bare], 'smartTypography' => true]));
+        $this->assertSame(
+            '<p>It’s cxd</p>',
+            Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$bare], 'smartTypography' => true])),
+        );
     }
 
     public function testReachesHeadingIdsPlainTextAndMarkdown(): void
     {
         $this->assertSame("<section id=\"It-s\">\n  <h1>It’s</h1>\n</section>", self::localized("# It's\n", 'de'));
         $options = ['extensions' => [SmartQuotes::bundle('de')]];
-        $this->assertSame("It’s ‚x‘\n", Carve::writeTo('plain', Carve::parse("It's 'x'\n"), $options));
-        $this->assertSame("It’s ‚x‘\n", Carve::writeTo('markdown', Carve::parse("It's 'x'\n"), $options));
+        $this->assertSame("It’s ‚x‘\n", Carve::writeTo('plain', Carve::parse("It's 'x'\n"), Opts::of($options)));
+        $this->assertSame("It’s ‚x‘\n", Carve::writeTo('markdown', Carve::parse("It's 'x'\n"), Opts::of($options)));
     }
 
     public function testWritesTheApostropheBackAndLintReportsNoSign(): void
@@ -95,6 +103,6 @@ final class ApostropheKind7152Test extends TestCase
         foreach (["It's '90s\n", "x{% c %}'s\n"] as $source) {
             $this->assertSame($source, Carve::format($source));
         }
-        $this->assertSame([], Carve::lint("It's '90s\n", ['rules' => ['djot-typography-sign' => 'on']]));
+        $this->assertSame([], Carve::lint("It's '90s\n", Opts::of(['rules' => ['djot-typography-sign' => 'on']])));
     }
 }

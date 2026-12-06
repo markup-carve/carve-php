@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,19 +29,19 @@ final class RevisionMetadataTest extends TestCase
             ],
         ];
 
-        $this->assertSame("{#note#}\\{.k} c\n", Carve::write($tree));
+        $this->assertSame("{#note#}\\{.k} c\n", Engine::write($tree));
     }
 
     public function testAuthoredTargetKeyIsKeptOnImport(): void
     {
-        $result = Carve::importHtml('<ins author="Ann" data-author="Bob">x</ins>');
+        $result = Engine::importHtml('<ins author="Ann" data-author="Bob">x</ins>');
 
         $this->assertSame("{+x+}{author=Ann data-author=Bob}\n", $result->source);
     }
 
     public function testRangedCommentWithoutEndLosesNothing(): void
     {
-        $result = Carve::importHtml('<p>a <span class="comment-start" data-author="Ann">n <b>x</b></span>b</p>');
+        $result = Engine::importHtml('<p>a <span class="comment-start" data-author="Ann">n <b>x</b></span>b</p>');
 
         $this->assertSame("a {#n x#}{author=Ann}b\n", $result->source);
         $this->assertSame([], $result->codes());
@@ -51,7 +51,7 @@ final class RevisionMetadataTest extends TestCase
     {
         $html = '<p><span class="comment-start" data-comment-id="1">n</span>'
             . '<em>a<span class="comment-end" data-comment-id="1"></span></em></p>';
-        $result = Carve::importHtml($html);
+        $result = Engine::importHtml($html);
 
         $this->assertSame("{#n#}/a/\n", $result->source);
         $this->assertSame(['import-structure-repaired'], $result->codes());
@@ -61,7 +61,7 @@ final class RevisionMetadataTest extends TestCase
     {
         $html = '<p>a <span class="comment-start" data-comment-id="1">n</span><span></span>'
             . '<span class="comment-end" data-comment-id="1"></span> b</p>';
-        $result = Carve::importHtml($html);
+        $result = Engine::importHtml($html);
 
         $this->assertSame("a {#n#} b\n", $result->source);
         $this->assertSame([], $result->codes());

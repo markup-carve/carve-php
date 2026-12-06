@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -24,9 +29,9 @@ final class HostHelpersTest extends TestCase
     {
         $tree = Carve::parse("A :color[#ff8800] @bob *x* `c` \"q\"\\\nend\n");
         $paragraph = $tree->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $paragraph);
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $this->assertSame("A #ff8800 @bob x c \u{201C}q\u{201D} end", Carve::plainText($paragraph));
-        $this->assertSame(Carve::plainText($paragraph), Carve::plainText($paragraph->children ?? []));
+        $this->assertSame(Carve::plainText($paragraph), Carve::plainText($paragraph->children));
         $this->assertSame('', Carve::plainText([]));
     }
 
@@ -35,7 +40,7 @@ final class HostHelpersTest extends TestCase
         $seen = [];
         $renderer = static function (Node $node, RenderHost $host) use (&$seen): string {
             $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-            $seen[] = [($host->plainText)($fallback), Carve::plainText($fallback)];
+            $seen[] = [($host->plainText)($fallback), Engine::plainText($fallback)];
 
             return '';
         };
@@ -52,7 +57,7 @@ final class HostHelpersTest extends TestCase
             },
             renderer: Closure::fromCallable($renderer),
         );
-        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ['extensions' => [$definition]]);
+        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ...Opts::render(['extensions' => [$definition]]));
         $this->assertNotSame([], $seen);
         $this->assertSame([['SKU-#1 @x b #ff8800', 'SKU-#1 @x b #ff8800']], $seen);
     }
@@ -61,7 +66,10 @@ final class HostHelpersTest extends TestCase
     {
         $grid = Carve::tableGrid($this->table("|= a |= b |= c |\n| x | < | y |\n| d | e | ^ |\n"));
         $this->assertSame([['a', 'b', 'c'], ['x', 'x', 'y'], ['d', 'e', 'y']], $this->texts($grid));
-        $this->assertSame(['table_head', 'table_body', 'table_body'], array_map(static fn (array $r): string => $r['group']->type, $grid));
+        $this->assertSame(
+            ['table_head', 'table_body', 'table_body'],
+            array_map(static fn (array $r): string => $r['group']->type()->value, $grid),
+        );
         $this->assertSame($grid[1]['cells'][0], $grid[1]['cells'][1]);
         $this->assertSame($grid[1]['cells'][2], $grid[2]['cells'][2]);
     }
@@ -108,7 +116,7 @@ final class HostHelpersTest extends TestCase
             ],
         ]));
         $table = $tree->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $table);
+        $this->assertInstanceOf(Table::class, $table);
         $this->assertSame([['a', 'a', 'b'], ['a', 'a', 'c'], ['d', 'e', 'f']], $this->texts(Carve::tableGrid($table)));
     }
 
@@ -146,26 +154,26 @@ final class HostHelpersTest extends TestCase
         Carve::safeCodeFence('a', '-');
     }
 
-    private function table(string $source): Node
+    private function table(string $source): Table
     {
         $table = Carve::parse($source)->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $table);
+        $this->assertInstanceOf(Table::class, $table);
 
         return $table;
     }
 
     /**
      * @param array<int, array{
-     *     row: \MarkupCarve\Carve\Node,
-     *     group: \MarkupCarve\Carve\Node,
-     *     cells: array<int, \MarkupCarve\Carve\Node|null>,
+     *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
+     *     group: \MarkupCarve\Carve\Ast\Node,
+     *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
      * }> $grid
      *
      * @return array<int, array<int, string|null>>
      */
     private function texts(array $grid): array
     {
-        $text = static fn (?Node $cell): ?string => $cell === null ? null : Carve::plainText($cell->children[0] ?? []);
+        $text = static fn (?TableCell $cell): ?string => $cell === null ? null : Carve::plainText($cell->children[0] ?? []);
 
         return array_map(static fn (array $row): array => array_map($text, $row['cells']), $grid);
     }

@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -23,6 +27,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,8 +43,8 @@ final class PublicApiTest extends TestCase
     {
         $source = "= Alpha\n\nSee [a](#alpha).\n";
 
-        $this->assertSame([], array_column(Carve::lint($source, ['headingIds' => 'lower']), 'code'));
-        $this->assertSame([], array_column(Carve::lint($source, ['headingIds' => 'ascii-lower']), 'code'));
+        $this->assertSame([], array_column(Carve::lint($source, Opts::of(['headingIds' => 'lower'])), 'code'));
+        $this->assertSame([], array_column(Carve::lint($source, Opts::of(['headingIds' => 'ascii-lower'])), 'code'));
 
         $default = Carve::lint($source);
         $this->assertSame(['broken-fragment-link'], array_column($default, 'code'));
@@ -47,22 +52,22 @@ final class PublicApiTest extends TestCase
 
         $this->assertSame(
             ['broken-fragment-link'],
-            array_column(Carve::lint($source, ['headingIds' => 'off']), 'code'),
+            array_column(Carve::lint($source, Opts::of(['headingIds' => 'off'])), 'code'),
         );
     }
 
     public function testParseAndRenderTakeSourceOrTree(): void
     {
-        $tree = Carve::parse("# T\n\n[T][]\n", ['headingIds' => 'lower']);
-        $this->assertSame('document', $tree->type);
+        $tree = Carve::parse("# T\n\n[T][]\n", Opts::of(['headingIds' => 'lower']));
+        $this->assertSame('document', $tree->type()->value);
         $want = "<h1 id=\"t\">T</h1>\n<p><a href=\"#t\">T</a></p>";
-        $this->assertSame($want, Carve::render("# T\n\n[T][]\n", ['headingIds' => 'lower', 'sections' => false]));
-        $this->assertSame($want, Carve::render($tree, ['headingIds' => 'lower', 'sections' => false]));
+        $this->assertSame($want, Carve::render("# T\n\n[T][]\n", ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
+        $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
         $decoded = Carve::decodeTree(Carve::encodeTree($tree));
-        $this->assertSame($want, Carve::render($decoded, ['headingIds' => 'lower', 'sections' => false]));
+        $this->assertSame($want, Carve::render(Opts::doc($decoded), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
         $array = json_decode(Carve::toJson("# T\n\n[T][]\n"), true);
         $this->assertIsArray($array);
-        $this->assertSame($want, Carve::render($array, ['headingIds' => 'lower', 'sections' => false]));
+        $this->assertSame($want, Carve::render(Opts::doc($array), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
     }
 
     public function testRenderOfAParsedTreeKeepsSourceLinesAndLeavesTheTreeAlone(): void
@@ -70,7 +75,7 @@ final class PublicApiTest extends TestCase
         $tree = Carve::parse("a\n\nb\n");
         $before = Carve::encodeTree($tree);
         $want = "<p data-source-line=\"1\">a</p>\n<p data-source-line=\"3\">b</p>";
-        $this->assertSame($want, Carve::render($tree, ['sourceLines' => true]));
+        $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['sourceLines' => true])));
         $this->assertSame($before, Carve::encodeTree($tree));
     }
 
@@ -81,13 +86,13 @@ final class PublicApiTest extends TestCase
         $this->assertSame(['parse', 'render-loss'], array_map(static fn ($d) => $d->channel, $result->diagnostics));
 
         $tree = Carve::parse('{{ a.crv }}');
-        $this->assertSame(['include-unresolved'], Carve::renderWithDiagnostics($tree)->codes());
+        $this->assertSame(['include-unresolved'], Carve::renderWithDiagnostics(Opts::doc($tree))->codes());
     }
 
     public function testStrictLossesOnATree(): void
     {
         $this->expectException(RenderError::class);
-        Carve::render(Carve::parse('{{ a.crv }}'), ['strictLosses' => true]);
+        Carve::render(Carve::parse('{{ a.crv }}'), ...Opts::render(['strictLosses' => true]));
     }
 
     public function testParseWithDiagnosticsAndLayout(): void
@@ -95,7 +100,7 @@ final class PublicApiTest extends TestCase
         $parsed = Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n");
         $this->assertSame(['duplicate-id'], $parsed->codes());
         $layout = Carve::parseWithLayout("- a\n");
-        $this->assertSame('document', $layout->tree->type);
+        $this->assertSame('document', $layout->tree->type()->value);
         $this->assertIsArray($layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
@@ -108,13 +113,13 @@ final class PublicApiTest extends TestCase
         $this->assertSame("a\nb\n", Carve::format("a  \nb\n"));
         $this->assertSame([], Carve::formatWithDiagnostics("a\n")->diagnostics);
         $tree = Carve::parse("| a |\n|---|\n| 1 |\n");
-        $this->assertSame(Carve::write(json_decode(Carve::encodeTree($tree), true)), Carve::write($tree));
-        $this->assertSame([], Carve::writeWithDiagnostics($tree)->diagnostics);
+        $this->assertSame(Carve::write(Opts::doc(json_decode(Carve::encodeTree($tree), true))), Carve::write(Opts::doc($tree)));
+        $this->assertSame([], Carve::writeWithDiagnostics(Opts::doc($tree))->diagnostics);
     }
 
     public function testImportDocument(): void
     {
-        $result = Carve::importDocument('<p>Hi <em>there</em></p>', ['from' => 'html']);
+        $result = Carve::importDocument('<p>Hi <em>there</em></p>', ...Opts::import(['from' => 'html']));
         $this->assertSame("Hi /there/\n", $result->source);
         $this->assertSame($result->source, Carve::importHtml('<p>Hi <em>there</em></p>')->source);
     }
@@ -127,10 +132,10 @@ final class PublicApiTest extends TestCase
         $this->assertSame('2.0', $envelope['astVersion']);
         $this->assertEquals(json_decode(Carve::encodeTree($tree), true), $envelope['document']);
         $this->assertSame(Carve::encodeTree($tree), Carve::encodeTree(Carve::decodeTree(Carve::encodeEnvelope($tree))));
-        Carve::validateTree($tree);
-        Carve::validateTree(['type' => 'document', 'astVersion' => '2.0', 'children' => []]);
+        Carve::validateTree(Opts::treeInput($tree));
+        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '2.0', 'children' => []]));
         $this->expectException(TreeError::class);
-        Carve::validateTree(['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'nope']]]);
+        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'nope']]]));
     }
 
     public function testIncludeResolverAndDependencies(): void
@@ -142,15 +147,18 @@ final class PublicApiTest extends TestCase
 
         $resolver = FileResolver::forRoot($dir);
         $this->assertInstanceOf(IncludeResolver::class, $resolver);
-        $this->assertStringContainsString('<strong>one</strong>', Carve::render($source, ['includes' => $resolver]));
-        $this->assertStringContainsString('<strong>one</strong>', Carve::render($source, ['includes' => ['resolver' => $resolver]]));
+        $this->assertStringContainsString('<strong>one</strong>', Carve::render($source, ...Opts::render(['includes' => $resolver])));
+        $this->assertStringContainsString(
+            '<strong>one</strong>',
+            Carve::render($source, ...Opts::render(['includes' => ['resolver' => $resolver]])),
+        );
 
         $want = [
             ['path' => 'part.crv', 'from' => null, 'file' => 'part.crv', 'read' => true],
             ['path' => 'missing.crv', 'from' => null, 'file' => null, 'read' => false],
         ];
-        $this->assertSame($want, Carve::includeDependencies($source, ['includes' => $resolver]));
-        $this->assertSame($want, Carve::includeDependencies(Carve::parse($source, ['includes' => $resolver])));
+        $this->assertSame($want, Carve::includeDependencies($source, Opts::of(['includes' => $resolver])));
+        $this->assertSame($want, Carve::includeDependencies(Carve::parse($source, Opts::of(['includes' => $resolver]))));
 
         $host = new class implements IncludeResolver {
             public function resolve(array $request): array
@@ -158,40 +166,46 @@ final class PublicApiTest extends TestCase
                 return ['text' => 'From ' . $request['path'] . "\n", 'id' => 'mem:' . $request['path']];
             }
         };
-        $this->assertSame('<p>From x.crv</p>', Carve::render('{{ x.crv }}', ['includes' => $host]));
+        $this->assertSame('<p>From x.crv</p>', Carve::render('{{ x.crv }}', ...Opts::render(['includes' => $host])));
     }
 
     public function testExtensionProviderRegistersAMediaEmbed(): void
     {
         $embed = self::embed();
         $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
-        $this->assertSame($want, Carve::render(self::EMBED, ['extensions' => [$embed]]));
-        $tree = Carve::parse(self::EMBED, ['extensions' => [$embed]]);
-        $this->assertSame($want, Carve::render($tree, ['extensions' => [$embed]]));
-        $decoded = Carve::decodeTree(Carve::encodeTree($tree), ['extensions' => [$embed]]);
-        $this->assertSame($want, Carve::render($decoded, ['extensions' => [$embed]]));
+        $this->assertSame($want, Carve::render(Opts::doc(self::EMBED), ...Opts::render(['extensions' => [$embed]])));
+        $tree = Carve::parse(self::EMBED, Opts::of(['extensions' => [$embed]]));
+        $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['extensions' => [$embed]])));
+        $decoded = Carve::decodeTree(Carve::encodeTree($tree), ...Opts::tree(['extensions' => [$embed]]));
+        $this->assertSame($want, Carve::render(Opts::doc($decoded), ...Opts::render(['extensions' => [$embed]])));
         // Without the renderer the fallback, the core code block, is written.
-        $this->assertStringContainsString('<code class="language-embed">', Carve::render($tree));
-        $this->assertSame(self::EMBED, Carve::write($tree, null, ['extensions' => [$embed]]));
-        $this->assertSame(self::EMBED, Carve::format(self::EMBED, ['extensions' => [$embed]]));
-        $this->assertSame([], Carve::lint(self::EMBED, ['extensions' => [$embed]]));
+        $this->assertStringContainsString('<code class="language-embed">', Carve::render(Opts::doc($tree)));
+        $this->assertSame(self::EMBED, Carve::write(Opts::doc($tree), null, Opts::of(['extensions' => [$embed]])));
+        $this->assertSame(self::EMBED, Carve::format(self::EMBED, Opts::of(['extensions' => [$embed]])));
+        $this->assertSame([], Carve::lint(self::EMBED, Opts::of(['extensions' => [$embed]])));
         $this->assertStringContainsString('<input type="radio"', Carve::render(
             ":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n",
-            ['extensions' => Tabs::extensions(true)],
+            ...Opts::render(['extensions' => Tabs::extensions(true)]),
         ));
     }
 
     public function testARequiredExtensionIsReadWhenItsVersionIsRegistered(): void
     {
         $embed = self::embed();
-        $tree = json_decode(Carve::encodeTree(Carve::parse(self::EMBED, ['extensions' => [$embed]])), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(self::EMBED, Opts::of(['extensions' => [$embed]]))), true);
         $this->assertIsArray($tree);
         $tree['extensions'][0]['required'] = true;
         $json = (string)json_encode($tree);
         $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
-        $this->assertSame($want, Carve::render(Carve::decodeTree($json, ['extensions' => [$embed]]), ['extensions' => [$embed]]));
-        Carve::validateTree($tree, ['extensions' => [$embed]]);
-        $this->assertSame($want, Carve::render($tree, ['extensions' => [$embed]]));
+        $this->assertSame(
+            $want,
+            Carve::render(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$embed]])), ...Opts::render(['extensions' => [$embed]])),
+        );
+        Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['extensions' => [$embed]]));
+        $this->assertSame(
+            $want,
+            Carve::render(Carve::decodeTree($json, new Options(extensions: [$embed])), new Options(extensions: [$embed])),
+        );
         $this->expectException(TreeError::class);
         Carve::decodeTree($json);
     }
@@ -199,8 +213,8 @@ final class PublicApiTest extends TestCase
     public function testEveryParseResultKeepsItsSourceForLaterCalls(): void
     {
         $want = "<p data-source-line=\"1\">a</p>\n<p data-source-line=\"3\">b</p>";
-        $this->assertSame($want, Carve::render(Carve::parseWithDiagnostics("a\n\nb\n")->tree, ['sourceLines' => true]));
-        $this->assertSame($want, Carve::render(Carve::parseWithLayout("a\n\nb\n")->tree, ['sourceLines' => true]));
+        $this->assertSame($want, Carve::render(Carve::parseWithDiagnostics("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
+        $this->assertSame($want, Carve::render(Carve::parseWithLayout("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
         $this->assertSame(Carve::toJson("a\n"), Carve::encodeTree(Carve::parseWithDiagnostics("a\n")->tree));
     }
 
@@ -218,10 +232,10 @@ final class PublicApiTest extends TestCase
                 return 'text';
             }
 
-            public function write(Node $tree, array $options = []): string
+            public function write(Document $tree, ?Options $options = null): string
             {
-                $upper = ($options['upper'] ?? false) === true;
-                $text = $tree->type . ':' . count($tree->children ?? []);
+                $upper = $options?->profile === RenderProfile::Minimal;
+                $text = $tree->type()->value . ':' . count($tree->children);
 
                 return $upper ? strtoupper($text) : $text;
             }
@@ -229,7 +243,7 @@ final class PublicApiTest extends TestCase
         $registry->register($stub);
         $this->assertSame(['html', 'carve', 'markdown', 'plain', 'ansi', 'text'], $registry->targets());
         $this->assertTrue($registry->has('text'));
-        $this->assertSame('DOCUMENT:1', Carve::writeTo('text', $tree, ['upper' => true], $registry));
+        $this->assertSame('DOCUMENT:1', Carve::writeTo('text', $tree, new Options(profile: RenderProfile::Minimal), $registry));
         $this->assertSame('document:1', (new WriterRegistry([$stub]))->write('text', $tree));
         $this->assertFalse(Carve::writers()->has('text'));
 
@@ -245,24 +259,34 @@ final class PublicApiTest extends TestCase
     public static function refusals(): array
     {
         return [
-            'unknown option' => [static fn () => Carve::parse('a', ['nope' => true]), OptionError::class],
-            'render option on parse' => [static fn () => Carve::parse('a', ['sections' => false]), OptionError::class],
-            'bad boolean' => [static fn () => Carve::render('a', ['sections' => 'no']), OptionError::class],
-            'bad enum' => [static fn () => Carve::render('a', ['profile' => 'huge']), OptionError::class],
-            'bad extensions' => [static fn () => Carve::render('a', ['extensions' => ['x']]), OptionError::class],
-            'bad includes' => [static fn () => Carve::render('a', ['includes' => 'dir']), OptionError::class],
+            'unknown option' => [static fn () => Carve::parse('a', Opts::of(['nope' => true])), OptionError::class],
+            'render option on parse' => [static fn () => Carve::parse('a', Opts::of(['sections' => false])), OptionError::class],
+            'bad boolean' => [static fn () => Carve::render('a', ...Opts::render(['sections' => 'no'])), OptionError::class],
+            'bad enum' => [static fn () => Carve::render('a', ...Opts::render(['profile' => 'huge'])), OptionError::class],
+            'bad extensions' => [static fn () => Carve::render('a', ...Opts::render(['extensions' => ['x']])), OptionError::class],
+            'bad includes' => [static fn () => Carve::render('a', ...Opts::render(['includes' => 'dir'])), OptionError::class],
             'relative root' => [static fn () => FileResolver::forRoot('rel'), OptionError::class],
             'include region mode' => [static fn () => Carve::selectIncludeRegion('x', 'a', 'invalid'), OptionError::class],
-            'lint rule' => [static fn () => Carve::lint('a', ['rules' => ['nope' => 'on']]), OptionError::class],
-            'import format' => [static fn () => Carve::importDocument('<p>a</p>', ['from' => 'rst']), OptionError::class],
-            'decode option' => [static fn () => Carve::decodeTree('{}', ['sections' => true]), OptionError::class],
-            'profile length' => [static fn () => Carve::render(str_repeat('a', 100001), ['profile' => 'comment']), InputError::class],
-            'strict losses' => [static fn () => Carve::toHtml('{{ a.crv }}', ['strictLosses' => true]), RenderError::class],
+            'lint rule' => [static fn () => Carve::lint('a', Opts::of(['rules' => ['nope' => 'on']])), OptionError::class],
+            'import format' => [static fn () => Carve::importDocument('<p>a</p>', ...Opts::import(['from' => 'rst'])), OptionError::class],
+            'decode option' => [static fn () => Carve::decodeTree('{}', ...Opts::tree(['sections' => true])), OptionError::class],
+            'profile length' => [
+                static fn () => Carve::render(
+                    str_repeat('a', 100001),
+                    ...Opts::render(['profile' => 'comment']),
+                ), InputError::class,
+            ],
+            'strict losses' => [
+                static fn () => Carve::toHtml(
+                    '{{ a.crv }}',
+                    ...Opts::render(['strictLosses' => true]),
+                ), RenderError::class,
+            ],
             'not JSON' => [static fn () => Carve::decodeTree('{'), TreeError::class],
-            'bad tree' => [static fn () => Carve::render(['type' => 'nope']), TreeError::class],
+            'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), TreeError::class],
             'bad layout' => [static fn () => Carve::validateLayout('{'), LayoutError::class],
             'unspellable' => [
-                static fn () => Carve::write([
+                static fn () => Engine::write([
                     'type' => 'document',
                     'astVersion' => '2.0',
                     'children' => [['type' => 'raw_inline', 'format' => 'html', 'value' => 'x']],

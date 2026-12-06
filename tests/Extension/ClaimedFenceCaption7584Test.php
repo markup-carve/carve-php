@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\CodeGroup;
@@ -28,7 +28,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
             "<figure id=\"f\" class=\"w\">\n  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">A --> B</pre>\n"
                 . "  <figcaption>Figure 1: A <strong>diagram</strong></figcaption>\n</figure>\n"
                 . '<p>See <a href="#f">Figure 1</a>.</p>',
-            Carve::render(self::MERMAID . "\nSee </#f>.\n", ['extensions' => [FencedRender::mermaid()]]),
+            Engine::render(self::MERMAID . "\nSee </#f>.\n", ['extensions' => [FencedRender::mermaid()]]),
         );
     }
 
@@ -41,34 +41,37 @@ final class ClaimedFenceCaption7584Test extends TestCase
         ];
         foreach ($cases as [$fence, $bundle, $inner]) {
             $source = "{#f .w}\n" . $fence . "^ Figure #: cap\n";
-            $html = Carve::render($source, ['extensions' => [$bundle]]);
+            $html = Engine::render($source, ['extensions' => [$bundle]]);
             self::assertStringStartsWith("<figure id=\"f\" class=\"w\">\n  " . $inner, $html);
             self::assertStringEndsWith("\n  <figcaption>Figure 1: cap</figcaption>\n</figure>", $html);
-            self::assertSame($source, Carve::write(Carve::parse($source, ['extensions' => [$bundle]]), null, ['extensions' => [$bundle]]));
+            self::assertSame(
+                $source,
+                Engine::write(Engine::parse($source, ['extensions' => [$bundle]]), null, ['extensions' => [$bundle]]),
+            );
         }
     }
 
     public function testMissingRendererUsesTheCoreFigureWithoutADiv(): void
     {
         $options = ['extensions' => [FencedRender::mermaid()->withoutRenderers()]];
-        self::assertSame(Carve::render(self::MERMAID), Carve::render(self::MERMAID, $options));
+        self::assertSame(Engine::render(self::MERMAID), Engine::render(self::MERMAID, $options));
         self::assertSame(
-            Carve::render(self::MERMAID, ['mode' => 'static']),
-            Carve::render(self::MERMAID, ['extensions' => [FencedRender::mermaid()], 'mode' => 'static']),
+            Engine::render(self::MERMAID, ['mode' => 'static']),
+            Engine::render(self::MERMAID, ['extensions' => [FencedRender::mermaid()], 'mode' => 'static']),
         );
     }
 
     public function testFigureOptionAndSourceLinesDoNotDuplicateTheFigure(): void
     {
         $bundle = FencedRender::mermaid(wrapInFigure: true);
-        $html = Carve::render(self::MERMAID, ['extensions' => [$bundle], 'sourceLines' => true]);
+        $html = Engine::render(self::MERMAID, ['extensions' => [$bundle], 'sourceLines' => true]);
         self::assertSame(1, substr_count($html, '<figure'));
         self::assertStringContainsString('data-source-line="1"', $html);
         self::assertStringContainsString('data-source-line="2"', $html);
         self::assertStringNotContainsString('mermaid-figure', $html);
         self::assertStringContainsString(
             '<figure class="mermaid-figure">',
-            Carve::render("```mermaid\nx\n```\n", ['extensions' => [$bundle]]),
+            Engine::render("```mermaid\nx\n```\n", ['extensions' => [$bundle]]),
         );
     }
 
@@ -79,7 +82,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
             "<figure class=\"carve-figure-group\">\n  <figure id=\"p\" class=\"carve-figure-panel\">\n"
                 . "    <div class=\"math display\" role=\"math\">\\[y\\]</div>\n    <figcaption>one</figcaption>\n"
                 . "  </figure>\n  <figcaption>Figure 1: all</figcaption>\n</figure>\n<p><a href=\"#p\">Figure 1a</a></p>",
-            Carve::render($source, ['extensions' => [MathBlock::bundle()]]),
+            Engine::render($source, ['extensions' => [MathBlock::bundle()]]),
         );
     }
 
@@ -87,13 +90,13 @@ final class ClaimedFenceCaption7584Test extends TestCase
     {
         $callouts = CodeCallouts::bundle();
         $source = "{#c .line-numbers}\n```php\nfoo(); <1>\n```\n^ Listing #: code\n";
-        $html = Carve::renderWithDocumentTransforms($source, $callouts->transforms(), ['extensions' => [$callouts]])->html;
+        $html = Engine::renderWithDocumentTransforms($source, $callouts->transforms(), ['extensions' => [$callouts]])->html;
         self::assertStringContainsString("<figure id=\"c\">\n  <pre class=\"line-numbers\">", $html);
         self::assertStringContainsString('<figcaption>Listing 1: code</figcaption>', $html);
         $group = CodeGroup::bundle(highlighter: static fn (string $code): string => '<pre>' . $code . '</pre>');
         self::assertStringContainsString(
             '<figure><pre>x</pre><figcaption><strong>one</strong></figcaption></figure>',
-            Carve::render("::: code-group\n```js\nx\n```\n^ *one*\n:::\n", ['extensions' => [$group]]),
+            Engine::render("::: code-group\n```js\nx\n```\n^ *one*\n:::\n", ['extensions' => [$group]]),
         );
     }
 
@@ -101,11 +104,11 @@ final class ClaimedFenceCaption7584Test extends TestCase
     {
         $source = "```mermaid\nx\n```\n%% note\n^ Figure #: *cap*\n";
         $options = ['extensions' => [Bundle::merge(FencedRender::mermaid(), MathBlock::bundle())]];
-        self::assertSame($source, Carve::write(Carve::parse($source, $options), null, $options));
-        self::assertSame(Carve::format($source), Carve::format($source, $options));
+        self::assertSame($source, Engine::write(Engine::parse($source, $options), null, $options));
+        self::assertSame(Engine::format($source), Engine::format($source, $options));
         self::assertSame(
             '<p>&gt; x cap</p>',
-            Carve::render("> ```mermaid\n> x\n> ```\n> ^ cap\n", $options + ['profile' => 'minimal']),
+            Engine::render("> ```mermaid\n> x\n> ```\n> ^ cap\n", $options + ['profile' => 'minimal']),
         );
     }
 
@@ -113,7 +116,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
     {
         $group = CodeGroup::bundle(highlighter: static fn (string $code): string => '<pre>' . $code . '</pre>');
         $options = ['extensions' => [$group]];
-        $tree = Carve::parse("::: code-group\n```js\nx\n```\n^ cap\n:::\n", $options);
+        $tree = Engine::parse("::: code-group\n```js\nx\n```\n^ cap\n:::\n", $options);
         $caption = $tree->children[0]->f['slots']['panels'][0]->f['caption'];
         $attrs = new Attrs();
         $attrs->id = 'caption-id';
@@ -122,7 +125,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
 
         self::assertStringContainsString(
             '<figcaption id="caption-id" class="label">cap</figcaption>',
-            Carve::render($tree, $options),
+            Engine::render($tree, $options),
         );
     }
 
@@ -133,7 +136,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
             "<figure id=\"f\" width=\"200\" aria-label=\"Custom\">\n"
                 . "  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">x</pre>\n"
                 . "  <figcaption>cap</figcaption>\n</figure>",
-            Carve::render($source, ['extensions' => [FencedRender::mermaid()]]),
+            Engine::render($source, ['extensions' => [FencedRender::mermaid()]]),
         );
     }
 
@@ -148,7 +151,7 @@ final class ClaimedFenceCaption7584Test extends TestCase
         );
         self::assertSame(
             "<figure>\n  <b>code</b>\n  <figcaption>cap</figcaption>\n</figure>",
-            Carve::render("```mermaid\nx\n```\n^ cap\n", ['extensions' => [new Bundle([$definition])]]),
+            Engine::render("```mermaid\nx\n```\n^ cap\n", ['extensions' => [new Bundle([$definition])]]),
         );
     }
 }

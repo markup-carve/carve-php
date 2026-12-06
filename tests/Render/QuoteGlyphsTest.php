@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class QuoteGlyphsTest extends TestCase
      */
     private static function html(string $source, array $options = []): string
     {
-        return Carve::render($source, $options + ['extensions' => [self::straight()], 'smartTypography' => true]);
+        return Carve::render($source, ...Opts::render($options + ['extensions' => [self::straight()], 'smartTypography' => true]));
     }
 
     public function testApostropheTakesTheClosingSingleQuote(): void
@@ -59,7 +60,7 @@ final class QuoteGlyphsTest extends TestCase
         $result = Carve::renderWithDocumentTransforms(
             ":index[\"quoted\" term]\n\n::: index\n:::\n",
             $bundle->transforms(),
-            ['extensions' => [$bundle], 'smartTypography' => true],
+            ...Opts::render(['extensions' => [$bundle], 'smartTypography' => true]),
         );
         $this->assertStringContainsString('aria-label="Back to &quot;quoted&quot; term"', $result->html);
     }
@@ -80,7 +81,7 @@ final class QuoteGlyphsTest extends TestCase
     public function testExportsWriteTheCustomGlyphs(MarkdownExporter|PlainTextExporter|AnsiExporter $exporter): void
     {
         $tree = Carve::parse("He said \"hi\"... a--b\n");
-        $this->assertSame("He said \"hi\"… a–b\n", $exporter->export($tree, ['extensions' => [self::straight()]])->output);
+        $this->assertSame("He said \"hi\"… a–b\n", $exporter->export($tree, Opts::of(['extensions' => [self::straight()]]))->output);
         $this->assertSame("He said “hi”… a–b\n", $exporter->export($tree)->output);
     }
 
@@ -90,7 +91,7 @@ final class QuoteGlyphsTest extends TestCase
         $this->assertSame('<p>He said "hi"; it\'s fine...</p>', $off);
         $this->assertSame('<p>“typed” ‘quotes’ it’s</p>', self::html("“typed” ‘quotes’ it’s\n"));
         $options = ['extensions' => [self::straight()], 'smartTypography' => false];
-        $plain = (new PlainTextExporter())->export(Carve::parse("\"hi\"\n"), $options);
+        $plain = (new PlainTextExporter())->export(Carve::parse("\"hi\"\n"), Opts::of($options));
         $this->assertSame("\"hi\"\n", $plain->output);
     }
 
@@ -145,13 +146,13 @@ final class QuoteGlyphsTest extends TestCase
     private static function difference(string $source): array
     {
         $found = [];
-        $expected = self::straightened(Carve::render($source, ['smartTypography' => true]));
+        $expected = self::straightened(Carve::render($source, ...Opts::render(['smartTypography' => true])));
         $actual = self::html($source);
         if ($actual !== $expected) {
             $found[] = json_encode($source) . "\n" . $actual . "\n" . $expected;
         }
         $exporter = new PlainTextExporter();
-        $exported = $exporter->export(Carve::parse($source), ['extensions' => [self::straight()]])->output;
+        $exported = $exporter->export(Carve::parse($source), Opts::of(['extensions' => [self::straight()]]))->output;
         $plain = self::text($exporter->export(Carve::parse($source))->output);
         if ($exported !== $plain) {
             $found[] = 'plain ' . json_encode($source) . "\n" . $exported . "\n" . $plain;

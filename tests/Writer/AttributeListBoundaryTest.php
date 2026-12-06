@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
 use PHPUnit\Framework\TestCase;
 
@@ -28,7 +29,7 @@ final class AttributeListBoundaryTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::formatWithDiagnostics($case['input'], $case['options']);
+            $result = Carve::formatWithDiagnostics($case['input'], Opts::of($case['options']));
             self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             self::assertSame([], $result->diagnostics, $case['id'] . ' diagnostics');
             self::assertSame(['failure' => null, 'loss' => false, 'refused' => false], WriterGate::gates($case['input']), $case['id']);

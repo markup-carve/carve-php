@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\OptionError;
@@ -18,9 +18,9 @@ final class IdPrefix7301Test extends TestCase
         foreach ($data['cases'] as $case) {
             $input = $case['tree'] ?? $case['input'];
             $options = $case['options'];
-            self::assertSame($case['expected']['html'], Carve::render($input, $options), $case['id'] . ' prefixed');
+            self::assertSame($case['expected']['html'], Engine::render($input, $options), $case['id'] . ' prefixed');
             unset($options['idPrefix']);
-            self::assertSame($case['before']['html'], Carve::render($input, $options), $case['id'] . ' default');
+            self::assertSame($case['before']['html'], Engine::render($input, $options), $case['id'] . ' default');
         }
     }
 
@@ -48,7 +48,7 @@ final class IdPrefix7301Test extends TestCase
     public function testInvalidPrefixIsRejected(): void
     {
         $this->expectException(OptionError::class);
-        Carve::render('Hello', ['idPrefix' => 'bad prefix']);
+        Engine::render('Hello', ['idPrefix' => 'bad prefix']);
     }
 
     public function testTrustedRawHtmlIsUnchanged(): void
@@ -56,7 +56,7 @@ final class IdPrefix7301Test extends TestCase
         $source = "```=html\n<a id=\"raw\" href=\"#raw\">x</a>\n```\n";
         self::assertStringContainsString(
             '<a id="raw" href="#raw">x</a>',
-            Carve::render($source, ['idPrefix' => 'u-', 'rawHtml' => true]),
+            Engine::render($source, ['idPrefix' => 'u-', 'rawHtml' => true]),
         );
     }
 
@@ -64,7 +64,7 @@ final class IdPrefix7301Test extends TestCase
     {
         $source = "::: code-group\n```js [Install]\nnpm i\n```\n:::\n";
         foreach (['css', 'aria'] as $mode) {
-            $html = Carve::render($source, ['extensions' => [CodeGroup::bundle(mode: $mode)], 'idPrefix' => 'u-']);
+            $html = Engine::render($source, ['extensions' => [CodeGroup::bundle(mode: $mode)], 'idPrefix' => 'u-']);
             self::assertStringContainsString('id="u-codegroup-1-tab-1"', $html);
             if ($mode === 'css') {
                 self::assertStringContainsString('name="u-codegroup-1"', $html);
@@ -79,7 +79,7 @@ final class IdPrefix7301Test extends TestCase
     public function testImageFenceName(): void
     {
         $source = "{name=cookie #image}\n```img\n<svg><rect/></svg>\n```\n";
-        $html = Carve::render($source, [
+        $html = Engine::render($source, [
             'extensions' => ['carve.imgFence.img'],
             'renderers' => ['carve.imgFence.img' => 'standard'],
             'idPrefix' => 'u-',

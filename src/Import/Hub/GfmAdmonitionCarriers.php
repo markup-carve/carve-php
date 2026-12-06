@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use Throwable;
@@ -229,7 +229,7 @@ final class GfmAdmonitionCarriers
             return $cache[$source];
         }
         try {
-            $tree = (new TreeEncoder())->encode(Carve::parse($source), null);
+            $tree = (new TreeEncoder())->encode(Engine::parse($source), null);
         } catch (Throwable) {
             return $cache[$source] = null;
         }

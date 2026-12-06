@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -237,7 +237,7 @@ trait RepairPlannerRules8
         return $this->writer->plan->read(
             'print',
             [$source, $options],
-            static fn (): string => TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($source, $options))),
+            static fn (): string => TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $options))),
         );
     }
 

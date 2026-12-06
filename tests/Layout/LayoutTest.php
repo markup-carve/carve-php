@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\LayoutError;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -39,7 +40,7 @@ final class LayoutTest extends TestCase
         $json = (string)json_encode($entry['layout'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (isset($entry['refused'])) {
             try {
-                Carve::validateLayout($json);
+                Engine::validateLayout($json);
                 $this->fail($entry['id'] . ' is read');
             } catch (LayoutError $e) {
                 $this->assertNotSame('', $e->reason);
@@ -47,7 +48,7 @@ final class LayoutTest extends TestCase
                 return;
             }
         }
-        $record = Carve::validateLayout($json);
+        $record = Engine::validateLayout($json);
         $this->assertSame($entry['layout']['nodes'], $record['nodes']);
         $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
         $produced = Carve::parseWithLayout($input)->layout;
@@ -79,9 +80,9 @@ final class LayoutTest extends TestCase
     #[DataProvider('corpusInputs')]
     public function testC2L012ProducedRecordIsReadAndItsRangesArePositions(string $input): void
     {
-        $result = Carve::parseWithLayout($input);
+        $result = Engine::parseWithLayout($input);
         $tree = (new TreeEncoder())->encode($result->tree, $input);
-        $record = Carve::validateLayout((string)json_encode($result->layout), $tree);
+        $record = Engine::validateLayout((string)json_encode($result->layout), $tree);
         $this->assertSame($input, $record['source']);
         foreach ($record['nodes'] as $entry) {
             $node = self::at($tree, $entry['path']);
@@ -176,7 +177,7 @@ final class LayoutTest extends TestCase
             ],
         ];
         $this->expectException(LayoutError::class);
-        Carve::validateLayout((string)json_encode($record));
+        Engine::validateLayout((string)json_encode($record));
     }
 
     public function testC2L011ExtensionSlotsFollowTheirDeclaration(): void
@@ -199,10 +200,10 @@ final class LayoutTest extends TestCase
                 ['path' => '/children/0/slots/a/0', 'startByte' => 0, 'endByte' => 1],
             ],
         ];
-        $this->assertCount(3, Carve::validateLayout((string)json_encode($record), $tree)['nodes']);
+        $this->assertCount(3, Engine::validateLayout((string)json_encode($record), $tree)['nodes']);
         [$record['nodes'][1], $record['nodes'][2]] = [$record['nodes'][2], $record['nodes'][1]];
         $this->expectException(LayoutError::class);
-        Carve::validateLayout((string)json_encode($record), $tree);
+        Engine::validateLayout((string)json_encode($record), $tree);
     }
 
     public function testC2L011FallbackHasNoEntry(): void
@@ -219,7 +220,7 @@ final class LayoutTest extends TestCase
             ],
         ];
         $this->expectException(LayoutError::class);
-        Carve::validateLayout((string)json_encode($record));
+        Engine::validateLayout((string)json_encode($record));
     }
 
     /**

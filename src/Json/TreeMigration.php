@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonException;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use Throwable;
@@ -58,8 +58,8 @@ final class TreeMigration
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
         $layout = self::layout($old, $document);
         if (is_string($options['source'] ?? null)) {
-            $parsed = Carve::parseWithLayout($source);
-            $parsedDocument = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
+            $parsed = Engine::parseWithLayout($source);
+            $parsedDocument = json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
             if (TreeEquality::equal($document, $parsedDocument)) {
                 $layout = $parsed->layout;
             }
@@ -85,7 +85,7 @@ final class TreeMigration
     private static function validCurrent(array $document): bool
     {
         try {
-            Carve::validateTree($document);
+            Engine::validateTree($document);
 
             return true;
         } catch (Throwable) {
@@ -144,7 +144,7 @@ final class TreeMigration
         $document['astVersion'] = '2.0';
         $source = is_string($options['source'] ?? null) ? $options['source'] : null;
         $json = self::positions($document, $source, $diagnostics, $base);
-        Carve::decodeTree($json ?? self::encoded($document));
+        Engine::decodeTree($json ?? self::encoded($document));
 
         return [$document, $diagnostics];
     }

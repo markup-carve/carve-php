@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -180,12 +181,12 @@ final class GfmImportBatch6PortTest extends TestCase
 
     public function testARawSpanEndingALineInWhitespaceIsTrimmedAndReported(): void
     {
-        $result = Carve::importDocument("<a href=\"foo  \nbar\">\n", ['from' => 'gfm']);
+        $result = Carve::importDocument("<a href=\"foo  \nbar\">\n", ...Opts::import(['from' => 'gfm']));
         $this->assertSame("`<a href=\"foo\nbar\">`{=html}\n", $result->source);
         $trimmed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'raw-span-whitespace-trimmed'));
         $this->assertCount(1, $trimmed);
         $this->assertSame(['warning', 'render-loss', 'htmlText'], [$trimmed[0]->severity, $trimmed[0]->channel, $trimmed[0]->foreignType]);
-        $strict = Carve::importDocument("<a href=\"foo  \nbar\">\n", ['from' => 'gfm', 'strictLosses' => true]);
+        $strict = Carve::importDocument("<a href=\"foo  \nbar\">\n", ...Opts::import(['from' => 'gfm', 'strictLosses' => true]));
         $strictTrimmed = array_filter($strict->diagnostics, static fn ($d): bool => $d->code === 'raw-span-whitespace-trimmed');
         $this->assertSame(['error'], array_values(array_map(static fn ($d): string => $d->severity, $strictTrimmed)));
         $this->assertSame("x `<a href=\"foo  bar\">`{=html} y\n", $this->gfm("x <a href=\"foo  bar\"> y\n"));
@@ -218,11 +219,11 @@ final class GfmImportBatch6PortTest extends TestCase
 
     private function gfm(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'gfm'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
     }
 
     private function html(string $input): string
     {
-        return Carve::render($this->gfm($input));
+        return Carve::render(Opts::doc($this->gfm($input)));
     }
 }

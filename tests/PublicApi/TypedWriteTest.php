@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class TypedWriteTest extends TestCase
@@ -18,10 +19,10 @@ final class TypedWriteTest extends TestCase
         $legacy = ['alignTables' => true];
         $typed = new Options(alignTables: true);
 
-        self::assertSame(Carve::write($tree, null, $legacy), Carve::write($tree, null, $typed));
+        self::assertSame(Carve::write(Opts::doc($tree), null, Opts::of($legacy)), Carve::write(Opts::doc($tree), null, Opts::of($typed)));
         self::assertEquals(
-            Carve::writeWithDiagnostics($tree, null, $legacy),
-            Carve::writeWithDiagnostics($tree, null, $typed),
+            Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($legacy)),
+            Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($typed)),
         );
     }
 
@@ -29,7 +30,7 @@ final class TypedWriteTest extends TestCase
     {
         $tree = Carve::parse('Text.');
         try {
-            Carve::write($tree, null, new Options(profile: RenderProfile::Full));
+            Carve::write(Opts::doc($tree), null, new Options(profile: RenderProfile::Full));
             self::fail('a render option must be refused by write');
         } catch (OptionError $error) {
             self::assertSame('/profile', $error->path);

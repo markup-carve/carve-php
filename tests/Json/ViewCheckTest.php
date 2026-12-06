@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -150,7 +151,7 @@ final class ViewCheckTest extends TestCase
             return $view;
         });
         $numbers = Navigation::headingNumbers();
-        Carve::render(self::DOC, ['extensions' => [$numbers, $spy]]);
+        Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [$numbers, $spy]]));
         self::assertInstanceOf(Node::class, $captured);
 
         return [$captured, ['extensions' => [$numbers, $spy, $numbers->name => $numbers->version, $spy->name => $spy->version]]];

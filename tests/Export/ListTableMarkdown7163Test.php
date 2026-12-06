@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ListTable;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,6 @@ final class ListTableMarkdown7163Test extends TestCase
     #[DataProvider('tables')]
     public function testAListTableIsWrittenAsAPipeTable(string $source, string $markdown): void
     {
-        self::assertSame($markdown, Carve::writeTo('markdown', Carve::parse($source, ['extensions' => [ListTable::bundle()]])));
+        self::assertSame($markdown, Carve::writeTo('markdown', Carve::parse($source, Opts::of(['extensions' => [ListTable::bundle()]]))));
     }
 }

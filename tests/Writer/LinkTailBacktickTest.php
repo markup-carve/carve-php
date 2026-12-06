@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,7 +52,7 @@ final class LinkTailBacktickTest extends TestCase
             ],
         ];
 
-        $this->assertSame($expected . "\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame($expected . "\n", Engine::writeWithDiagnostics($tree)->source);
         // The importer's own trees are written without the read-back check.
         $this->assertSame($expected . "\n", Writer::writeWithDiagnostics($tree, readsSupplied: false)->source);
     }
@@ -91,6 +91,6 @@ final class LinkTailBacktickTest extends TestCase
     #[DataProvider('autolinks')]
     public function testGfmAngleAutolink(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Engine::importDocument($input, ['from' => 'gfm'])->source);
     }
 }

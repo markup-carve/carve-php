@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,13 +18,13 @@ final class CommentLineEndsBodyTest extends TestCase
         $this->assertSame(
             "<ul>\n  <li>x\n    <ul>\n      <li>\n        <div class=\"line-block\">\n\n        </div>\n      </li>\n    </ul>\n"
             . "  </li>\n</ul>\n<p>z</p>",
-            Carve::toHtml("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n"),
+            Engine::toHtml("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n"),
         );
     }
 
     public function testRowDPlacesBothCommentsInTheOuterItem(): void
     {
-        $list = Carve::parse("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n")->children[0] ?? null;
+        $list = Engine::parse("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n")->children[0] ?? null;
         $item = $list === null ? null : $list->children[0] ?? null;
         $types = array_map(static fn ($node): string => $node->type, $item === null ? [] : $item->children ?? []);
 
@@ -64,7 +64,7 @@ final class CommentLineEndsBodyTest extends TestCase
     #[DataProvider('bodies')]
     public function testEveryOpaqueBody(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Engine::toHtml($source));
     }
 
     /**
@@ -74,7 +74,7 @@ final class CommentLineEndsBodyTest extends TestCase
     {
         $types = static fn (string $source): array => array_map(
             static fn ($node): string => $node->type,
-            Carve::parse($source)->children ?? [],
+            Engine::parse($source)->children ?? [],
         );
 
         $this->assertSame(['definition_list', 'comment'], $types(":: t\n: ```\n%% c\n"));
@@ -95,9 +95,9 @@ final class CommentLineEndsBodyTest extends TestCase
     #[DataProvider('writerSources')]
     public function testWriterOutputReadsTheSameAndIsStable(string $source): void
     {
-        $written = Carve::format($source);
+        $written = Engine::format($source);
 
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($written));
-        $this->assertSame($written, Carve::format($written));
+        $this->assertSame(Engine::toHtml($source), Engine::toHtml($written));
+        $this->assertSame($written, Engine::format($written));
     }
 }

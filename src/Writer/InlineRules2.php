@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
 
@@ -284,7 +284,7 @@ trait InlineRules2
         [$offsets, $firsts, $lasts] = $parts;
         $base = $offsets[$glued];
         // A letter and a space first, so a long backtick run opens no fence and the spans stand mid-line.
-        $read = Carve::parse('x ' . substr($out, $base) . "\n")->children ?? [];
+        $read = Engine::parse('x ' . substr($out, $base) . "\n")->children ?? [];
         if (count($read) !== 1 || $read[0]->type !== 'paragraph') {
             // Later content opens another block, so the run is predicted from the spans alone.
             foreach ($firsts as $first) {

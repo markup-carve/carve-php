@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -63,7 +64,7 @@ final class StockTiptapTest extends TestCase
     private function assertSavesAsItsSourceParses(array $doc, string $label = ''): string
     {
         $tree = (new ProseMirrorToCarve())->toTree($doc);
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
         $parsed = Kit::decode(Carve::encodeTree(Carve::parse($source)));
         $this->assertTrue(TreeEquality::equal(self::arrays($parsed), self::arrays($tree)), $label . "\n" . $source);
 
@@ -78,7 +79,10 @@ final class StockTiptapTest extends TestCase
         ]);
 
         $this->assertSame("|= a |= b |\n| merged | < |\n", $this->assertSavesAsItsSourceParses($doc));
-        $this->assertStringContainsString('<td colspan="2">merged</td>', Carve::render((new ProseMirrorToCarve())->toTree($doc)));
+        $this->assertStringContainsString(
+            '<td colspan="2">merged</td>',
+            Carve::render(Opts::doc((new ProseMirrorToCarve())->toTree($doc))),
+        );
     }
 
     public function testARowSpanStopsAtTheEndOfItsGroup(): void
@@ -189,9 +193,9 @@ final class StockTiptapTest extends TestCase
 
     public function testTheRendererResolvesTheTreeItIsGiven(): void
     {
-        $tree = Carve::importDocument("| a | b |\n|---|---:|\n| 1 | 2 |\n", ['from' => 'gfm'])->tree;
+        $tree = Carve::importDocument("| a | b |\n|---|---:|\n| 1 | 2 |\n", ...Opts::import(['from' => 'gfm']))->tree;
         $before = Carve::encodeTree($tree);
-        $columns = (new ProseMirrorRenderer())->render($tree)['content'][0]['attrs']['carve']['columns'];
+        $columns = (new ProseMirrorRenderer())->render(Opts::document($tree))['content'][0]['attrs']['carve']['columns'];
 
         $this->assertSame([['type' => 'table_column'], ['resolvedAlign' => 'right', 'type' => 'table_column']], $columns);
         $this->assertSame($before, Carve::encodeTree($tree));
@@ -207,9 +211,9 @@ final class StockTiptapTest extends TestCase
             ],
         ]);
 
-        $this->assertSame("**hi**\n", (new MarkdownExporter())->write($tree));
-        $this->assertSame("hi\n", (new PlainTextExporter())->export($tree)->output);
-        $this->assertSame((new AnsiExporter())->write(Carve::parse("*hi*\n")), (new AnsiExporter())->write($tree));
+        $this->assertSame("**hi**\n", (new MarkdownExporter())->write(Opts::document($tree)));
+        $this->assertSame("hi\n", (new PlainTextExporter())->export(Opts::document($tree))->output);
+        $this->assertSame((new AnsiExporter())->write(Carve::parse("*hi*\n")), (new AnsiExporter())->write(Opts::document($tree)));
     }
 
     public function testAttributesTheSaveDoesNotReadAreReported(): void

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Port01GfmBatch5Test extends TestCase
@@ -13,8 +14,8 @@ final class Port01GfmBatch5Test extends TestCase
     public function testOptInHighlight(): void
     {
         // 0.1.18: MarkdownToCarve convertHighlight; carve#7029.
-        self::assertSame("a ==hot== word\n", Carve::importDocument('a ==hot== word', ['from' => 'gfm'])->source);
-        $result = Carve::importDocument('a ==hot== word', ['from' => 'gfm', 'highlight' => true]);
+        self::assertSame("a ==hot== word\n", Carve::importDocument('a ==hot== word', ...Opts::import(['from' => 'gfm']))->source);
+        $result = Carve::importDocument('a ==hot== word', ...Opts::import(['from' => 'gfm', 'highlight' => true]));
         self::assertSame("a {=hot=} word\n", $result->source);
         self::assertSame('<p>a <mark>hot</mark> word</p>', Carve::render($result->source));
     }
@@ -22,7 +23,7 @@ final class Port01GfmBatch5Test extends TestCase
     public function testHighlightIsGfmOnly(): void
     {
         $this->expectException(OptionError::class);
-        Carve::importDocument('==hot==', ['from' => 'djot', 'highlight' => true]);
+        Carve::importDocument('==hot==', ...Opts::import(['from' => 'djot', 'highlight' => true]));
     }
 
     public function testHighlightPairsStayInsideOnePlainTextRun(): void
@@ -40,15 +41,22 @@ final class Port01GfmBatch5Test extends TestCase
             '==*x*== e' => "==/x/== e\n",
         ];
         foreach ($cases as $input => $expected) {
-            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm', 'highlight' => true])->source, $input);
+            self::assertSame(
+                $expected,
+                Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'highlight' => true]))->source,
+                $input,
+            );
         }
-        self::assertSame("a {=hot=} word\n", Carve::importDocument('a ==hot== word', ['from' => 'markdown', 'highlight' => true])->source);
+        self::assertSame(
+            "a {=hot=} word\n",
+            Carve::importDocument('a ==hot== word', ...Opts::import(['from' => 'markdown', 'highlight' => true]))->source,
+        );
     }
 
     public function testEscapedPunctuationEmailKeepsLink(): void
     {
         // 0.1.17 JS: markdown-autolink-escapes.test.ts; carve#7113.
-        $result = Carve::importDocument('<foo\\+@bar.example.com>', ['from' => 'gfm']);
+        $result = Carve::importDocument('<foo\\+@bar.example.com>', ...Opts::import(['from' => 'gfm']));
         self::assertSame("<[foo+\\@bar.example.com](mailto:foo+@bar.example.com)>\n", $result->source);
         self::assertSame(
             '<p>&lt;<a href="mailto:foo+@bar.example.com">foo+@bar.example.com</a>&gt;</p>',
@@ -68,21 +76,24 @@ final class Port01GfmBatch5Test extends TestCase
             'a\\.b\\+c@x.com' => "a.b+c@x.com\n",
         ];
         foreach ($cases as $input => $expected) {
-            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source, $input);
+            self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source, $input);
         }
     }
 
     public function testQuoteMarksPastTheCapAreSpaced(): void
     {
         // 0.1.17 JS: markdown-import-quote-depth.test.ts; carve-js import/src/gfm-quote-cap.ts.
-        $source = Carve::importDocument(str_repeat('>', 203) . " x\n" . str_repeat('>', 203) . ' y', ['from' => 'gfm'])->source;
+        $source = Carve::importDocument(
+            str_repeat('>', 203) . " x\n" . str_repeat('>', 203) . ' y',
+            ...Opts::import(['from' => 'gfm']),
+        )->source;
         self::assertStringContainsString('<p>&gt; &gt; &gt; x' . "\n" . '&gt; &gt; &gt; y</p>', Carve::render($source));
     }
 
     public function testQuoteBeyondCarveDepthIsText(): void
     {
         // 0.1.17 JS: markdown-import-quote-depth.test.ts; carve#7114.
-        $result = Carve::importDocument(str_repeat('>', 201) . ' x', ['from' => 'gfm']);
+        $result = Carve::importDocument(str_repeat('>', 201) . ' x', ...Opts::import(['from' => 'gfm']));
         self::assertSame(str_repeat('> ', 200) . "> x\n", $result->source);
     }
 
@@ -118,7 +129,7 @@ final class Port01GfmBatch5Test extends TestCase
             "[x][a>b]\n\n[a>b]: /ü" => "[x][a>b]\n\n[a>b]: /ü\n",
         ];
         foreach ($cases as $input => $expected) {
-            self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+            self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
         }
         $nonLinks = [
             "    [fake](/ü)\n\n[real](/%C3%BC)",
@@ -127,12 +138,15 @@ final class Port01GfmBatch5Test extends TestCase
             "<div>\n[fake](/ü)\n</div>\n\n[real](/%C3%BC)",
         ];
         foreach ($nonLinks as $input) {
-            self::assertStringContainsString("[real](/%C3%BC)\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+            self::assertStringContainsString(
+                "[real](/%C3%BC)\n",
+                Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source,
+            );
         }
         // carve#7070: the reference keeps its form, and the definition its own destination, not the paragraph line's.
         self::assertStringEndsWith(
             "[real][u]\n\n[u]: /%C3%BC\n",
-            Carve::importDocument("text\n[u]: /ü\n\n[real][u]\n\n[u]: /%C3%BC", ['from' => 'gfm'])->source,
+            Carve::importDocument("text\n[u]: /ü\n\n[real][u]\n\n[u]: /%C3%BC", ...Opts::import(['from' => 'gfm']))->source,
         );
     }
 }

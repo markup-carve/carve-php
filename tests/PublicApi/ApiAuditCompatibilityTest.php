@@ -6,8 +6,10 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ApiAuditCompatibilityTest extends TestCase
@@ -15,7 +17,7 @@ final class ApiAuditCompatibilityTest extends TestCase
     public function testHtmlImportRefusesUnknownAndRetiredOptions(): void
     {
         foreach (['surprise', 'alignmentClasses', 'maxDiagnostics'] as $name) {
-            foreach ([Carve::importHtml(...), Carve::importDocument(...)] as $import) {
+            foreach ([Engine::importHtml(...), Engine::importDocument(...)] as $import) {
                 try {
                     $import('<p>x</p>', [$name => true]);
                     self::fail('accepted ' . $name);
@@ -36,7 +38,7 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         self::assertSame(
             "{#custom}\n= Heading\n",
-            Carve::importDocument("# Heading\n", ['from' => 'djot', 'preserveHeadingIds' => ['custom']])->source,
+            Carve::importDocument("# Heading\n", ...Opts::import(['from' => 'djot', 'preserveHeadingIds' => ['custom']]))->source,
         );
     }
 
@@ -44,8 +46,8 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         $renderer = new ProseMirrorRenderer();
         $tree = Carve::parse('x');
-        self::assertStringNotContainsString("\n", $renderer->renderJson($tree));
-        self::assertStringContainsString("\n", $renderer->renderJson($tree, JSON_PRETTY_PRINT));
+        self::assertStringNotContainsString("\n", $renderer->renderJson(Opts::document($tree)));
+        self::assertStringContainsString("\n", $renderer->renderJson(Opts::document($tree), JSON_PRETTY_PRINT));
     }
 
     public function testSourceLessCliDiagnosticHasNoInventedCoordinates(): void

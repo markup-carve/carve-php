@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class LossFieldPathTest extends TestCase
@@ -17,7 +18,7 @@ final class LossFieldPathTest extends TestCase
                 continue;
             }
             $tree = Carve::decodeTree(json_encode($case['tree'], JSON_THROW_ON_ERROR));
-            $result = Carve::renderWithDiagnostics($tree);
+            $result = Carve::renderWithDiagnostics(Opts::doc($tree));
             self::assertSame('<p><a href="">a</a></p>', $result->html);
             self::assertSame('/children/0/fallback/0/children/0/href', $result->diagnostics[1]->path);
 
@@ -29,7 +30,7 @@ final class LossFieldPathTest extends TestCase
     public function testSuppliedImageNamesSrcField(): void
     {
         $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse('![a](javascript:x)')));
-        $result = Carve::renderWithDiagnostics($tree);
+        $result = Carve::renderWithDiagnostics(Opts::doc($tree));
         self::assertSame('/children/0/children/0/src', $result->diagnostics[0]->path);
         self::assertSame('Blanked a denied image source', $result->diagnostics[0]->message);
     }
@@ -43,7 +44,7 @@ final class LossFieldPathTest extends TestCase
     public function testGeneratedSocialDestinationHasNoField(): void
     {
         $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse('@alice')));
-        $result = Carve::renderWithDiagnostics($tree, ['social' => ['mentionUrl' => 'javascript:{name}']]);
+        $result = Carve::renderWithDiagnostics(Opts::doc($tree), ...Opts::render(['social' => ['mentionUrl' => 'javascript:{name}']]));
         self::assertSame('/children/0/children/0', $result->diagnostics[0]->path);
     }
 }

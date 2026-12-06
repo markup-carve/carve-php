@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Port01HeadingFragmentsTest extends TestCase
@@ -12,7 +13,7 @@ final class Port01HeadingFragmentsTest extends TestCase
     public function testMarkdownHeadingFragmentsUniqueCase(): void
     {
         // 0.1.17: carve-js test/markdown-heading-fragments.test.ts; carve#7024.
-        $result = Carve::importDocument("# Install Steps\n\n[steps](#install-steps)", ['from' => 'gfm']);
+        $result = Carve::importDocument("# Install Steps\n\n[steps](#install-steps)", ...Opts::import(['from' => 'gfm']));
         $this->assertSame("= Install Steps\n\n[steps](#Install-Steps)\n", $result->source);
         $this->assertSame(
             "<section id=\"Install-Steps\">\n  <h1>Install Steps</h1>\n"
@@ -39,7 +40,7 @@ final class Port01HeadingFragmentsTest extends TestCase
 
     public function testMarkdownHeadingFragmentsAmbiguousCaseRemains(): void
     {
-        $result = Carve::importDocument("# Foo\n\n# FOO\n\n[a](#foo)", ['from' => 'gfm']);
+        $result = Carve::importDocument("# Foo\n\n# FOO\n\n[a](#foo)", ...Opts::import(['from' => 'gfm']));
         $this->assertStringContainsString('[a](#foo)', $result->source);
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
     }
@@ -48,7 +49,7 @@ final class Port01HeadingFragmentsTest extends TestCase
     {
         $result = Carve::importDocument(
             "# Install Steps\n\n<a id=\"install-steps\"></a>\n\n[x](#install-steps)",
-            ['from' => 'gfm'],
+            ...Opts::import(['from' => 'gfm']),
         );
         $this->assertStringContainsString('[x](#install-steps)', $result->source);
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
@@ -56,7 +57,7 @@ final class Port01HeadingFragmentsTest extends TestCase
 
     public function testMarkdownHeadingFragmentsExactFootnoteIdRemains(): void
     {
-        $result = Carve::importDocument("# Fn1\n\nnote[^1] [note](#fn1)\n\n[^1]: body", ['from' => 'gfm']);
+        $result = Carve::importDocument("# Fn1\n\nnote[^1] [note](#fn1)\n\n[^1]: body", ...Opts::import(['from' => 'gfm']));
         $this->assertStringContainsString('[note](#fn1)', $result->source);
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
     }
@@ -64,11 +65,11 @@ final class Port01HeadingFragmentsTest extends TestCase
     public function testMarkdownHeadingFragmentsUnicodeAndNestedHeading(): void
     {
         // 0.1.17: a-markdown-destination-keeps-non-ascii.test.ts.
-        $unicode = Carve::importDocument("# Über Uns\n\nSee [a](#über-uns).", ['from' => 'gfm']);
+        $unicode = Carve::importDocument("# Über Uns\n\nSee [a](#über-uns).", ...Opts::import(['from' => 'gfm']));
         $this->assertStringContainsString('[a](#Über-Uns)', $unicode->source);
         $this->assertContains('link-fragment-case-rewritten', $unicode->codes());
 
-        $quote = Carve::importDocument("> # Quote Head\n\n[quote](#quote-head)", ['from' => 'gfm']);
+        $quote = Carve::importDocument("> # Quote Head\n\n[quote](#quote-head)", ...Opts::import(['from' => 'gfm']));
         $this->assertStringContainsString('[quote](#Quote-Head)', $quote->source);
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -18,7 +18,7 @@ final class ResolvedTableGridTest extends TestCase
         $source = "| a |{rowspan=5 .x} b |\n| c | ^ |";
         $expected = "<table>\n  <tbody>\n    <tr><td>a</td><td rowspan=\"2\" class=\"x\">b</td></tr>\n"
             . "    <tr><td>c</td></tr>\n  </tbody>\n</table>";
-        $doc = Carve::parse($source);
+        $doc = Engine::parse($source);
         $opts = Options::from([]);
         $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
 

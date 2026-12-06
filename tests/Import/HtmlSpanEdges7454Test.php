@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class HtmlSpanEdges7454Test extends TestCase
         $this->assertSame("[ a]{.c}\n", Carve::importHtml('<p> <span class="c"> a</span> </p>')->source);
         $image = "<p><span class=\"c\"><img src=\"javascript:x\" alt=\"\na\" title=\"t\"></span></p>";
         $this->assertSame("[[a]{title=t}]{.c}\n", Carve::importHtml($image)->source);
-        $djot = Carve::importDocument("![\na](javascript:x){title=t}\n", ['from' => 'djot']);
+        $djot = Carve::importDocument("![\na](javascript:x){title=t}\n", ...Opts::import(['from' => 'djot']));
         $this->assertSame("[a]{title=t}\n", $djot->source);
     }
 

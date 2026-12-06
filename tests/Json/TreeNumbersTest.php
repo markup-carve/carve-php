@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -135,7 +136,7 @@ final class TreeNumbersTest extends TestCase
             'metadata' => ['fields' => ['n' => ['kind' => 'number', 'value' => 9007199254740993]]],
         ];
         $this->expectException(TreeError::class);
-        Carve::render($tree);
+        Carve::render(Opts::doc($tree));
     }
 
     /**

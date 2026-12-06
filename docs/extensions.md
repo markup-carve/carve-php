@@ -71,13 +71,14 @@ An option is snake_case and binds to the factory parameter of the same name in c
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Generated\Options;
 
 $extensions = [
     ...Name::CodeCallouts->create(),
     ...Name::ExternalLinks->create(['internal_hosts' => ['example.com']]),
     ...Name::from('table_of_contents')->create(),
 ];
-$html = Carve::render($source, ['extensions' => $extensions]);
+$html = Carve::render($source, new Options(extensions: $extensions));
 ```
 
 `tabs` takes `mode` (`css` or `aria`), `plantuml` takes `css_class`, `img_fence` takes `language` (one fence name or a
@@ -104,10 +105,12 @@ Presets, each taking the other parameters of `bundle()` by name: `mermaid()`, `d
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\FencedRender;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Options;
 
 $source = "```mermaid\ngraph TD; A-->B\n```\n";
 $bundle = FencedRender::mermaid(build: fn (string $source): string => '<svg></svg>');
-Carve::render($source, ['extensions' => [$bundle], 'mode' => 'static']);
+Carve::render($source, new Options(extensions: [$bundle], mode: RenderMode::Static));
 ```
 
 ## Math block
@@ -182,10 +185,11 @@ without `q`, `cite` keeps its element meaning. Lint reads the same keys for `sem
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SemanticSpan;
+use MarkupCarve\Carve\Generated\Options;
 
-Carve::render('[x]{samp} [w]{dfn=term}', ['extensions' => [SemanticSpan::bundle()]]);
+Carve::render('[x]{samp} [w]{dfn=term}', new Options(extensions: [SemanticSpan::bundle()]));
 // <p><samp>x</samp> <dfn title="term">w</dfn></p>
-Carve::render('[hello]{q cite="https://example.org/a"}', ['extensions' => [SemanticSpan::bundle()]]);
+Carve::render('[hello]{q cite="https://example.org/a"}', new Options(extensions: [SemanticSpan::bundle()]));
 // <p><q cite="https://example.org/a">hello</q></p>
 ```
 
@@ -210,8 +214,9 @@ bundle is in their `extensions` option. Straight glyphs for all four reproduce t
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Generated\Options;
 
-Carve::render("\"Hi\" it's 'x'", ['extensions' => [SmartQuotes::bundle('de')]]);
+Carve::render("\"Hi\" it's 'x'", new Options(extensions: [SmartQuotes::bundle('de')]));
 // <p>„Hi“ it’s ‚x‘</p>
 ```
 

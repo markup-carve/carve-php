@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +36,7 @@ final class DjotBareMarkerTerm6416Test extends TestCase
     #[DataProvider('cases')]
     public function testTerm(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         $this->assertSame($expected, $result->source);
         $this->assertSame([], $result->diagnostics);

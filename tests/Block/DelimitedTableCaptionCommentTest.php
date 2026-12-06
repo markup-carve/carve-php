@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +34,7 @@ final class DelimitedTableCaptionCommentTest extends TestCase
     #[DataProvider('sources')]
     public function testTheCommentIsASiblingOfADelimitedTable(string $source, array $types): void
     {
-        $doc = Carve::parse($source);
+        $doc = Engine::parse($source);
 
         $this->assertSame($types, array_map(static fn ($node): string => $node->type, $doc->children ?? []));
         $this->assertArrayHasKey('caption', $doc->children[0]->f ?? []);
@@ -46,12 +46,12 @@ final class DelimitedTableCaptionCommentTest extends TestCase
     {
         $source = "{table}\n```csv\nName\nAda\n```\n%% source: survey\n^ Members\n";
 
-        $this->assertSame("{table}\n```csv\nName\nAda\n```\n^ Members\n\n%% source: survey\n", Carve::format($source));
+        $this->assertSame("{table}\n```csv\nName\nAda\n```\n^ Members\n\n%% source: survey\n", Engine::format($source));
     }
 
     public function testTheCommentInsideAQuoteStaysInTheQuote(): void
     {
-        $doc = Carve::parse("> {table}\n> ```csv\n> A\n> ```\n> %% n\n> ^ Cap\n");
+        $doc = Engine::parse("> {table}\n> ```csv\n> A\n> ```\n> %% n\n> ^ Cap\n");
         $quote = $doc->children[0] ?? null;
 
         $this->assertNotNull($quote);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\TestCase;
@@ -72,8 +73,8 @@ final class GroupReadBackTest extends TestCase
         $out = Carve::format($source);
 
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($out)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($out)),
         ));
         self::assertSame($out, Carve::format($out));
     }

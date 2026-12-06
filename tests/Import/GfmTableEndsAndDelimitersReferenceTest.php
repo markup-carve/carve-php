@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,6 +71,6 @@ final class GfmTableEndsAndDelimitersReferenceTest extends TestCase
     #[DataProvider('cases')]
     public function testImport(string $src, string $out): void
     {
-        self::assertSame($out, Carve::importDocument($src, ['from' => 'gfm'])->source, $src);
+        self::assertSame($out, Carve::importDocument($src, ...Opts::import(['from' => 'gfm']))->source, $src);
     }
 }

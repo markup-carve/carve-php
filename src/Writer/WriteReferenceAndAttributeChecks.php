@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -200,7 +200,7 @@ trait WriteReferenceAndAttributeChecks
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
 
-        return TreeEncoder::decodedForWriter(Carve::parse($source, $parseOptions));
+        return TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions));
     }
 
     /**
@@ -253,7 +253,7 @@ trait WriteReferenceAndAttributeChecks
     {
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $found = [];
-        $entries = Carve::parseWithLayout($source, $parseOptions)->layout['nodes'] ?? null;
+        $entries = Engine::parseWithLayout($source, $parseOptions)->layout['nodes'] ?? null;
         foreach (is_array($entries) ? $entries : [] as $entry) {
             if (!is_array($entry)) {
                 continue;

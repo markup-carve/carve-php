@@ -38,7 +38,7 @@ final class ReservedMappingTest extends TestCase
         );
         foreach ([ProseMirrorToCarve::class, ProseMirrorRenderer::class] as $bridge) {
             try {
-                new $bridge(['mapping' => $mapping]);
+                new $bridge($mapping);
                 self::fail($bridge . ' accepted ' . $attribute);
             } catch (InvalidArgumentException $error) {
                 self::assertSame($message, $error->getMessage());

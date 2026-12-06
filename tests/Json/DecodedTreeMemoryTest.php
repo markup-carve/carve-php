@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
@@ -22,41 +22,41 @@ final class DecodedTreeMemoryTest extends TestCase
 
     public function testDecodedPositionsRoundTrip(): void
     {
-        $json = Carve::toJson(self::SOURCE);
-        $tree = Carve::decodeTree($json);
+        $json = Engine::toJson(self::SOURCE);
+        $tree = Engine::decodeTree($json);
 
         $this->assertNotSame('', $tree->children[0]->treePos);
-        $this->assertSame($json, Carve::encodeTree($tree));
+        $this->assertSame($json, Engine::encodeTree($tree));
     }
 
     public function testRenderOfADecodedTreeKeepsItsSourceLines(): void
     {
-        $html = Carve::render(Carve::decodeTree(Carve::toJson(self::SOURCE)), ['sourceLines' => true]);
+        $html = Engine::render(Engine::decodeTree(Engine::toJson(self::SOURCE)), ['sourceLines' => true]);
 
-        $this->assertSame(Carve::render(self::SOURCE, ['sourceLines' => true]), $html);
+        $this->assertSame(Engine::render(self::SOURCE, ['sourceLines' => true]), $html);
         $this->assertStringContainsString('<li data-source-line="6">y</li>', $html);
     }
 
     public function testAPackedPositionBelowTheSchemaMinimumIsStillRefused(): void
     {
-        $tree = json_decode(Carve::toJson(self::SOURCE), true);
+        $tree = json_decode(Engine::toJson(self::SOURCE), true);
         $tree['children'][1]['pos']['startLine'] = 0;
         $node = TreeDecoder::json((string)json_encode($tree));
         $this->assertNotNull($node);
 
         $this->expectException(TreeError::class);
         $this->expectExceptionMessage('/children/1/pos/startLine');
-        Carve::render($node);
+        Engine::render($node);
     }
 
     public function testRenderOfALargeDecodedTreeStaysUnderTheWorkerLimit(): void
     {
         $source = '  ' . str_repeat('<!---->', 5000) . "<b>\n  ";
-        $tree = Carve::decodeTree(Carve::toJson($source));
+        $tree = Engine::decodeTree(Engine::toJson($source));
         memory_reset_peak_usage();
         $before = memory_get_usage();
 
-        Carve::render($tree);
+        Engine::render($tree);
 
         // 31 MB before the fix, 15 MB after.
         $this->assertLessThan(24 * 1024 * 1024, memory_get_peak_usage() - $before);

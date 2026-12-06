@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Lint\Context;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\NodeRulesA;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -765,7 +766,7 @@ final class NodeRulesATest extends TestCase
     private static function findings(string $source, array $options, string $code): array
     {
         $out = [];
-        foreach (Carve::lint($source, $options) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of($options)) as $diagnostic) {
             if ($diagnostic->code === $code) {
                 $out[] = [
                     $diagnostic->code,

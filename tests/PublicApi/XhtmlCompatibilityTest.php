@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class XhtmlCompatibilityTest extends TestCase
@@ -18,15 +19,21 @@ final class XhtmlCompatibilityTest extends TestCase
             '![alt](pic.png)' => '<img src="pic.png" alt="alt" />',
         ];
         foreach ($cases as $source => $expected) {
-            self::assertSame($expected, Carve::render($source, ['xhtml' => true]));
+            self::assertSame($expected, Carve::render($source, ...Opts::render(['xhtml' => true])));
             self::assertSame(str_replace(' />', '>', $expected), Carve::render($source));
         }
-        self::assertSame('<p>a <img src="pic.png" alt="alt" /></p>', Carve::render('a ![alt](pic.png)', ['xhtml' => true]));
+        self::assertSame(
+            '<p>a <img src="pic.png" alt="alt" /></p>',
+            Carve::render('a ![alt](pic.png)', ...Opts::render(['xhtml' => true])),
+        );
     }
 
     public function testRoundtripPresenceAttributesHaveValues(): void
     {
-        self::assertStringContainsString('data-carve-generated-id=""', Carve::render('# H', ['roundtrip' => true, 'xhtml' => true]));
+        self::assertStringContainsString(
+            'data-carve-generated-id=""',
+            Carve::render('# H', ...Opts::render(['roundtrip' => true, 'xhtml' => true])),
+        );
     }
 
     public function testXhtmlFlagAndRawHtmlPreservation(): void
@@ -47,6 +54,6 @@ final class XhtmlCompatibilityTest extends TestCase
             fclose($out);
             fclose($err);
         }
-        self::assertSame('<p><br></p>', Carve::render('`<br>`{=html}', ['xhtml' => true, 'rawHtml' => true]));
+        self::assertSame('<p><br></p>', Carve::render('`<br>`{=html}', ...Opts::render(['xhtml' => true, 'rawHtml' => true])));
     }
 }

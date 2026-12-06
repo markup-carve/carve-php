@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,7 +70,7 @@ final class SmartRunAcrossNodesTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = TreeEncoder::decoded(Carve::parse($source));
+        $read = TreeEncoder::decoded(Engine::parse($source));
         $paragraph = is_array($read['children'] ?? null) && is_array($read['children'][0] ?? null) ? $read['children'][0] : [];
         $this->assertSame(self::flat($children), self::flat(is_array($paragraph['children'] ?? null) ? $paragraph['children'] : []));
     }

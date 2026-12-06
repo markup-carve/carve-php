@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +15,7 @@ final class DjotHostedDescription7322Test extends TestCase
     {
         $input = "- : ``` =html\n    <b>x</b>\n    ```\n\n    p\n";
         $expected = "- :: %%\n  : ```=html\n    <b>x</b>\n    ```\n\n    p\n";
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -33,7 +34,7 @@ final class DjotHostedDescription7322Test extends TestCase
     #[DataProvider('hosts')]
     public function testHostedDescriptionsKeepTwoBlocks(string $input): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         $description = self::description($result->document);
 
         self::assertSame(['raw_block', 'paragraph'], array_column($description['children'], 'type'));

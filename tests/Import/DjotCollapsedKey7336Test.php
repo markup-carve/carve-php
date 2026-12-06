@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class DjotCollapsedKey7336Test extends TestCase
 {
     public function testReportsTheOuterKeyLostBesideUnresolvedInnerLinks(): void
     {
-        $result = Carve::importDocument("> [[b][k2] y][] and [z](u)\n", ['from' => 'djot']);
+        $result = Carve::importDocument("> [[b][k2] y][] and [z](u)\n", ...Opts::import(['from' => 'djot']));
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn ($d): bool => $d->code === 'field-unspellable',

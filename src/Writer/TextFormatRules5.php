@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -70,7 +70,7 @@ trait TextFormatRules5
     {
         $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
         $starts = [];
-        self::blockStarts(Carve::parse($line . "\n"), strlen($line), $starts);
+        self::blockStarts(Engine::parse($line . "\n"), strlen($line), $starts);
         $own = [];
         foreach (array_keys($starts) as $at) {
             if ($at <= $mark) {

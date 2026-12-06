@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,6 @@ final class GfmDirectiveNames6579Test extends TestCase
     #[DataProvider('provider')]
     public function testName(string $opener, string $carve): void
     {
-        $this->assertSame($carve, Carve::importDocument(":::{$opener}\nx\n:::\n", ['from' => 'gfm'])->source);
+        $this->assertSame($carve, Carve::importDocument(":::{$opener}\nx\n:::\n", ...Opts::import(['from' => 'gfm']))->source);
     }
 }

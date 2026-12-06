@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Output;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 
 /**
- * The output targets by name. `Carve::writers()` gives a registry with `html`, `carve` and the exports `markdown`,
+ * The output targets by name. `Engine::writers()` gives a registry with `html`, `carve` and the exports `markdown`,
  * `plain` and `ansi`. A registry is a plain object: no state is shared between instances.
  */
 final class WriterRegistry
@@ -90,14 +91,7 @@ final class WriterRegistry
         return array_keys($this->writers);
     }
 
-    /**
-     * @param string $target
-     * @param \MarkupCarve\Carve\Node $tree
-     * @param array<string, mixed> $options
-     *
-     * @return string
-     */
-    public function write(string $target, Node $tree, array $options = []): string
+    public function write(string $target, Document $tree, ?Options $options = null): string
     {
         return $this->get($target)->write($tree, $options);
     }

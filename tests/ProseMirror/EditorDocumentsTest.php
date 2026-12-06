@@ -6,12 +6,15 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 /**
  * Documents a Tiptap editor makes, the inputs of the 0.1 bridge tests, and destinations the editor must not resolve.
@@ -36,7 +39,7 @@ final class EditorDocumentsTest extends TestCase
     public function testEveryInputOfTheOldBridgeTestsRoundTrips(string $source): void
     {
         $tree = Carve::parse($source);
-        $json = (new ProseMirrorRenderer())->renderJson($tree);
+        $json = (new ProseMirrorRenderer())->renderJson(Opts::document($tree));
         $converter = new ProseMirrorToCarve();
 
         $this->assertTrue(TreeEquality::equal(
@@ -44,7 +47,7 @@ final class EditorDocumentsTest extends TestCase
             json_decode((string)json_encode($converter->toTree($json)), true),
         ));
         try {
-            $direct = Carve::write($tree);
+            $direct = Carve::write(Opts::doc($tree));
         } catch (CarveWriteError) {
             return;
         }
@@ -170,7 +173,7 @@ final class EditorDocumentsTest extends TestCase
 
     public function testANonDocumentIsRefused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(TypeError::class);
 
         (new ProseMirrorRenderer())->render(['type' => 'paragraph', 'children' => []]);
     }
@@ -198,7 +201,7 @@ final class EditorDocumentsTest extends TestCase
     {
         $tree = Carve::parse($source);
         $renderer = new ProseMirrorRenderer();
-        $pm = $renderer->render($tree);
+        $pm = $renderer->render(Opts::document($tree));
 
         $this->assertNotSame([], $renderer->blanked());
         foreach (self::liveDestinations($pm) as $url) {
@@ -235,7 +238,7 @@ final class EditorDocumentsTest extends TestCase
 
     public function testTheHostUrlPolicyApplies(): void
     {
-        $renderer = new ProseMirrorRenderer(['urlPolicy' => ['allow' => ['https']]]);
+        $renderer = new ProseMirrorRenderer(urlPolicy: new UrlPolicy(allow: ['https']));
         $renderer->renderSource('[a](https://a.b) [b](http://a.b)');
 
         $this->assertSame(['http://a.b'], $renderer->blanked());

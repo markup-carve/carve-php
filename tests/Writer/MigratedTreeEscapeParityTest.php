@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,8 +49,8 @@ final class MigratedTreeEscapeParityTest extends TestCase
     public function testSuppliedTree(string $canonical): void
     {
         /** @var array<string, mixed> $tree */
-        $tree = json_decode(TreeEncoder::json(Carve::parse($canonical), null), true);
-        $this->assertSame($canonical, Carve::write($tree));
+        $tree = json_decode(TreeEncoder::json(Engine::parse($canonical), null), true);
+        $this->assertSame($canonical, Carve::write(Opts::doc($tree)));
     }
 
     #[DataProvider('cases')]

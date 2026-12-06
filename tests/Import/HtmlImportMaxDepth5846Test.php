@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,8 +26,13 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     public static function entries(): array
     {
         return [
-            'importDocument' => [static fn (string $html, array $options) => Carve::importDocument($html, ['from' => 'html'] + $options)],
-            'importHtml' => [static fn (string $html, array $options) => Carve::importHtml($html, $options)],
+            'importDocument' => [
+                static fn (
+                string $html,
+                array $options,
+                ) => Carve::importDocument($html, ...Opts::import(['from' => 'html'] + $options)),
+            ],
+            'importHtml' => [static fn (string $html, array $options) => Carve::importHtml($html, ...Opts::import($options))],
         ];
     }
 
@@ -103,7 +109,7 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     {
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('option maxDepth: HTML only');
-        Carve::importDocument("# x\n", ['from' => 'gfm', 'maxDepth' => 3]);
+        Carve::importDocument("# x\n", ...Opts::import(['from' => 'gfm', 'maxDepth' => 3]));
     }
 
     /**

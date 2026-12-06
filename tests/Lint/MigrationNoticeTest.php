@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -77,7 +78,7 @@ final class MigrationNoticeTest extends TestCase
     public function testANonBooleanUpgradeIsRefused(): void
     {
         $this->expectException(OptionError::class);
-        Carve::lint('a', ['upgrade' => 'yes']);
+        Carve::lint('a', Opts::of(['upgrade' => 'yes']));
     }
 
     public function testTheCommandLineSwitch(): void
@@ -102,7 +103,7 @@ final class MigrationNoticeTest extends TestCase
      */
     private static function reports(string $source, array $options): bool
     {
-        foreach (Carve::lint($source, $options) as $d) {
+        foreach (Carve::lint($source, Opts::of($options)) as $d) {
             if ($d->code === 'deprecated-indented-line-under-heading') {
                 return true;
             }

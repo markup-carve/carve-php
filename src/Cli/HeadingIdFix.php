@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Lint\Snippets;
 use MarkupCarve\Carve\Node;
@@ -37,7 +37,7 @@ final class HeadingIdFix
             return [];
         }
         $parseOptions = ['headingIds' => $mode] + array_intersect_key($settings ?? [], ['extensions' => true]);
-        $authored = Carve::parseWithLayout($source, $parseOptions)->tree;
+        $authored = Engine::parseWithLayout($source, $parseOptions)->tree;
         $all = self::nodes($authored);
         // The headings of an included file take ids too, and this pass does not read them.
         foreach ($all as $node) {

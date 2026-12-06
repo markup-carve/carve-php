@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,10 +43,10 @@ final class GroupPassesTest extends TestCase
     public function testFormat(string $source, string $expected): void
     {
         foreach ([[], ['normalize' => true]] as $options) {
-            $written = Carve::formatWithDiagnostics($source, $options);
+            $written = Carve::formatWithDiagnostics($source, Opts::of($options));
             self::assertSame($expected, $written->source);
             self::assertSame([], $written->diagnostics);
-            self::assertSame($expected, Carve::format($expected, $options));
+            self::assertSame($expected, Carve::format($expected, Opts::of($options)));
         }
     }
 }

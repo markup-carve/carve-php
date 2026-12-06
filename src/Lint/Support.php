@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use Normalizer;
 
 /**
- * Helpers the rules share. A node is an array of the JSON tree (`Carve::toJson`).
+ * Helpers the rules share. A node is an array of the JSON tree (`Engine::toJson`).
  *
  * @internal
  */

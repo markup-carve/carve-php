@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class HtmlWhitespaceSource6465Test extends TestCase
@@ -311,7 +312,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ] as [$html, $rawHtml, $start, $end]
         ) {
             $entries = array_values(array_filter(
-                Carve::importHtml($html, ['rawHtml' => $rawHtml])->diagnostics,
+                Carve::importHtml($html, Opts::of(['rawHtml' => $rawHtml]))->diagnostics,
                 static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));

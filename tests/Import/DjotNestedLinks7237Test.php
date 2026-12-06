@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ final class DjotNestedLinks7237Test extends TestCase
     public function testKeepsTheOuterReferenceAroundAnUnresolvedInnerReference(): void
     {
         $input = "[[a][] y][k]\n\n[k]: outer\n";
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($input, $result->source);
         self::assertSame('<p><a href="outer">[a][] y</a></p>', Carve::toHtml($result->source));
@@ -23,7 +24,7 @@ final class DjotNestedLinks7237Test extends TestCase
 
     public function testKeepsBothResolvedLinkNodesInsideAReferencedOuterLink(): void
     {
-        $result = Carve::importDocument("[a [b](u\nv) c][]\n\n[a b c]: x\n", ['from' => 'djot']);
+        $result = Carve::importDocument("[a [b](u\nv) c][]\n\n[a b c]: x\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[a [b](uv) c](x)\n", $result->source);
         self::assertSame('<p><a href="x">a b c</a></p>', Carve::toHtml($result->source));
@@ -32,7 +33,7 @@ final class DjotNestedLinks7237Test extends TestCase
 
     public function testUsesAFullOuterReferenceWhenCollapsedTextWouldNameAnotherKey(): void
     {
-        $result = Carve::importDocument("[[a][missing] y][]\n\n[a y]: outer\n", ['from' => 'djot']);
+        $result = Carve::importDocument("[[a][missing] y][]\n\n[a y]: outer\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[[a][missing] y][a y]\n\n[a y]: outer\n", $result->source);
         self::assertSame('<p><a href="outer">[a][missing] y</a></p>', Carve::toHtml($result->source));
@@ -54,7 +55,7 @@ final class DjotNestedLinks7237Test extends TestCase
     #[DataProvider('containers')]
     public function testKeepsTheOuterDestination(string $input, string $source): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($source, $result->source);
         self::assertStringContainsString('<a href="outer">[a][] y</a>', Carve::toHtml($result->source));

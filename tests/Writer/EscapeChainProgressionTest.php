@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\RoundTrace;
 use PHPUnit\Framework\TestCase;
 
@@ -25,7 +26,7 @@ final class EscapeChainProgressionTest extends TestCase
             try {
                 $result = Carve::importDocument(
                     str_repeat('[', 400) . str_repeat("[a *[a][]*[x]: /u\n", $lines),
-                    ['from' => 'markdown'],
+                    ...Opts::import(['from' => 'markdown']),
                 );
             } finally {
                 RoundTrace::$hook = null;

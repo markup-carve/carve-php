@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +41,7 @@ final class PipeTableHeadCountTest extends TestCase
     #[DataProvider('clauseCases')]
     public function testClauseCaseWritesWithoutReport(string $input, string $expected): void
     {
-        $result = Carve::formatWithDiagnostics($input);
+        $result = Engine::formatWithDiagnostics($input);
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);
@@ -68,16 +68,16 @@ final class PipeTableHeadCountTest extends TestCase
     #[DataProvider('readBackShapes')]
     public function testWrittenSourceReadsBackToTheTree(string $source): void
     {
-        $result = Carve::formatWithDiagnostics($source);
+        $result = Engine::formatWithDiagnostics($source);
 
         self::assertSame([], $result->diagnostics);
-        self::assertSame(self::shape(Carve::parse($source)), self::shape(Carve::parse($result->source)));
+        self::assertSame(self::shape(Engine::parse($source)), self::shape(Engine::parse($result->source)));
     }
 
     public function testHeadRowOfSpanMarksNeedsNoCount(): void
     {
         $source = "|= a |\n|= ^ |\n| 1 |\n";
-        $result = Carve::formatWithDiagnostics($source);
+        $result = Engine::formatWithDiagnostics($source);
 
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
@@ -97,9 +97,9 @@ final class PipeTableHeadCountTest extends TestCase
     #[DataProvider('unspellableTrees')]
     public function testUnspellableTreeBesideKeptKeyIsWrittenFromTheFields(string $source, string $key, string $expected): void
     {
-        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
         $tree['children'][0]['attrs'] = ['keyValues' => [[$key, 'x']]];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
 
         self::assertSame($expected, $result->source);
         self::assertSame(['field-unspellable'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
@@ -119,6 +119,6 @@ final class PipeTableHeadCountTest extends TestCase
             return array_map($strip, $value);
         };
 
-        return $strip(json_decode(Carve::encodeTree($tree), true, 4096, JSON_THROW_ON_ERROR));
+        return $strip(json_decode(Engine::encodeTree($tree), true, 4096, JSON_THROW_ON_ERROR));
     }
 }

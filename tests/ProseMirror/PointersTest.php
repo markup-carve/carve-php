@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\TestCase;
 
@@ -92,7 +93,7 @@ final class PointersTest extends TestCase
                 $nodes++;
             }
             try {
-                $written = Carve::write($tree);
+                $written = Carve::write(Opts::doc($tree));
             } catch (CarveWriteError) {
                 continue;
             }

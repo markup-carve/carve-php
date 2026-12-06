@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ProfileContainerNestingTest extends TestCase
@@ -14,8 +15,8 @@ final class ProfileContainerNestingTest extends TestCase
         $input = "- a\n- b";
         $html = "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>";
 
-        self::assertSame($html, Carve::render($input, ['profile' => 'minimal', 'strictLosses' => true]));
-        self::assertSame([], Carve::renderWithDiagnostics($input, ['profile' => 'minimal'])->diagnostics);
+        self::assertSame($html, Carve::render($input, ...Opts::render(['profile' => 'minimal', 'strictLosses' => true])));
+        self::assertSame([], Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => 'minimal']))->diagnostics);
     }
 
     public function testNestedListIsAllowedAtBoundAndDegradedPastIt(): void
@@ -23,8 +24,8 @@ final class ProfileContainerNestingTest extends TestCase
         $atBound = "- a\n  - b";
         $pastBound = "- a\n  - b\n    - c";
 
-        self::assertSame([], Carve::renderWithDiagnostics($atBound, ['profile' => 'minimal'])->diagnostics);
-        $result = Carve::renderWithDiagnostics($pastBound, ['profile' => 'minimal']);
+        self::assertSame([], Carve::renderWithDiagnostics(Opts::doc($atBound), ...Opts::render(['profile' => 'minimal']))->diagnostics);
+        $result = Carve::renderWithDiagnostics(Opts::doc($pastBound), ...Opts::render(['profile' => 'minimal']));
         self::assertSame("<ul>\n  <li>a\n    <ul>\n      <li>b\n        <p>- c</p>\n      </li>\n    </ul>\n  </li>\n</ul>", $result->html);
         self::assertCount(1, $result->diagnostics);
         self::assertSame('profile-construct-degraded', $result->diagnostics[0]->code);
@@ -33,9 +34,9 @@ final class ProfileContainerNestingTest extends TestCase
 
     public function testQuoteUsesCommentProfileContainerBound(): void
     {
-        self::assertSame([], Carve::renderWithDiagnostics('> > > > a', ['profile' => 'comment'])->diagnostics);
+        self::assertSame([], Carve::renderWithDiagnostics('> > > > a', ...Opts::render(['profile' => 'comment']))->diagnostics);
 
-        $result = Carve::renderWithDiagnostics('> > > > > a', ['profile' => 'comment']);
+        $result = Carve::renderWithDiagnostics('> > > > > a', ...Opts::render(['profile' => 'comment']));
         $expected = "<blockquote>\n  <blockquote>\n    <blockquote>\n"
             . "      <blockquote><p>&gt; a</p></blockquote>\n"
             . "    </blockquote>\n  </blockquote>\n</blockquote>";
@@ -46,7 +47,7 @@ final class ProfileContainerNestingTest extends TestCase
 
     public function testExcludedTypeKeepsTypeExclusionMessage(): void
     {
-        $result = Carve::renderWithDiagnostics('> a', ['profile' => 'minimal']);
+        $result = Carve::renderWithDiagnostics('> a', ...Opts::render(['profile' => 'minimal']));
 
         self::assertCount(1, $result->diagnostics);
         self::assertSame(
@@ -57,11 +58,11 @@ final class ProfileContainerNestingTest extends TestCase
 
     public function testInlineNodesDoNotConsumeContainerDepth(): void
     {
-        $quote = Carve::renderWithDiagnostics('> > > > `x`', ['profile' => 'comment']);
+        $quote = Carve::renderWithDiagnostics('> > > > `x`', ...Opts::render(['profile' => 'comment']));
         self::assertSame([], $quote->diagnostics);
         self::assertStringContainsString('<blockquote><p><code>x</code></p></blockquote>', $quote->html);
 
-        $list = Carve::renderWithDiagnostics('- - a `b` <c:d>', ['profile' => 'minimal']);
+        $list = Carve::renderWithDiagnostics('- - a `b` <c:d>', ...Opts::render(['profile' => 'minimal']));
         self::assertStringContainsString('<li>a <code>b</code> c:d</li>', $list->html);
         self::assertCount(1, $list->diagnostics);
         self::assertSame(

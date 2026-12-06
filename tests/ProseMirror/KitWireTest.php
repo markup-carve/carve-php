@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -60,7 +61,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('loaded')]
     public function testATreeLoadsAsTheKitLoadsIt(array $case): void
     {
-        $this->assertSame(Kit::encode($case['pm']), (new ProseMirrorRenderer())->renderJson($case['tree']));
+        $this->assertSame(Kit::encode($case['pm']), (new ProseMirrorRenderer())->renderJson(Opts::document($case['tree'])));
     }
 
     /**
@@ -103,7 +104,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('mapped')]
     public function testAMappedDocumentSavesAsTheKitSavesIt(array $case): void
     {
-        $result = (new ProseMirrorToCarve(['mapping' => $case['mapping']]))->toTreeWithOrigins($case['doc']);
+        $result = (new ProseMirrorToCarve(mapping: $case['mapping']))->toTreeWithOrigins($case['doc']);
 
         $this->assertSame(Kit::encode($case['saved']), Kit::encode($result['tree']));
         $this->assertSame(Kit::encode($case['pointers']), Kit::encode($result['pointers']));
@@ -120,7 +121,10 @@ final class KitWireTest extends TestCase
 
             return;
         }
-        $this->assertSame(Kit::encode($case['pm']), (new ProseMirrorRenderer(['mapping' => $case['mapping']]))->renderJson($case['tree']));
+        $this->assertSame(
+            Kit::encode($case['pm']),
+            (new ProseMirrorRenderer(mapping: $case['mapping']))->renderJson(Opts::document($case['tree'])),
+        );
     }
 
     public function testTheFixtureNamesTheKitCommit(): void

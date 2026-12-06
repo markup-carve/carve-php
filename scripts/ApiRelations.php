@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-/** Emits the cross-field constraints that cannot live in single-field validators. */
 final class ApiRelations
 {
-    /** @param array<string, scalar|array|null> $schema */
+    /**
+     * @param string $name
+@param array<string, scalar|array|null> $schema
+     */
     public function __construct(private readonly string $name, private readonly array $schema)
     {
     }
@@ -17,6 +19,7 @@ final class ApiRelations
         if ($body === '' && $special === '') {
             return '';
         }
+
         return "\n    private function validateRelations(): void\n    {\n" . $body . $special . "    }\n";
     }
 
@@ -34,6 +37,7 @@ final class ApiRelations
                     . "            throw new \\InvalidArgumentException('Missing $other for $field');\n        }\n";
             }
         }
+
         return $body;
     }
 
@@ -45,6 +49,7 @@ final class ApiRelations
         if (!isset($this->schema['allOf']) || $this->schema['allOf'] === []) {
             return '';
         }
+
         return match ($this->name) {
             'Image' => $this->imageRules(),
             'Math' => $this->mathRules(),
@@ -69,7 +74,7 @@ PHP
     {
         return <<<'PHP'
         if (($this->decorative === true && $this->alt !== null)
-            || ($this->alt === null && $this->decorative !== true)) {
+            || ($this->alt === null && $this->decorative === false)) {
             throw new \InvalidArgumentException('Image alt and decorative are inconsistent');
         }
 PHP

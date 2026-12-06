@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class DjotImageHeadingReferenceFollowTest extends TestCase
         string $source,
         array $messages,
     ): void {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($source, $result->source);
         self::assertSame($messages, array_map(static fn ($d): string => $d->message, $result->diagnostics));

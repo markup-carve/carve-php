@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +35,7 @@ final class PlusHyphenRun6275Test extends TestCase
     #[DataProvider('gfmCases')]
     public function testGfmImportReadsBack(string $gfm, string $expected, string $html): void
     {
-        $source = Carve::importDocument($gfm, ['from' => 'gfm'])->source;
+        $source = Carve::importDocument($gfm, ...Opts::import(['from' => 'gfm']))->source;
         self::assertSame($expected, $source);
         self::assertStringContainsString($html, Carve::render($source));
     }

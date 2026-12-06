@@ -80,7 +80,7 @@ final class SmartReadBack
     }
 
     /**
-     * The block and inline stages of `Carve::parse`: the later stages do not touch smart punctuation.
+     * The block and inline stages of `Engine::parse`: the later stages do not touch smart punctuation.
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx

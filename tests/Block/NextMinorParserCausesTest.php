@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -101,7 +102,7 @@ final class NextMinorParserCausesTest extends TestCase
     #[DataProvider('lineBlocks')]
     public function testLineBlockChildren(string $source, array $expected): void
     {
-        $block = self::first(Carve::parse($source), 'line_block');
+        $block = self::first(Engine::parse($source), 'line_block');
         $this->assertNotNull($block);
         $children = array_map(
             static fn (Node $node): string => $node->type === 'comment' && is_string($node->f['value'] ?? null)
@@ -116,7 +117,7 @@ final class NextMinorParserCausesTest extends TestCase
      */
     public function testLaterSemanticKeyWinsOffSpans(): void
     {
-        $paragraph = self::first(Carve::parse("{abbr=a ABBR=b}{abbr=c}\npara\n"), 'paragraph');
+        $paragraph = self::first(Engine::parse("{abbr=a ABBR=b}{abbr=c}\npara\n"), 'paragraph');
         $attrs = $paragraph?->f['attrs'] ?? null;
         $this->assertInstanceOf(Attrs::class, $attrs);
         $this->assertSame([['abbr', 'c']], $attrs->pairs);

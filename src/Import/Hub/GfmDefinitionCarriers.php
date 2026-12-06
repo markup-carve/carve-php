@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use Throwable;
@@ -312,7 +312,7 @@ final class GfmDefinitionCarriers
     private static function preludeAttrs(array $preludes): ?array
     {
         try {
-            $tree = (new TreeEncoder())->encode(Carve::parse(implode("\n", $preludes) . "\n:: t\n: d\n"), null);
+            $tree = (new TreeEncoder())->encode(Engine::parse(implode("\n", $preludes) . "\n:: t\n: d\n"), null);
         } catch (Throwable) {
             return null;
         }

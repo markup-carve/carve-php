@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
@@ -299,7 +299,7 @@ final class CompareSession
     private function parse(string $source, array $options, ?array $scope): Node
     {
         if ($scope === null) {
-            return Carve::parse($source, $options);
+            return Engine::parse($source, $options);
         }
 
         if (($scope['folded'] ?? false) === true) {
@@ -312,7 +312,7 @@ final class CompareSession
             ReadScope::$scope = [$this->keys($scope['linkKeys'] ?? null), $this->terms($scope['abbreviations'] ?? null)];
         }
         try {
-            return Carve::parse($source, $options);
+            return Engine::parse($source, $options);
         } finally {
             ReadScope::$scope = null;
         }

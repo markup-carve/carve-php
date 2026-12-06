@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 // Port of carve-js import/test/gfm-7098.test.ts (carve#7098).
@@ -43,13 +44,13 @@ final class GfmInlineTagsPort7098Test extends TestCase
 
     public function testMarkdownKeepsTheRawRoute(): void
     {
-        $markdown = Carve::importDocument("foo <b>hi</b>\n\n<!-- c -->\n", ['from' => 'markdown'])->source;
+        $markdown = Carve::importDocument("foo <b>hi</b>\n\n<!-- c -->\n", ...Opts::import(['from' => 'markdown']))->source;
 
         $this->assertSame("foo `<b>`{=html}hi`</b>`{=html}\n\n```=html\n<!-- c -->\n```\n", $markdown);
     }
 
     private static function fromGfm(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'gfm'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
     }
 }

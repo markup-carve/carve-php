@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use Closure;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use UnexpectedValueException;
 
@@ -78,7 +78,7 @@ final class DiffRenderer
         $old = self::readView($before, $options);
         $next = self::readView($after, $options);
         if (self::equal($old, $next)) {
-            return Carve::render($after, $options);
+            return Engine::render($after, $options);
         }
         $diff = new self($old, $next, $options);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
@@ -87,7 +87,7 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, Carve::render($after, $options));
+        return $diff->reconcile($html, Engine::render($after, $options));
     }
 
     /**
@@ -102,7 +102,7 @@ final class DiffRenderer
      */
     private static function readView(Node $source, array $options): array
     {
-        $value = json_decode(Carve::encodeTree(Carve::renderView($source, $options)), true, 512, JSON_THROW_ON_ERROR);
+        $value = json_decode(Engine::encodeTree(Engine::renderView($source, $options)), true, 512, JSON_THROW_ON_ERROR);
         self::validateNode($value);
 
         return $value;
@@ -420,7 +420,7 @@ final class DiffRenderer
         ], true)));
         $doc['children'] = [$node, ...$definitions];
         $options = $deleted ? $this->oldOptions() : $this->options;
-        $html = self::withoutNotes(Carve::render($doc, $options));
+        $html = self::withoutNotes(Engine::render($doc, $options));
 
         return $deleted ? self::inert($html) : $html;
     }
@@ -747,7 +747,7 @@ final class DiffRenderer
      */
     private function noteSection(array $doc, bool $deleted = false): string
     {
-        $html = Carve::render($doc, $deleted ? $this->oldOptions() : $this->options);
+        $html = Engine::render($doc, $deleted ? $this->oldOptions() : $this->options);
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';

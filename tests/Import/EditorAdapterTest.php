@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Conformance\ImportClauseCasesTest;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -77,15 +78,15 @@ final class EditorAdapterTest extends TestCase
 
     public function testTheHubRefusesAnAdapter(): void
     {
-        $this->assertSame("a\n", Carve::importDocument('a', ['from' => 'markdown', 'adapter' => 'generic'])->source);
+        $this->assertSame("a\n", Carve::importDocument('a', ...Opts::import(['from' => 'markdown', 'adapter' => 'generic']))->source);
         $this->expectException(OptionError::class);
-        Carve::importDocument('a', ['from' => 'gfm', 'adapter' => 'google-docs']);
+        Carve::importDocument('a', ...Opts::import(['from' => 'gfm', 'adapter' => 'google-docs']));
     }
 
     public function testParseRefusesTheImportOption(): void
     {
         $this->expectException(OptionError::class);
-        Carve::parse('a', ['adapter' => 'word']);
+        Carve::parse('a', Opts::of(['adapter' => 'word']));
     }
 
     /**

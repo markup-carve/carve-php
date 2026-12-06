@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -61,7 +63,7 @@ final class LintControlLinesTest extends TestCase
         $c = self::CONTROL;
         $tree = Carve::parse("x\n\n$c\n\n## See [a]()\n");
         $layout = ['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64'];
-        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write($tree, $layout));
+        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), $layout));
     }
 
     public function testASuppliedTreeHasTheCommentDirectlyAboveTheNextBlock(): void
@@ -99,8 +101,8 @@ final class LintControlLinesTest extends TestCase
                         $source = $wrap($before . self::CONTROL . "\n" . $blank . $target) . "\n";
                         $formatted = Carve::format($source);
                         self::assertTrue(TreeEquality::equal(
-                            TreeEncoder::decoded(Carve::parse($formatted)),
-                            TreeEncoder::decoded(Carve::parse($source)),
+                            TreeEncoder::decoded(Engine::parse($formatted)),
+                            TreeEncoder::decoded(Engine::parse($source)),
                         ), $source);
                         self::assertSame($formatted, Carve::format($formatted), $source);
                         self::assertSame(self::findings($source), self::findings($formatted), $source);

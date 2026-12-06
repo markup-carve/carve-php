@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +20,7 @@ final class DjotNoteAttributes5833Test extends TestCase
 {
     public function testReportsTheDroppedAttributeOfTheReproductionAtItsLine(): void
     {
-        $result = Carve::importDocument("[^m]: m\n\n {.c}\n [^n]: note\n\n more\n\nx[^n][^m]\n", ['from' => 'djot']);
+        $result = Carve::importDocument("[^m]: m\n\n {.c}\n [^n]: note\n\n more\n\nx[^n][^m]\n", ...Opts::import(['from' => 'djot']));
         $losses = self::losses($result->diagnostics);
         self::assertSame([['import-attribute-dropped', 10, 14]], $losses);
         $dropped = static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped';
@@ -65,7 +66,7 @@ final class DjotNoteAttributes5833Test extends TestCase
     #[DataProvider('cases')]
     public function testReportsOneLossPerAttributeBlockAtItsLine(string $input, array $expected): void
     {
-        self::assertSame($expected, self::losses(Carve::importDocument($input, ['from' => 'djot'])->diagnostics));
+        self::assertSame($expected, self::losses(Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->diagnostics));
     }
 
     /**

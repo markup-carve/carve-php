@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class DegradedExtension6491Test extends TestCase
     public function testDegradedExtensionKeepsItsLabel(string $source, string $html, string $path): void
     {
         foreach (['comment', 'minimal'] as $profile) {
-            $result = Carve::renderWithDiagnostics($source, ['profile' => $profile]);
+            $result = Carve::renderWithDiagnostics($source, ...Opts::render(['profile' => $profile]));
             $diagnostics = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
 
             $this->assertSame($html, $result->html, $profile);
@@ -48,7 +49,7 @@ final class DegradedExtension6491Test extends TestCase
 
     public function testImageInADegradedInlineExtensionTakesItsMark(): void
     {
-        $result = Carve::renderWithDiagnostics("> :kbd[![a](i.png)]\n", ['profile' => 'minimal']);
+        $result = Carve::renderWithDiagnostics("> :kbd[![a](i.png)]\n", ...Opts::render(['profile' => 'minimal']));
 
         $this->assertSame('<p>&gt; [img: a]</p>', $result->html);
     }
@@ -56,7 +57,7 @@ final class DegradedExtension6491Test extends TestCase
     public function testIndexExtensionGivesNoTextInABlockDegradedAsAWhole(): void
     {
         // C2-H-165 uses the C2-H-143 text there, and C2-H-143 gives an `index` extension nothing.
-        $result = Carve::renderWithDiagnostics("::: note\n:badge[:index[s] t]\n:::\n", ['profile' => 'minimal']);
+        $result = Carve::renderWithDiagnostics("::: note\n:badge[:index[s] t]\n:::\n", ...Opts::render(['profile' => 'minimal']));
 
         $this->assertSame('<p> t</p>', $result->html);
     }

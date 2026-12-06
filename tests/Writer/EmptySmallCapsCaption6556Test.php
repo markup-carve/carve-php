@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class EmptySmallCapsCaption6556Test extends TestCase
@@ -36,7 +37,7 @@ final class EmptySmallCapsCaption6556Test extends TestCase
             ],
         ];
 
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame("> x\n^ {**}\n", $written->source);
         self::assertSame([

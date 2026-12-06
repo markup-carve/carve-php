@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -64,12 +64,12 @@ final class WriterNeedlessEscapeTest extends TestCase
     public function testFormatWritesNoNeedlessBackslash(string $source, string $expected): void
     {
         foreach ([[], ['normalize' => true]] as $options) {
-            $result = Carve::formatWithDiagnostics($source, $options);
+            $result = Engine::formatWithDiagnostics($source, $options);
             self::assertSame($expected . "\n", $result->source);
             self::assertSame([], $result->diagnostics);
         }
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($expected . "\n", Carve::write($tree));
+        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($expected . "\n", Engine::write($tree));
     }
 
     /**
@@ -90,7 +90,7 @@ final class WriterNeedlessEscapeTest extends TestCase
     #[DataProvider('provideKept')]
     public function testFormatKeepsTheBackslashTheParseAsksFor(string $source, string $expected): void
     {
-        $result = Carve::formatWithDiagnostics($source);
+        $result = Engine::formatWithDiagnostics($source);
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -114,7 +114,7 @@ final class WriterNeedlessEscapeTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame("\\- ``` *b x`*{#foo}\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }

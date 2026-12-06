@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -30,7 +30,7 @@ final class ImageAltReadBackTest extends TestCase
     #[DataProvider('unchanged')]
     public function testWritesBackUnchanged(string $source): void
     {
-        $sidecar = Carve::formatWithDiagnostics($source);
+        $sidecar = Engine::formatWithDiagnostics($source);
         $this->assertSame($source, $sidecar->source);
         $this->assertSame([], $sidecar->diagnostics);
     }
@@ -40,28 +40,28 @@ final class ImageAltReadBackTest extends TestCase
         $image = ['type' => 'image', 'src' => 'u', 'alt' => 'a [^n][a](b]) b'];
         $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         $this->assertSame([], $result->diagnostics);
-        $read = json_decode(Carve::toJson($result->source), true)['children'][0]['children'];
+        $read = json_decode(Engine::toJson($result->source), true)['children'][0]['children'];
         $this->assertSame([['image', 'a [^n][a](b]) b']], array_map(static fn (array $n): array => [$n['type'], $n['alt'] ?? null], $read));
     }
 
     public function testAnEditedReferenceImageIsNotWrittenFromItsSource(): void
     {
-        $parsed = Carve::parseWithLayout("![x][k]\n\n[k]: /u\n");
-        $tree = json_decode(Carve::encodeTree($parsed->tree), true);
+        $parsed = Engine::parseWithLayout("![x][k]\n\n[k]: /u\n");
+        $tree = json_decode(Engine::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['alt'] = 'updated';
 
-        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write($tree, $parsed->layout));
+        $this->assertSame("![updated][k]\n\n[k]: /u\n", Engine::write($tree, $parsed->layout));
     }
 
     public function testADecorativeReferenceImageReportsTheLoss(): void
     {
-        $parsed = Carve::parseWithLayout("![x][k]\n\n[k]: /u\n");
-        $tree = json_decode(Carve::encodeTree($parsed->tree), true);
+        $parsed = Engine::parseWithLayout("![x][k]\n\n[k]: /u\n");
+        $tree = json_decode(Engine::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['decorative'] = true;
 
-        $result = Carve::writeWithDiagnostics($tree, $parsed->layout);
+        $result = Engine::writeWithDiagnostics($tree, $parsed->layout);
         $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
     }
 }

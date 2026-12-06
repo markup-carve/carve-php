@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +71,7 @@ final class TableGroupMarkLossTest extends TestCase
     {
         return array_map(
             static fn ($d): array => [$d->code, $d->path],
-            Carve::writeWithDiagnostics($tree)->diagnostics,
+            Engine::writeWithDiagnostics($tree)->diagnostics,
         );
     }
 
@@ -82,12 +82,12 @@ final class TableGroupMarkLossTest extends TestCase
             ['type' => 'table_body', 'children' => [self::row([self::cell('x')])]],
         ]);
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame("|= A |\n| x |\n", $result->source);
         self::assertSame([['field-unspellable', '/children/0/children/0/attrs']], self::losses($tree));
 
         $this->expectException(CarveWriteError::class);
-        Carve::write($tree);
+        Engine::write($tree);
     }
 
     public function testBodyAndFootAttributesAreReported(): void
@@ -97,7 +97,7 @@ final class TableGroupMarkLossTest extends TestCase
             ['type' => 'table_foot', 'attrs' => ['id' => 'f'], 'children' => [self::row([self::cell('z')])]],
         ]);
 
-        self::assertSame("{footer-rows=1}\n| x |\n| z |\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("{footer-rows=1}\n| x |\n| z |\n", Engine::writeWithDiagnostics($tree)->source);
         self::assertSame([
             ['field-unspellable', '/children/0/children/0/attrs'],
             ['field-unspellable', '/children/0/children/1/attrs'],
@@ -111,7 +111,7 @@ final class TableGroupMarkLossTest extends TestCase
             ['type' => 'table_body', 'attrs' => ['id' => 'b'], 'children' => [self::row([self::cell("a\nb")])]],
         ]);
 
-        self::assertSame("| a b |\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("| a b |\n", Engine::writeWithDiagnostics($tree)->source);
         self::assertContains(['field-unspellable', '/children/0/children/0/attrs'], self::losses($tree));
     }
 
@@ -122,7 +122,7 @@ final class TableGroupMarkLossTest extends TestCase
             ['type' => 'table_body', 'attrs' => ['id' => 'b'], 'children' => []],
         ], []);
 
-        self::assertSame("{table body-rows=0}\n```csv\n```\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("{table body-rows=0}\n```csv\n```\n", Engine::writeWithDiagnostics($tree)->source);
         self::assertSame([
             ['structure-unspellable', '/children/0/children/0'],
             ['field-unspellable', '/children/0/children/1/attrs'],
@@ -144,7 +144,7 @@ final class TableGroupMarkLossTest extends TestCase
             ],
         ], [['type' => 'table_column'], ['type' => 'table_column']]);
 
-        self::assertSame("|= B | 2 |\n| ^ | 3 |\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("|= B | 2 |\n| ^ | 3 |\n", Engine::writeWithDiagnostics($tree)->source);
         self::assertSame(
             [['field-unspellable', '/children/0/children/0/children/1/children/0/header']],
             self::losses($tree),
@@ -154,9 +154,9 @@ final class TableGroupMarkLossTest extends TestCase
     public function testAHeadMarkWithHeaderFalseIsNoLoss(): void
     {
         $source = "|= a |= < |\n| b | c |\n";
-        $tree = TreeEncoder::decodedWithOffsets(Carve::parse($source), $source);
+        $tree = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -193,19 +193,19 @@ final class TableGroupMarkLossTest extends TestCase
             [['type' => 'table_column'], ['type' => 'table_column']],
         );
 
-        self::assertSame("| A | < |\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("| A | < |\n", Engine::writeWithDiagnostics($tree)->source);
         self::assertSame($expected, self::losses($tree));
     }
 
     public function testAMarkInABodyHeaderRowReadsBackWithHeaderFalse(): void
     {
         $source = "{body-rows=1,1 body-header-rows=1,0}\n| a | < |\n| b | c |\n| d | e |\n";
-        $tree = TreeEncoder::decodedWithOffsets(Carve::parse($source), $source);
+        $tree = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
         $row = $tree['children'][0]['children'][0]['children'][0]['children'];
 
         self::assertTrue($row[0]['header']);
         self::assertFalse($row[1]['header']);
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }

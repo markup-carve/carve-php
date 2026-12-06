@@ -4,22 +4,23 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * The tree of a parse and the entries of its parse channel.
  */
-final class ParseResult
+final readonly class ParseResult
 {
     /**
-     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The entries a cap held back (C2-T-024, C2-H-205).
      */
     public function __construct(
-        public readonly Node $tree,
-        public readonly array $diagnostics,
-        public readonly int $suppressedDiagnostics = 0,
+        public Document $tree,
+        public array $diagnostics,
+        public int $suppressedDiagnostics = 0,
     ) {
     }
 

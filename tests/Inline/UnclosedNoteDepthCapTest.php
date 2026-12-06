@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,7 +14,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
 {
     public function testUnclosedNotesKeepLaterStrongOpenersPastTheCapAsText(): void
     {
-        $html = Carve::render(str_repeat("[a ^[b *c*\n", 150));
+        $html = Engine::render(str_repeat("[a ^[b *c*\n", 150));
         $lines = explode("\n", $html);
 
         $this->assertSame(99, substr_count($html, '<strong>c</strong>'));
@@ -26,7 +26,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
-        $paragraph = Carve::parse($source)->children[0] ?? null;
+        $paragraph = Engine::parse($source)->children[0] ?? null;
         $this->assertNotNull($paragraph);
         $children = $paragraph->children;
         $this->assertNotNull($children);
@@ -42,14 +42,14 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $source = '^[a ' . str_repeat('{*', 199) . '^[b ' . str_repeat('*}', 199)
             . str_repeat('{*', 198) . '[x](u)';
 
-        $this->assertStringEndsWith('<a href="u">x</a></p>', Carve::render($source));
+        $this->assertStringEndsWith('<a href="u">x</a></p>', Engine::render($source));
     }
 
     public function testAllCaretProbeDoesNotLetACappedBracketTakeTheNoteCloser(): void
     {
         $source = '^[a ' . str_repeat('{*', 197) . '^[b ' . str_repeat('*}', 197)
             . str_repeat('{*', 197) . '[a](u)';
-        $paragraph = Carve::parse($source)->children[0] ?? null;
+        $paragraph = Engine::parse($source)->children[0] ?? null;
         $this->assertNotNull($paragraph);
         $children = $paragraph->children;
         $this->assertNotNull($children);

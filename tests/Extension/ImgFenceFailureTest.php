@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\FencedRender;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -18,7 +19,7 @@ final class ImgFenceFailureTest extends TestCase
             $source = "```$language\n<svg><script>x</script>\n```\n";
             $name = 'carve.imgFence.' . $language;
             $options = ['extensions' => [$name], 'renderers' => [$name => 'standard']];
-            $result = Carve::renderWithDiagnostics($source, $options);
+            $result = Carve::renderWithDiagnostics($source, ...Opts::render($options));
 
             self::assertSame(
                 '<pre><code class="language-' . $language . '">&lt;svg&gt;&lt;script&gt;x&lt;/script&gt;' . "\n</code></pre>",
@@ -36,10 +37,10 @@ final class ImgFenceFailureTest extends TestCase
         $extension = FencedRender::bundle('diagram', build: static function (): string {
             throw new RuntimeException('renderer unavailable');
         });
-        $result = Carve::renderWithDiagnostics("```diagram\na\n```\n", [
+        $result = Carve::renderWithDiagnostics("```diagram\na\n```\n", ...Opts::render([
             'extensions' => [$extension],
             'mode' => 'static',
-        ]);
+        ]));
 
         self::assertSame("<pre><code class=\"language-diagram\">a\n</code></pre>", $result->html);
         self::assertSame(['extension-renderer-failed'], $result->codes());
@@ -50,7 +51,7 @@ final class ImgFenceFailureTest extends TestCase
     {
         $definition = FencedRender::bundle('diagram')->definitions()[0];
         $bundle = new Bundle([$definition->withRenderer(static fn (): int => 42)]);
-        $result = Carve::renderWithDiagnostics("```diagram\na\n```\n", ['extensions' => [$bundle]]);
+        $result = Carve::renderWithDiagnostics("```diagram\na\n```\n", ...Opts::render(['extensions' => [$bundle]]));
 
         self::assertSame("<pre><code class=\"language-diagram\">a\n</code></pre>", $result->html);
         self::assertSame(['extension-renderer-failed'], $result->codes());

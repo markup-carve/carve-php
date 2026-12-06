@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class TypedImportTest extends TestCase
@@ -20,7 +21,7 @@ final class TypedImportTest extends TestCase
         $legacy = ['adapter' => 'generic', 'rawHtml' => false, 'maxNodes' => 20];
         $typed = new Options(adapter: Adapter::Generic, rawHtml: false, maxNodes: 20);
 
-        self::assertEquals(Carve::importHtml($html, $legacy), Carve::importHtml($html, $typed));
+        self::assertEquals(Carve::importHtml($html, Opts::of($legacy)), Carve::importHtml($html, Opts::of($typed)));
     }
 
     public function testHtmlImportRefusesASelectedRenderOption(): void
@@ -37,13 +38,13 @@ final class TypedImportTest extends TestCase
     {
         $html = '<p>Hello <strong>there</strong>.</p>';
         self::assertEquals(
-            Carve::importDocument($html, ['from' => 'html', 'maxDepth' => 3]),
+            Carve::importDocument($html, ...Opts::import(['from' => 'html', 'maxDepth' => 3])),
             Carve::importDocument($html, new Options(), new PhpImport(maxDepth: 3)),
         );
 
         $markdown = '**Bold** text.';
         self::assertEquals(
-            Carve::importDocument($markdown, ['from' => 'gfm']),
+            Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm'])),
             Carve::importDocument($markdown, new Options(), new PhpImport(from: ImportFormat::Gfm)),
         );
     }
@@ -51,7 +52,7 @@ final class TypedImportTest extends TestCase
     public function testDefaultTypedGfmKeepsTheSingleTableImportPath(): void
     {
         $table = "| a | b |\n|---|---|\n| c | d |\n";
-        $legacy = Carve::importDocument($table, ['from' => 'gfm']);
+        $legacy = Carve::importDocument($table, ...Opts::import(['from' => 'gfm']));
         $typed = Carve::importDocument($table, new Options(), new PhpImport(from: ImportFormat::Gfm));
 
         self::assertEquals($legacy, $typed);

@@ -175,7 +175,7 @@ parameters:
 			path: ../../src/Export/Exporter.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:resolvedTree\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\|MarkupCarve\\Carve\\Node given\.$#'
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Engine\:\:resolvedTree\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\|MarkupCarve\\Carve\\Node given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Export/Exporter.php
@@ -403,7 +403,7 @@ parameters:
 			path: ../../src/Import/HubImporter.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Import\\ImportResult\:\:__get\(\) should return array\<string, mixed\>\|MarkupCarve\\Carve\\Node\|null but returns array\<mixed\>\.$#'
+			message: '#^Method MarkupCarve\\Carve\\Import\\ImportResult\:\:__get\(\) should return array\<string, mixed\>\|MarkupCarve\\Carve\\Ast\\Generated\\Document\|null but returns array\<mixed\>\.$#'
 			identifier: return.type
 			count: 1
 			path: ../../src/Import/ImportResult.php
@@ -1969,12 +1969,6 @@ parameters:
 			path: ../../src/ProseMirror/ProseMirrorRenderer.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:resolvedTree\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\|MarkupCarve\\Carve\\Node given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorRenderer.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:cellContent\(\) should return array\<int, array\<string, mixed\>\> but returns array\<array\<string, mixed\>\>\.$#'
 			identifier: return.type
 			count: 1
@@ -2005,13 +1999,13 @@ parameters:
 			path: ../../src/ProseMirror/ProseMirrorToCarve.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:write\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Engine\:\:write\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/ProseMirror/ProseMirrorToCarve.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Carve\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
+			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Engine\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/ProseMirror/ProseMirrorToCarve.php

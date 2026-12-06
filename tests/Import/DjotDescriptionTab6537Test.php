@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class DjotDescriptionTab6537Test extends TestCase
     #[DataProvider('examples')]
     public function testTabAfterDescriptionMarker(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testTabRawFenceStopsAtContainerBoundary(): void
@@ -49,8 +50,8 @@ final class DjotDescriptionTab6537Test extends TestCase
         $space = "- [ ] : ```=html\n      a\n  tail\n";
         $tab = "- [ ] :\t```=html\n      a\n  tail\n";
         self::assertSame(
-            Carve::importDocument($space, ['from' => 'djot'])->source,
-            Carve::importDocument($tab, ['from' => 'djot'])->source,
+            Carve::importDocument($space, ...Opts::import(['from' => 'djot']))->source,
+            Carve::importDocument($tab, ...Opts::import(['from' => 'djot']))->source,
         );
     }
 }

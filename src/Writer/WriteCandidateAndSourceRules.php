@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -31,14 +31,14 @@ trait WriteCandidateAndSourceRules
         if (isset($options['extensions'])) {
             $parseOptions = ['extensions' => $options['extensions']];
 
-            return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($source, $parseOptions))) === $treePrint;
+            return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions))) === $treePrint;
         }
         $round = $this->compare->memoActive();
         $known = $this->readPrints[$source] ?? null;
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep) : TreeEncoder::decodedForWriter(Carve::parse($source));
+        $read = $round ? $this->compare->read($source, $options, $keep) : TreeEncoder::decodedForWriter(Engine::parse($source));
         $print = TreeEquality::fingerprint($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);

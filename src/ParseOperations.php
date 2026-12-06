@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -71,20 +70,20 @@ trait ParseOperations
      * @param array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
-     * @return \MarkupCarve\Carve\ParseResult
+     * @return \MarkupCarve\Carve\ParsedTree
      */
     public static function parseWithDiagnostics(
         string $source,
         TypedOptions|array $options = [],
         bool $positions = true,
-    ): ParseResult {
+    ): ParsedTree {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new ParseResult($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
+        return new ParsedTree($positions ? self::remember($doc, $source) : $doc, $entries, $suppressed);
     }
 
     /**
@@ -94,9 +93,9 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
-     * @return \MarkupCarve\Carve\LayoutResult
+     * @return \MarkupCarve\Carve\ParsedLayout
      */
-    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): LayoutResult
+    public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): ParsedLayout
     {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve'])
@@ -104,7 +103,7 @@ trait ParseOperations
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
-        return new LayoutResult(
+        return new ParsedLayout(
             $positions ? self::remember($doc, $source) : $doc,
             LayoutBuilder::build($source, $doc),
             $entries,
@@ -115,18 +114,6 @@ trait ParseOperations
     public static function supportsIncrementalParagraphReuse(): bool
     {
         return true;
-    }
-
-    /**
-     * Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
-     *
-     * @param string $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|null $priorTree
-     */
-    public static function createEditorSession(string $source, array $options = [], Node|array|null $priorTree = null): EditorSession
-    {
-        return new EditorSession($source, $options, $priorTree);
     }
 
     /**

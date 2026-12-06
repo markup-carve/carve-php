@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -82,10 +83,10 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
     public function testCountsTheCopiesAgainstMaxNodes(): void
     {
         $html = self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>');
-        self::assertNotSame('', Carve::importHtml($html, ['maxNodes' => 1000])->source);
+        self::assertNotSame('', Carve::importHtml($html, Opts::of(['maxNodes' => 1000]))->source);
 
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml($html, ['maxNodes' => 20]);
+        Carve::importHtml($html, Opts::of(['maxNodes' => 20]));
     }
 
     public function testNestedVariantsAreNeverRefused(): void

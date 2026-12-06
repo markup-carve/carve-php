@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class GfmMixedWriterLoss6360Test extends TestCase
@@ -30,7 +31,7 @@ MARKDOWN;
             'and the next run opens a code block to the end of its container: `<p>```js `</p>` and ',
             '`<pre><code></code></pre>`. Remove the backtick from the info string, ```` ```js ````; rewrite |',
         ]) . "\n";
-        $result = Carve::importDocument($input, ['from' => 'gfm']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         self::assertStringContainsString("| A | See \\[Page]\\[]. |\n", $result->source);
         self::assertStringContainsString("| B | a -\\--\\--\\--\\--\\-- b |\n", $result->source);

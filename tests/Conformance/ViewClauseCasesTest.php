@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -37,11 +37,11 @@ final class ViewClauseCasesTest extends TestCase
         $source = $case['input'];
         SnippetExpander::$testLimits = $case['host']['limits'] ?? null;
         try {
-            $view = Carve::renderView($source, Corpus::caseOptions($case));
+            $view = Carve::renderView($source, ...Opts::render(Corpus::caseOptions($case)));
         } finally {
             SnippetExpander::$testLimits = null;
         }
-        $tree = json_decode(TreeEncoder::renderViewJson($view, $source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode($view->json, true, 512, JSON_THROW_ON_ERROR);
         $expected = $case['expected']['children'];
         self::assertSame(Corpus::sorted($expected), Corpus::sorted(self::stated($expected, $tree['children'])));
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +16,7 @@ final class CrossLineCodeBracketTest extends TestCase
     public function testFullLinkStartsAfterTheFirstBracket(): void
     {
         $input = str_repeat("\\[^[`[[^[]][\n", 7);
-        $document = Carve::parse($input);
+        $document = Engine::parse($input);
         self::assertNotNull($document->children);
         $paragraph = $document->children[0];
         self::assertNotNull($paragraph->children);
@@ -49,8 +49,8 @@ final class CrossLineCodeBracketTest extends TestCase
         $list = "- \\[^[`[[^[]][\n  z:\\[^[`[[^[]][ `q`\n" . str_repeat("  \\[^[`[[^[]][\n", 5);
         $quote = str_repeat("> \\[^[`[[^[]][\n", 6) . "> !\\[^[`[[^[]][ x\n";
 
-        $this->assertSame([24, 25, 89], self::linkStarts(Carve::parse($list)));
-        $this->assertSame([22, 23, 83], self::linkStarts(Carve::parse($quote)));
+        $this->assertSame([24, 25, 89], self::linkStarts(Engine::parse($list)));
+        $this->assertSame([22, 23, 83], self::linkStarts(Engine::parse($quote)));
     }
 
     /**

@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use TypeError;
@@ -140,7 +141,7 @@ final class TypedOptionsStageBTest extends TestCase
     public function testHtmlImportAdapterCarriesTheNodeBudget(): void
     {
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml('<p>hello</p>', (new Options(maxNodes: 0))->toHtmlImportArray());
+        Carve::importHtml('<p>hello</p>', Opts::of((new Options(maxNodes: 0))->toHtmlImportArray()));
     }
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void

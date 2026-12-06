@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -67,7 +68,7 @@ final class TableCommentReadBackTest extends TestCase
             'children' => [['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => $groups]],
         ];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame($source, $result->source);
         self::assertSame($losses, array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics));

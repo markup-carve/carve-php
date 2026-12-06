@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\ExportHeadingIds;
+use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Citations;
@@ -361,18 +362,22 @@ trait TreeOperations
     }
 
     /**
-     * Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
+     * @internal The output of a built-in target for an engine tree.
      *
      * @param string $target
      * @param \MarkupCarve\Carve\Node $tree
      * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Output\WriterRegistry|null $registry
      *
-     * @return string
+     * @throws \MarkupCarve\Carve\OptionError
      */
-    public static function writeTo(string $target, Node $tree, array $options = [], ?WriterRegistry $registry = null): string
+    public static function writeTo(string $target, Node $tree, array $options = []): string
     {
-        return ($registry ?? self::writers())->write($target, $tree, $options);
+        return match ($target) {
+            'html' => self::render($tree, $options),
+            'carve' => self::write($tree, null, $options),
+            'markdown', 'plain', 'ansi' => Exports::run($target, $tree, $options)->output,
+            default => throw new OptionError('unknown output target ' . $target),
+        };
     }
 
     /**
@@ -465,6 +470,14 @@ trait TreeOperations
         }
 
         return ['extensions' => $list];
+    }
+
+    /**
+     * @internal Keeps the source of an engine tree the typed facade built, as `parse()` does.
+     */
+    public static function rememberSource(Node $doc, string $source): Node
+    {
+        return self::remember($doc, $source);
     }
 
     private static function remember(Node $doc, string $source): Node

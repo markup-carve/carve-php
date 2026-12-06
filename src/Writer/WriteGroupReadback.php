@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
@@ -108,7 +108,7 @@ trait WriteGroupReadback
             $read = $this->compare->read($result->source, $options);
         } else {
             $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-            $read = TreeEncoder::decodedForWriter(Carve::parse($result->source, $parseOptions));
+            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions));
         }
 
         return TreeEquality::same($read, $trimmed) ? $result : null;
@@ -447,7 +447,7 @@ trait WriteGroupReadback
             return $result;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions));
         if (TreeEquality::equal($tree, $read)) {
             return $result;
         }
@@ -511,7 +511,7 @@ trait WriteGroupReadback
     private function readerAccepts(array $tree, array $options): bool
     {
         try {
-            Carve::validateTree($tree, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
+            Engine::validateTree($tree, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
         } catch (TreeError) {
             return false;
         }
@@ -535,7 +535,7 @@ trait WriteGroupReadback
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         HeapPages::release();
-        $read = TreeEncoder::decodedForWriter(Carve::parse($source, $parseOptions))['children'] ?? [];
+        $read = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions))['children'] ?? [];
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);

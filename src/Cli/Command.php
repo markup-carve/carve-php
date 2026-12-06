@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -179,7 +180,7 @@ final class Command
     public static function main(array $args, $in, $out, $err): int
     {
         if (in_array('--version', $args, true)) {
-            fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
+            fwrite($out, 'carve-php ' . (Engine::version() ?? 'unknown') . "\n");
 
             return 0;
         }
@@ -948,7 +949,7 @@ HELP;
         $err,
     ): array {
         try {
-            $migrated = Carve::migrateTree($source);
+            $migrated = Engine::migrateTree($source);
         } catch (JsonException|TreeError $error) {
             throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
         }
@@ -1006,8 +1007,8 @@ HELP;
             throw new OptionError('--envelope needs --view parsed');
         }
         $encoded = $view === 'render'
-            ? TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source)
-            : Carve::toJson($source, $options);
+            ? TreeEncoder::renderViewJson(Engine::renderView($source, $options), $source)
+            : Engine::toJson($source, $options);
         $tree = json_decode($encoded, true, 4096, JSON_THROW_ON_ERROR);
         if (!is_array($tree)) {
             throw new InputError('the AST is not a document', 'ast-json-invalid');
@@ -1060,7 +1061,7 @@ HELP;
         $err,
     ): array {
         $entries = array_values(array_filter(
-            Carve::parseWithDiagnostics($source, $options)->diagnostics,
+            Engine::parseWithDiagnostics($source, $options)->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === 'parse',
         ));
 
@@ -1256,7 +1257,6 @@ HELP;
         if ($exporterClass === null) {
             throw new OptionError('bad value for --to');
         }
-        $exporter = new $exporterClass();
         $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
         if ($exportTarget === 'markdown') {
             $exportKeys[] = 'social';
@@ -1270,7 +1270,7 @@ HELP;
         if ($exportTarget === 'ansi' && isset($parsed['values']['color'])) {
             $exportOptions['useColors'] = $parsed['values']['color'];
         }
-        $export = $exporter->export($tree, $exportOptions);
+        $export = Exports::run($exportTarget, $tree, $exportOptions);
 
         return self::exportResult(
             $parsed,
@@ -1297,7 +1297,7 @@ HELP;
         if (!is_string($input)) {
             return [$input, false];
         }
-        $result = Carve::parseWithDiagnostics($input, $parseOptions);
+        $result = Engine::parseWithDiagnostics($input, $parseOptions);
 
         return [$result->tree, $result->diagnostics !== []];
     }
@@ -1391,7 +1391,7 @@ HELP;
                 array_push($transforms, ...$extension->transforms());
             }
         }
-        $result = Carve::renderWithDocumentTransforms($input, $transforms, $options);
+        $result = Engine::renderWithDocumentTransforms($input, $transforms, $options);
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
@@ -1468,7 +1468,7 @@ HELP;
         $ignore = $parsed['values']['ignore'] ?? [];
         $ignore = is_array($ignore) ? $ignore : [];
         $entries = array_values(array_filter(
-            Carve::lint($source, $lint),
+            Engine::lint($source, $lint),
             static fn (Diagnostic $d): bool => !in_array($d->file ?? $display, $ignore, true) && !in_array($display, $ignore, true),
         ));
         $failed = array_filter(
@@ -1517,7 +1517,7 @@ HELP;
         $options = ['normalize' => ($values['normalize'] ?? false) === true, 'alignTables' => ($values['align-tables'] ?? false) === true];
         $output = ($values['from-ast'] ?? false) === true
             ? self::writtenTree($source, $parsed['options'], $options['alignTables'])
-            : Carve::format($source, $options + $parsed['options']);
+            : Engine::format($source, $options + $parsed['options']);
         $changed = $output !== $source;
         $check = ($values['check'] ?? false) === true;
         $diff = ($values['diff'] ?? false) === true;
@@ -1654,7 +1654,7 @@ HELP;
      */
     private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
     {
-        $result = Carve::parseWithDiagnostics($source, $options);
+        $result = Engine::parseWithDiagnostics($source, $options);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => str_starts_with($d->code, 'include-'),
@@ -1666,8 +1666,8 @@ HELP;
             return 1;
         }
         self::expandTree($result->tree, $result->tree->includeSources);
-        $flat = Carve::write($result->tree);
-        if (Carve::toHtml($flat) !== Carve::toHtml($source, $options)) {
+        $flat = Engine::write($result->tree);
+        if (Engine::toHtml($flat) !== Engine::toHtml($source, $options)) {
             fwrite($err, "carve[flatten-changed]: {$display}: flattened source renders differently\n");
 
             return 1;
@@ -1726,7 +1726,7 @@ HELP;
         self::decodedTree($json, $options);
 
         /** @var array<string, mixed> $tree */
-        return Carve::write($tree, null, ['alignTables' => $alignTables]);
+        return Engine::write($tree, null, ['alignTables' => $alignTables]);
     }
 
     /**
@@ -1742,7 +1742,7 @@ HELP;
     private static function decodedTree(string $json, array $options): Node
     {
         try {
-            return Carve::decodeTree($json, array_intersect_key($options, ['extensions' => true]));
+            return Engine::decodeTree($json, array_intersect_key($options, ['extensions' => true]));
         } catch (TreeError $error) {
             throw new InputError($error->getMessage(), 'ast-json-invalid');
         }

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,6 +40,6 @@ final class WriterCaretCommentLineTest extends TestCase
     public function testCaretLine(string $input, string $written): void
     {
         $this->assertSame($written, Carve::format($input));
-        $this->assertSame($written, Carve::write(TreeEncoder::decodedForWriter(Carve::parse($input))));
+        $this->assertSame($written, Carve::write(Opts::doc(TreeEncoder::decodedForWriter(Engine::parse($input)))));
     }
 }

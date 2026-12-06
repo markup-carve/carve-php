@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -72,10 +74,10 @@ final class AngleAndPairFormTest extends TestCase
     {
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
 
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
 
         $this->assertSame($expected, $source);
-        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($source))));
+        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Engine::parse($source))));
     }
 
     public function testKeepsTheBracedFormWhereAnEscapeSplitsARun(): void
@@ -95,9 +97,9 @@ final class AngleAndPairFormTest extends TestCase
             ],
         ];
 
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
 
         $this->assertSame("{*\\{*\\*a*}\n", $source);
-        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($source))));
+        $this->assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Engine::parse($source))));
     }
 }

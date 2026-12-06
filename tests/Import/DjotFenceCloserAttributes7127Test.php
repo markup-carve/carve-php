@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class DjotFenceCloserAttributes7127Test extends TestCase
     #[DataProvider('provider')]
     public function testImport(string $djot, string $expected, int $losses): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
         $this->assertSame($losses, count(array_keys($codes, 'import-attribute-dropped', true)));
@@ -46,7 +47,7 @@ final class DjotFenceCloserAttributes7127Test extends TestCase
 
     public function testRender(): void
     {
-        $source = Carve::importDocument("- ::: w\n\n  {.c}\n  :::\ne.g. text\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- ::: w\n\n  {.c}\n  :::\ne.g. text\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame(
             "<ul>\n  <li>\n    <div class=\"w\">\n\n    </div>\n  </li>\n</ul>\n<p>e.g. text</p>",

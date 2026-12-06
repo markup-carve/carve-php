@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -70,7 +70,7 @@ final class TableWidthReadBackTest extends TestCase
     {
         return array_map(
             static fn ($d): array => [$d->code, $d->path],
-            Carve::writeWithDiagnostics($tree)->diagnostics,
+            Engine::writeWithDiagnostics($tree)->diagnostics,
         );
     }
 
@@ -81,9 +81,9 @@ final class TableWidthReadBackTest extends TestCase
             [['type' => 'table_column', 'width' => 0.333]],
         );
 
-        $source = Carve::write($tree);
+        $source = Engine::write($tree);
         self::assertSame("{widths=33.300000000000004}\n| a |\n", $source);
-        $read = TreeEncoder::decodedWithOffsets(Carve::parse($source), $source);
+        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
         self::assertSame(0.333, $read['children'][0]['columns'][0]['width']);
     }
 
@@ -111,7 +111,7 @@ final class TableWidthReadBackTest extends TestCase
             [['type' => 'table_column', 'width' => $width]],
         );
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame('{widths=' . $entry . "}\n| a |\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -135,7 +135,7 @@ final class TableWidthReadBackTest extends TestCase
             [['type' => 'table_column', 'width' => $width]],
         );
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Engine::writeWithDiagnostics($tree);
         self::assertSame('{widths=' . $entry . "}\n| a |\n", $result->source);
         self::assertSame([['field-unspellable', '/children/0/columns']], self::losses($tree));
     }
@@ -159,12 +159,12 @@ final class TableWidthReadBackTest extends TestCase
             )['children'][0];
             $children[] = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'p']]];
         }
-        $result = Carve::writeWithDiagnostics(['astVersion' => '2.0', 'type' => 'document', 'children' => $children]);
+        $result = Engine::writeWithDiagnostics(['astVersion' => '2.0', 'type' => 'document', 'children' => $children]);
         $reported = [];
         foreach ($result->diagnostics as $diagnostic) {
             $reported[(string)$diagnostic->path] = true;
         }
-        $read = TreeEncoder::decodedWithOffsets(Carve::parse($result->source), $result->source);
+        $read = TreeEncoder::decodedWithOffsets(Engine::parse($result->source), $result->source);
         $kept = 0;
         foreach ($widths as $i => $width) {
             $back = $read['children'][2 * $i]['columns'][0]['width'] ?? null;

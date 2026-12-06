@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -52,6 +53,6 @@ final class GfmNoteOrder7142Test extends TestCase
     #[DataProvider('orderProvider')]
     public function testDefinitionsKeepSourceOrder(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

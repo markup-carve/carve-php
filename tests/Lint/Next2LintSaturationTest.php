@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -118,7 +119,7 @@ final class Next2LintSaturationTest extends TestCase
     #[DataProvider('cases')]
     public function testRuleCount(string $source, string $rule, int $count): void
     {
-        $found = array_filter(Carve::lint($source, ['upgrade' => true]), static fn ($d): bool => $d->code === $rule);
+        $found = array_filter(Carve::lint($source, Opts::of(['upgrade' => true])), static fn ($d): bool => $d->code === $rule);
         self::assertCount($count, $found);
     }
 }

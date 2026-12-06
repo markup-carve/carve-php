@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -90,7 +91,7 @@ final class DegradedLayoutTest extends TestCase
     #[DataProvider('cases')]
     public function testRender(string $input, array $options, string $html): void
     {
-        self::assertSame($html, Carve::render($input, $options));
+        self::assertSame($html, Carve::render($input, ...Opts::render($options)));
     }
 
     /**
@@ -101,7 +102,7 @@ final class DegradedLayoutTest extends TestCase
         foreach (["> :: a\n> : b", '> | a |', ":: t\n: | a |\n\n  | b |"] as $input) {
             $codes = array_map(
                 static fn ($d): string => $d->code,
-                Carve::renderWithDiagnostics($input, ['profile' => 'comment'])->diagnostics,
+                Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => 'comment']))->diagnostics,
             );
             self::assertSame(['profile-construct-degraded'], array_values(array_unique($codes)), $input);
             self::assertCount(1, $codes, $input);
@@ -114,7 +115,7 @@ final class DegradedLayoutTest extends TestCase
     public function testDegradedIncludeIsNotReportedUnresolved(): void
     {
         foreach (['{{ a.crv }}', "- {{ a.crv }}\n- b", '> {{ a.crv }}'] as $input) {
-            $codes = Carve::renderWithDiagnostics($input, ['profile' => 'comment'])->codes();
+            $codes = Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => 'comment']))->codes();
             self::assertContains('profile-construct-degraded', $codes);
             self::assertNotContains('include-unresolved', $codes);
         }
@@ -151,7 +152,7 @@ final class DegradedLayoutTest extends TestCase
     #[DataProvider('emptiedParagraphs')]
     public function testEmptiedParagraphIsNotVisible(string $input, string $profile, string $html): void
     {
-        self::assertSame($html, Carve::render($input, ['profile' => $profile]));
+        self::assertSame($html, Carve::render($input, ...Opts::render(['profile' => $profile])));
     }
 
     /**
@@ -159,7 +160,13 @@ final class DegradedLayoutTest extends TestCase
      */
     public function testEmptiedParagraphKeepsHardBreakAndReportsOnce(): void
     {
-        self::assertSame("<ul>\n  <li><br>\nb</li>\n</ul>", Carve::render("- [](javascript:x)\\\n  b", ['profile' => 'comment']));
-        self::assertSame(['destination-denied'], Carve::renderWithDiagnostics('> [](javascript:x)', ['profile' => 'comment'])->codes());
+        self::assertSame(
+            "<ul>\n  <li><br>\nb</li>\n</ul>",
+            Carve::render("- [](javascript:x)\\\n  b", ...Opts::render(['profile' => 'comment'])),
+        );
+        self::assertSame(
+            ['destination-denied'],
+            Carve::renderWithDiagnostics('> [](javascript:x)', ...Opts::render(['profile' => 'comment']))->codes(),
+        );
     }
 }

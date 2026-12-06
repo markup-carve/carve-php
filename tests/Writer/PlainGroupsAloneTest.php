@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +34,7 @@ final class PlainGroupsAloneTest extends TestCase
     {
         $options = $normalize ? ['normalize' => true] : [];
 
-        $result = Carve::formatWithDiagnostics($source, $options);
+        $result = Carve::formatWithDiagnostics($source, Opts::of($options));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($source, $result->source);

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -38,9 +39,9 @@ final class AnnotationRangeDataTest extends TestCase
     {
         $sidecar = ['ranges' => [self::RANGE]];
         $before = json_encode($sidecar, JSON_THROW_ON_ERROR);
-        Carve::validateTree(self::TREE, ['annotations' => $sidecar]);
-        $tree = Carve::decodeTree(json_encode(self::TREE, JSON_THROW_ON_ERROR), ['annotations' => $sidecar]);
-        self::assertSame('document', $tree->type);
+        Carve::validateTree(Opts::treeInput(self::TREE), ...Opts::tree(['annotations' => $sidecar]));
+        $tree = Carve::decodeTree(json_encode(self::TREE, JSON_THROW_ON_ERROR), ...Opts::tree(['annotations' => $sidecar]));
+        self::assertSame('document', $tree->type()->value);
         self::assertSame($before, json_encode($sidecar, JSON_THROW_ON_ERROR));
     }
 
@@ -48,7 +49,7 @@ final class AnnotationRangeDataTest extends TestCase
     {
         $json = json_encode(['ranges' => [self::RANGE]], JSON_THROW_ON_ERROR);
         $read = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
-        Carve::validateTree(self::TREE, ['annotations' => $read]);
+        Carve::validateTree(Opts::treeInput(self::TREE), ...Opts::tree(['annotations' => $read]));
         self::assertSame($json, json_encode($read, JSON_THROW_ON_ERROR));
     }
 
@@ -57,8 +58,11 @@ final class AnnotationRangeDataTest extends TestCase
         $bare = self::TREE;
         unset($bare['extensions']);
         $envelope = ['astVersion' => '2.0', 'extensions' => self::TREE['extensions'], 'document' => $bare];
-        $tree = Carve::decodeTree(json_encode($envelope, JSON_THROW_ON_ERROR), ['annotations' => ['ranges' => [self::RANGE]]]);
-        self::assertSame('document', $tree->type);
+        $tree = Carve::decodeTree(
+            json_encode($envelope, JSON_THROW_ON_ERROR),
+            ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]),
+        );
+        self::assertSame('document', $tree->type()->value);
     }
 
     public function testUndeclaredKeyRefused(): void
@@ -103,10 +107,10 @@ final class AnnotationRangeDataTest extends TestCase
     {
         $calls = [
             static function () use ($tree, $sidecar): void {
-                Carve::validateTree($tree, ['annotations' => $sidecar]);
+                Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['annotations' => $sidecar]));
             },
             static function () use ($tree, $sidecar): void {
-                Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR), ['annotations' => $sidecar]);
+                Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR), ...Opts::tree(['annotations' => $sidecar]));
             },
         ];
         foreach ($calls as $call) {

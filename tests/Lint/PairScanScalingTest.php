@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\NodeRulesA;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PairScanScalingTest extends TestCase
@@ -18,7 +19,7 @@ final class PairScanScalingTest extends TestCase
         self::assertSame([], NodeRulesA::pairRanges($small, '_', 'djot-emphasis-underscore'));
         self::assertSame([], NodeRulesA::pairRanges($large, '_', 'djot-emphasis-underscore'));
         $options = ['rules' => ['djot-emphasis-underscore' => 'on']];
-        self::assertSame([], Carve::lint($large . "\n", $options));
+        self::assertSame([], Carve::lint($large . "\n", Opts::of($options)));
 
         $smallTime = self::bestTime(static fn (): array => NodeRulesA::pairRanges($small, '_', 'djot-emphasis-underscore'));
         $largeTime = self::bestTime(static fn (): array => NodeRulesA::pairRanges($large, '_', 'djot-emphasis-underscore'));

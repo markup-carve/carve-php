@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -36,7 +37,7 @@ final class AttributeEdgeRenderTest extends RenderTestCase
     #[DataProvider('emptyIdProvider')]
     public function testEmptyAuthoredIdIsWritten(string $source, string $expected, array $options = []): void
     {
-        self::assertSame($expected, Carve::toHtml($source, $options));
+        self::assertSame($expected, Carve::toHtml($source, ...Opts::render($options)));
     }
 
     /**

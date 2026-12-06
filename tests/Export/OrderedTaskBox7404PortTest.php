@@ -24,7 +24,7 @@ final class OrderedTaskBox7404PortTest extends TestCase
 
     private static function ansi(string $source): string
     {
-        return (new AnsiExporter())->export(Carve::parse($source), ['useColors' => false])->output;
+        return (new AnsiExporter(useColors: false))->export(Carve::parse($source))->output;
     }
 
     public function testWritesTheTicketInputInMarkdown(): void

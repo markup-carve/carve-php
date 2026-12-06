@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -52,6 +53,6 @@ final class DeletionRoundTripPortTest extends TestCase
         $markdown = Carve::writeTo('markdown', Carve::parse($source));
 
         self::assertSame("delete ~~del~~ here\n", $markdown);
-        self::assertSame("delete {-del-} here\n", Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        self::assertSame("delete {-del-} here\n", Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

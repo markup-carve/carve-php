@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,7 +56,7 @@ final class DjotHeadingSection7542Test extends TestCase
     #[DataProvider('headings')]
     public function testHeadingAttributes(string $input, string $expected, array $messages): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame($messages, array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->message, $result->diagnostics));
@@ -67,7 +68,7 @@ final class DjotHeadingSection7542Test extends TestCase
 
     public function testReportsTheEventHandlerOfAnyElement(): void
     {
-        $result = Carve::importDocument("{.a onclick=x}\np\n", ['from' => 'djot']);
+        $result = Carve::importDocument("{.a onclick=x}\np\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("{.a}\np\n", $result->source);
         self::assertSame('Attribute onclick dropped: an event handler', $result->diagnostics[0]->message);

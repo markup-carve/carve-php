@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
@@ -30,9 +30,9 @@ final class PlainTableCellParityTest extends TestCase
   </tbody>
 </table>
 HTML;
-        self::assertSame($expected, Carve::render($source));
+        self::assertSame($expected, Engine::render($source));
 
-        $table = Carve::parse($source)->children[0] ?? null;
+        $table = Engine::parse($source)->children[0] ?? null;
         self::assertInstanceOf(Node::class, $table);
         $body = $table->children[1] ?? null;
         self::assertInstanceOf(Node::class, $body);

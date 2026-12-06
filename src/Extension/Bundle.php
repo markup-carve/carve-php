@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 /**
  * Provisional (extensions.md). The registrations of one or more standard extensions: pass the bundle in the
- * `extensions` option, and its transforms to `Carve::renderWithDocumentTransforms()` (C2-X-053).
+ * `extensions` option, and its transforms to `Engine::renderWithDocumentTransforms()` (C2-X-053).
  */
 final class Bundle implements ExtensionProvider
 {

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,13 +67,13 @@ final class SpoilerSlotsTest extends TestCase
     public function testRendersAndRoundTripsWithoutASlot(string $source, string $html, string $mode): void
     {
         $options = ['extensions' => [Spoiler::bundle()]] + ($mode === '' ? [] : ['mode' => $mode]);
-        $json = Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]);
+        $json = Carve::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]]));
         self::assertStringNotContainsString('"slots":{', $json);
 
-        self::assertSame($html, trim(Carve::render($source, $options)));
-        $read = Carve::decodeTree($json, ['extensions' => [Spoiler::bundle()]]);
-        self::assertSame($html, trim(Carve::render($read, $options)));
-        self::assertSame($source, Carve::write($read));
+        self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
+        $read = Carve::decodeTree($json, ...Opts::tree(['extensions' => [Spoiler::bundle()]]));
+        self::assertSame($html, trim(Carve::render(Opts::doc($read), ...Opts::render($options))));
+        self::assertSame($source, Carve::write(Opts::doc($read)));
     }
 
     /**
@@ -82,7 +83,7 @@ final class SpoilerSlotsTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]])), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::withoutPositions($tree);
 

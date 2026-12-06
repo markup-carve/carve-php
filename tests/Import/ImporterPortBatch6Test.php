@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class ImporterPortBatch6Test extends TestCase
      */
     public function testClosedDivAfterASublistLoosensTheList(): void
     {
-        $source = Carve::importDocument("- one\n\n  - two\n\n  ::: d\n  x\n  :::\n- next\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- one\n\n  - two\n\n  ::: d\n  x\n  :::\n- next\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- one\n\n  - two\n\n  ::: d\n  x\n  :::\n\n- next\n", $source);
         $this->assertSame(
@@ -34,7 +35,7 @@ final class ImporterPortBatch6Test extends TestCase
     #[DataProvider('divFenceProvider')]
     public function testDivClosingFenceInAList(string $input, bool $loose): void
     {
-        $html = Carve::toHtml(Carve::importDocument($input, ['from' => 'djot'])->source);
+        $html = Carve::toHtml(Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
 
         $this->assertSame($loose, str_contains($html, '<p>c</p>'), $html);
     }
@@ -58,7 +59,7 @@ final class ImporterPortBatch6Test extends TestCase
      */
     public function testStrictDjotKeepsALabeledFenceInline(): void
     {
-        $source = Carve::importDocument("``` php [Example]\ncode\n```\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("``` php [Example]\ncode\n```\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("` php [Example]\ncode\n`\n", $source);
         $this->assertSame("<p><code> php [Example]\ncode\n</code></p>", Carve::toHtml($source));
@@ -66,10 +67,13 @@ final class ImporterPortBatch6Test extends TestCase
 
     public function testFenceInfoWithoutSpaceStillOpensCode(): void
     {
-        $this->assertSame("```php\ncode\n```\n", Carve::importDocument("``` php\ncode\n```\n", ['from' => 'djot'])->source);
+        $this->assertSame(
+            "```php\ncode\n```\n",
+            Carve::importDocument("``` php\ncode\n```\n", ...Opts::import(['from' => 'djot']))->source,
+        );
         $this->assertSame(
             "- a\n\n  ` php [E]\n  code\n  `\n",
-            Carve::importDocument("- a\n\n  ``` php [E]\n  code\n  ```\n", ['from' => 'djot'])->source,
+            Carve::importDocument("- a\n\n  ``` php [E]\n  code\n  ```\n", ...Opts::import(['from' => 'djot']))->source,
         );
     }
 
@@ -79,7 +83,7 @@ final class ImporterPortBatch6Test extends TestCase
     #[DataProvider('continuedTitleProvider')]
     public function testEscapedDelimiterEndsATitleLine(string $from, string $input, string $title, string $source): void
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
 
         $this->assertStringEndsWith('<p><a href="/u" title="' . $title . '">foo</a></p>', Carve::render($result->tree));
         $this->assertSame($source, $result->source);
@@ -107,7 +111,7 @@ final class ImporterPortBatch6Test extends TestCase
      */
     public function testEscapeAtTheEndOfAnUnclosedTitle(): void
     {
-        $result = Carve::importDocument("[foo]: /u 'a\\'\n\n[foo]\n", ['from' => 'markdown']);
+        $result = Carve::importDocument("[foo]: /u 'a\\'\n\n[foo]\n", ...Opts::import(['from' => 'markdown']));
 
         $this->assertSame("<p>[foo]: /u 'a'</p>\n<p>[foo]</p>", Carve::render($result->tree));
     }
@@ -116,7 +120,7 @@ final class ImporterPortBatch6Test extends TestCase
     {
         $input = "[foo]: /u 'a\\'\nb'\n[foo]: /v 'c\\'\nd'\n\n[foo]\n";
 
-        $this->assertSame("[foo](/u \"a' b\")\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame("[foo](/u \"a' b\")\n", Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     /**
@@ -128,7 +132,7 @@ final class ImporterPortBatch6Test extends TestCase
         $open = $delimiter === ')' ? '(' : $delimiter;
         $input = "[z]: /u {$open}a\\{$delimiter}\nhttps://a.com/x\\{$delimiter}\ny\n\n[z]\n";
 
-        $this->assertStringContainsString($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertStringContainsString($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     /**
@@ -149,7 +153,7 @@ final class ImporterPortBatch6Test extends TestCase
 
         $this->assertStringContainsString(
             "[https://a.com/a\\\\)b](https://a.com/a\\\\\\)b))\ny",
-            Carve::importDocument($input, ['from' => 'gfm'])->source,
+            Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source,
         );
     }
 
@@ -157,24 +161,27 @@ final class ImporterPortBatch6Test extends TestCase
     {
         $input = "[a]: /u\n[x]: /v\\'\ny\n\n[a]\n";
 
-        $this->assertStringEndsWith("[x]: /v'\n", Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertStringEndsWith("[x]: /v'\n", Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testRawHtmlKeepsALineEndEscape(): void
     {
         $input = "<div>\n<script>x = 'it\\'\ny'</script>\n</div>\n\n[a]: /u\n";
 
-        $this->assertStringContainsString("x = 'it\\'\ny'", Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertStringContainsString("x = 'it\\'\ny'", Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testLineEndEscapesOutsideTitlesStay(): void
     {
-        $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ['from' => 'gfm'])->source);
-        $this->assertSame("```\nx 'a\\'\nb'\n```\n", Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ['from' => 'gfm'])->source);
+        $this->assertSame("text \\'\nmore\n", Carve::importDocument("text \\'\nmore\n", ...Opts::import(['from' => 'gfm']))->source);
+        $this->assertSame(
+            "```\nx 'a\\'\nb'\n```\n",
+            Carve::importDocument("```\nx 'a\\'\nb'\n```\n", ...Opts::import(['from' => 'gfm']))->source,
+        );
         // carve#7258: the shortcut reference and its definition keep their CommonMark form.
         $this->assertSame(
             "[foo]\n\n[foo]: /u \"a\\\\\"\n",
-            Carve::importDocument("[foo]: /u 'a\\\\'\n\n[foo]\n", ['from' => 'markdown'])->source,
+            Carve::importDocument("[foo]: /u 'a\\\\'\n\n[foo]\n", ...Opts::import(['from' => 'markdown']))->source,
         );
     }
 
@@ -183,7 +190,7 @@ final class ImporterPortBatch6Test extends TestCase
      */
     public function testAdjacentClassGroupsKeepBothClasses(): void
     {
-        $source = Carve::importDocument("word{class=a}{class=b}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("word{class=a}{class=b}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("[word]{.a .b}\n", $source);
         $this->assertSame('<p><span class="a b">word</span></p>', Carve::toHtml($source));
@@ -192,7 +199,7 @@ final class ImporterPortBatch6Test extends TestCase
     #[DataProvider('attributeGroupProvider')]
     public function testAttributeGroupsMergeAsDjotJs(string $input, string $source): void
     {
-        $this->assertSame($source, Carve::importDocument($input, ['from' => 'djot'])->source);
+        $this->assertSame($source, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 
     /**

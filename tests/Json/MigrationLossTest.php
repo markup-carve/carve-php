@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -112,7 +113,7 @@ final class MigrationLossTest extends TestCase
     private static function diagnostics(array $tree): array
     {
         /** @var array{diagnostics: array<array{code: string, severity: string, channel: string, path: string}>} $result */
-        $result = Carve::migrateTree($tree);
+        $result = Carve::migrateTree(Opts::json($tree));
 
         return $result['diagnostics'];
     }

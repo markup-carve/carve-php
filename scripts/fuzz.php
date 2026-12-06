@@ -6,12 +6,12 @@ declare(strict_types=1);
  * Property fuzzing of parse, render, AST JSON, fmt, lint, the writers and the importers.
  *
  *   php scripts/fuzz.php run [--seed=N] [--count=N] [--kinds=bytes,soup,doc,mutant,nest] [--out=DIR] [--timeout=S]
- *   php scripts/fuzz.php scale        time every nesting shape and generated documents at doubling sizes
+ *   php scripts/fuzz.php scale time every nesting shape and generated documents at doubling sizes
  *   php scripts/fuzz.php replay SEED KIND INDEX [--print]
- *   php scripts/fuzz.php check FILE [--draw=NAME]   run the properties on one file with one render draw
- *   php scripts/fuzz.php minimize SEED KIND INDEX SIGNATURE-PREFIX [DETAIL]   the smallest input with that find
- *   php scripts/fuzz.php smoke        a short run for CI: exits 1 on any crash, hang, memory or time find
- *   php scripts/fuzz.php options-check   validate and enumerate the render option draws
+ *   php scripts/fuzz.php check FILE [--draw=NAME] run the properties on one file with one render draw
+ *   php scripts/fuzz.php minimize SEED KIND INDEX SIGNATURE-PREFIX [DETAIL] the smallest input with that find
+ *   php scripts/fuzz.php smoke a short run for CI: exits 1 on any crash, hang, memory or time find
+ *   php scripts/fuzz.php options-check validate and enumerate the render option draws
  *
  * CARVE_FUZZ_SLOW multiplies the time budget of a find (500 ms of CPU time per 32 KB of input).
  *
@@ -19,13 +19,16 @@ declare(strict_types=1);
  * of its own (crash, memory, hang). Finds are grouped by signature in DIR/finds.json with the smallest input per group.
  */
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
 use MarkupCarve\Carve\Test\Support\FuzzProperties;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+/**
+ * @var array
+ */
 const PHP_FLAGS = ['-d', 'memory_limit=128M', '-d', 'pcov.enabled=0', '-d', 'display_errors=stderr', '-d', 'xdebug.mode=off', '-d', 'opcache.enable_cli=1', '-d', 'zend.assertions=-1'];
 
 /**
@@ -79,6 +82,7 @@ function options(array $argv): array
 
 /**
  * One entry per public render value, plus host values and combinations that need a concrete shape.
+ *
  * @return array<string, array<string, mixed>>
  */
 function renderDraws(): array
@@ -114,7 +118,9 @@ function renderDraws(): array
         'idPrefix' => ['idPrefix' => 'fuzz-'],
         'combined-layout' => ['roundtrip' => true, 'headingShift' => 2, 'headingIds' => 'ascii-lower', 'xhtml' => true],
         'combined-safe' => [
-            'profile' => 'comment', 'rawHtml' => false, 'stripAuthoredStyle' => true,
+            'profile' => 'comment',
+            'rawHtml' => false,
+            'stripAuthoredStyle' => true,
             'urlPolicy' => ['allow' => ['https']],
         ],
         'combined-extension' => ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard'], 'mode' => 'static'],
@@ -123,7 +129,9 @@ function renderDraws(): array
     return $draws;
 }
 
-/** @return array{string, array<string, mixed>} */
+/**
+ * @return array{string, array<string, mixed>}
+ */
 function renderDraw(int $seed, string $kind, int $index): array
 {
     $draws = renderDraws();
@@ -134,7 +142,9 @@ function renderDraw(int $seed, string $kind, int $index): array
     return [$name, $draws[$name]];
 }
 
-/** @param array<string, mixed> $renderOptions */
+/**
+ * @param array<string, mixed> $renderOptions
+ */
 function printableRenderOptions(array $renderOptions): string
 {
     $values = array_map(static fn (mixed $value): mixed => $value instanceof Closure ? 'identity callback' : $value, $renderOptions);
@@ -151,21 +161,24 @@ function checkRenderDraws(): int
             $covered[$key] = true;
         }
         try {
-            Carve::toHtml("Hello\n", $values);
+            Engine::toHtml("Hello\n", $values);
         } catch (Throwable $error) {
             fwrite(STDERR, $name . ': ' . $error->getMessage() . "\n");
+
             return 1;
         }
     }
     foreach (Tables::OPTIONS as $name => $spec) {
         if (array_intersect(['render', 'resolve'], (array)$spec['readBy']) !== [] && !isset($covered[$name])) {
             fwrite(STDERR, 'render option has no draw: ' . $name . "\n");
+
             return 1;
         }
     }
     foreach (['xhtml', 'stripAuthoredStyle', 'xrefDisplay', 'idPrefix'] as $name) {
         if (!isset($covered[$name])) {
             fwrite(STDERR, 'render option has no draw: ' . $name . "\n");
+
             return 1;
         }
     }
@@ -197,9 +210,18 @@ function worker(int $seed, string $kind, int $start, int $count, string $status,
         writeStatus($status, $i . ' ' . microtime(true));
         [$draw, $renderOptions] = renderDraw($seed, $kind, $i);
         foreach ($props->check($input, $renderOptions) as [$property, $signature, $detail]) {
-            fwrite($out, json_encode(['seed' => $seed, 'kind' => $kind, 'index' => $i, 'property' => $property,
-                'signature' => $signature, 'detail' => $detail, 'draw' => $draw,
-                'options' => printableRenderOptions($renderOptions), 'size' => strlen($input)], JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
+            fwrite($out, json_encode([
+
+                'seed' => $seed,
+                'kind' => $kind,
+                'index' => $i,
+                'property' => $property,
+                'signature' => $signature,
+                'detail' => $detail,
+                'draw' => $draw,
+                'options' => printableRenderOptions($renderOptions),
+                'size' => strlen($input),
+            ], JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
         }
         // memory_limit counts the chunks the allocator keeps after earlier inputs: after 75 deep inputs a worker held
         // 124 MB of them for 7 MB in use, and the next input died at 128M although it needs 35 MB alone.
@@ -211,6 +233,7 @@ function worker(int $seed, string $kind, int $start, int $count, string $status,
 
 /**
  * Runs `$count` inputs of one kind in workers, restarting after a dead or hung worker; returns the finds.
+ *
  * @return array<array<string, mixed>>
  */
 function drive(int $seed, string $kind, int $count, string $dir, float $timeout): array
@@ -222,8 +245,10 @@ function drive(int $seed, string $kind, int $count, string $dir, float $timeout)
     $start = 0;
     while ($start < $count) {
         file_put_contents($status, '');
-        $cmd = array_merge([PHP_BINARY], PHP_FLAGS, [__FILE__, 'worker', (string)$seed, $kind, (string)$start,
-            (string)($count - $start), $status, $findsFile]);
+        $cmd = array_merge([PHP_BINARY], PHP_FLAGS, [
+            __FILE__, 'worker', (string)$seed, $kind, (string)$start,
+            (string)($count - $start), $status, $findsFile,
+        ]);
         $proc = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
         $code = -1;
         $since = microtime(true) + 60;
@@ -245,6 +270,7 @@ function drive(int $seed, string $kind, int $count, string $dir, float $timeout)
             if (microtime(true) - $since > $timeout) {
                 $hung = true;
                 proc_terminate($proc, 9);
+
                 break;
             }
             usleep(50000);
@@ -258,9 +284,18 @@ function drive(int $seed, string $kind, int $count, string $dir, float $timeout)
         }
         $at = preg_match('/^(\d+) /', $line, $m) ? (int)$m[1] : $start;
         [$draw, $renderOptions] = renderDraw($seed, $kind, $at);
-        $finds[] = ['seed' => $seed, 'kind' => $kind, 'index' => $at, 'property' => 'worker',
-            'signature' => $hung ? 'hang' : deathSignature($stderr, $code), 'detail' => substr(trim($stderr), 0, 300),
-            'draw' => $draw, 'options' => printableRenderOptions($renderOptions), 'size' => strlen(inputAt($seed, $kind, $at))];
+        $finds[] = [
+
+            'seed' => $seed,
+            'kind' => $kind,
+            'index' => $at,
+            'property' => 'worker',
+            'signature' => $hung ? 'hang' : deathSignature($stderr, $code),
+            'detail' => substr(trim($stderr), 0, 300),
+            'draw' => $draw,
+            'options' => printableRenderOptions($renderOptions),
+            'size' => strlen(inputAt($seed, $kind, $at)),
+        ];
         $start = $at + 1;
     }
     foreach (file($findsFile, FILE_IGNORE_NEW_LINES) ?: [] as $row) {
@@ -287,6 +322,7 @@ function deathSignature(string $stderr, int $code): string
 
 /**
  * Crash class: what this lane fixes rather than files.
+ *
  * @param array<string, mixed> $find
  */
 function severe(array $find): bool
@@ -339,8 +375,17 @@ function run(array $opts): int
     $severe = 0;
     foreach ($groups as $signature => $g) {
         $s = $g['smallest'];
-        printf("%s %5d  %s  [replay %d %s %d, options %s, %d bytes]\n", $g['severe'] ? '!!' : '  ', $g['count'], $signature, $s['seed'],
-            $s['kind'], $s['index'], $s['options'], $s['size']);
+        printf(
+            "%s %5d  %s  [replay %d %s %d, options %s, %d bytes]\n",
+            $g['severe'] ? '!!' : '  ',
+            $g['count'],
+            $signature,
+            $s['seed'],
+            $s['kind'],
+            $s['index'],
+            $s['options'],
+            $s['size'],
+        );
         $severe += $g['severe'] ? 1 : 0;
     }
     printf("%d causes (%d crash class) in %.1f s; %s\n", count($groups), $severe, microtime(true) - $started, $file);
@@ -355,19 +400,23 @@ function run(array $opts): int
 function scale(array $opts): int
 {
     $ops = [
-        'parse' => static fn (string $s) => Carve::parse($s),
-        'html' => static fn (string $s) => Carve::toHtml($s),
-        'json' => static fn (string $s) => Carve::render(Carve::decodeTree(Carve::toJson($s))),
-        'fmt' => static fn (string $s) => Carve::format($s),
-        'lint' => static fn (string $s) => Carve::lint($s),
-        'markdown' => static fn (string $s) => Carve::writeTo('markdown', Carve::parse($s)),
-        'import-html' => static fn (string $s) => Carve::importHtml(Carve::toHtml($s)),
-        'import-md' => static fn (string $s) => Carve::importDocument($s, ['from' => 'markdown']),
+        'parse' => static fn (string $s) => Engine::parse($s),
+        'html' => static fn (string $s) => Engine::toHtml($s),
+        'json' => static fn (string $s) => Engine::render(Engine::decodeTree(Engine::toJson($s))),
+        'fmt' => static fn (string $s) => Engine::format($s),
+        'lint' => static fn (string $s) => Engine::lint($s),
+        'markdown' => static fn (string $s) => Engine::writeTo('markdown', Engine::parse($s)),
+        'import-html' => static fn (string $s) => Engine::importHtml(Engine::toHtml($s)),
+        'import-md' => static fn (string $s) => Engine::importDocument($s, ['from' => 'markdown']),
         // The source as one text node: the writer escapes what a parse would have read as nodes.
-        'write-text' => static fn (string $s) => Carve::write(['type' => 'document', 'children' => [
-            ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => trim($s)]]],
-        ]]),
-        'import-djot' => static fn (string $s) => Carve::importDocument($s, ['from' => 'djot']),
+        'write-text' => static fn (string $s) => Engine::write([
+
+            'type' => 'document',
+            'children' => [
+                ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => trim($s)]]],
+            ],
+        ]),
+        'import-djot' => static fn (string $s) => Engine::importDocument($s, ['from' => 'djot']),
     ];
     $shapes = [];
     for ($shape = 0; $shape < 14; $shape++) {
@@ -457,9 +506,15 @@ function minimize(string $input, string $prefix, string $detail = '', string $dr
             // A hang or a dead worker is tested as it was found: in a process of its own, under the worker's limits.
             $file = tempnam(sys_get_temp_dir(), 'carve-fuzz-min');
             file_put_contents((string)$file, $candidate);
-            $cmd = array_merge(['timeout', '30', PHP_BINARY], PHP_FLAGS, [__FILE__, 'check', (string)$file,
-                '--draw=' . $draw, '--signature-prefix=' . $prefix, '--detail=' . $detail]);
-            $proc = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+            $cmd = array_merge(['timeout', '30', PHP_BINARY], PHP_FLAGS, [
+                __FILE__, 'check', (string)$file,
+                '--draw=' . $draw, '--signature-prefix=' . $prefix, '--detail=' . $detail,
+            ]);
+            $proc = proc_open(
+                $cmd,
+                [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+                $pipes,
+            );
 
             return is_resource($proc) && proc_close($proc) !== 0;
         }

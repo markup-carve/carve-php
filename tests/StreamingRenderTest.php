@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -21,9 +22,9 @@ final class StreamingRenderTest extends TestCase
             $chunks = [];
             $outcome = Carve::tryRenderHtmlStreaming($row['input'], static function (string $html) use (&$chunks): void {
                 $chunks[] = $html;
-            }, $options);
+            }, ...Opts::render($options));
             self::assertSame('complete', $outcome, $row['case']);
-            self::assertSame([Carve::render($row['input'], $options)], $chunks, $row['case']);
+            self::assertSame([Carve::render(Opts::doc($row['input']), ...Opts::render($options))], $chunks, $row['case']);
         }
     }
 

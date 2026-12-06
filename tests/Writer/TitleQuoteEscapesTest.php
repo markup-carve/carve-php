@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -17,7 +18,7 @@ final class TitleQuoteEscapesTest extends TestCase
     public function testImportsALinkTitleInAnAdmonitionTitle(): void
     {
         $html = '<aside class="admonition note"><p class="admonition-title"><a href="/x" title="t">l</a></p><p>b</p></aside>';
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         self::assertSame("::: note \"[l](/x \\\"t\\\")\"\nb\n:::\n", $result->source);
         self::assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
         self::assertSame($result->source, Carve::format((string)$result->source));
@@ -26,7 +27,7 @@ final class TitleQuoteEscapesTest extends TestCase
     public function testImportsAQuotedCodeSpanWithOneLoss(): void
     {
         $html = '<aside class="admonition note"><p class="admonition-title"><code>x"y</code> <strong>s</strong> tail</p><p>b</p></aside>';
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         self::assertSame("::: note \"`x\\\"y` *s* tail\"\nb\n:::\n", $result->source);
         self::assertSame([['field-unspellable', '/children/0/title/0/value']], self::entries($result->diagnostics));
     }
@@ -67,7 +68,7 @@ final class TitleQuoteEscapesTest extends TestCase
     #[DataProvider('markupTitles')]
     public function testMarkupQuotesTakeABackslash(string $source, string $title, string $expected, string $code): void
     {
-        $result = Carve::writeWithDiagnostics(self::titled($source, $title));
+        $result = Carve::writeWithDiagnostics(Opts::doc(self::titled($source, $title)));
         self::assertSame($expected, $result->source);
         self::assertSame([$code], array_map(static fn ($d): string => $d->code, $result->diagnostics));
     }
@@ -115,7 +116,7 @@ final class TitleQuoteEscapesTest extends TestCase
     #[DataProvider('quotedCodeTitles')]
     public function testSiblingsOfAQuotedCodeSpanReadBack(string $source, string $title, string $expected, string $path): void
     {
-        $result = Carve::writeWithDiagnostics(self::titled($source, $title));
+        $result = Carve::writeWithDiagnostics(Opts::doc(self::titled($source, $title)));
         self::assertSame($expected, $result->source);
         self::assertSame([['field-unspellable', $path]], self::entries($result->diagnostics));
     }

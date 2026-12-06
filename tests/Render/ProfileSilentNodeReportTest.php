@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -85,7 +86,7 @@ final class ProfileSilentNodeReportTest extends TestCase
     #[DataProvider('cases')]
     public function testSilentNodesAreReported(string $input, string $profile, string $html, array $reports): void
     {
-        $result = Carve::renderWithDiagnostics($input, ['profile' => $profile]);
+        $result = Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => $profile]));
 
         self::assertSame($html, $result->html);
         $got = [];
@@ -102,7 +103,10 @@ final class ProfileSilentNodeReportTest extends TestCase
 
     public function testMaxLossesKeepsTheFirstLossInSourceOrder(): void
     {
-        $result = Carve::renderWithDiagnostics("> # H\n>\n> %%%\n> x\n> %%%\n", ['profile' => 'comment', 'maxLosses' => 1]);
+        $result = Carve::renderWithDiagnostics(
+            "> # H\n>\n> %%%\n> x\n> %%%\n",
+            ...Opts::render(['profile' => 'comment', 'maxLosses' => 1]),
+        );
 
         self::assertCount(1, $result->diagnostics);
         self::assertSame(2, $result->diagnostics[0]->startOffset);

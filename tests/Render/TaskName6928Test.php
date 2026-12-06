@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +29,7 @@ final class TaskName6928Test extends TestCase
 
     public function testWhitespaceOnlyLocalizedNameUsesEnglishDefault(): void
     {
-        $html = Carve::toHtml('- [x] %% hidden', ['labels' => ['task' => "\u{00A0}"]]);
+        $html = Carve::toHtml('- [x] %% hidden', ...Opts::render(['labels' => ['task' => "\u{00A0}"]]));
 
         self::assertStringContainsString('checked disabled aria-label="Task"', $html);
     }

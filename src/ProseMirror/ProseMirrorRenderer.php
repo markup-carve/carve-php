@@ -6,8 +6,12 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 
@@ -38,13 +42,13 @@ final class ProseMirrorRenderer
     private array $mapping;
 
     /**
-     * @param array<string, mixed> $options `urlPolicy`, as for `Carve::render()`; `mapping`, the host's own
-     *   ProseMirror nodes and marks (docs/prosemirror.md).
+     * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
+     * @param \MarkupCarve\Carve\Generated\Option\UrlPolicy|null $urlPolicy As for `Carve::render()`.
      */
-    public function __construct(array $options = [])
+    public function __construct(?array $mapping = null, ?TypedUrlPolicy $urlPolicy = null)
     {
-        $this->options = Options::from(array_intersect_key($options, ['urlPolicy' => true]));
-        $this->mapping = Kit::mapping($options['mapping'] ?? null);
+        $this->options = Options::from($urlPolicy === null ? [] : ['urlPolicy' => $urlPolicy->toArray()]);
+        $this->mapping = Kit::mapping($mapping);
     }
 
     /**
@@ -60,21 +64,24 @@ final class ProseMirrorRenderer
     /**
      * The ProseMirror `doc` of `$tree`.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A `document` tree, or its decoded AST JSON.
-     *
+     * @return array<string, mixed>
+     */
+    public function render(Document $tree): array
+    {
+        return $this->renderTree(TypedSources::internal($tree));
+    }
+
+    /**
      * @throws \InvalidArgumentException
      *
      * @return array<string, mixed>
      */
-    public function render(Node|array $tree): array
+    private function renderTree(Node $tree): array
     {
-        if (is_array($tree) && ($tree['type'] ?? null) !== 'document') {
-            throw new InvalidArgumentException('ProseMirrorRenderer expects a Carve document tree');
-        }
         // A copy, resolved as `Carve::render()` resolves its input (C2-T-005).
-        $resolve = Closure::bind(static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, false), null, Carve::class);
+        $resolve = Closure::bind(static fn (Node $t, Options $o): array => Engine::resolvedTree($t, $o, false), null, Engine::class);
         [$doc] = $resolve($tree, Options::from([]));
-        $tree = Kit::map(Kit::decode(Carve::encodeTree($doc)));
+        $tree = Kit::map(Kit::decode(Engine::encodeTree($doc)));
         if (($tree['type'] ?? null) !== 'document') {
             throw new InvalidArgumentException('ProseMirrorRenderer expects a Carve document tree');
         }
@@ -108,10 +115,10 @@ final class ProseMirrorRenderer
     /**
      * `render()` as JSON, for the editor's `setContent()`.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param int $flags
      */
-    public function renderJson(Node|array $tree, int $flags = 0): string
+    public function renderJson(Document $tree, int $flags = 0): string
     {
         return Kit::encode($this->render($tree), $flags);
     }
@@ -120,13 +127,13 @@ final class ProseMirrorRenderer
      * The ProseMirror `doc` of Carve source.
      *
      * @param string $source
-     * @param array<string, mixed> $options Passed to `Carve::parse()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::parse()`.
      *
      * @return array<string, mixed>
      */
-    public function renderSource(string $source, array $options = []): array
+    public function renderSource(string $source, ?TypedOptions $options = null): array
     {
-        return $this->render(Carve::parse($source, $options));
+        return $this->renderTree(Engine::rememberSource(Engine::parse($source, $options ?? []), $source));
     }
 
     private function denied(mixed $url): bool

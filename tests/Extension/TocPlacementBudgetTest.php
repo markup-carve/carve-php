@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -57,7 +58,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testPlacementsStayLinearAndKeepANamedNav(int $k): void
     {
         $input = self::source($k);
-        $html = Carve::render($input, self::options());
+        $html = Carve::render($input, ...Opts::render(self::options()));
         $full = substr_count($html, self::FIRST_ENTRY);
         $empty = substr_count($html, self::EMPTY_NAV);
         self::assertSame($k, substr_count($html, self::NAV));
@@ -67,7 +68,7 @@ final class TocPlacementBudgetTest extends TestCase
         } else {
             self::assertGreaterThan(0, $empty);
         }
-        $control = Carve::render(self::source(1), self::options());
+        $control = Carve::render(Opts::doc(self::source(1)), ...Opts::render(self::options()));
         $oneNav = substr($control, 0, (int)strpos($control, '</nav>') + 6);
         self::assertLessThanOrEqual(max(1_000_000, 8 * strlen($input)), $full * strlen($oneNav));
         self::assertLessThanOrEqual(1_000_000 + 16 * strlen($input), strlen($html));
@@ -76,7 +77,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testBoundsTheFallbackWithoutARenderer(): void
     {
         $input = self::source(300);
-        $html = Carve::render($input, ['extensions' => [Navigation::tocPlacement()]]);
+        $html = Carve::render($input, ...Opts::render(['extensions' => [Navigation::tocPlacement()]]));
         self::assertSame(300, substr_count($html, '<div class="toc">'));
         self::assertGreaterThan(0, substr_count($html, self::FIRST_ENTRY));
         self::assertLessThanOrEqual(1_000_000 + 16 * strlen($input), strlen($html));
@@ -84,7 +85,7 @@ final class TocPlacementBudgetTest extends TestCase
 
     public function testDegradesSilently(): void
     {
-        $result = Carve::renderWithDiagnostics(self::source(300), self::options());
+        $result = Carve::renderWithDiagnostics(Opts::doc(self::source(300)), ...Opts::render(self::options()));
         self::assertGreaterThan(0, substr_count($result->html, self::EMPTY_NAV));
         self::assertSame([], $result->diagnostics);
     }
@@ -95,9 +96,9 @@ final class TocPlacementBudgetTest extends TestCase
         ini_set('memory_limit', '512M');
         $input = self::source(210);
         $noop = new DocumentTransform('noop', static fn ($view) => $view);
-        $copied = Carve::renderWithDocumentTransforms($input, [$noop], self::options())->html;
+        $copied = Carve::renderWithDocumentTransforms($input, [$noop], ...Opts::render(self::options()))->html;
         self::assertGreaterThan(0, substr_count($copied, self::EMPTY_NAV));
-        self::assertSame(Carve::render($input, self::options()), $copied);
+        self::assertSame(Carve::render($input, ...Opts::render(self::options())), $copied);
     }
 
     public function testChargesIndentationOfADeepList(): void
@@ -108,8 +109,8 @@ final class TocPlacementBudgetTest extends TestCase
         }
         $deep .= str_repeat("###### B\n\n", 1000);
         $input = str_repeat("::: toc\n:::\n\n", 100) . $deep;
-        $html = Carve::render($input, self::options());
-        $one = Carve::render("::: toc\n:::\n\n" . $deep, self::options());
+        $html = Carve::render($input, ...Opts::render(self::options()));
+        $one = Carve::render("::: toc\n:::\n\n" . $deep, ...Opts::render(self::options()));
         $nav = substr($one, 0, (int)strpos($one, '</nav>') + 6);
         self::assertGreaterThan(0, substr_count($html, self::EMPTY_NAV));
         self::assertLessThanOrEqual(max(1_000_000, 8 * strlen($input)), substr_count($html, '<li><a href="#H">') * strlen($nav));
@@ -121,7 +122,7 @@ final class TocPlacementBudgetTest extends TestCase
         $tree = json_decode(Carve::toJson(self::source(300)), true);
         $tree['srcByteLength'] = 1_000_000_000;
         $json = (string)json_encode($tree);
-        $html = Carve::render(Carve::decodeTree($json), self::options());
+        $html = Carve::render(Carve::decodeTree($json), ...Opts::render(self::options()));
         self::assertGreaterThan(0, substr_count($html, self::EMPTY_NAV));
         self::assertLessThanOrEqual(1_000_000 + 16 * strlen($json), strlen($html));
     }
@@ -129,7 +130,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testSharesTheBudgetAcrossWindowsAndNesting(): void
     {
         $input = "# A\n\n## B\n\n{depth=1}\n::: toc\n:::\n\n> ::: toc \"Contents\"\n> :::\n\n{from=2 to=2}\n::: toc\n:::\n";
-        $html = Carve::render($input, self::options());
+        $html = Carve::render($input, ...Opts::render(self::options()));
         self::assertSame(3, substr_count($html, '<nav class="toc"'));
         self::assertSame(2, substr_count($html, '<a href="#A">A</a>'));
         self::assertSame(2, substr_count($html, '<a href="#B">B</a>'));
@@ -137,7 +138,7 @@ final class TocPlacementBudgetTest extends TestCase
 
     public function testTransformsANestedPlacementFirst(): void
     {
-        $html = Carve::render("::: toc\n::: toc\n:::\n:::\n\n= A\n", self::options());
+        $html = Carve::render("::: toc\n::: toc\n:::\n:::\n\n= A\n", ...Opts::render(self::options()));
         self::assertSame(2, substr_count($html, '<nav class="toc"'));
         self::assertSame(2, substr_count($html, '<li><a href="#A">A</a></li>'));
         self::assertStringNotContainsString('<div class="toc">', $html);

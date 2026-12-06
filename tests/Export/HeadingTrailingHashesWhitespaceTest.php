@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Export;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -62,7 +63,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
                     ],
                 ],
             ];
-            self::assertSame("# a # b\n", (new MarkdownExporter())->export($tree)->output);
+            self::assertSame("# a # b\n", (new MarkdownExporter())->export(Opts::document($tree))->output);
         }
     }
 }

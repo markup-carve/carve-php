@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,11 +48,11 @@ final class AttributeLineFollowerKinds6180Test extends TestCase
         }
         $tree = ['type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $children]]];
 
-        self::assertSame($expected, Carve::write($tree));
+        self::assertSame($expected, Engine::write($tree));
     }
 
     public function testHtmlImportEscapesTheMarkerLines(): void
     {
-        self::assertSame("\\{loose}\n\\- a\n\\- b\n", Carve::importHtml("<p>{loose}\n- a\n- b</p>")->source);
+        self::assertSame("\\{loose}\n\\- a\n\\- b\n", Engine::importHtml("<p>{loose}\n- a\n- b</p>")->source);
     }
 }

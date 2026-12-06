@@ -131,6 +131,19 @@ $json = Carve::encodeTree($document);
 $document = Carve::decodeTree($json); // typed readonly Document
 ```
 
+## Other changed calls
+
+- `renderView()` returns a `RenderView` with the view's JSON in `$json`; its transient fields, such as a snippet copy's `origin`, are no interchange fields, so the view is not a `Document`.
+- `decodeTree()` and `validateTree()` take `Options` (only `extensions` is read) and the annotation-range sidecar as a separate argument. `validateTree()` takes a `Document` or the tree's JSON text.
+- `applyPatch($tree, $patch, $fingerprint, $options)` takes the fingerprint as its own argument.
+- `headingId($text, HeadingIds::Lower)` takes the mode as an enum; `migrateTree($json, $source)` takes JSON text and the optional original source.
+- `positionOf()` takes an integer offset.
+- `tableGrid()` returns the readonly rows and cells of a `Table`.
+- The exporters take `export(Document, ?Options)`; ANSI colors are a constructor switch: `new AnsiExporter(useColors: false)`.
+- An `OutputWriter` implements `write(Document $tree, ?Options $options = null): string`.
+- `ProseMirrorRenderer` takes `($mapping, $urlPolicy)` and renders a `Document`; `ProseMirrorToCarve` takes `($mapping)` and its `convert()` takes `Options`.
+- `Options(extensions: ...)` accepts bundles (`ExtensionProvider`) as well as single registrations.
+
 ## Diagnostics and errors
 
 Use `parseWithDiagnostics()`, `renderWithDiagnostics()`, `writeWithDiagnostics()`, and `formatWithDiagnostics()` when you need the typed result object and diagnostic channels. Ordinary calls retain the direct values shown above. Option refusal throws `OptionError`; invalid patches throw `PatchError` with the failing tree path in `$path` instead of `$pointer`. A region-mode refusal is an `OptionError` like other option refusals.

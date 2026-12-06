@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PreparedLintTest extends TestCase
@@ -24,7 +25,7 @@ final class PreparedLintTest extends TestCase
         self::assertSame([], Carve::lint($handle));
         self::assertSame([], Carve::lint($handle));
         self::assertSame($before, Carve::encodeTree($handle->document()));
-        self::assertSame(Carve::encodeTree(Carve::parse($source, ['headingIds' => 'lower'])), $before);
+        self::assertSame(Carve::encodeTree(Carve::parse($source, Opts::of(['headingIds' => 'lower']))), $before);
     }
 
     public function testLintOptionsBelongToPreparation(): void
@@ -32,7 +33,7 @@ final class PreparedLintTest extends TestCase
         $handle = Carve::prepareLint("Text.\n");
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('options belong to prepareLint');
-        Carve::lint($handle, ['upgrade' => true]);
+        Carve::lint($handle, Opts::of(['upgrade' => true]));
     }
 
     public function testPreparationRejectsAnExplicitRenderOnlyOption(): void
@@ -51,7 +52,10 @@ final class PreparedLintTest extends TestCase
         $rules = ['unresolved-reference-link' => RuleState::Off];
         $typed = new Options(rules: $rules);
 
-        self::assertEquals(Carve::lint($source, ['rules' => ['unresolved-reference-link' => 'off']]), Carve::lint($source, $typed));
+        self::assertEquals(
+            Carve::lint($source, Opts::of(['rules' => ['unresolved-reference-link' => 'off']])),
+            Carve::lint($source, Opts::of($typed)),
+        );
     }
 
     public function testPreparedAndDirectLintReportTheSameFindings(): void
@@ -80,7 +84,7 @@ final class PreparedLintTest extends TestCase
     {
         $source = "{{ part.crv }}\n";
         $resolver = static fn (array $request): array => ['text' => "[missing][]\n", 'id' => 'mem:' . $request['path']];
-        $direct = Carve::lint($source, ['includes' => ['resolver' => $resolver]]);
+        $direct = Carve::lint($source, Opts::of(['includes' => ['resolver' => $resolver]]));
         $handle = Carve::prepareLint($source, new Options(includes: new Includes($resolver)));
         $before = Carve::encodeTree($handle->document());
 

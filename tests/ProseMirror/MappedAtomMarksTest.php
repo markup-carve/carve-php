@@ -48,28 +48,28 @@ final class MappedAtomMarksTest extends TestCase
     public function testAtomInsideStrongHasNoInheritedMarksAndRoundTrips(): void
     {
         $mapping = self::mapping();
-        $loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource(self::SOURCE);
+        $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource(self::SOURCE);
         self::assertSame([self::EXPECTED], $loaded['content'][0]['content']);
 
         $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [self::EXPECTED]]]];
-        $source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc);
-        $roundTrip = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+        $source = (new ProseMirrorToCarve(mapping: $mapping))->convert($doc);
+        $roundTrip = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
         self::assertSame($doc['content'][0]['content'], $roundTrip['content'][0]['content']);
     }
 
     public function testMappingCanRequestSurroundingMarks(): void
     {
-        $loaded = (new ProseMirrorRenderer(['mapping' => self::mapping(true)]))->renderSource(self::SOURCE);
+        $loaded = (new ProseMirrorRenderer(mapping: self::mapping(true)))->renderSource(self::SOURCE);
         self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
     }
 
     public function testEmptyContentBearingNodeKeepsSurroundingMarks(): void
     {
         $mapping = ['nodes' => ['wrap' => ['as' => 'span', 'class' => 'wrap', 'content' => true]]];
-        $loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource("{*[]{.wrap}*}\n");
+        $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource("{*[]{.wrap}*}\n");
         self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
-        $source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($loaded);
-        $roundTrip = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+        $source = (new ProseMirrorToCarve(mapping: $mapping))->convert($loaded);
+        $roundTrip = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
         self::assertSame($loaded['content'][0]['content'], $roundTrip['content'][0]['content']);
     }
 
@@ -85,7 +85,7 @@ final class MappedAtomMarksTest extends TestCase
                 ],
             ],
         ];
-        $loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource(self::SOURCE);
+        $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource(self::SOURCE);
         self::assertSame('italic', $loaded['content'][0]['content'][0]['marks'][0]['type']);
         self::assertCount(1, $loaded['content'][0]['content'][0]['marks']);
     }

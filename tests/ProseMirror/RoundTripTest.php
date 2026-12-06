@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -75,14 +76,14 @@ final class RoundTripTest extends TestCase
         $failures = [];
         $types = [];
         foreach ($sources as $id => $source) {
-            $tree = Carve::parse($source);
-            $expected = json_decode(Carve::encodeTree($tree), true);
+            $tree = Engine::parse($source);
+            $expected = json_decode(Engine::encodeTree($tree), true);
             array_walk_recursive($expected, static function (mixed $value, string|int $key) use (&$types): void {
                 if ($key === 'type' && is_string($value)) {
                     $types[$value] = true;
                 }
             });
-            $json = $renderer->renderJson($tree);
+            $json = $renderer->renderJson(Carve::parse($source));
             $back = json_decode((string)json_encode($converter->toTree($json)), true);
             if (!TreeEquality::equal($expected, $back)) {
                 $failures[] = $id . ': tree';
@@ -90,7 +91,7 @@ final class RoundTripTest extends TestCase
                 continue;
             }
             try {
-                $direct = Carve::write($tree);
+                $direct = Engine::write($tree);
             } catch (CarveWriteError) {
                 continue;
             }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -92,17 +94,17 @@ final class WriterReadBackShapesTest extends TestCase
     public function testWritesTheCanonicalForm(string $source, string $expected): void
     {
         foreach ([[], ['normalize' => true]] as $options) {
-            $result = Carve::formatWithDiagnostics($source, $options);
+            $result = Carve::formatWithDiagnostics($source, Opts::of($options));
             self::assertSame($expected . "\n", $result->source);
             self::assertSame([], $result->diagnostics);
         }
         $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame($expected . "\n", $written->source);
         self::assertSame([], $written->diagnostics);
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($written->source)),
         ));
     }
 
@@ -113,7 +115,7 @@ final class WriterReadBackShapesTest extends TestCase
     {
         $comment = ['type' => 'comment', 'form' => 'line', 'value' => "x\n|"];
         $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '| '], $comment]];
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]]));
 
         self::assertSame("\\|  %% x |\n", $result->source);
         self::assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
@@ -136,7 +138,7 @@ final class WriterReadBackShapesTest extends TestCase
     public function testWritesImportedTreesThatReadBack(string $html, string $expected): void
     {
         $tree = Carve::importHtml($html)->tree;
-        $source = Carve::write($tree);
+        $source = Carve::write(Opts::doc($tree));
 
         self::assertSame($expected . "\n", $source);
         self::assertSame(trim(Carve::toHtml($source)), $html);

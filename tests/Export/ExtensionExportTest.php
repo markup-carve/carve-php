@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ExtensionExportTest extends TestCase
@@ -67,19 +68,22 @@ final class ExtensionExportTest extends TestCase
         $definition = self::inline()
             ->withExporter('markdown', static fn (Node $node, ExportHost $host): string => '[YouTube](' . $url . ')')
             ->withExporter('plain', static fn (Node $node, ExportHost $host): string => $url);
-        $tree = Carve::parse('Watch :embed[YouTube].', ['extensions' => [$definition]]);
+        $tree = Carve::parse('Watch :embed[YouTube].', Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree)->output);
-        $this->assertSame("Watch [YouTube]($url).\n", (new MarkdownExporter())->export($tree, ['extensions' => [$definition]])->output);
-        $this->assertSame("Watch $url.\n", (new PlainTextExporter())->export($tree, ['extensions' => [$definition]])->output);
+        $this->assertSame(
+            "Watch [YouTube]($url).\n",
+            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output,
+        );
+        $this->assertSame("Watch $url.\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
         $this->assertSame(
             "Watch $url.\n",
-            (new PlainTextExporter())->export($tree, ['extensions' => [new Bundle([$definition])]])->output,
+            (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [new Bundle([$definition])]]))->output,
         );
-        $this->assertSame("Watch YouTube.\n", (new AnsiExporter())->export($tree, ['extensions' => [$definition]])->output);
+        $this->assertSame("Watch YouTube.\n", (new AnsiExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
         $otherVersion = self::inline()->withExporter('markdown', static fn (): string => 'wrong');
         $otherVersion = new ExtensionDefinition($otherVersion->name, '2', exporters: $otherVersion->exporters);
-        $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree, ['extensions' => [$otherVersion]])->output);
+        $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$otherVersion]]))->output);
     }
 
     public function testTheMediaEmbedReproductionHasDifferentTargetOutput(): void
@@ -105,12 +109,12 @@ final class ExtensionExportTest extends TestCase
         $definition = $definition
             ->withExporter('markdown', static fn (Node $node, ExportHost $host): string => '[YouTube](' . $url . ')')
             ->withExporter('plain', static fn (Node $node, ExportHost $host): string => $url);
-        $tree = Carve::parse(':youtube[dQw4w9WgXcQ]', ['extensions' => [$definition]]);
+        $tree = Carve::parse(':youtube[dQw4w9WgXcQ]', Opts::of(['extensions' => [$definition]]));
 
         // carve#7068 (ruled): the `.` of a bare `www.` not after a letter or digit is escaped (CARVE-P11-060 U2).
         $this->assertSame(str_replace('www.', 'www\\.', $url) . "\n", (new MarkdownExporter())->export($tree)->output);
-        $this->assertSame("[YouTube]($url)\n", (new MarkdownExporter())->export($tree, ['extensions' => [$definition]])->output);
-        $this->assertSame($url . "\n", (new PlainTextExporter())->export($tree, ['extensions' => [$definition]])->output);
+        $this->assertSame("[YouTube]($url)\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
+        $this->assertSame($url . "\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
     }
 
     public function testBlockExportMayDelegateToTheCoreFallback(): void
@@ -118,24 +122,27 @@ final class ExtensionExportTest extends TestCase
         $definition = self::block()->withExporter('markdown', static function (Node $node, ExportHost $host): string {
             return "Title\n\n" . $host->fallback();
         });
-        $tree = Carve::parse("::: card\nDetails.\n:::\n", ['extensions' => [$definition]]);
+        $tree = Carve::parse("::: card\nDetails.\n:::\n", Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Details.\n", (new MarkdownExporter())->export($tree)->output);
-        $this->assertSame("Title\n\nDetails.\n", (new MarkdownExporter())->export($tree, ['extensions' => [$definition]])->output);
-        $this->assertSame("Details.\n", (new PlainTextExporter())->export($tree, ['extensions' => [$definition]])->output);
+        $this->assertSame(
+            "Title\n\nDetails.\n",
+            (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output,
+        );
+        $this->assertSame("Details.\n", (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
     }
 
     public function testStrictLossesOnlyReportsThePathTheExporterWrites(): void
     {
         $definition = self::block()->withExporter('markdown', static fn (): string => "Handled\n\n");
-        $tree = Carve::parse("::: card\n```=latex\n\\x\n```\n:::\n", ['extensions' => [$definition]]);
-        $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, [
+        $tree = Carve::parse("::: card\n```=latex\n\\x\n```\n:::\n", Opts::of(['extensions' => [$definition]]));
+        $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, Opts::of([
             'extensions' => [$definition],
             'strictLosses' => true,
-        ])->output);
+        ]))->output);
 
         $this->expectException(CarveExportError::class);
-        (new MarkdownExporter())->export($tree, ['strictLosses' => true]);
+        (new MarkdownExporter())->export($tree, Opts::of(['strictLosses' => true]));
     }
 
     public function testExportRegistrationRejectsAnUnknownTarget(): void

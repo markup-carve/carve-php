@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
@@ -585,7 +585,7 @@ trait RepairPlannerRules7
         if (!$this->charge($source)) {
             return [];
         }
-        $read = TreeEncoder::decodedWithOffsets(Carve::parse($source, $this->parseOptions()), $source);
+        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source, $this->parseOptions()), $source);
 
         return $this->probeOpeners($candidate, $read, $path, $end, $first, self::closer($node));
     }

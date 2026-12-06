@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -101,7 +102,7 @@ final class MetadataBlockTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame("x\n\n ---yaml\n", $result->source);
         self::assertSame([], $result->diagnostics);
@@ -202,7 +203,7 @@ final class MetadataBlockTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame([], $result->diagnostics);
         self::assertSame($written, $result->source);
@@ -261,7 +262,7 @@ final class MetadataBlockTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
 
         self::assertSame(
             $lost ? [['structure-unspellable', '/children/2']] : [],
@@ -286,7 +287,7 @@ final class MetadataBlockTest extends TestCase
                 continue;
             }
             $seen++;
-            $result = Carve::writeWithDiagnostics($case['tree']);
+            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']));
             if (isset($case['expected']['carve'])) {
                 self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             }
@@ -330,7 +331,7 @@ final class MetadataBlockTest extends TestCase
         $first = json_decode(Carve::toJson($above), true, 512, JSON_THROW_ON_ERROR);
         $rest = json_decode(Carve::toJson(" - b\n\n ---yaml\nk: v\n---\n"), true, 512, JSON_THROW_ON_ERROR);
         $children = array_merge($first['children'], $rest['children']);
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
         $diagnostics = array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics);
         if ($written === null) {
             self::assertStringContainsString("\n- b\n", $result->source);
@@ -443,7 +444,7 @@ final class MetadataBlockTest extends TestCase
             $tree = json_decode(Carve::toJson($fragment), true, 512, JSON_THROW_ON_ERROR);
             $children = array_merge($children, $tree['children']);
         }
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
 
         self::assertSame($written, $result->source);
         self::assertSame(

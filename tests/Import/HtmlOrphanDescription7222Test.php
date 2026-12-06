@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\RoundTrip;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -64,11 +65,11 @@ final class HtmlOrphanDescription7222Test extends TestCase
     #[DataProvider('cases')]
     public function testImport(string $html, string $source, array $codes): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         self::assertSame($source, $result->source);
         self::assertSame($codes, array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics));
-        self::assertSame(Carve::render($result->document), Carve::render($result->source));
+        self::assertSame(Carve::render(Opts::doc($result->document)), Carve::render($result->source));
     }
 
     public function testRoundTripProjectionAfterAnEmptyTerm(): void

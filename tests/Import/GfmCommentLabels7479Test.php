@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class GfmCommentLabels7479Test extends TestCase
     public function testWritesAReferenceToACommentLabelInline(string $input, string $expected): void
     {
         foreach (['gfm', 'markdown'] as $from) {
-            $this->assertSame($expected, Carve::importDocument($input, ['from' => $from])->source, $from);
+            $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => $from]))->source, $from);
         }
     }
 
@@ -62,6 +63,6 @@ final class GfmCommentLabels7479Test extends TestCase
     #[DataProvider('gfmProvider')]
     public function testWritesAReferenceInGfmContainersInline(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

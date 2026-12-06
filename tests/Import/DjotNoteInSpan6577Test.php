@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,6 @@ final class DjotNoteInSpan6577Test extends TestCase
     #[DataProvider('provider')]
     public function testDelimiterInALabelClosesNoSpan(string $djot, string $carve): void
     {
-        $this->assertSame($carve, Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $this->assertSame($carve, Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source);
     }
 }

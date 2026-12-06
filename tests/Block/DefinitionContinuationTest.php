@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -73,12 +73,12 @@ final class DefinitionContinuationTest extends TestCase
     #[DataProvider('documents')]
     public function testRender(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Engine::toHtml($source));
     }
 
     public function testTheDefinitionEndsWithItsLastLine(): void
     {
-        $def = Carve::parse("*[X]: a\n  b\n\nX\n")->children[0] ?? null;
+        $def = Engine::parse("*[X]: a\n  b\n\nX\n")->children[0] ?? null;
 
         $this->assertNotNull($def);
         $this->assertSame([0, 11], [$def->start, $def->end]);

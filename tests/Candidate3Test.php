@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,11 +59,11 @@ final class Candidate3Test extends TestCase
     {
         $options = ['includes' => ['resolver' => static fn (array $r): array => ['text' => "code\n", 'id' => $r['path']]]];
         $source = "{{ a.txt @code }}\n^ Listing #: x^[note] [s]{#q}";
-        $html = Carve::toHtml($source, $options);
+        $html = Carve::toHtml($source, ...Opts::render($options));
         $this->assertSame(1, substr_count($html, '<li id="fn'));
         $this->assertSame(1, substr_count($html, 'id="q"'));
         $this->assertStringContainsString('Listing 1: x<a id="fnref1"', $html);
-        $tree = json_decode(Carve::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::toJson($source, Opts::of($options)), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('number', $tree['children'][0]['caption']['children'][0]['children'][3]);
         $this->assertSame(1, $tree['children'][0]['children'][0]['caption']['children'][0]['children'][3]['number']);
     }
@@ -145,7 +146,7 @@ final class Candidate3Test extends TestCase
     {
         $html = Carve::toHtml('[a]{background="javascript:x"} [b]{background="https://x/y.png"}');
         $this->assertSame('<p><span background="">a</span> <span background="https://x/y.png">b</span></p>', $html);
-        $html = Carve::toHtml('[b]{background="https://x/y.png"}', ['urlPolicy' => ['allow' => ['mailto']]]);
+        $html = Carve::toHtml('[b]{background="https://x/y.png"}', ...Opts::render(['urlPolicy' => ['allow' => ['mailto']]]));
         $this->assertSame('<p><span background="">b</span></p>', $html);
     }
 }

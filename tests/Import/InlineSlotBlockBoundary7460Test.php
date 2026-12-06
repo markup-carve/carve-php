@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,7 +62,7 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
             'caption' => ['type' => 'caption', 'children' => [$quote]],
         ];
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$image]];
-        self::assertSame("![x](i)\n^ A {% k %} B\n", Carve::writeWithDiagnostics($tree)->source);
+        self::assertSame("![x](i)\n^ A {% k %} B\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 
     /**

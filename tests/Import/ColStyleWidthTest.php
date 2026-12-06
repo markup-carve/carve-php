@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Conformance\ImportClauseCasesTest;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class ColStyleWidthTest extends TestCase
     #[DataProvider('cases')]
     public function testPinnedCase(array $case): void
     {
-        $result = Carve::importHtml($case['html'], Corpus::caseOptions($case));
+        $result = Carve::importHtml($case['html'], Opts::of(Corpus::caseOptions($case)));
         $this->assertSame($case['expected']['carve'], $result->source);
         $expected = array_map(static fn (array $d): string => $d['code'], $case['expected']['diagnostics']);
         $this->assertSame($expected, $result->codes());

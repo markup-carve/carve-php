@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class LangKey7533Test extends TestCase
      */
     private function assertImport(string $input, string $source, array $codes = []): void
     {
-        $result = Carve::importDocument($input, ['from' => 'html']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'html']));
 
         $this->assertSame($source, $result->source, $input);
         $this->assertSame($codes, $result->codes(), $input);
@@ -70,10 +71,10 @@ final class LangKey7533Test extends TestCase
     public function testOtherValueReadsBack(): void
     {
         foreach (['en_US', 'en.US', 'en:US', 'en--US', '-en', 'en-', '日本', ' en', 'a b', 'x}y', 'a&quot;b'] as $value) {
-            $result = Carve::importDocument('<p id="i" lang="' . $value . '" title="t">y</p>', ['from' => 'html']);
+            $result = Carve::importDocument('<p id="i" lang="' . $value . '" title="t">y</p>', ...Opts::import(['from' => 'html']));
 
             $this->assertSame([], $result->codes(), $value);
-            $this->assertStringContainsString('lang="' . $value . '"', Carve::render((string)$result->source), $value);
+            $this->assertStringContainsString('lang="' . $value . '"', Carve::render(Opts::doc((string)$result->source)), $value);
         }
     }
 }

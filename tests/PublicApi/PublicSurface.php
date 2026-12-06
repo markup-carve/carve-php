@@ -22,6 +22,7 @@ final class PublicSurface
      */
     public const CLASSES = [
         'MarkupCarve\Carve\Carve' => 'entry',
+        'MarkupCarve\Carve\CarveEngine' => 'entry',
         'MarkupCarve\Carve\Node' => 'tree',
         'MarkupCarve\Carve\Ast\Node' => 'tree',
         'MarkupCarve\Carve\Ast\BlockNode' => 'tree',
@@ -174,6 +175,7 @@ final class PublicSurface
         'MarkupCarve\Carve\ParseResult' => 'result',
         'MarkupCarve\Carve\RenderResult' => 'result',
         'MarkupCarve\Carve\LayoutResult' => 'result',
+        'MarkupCarve\Carve\RenderView' => 'result',
         'MarkupCarve\Carve\PreparedLint' => 'result',
         'MarkupCarve\Carve\Writer\WriteResult' => 'result',
         'MarkupCarve\Carve\Import\ImportResult' => 'result',

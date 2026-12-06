@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +20,7 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         for ($run = 7; $run <= 206; $run++) {
             $source .= str_repeat(':', $run) . "\n";
         }
-        $tree = Carve::parse($source);
+        $tree = Engine::parse($source);
         $node = $tree->children[0];
         for ($depth = 0; $depth < 199; $depth++) {
             self::assertSame('div', $node->type);
@@ -34,7 +34,7 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         self::assertCount(7, $node->children[0]->children);
         self::assertStringContainsString(
             "\\::::::\n\\:::::\n\\::::\n\\+\n\n\\::::\n\\:::::\n\\::::::\n",
-            Carve::formatWithDiagnostics($source)->source,
+            Engine::formatWithDiagnostics($source)->source,
         );
     }
 
@@ -49,12 +49,12 @@ final class RefusedFenceAtDepthCapTest extends TestCase
             $source .= str_repeat(':', $run) . "\n";
         }
 
-        $written = Carve::formatWithDiagnostics($source);
+        $written = Engine::formatWithDiagnostics($source);
         self::assertSame([], $written->diagnostics);
         self::assertStringContainsString("> x\n:::\n", $written->source);
 
-        $original = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $readBack = TreeEncoder::decodedForWriter(Carve::parse($written->source));
+        $original = TreeEncoder::decodedForWriter(Engine::parse($source));
+        $readBack = TreeEncoder::decodedForWriter(Engine::parse($written->source));
         unset($original['srcByteLength'], $readBack['srcByteLength']);
         self::assertSame($original, $readBack);
     }
@@ -64,7 +64,7 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         $prefix = str_repeat('> ', 200);
         $source = $prefix . "x\n" . $prefix . "::::\n" . $prefix . "tail\n";
 
-        $written = Carve::formatWithDiagnostics($source);
+        $written = Engine::formatWithDiagnostics($source);
         self::assertSame([], $written->diagnostics);
         self::assertSame($source, $written->source);
     }
@@ -74,7 +74,7 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         $prefix = str_repeat('> ', 200);
         foreach (['```' => 'code_block', '%%%' => 'comment'] as $mark => $type) {
             $source = $prefix . "x\n" . $prefix . $mark . "\n" . $prefix . "body\n" . $prefix . $mark . "\n";
-            $node = Carve::parse($source);
+            $node = Engine::parse($source);
             for ($depth = 0; $depth < 200; $depth++) {
                 $node = $node->children[0];
             }
@@ -94,12 +94,12 @@ final class RefusedFenceAtDepthCapTest extends TestCase
         }
         $source = implode("\n", $lines) . "\n";
 
-        $written = Carve::formatWithDiagnostics($source);
+        $written = Engine::formatWithDiagnostics($source);
         self::assertSame(array_fill(0, 200, 'unclosed-container-fence'), $written->codes());
         self::assertStringContainsString("> \\::::\n> \\:::\n", $written->source);
 
-        $original = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $readBack = TreeEncoder::decodedForWriter(Carve::parse($written->source));
+        $original = TreeEncoder::decodedForWriter(Engine::parse($source));
+        $readBack = TreeEncoder::decodedForWriter(Engine::parse($written->source));
         unset($original['srcByteLength'], $readBack['srcByteLength']);
         self::assertSame($original, $readBack);
     }

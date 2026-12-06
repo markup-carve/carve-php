@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class AnnotationRangesTest extends TestCase
@@ -43,10 +44,13 @@ final class AnnotationRangesTest extends TestCase
     public function testBothCallsAcceptValidSidecarAndOmission(): void
     {
         $json = json_encode(self::TREE, JSON_THROW_ON_ERROR);
-        Carve::validateTree(self::TREE, ['annotations' => ['ranges' => [self::RANGE]]]);
-        self::assertSame('document', Carve::decodeTree($json, ['annotations' => ['ranges' => [self::RANGE]]])->type);
-        Carve::validateTree(self::TREE);
-        self::assertSame('document', Carve::decodeTree($json)->type);
+        Carve::validateTree(Opts::treeInput(self::TREE), ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]));
+        self::assertSame(
+            'document',
+            Carve::decodeTree($json, ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]))->type()->value,
+        );
+        Carve::validateTree(Opts::treeInput(self::TREE));
+        self::assertSame('document', Carve::decodeTree($json)->type()->value);
     }
 
     public function testDuplicateRangeRefused(): void
@@ -54,8 +58,11 @@ final class AnnotationRangesTest extends TestCase
         $sidecar = ['ranges' => [self::RANGE, self::RANGE]];
         foreach (
             [
-                static fn (): mixed => Carve::decodeTree(json_encode(self::TREE, JSON_THROW_ON_ERROR), ['annotations' => $sidecar]),
-                static fn (): mixed => Carve::validateTree(self::TREE, ['annotations' => $sidecar]),
+                static fn (): mixed => Carve::decodeTree(
+                    json_encode(self::TREE, JSON_THROW_ON_ERROR),
+                    ...Opts::tree(['annotations' => $sidecar]),
+                ),
+                static fn (): mixed => Carve::validateTree(Opts::treeInput(self::TREE), ...Opts::tree(['annotations' => $sidecar])),
             ] as $call
         ) {
             try {

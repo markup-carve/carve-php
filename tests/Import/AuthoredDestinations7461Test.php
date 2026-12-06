@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,7 +71,7 @@ final class AuthoredDestinations7461Test extends TestCase
     {
         $input = "| a |\n|---|\n| [a](/b) <https://a.b/&ouml;> <https://a.b/c> |\n";
         $fidelity = [];
-        foreach (Carve::importDocument($input, ['from' => 'gfm'])->diagnostics as $entry) {
+        foreach (Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->diagnostics as $entry) {
             $fidelity[$entry->code][] = $entry->fidelity;
         }
         $this->assertSame(['normalized', 'normalized'], $fidelity['markdown-autolink']);
@@ -79,7 +80,7 @@ final class AuthoredDestinations7461Test extends TestCase
 
     private static function imported(string $input, string $from): string
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $losses = preg_grep('/unspellable|refused|denied|dropped/', array_map(static fn ($entry) => $entry->code, $result->diagnostics));
         self::assertSame([], array_values($losses ?: []), $input);
 

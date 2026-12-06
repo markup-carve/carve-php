@@ -1,0 +1,365 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Support;
+
+use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\Option\Social;
+use MarkupCarve\Carve\Generated\Option\SocialContext;
+use MarkupCarve\Carve\Generated\Option\SoftBreak;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\PublishedHeadingIds;
+use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Options as EngineOptions;
+
+/**
+ * The typed options of an option map as the spec fixtures spell it (`options` of a clause case, corpus row or
+ * readiness row). A value the map spells wrong is refused with the engine's own `OptionError`.
+ */
+final class Opts
+{
+    /**
+     * @var array
+     */
+    private const RENDER_HOST = ['xhtml', 'stripAuthoredStyle'];
+
+    /**
+     * @var array
+     */
+    private const IMPORT_HOST = [
+        'from', 'maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
+        'attributes', 'inlineFootnotes', 'abbreviations',
+    ];
+
+    /**
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    public static function of(Options|array|null $map): ?Options
+    {
+        if ($map === null || $map instanceof Options) {
+            return $map;
+        }
+        if ($map === []) {
+            return null;
+        }
+        if (array_key_exists('maxNodes', $map) && (!is_int($map['maxNodes']) || $map['maxNodes'] < 0)) {
+            throw new OptionError('option maxNodes: not a count', path: '/maxNodes');
+        }
+        $map = self::expandProviders($map);
+        EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
+        $args = [];
+        foreach ($map as $name => $value) {
+            $args[$name] = self::value((string)$name, $value);
+        }
+
+        return new Options(...$args);
+    }
+
+    /**
+     * The options and the PHP render switches of one map, for `...` into a render call.
+     *
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpRender|null}
+     */
+    public static function render(Options|array|null $map): array
+    {
+        if (!is_array($map)) {
+            return [$map, null];
+        }
+        $host = array_intersect_key($map, array_flip(self::RENDER_HOST));
+        foreach ($host as $name => $value) {
+            if (!is_bool($value)) {
+                throw new OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
+            }
+        }
+
+        return [
+            self::of(array_diff_key($map, $host)),
+            $host === [] ? null : new PhpRender(...$host),
+        ];
+    }
+
+    /**
+     * The options and the import companion of one map, for `...` into `importDocument()`.
+     *
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpImport|null}
+     */
+    public static function import(Options|array|null $map): array
+    {
+        if (!is_array($map)) {
+            return [$map, null];
+        }
+        $host = array_intersect_key($map, array_flip(self::IMPORT_HOST));
+        if (array_key_exists('preserveHeadingIds', $host) && !is_array($host['preserveHeadingIds'])) {
+            PublishedHeadingIds::read($host['preserveHeadingIds']);
+        }
+        if (array_key_exists('maxDepth', $host) && (!is_int($host['maxDepth']) || $host['maxDepth'] < 0)) {
+            throw new OptionError('option maxDepth: not a count', path: '/maxDepth');
+        }
+        foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
+            if (array_key_exists($name, $host) && !is_bool($host[$name])) {
+                throw new OptionError('option ' . $name . ': not a boolean');
+            }
+        }
+        if (isset($host['from'])) {
+            $from = ImportFormat::tryFrom(is_string($host['from']) ? $host['from'] : '');
+            if ($from === null) {
+                throw new OptionError(
+                    'option from: unknown input format ' . (is_string($host['from']) ? $host['from'] : get_debug_type($host['from'])),
+                );
+            }
+            $host['from'] = $from;
+        }
+
+        return [
+            self::of(array_diff_key($map, $host)),
+            $host === [] ? null : new PhpImport(...$host),
+        ];
+    }
+
+    /**
+     * The tree-reader options and the annotation sidecar of one map, for `...` into `decodeTree()` or
+     * `validateTree()`.
+     *
+     * @param array<string, mixed>|null $map
+     *
+     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: array<mixed>|null}
+     */
+    public static function tree(?array $map): array
+    {
+        $map ??= [];
+        $annotations = $map['annotations'] ?? null;
+        unset($map['annotations']);
+
+        return [self::of($map), is_array($annotations) ? $annotations : null];
+    }
+
+    /**
+     * @param array<string, mixed>|null $map `fingerprint` and the tree-reader options.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array{0: string|null, 1: \MarkupCarve\Carve\Generated\Options|null}
+     */
+    public static function patch(?array $map): array
+    {
+        $map ??= [];
+        $fingerprint = $map['fingerprint'] ?? null;
+        unset($map['fingerprint']);
+        if ($fingerprint !== null && !is_string($fingerprint)) {
+            throw new OptionError('option fingerprint: not a string');
+        }
+
+        return [$fingerprint, self::of($map)];
+    }
+
+    /**
+     * @param array<string, mixed> $map `headingIds`.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     */
+    public static function headingId(array $map): array
+    {
+        foreach (array_keys($map) as $name) {
+            if ($name !== 'headingIds') {
+                throw new OptionError('option ' . $name . ': not an option of headingId');
+            }
+        }
+        EngineOptions::from($map);
+
+        return isset($map['headingIds']) && is_string($map['headingIds']) ? [HeadingIds::from($map['headingIds'])] : [];
+    }
+
+    /**
+     * A tree argument as the facade takes it: a decoded AST JSON array is read with `decodeTree()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|string $tree
+     */
+    public static function doc(Document|array|string $tree): Document|string
+    {
+        return is_array($tree) ? Carve::decodeTree(self::json($tree)) : $tree;
+    }
+
+    /**
+     * A tree for an API that takes only a document: a decoded AST JSON array is read with `decodeTree()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     */
+    public static function document(Document|array $tree): Document
+    {
+        return is_array($tree) ? Carve::decodeTree(self::json($tree)) : $tree;
+    }
+
+    /**
+     * A tree argument for `validateTree()`: a decoded AST JSON array is passed as its JSON text.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|string $tree
+     */
+    public static function treeInput(Document|array|string $tree): Document|string
+    {
+        return is_array($tree) ? self::json($tree) : $tree;
+    }
+
+    /**
+     * @param array<string, mixed> $map `source`.
+     *
+     * @return array<string|null>
+     */
+    public static function migrate(array $map): array
+    {
+        return isset($map['source']) && is_string($map['source']) ? [$map['source']] : [];
+    }
+
+    /**
+     * @param array<mixed>|string $tree
+     */
+    public static function json(array|string $tree): string
+    {
+        return is_string($tree)
+            ? $tree
+            : (string)json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
+     * The map as the engine validator reads it: an include resolver object becomes its closure.
+     *
+     * @param array<string, mixed> $map
+     *
+     * @return array<string, mixed>
+     */
+    private static function engineIncludes(array $map): array
+    {
+        $includes = $map['includes'] ?? null;
+        if ($includes instanceof IncludeResolver) {
+            $map['includes'] = $includes->resolve(...);
+        } elseif (is_array($includes) && ($includes['resolver'] ?? null) instanceof IncludeResolver) {
+            $includes['resolver'] = $includes['resolver']->resolve(...);
+            $map['includes'] = $includes;
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param array<string, mixed> $map
+     *
+     * @return array<string, mixed>
+     */
+    private static function expandProviders(array $map): array
+    {
+        if (!is_array($map['extensions'] ?? null)) {
+            return $map;
+        }
+        $list = [];
+        foreach ($map['extensions'] as $item) {
+            if ($item instanceof ExtensionProvider) {
+                array_push($list, ...$item->definitions());
+            } else {
+                $list[] = $item;
+            }
+        }
+        $map['extensions'] = $list;
+
+        return $map;
+    }
+
+    private static function value(string $name, mixed $value): mixed
+    {
+        return match ($name) {
+            'adapter' => Adapter::from((string)$value),
+            'headingIds' => HeadingIds::from((string)$value),
+            'mode' => RenderMode::from((string)$value),
+            'profile' => RenderProfile::from((string)$value),
+            'softBreak' => SoftBreak::from((string)$value),
+            'platforms' => array_map(static fn ($p): Platform => Platform::from((string)$p), (array)$value),
+            'rules' => array_map(
+                static fn ($state): RuleState|bool => is_bool($state) ? $state : RuleState::from((string)$state),
+                (array)$value,
+            ),
+            'includes' => self::includes($value),
+            'renderers' => self::renderers((array)$value),
+            'social' => self::social((array)$value),
+            'urlPolicy' => new UrlPolicy(...(array)$value),
+            default => $value,
+        };
+    }
+
+    private static function includes(mixed $value): ?Includes
+    {
+        if ($value === null) {
+            return null;
+        }
+        if ($value instanceof IncludeResolver) {
+            return new Includes($value->resolve(...));
+        }
+        if ($value instanceof Closure) {
+            return new Includes($value);
+        }
+        $value = (array)$value;
+        if (($value['resolver'] ?? null) instanceof IncludeResolver) {
+            $value['resolver'] = $value['resolver']->resolve(...);
+        }
+
+        return new Includes(...$value);
+    }
+
+    /**
+     * @param array<string, mixed> $value
+     */
+    private static function renderers(array $value): Renderers
+    {
+        $byName = [];
+        foreach ($value as $name => $renderer) {
+            if ($renderer === 'standard') {
+                $byName[$name] = new StandardRenderer();
+            } elseif (is_array($renderer) && is_array($renderer['standard'] ?? null)) {
+                $byName[$name] = new StandardRenderer(...$renderer['standard']);
+            } else {
+                $byName[$name] = $renderer;
+            }
+        }
+
+        return new Renderers($byName);
+    }
+
+    /**
+     * @param array<string, mixed> $value
+     */
+    private static function social(array $value): Social
+    {
+        if (array_key_exists('context', $value)) {
+            $value['context'] = new SocialContext($value['context']);
+        }
+
+        return new Social(...$value);
+    }
+}

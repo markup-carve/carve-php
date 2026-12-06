@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class LintParagraphLinearityTest extends TestCase
@@ -29,7 +30,7 @@ final class LintParagraphLinearityTest extends TestCase
 
     public function testCrossLinePairsAreStillReported(): void
     {
-        $found = Carve::lint("a =b\nc= d\n", ['rules' => ['deprecated-bare-highlight' => 'on']]);
+        $found = Carve::lint("a =b\nc= d\n", Opts::of(['rules' => ['deprecated-bare-highlight' => 'on']]));
 
         $this->assertCount(1, $found);
         $this->assertSame(

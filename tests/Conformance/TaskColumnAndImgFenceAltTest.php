@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -65,8 +66,8 @@ final class TaskColumnAndImgFenceAltTest extends TestCase
     {
         $options = ['extensions' => ['carve.imgFence.img'], 'renderers' => ['carve.imgFence.img' => 'standard']];
         $body = "```img\n<svg><title>T</title><rect/></svg>\n```\n";
-        $this->assertStringContainsString('" alt="">', Carve::toHtml($body, $options));
-        $html = Carve::toHtml('{ALT="a&quot;b" alt="Box" src=x title=t data-k=v}' . "\n" . $body, $options);
+        $this->assertStringContainsString('" alt="">', Carve::toHtml($body, ...Opts::render($options)));
+        $html = Carve::toHtml('{ALT="a&quot;b" alt="Box" src=x title=t data-k=v}' . "\n" . $body, ...Opts::render($options));
         $this->assertStringContainsString('" alt="Box" title="t" data-k="v">', $html);
         $this->assertStringNotContainsString('src="x"', $html);
     }

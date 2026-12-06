@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Stage4ClausesTest extends TestCase
@@ -88,7 +89,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2H063CaptionAttributesStayOnFigureElement(): void
     {
         foreach (["{#f}\n![a](x.png)\n^ Cap", "{#f}\n```\nx\n```\n^ Cap"] as $source) {
-            $html = Carve::toHtml($source, ['sourceLines' => true]);
+            $html = Carve::toHtml($source, ...Opts::render(['sourceLines' => true]));
             $this->assertStringContainsString('<figure id="f" data-source-line="1">', $html);
             if (str_contains($source, '```')) {
                 $this->assertStringContainsString('data-source-line="2"', $html);
@@ -291,44 +292,44 @@ final class Stage4ClausesTest extends TestCase
 
     public function testC2H165DegradedChildlessInlineAndComment(): void
     {
-        $this->assertSame('<p>a  b $`m</p>', Carve::toHtml('a {#c#} b $`m', ['profile' => 'minimal']));
-        $this->assertSame('<p>a  b</p>', Carve::toHtml('a {#c#} b', ['profile' => 'minimal']));
+        $this->assertSame('<p>a  b $`m</p>', Carve::toHtml('a {#c#} b $`m', ...Opts::render(['profile' => 'minimal'])));
+        $this->assertSame('<p>a  b</p>', Carve::toHtml('a {#c#} b', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H016KeptNestedItemHasSourceLine(): void
     {
-        $html = Carve::toHtml('- - -C2-A-034', ['profile' => 'minimal', 'sourceLines' => true]);
+        $html = Carve::toHtml('- - -C2-A-034', ...Opts::render(['profile' => 'minimal', 'sourceLines' => true]));
         $this->assertSame(2, substr_count($html, '<li data-source-line="1">'));
     }
 
     public function testC2H165DegradedNestedParagraphUsesPlainText(): void
     {
-        $html = Carve::toHtml('- - a `b` <c:d>', ['profile' => 'minimal']);
+        $html = Carve::toHtml('- - a `b` <c:d>', ...Opts::render(['profile' => 'minimal']));
         $this->assertSame('a b c:d', trim(strip_tags($html)));
     }
 
     public function testC2H165DegradedBlockKeepsImageFallback(): void
     {
-        $this->assertSame('<p># [img: a]</p>', Carve::toHtml('# ![a](x)', ['profile' => 'minimal']));
-        $this->assertSame('<p># [img: a]</p>', Carve::toHtml('# *![a](x)*', ['profile' => 'minimal']));
-        $this->assertSame('<p>[img: a]</p>', Carve::toHtml('![a](x)', ['profile' => 'minimal']));
+        $this->assertSame('<p># [img: a]</p>', Carve::toHtml('# ![a](x)', ...Opts::render(['profile' => 'minimal'])));
+        $this->assertSame('<p># [img: a]</p>', Carve::toHtml('# *![a](x)*', ...Opts::render(['profile' => 'minimal'])));
+        $this->assertSame('<p>[img: a]</p>', Carve::toHtml('![a](x)', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H166AllowedInlineKeepsCodeMarkup(): void
     {
         $this->assertSame(
             '<p><strong><strong><code>  a  </code></strong></strong></p>',
-            Carve::toHtml('{*{*`  a  `*}*}', ['profile' => 'minimal']),
+            Carve::toHtml('{*{*`  a  `*}*}', ...Opts::render(['profile' => 'minimal'])),
         );
-        $this->assertSame('<p>m</p>', Carve::toHtml('$$`m`', ['profile' => 'minimal']));
-        $this->assertSame('<p>  a  </p>', Carve::toHtml('`  a  `{=html}', ['profile' => 'minimal']));
+        $this->assertSame('<p>m</p>', Carve::toHtml('$$`m`', ...Opts::render(['profile' => 'minimal'])));
+        $this->assertSame('<p>  a  </p>', Carve::toHtml('`  a  `{=html}', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H166AllowedInlineKeepsAttachedAttributes(): void
     {
         $this->assertSame(
             '<p><strong><strong><code class="c">a</code></strong></strong></p>',
-            Carve::toHtml('{*{*`a`{.c}*}*}', ['profile' => 'minimal']),
+            Carve::toHtml('{*{*`a`{.c}*}*}', ...Opts::render(['profile' => 'minimal'])),
         );
     }
 
@@ -498,10 +499,10 @@ final class Stage4ClausesTest extends TestCase
         $source = '`<b>x</b>`{=html}';
         $this->assertSame(
             '<p><span data-carve-raw="html">&lt;b&gt;x&lt;/b&gt;</span></p>',
-            Carve::toHtml($source, ['roundtrip' => true, 'rawHtml' => false]),
+            Carve::toHtml($source, ...Opts::render(['roundtrip' => true, 'rawHtml' => false])),
         );
-        $this->assertSame('<p><b>x</b></p>', Carve::toHtml($source, ['roundtrip' => true, 'rawHtml' => true]));
-        $this->assertSame('<p></p>', Carve::toHtml('`x`{=latex}', ['roundtrip' => true]));
+        $this->assertSame('<p><b>x</b></p>', Carve::toHtml($source, ...Opts::render(['roundtrip' => true, 'rawHtml' => true])));
+        $this->assertSame('<p></p>', Carve::toHtml('`x`{=latex}', ...Opts::render(['roundtrip' => true])));
     }
 
     public function testC2H178AbbreviationTemplateIgnoresProfile(): void
@@ -509,7 +510,7 @@ final class Stage4ClausesTest extends TestCase
         $source = "*[A]: Able\n\nA b";
         $this->assertSame(
             '<template data-carve-abbreviations>*[A]: Able</template>' . "\n<p>A b</p>",
-            Carve::toHtml($source, ['roundtrip' => true, 'profile' => 'comment']),
+            Carve::toHtml($source, ...Opts::render(['roundtrip' => true, 'profile' => 'comment'])),
         );
     }
 

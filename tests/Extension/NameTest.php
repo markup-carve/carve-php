@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,14 +42,14 @@ final class NameTest extends TestCase
         $extensions = $name->create(self::REQUIRED[$name->value] ?? []);
 
         $this->assertNotSame([], $extensions);
-        $this->assertSame('<p>a</p>', Carve::render("a\n", ['extensions' => $extensions]));
+        $this->assertSame('<p>a</p>', Carve::render("a\n", ...Opts::render(['extensions' => $extensions])));
     }
 
     public function testOptionsBindSnakeCaseToTheFactoryParameter(): void
     {
         $extensions = Name::Wikilinks->create(['css_class' => 'wiki', 'url_template' => '/w/{page}']);
 
-        $html = Carve::render("See :wiki[Main Page].\n", ['extensions' => $extensions]);
+        $html = Carve::render("See :wiki[Main Page].\n", ...Opts::render(['extensions' => $extensions]));
 
         $this->assertStringContainsString('href="/w/main-page"', $html);
         $this->assertStringContainsString('class="wiki"', $html);
@@ -72,7 +73,7 @@ final class NameTest extends TestCase
     public function testExternalLinksLeaveInternalHostsAlone(): void
     {
         $extensions = Name::ExternalLinks->create(['internal_hosts' => ['Example.com']]);
-        $html = Carve::render("<https://example.com/a> <https://other.org/b>\n", ['extensions' => $extensions]);
+        $html = Carve::render("<https://example.com/a> <https://other.org/b>\n", ...Opts::render(['extensions' => $extensions]));
 
         $this->assertStringContainsString('<a href="https://example.com/a">', $html);
         $this->assertStringContainsString('<a href="https://other.org/b" rel="noopener noreferrer" target="_blank">', $html);

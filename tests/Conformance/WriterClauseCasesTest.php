@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -94,8 +95,8 @@ final class WriterClauseCasesTest extends TestCase
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'
-                ? Carve::formatWithDiagnostics($case['input'], $options)
-                : Carve::writeWithDiagnostics($case['tree'], $case['layout'] ?? null, $options);
+                ? Carve::formatWithDiagnostics($case['input'], Opts::of($options))
+                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), $case['layout'] ?? null, Opts::of($options));
         } catch (Throwable $error) {
             if (!isset($expected['refusal'])) {
                 return ['threw ' . $error::class . ': ' . $error->getMessage()];
@@ -109,7 +110,7 @@ final class WriterClauseCasesTest extends TestCase
             }
             // A `write` refusal is a throw of `write`; `writeWithDiagnostics` reports the same losses instead.
             try {
-                Carve::write($case['tree'], $case['layout'] ?? null, $options);
+                Carve::write(Opts::doc($case['tree']), $case['layout'] ?? null, Opts::of($options));
             } catch (Throwable $error) {
                 return [
                     ...self::refusalMismatches($expected['refusal'], $error),

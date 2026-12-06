@@ -76,7 +76,7 @@ editor added), and gives the `pointers` of [Editor positions for findings](#edit
 ## Application nodes
 
 Pass `mapping` to give the application's own nodes and marks a Carve node. The same table goes to both directions:
-`new ProseMirrorToCarve(['mapping' => $mapping])` and `new ProseMirrorRenderer(['mapping' => $mapping])`, and to the
+`new ProseMirrorToCarve($mapping)` and `new ProseMirrorRenderer($mapping)`, and to the
 Tiptap kit's `proseMirrorToTree(json, { mapping })` and `treeToProseMirror(tree, { mapping })` in the browser.
 
 A placeholder token (an inline atom) and a `textStyle` mark with a color, saved and loaded:
@@ -96,10 +96,10 @@ $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
     ['type' => 'text', 'text' => 'red', 'marks' => [['type' => 'textStyle', 'attrs' => ['color' => '#f00']]]],
 ]]]];
 
-$source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc);
+$source = (new ProseMirrorToCarve($mapping))->convert($doc);
 assert($source === "Dear []{.placeholder name=first}, [red]{.text-style color=#f00}\n");
 
-$loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+$loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
 assert($loaded['content'][0]['content'] === $doc['content'][0]['content']);
 ```
 

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\HeldRefusedTrees;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\PositionChecker;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -157,7 +158,7 @@ final class TreeGateTest extends TestCase
         $options = $entry['options'] ?? [];
         $includes = is_array($options['includes'] ?? null) ? $options['includes'] : [];
         $options['includes'] = $includes + ['resolver' => $resolver];
-        $json = Carve::toJson($entry['source'], $options);
+        $json = Carve::toJson($entry['source'], Opts::of($options));
         $tree = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
         $this->assertSame(Corpus::sorted($entry['tree']), Corpus::sorted($tree));
         $this->assertSame([], (new PositionChecker($entry['source'], $files))->failures($tree));
@@ -176,7 +177,7 @@ final class TreeGateTest extends TestCase
     #[DataProvider('sources')]
     public function testC2A139TreeMeetsSchemaAndPositions(string $source, array $options, array $files): void
     {
-        $json = Carve::toJson($source, $options);
+        $json = Carve::toJson($source, Opts::of($options));
         $schema = self::schema();
         $validator = new SchemaValidator($schema);
         $this->assertTrue($validator->valid(json_decode($json, false), $schema), implode("\n", array_slice($validator->errors, -3)));
@@ -238,7 +239,7 @@ final class TreeGateTest extends TestCase
     {
         $plain = static function (string $id): mixed {
             $example = Corpus::examples()[$id];
-            $tree = json_decode(Carve::toJson($example['input'], $example['options']), true, 4096, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Carve::toJson($example['input'], Opts::of($example['options'])), true, 4096, JSON_THROW_ON_ERROR);
             unset($tree['srcByteLength']);
 
             return Corpus::sorted(Corpus::withoutPositions($tree));

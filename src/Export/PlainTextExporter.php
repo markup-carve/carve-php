@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 /**
@@ -16,17 +18,16 @@ final class PlainTextExporter implements OutputWriter
     /**
      * The plain text of `$tree` and the losses of the run.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree of `Carve::parse()` or `Carve::decodeTree()`, or decoded AST JSON
-     *   as `Carve::render()` takes it; it is not changed.
-     * @param array<string, mixed> $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `urlPolicy`, `extensions`, `profile`.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
+     *   changed.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
+     *   `urlPolicy`, `extensions`, `profile`.
      *
      * @return \MarkupCarve\Carve\Export\ExportResult
      */
-    public function export(Node|array $tree, array $options = []): ExportResult
+    public function export(Document $tree, ?Options $options = null): ExportResult
     {
-        $x = Exporter::start('plain', $tree, $options);
-
-        return $x->finish($x->write(static fn (): string => Text::export($x, false)), ($options['strictLosses'] ?? false) === true);
+        return Exports::run('plain', TypedSources::internal($tree), ($options?->toSelectedArray() ?? []));
     }
 
     public function target(): string
@@ -34,13 +35,7 @@ final class PlainTextExporter implements OutputWriter
         return 'plain';
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     * @param array<string, mixed> $options
-     *
-     * @return string
-     */
-    public function write(Node|array $tree, array $options = []): string
+    public function write(Document $tree, ?Options $options = null): string
     {
         return $this->export($tree, $options)->output;
     }

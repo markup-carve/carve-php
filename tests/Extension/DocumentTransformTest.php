@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +40,7 @@ final class DocumentTransformTest extends TestCase
     public function testHostDocumentTransformsUseTheClauseCase(array $case): void
     {
         $transforms = ClauseHost::documentTransforms($case);
-        $result = Carve::renderWithDocumentTransforms($case['tree'], $transforms);
+        $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree']), $transforms);
 
         self::assertSame($case['expected']['html'], $result->html);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);

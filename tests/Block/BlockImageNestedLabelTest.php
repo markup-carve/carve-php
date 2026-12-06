@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +36,7 @@ final class BlockImageNestedLabelTest extends TestCase
     #[DataProvider('lines')]
     public function testLine(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Engine::toHtml($source));
     }
 
     /**
@@ -63,7 +63,7 @@ final class BlockImageNestedLabelTest extends TestCase
     #[DataProvider('roleLines')]
     public function testRoleMatchesInlineParse(string $line): void
     {
-        $paragraph = Carve::parse($line . "\n\n[k]: /u\n\n[^x]: x\n")->children[0] ?? null;
+        $paragraph = Engine::parse($line . "\n\n[k]: /u\n\n[^x]: x\n")->children[0] ?? null;
         while ($paragraph !== null && $paragraph->type !== 'paragraph') {
             $paragraph = $paragraph->children[0] ?? null;
         }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\ImportCommand;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -71,7 +72,7 @@ final class NestedFigureGroup6432Test extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame([['structure-unspellable', '/children/0/children/0']], self::losses($result->diagnostics));
         [$status, $out, $err] = self::call(['fmt', '--from-ast', '-'], (string)json_encode($tree));
         self::assertSame(1, $status);

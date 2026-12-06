@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\Writer;
@@ -136,7 +136,7 @@ final class ReferenceForms
         foreach ($nodes as $node) {
             $source .= ($node['type'] === 'image' ? 'a ![' : 'a [') . (is_string($node['key']) ? $node['key'] : '') . "](/)\n\n";
         }
-        $blocks = $nodes === [] ? [] : Carve::parse($source)->children ?? [];
+        $blocks = $nodes === [] ? [] : Engine::parse($source)->children ?? [];
         if (count($blocks) !== count($nodes)) {
             return [];
         }
@@ -371,7 +371,7 @@ final class ReferenceForms
             self::strip($blocks);
             $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $blocks]);
             $lost = self::losses($written->diagnostics);
-            $read = Carve::parse($written->source)->children ?? [];
+            $read = Engine::parse($written->source)->children ?? [];
             if (count($read) !== count($blocks)) {
                 throw new UnexpectedValueException('Probe blocks merged');
             }

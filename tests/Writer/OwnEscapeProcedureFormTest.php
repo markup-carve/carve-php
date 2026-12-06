@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Linearity;
@@ -40,8 +41,8 @@ final class OwnEscapeProcedureFormTest extends TestCase
         $this->assertSame($expected . "\n", $written->source);
         $this->assertSame([], $written->diagnostics);
         $this->assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            TreeEncoder::decodedForWriter(Engine::parse($source)),
+            TreeEncoder::decodedForWriter(Engine::parse($written->source)),
         ));
     }
 

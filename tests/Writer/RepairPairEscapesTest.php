@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Text;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,9 +47,9 @@ final class RepairPairEscapesTest extends TestCase
     public function testRoundsTakeThePairEscapes(string $source, string $expected): void
     {
         $tree = Carve::parse($source);
-        $out = Carve::write($tree);
+        $out = Carve::write(Opts::doc($tree));
 
         $this->assertSame($expected, $out);
-        $this->assertSame(Carve::render($source), Carve::render($out));
+        $this->assertSame(Carve::render($source), Carve::render(Opts::doc($out)));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -45,7 +46,7 @@ final class RubyPairTextPortTest extends TestCase
 
     public function testPairsAreSpelledAsText(): void
     {
-        $result = Carve::writeWithDiagnostics(self::tree([self::pair('漢', 'kan'), self::pair('字', '')]));
+        $result = Carve::writeWithDiagnostics(Opts::doc(self::tree([self::pair('漢', 'kan'), self::pair('字', '')])));
 
         $this->assertSame("漢(kan)字()\n", $result->source);
         $this->assertSame(
@@ -62,6 +63,6 @@ final class RubyPairTextPortTest extends TestCase
 
         // carve#7176: the emphasis takes its braced form, as in the group with the ruby's text in its place; `x/e/`
         // read back as text.
-        $this->assertSame("x{/e/}(_u_)\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("x{/e/}(_u_)\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 }

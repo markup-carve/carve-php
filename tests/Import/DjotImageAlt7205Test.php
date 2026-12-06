@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,7 +44,7 @@ final class DjotImageAlt7205Test extends TestCase
     #[DataProvider('images')]
     public function testKeepsAuthoredImageAlt(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         // carve#7232: an unresolved reference loses its image element.
@@ -52,7 +53,7 @@ final class DjotImageAlt7205Test extends TestCase
 
     public function testKeepsLabelAndAuthoredAltAsSeparateImageFields(): void
     {
-        $result = Carve::importDocument('![x][missing]{alt=custom}', ['from' => 'djot']);
+        $result = Carve::importDocument('![x][missing]{alt=custom}', ...Opts::import(['from' => 'djot']));
         $image = $result->document['children'][0]['children'][0];
 
         self::assertSame('x', $image['alt']);
@@ -61,7 +62,7 @@ final class DjotImageAlt7205Test extends TestCase
 
     public function testHtmlRouteDoesNotReadTheDjotCarrier(): void
     {
-        $result = Carve::importDocument('<p><img alt="x" data-carve-djot-alt="custom"></p>', ['from' => 'html']);
+        $result = Carve::importDocument('<p><img alt="x" data-carve-djot-alt="custom"></p>', ...Opts::import(['from' => 'html']));
         $image = $result->document['children'][0]['children'][0];
 
         self::assertSame('x', $image['alt']);
@@ -70,7 +71,7 @@ final class DjotImageAlt7205Test extends TestCase
 
     public function testRejectedDestinationRestoresAuthoredAltOnTheFallbackSpan(): void
     {
-        $result = Carve::importDocument('![x](javascript:alert(1)){alt=custom}', ['from' => 'djot']);
+        $result = Carve::importDocument('![x](javascript:alert(1)){alt=custom}', ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[x]{alt=custom}\n", $result->source);
         self::assertSame([['alt', 'custom']], $result->document['children'][0]['children'][0]['attrs']['keyValues']);
