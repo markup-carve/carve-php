@@ -270,16 +270,7 @@ final readonly class RubyPair extends Node
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
     }
 
@@ -430,5 +421,20 @@ final readonly class RubyPair extends Node
             dir: $this->dir,
             lang: $lang,
         );
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
     }
 }

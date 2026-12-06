@@ -265,98 +265,15 @@ final readonly class InlineExtension extends InlineNode
         }
         $this->props = $props;
         $this->slots = $slots;
-        if ($fallback !== null && !array_is_list($fallback)) {
-            throw new InvalidArgumentException('Invalid fallback');
-        }
-        if ($fallback !== null) {
-            foreach ($fallback as $item) {
-                if (
-                    !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
-                ) {
-                    ListValidator::elements([$item], InlineContent::class, [
-                        NodeType::Abbreviation,
-                        NodeType::Autolink,
-                        NodeType::CaptionNumber,
-                        NodeType::CitationGroup,
-                        NodeType::Code,
-                        NodeType::Comment,
-                        NodeType::CriticComment,
-                        NodeType::Delete,
-                        NodeType::Emphasis,
-                        NodeType::FootnoteRef,
-                        NodeType::HardBreak,
-                        NodeType::Highlight,
-                        NodeType::Image,
-                        NodeType::InlineFootnote,
-                        NodeType::Insert,
-                        NodeType::Link,
-                        NodeType::LiteralInline,
-                        NodeType::Math,
-                        NodeType::Mention,
-                        NodeType::NonBreakingSpace,
-                        NodeType::RawInline,
-                        NodeType::Ruby,
-                        NodeType::SmallCaps,
-                        NodeType::SmartPunctuation,
-                        NodeType::SnippetUse,
-                        NodeType::SoftBreak,
-                        NodeType::Span,
-                        NodeType::Strike,
-                        NodeType::Strong,
-                        NodeType::Subscript,
-                        NodeType::Superscript,
-                        NodeType::Symbol,
-                        NodeType::Tag,
-                        NodeType::Text,
-                        NodeType::Underline,
-                        NodeType::Xref,
-                    ], 'block');
-                }
-            }
-        }
-        $this->fallback = $fallback;
-        if ($payload !== null && !array_is_list($payload)) {
-            throw new InvalidArgumentException('Invalid payload');
-        }
-        if ($payload !== null && count($payload) < 1) {
-            throw new InvalidArgumentException('Invalid payload');
-        }
-        if ($payload !== null) {
-            ListValidator::elements($payload, InlineExtensionPayloadItem::class);
-        }
-        $this->payload = $payload;
-        if ($resourceIds !== null && !array_is_list($resourceIds)) {
-            throw new InvalidArgumentException('Invalid resourceIds');
-        }
-        if ($resourceIds !== null && count($resourceIds) < 1) {
-            throw new InvalidArgumentException('Invalid resourceIds');
-        }
-        if ($resourceIds !== null) {
-            ListValidator::elements($resourceIds, 'string');
-        }
-        $this->resourceIds = $resourceIds;
+        $this->fallback = $this->validateFallback($fallback);
+        $this->payload = $this->validatePayload($payload);
+        $this->resourceIds = $this->validateResourceIds($resourceIds);
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->source = $source;
         $slots?->assertInline();
@@ -751,5 +668,146 @@ final readonly class InlineExtension extends InlineNode
         $children[$index] = $child;
 
         return $this->withChildren($children);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $fallback
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function validateFallback(?array $fallback): ?array
+    {
+        if ($fallback !== null && !array_is_list($fallback)) {
+            throw new InvalidArgumentException('Invalid fallback');
+        }
+        if ($fallback !== null) {
+            foreach ($fallback as $item) {
+                if (
+                    !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem>|null $payload
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem>|null
+     */
+    private function validatePayload(?array $payload): ?array
+    {
+        if ($payload !== null && !array_is_list($payload)) {
+            throw new InvalidArgumentException('Invalid payload');
+        }
+        if ($payload !== null && count($payload) < 1) {
+            throw new InvalidArgumentException('Invalid payload');
+        }
+        if ($payload !== null) {
+            ListValidator::elements($payload, InlineExtensionPayloadItem::class);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param array<int, string>|null $resourceIds
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateResourceIds(?array $resourceIds): ?array
+    {
+        if ($resourceIds !== null && !array_is_list($resourceIds)) {
+            throw new InvalidArgumentException('Invalid resourceIds');
+        }
+        if ($resourceIds !== null && count($resourceIds) < 1) {
+            throw new InvalidArgumentException('Invalid resourceIds');
+        }
+        if ($resourceIds !== null) {
+            ListValidator::elements($resourceIds, 'string');
+        }
+
+        return $resourceIds;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
     }
 }

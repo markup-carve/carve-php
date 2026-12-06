@@ -200,34 +200,13 @@ final readonly class Document extends Node
             ]);
         }
         $this->stages = $stages;
-        if ($resources !== null && !array_is_list($resources)) {
-            throw new InvalidArgumentException('Invalid resources');
-        }
-        if ($resources !== null) {
-            ListValidator::elements($resources, DocumentResourcesItem::class);
-        }
-        $this->resources = $resources;
+        $this->resources = $this->validateResources($resources);
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
     }
 
@@ -507,5 +486,58 @@ final readonly class Document extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null $resources
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null
+     */
+    private function validateResources(?array $resources): ?array
+    {
+        if ($resources !== null && !array_is_list($resources)) {
+            throw new InvalidArgumentException('Invalid resources');
+        }
+        if ($resources !== null) {
+            ListValidator::elements($resources, DocumentResourcesItem::class);
+        }
+
+        return $resources;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
     }
 }

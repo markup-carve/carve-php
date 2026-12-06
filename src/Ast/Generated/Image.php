@@ -182,42 +182,7 @@ final readonly class Image extends InlineNode
             throw new InvalidArgumentException('Invalid refForm');
         }
         $this->refForm = $refForm;
-        if ($longDescription !== null && !array_is_list($longDescription)) {
-            throw new InvalidArgumentException('Invalid longDescription');
-        }
-        if ($longDescription !== null) {
-            foreach ($longDescription as $item) {
-                if (
-                    !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'inline')
-                ) {
-                    ListValidator::elements([$item], Node::class, [
-                        NodeType::Admonition,
-                        NodeType::BlockExtension,
-                        NodeType::BlockQuote,
-                        NodeType::CodeBlock,
-                        NodeType::Comment,
-                        NodeType::DefinitionList,
-                        NodeType::Directive,
-                        NodeType::Div,
-                        NodeType::FigureGroup,
-                        NodeType::Heading,
-                        NodeType::IncludeNode,
-                        NodeType::LeafExtension,
-                        NodeType::LineBlock,
-                        NodeType::ListNode,
-                        NodeType::Paragraph,
-                        NodeType::RawBlock,
-                        NodeType::Section,
-                        NodeType::SnippetUse,
-                        NodeType::Table,
-                        NodeType::ThematicBreak,
-                        NodeType::CellParagraph,
-                    ], 'inline');
-                }
-            }
-        }
-        $this->longDescription = $longDescription;
+        $this->longDescription = $this->validateLongDescription($longDescription);
         $this->validateRelations();
     }
 
@@ -643,5 +608,53 @@ final readonly class Image extends InlineNode
             refForm: $this->refForm,
             longDescription: $longDescription,
         );
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node>|null $longDescription
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function validateLongDescription(?array $longDescription): ?array
+    {
+        if ($longDescription !== null && !array_is_list($longDescription)) {
+            throw new InvalidArgumentException('Invalid longDescription');
+        }
+        if ($longDescription !== null) {
+            foreach ($longDescription as $item) {
+                if (
+                    !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                ) {
+                    ListValidator::elements([$item], Node::class, [
+                        NodeType::Admonition,
+                        NodeType::BlockExtension,
+                        NodeType::BlockQuote,
+                        NodeType::CodeBlock,
+                        NodeType::Comment,
+                        NodeType::DefinitionList,
+                        NodeType::Directive,
+                        NodeType::Div,
+                        NodeType::FigureGroup,
+                        NodeType::Heading,
+                        NodeType::IncludeNode,
+                        NodeType::LeafExtension,
+                        NodeType::LineBlock,
+                        NodeType::ListNode,
+                        NodeType::Paragraph,
+                        NodeType::RawBlock,
+                        NodeType::Section,
+                        NodeType::SnippetUse,
+                        NodeType::Table,
+                        NodeType::ThematicBreak,
+                        NodeType::CellParagraph,
+                    ], 'inline');
+                }
+            }
+        }
+
+        return $longDescription;
     }
 }

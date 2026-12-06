@@ -349,12 +349,24 @@ PHP
             $code .= '        if (' . implode(' && ', $empty) . ") {\n"
                 . "            throw new \\InvalidArgumentException('At least one field is required');\n        }\n";
         }
-        // Checks run inline: on every node a method call per field costs more than the check itself.
+        // Checks run inline: on every node a method call per field costs more than the check itself. Fields past the
+        // complexity budget keep a validation method, so a constructor stays under the cap of 15.
+        $budget = 14;
+        $methods = [];
         foreach ($fields as $field) {
-            foreach ($field['checks'] as $check) {
-                $code .= "        $check\n";
+            $value = '$' . $field['name'];
+            $cost = $this->checkComplexity($field['checks']);
+            if ($cost > 0 && $cost <= $budget) {
+                $budget -= $cost;
+                foreach ($field['checks'] as $check) {
+                    $code .= "        $check\n";
+                }
+            } elseif ($cost > 0) {
+                $budget--;
+                $methods[] = $field;
+                $value = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
             }
-            $code .= "        \$this->{$field['name']} = \${$field['name']};\n";
+            $code .= "        \$this->{$field['name']} = $value;\n";
         }
         if ($name === 'InlineExtension') {
             $code .= "        \$slots?->assertInline();\n";
@@ -382,7 +394,41 @@ PHP
                 }
             }
         }
+        foreach ($methods as $field) {
+            $code .= $this->validationMethod($field);
+        }
         return $code . "}\n";
+    }
+
+    /**
+     * The decision points the checks add to the method they are emitted in, as the complexity sniff counts them.
+     *
+     * @param list<string> $checks
+     */
+    private function checkComplexity(array $checks): int
+    {
+        return (int) preg_match_all('/\bif \(|\bforeach \(|&&|\|\||\?\?|\?->|(?<![?:])\?(?![?>-])/', implode("\n", $checks));
+    }
+
+    /**
+     * @param array{name: string, php: string, doc: ?string, arg: string, checks: list<string>} $field
+     */
+    private function validationMethod(array $field): string
+    {
+        $name = $field['name'];
+        $code = "\n";
+        if ($field['doc'] !== null) {
+            $documented = str_replace('list<', 'array<int, ', $field['doc']);
+            $nullable = str_starts_with($field['php'], '?') || str_contains($field['php'], 'null');
+            $outputType = $field['doc'] . ($nullable ? '|null' : '');
+            $code .= "    /**\n     * @param $documented" . ($nullable ? '|null' : '')
+                . " \$$name\n     * @return $outputType\n     */\n";
+        }
+        $code .= '    private function validate' . $this->name($name) . "({$field['php']} \$$name): {$field['php']}\n    {\n";
+        foreach ($field['checks'] as $check) {
+            $code .= "        $check\n";
+        }
+        return $code . "\n        return \$$name;\n    }\n";
     }
 
     /**

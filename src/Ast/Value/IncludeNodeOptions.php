@@ -92,24 +92,8 @@ final readonly class IncludeNodeOptions
             ListValidator::elements($cols, 'string', [], null, null, 1);
         }
         $this->cols = $cols;
-        if (
-            $shift !== null && !(
-                (is_int($shift) && $shift >= -999999999 && $shift <= 999999999)
-                || ($shift === 'auto')
-            )
-        ) {
-            throw new InvalidArgumentException('Invalid shift');
-        }
-        $this->shift = $shift;
-        if (
-            $code !== null && !(
-                (is_string($code) && preg_match('~^[A-Za-z0-9_+#./-]+$~uD', $code) === 1)
-                || ($code === true)
-            )
-        ) {
-            throw new InvalidArgumentException('Invalid code');
-        }
-        $this->code = $code;
+        $this->shift = $this->validateShift($shift);
+        $this->code = $this->validateCode($code);
     }
 
     public function withLines(?string $lines): self
@@ -191,5 +175,47 @@ final readonly class IncludeNodeOptions
             shift: $this->shift,
             code: $code,
         );
+    }
+
+    /**
+     * @param string|int|null $shift
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return string|int|null
+     */
+    private function validateShift(string|int|null $shift): string|int|null
+    {
+        if (
+            $shift !== null && !(
+                (is_int($shift) && $shift >= -999999999 && $shift <= 999999999)
+                || ($shift === 'auto')
+            )
+        ) {
+            throw new InvalidArgumentException('Invalid shift');
+        }
+
+        return $shift;
+    }
+
+    /**
+     * @param string|bool|null $code
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return string|bool|null
+     */
+    private function validateCode(string|bool|null $code): string|bool|null
+    {
+        if (
+            $code !== null && !(
+                (is_string($code) && preg_match('~^[A-Za-z0-9_+#./-]+$~uD', $code) === 1)
+                || ($code === true)
+            )
+        ) {
+            throw new InvalidArgumentException('Invalid code');
+        }
+
+        return $code;
     }
 }

@@ -224,16 +224,7 @@ final readonly class Link extends InlineNode
         }
         $this->dir = $dir;
         $this->lang = $lang;
-        if (
-            $refForm !== null && !in_array($refForm, [
-                0 => 'full',
-                1 => 'collapsed',
-                2 => 'shortcut',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid refForm');
-        }
-        $this->refForm = $refForm;
+        $this->refForm = $this->validateRefForm($refForm);
         $this->validateRelations();
     }
 
@@ -553,5 +544,20 @@ final readonly class Link extends InlineNode
         $children[$index] = $child;
 
         return $this->withChildren($children);
+    }
+
+    private function validateRefForm(?string $refForm): ?string
+    {
+        if (
+            $refForm !== null && !in_array($refForm, [
+                0 => 'full',
+                1 => 'collapsed',
+                2 => 'shortcut',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid refForm');
+        }
+
+        return $refForm;
     }
 }

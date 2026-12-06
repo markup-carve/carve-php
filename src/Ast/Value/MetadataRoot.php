@@ -355,71 +355,13 @@ final readonly class MetadataRoot
             }
         }
         $this->subtitle = $subtitle;
-        if ($authors !== null && !array_is_list($authors)) {
-            throw new InvalidArgumentException('Invalid authors');
-        }
-        if ($authors !== null) {
-            ListValidator::elements($authors, 'string');
-        }
-        $this->authors = $authors;
+        $this->authors = $this->validateAuthors($authors);
         $this->date = $date;
         $this->bibliography = $bibliography;
-        if ($headers !== null && !array_is_list($headers)) {
-            throw new InvalidArgumentException('Invalid headers');
-        }
-        if ($headers !== null) {
-            ListValidator::elements($headers, MetadataRootHeadersItem::class);
-        }
-        $this->headers = $headers;
-        if ($footers !== null && !array_is_list($footers)) {
-            throw new InvalidArgumentException('Invalid footers');
-        }
-        if ($footers !== null) {
-            ListValidator::elements($footers, MetadataRootFootersItem::class);
-        }
-        $this->footers = $footers;
-        if ($abstract !== null && !array_is_list($abstract)) {
-            throw new InvalidArgumentException('Invalid abstract');
-        }
-        if ($abstract !== null) {
-            foreach ($abstract as $item) {
-                if (
-                    !isset(self::ABSTRACT_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'inline')
-                ) {
-                    ListValidator::elements([$item], BlockContent::class, [
-                        NodeType::Admonition,
-                        NodeType::BlockExtension,
-                        NodeType::BlockQuote,
-                        NodeType::CodeBlock,
-                        NodeType::Comment,
-                        NodeType::DefinitionList,
-                        NodeType::Directive,
-                        NodeType::Div,
-                        NodeType::FigureGroup,
-                        NodeType::Heading,
-                        NodeType::IncludeNode,
-                        NodeType::LeafExtension,
-                        NodeType::LineBlock,
-                        NodeType::ListNode,
-                        NodeType::Paragraph,
-                        NodeType::RawBlock,
-                        NodeType::Section,
-                        NodeType::SnippetUse,
-                        NodeType::Table,
-                        NodeType::ThematicBreak,
-                    ], 'inline');
-                }
-            }
-        }
-        $this->abstract = $abstract;
-        if ($keywords !== null && !array_is_list($keywords)) {
-            throw new InvalidArgumentException('Invalid keywords');
-        }
-        if ($keywords !== null) {
-            ListValidator::elements($keywords, 'string');
-        }
-        $this->keywords = $keywords;
+        $this->headers = $this->validateHeaders($headers);
+        $this->footers = $this->validateFooters($footers);
+        $this->abstract = $this->validateAbstract($abstract);
+        $this->keywords = $this->validateKeywords($keywords);
         $this->fields = $fields;
     }
 
@@ -602,5 +544,128 @@ final readonly class MetadataRoot
             keywords: $this->keywords,
             fields: $fields,
         );
+    }
+
+    /**
+     * @param array<int, string>|null $authors
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateAuthors(?array $authors): ?array
+    {
+        if ($authors !== null && !array_is_list($authors)) {
+            throw new InvalidArgumentException('Invalid authors');
+        }
+        if ($authors !== null) {
+            ListValidator::elements($authors, 'string');
+        }
+
+        return $authors;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataRootHeadersItem>|null $headers
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\MetadataRootHeadersItem>|null
+     */
+    private function validateHeaders(?array $headers): ?array
+    {
+        if ($headers !== null && !array_is_list($headers)) {
+            throw new InvalidArgumentException('Invalid headers');
+        }
+        if ($headers !== null) {
+            ListValidator::elements($headers, MetadataRootHeadersItem::class);
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataRootFootersItem>|null $footers
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\MetadataRootFootersItem>|null
+     */
+    private function validateFooters(?array $footers): ?array
+    {
+        if ($footers !== null && !array_is_list($footers)) {
+            throw new InvalidArgumentException('Invalid footers');
+        }
+        if ($footers !== null) {
+            ListValidator::elements($footers, MetadataRootFootersItem::class);
+        }
+
+        return $footers;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent>|null $abstract
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>|null
+     */
+    private function validateAbstract(?array $abstract): ?array
+    {
+        if ($abstract !== null && !array_is_list($abstract)) {
+            throw new InvalidArgumentException('Invalid abstract');
+        }
+        if ($abstract !== null) {
+            foreach ($abstract as $item) {
+                if (
+                    !isset(self::ABSTRACT_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                ) {
+                    ListValidator::elements([$item], BlockContent::class, [
+                        NodeType::Admonition,
+                        NodeType::BlockExtension,
+                        NodeType::BlockQuote,
+                        NodeType::CodeBlock,
+                        NodeType::Comment,
+                        NodeType::DefinitionList,
+                        NodeType::Directive,
+                        NodeType::Div,
+                        NodeType::FigureGroup,
+                        NodeType::Heading,
+                        NodeType::IncludeNode,
+                        NodeType::LeafExtension,
+                        NodeType::LineBlock,
+                        NodeType::ListNode,
+                        NodeType::Paragraph,
+                        NodeType::RawBlock,
+                        NodeType::Section,
+                        NodeType::SnippetUse,
+                        NodeType::Table,
+                        NodeType::ThematicBreak,
+                    ], 'inline');
+                }
+            }
+        }
+
+        return $abstract;
+    }
+
+    /**
+     * @param array<int, string>|null $keywords
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateKeywords(?array $keywords): ?array
+    {
+        if ($keywords !== null && !array_is_list($keywords)) {
+            throw new InvalidArgumentException('Invalid keywords');
+        }
+        if ($keywords !== null) {
+            ListValidator::elements($keywords, 'string');
+        }
+
+        return $keywords;
     }
 }

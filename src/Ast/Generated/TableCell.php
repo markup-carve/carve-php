@@ -190,57 +190,16 @@ final readonly class TableCell extends Node
             throw new InvalidArgumentException('Invalid align');
         }
         $this->align = $align;
-        if (
-            $valign !== null && !in_array($valign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid valign');
-        }
-        $this->valign = $valign;
+        $this->valign = $this->validateValign($valign);
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
-        if (
-            $scope !== null && !in_array($scope, [
-                0 => 'row',
-                1 => 'col',
-                2 => 'rowgroup',
-                3 => 'colgroup',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid scope');
-        }
-        $this->scope = $scope;
-        if ($headerIds !== null && !array_is_list($headerIds)) {
-            throw new InvalidArgumentException('Invalid headerIds');
-        }
-        if ($headerIds !== null) {
-            ListValidator::elements($headerIds, 'string');
-        }
-        $this->headerIds = $headerIds;
+        $this->scope = $this->validateScope($scope);
+        $this->headerIds = $this->validateHeaderIds($headerIds);
     }
 
     public function type(): NodeType
@@ -618,5 +577,90 @@ final readonly class TableCell extends Node
         $children[$index] = $child;
 
         return $this->withChildren($children);
+    }
+
+    private function validateValign(?string $valign): ?string
+    {
+        if (
+            $valign !== null && !in_array($valign, [
+                0 => 'top',
+                1 => 'middle',
+                2 => 'bottom',
+                3 => 'baseline',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid valign');
+        }
+
+        return $valign;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
+    }
+
+    private function validateScope(?string $scope): ?string
+    {
+        if (
+            $scope !== null && !in_array($scope, [
+                0 => 'row',
+                1 => 'col',
+                2 => 'rowgroup',
+                3 => 'colgroup',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid scope');
+        }
+
+        return $scope;
+    }
+
+    /**
+     * @param array<int, string>|null $headerIds
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateHeaderIds(?array $headerIds): ?array
+    {
+        if ($headerIds !== null && !array_is_list($headerIds)) {
+            throw new InvalidArgumentException('Invalid headerIds');
+        }
+        if ($headerIds !== null) {
+            ListValidator::elements($headerIds, 'string');
+        }
+
+        return $headerIds;
     }
 }

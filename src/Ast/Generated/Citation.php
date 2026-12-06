@@ -242,58 +242,7 @@ final readonly class Citation extends Node
         }
         $this->prefix = $prefix;
         $this->locator = $locator;
-        if ($suffix !== null && !array_is_list($suffix)) {
-            throw new InvalidArgumentException('Invalid suffix');
-        }
-        if ($suffix !== null) {
-            foreach ($suffix as $item) {
-                if (
-                    !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
-                ) {
-                    ListValidator::elements([$item], InlineContent::class, [
-                        NodeType::Abbreviation,
-                        NodeType::Autolink,
-                        NodeType::CaptionNumber,
-                        NodeType::CitationGroup,
-                        NodeType::Code,
-                        NodeType::Comment,
-                        NodeType::CriticComment,
-                        NodeType::Delete,
-                        NodeType::Emphasis,
-                        NodeType::FootnoteRef,
-                        NodeType::HardBreak,
-                        NodeType::Highlight,
-                        NodeType::Image,
-                        NodeType::InlineExtension,
-                        NodeType::InlineFootnote,
-                        NodeType::Insert,
-                        NodeType::Link,
-                        NodeType::LiteralInline,
-                        NodeType::Math,
-                        NodeType::Mention,
-                        NodeType::NonBreakingSpace,
-                        NodeType::RawInline,
-                        NodeType::Ruby,
-                        NodeType::SmallCaps,
-                        NodeType::SmartPunctuation,
-                        NodeType::SnippetUse,
-                        NodeType::SoftBreak,
-                        NodeType::Span,
-                        NodeType::Strike,
-                        NodeType::Strong,
-                        NodeType::Subscript,
-                        NodeType::Superscript,
-                        NodeType::Symbol,
-                        NodeType::Tag,
-                        NodeType::Text,
-                        NodeType::Underline,
-                        NodeType::Xref,
-                    ], 'block');
-                }
-            }
-        }
-        $this->suffix = $suffix;
+        $this->suffix = $this->validateSuffix($suffix);
         if (
             $mode !== null && !in_array($mode, [
                 0 => 'author-in-text',
@@ -311,24 +260,9 @@ final readonly class Citation extends Node
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
     }
 
@@ -659,5 +593,103 @@ final readonly class Citation extends Node
             dir: $this->dir,
             lang: $lang,
         );
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $suffix
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function validateSuffix(?array $suffix): ?array
+    {
+        if ($suffix !== null && !array_is_list($suffix)) {
+            throw new InvalidArgumentException('Invalid suffix');
+        }
+        if ($suffix !== null) {
+            foreach ($suffix as $item) {
+                if (
+                    !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                ) {
+                    ListValidator::elements([$item], InlineContent::class, [
+                        NodeType::Abbreviation,
+                        NodeType::Autolink,
+                        NodeType::CaptionNumber,
+                        NodeType::CitationGroup,
+                        NodeType::Code,
+                        NodeType::Comment,
+                        NodeType::CriticComment,
+                        NodeType::Delete,
+                        NodeType::Emphasis,
+                        NodeType::FootnoteRef,
+                        NodeType::HardBreak,
+                        NodeType::Highlight,
+                        NodeType::Image,
+                        NodeType::InlineExtension,
+                        NodeType::InlineFootnote,
+                        NodeType::Insert,
+                        NodeType::Link,
+                        NodeType::LiteralInline,
+                        NodeType::Math,
+                        NodeType::Mention,
+                        NodeType::NonBreakingSpace,
+                        NodeType::RawInline,
+                        NodeType::Ruby,
+                        NodeType::SmallCaps,
+                        NodeType::SmartPunctuation,
+                        NodeType::SnippetUse,
+                        NodeType::SoftBreak,
+                        NodeType::Span,
+                        NodeType::Strike,
+                        NodeType::Strong,
+                        NodeType::Subscript,
+                        NodeType::Superscript,
+                        NodeType::Symbol,
+                        NodeType::Tag,
+                        NodeType::Text,
+                        NodeType::Underline,
+                        NodeType::Xref,
+                    ], 'block');
+                }
+            }
+        }
+
+        return $suffix;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
     }
 }

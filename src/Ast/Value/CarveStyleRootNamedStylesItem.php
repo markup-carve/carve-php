@@ -72,28 +72,11 @@ final readonly class CarveStyleRootNamedStylesItem
             throw new InvalidArgumentException('Invalid spacingBeforePt');
         }
         $this->spacingBeforePt = $spacingBeforePt;
-        if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
-        }
-        if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
-        }
-        $this->spacingAfterPt = $spacingAfterPt;
+        $this->spacingAfterPt = $this->validateSpacingAfterPt($spacingAfterPt);
         $this->pageBreakBefore = $pageBreakBefore;
         $this->keepWithNext = $keepWithNext;
-        if ($language !== null && $language === '') {
-            throw new InvalidArgumentException('Invalid language');
-        }
-        $this->language = $language;
-        if (
-            $direction !== null && !in_array($direction, [
-                0 => 'ltr',
-                1 => 'rtl',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid direction');
-        }
-        $this->direction = $direction;
+        $this->language = $this->validateLanguage($language);
+        $this->direction = $this->validateDirection($direction);
     }
 
     public function withNamedStyle(?string $namedStyle): self
@@ -229,5 +212,40 @@ final readonly class CarveStyleRootNamedStylesItem
             language: $this->language,
             direction: $direction,
         );
+    }
+
+    private function validateSpacingAfterPt(?float $spacingAfterPt): ?float
+    {
+        if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
+            throw new InvalidArgumentException('Invalid spacingAfterPt');
+        }
+        if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
+            throw new InvalidArgumentException('Invalid spacingAfterPt');
+        }
+
+        return $spacingAfterPt;
+    }
+
+    private function validateLanguage(?string $language): ?string
+    {
+        if ($language !== null && $language === '') {
+            throw new InvalidArgumentException('Invalid language');
+        }
+
+        return $language;
+    }
+
+    private function validateDirection(?string $direction): ?string
+    {
+        if (
+            $direction !== null && !in_array($direction, [
+                0 => 'ltr',
+                1 => 'rtl',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid direction');
+        }
+
+        return $direction;
     }
 }

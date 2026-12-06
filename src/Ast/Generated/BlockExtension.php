@@ -241,52 +241,16 @@ final readonly class BlockExtension extends BlockNode
             throw new InvalidArgumentException('Invalid version');
         }
         $this->version = $version;
-        if ($props !== null && !$props->isNonEmptyObject()) {
-            throw new InvalidArgumentException('Invalid props');
-        }
-        $this->props = $props;
+        $this->props = $this->validateProps($props);
         $this->slots = $slots;
-        if ($payload !== null && !array_is_list($payload)) {
-            throw new InvalidArgumentException('Invalid payload');
-        }
-        if ($payload !== null && count($payload) < 1) {
-            throw new InvalidArgumentException('Invalid payload');
-        }
-        if ($payload !== null) {
-            ListValidator::elements($payload, BlockExtensionPayloadItem::class);
-        }
-        $this->payload = $payload;
-        if ($resourceIds !== null && !array_is_list($resourceIds)) {
-            throw new InvalidArgumentException('Invalid resourceIds');
-        }
-        if ($resourceIds !== null && count($resourceIds) < 1) {
-            throw new InvalidArgumentException('Invalid resourceIds');
-        }
-        if ($resourceIds !== null) {
-            ListValidator::elements($resourceIds, 'string');
-        }
-        $this->resourceIds = $resourceIds;
+        $this->payload = $this->validatePayload($payload);
+        $this->resourceIds = $this->validateResourceIds($resourceIds);
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-        $this->dir = $dir;
+        $this->dir = $this->validateDir($dir);
         $this->lang = $lang;
         $this->source = $source;
         if ($name === 'carve.tab') {
@@ -711,5 +675,92 @@ final readonly class BlockExtension extends BlockNode
         $children[$index] = $child;
 
         return $this->withChildren($children);
+    }
+
+    private function validateProps(?JsonValue $props): ?JsonValue
+    {
+        if ($props !== null && !$props->isNonEmptyObject()) {
+            throw new InvalidArgumentException('Invalid props');
+        }
+
+        return $props;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem>|null $payload
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem>|null
+     */
+    private function validatePayload(?array $payload): ?array
+    {
+        if ($payload !== null && !array_is_list($payload)) {
+            throw new InvalidArgumentException('Invalid payload');
+        }
+        if ($payload !== null && count($payload) < 1) {
+            throw new InvalidArgumentException('Invalid payload');
+        }
+        if ($payload !== null) {
+            ListValidator::elements($payload, BlockExtensionPayloadItem::class);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param array<int, string>|null $resourceIds
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateResourceIds(?array $resourceIds): ?array
+    {
+        if ($resourceIds !== null && !array_is_list($resourceIds)) {
+            throw new InvalidArgumentException('Invalid resourceIds');
+        }
+        if ($resourceIds !== null && count($resourceIds) < 1) {
+            throw new InvalidArgumentException('Invalid resourceIds');
+        }
+        if ($resourceIds !== null) {
+            ListValidator::elements($resourceIds, 'string');
+        }
+
+        return $resourceIds;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
+    }
+
+    private function validateDir(?string $dir): ?string
+    {
+        if (
+            $dir !== null && !in_array($dir, [
+                0 => 'ltr',
+                1 => 'rtl',
+                2 => 'auto',
+            ], true)
+        ) {
+            throw new InvalidArgumentException('Invalid dir');
+        }
+
+        return $dir;
     }
 }

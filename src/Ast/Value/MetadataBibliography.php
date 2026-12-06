@@ -282,13 +282,7 @@ final readonly class MetadataBibliography
             }
         }
         $this->containerTitle = $containerTitle;
-        if ($authors !== null && !array_is_list($authors)) {
-            throw new InvalidArgumentException('Invalid authors');
-        }
-        if ($authors !== null) {
-            ListValidator::elements($authors, 'string');
-        }
-        $this->authors = $authors;
+        $this->authors = $this->validateAuthors($authors);
         $this->issued = $issued;
         $this->doi = $doi;
         $this->url = $url;
@@ -373,5 +367,24 @@ final readonly class MetadataBibliography
             doi: $this->doi,
             url: $url,
         );
+    }
+
+    /**
+     * @param array<int, string>|null $authors
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<string>|null
+     */
+    private function validateAuthors(?array $authors): ?array
+    {
+        if ($authors !== null && !array_is_list($authors)) {
+            throw new InvalidArgumentException('Invalid authors');
+        }
+        if ($authors !== null) {
+            ListValidator::elements($authors, 'string');
+        }
+
+        return $authors;
     }
 }
