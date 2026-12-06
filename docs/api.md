@@ -27,7 +27,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static toJson(string $source, ?Options $options = null): string`: Carve source to the bare tree as JSON (C2-A-012), with positions.
 - `static lint(PreparedLint|string $source, ?Options $options = null): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. A prepared handle carries its own options.
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`: C2-T-005 `prepareLint`: one parse that `lint()` and the host's own tree reads share.
-- `static importHtml(string $html, ?Options $options = null): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Needs `ext-dom`.
+- `static importHtml(string $html, ?Options $options = null, ?PhpImport $host = null): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Needs `ext-dom`. The companion carries the PHP-only HTML switch `maxDepth`.
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the importer for the format the host companion names (HTML by default).
 - `static includeDependencies(Document|string $input, ?Options $options = null): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it.
@@ -55,14 +55,19 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 
 ### `MarkupCarve\Carve\CarveEngine`
 
-Class. An engine with reusable, validated options for source operations.
+Class. An engine with reusable, validated options: the calls of `Carve` (C2-T-005) without an options argument.
 
-- `render(string $source, ?PhpRender $host = null): string`
-- `renderWithDiagnostics(string $source, ?PhpRender $host = null): RenderResult`
+- `parse(string $source, bool $positions = true): Document`
+- `parseWithDiagnostics(string $source, bool $positions = true): ParseResult`
+- `render(Document|string $input, ?PhpRender $host = null): string`
+- `renderWithDiagnostics(Document|string $input, ?PhpRender $host = null): RenderResult`
+- `write(Document $tree, ?array $layout = null): string`
+- `writeWithDiagnostics(Document $tree, ?array $layout = null): WriteResult`
 - `format(string $source): string`
 - `formatWithDiagnostics(string $source): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
 - `prepareLint(string $source): PreparedLint`
+- `importDocument(string $input, ?PhpImport $host = null): ImportResult`
 
 ### `MarkupCarve\Carve\Generated\Options`
 

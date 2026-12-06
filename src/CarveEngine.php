@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
- * An engine with reusable, validated options for source operations.
+ * An engine with reusable, validated options: the calls of `Carve` (C2-T-005) without an options argument.
  */
 final readonly class CarveEngine
 {
@@ -20,14 +23,46 @@ final readonly class CarveEngine
         $this->options = $options ?? Options::defaults();
     }
 
-    public function render(string $source, ?PhpRender $host = null): string
+    /**
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+     */
+    public function parse(string $source, bool $positions = true): Document
     {
-        return Carve::render($source, $this->options, $host);
+        return Carve::parse($source, $this->options, $positions);
     }
 
-    public function renderWithDiagnostics(string $source, ?PhpRender $host = null): RenderResult
+    /**
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+     */
+    public function parseWithDiagnostics(string $source, bool $positions = true): ParseResult
     {
-        return Carve::renderWithDiagnostics($source, $this->options, $host);
+        return Carve::parseWithDiagnostics($source, $this->options, $positions);
+    }
+
+    public function render(Document|string $input, ?PhpRender $host = null): string
+    {
+        return Carve::render($input, $this->options, $host);
+    }
+
+    public function renderWithDiagnostics(Document|string $input, ?PhpRender $host = null): RenderResult
+    {
+        return Carve::renderWithDiagnostics($input, $this->options, $host);
+    }
+
+    /**
+     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
+     */
+    public function write(Document $tree, ?array $layout = null): string
+    {
+        return Carve::write($tree, $layout, $this->options);
+    }
+
+    /**
+     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
+     */
+    public function writeWithDiagnostics(Document $tree, ?array $layout = null): WriteResult
+    {
+        return Carve::writeWithDiagnostics($tree, $layout, $this->options);
     }
 
     public function format(string $source): string
@@ -55,5 +90,10 @@ final readonly class CarveEngine
     public function prepareLint(string $source): PreparedLint
     {
         return Carve::prepareLint($source, $this->options);
+    }
+
+    public function importDocument(string $input, ?PhpImport $host = null): ImportResult
+    {
+        return Carve::importDocument($input, $this->options, $host);
     }
 }
