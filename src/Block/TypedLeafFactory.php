@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * Creates closed leaf nodes directly from block frames. The frame remains the mutable parse builder.
@@ -61,21 +62,21 @@ final class TypedLeafFactory
             ),
             Frame::FRONTMATTER => new Frontmatter(
                 format: $frame->value,
-                value: NodeFactory::v($this->body($frame)),
+                value: Utf8::repairIfNeeded($this->body($frame)),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::COMMENT_LINE => new Comment(
                 form: 'line',
-                value: NodeFactory::v($frame->value),
+                value: Utf8::repairIfNeeded($frame->value),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::COMMENT_BLOCK => new Comment(
                 form: 'block',
-                value: NodeFactory::v($this->commentBody($frame)),
+                value: Utf8::repairIfNeeded($this->commentBody($frame)),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
@@ -90,24 +91,24 @@ final class TypedLeafFactory
     {
         return match ($frame->kind) {
             Frame::LINK_DEF => new LinkReferenceDefinition(
-                href: NodeFactory::v($frame->href),
-                key: NodeFactory::v($frame->value),
+                href: Utf8::repairIfNeeded($frame->href),
+                key: Utf8::repairIfNeeded($frame->value),
                 namespace: 'link',
-                tooltip: $frame->tooltip === null ? null : NodeFactory::v($frame->tooltip),
+                tooltip: $frame->tooltip === null ? null : Utf8::repairIfNeeded($frame->tooltip),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::ABBR_DEF => new AbbreviationDef(
-                expansion: NodeFactory::v($frame->href),
-                key: $frame->value,
+                expansion: Utf8::repairIfNeeded($frame->href),
+                key: Utf8::repairIfNeeded($frame->value),
                 namespace: 'abbr',
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::SNIPPET_USE => new SnippetUse(
-                name: $frame->value,
+                name: Utf8::repairIfNeeded($frame->value),
                 mode: 'block',
                 pos: $this->position($frame),
             ),
@@ -168,7 +169,7 @@ final class TypedLeafFactory
             ),
             Frame::FOOTNOTE => new Footnote(
                 children: $this->blockChildren($children),
-                key: NodeFactory::v($frame->value),
+                key: Utf8::repairIfNeeded($frame->value),
                 namespace: 'footnote',
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
@@ -227,7 +228,7 @@ final class TypedLeafFactory
         return match ($frame->node) {
             'div' => new Div(
                 children: $blocks,
-                groupLabel: $frame->label,
+                groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
@@ -247,7 +248,7 @@ final class TypedLeafFactory
             'admonition' => new Admonition(
                 children: $blocks,
                 kind: $frame->divKind,
-                groupLabel: $frame->label,
+                groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
@@ -255,7 +256,7 @@ final class TypedLeafFactory
             'directive' => new Directive(
                 children: $blocks,
                 kind: $frame->divKind,
-                groupLabel: $frame->label,
+                groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
@@ -331,10 +332,10 @@ final class TypedLeafFactory
         }
 
         return new CodeBlock(
-            value: NodeFactory::v($this->body($frame)),
+            value: Utf8::repairIfNeeded($this->body($frame)),
             syntax: $frame->syntax === '' ? null : $frame->syntax,
             title: $this->codeTitle($frame),
-            groupLabel: $frame->label === null ? null : NodeFactory::v($frame->label),
+            groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
             attrs: $this->attributes($frame),
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,
@@ -355,7 +356,7 @@ final class TypedLeafFactory
         $raw = substr($this->source, $start, max(0, $end - $start));
         $value = (string)preg_replace('/\\\\([!-\/:-@\[-`{-~])/', '$1', $raw);
 
-        return [new Text($value, pos: $value === $raw ? $this->positions?->typedPosition($start, $end) : null)];
+        return [new Text(Utf8::repairIfNeeded($value), pos: $value === $raw ? $this->positions?->typedPosition($start, $end) : null)];
     }
 
     private function rawBlock(Frame $frame): RawBlock
@@ -366,7 +367,7 @@ final class TypedLeafFactory
 
         return new RawBlock(
             format: $frame->raw,
-            value: NodeFactory::v($this->body($frame)),
+            value: Utf8::repairIfNeeded($this->body($frame)),
             attrs: $this->attributes($frame),
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,

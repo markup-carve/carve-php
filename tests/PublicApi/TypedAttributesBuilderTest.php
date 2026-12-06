@@ -35,4 +35,21 @@ final class TypedAttributesBuilderTest extends TestCase
 
         self::assertSame([['ABBR', 'first'], ['abbr', 'second']], $attrs->finishTyped(span: true)?->keyValues);
     }
+
+    public function testTypedAttributesRepairUntrustedBytesWithoutChangingLanguageOwnership(): void
+    {
+        $attrs = new Attrs();
+        $attrs->id = "a\0b";
+        $attrs->classes = ["c\0d"];
+        $attrs->lang = "e\0n";
+        $attrs->setKey('label', "v\0x");
+
+        $typed = $attrs->finishTyped();
+
+        self::assertNotNull($typed);
+        self::assertSame('a�b', $typed->id);
+        self::assertSame(['c�d'], $typed->classes);
+        self::assertSame([['label', 'v�x']], $typed->keyValues);
+        self::assertSame('e�n', $attrs->lang);
+    }
 }

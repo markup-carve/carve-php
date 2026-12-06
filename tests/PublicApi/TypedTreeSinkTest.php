@@ -125,6 +125,26 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(ThematicBreak::class, $admonition->children[0]);
     }
 
+    public function testTypedFenceFieldsRepairNulWithoutMovingPositions(): void
+    {
+        $source = "```js \"A\0B\"\nx\n```\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+        self::assertNotNull($sink->root);
+        $code = $sink->root->children[0];
+        self::assertInstanceOf(CodeBlock::class, $code);
+        self::assertSame('A�B', $code->title[0]->value);
+        self::assertSame(7, $code->title[0]->pos?->startOffset);
+
+        $source = "::: note [a\0b]\n***\n:::\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+        self::assertNotNull($sink->root);
+        $admonition = $sink->root->children[0];
+        self::assertInstanceOf(Admonition::class, $admonition);
+        self::assertSame('a�b', $admonition->groupLabel);
+    }
+
     public function testLinkDefinitionClosesWithTypedFields(): void
     {
         $source = "[guide]: https://example.test/\n";

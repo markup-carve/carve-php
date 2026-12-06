@@ -214,6 +214,12 @@ final class Attrs
         if (!$span) {
             $this->mergeSemanticVariants();
         }
+        $this->id = $this->id === null ? null : Utf8::repairIfNeeded($this->id);
+        $this->lang = $this->lang === null ? null : Utf8::repairIfNeeded($this->lang);
+        $this->classes = array_map(Utf8::repairIfNeeded(...), $this->classes);
+        foreach ($this->pairs as $index => [$key, $value]) {
+            $this->pairs[$index] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
+        }
         if ($this->id === null && $this->classes === [] && $this->pairs === []) {
             return null;
         }
