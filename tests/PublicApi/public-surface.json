@@ -4468,8 +4468,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $target, Closure $fallback)",
-            "fallback(): string"
+            "__construct(string $target, Closure $fallback, array $texts = array (\n))",
+            "fallback(): string",
+            "typedMap(): MarkupCarve\\Carve\\Json\\TypedNodeMap"
         ],
         "properties": [
             "readonly string $target"

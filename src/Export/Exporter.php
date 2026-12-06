@@ -129,6 +129,11 @@ final class Exporter
     private array $extensions = [];
 
     /**
+     * @var array<string, string> The source texts by file, for the positions of an exporter's readonly node.
+     */
+    private array $texts = [];
+
+    /**
      * @param string $target `markdown`, `plain` or `ansi`.
      * @param \MarkupCarve\Carve\Node $document The resolved copy.
      * @param \MarkupCarve\Carve\Options $options
@@ -192,13 +197,14 @@ final class Exporter
             null,
             Engine::class,
         );
-        [$document, , $facts] = PlainText::withTextTypography(
+        [$document, $source, $facts] = PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
             static fn (): array => $resolve($tree, $opts),
         );
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
+        $x->texts = $source === null ? [] : ['' => $source] + $document->includeSources;
         $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
         if ($above !== null) {
             $x->loss($above, HeadingShift::CODE, Message::fill(HeadingShift::CODE, ['shift' => $opts->headingShift]));
@@ -317,7 +323,7 @@ final class Exporter
             return $fallback();
         }
 
-        return $exporter($node, new ExportHost($this->target, $fallback));
+        return $exporter($node, new ExportHost($this->target, $fallback, $this->texts));
     }
 
     /**

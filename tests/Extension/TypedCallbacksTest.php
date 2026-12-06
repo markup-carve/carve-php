@@ -263,4 +263,28 @@ final class TypedCallbacksTest extends TestCase
         // The diff escapes host HTML of a deleted block.
         self::assertStringContainsString('&lt;pre&gt;x', $diff);
     }
+
+    public function testATypedExporterSeesThePositionsOfAParsedTree(): void
+    {
+        $lines = [];
+        $definition = (new ExtensionDefinition(
+            'carve.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [],
+                name: 'carve.card',
+                version: '1',
+                fallback: [$claim->typedNode()],
+            ),
+        ))->withExporter('markdown', static function (BlockExtension $node, ExportHost $host) use (&$lines): string {
+            $lines[] = $node->pos?->startLine;
+
+            return "CARD\n";
+        });
+        $options = new Options(extensions: [$definition]);
+
+        self::assertSame("Intro.\n\nCARD\n", Carve::writeTo('markdown', Carve::parse("Intro.\n\n::: card\nx\n:::\n", $options), $options));
+        self::assertSame([3], $lines);
+    }
 }

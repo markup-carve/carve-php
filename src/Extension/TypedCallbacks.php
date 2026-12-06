@@ -56,7 +56,7 @@ final class TypedCallbacks
             return $callback;
         }
 
-        return static fn (Node $node, ExportHost $host): mixed => $callback((new TypedNodeMap())->typed($node), $host);
+        return static fn (Node $node, ExportHost $host): mixed => $callback($host->typedMap()->typed($node), $host);
     }
 
     /**
