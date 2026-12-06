@@ -214,9 +214,12 @@ final class TableGrid
     /**
      * C2-B-172, C2-B-183: derives colspan and rowspan of the covering cells from the span marks.
      *
+     * @param bool $keepImported Whether a count no mark gives stays, as on a supplied tree (C2-A-093, C2-A-135);
+     *     otherwise every count is the one a parse of the marks reads back.
+     *
      * @return void
      */
-    public function deriveSpans(): void
+    public function deriveSpans(bool $keepImported = false): void
     {
         if (!$this->marks) {
             return;
@@ -224,6 +227,7 @@ final class TableGrid
         $owner = [];
         $cells = [];
         $ends = [];
+        $joined = [];
         foreach ($this->rows as $r => [$row]) {
             foreach ($row->children ?? [] as $cell) {
                 if ($cell->type !== 'table_cell') {
@@ -244,19 +248,24 @@ final class TableGrid
                     $ends[$id] = [$r, $c];
                 } else {
                     $ends[$o] = [max($ends[$o][0], $r), max($ends[$o][1], $c)];
+                    $joined[$o][(string)$span] = true;
                 }
                 $owner[$r][$c] = $o;
             }
         }
         foreach ($cells as $id => $cell) {
-            unset($cell->f['colspan'], $cell->f['rowspan']);
-            $cols = $ends[$id][1] - $this->column[$id] + 1;
-            $rows = $ends[$id][0] - $this->rowIndex[$id] + 1;
-            if ($cols > 1) {
-                $cell->f['colspan'] = $cols;
-            }
-            if ($rows > 1) {
-                $cell->f['rowspan'] = $rows;
+            $counts = [
+                'colspan' => $ends[$id][1] - $this->column[$id] + 1,
+                'rowspan' => $ends[$id][0] - $this->rowIndex[$id] + 1,
+            ];
+            foreach ($counts as $field => $n) {
+                if ($keepImported && isset($cell->f[$field]) && !isset($joined[$id][$field])) {
+                    continue;
+                }
+                unset($cell->f[$field]);
+                if ($n > 1) {
+                    $cell->f[$field] = $n;
+                }
             }
         }
     }
