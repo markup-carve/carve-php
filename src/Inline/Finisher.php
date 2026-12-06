@@ -205,8 +205,8 @@ final class Finisher
         }
         $c = $this->sc->c;
         $out[] = $c->base >= 0
-            ? Node::text($value, $c->base + $ts, $c->base + $te)
-            : Node::text($value, $c->src($ts), $c->src($te));
+            ? $this->ctx->text($value, $c->base + $ts, $c->base + $te)
+            : $this->ctx->text($value, $c->src($ts), $c->src($te));
         $this->smartEnd = -2;
         $last = ord($this->t[$te - 1]);
         $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te);
@@ -353,7 +353,7 @@ final class Finisher
             && strcspn($value, Tables::SMART_TRIGGERS) === $te - $ts
         ) {
             // A text with nothing to replace is one text node.
-            $out[] = Node::text($value, $this->sc->c->src($ts), $this->sc->c->src($te));
+            $out[] = $this->ctx->text($value, $this->sc->c->src($ts), $this->sc->c->src($te));
             $this->visible = Chars::before($this->t, $te);
 
             return;
@@ -552,7 +552,7 @@ final class Finisher
         foreach ($pieces as $p) {
             if ($p instanceof Node) {
                 if ($start >= 0) {
-                    $out[] = Node::text($value, $this->sc->c->src($start), $this->sc->c->src($end));
+                    $out[] = $this->ctx->text($value, $this->sc->c->src($start), $this->sc->c->src($end));
                     $value = '';
                     $start = -1;
                 }
@@ -568,7 +568,7 @@ final class Finisher
             $end = $p[2];
         }
         if ($start >= 0) {
-            $out[] = Node::text($value, $this->sc->c->src($start), $this->sc->c->src($end));
+            $out[] = $this->ctx->text($value, $this->sc->c->src($start), $this->sc->c->src($end));
         }
     }
 

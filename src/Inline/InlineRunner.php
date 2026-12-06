@@ -260,12 +260,12 @@ final class InlineRunner
                     return [];
                 }
                 if (strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
-                    return [Node::text($value, $start, $start + strlen($value))];
+                    return [$ctx->text($value, $start, $start + strlen($value))];
                 }
             }
         }
         if ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
-            $plain = self::plainLines($s, $spans, $mode);
+            $plain = self::plainLines($s, $spans, $mode, $ctx);
             if ($plain !== null) {
                 return $plain;
             }
@@ -277,7 +277,7 @@ final class InlineRunner
         }
         $len = strlen($t);
         if ($ctx->abbreviations === [] && strcspn($t, Scanner::SPECIALS) === $len && !Finisher::replaces($t)) {
-            return [Node::text($t, $content->src(0), $content->src($len))];
+            return [$ctx->text($t, $content->src(0), $content->src($len))];
         }
         [$scanner, $tokens] = self::scan($content, $ctx, $depth, $mode);
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
@@ -328,7 +328,7 @@ final class InlineRunner
         if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
             return null;
         }
-        $node = Node::at($mark === '*' ? 'strong' : 'emphasis', $start, $end);
+        $node = Node::span($mark === '*' ? NodeType::Strong : NodeType::Emphasis, $start, $end);
         $node->children = [Node::text($inner, $start + 1, $end - 1)];
 
         return $node;
@@ -432,10 +432,11 @@ final class InlineRunner
      * @param string $s
      * @param array<int> $spans
      * @param int $mode
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      *
      * @return array<\MarkupCarve\Carve\Node>|null Null when a line needs the scanner.
      */
-    private static function plainLines(string $s, array $spans, int $mode): ?array
+    private static function plainLines(string $s, array $spans, int $mode, InlineContext $ctx): ?array
     {
         $type = ($mode & Scanner::HARD_BREAKS) !== 0 ? NodeType::HardBreak : NodeType::SoftBreak;
         $out = [];
@@ -462,17 +463,10 @@ final class InlineRunner
                 return null;
             }
             if ($k > 0) {
-                $break = new Node($type->value, null, $type);
-                $break->start = $end;
-                $break->end = $start;
-                $out[] = $break;
+                $out[] = $ctx->node($type, $end, $start);
             }
             $end = $start + strlen($value);
-            $text = new Node('text', null, NodeType::Text);
-            $text->f = ['value' => $value];
-            $text->start = $start;
-            $text->end = $end;
-            $out[] = $text;
+            $out[] = $ctx->text($value, $start, $end);
         }
 
         return $out;

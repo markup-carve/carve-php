@@ -667,7 +667,7 @@ final class Expander
     private static function wrapper(array $copy, ?Attrs $attrs, Node $definition, Node $use): Node
     {
         $inline = ($use->f['mode'] ?? null) !== 'block';
-        $wrapper = new Node($inline ? 'span' : 'paragraph', $copy);
+        $wrapper = Node::of($inline ? NodeType::Span : NodeType::Paragraph, $copy);
         if (!$inline) {
             // C2-H-214: the paragraph of a block use is the use's own element and carries its line; the copy has no position.
             $wrapper->start = $use->start;

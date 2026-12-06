@@ -47,6 +47,33 @@ final class InlineContext
     public bool $snippetUse = false;
 
     /**
+     * One blank node per kind for this parse. The inline pass clones them: a clone costs about a third of a
+     * constructor call, which pays for the kind each node carries.
+     *
+     * @var array<string, \MarkupCarve\Carve\Node>
+     */
+    private array $blanks = [];
+
+    public function node(NodeType $kind, int $start, int $end): Node
+    {
+        $node = clone ($this->blanks[$kind->value] ??= Node::of($kind));
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    public function text(string $value, int $start, int $end): Node
+    {
+        $node = clone ($this->blanks[NodeType::Text->value] ??= Node::of(NodeType::Text));
+        $node->f = ['value' => $value];
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    /**
      * Collects the definitions of the whole document before the inline pass (C2-B-088, C2-I-125).
      *
      * @param \MarkupCarve\Carve\Node $doc

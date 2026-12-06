@@ -625,11 +625,10 @@ final class Scanner
     public function node(NodeType $type, int $ts, int $te): Node
     {
         $base = $this->c->base;
-        if ($base >= 0) {
-            return Node::span($type, $base + $ts, $base + $te);
-        }
 
-        return Node::span($type, $this->c->src($ts), $this->c->src($te));
+        return $base >= 0
+            ? $this->ctx->node($type, $base + $ts, $base + $te)
+            : $this->ctx->node($type, $this->c->src($ts), $this->c->src($te));
     }
 
     /**
@@ -794,7 +793,7 @@ final class Scanner
     {
         $end = $nl + 1 + strspn($this->t, " \t", $nl + 1);
         $node = isset($this->breakStart[$start])
-            ? Node::span($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);
+            ? $this->ctx->node($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);
 
         return $this->emit([self::NODE, $node, $start, $end, false, null]);
     }
@@ -1311,7 +1310,7 @@ final class Scanner
         $value = rtrim($value, " \t");
         // G-inline-7: the line form owns the spaces at the end of its line.
         $srcEnd = $this->c->lineEnd($i);
-        $node = Node::span(NodeType::Comment, $this->c->src($start), $srcEnd);
+        $node = $this->ctx->node(NodeType::Comment, $this->c->src($start), $srcEnd);
         $this->breakStart[$end] = $srcEnd;
         $node->f['form'] = 'line';
         $node->f['value'] = $value;

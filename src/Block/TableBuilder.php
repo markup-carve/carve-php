@@ -969,7 +969,7 @@ final class TableBuilder
         $trailing = [];
         $current = null;
         $lastRow = null;
-        $kind = '';
+        $kind = null;
         $r = 0;
         foreach ($items as $item) {
             if (!$item->isRow) {
@@ -989,9 +989,9 @@ final class TableBuilder
 
                 continue;
             }
-            $want = $r < $head ? 'table_head' : ($r >= $footStart ? 'table_foot' : 'table_body');
+            $want = $r < $head ? NodeType::TableHead : ($r >= $footStart ? NodeType::TableFoot : NodeType::TableBody);
             if ($want !== $kind) {
-                $current = new Node($want, []);
+                $current = Node::of($want, []);
                 $groups[] = $current;
                 $kind = $want;
             }

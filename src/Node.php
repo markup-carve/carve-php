@@ -110,19 +110,19 @@ final class Node
     public string $treePos = '';
 
     /**
-     * The schema kind. Null only for the scratch carriers the output side still builds by name (a writer `title`
-     * holder); carve-php#6691 moves that side onto the readonly nodes, and `$type` goes with it.
+     * The schema kind, derived from `$type` once. Null only for the scratch carriers that are not schema nodes (the
+     * `title` holder of the block pass, a writer read-back holder).
      */
     public readonly ?NodeType $kind;
 
     /**
      * @param string $type
      * @param array<\MarkupCarve\Carve\Node>|null $children
-     * @param \MarkupCarve\Carve\Ast\NodeType|null $kind
      */
-    public function __construct(public string $type, ?array $children = null, ?NodeType $kind = null)
+    public function __construct(public string $type, ?array $children = null)
     {
-        $this->kind = $kind ?? NodeType::tryFrom($type);
+        // tryFrom() costs less per node than an enum constructor argument, whose class type check runs on every call.
+        $this->kind = NodeType::tryFrom($type);
         $this->children = $children;
     }
 
@@ -132,12 +132,12 @@ final class Node
      */
     public static function of(NodeType $kind, ?array $children = null): self
     {
-        return new self($kind->value, $children, $kind);
+        return new self($kind->value, $children);
     }
 
     public static function span(NodeType $kind, int $start, int $end): self
     {
-        $node = new self($kind->value, null, $kind);
+        $node = new self($kind->value);
         $node->start = $start;
         $node->end = $end;
 
@@ -176,7 +176,7 @@ final class Node
      */
     public static function text(string $value, int $start, int $end): self
     {
-        $node = new self('text', null, NodeType::Text);
+        $node = new self('text');
         $node->f = ['value' => $value];
         $node->start = $start;
         $node->end = $end;
