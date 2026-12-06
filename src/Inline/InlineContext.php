@@ -52,12 +52,22 @@ final class InlineContext
     public bool $abbreviation = false;
 
     /**
-     * One blank node per kind for this parse. The inline pass clones them: a clone costs about a third of a
-     * constructor call, which pays for the kind each node carries.
+     * One blank node per kind for this parse. The inline pass clones them, which costs less than a constructor call
+     * that derives the kind each node carries.
      *
      * @var array<string, \MarkupCarve\Carve\Node>
      */
-    private array $blanks = [];
+    public array $blanks = [];
+
+    /**
+     * The blank text node, cloned on the hottest path without a lookup.
+     */
+    public readonly Node $textBlank;
+
+    public function __construct()
+    {
+        $this->textBlank = Node::of(NodeType::Text);
+    }
 
     public function node(NodeType $kind, int $start, int $end): Node
     {
@@ -70,7 +80,7 @@ final class InlineContext
 
     public function text(string $value, int $start, int $end): Node
     {
-        $node = clone ($this->blanks[NodeType::Text->value] ??= Node::of(NodeType::Text));
+        $node = clone $this->textBlank;
         $node->f = ['value' => $value];
         $node->start = $start;
         $node->end = $end;

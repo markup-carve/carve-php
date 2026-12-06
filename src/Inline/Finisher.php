@@ -202,9 +202,16 @@ final class Finisher
             return false;
         }
         $c = $this->sc->c;
-        $out[] = $c->base >= 0
-            ? $this->ctx->text($value, $c->base + $ts, $c->base + $te)
-            : $this->ctx->text($value, $c->src($ts), $c->src($te));
+        $node = clone $this->ctx->textBlank;
+        $node->f = ['value' => $value];
+        if ($c->base >= 0) {
+            $node->start = $c->base + $ts;
+            $node->end = $c->base + $te;
+        } else {
+            $node->start = $c->src($ts);
+            $node->end = $c->src($te);
+        }
+        $out[] = $node;
         $this->smartEnd = -2;
         $last = ord($this->t[$te - 1]);
         $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te);

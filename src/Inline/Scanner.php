@@ -624,11 +624,17 @@ final class Scanner
      */
     public function node(NodeType $type, int $ts, int $te): Node
     {
+        $node = clone ($this->ctx->blanks[$type->value] ??= Node::of($type));
         $base = $this->c->base;
+        if ($base >= 0) {
+            $node->start = $base + $ts;
+            $node->end = $base + $te;
+        } else {
+            $node->start = $this->c->src($ts);
+            $node->end = $this->c->src($te);
+        }
 
-        return $base >= 0
-            ? $this->ctx->node($type, $base + $ts, $base + $te)
-            : $this->ctx->node($type, $this->c->src($ts), $this->c->src($te));
+        return $node;
     }
 
     /**
