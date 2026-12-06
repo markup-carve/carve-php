@@ -26,6 +26,8 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
@@ -242,6 +244,7 @@ final class TypedHtmlRenderer
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
+        $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         [$definitions, $placing] = $this->documentFacts($doc);
         $templates = $this->abbreviationTemplates($doc);
         $out = [];
@@ -430,8 +433,25 @@ final class TypedHtmlRenderer
             $node instanceof IncludeNode => $this->includes->block($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
             $node instanceof Frontmatter, $node instanceof AbbreviationDef => null,
+            $node instanceof SnippetDefinition => $this->snippetDefinition(),
+            $node instanceof SnippetUse => $this->inline->snippets?->block($node, $depth) ?? throw new UnsupportedNode(),
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * C2-N-090: a definition writes nothing at its place; under `roundtrip` a run of them is a template the engine
+     * writes (C2-H-216).
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function snippetDefinition(): null
+    {
+        if ($this->o->roundtrip) {
+            throw new UnsupportedNode();
+        }
+
+        return null;
     }
 
     /**
@@ -486,7 +506,7 @@ final class TypedHtmlRenderer
     {
         if (!$node instanceof Paragraph) {
             return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment && !$node instanceof Footnote
-                && !$node instanceof Frontmatter && !$node instanceof AbbreviationDef;
+                && !$node instanceof Frontmatter && !$node instanceof AbbreviationDef && !$node instanceof SnippetDefinition;
         }
         $hard = false;
         foreach ($node->children as $kid) {

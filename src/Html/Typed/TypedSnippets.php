@@ -1,0 +1,391 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Snippet\Expander;
+use MarkupCarve\Carve\Snippet\Syntax;
+
+/**
+ * Named snippets over readonly nodes (C2-N-090 to C2-N-094): a use writes the content of the first definition of its
+ * name in place, as the engine writes the copy its expansion pass makes. A copy carries no authored id (C2-N-092);
+ * an inline use of a definition with attributes is a span, a block use a paragraph at the use (C2-H-214).
+ *
+ * A definition whose content numbers notes or holds what this renderer does not copy, a block use anywhere but among
+ * the document's own blocks, and every refused use under `strictLosses` take the engine path. Each copy is charged
+ * against the node budget and the derived-text budget at an upper bound of what the engine charges, so a render that
+ * would run out on the engine path runs out here first and takes it.
+ *
+ * @internal
+ */
+final class TypedSnippets
+{
+    use TypedChildren;
+
+    /**
+     * The first definition of each name in document order.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    private array $registry = [];
+
+    /**
+     * The block uses among the document's own blocks, by object id.
+     *
+     * @var array<int, true>
+     */
+    private array $topUses = [];
+
+    /**
+     * The inline uses in a paragraph of prose, by object id: no generated id, number or label is derived from them.
+     *
+     * @var array<int, true>
+     */
+    private array $proseUses = [];
+
+    /**
+     * The definitions being written, by object id (C2-N-093).
+     *
+     * @var array<int, true>
+     */
+    private array $stack = [];
+
+    /**
+     * The node count and the bytes of the copy of each definition, by object id.
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    private array $costs = [];
+
+    private int $nodes = 0;
+
+    private bool $registered = false;
+
+    public function __construct(
+        private readonly Document $doc,
+        private readonly TypedHtmlRenderer $r,
+        private readonly TypedInlineRenderer $inline,
+        private readonly bool $strict,
+    ) {
+    }
+
+    /**
+     * The registry and the document's own block uses, read at the first use.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Lowered test limits, which the engine reads.
+     */
+    private function registered(): void
+    {
+        if ($this->registered) {
+            return;
+        }
+        if (Expander::$testLimits !== null) {
+            throw new UnsupportedNode();
+        }
+        $this->registered = true;
+        foreach ($this->doc->children as $child) {
+            if ($child instanceof SnippetUse) {
+                $this->topUses[spl_object_id($child)] = true;
+            }
+        }
+        $this->register($this->doc->children);
+        $this->prose($this->doc->children);
+    }
+
+    /**
+     * @param array<object> $nodes
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode An expanded include: a copy resolves in its file.
+     */
+    private function register(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetDefinition) {
+                $this->registry[$node->name] ??= $node;
+            } elseif ($node instanceof IncludeNode && $node->children !== null) {
+                throw new UnsupportedNode();
+            } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph) {
+                $this->register($this->childrenOf($node)[1]);
+            }
+        }
+    }
+
+    /**
+     * Collects the uses in the paragraphs of the containers of prose. A use in a heading, a caption, a title, a term
+     * or a cell feeds an id, a number or a label the parse derived without its copy: the engine path's.
+     *
+     * @param array<object> $blocks
+     */
+    private function prose(array $blocks): void
+    {
+        foreach ($blocks as $block) {
+            match (true) {
+                $block instanceof Paragraph => $block->caption === null ? $this->proseInlines($block->children) : null,
+                // A task's label is the plain text of its content (C2-H-034).
+                $block instanceof ListItem => $block->task === null ? $this->prose($block->children) : null,
+                $block instanceof ListNode, $block instanceof DefinitionDescription,
+                $block instanceof Div, $block instanceof Admonition => $this->prose($block->children),
+                $block instanceof BlockQuote => $block->caption === null ? $this->prose($block->children) : null,
+                $block instanceof DefinitionList => $this->prose(array_filter(
+                    $block->children,
+                    static fn (object $child): bool => $child instanceof DefinitionDescription,
+                )),
+                default => null,
+            };
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function proseInlines(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetUse) {
+                $this->proseUses[spl_object_id($node)] = true;
+            } else {
+                $this->proseInlines($this->inline->plain->children($node));
+            }
+        }
+    }
+
+    /**
+     * The HTML of an inline use.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function inline(SnippetUse $use): string
+    {
+        $this->registered();
+        if ($this->inline->copies === 0 && !isset($this->proseUses[spl_object_id($use)])) {
+            throw new UnsupportedNode();
+        }
+        $def = $this->admitted($use);
+        if ($def === null) {
+            return Escape::text(Syntax::spelling($use->name));
+        }
+        $this->enter($def);
+        $this->inline->copies++;
+        try {
+            return $this->inline->inlines(
+                $def->attrs === null ? $def->children : [new Span($def->children, attrs: $this->attributes($def))],
+                true,
+            );
+        } finally {
+            $this->inline->copies--;
+            unset($this->stack[spl_object_id($def)]);
+        }
+    }
+
+    /**
+     * The paragraph of a block use among the document's own blocks: the copy with the definition's attributes, or the
+     * use's spelling, at the use's line.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function block(SnippetUse $use, int $depth): ?string
+    {
+        $this->registered();
+        if (!isset($this->topUses[spl_object_id($use)])) {
+            throw new UnsupportedNode();
+        }
+        $def = $this->admitted($use);
+        if ($def === null) {
+            return $this->r->paragraph(new Paragraph([new Text(Syntax::spelling($use->name))], pos: $use->pos), $depth, false);
+        }
+        $this->enter($def);
+        try {
+            $this->inline->copies++;
+
+            return $this->r->paragraph(new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos), $depth, false);
+        } finally {
+            $this->inline->copies--;
+            unset($this->stack[spl_object_id($def)]);
+        }
+    }
+
+    /**
+     * The definition a use expands, charged to the budgets, or null for a use written as its spelling.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admitted(SnippetUse $use): ?SnippetDefinition
+    {
+        $def = $this->registry[$use->name] ?? null;
+        if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
+            // C2-N-093: unresolved, a cycle or past the depth limit, each reported.
+            if ($this->strict) {
+                throw new UnsupportedNode();
+            }
+
+            return null;
+        }
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def, $use->mode !== 'block');
+        $this->nodes += $count;
+        if ($this->nodes > Expander::NODES) {
+            throw new UnsupportedNode();
+        }
+        $this->inline->spans->spend(Expander::NODE_COST * $count + $bytes);
+
+        return $def;
+    }
+
+    private function enter(SnippetDefinition $def): void
+    {
+        $this->stack[spl_object_id($def)] = true;
+    }
+
+    private function attributes(SnippetDefinition $def): ?Attributes
+    {
+        $attrs = $def->attrs;
+        if ($attrs === null) {
+            return null;
+        }
+
+        return new Attributes(null, $attrs->classes, $attrs->keyValues);
+    }
+
+    /**
+     * C2-N-094: the node count and the bytes of a copy, at least what the engine counts: each node, its kind and its
+     * strings, and the wrapper a definition with attributes or a block use gets.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function cost(SnippetDefinition $def, bool $inline): array
+    {
+        $count = 0;
+        $bytes = 0;
+        $pending = $def->children;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $count++;
+            $bytes += strlen($node->type()->value) + $this->strings($node) + $this->common($node);
+            array_push($pending, ...$this->inline->plain->children($node));
+        }
+        $wraps = !$inline || $def->attrs !== null;
+        if ($wraps) {
+            $count++;
+            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->attrsBytes($this->attributes($def));
+        }
+
+        return [$count, $bytes];
+    }
+
+    /**
+     * The string fields of a node a copy may hold; any other kind takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function strings(InlineContent $node): int
+    {
+        if ($node instanceof Link) {
+            // A reference in a definition resolves in each copy (C2-N-092): the engine path's.
+            return $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '')
+                + strlen($node->targetKind ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm ?? '')
+                : throw new UnsupportedNode();
+        }
+
+        return match (true) {
+            $node instanceof Text, $node instanceof Code => strlen($node->value),
+            $node instanceof Math => strlen($node->value) + strlen($node->numberPrefix ?? ''),
+            $node instanceof SmartPunctuation => strlen($node->kind) + strlen($node->source) + strlen($node->glyph),
+            default => $this->namedStrings($node),
+        };
+    }
+
+    /**
+     * The string fields of the kinds that name or point somewhere; the kinds without strings count none.
+     */
+    private function namedStrings(InlineContent $node): int
+    {
+        return match (true) {
+            $node instanceof Autolink => strlen($node->href) + strlen($node->text ?? ''),
+            $node instanceof Abbreviation => strlen($node->key) + strlen($node->namespace) + strlen($node->expansion ?? ''),
+            $node instanceof Mention => strlen($node->target) + strlen($node->kind) + strlen($node->label ?? ''),
+            $node instanceof Tag, $node instanceof Symbol => strlen($node->name),
+            $node instanceof SnippetUse => strlen($node->name) + strlen($node->mode),
+            default => 0,
+        };
+    }
+
+    /**
+     * The attributes, the language and the direction of a node a copy may hold; annotation data takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function common(InlineContent $node): int
+    {
+        if ($node instanceof SnippetUse) {
+            return $node->data === null ? 0 : throw new UnsupportedNode();
+        }
+        if (
+            !$node instanceof Text && !$node instanceof Code && !$node instanceof Math && !$node instanceof SmartPunctuation
+            && !$node instanceof Link && !$node instanceof Autolink && !$node instanceof Abbreviation
+            && !$node instanceof Mention && !$node instanceof Tag && !$node instanceof Symbol && !$node instanceof SoftBreak
+            && !$node instanceof HardBreak && !$node instanceof NonBreakingSpace && !$node instanceof Emphasis
+            && !$node instanceof Strong && !$node instanceof Delete && !$node instanceof Insert && !$node instanceof Highlight
+            && !$node instanceof Strike && !$node instanceof Subscript && !$node instanceof Superscript
+            && !$node instanceof Underline && !$node instanceof Span && !$node instanceof SmallCaps
+        ) {
+            throw new UnsupportedNode();
+        }
+        if ($node->data !== null || $node->metadata !== null) {
+            throw new UnsupportedNode();
+        }
+
+        return $this->attrsBytes($node->attrs) + strlen($node->lang ?? '') + strlen($node->dir ?? '');
+    }
+
+    private function attrsBytes(?Attributes $attrs): int
+    {
+        $bytes = strlen($attrs->id ?? '');
+        foreach ($attrs->classes ?? [] as $class) {
+            $bytes += strlen($class);
+        }
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
+            $bytes += strlen($key) + strlen($value);
+        }
+
+        return $bytes;
+    }
+}

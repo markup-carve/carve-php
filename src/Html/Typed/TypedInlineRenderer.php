@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
@@ -121,6 +122,13 @@ final class TypedInlineRenderer
      * The render profile, unless it is `full`.
      */
     public ?TypedProfile $profile = null;
+
+    /**
+     * How many snippet copies are being written: a copy carries no authored id (C2-N-092).
+     */
+    public int $copies = 0;
+
+    public ?TypedSnippets $snippets = null;
 
     private string $softBreak;
 
@@ -289,8 +297,8 @@ final class TypedInlineRenderer
      */
     private function withoutCommentLines(array $nodes, bool $nested): string
     {
-        if ($this->moved !== '') {
-            // A note mark the first pass moved behind the link would move twice.
+        if ($this->moved !== '' || $this->holdsUse($nodes)) {
+            // A note mark the first pass moved behind the link would move twice; a use's copy joins the lines.
             throw new UnsupportedNode();
         }
         $out = '';
@@ -305,6 +313,20 @@ final class TypedInlineRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function holdsUse(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetUse) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -395,6 +417,9 @@ final class TypedInlineRenderer
         if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
             return $this->noteMark($node);
         }
+        if ($node instanceof SnippetUse) {
+            return $this->snippetUse($node);
+        }
         $html = $this->rare($node);
         if ($html !== null) {
             return $html;
@@ -404,6 +429,20 @@ final class TypedInlineRenderer
         }
 
         throw new UnsupportedNode();
+    }
+
+    /**
+     * C2-N-091: a use writes its copy; in a line of a line block or beside a comment line the engine writes it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function snippetUse(SnippetUse $node): string
+    {
+        if ($this->verse || $this->snippets === null) {
+            throw new UnsupportedNode();
+        }
+
+        return $this->snippets->inline($node);
     }
 
     /**
@@ -603,8 +642,12 @@ final class TypedInlineRenderer
         if ($attributes === null) {
             return null;
         }
+        if ($this->copies > 0 && $attributes->classes === null && $attributes->keyValues === null) {
+            // C2-N-092: a copy drops its authored id, and attributes left with nothing else.
+            return null;
+        }
         $attrs = new Attrs();
-        $attrs->id = $attributes->id;
+        $attrs->id = $this->copies > 0 ? null : $attributes->id;
         $attrs->classes = $attributes->classes ?? [];
         foreach ($attributes->keyValues ?? [] as [$key, $value]) {
             $attrs->pairs[] = [$key, $value];
