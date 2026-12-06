@@ -242,9 +242,6 @@ final class TypedLeafFactory
 
     private function lineBlock(Frame $frame): LineBlock
     {
-        if ($frame->lazyLineComments !== []) {
-            throw new LogicException('Lazy line comments need typed closure');
-        }
         $comments = $frame->hiddenComments;
         if ($frame->lineComment !== null) {
             $comments[] = $frame->lineComment;
@@ -257,7 +254,7 @@ final class TypedLeafFactory
             while (isset($comments[$commentIndex]) && $comments[$commentIndex]->start < $start) {
                 $children[] = $this->create($comments[$commentIndex++]);
             }
-            $children[] = $this->line($start, $frame->spans[$at + 1]);
+            $children[] = $this->line($start, $frame->spans[$at + 1], array_values($frame->lazyLineComments[$at] ?? []));
         }
         while (isset($comments[$commentIndex])) {
             $children[] = $this->create($comments[$commentIndex++]);
@@ -271,17 +268,30 @@ final class TypedLeafFactory
         );
     }
 
-    private function line(int $start, int $end): Line
+    /**
+     * @param int $start
+     * @param int $end
+     * @param list<array{0: int, 1: int, 2: string}> $lazyComments
+     */
+    private function line(int $start, int $end, array $lazyComments = []): Line
     {
-        if ($end <= $start) {
+        if ($end <= $start && $lazyComments === []) {
             return new Line([]);
         }
         $content = new Frame(Frame::PARAGRAPH, $start);
         $content->spans = [$start, $end];
+        $children = $end <= $start ? [] : $this->plainInline($content);
+        foreach ($lazyComments as [$commentStart, $commentEnd, $value]) {
+            $children[] = new Comment(
+                form: 'line',
+                value: Utf8::repairIfNeeded($value),
+                pos: $this->positions?->typedPosition($commentStart, $commentEnd),
+            );
+        }
 
         return new Line(
-            children: $this->plainInline($content),
-            pos: $this->positions?->typedPosition($start, $end),
+            children: $children,
+            pos: $this->positions?->typedPosition($start, $lazyComments === [] ? $end : $lazyComments[count($lazyComments) - 1][1]),
         );
     }
 

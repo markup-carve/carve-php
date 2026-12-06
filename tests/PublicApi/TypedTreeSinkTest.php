@@ -456,6 +456,22 @@ final class TypedTreeSinkTest extends TestCase
         self::assertSame('b', $block->children[2]->children[0]->value);
     }
 
+    public function testLineBlockLazyCommentClosesInsideItsLine(): void
+    {
+        $source = "> ::: |\n> x\n%% c\n";
+        $sink = new TypedTreeSink($source);
+        (new BlockParser($sink))->parse($source);
+
+        self::assertNotNull($sink->root);
+        $block = $sink->root->children[0]->children[0];
+        self::assertInstanceOf(LineBlock::class, $block);
+        $line = $block->children[0];
+        self::assertInstanceOf(Line::class, $line);
+        self::assertSame('comment', $line->children[1]->type()->value);
+        self::assertSame('c', $line->children[1]->value);
+        self::assertSame(strlen($source) - 1, $line->pos?->endOffset);
+    }
+
     public function testCommentsBetweenTableRowsStayInThePreviousGroup(): void
     {
         $source = "|= H |\n%% head\n| a |\n%% body\n| b |\n%% tail\n";
