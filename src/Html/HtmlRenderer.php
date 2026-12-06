@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
@@ -102,7 +103,7 @@ final class HtmlRenderer
 
     private TaskName $taskName;
 
-    private function __construct(private Node $doc, public Options $o, ?string $source, ?Facts $facts)
+    private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
         $this->log = new RenderLog();
         foreach (SnippetExpander::losses($doc) as [$code, $node, $message]) {
@@ -849,7 +850,7 @@ final class HtmlRenderer
         $html = $this->codeBlock($node);
         if ($this->o->codeBlockRenderer !== null) {
             // C2-H-206, C2-H-207: trusted host HTML in place of the default, or null to keep it.
-            $host = ($this->o->codeBlockRenderer)($node, $html);
+            $host = ($this->o->codeBlockRenderer)($node, $html, new TypedNodeMap($this->sourceTexts()));
             if ($host !== null && !is_string($host)) {
                 throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
             }
@@ -2177,6 +2178,16 @@ final class HtmlRenderer
     }
 
     /**
+     * The source texts by file, for the positions of the readonly nodes a host callback receives.
+     *
+     * @return array<string, string>
+     */
+    private function sourceTexts(): array
+    {
+        return $this->source === null ? [] : ['' => $this->source] + $this->doc->includeSources;
+    }
+
+    /**
      * C2-X-033: the helpers an extension renderer receives.
      *
      * @return \MarkupCarve\Carve\Extension\RenderHost
@@ -2213,6 +2224,7 @@ final class HtmlRenderer
             $this->o->stripAuthoredStyle,
             $captioned,
             $this->o->idPrefix,
+            texts: $this->sourceTexts(),
         );
     }
 

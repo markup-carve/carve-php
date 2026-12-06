@@ -90,6 +90,21 @@ final class TypedTree
     }
 
     /**
+     * The readonly node of one node's AST JSON.
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    public static function nodeOf(string $json): TypedNode
+    {
+        $value = json_decode($json, false, 4096, JSON_THROW_ON_ERROR);
+        if (!$value instanceof stdClass) {
+            throw new TreeError('not a node', '');
+        }
+
+        return (new self())->node($value);
+    }
+
+    /**
      * The engine form of a readonly tree.
      */
     public static function toInternal(TypedNode $root): Node

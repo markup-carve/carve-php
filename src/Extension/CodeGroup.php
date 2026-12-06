@@ -144,7 +144,7 @@ final class CodeGroup
             $pairs[] = ['aria-label', $name];
         }
 
-        return '<div' . $host->attributes(NodeAttributes::with($node, [$this->wrapperClass], $pairs, true)) . '>';
+        return '<div' . $host->engineAttributes(NodeAttributes::with($node, [$this->wrapperClass], $pairs, true)) . '>';
     }
 
     /**
@@ -168,8 +168,8 @@ final class CodeGroup
             $text = count($content) === 1 && $first?->type === 'paragraph'
                 ? ($host->inlines)($first->children ?? []) : ($host->blocks)($content);
 
-            return '<figure' . $host->attributes(self::withoutSelected($panel['node'])) . '>' . $html
-                . '<figcaption' . $host->attributes($caption, false) . '>' . $text . '</figcaption></figure>';
+            return '<figure' . $host->engineAttributes(self::withoutSelected($panel['node'])) . '>' . $html
+                . '<figcaption' . $host->engineAttributes($caption, false) . '>' . $text . '</figcaption></figure>';
         }
 
         return ($host->blocks)([self::withoutSelected($panel['node'])]);
@@ -180,6 +180,9 @@ final class CodeGroup
         return RenderHost::escapeAttribute($value);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'div') {

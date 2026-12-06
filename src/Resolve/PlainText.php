@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Node;
 /**
  * The plain text of inline content (C2-H-143): the text heading slugs, cross-reference text, task
  * labels and caption sequence keys are made from.
+ *
+ * @internal
  */
 final class PlainText
 {

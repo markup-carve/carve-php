@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve;
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than
  * `type`, `children` and `pos` live in `$f` under their schema names. Positions are byte offsets
  * into the source; lines and columns are derived when the tree is encoded (C2-A-140).
+ *
+ * @internal
  */
 final class Node
 {

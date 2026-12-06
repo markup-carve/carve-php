@@ -60,6 +60,8 @@ final class Details
     /**
      * C2-X-042 precedent: the title as a `strong` paragraph, then the body.
      *
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
      * @param array<\MarkupCarve\Carve\Node> $title
      * @param array<\MarkupCarve\Carve\Node> $body
      *
@@ -74,6 +76,8 @@ final class Details
 
     /**
      * Writes `head`, `inner` and the body one level in, then `tail`; the body is rendered at its actual depth.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      *
      * @param string $head
      * @param string $inner
@@ -96,17 +100,22 @@ final class Details
             . "\n" . $pad . $tail;
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function attrs(Node $node, RenderHost $host, ?string $base = null): string
     {
         $attrs = $node->f['attrs'] ?? null;
         $attrs = $attrs instanceof Attrs ? $attrs : null;
 
         return AuthorAttrs::write($base === null ? $attrs : AuthorAttrs::withClass($attrs, $base), $host)
-            . $host->attributes($node, true, true);
+            . $host->engineAttributes($node, true, true);
     }
 
     /**
      * The disclosure element of a titled div; `open` is added in static mode unless authored.
+     *
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
     public static function disclosure(Node $node, RenderHost $host, string $label, ?string $base = null): string
     {

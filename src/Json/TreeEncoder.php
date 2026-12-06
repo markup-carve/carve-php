@@ -159,6 +159,22 @@ final class TreeEncoder
         return $out;
     }
 
+    /**
+     * `renderViewJson()` of a subtree, with the positions of the sources it was read from.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string, string> $sources File to text; `''` is the main source.
+     */
+    public static function subtreeViewJson(Node $node, array $sources): string
+    {
+        $encoder = new self();
+        $encoder->renderView = true;
+        $out = '';
+        self::canonicalJson($encoder->encode($node, $sources[''] ?? null, $sources), $out);
+
+        return $out;
+    }
+
     public static function materializeRenderOrigins(Node $root, ?string $source): void
     {
         $encoder = new self();
@@ -459,17 +475,18 @@ final class TreeEncoder
     /**
      * @param \MarkupCarve\Carve\Node $root
      * @param string|null $source
+     * @param array<string, string> $includeSources The included files of a subtree, whose root holds none.
      *
      * @return array<string, mixed>
      */
-    public function encode(Node $root, ?string $source): array
+    public function encode(Node $root, ?string $source, array $includeSources = []): array
     {
         $this->root = $root;
         $length = $source !== null ? strlen($source) : ($root->f['srcByteLength'] ?? 0);
         $length = is_int($length) && $length > 0 ? $length : 0;
         [, $this->omittedAbbreviationExpansions] = self::expansionDecisions($root, $length);
         $this->abbreviationExpansionIndexes = [];
-        $this->sources = $root->includeSources;
+        $this->sources = $root->includeSources + $includeSources;
         if ($source !== null) {
             $this->sources[''] = $source;
             $this->setSource('');

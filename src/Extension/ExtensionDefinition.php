@@ -15,6 +15,31 @@ use MarkupCarve\Carve\OptionError;
 final class ExtensionDefinition
 {
     /**
+     * @var (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null
+     */
+    public readonly ?Closure $transform;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
+     */
+    public readonly ?Closure $renderer;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
+     */
+    public readonly ?Closure $buildTimeRenderer;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null
+     */
+    public readonly ?Closure $documentTransform;
+
+    /**
+     * @var array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string>
+     */
+    public readonly array $exporters;
+
+    /**
      * @param string $name
      * @param string $version
      * @param array<string> $slots The slot names in declaration order.
@@ -41,15 +66,20 @@ final class ExtensionDefinition
         public readonly array $slots = [],
         public readonly ?array $matcher = null,
         public readonly ?array $parent = null,
-        public readonly ?Closure $transform = null,
-        public readonly ?Closure $renderer = null,
-        public readonly ?Closure $buildTimeRenderer = null,
+        ?Closure $transform = null,
+        ?Closure $renderer = null,
+        ?Closure $buildTimeRenderer = null,
         public readonly ?array $semanticKeys = null,
         public readonly ?array $quotes = null,
-        public readonly ?Closure $documentTransform = null,
-        public readonly array $exporters = [],
+        ?Closure $documentTransform = null,
+        array $exporters = [],
         public readonly ?string $apostrophe = null,
     ) {
+        $this->transform = TypedCallbacks::transform($transform);
+        $this->renderer = TypedCallbacks::renderer($renderer);
+        $this->buildTimeRenderer = TypedCallbacks::renderer($buildTimeRenderer);
+        $this->documentTransform = TypedCallbacks::documentTransform($documentTransform);
+        $this->exporters = array_map(TypedCallbacks::exporter(...), $exporters);
     }
 
     /**

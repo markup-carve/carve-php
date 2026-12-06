@@ -90,6 +90,9 @@ final class ImgFence
         );
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         $source = $claim->node->f['value'] ?? null;
@@ -106,6 +109,11 @@ final class ImgFence
         return $node;
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
+     * @throws \RuntimeException
+     */
     public static function render(Node $node, RenderHost $host): string
     {
         $items = $node->f['payload'] ?? [];
@@ -132,7 +140,7 @@ final class ImgFence
         $copy->f['attrs'] = $attrs;
 
         return '<img src="data:image/svg+xml,' . rawurlencode($svg) . '" alt="' . RenderHost::escapeAttribute($alt) . '"'
-            . $host->attributes($copy, element: 'img') . '>';
+            . $host->engineAttributes($copy, element: 'img') . '>';
     }
 
     /**

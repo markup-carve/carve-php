@@ -23,7 +23,6 @@ final class PublicSurface
     public const CLASSES = [
         'MarkupCarve\Carve\Carve' => 'entry',
         'MarkupCarve\Carve\CarveEngine' => 'entry',
-        'MarkupCarve\Carve\Node' => 'tree',
         'MarkupCarve\Carve\Ast\Node' => 'tree',
         'MarkupCarve\Carve\Ast\BlockNode' => 'tree',
         'MarkupCarve\Carve\Ast\InlineNode' => 'tree',
@@ -231,12 +230,8 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\SvgSanitizer' => 'provisional',
         'MarkupCarve\Carve\Extension\SvgSanitizeOptions' => 'provisional',
         'MarkupCarve\Carve\Extension\Name' => 'provisional',
-        'MarkupCarve\Carve\Attrs' => 'provisional',
         'MarkupCarve\Carve\Export\ExportHost' => 'provisional',
-        'MarkupCarve\Carve\Snippet\Expander' => 'provisional',
         'MarkupCarve\Carve\Extension\ImgFence' => 'provisional',
-        'MarkupCarve\Carve\Extension\Standard' => 'provisional',
-        'MarkupCarve\Carve\Resolve\PlainText' => 'provisional',
     ];
 
     /**

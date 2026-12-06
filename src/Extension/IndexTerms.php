@@ -74,6 +74,9 @@ final class IndexTerms
         );
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Node $view, string $backrefLabel): Node
     {
         $entries = self::entries($view);
@@ -222,6 +225,9 @@ final class IndexTerms
         return count($left) - count($right);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function renderMarker(Node $node, RenderHost $host): string
     {
         $props = $node->f['props'] ?? null;

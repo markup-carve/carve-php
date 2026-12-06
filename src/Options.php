@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -181,7 +182,7 @@ final class Options
     /**
      * C2-H-206: host HTML for a code block, or null to keep the default.
      *
-     * @var \Closure(\MarkupCarve\Carve\Node, string): mixed|null
+     * @var \Closure(\MarkupCarve\Carve\Node, string, \MarkupCarve\Carve\Json\TypedNodeMap): mixed|null
      */
     public ?Closure $codeBlockRenderer = null;
 
@@ -529,7 +530,7 @@ final class Options
         if ($value !== null && !$value instanceof Closure) {
             throw new OptionError('option codeBlockRenderer: not a function');
         }
-        $this->codeBlockRenderer = $value;
+        $this->codeBlockRenderer = TypedCallbacks::codeBlockRenderer($value);
     }
 
     /**
@@ -548,7 +549,7 @@ final class Options
                 throw new OptionError('option renderers: invalid renderer name');
             }
             if ($renderer instanceof Closure) {
-                $validated[$name] = $renderer;
+                $validated[$name] = TypedCallbacks::renderer($renderer);
 
                 continue;
             }

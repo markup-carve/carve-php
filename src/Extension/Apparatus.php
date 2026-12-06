@@ -283,7 +283,7 @@ final class Apparatus
         $copy = clone $node;
         $copy->f['attrs'] = $attrs;
 
-        return $host->attributes($copy, false, false, $element);
+        return $host->engineAttributes($copy, false, false, $element);
     }
 
     /**

@@ -11,11 +11,14 @@ use Closure;
  */
 final class DocumentTransform
 {
+    public readonly Closure $run;
+
     /**
      * @param string $name
-     * @param \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node $run
+     * @param \Closure $run `(Node): Node` on the engine view, or `(Document): Document` on the readonly view.
      */
-    public function __construct(public readonly string $name, public readonly Closure $run)
+    public function __construct(public readonly string $name, Closure $run)
     {
+        $this->run = TypedCallbacks::documentTransform($run);
     }
 }

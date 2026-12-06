@@ -40,6 +40,9 @@ final class ListTable
         ]);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'div') {
@@ -149,6 +152,9 @@ final class ListTable
         return $value === '^' || $value === '<' ? $value : null;
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function render(Node $node, RenderHost $host): string
     {
         $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
@@ -188,7 +194,7 @@ final class ListTable
         for ($i = 0; $i < $last; $i++) {
             $bodies .= self::group($table, $boundaries[$i], $boundaries[$i + 1], 'tbody', $host);
         }
-        $html = $label . '<table' . AuthorAttrs::write($attrs, $host, $consumed) . $host->attributes($node, true, true) . ">\n"
+        $html = $label . '<table' . AuthorAttrs::write($attrs, $host, $consumed) . $host->engineAttributes($node, true, true) . ">\n"
             . $caption . self::columns($attrs) . self::group($table, 0, $head, 'thead', $host) . $bodies
             . self::group($table, $bodyEnd, $count, 'tfoot', $host) . '</table>';
 
@@ -319,7 +325,7 @@ final class ListTable
         for ($row = $start; $row < $end; $row++) {
             $rows[] = self::row($table, $row, $host);
         }
-        $annotation = $host->attributes($table->rows[$start][0]->item, true, true);
+        $annotation = $host->engineAttributes($table->rows[$start][0]->item, true, true);
 
         return '  <' . $name . $annotation . ">\n" . implode("\n", $rows) . "\n  </" . $name . ">\n";
     }
@@ -333,7 +339,7 @@ final class ListTable
         }
         $content .= str_repeat('<td></td>', max(0, $table->width - count($cells)));
 
-        return '    <tr' . $host->attributes($cells[0]->item, true, true) . '>' . $content . '</tr>';
+        return '    <tr' . $host->engineAttributes($cells[0]->item, true, true) . '>' . $content . '</tr>';
     }
 
     private static function cell(ListTableData $table, ListTableCell $cell, int $col, int $row, RenderHost $host): string

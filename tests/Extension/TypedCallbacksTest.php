@@ -1,0 +1,309 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Extension;
+
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\TypedCallbacks;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Node;
+use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
+use ReflectionFunction;
+
+/**
+ * Host callbacks that declare readonly nodes receive them; callbacks that declare engine nodes keep receiving those.
+ */
+final class TypedCallbacksTest extends TestCase
+{
+    public function testARendererReceivesReadonlyNodesAndRendersThemThroughTheHost(): void
+    {
+        $seen = [];
+        $definition = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'product'],
+            transform: static function (Claim $claim): Node {
+                $node = new Node('inline_extension', []);
+                $fallback = $claim->node->children ?? [];
+                $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
+
+                return $node;
+            },
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$seen): string {
+                $seen[] = [($host->plainText)($node->fallback ?? []), Carve::plainText($node->fallback ?? [])];
+
+                return '<b' . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</b>';
+            },
+        );
+        $html = Carve::render(":product[SKU-#1 *b*]{#p}\n", new Options(extensions: [$definition]));
+
+        self::assertSame('<p><b id="p">SKU-#1 <strong>b</strong></b></p>', $html);
+        self::assertSame([['SKU-#1 b', 'SKU-#1 b']], $seen);
+    }
+
+    public function testATransformMayReturnAReadonlyNode(): void
+    {
+        $definition = new ExtensionDefinition(
+            'media.embed',
+            '1',
+            ['caption'],
+            matcher: ['form' => 'fence', 'name' => 'embed'],
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [],
+                name: 'media.embed',
+                version: '1',
+                props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                slots: new NodeSlots(['caption' => []]),
+                fallback: [$claim->typedNode()],
+            ),
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<iframe src="' . RenderHost::escapeAttribute(
+                (string)(json_decode($node->props?->json ?? '{}', true)['url'] ?? ''),
+            ) . '"></iframe>',
+        );
+        $source = "```embed\nhttps://example.com/v/1\n```\n";
+
+        self::assertSame('<iframe src="https://example.com/v/1"></iframe>', Carve::render($source, new Options(extensions: [$definition])));
+        self::assertSame($source, Carve::format($source, new Options(extensions: [$definition])));
+    }
+
+    public function testExportersDocumentTransformsAndTheCodeBlockRendererTakeReadonlyNodes(): void
+    {
+        $definition = (new ExtensionDefinition(
+            'carve.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static function (Claim $claim): Node {
+                $node = new Node('block_extension', []);
+                $node->f = ['name' => 'carve.card', 'version' => '1', 'slots' => [], 'props' => [], 'fallback' => [$claim->copyNode()]];
+
+                return $node;
+            },
+        ))->withExporter(
+            'markdown',
+            static fn (BlockExtension $node, ExportHost $host): string => 'CARD ' . count($node->fallback ?? []) . "\n",
+        );
+        $tree = Carve::parse("::: card\nx\n:::\n", new Options(extensions: [$definition]));
+        self::assertSame("CARD 1\n", Carve::writeTo('markdown', $tree, new Options(extensions: [$definition])));
+
+        $upper = new DocumentTransform('upper', static function (Document $view): Document {
+            $heading = $view->children[0];
+            self::assertInstanceOf(Heading::class, $heading);
+
+            return $view->withChildren([$heading->withChildren([new Text('Changed')]), ...array_slice($view->children, 1)]);
+        });
+        $result = Carve::renderWithDocumentTransforms("= Title\n\nBody.\n", [$upper], new Options(sections: false));
+        self::assertSame("<h1 id=\"Changed\">Changed</h1>\n<p>Body.</p>", $result->html);
+
+        $code = Carve::render("```php\n\$x;\n```\n", new Options(
+            codeBlockRenderer: static fn (
+                CodeBlock $node,
+                string $html,
+            ): string => '<pre data-lang="' . $node->syntax . '">' . strlen($node->value) . '</pre>',
+        ));
+        self::assertSame('<pre data-lang="php">4</pre>', $code);
+    }
+
+    public function testEngineCallbacksStayAsTheyAre(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static function (Claim $claim): Node {
+                $node = new Node('inline_extension', []);
+                $node->f = ['name' => 'x.y', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
+
+                return $node;
+            },
+            renderer: static fn (Node $node, RenderHost $host): string => '<i>' . ($host->inlines)($node->f['fallback'] ?? []) . '</i>',
+        );
+        self::assertSame('<p><i>a</i></p>', Carve::render(":y[a]\n", new Options(extensions: [$definition])));
+        self::assertInstanceOf(Paragraph::class, Carve::parse(":y[a]\n", new Options(extensions: [$definition]))->children[0]);
+    }
+
+    public function testUntypedCallbacksReceiveReadonlyNodes(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn ($claim) => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+            renderer: static function ($node, $host): string {
+                self::assertInstanceOf(InlineExtension::class, $node);
+
+                return '<i' . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</i>';
+            },
+        );
+
+        self::assertSame('<p><i id="k">a</i></p>', Carve::render(":y[a]{#k}\n", new Options(extensions: [$definition])));
+    }
+
+    public function testAnUnchangedReadonlyViewKeepsTheSnippetCarriers(): void
+    {
+        $identity = new DocumentTransform('identity', static fn (Document $view): Document => $view);
+        $kept = new DocumentTransform('kept', static fn (Document $view): Document => $view->withChildren($view->children));
+        $source = "{\$x}: Hello\n\n{{ \$x }}\n";
+
+        foreach ([$identity, $kept] as $transform) {
+            $result = Carve::renderWithDocumentTransforms($source, [$transform], new Options(roundtrip: true));
+            self::assertStringContainsString('<p data-carve-snippet="1:block:$x">Hello</p>', $result->html);
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics);
+            self::assertNotContains('snippet-unexpanded-transform', $codes);
+        }
+    }
+
+    public function testAClaimedNodeKeptInAReadonlyFallbackKeepsItsPosition(): void
+    {
+        $lines = [];
+        $definition = new ExtensionDefinition(
+            'carve.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static function (Claim $claim) use (&$lines): BlockExtension {
+                $node = $claim->typedNode();
+                $lines[] = $node->pos?->startLine;
+
+                return new BlockExtension(
+                    children: [],
+                    name: 'carve.card',
+                    version: '1',
+                    fallback: [$node],
+                );
+            },
+        );
+        $html = Carve::render("Intro.\n\n::: card\nx\n:::\n", new Options(extensions: [$definition], sourceLines: true));
+
+        self::assertSame([3], $lines);
+        self::assertStringContainsString('<p data-source-line="4">x</p>', $html);
+    }
+
+    public function testTheBuiltInCallbacksAreNotWrapped(): void
+    {
+        $names = array_keys((new ReflectionClassConstant(Standard::class, 'DEFINITION_METHODS'))->getValue());
+        foreach ($names as $name) {
+            foreach (Standard::definitions($name) ?? [] as $definition) {
+                $callbacks = [
+                    $definition->transform,
+                    $definition->renderer,
+                    $definition->buildTimeRenderer,
+                    $definition->documentTransform,
+                    ...array_values($definition->exporters),
+                    Standard::renderer($definition->name, 'html'),
+                    Standard::renderer($definition->name, 'static'),
+                ];
+                foreach (array_filter($callbacks) as $callback) {
+                    $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
+                    self::assertNotSame(TypedCallbacks::class, $scope, $definition->name);
+                }
+            }
+        }
+    }
+
+    public function testARendererOverrideInTheOptionsReceivesReadonlyNodes(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+        );
+        $options = new Options(
+            extensions: [$definition],
+            renderers: new Renderers([
+
+                'x.y' => static fn (InlineExtension $node, RenderHost $host): string => '<u'
+                . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</u>',
+            ]),
+        );
+
+        self::assertSame('<p><u id="k">a</u></p>', Carve::render(":y[a]{#k}\n", $options));
+    }
+
+    public function testATypedCodeBlockRendererSeesPositionsAndWorksInADiff(): void
+    {
+        $lines = [];
+        $options = new Options(codeBlockRenderer: static function (CodeBlock $node, string $html) use (&$lines): string {
+            $lines[] = $node->pos?->startLine;
+
+            return '<pre>' . $node->value . '</pre>';
+        });
+
+        self::assertSame("<p>before</p>\n<pre>x\n</pre>", Carve::render("before\n\n```php\nx\n```\n", $options));
+        self::assertSame([3], $lines);
+
+        $diff = Carve::renderDiff(Carve::parse("```php\nx\n```\n"), Carve::parse("y\n"), $options);
+        // The diff escapes host HTML of a deleted block.
+        self::assertStringContainsString('&lt;pre&gt;x', $diff);
+    }
+
+    public function testATypedExporterSeesThePositionsOfAParsedTree(): void
+    {
+        $lines = [];
+        $definition = (new ExtensionDefinition(
+            'carve.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [],
+                name: 'carve.card',
+                version: '1',
+                fallback: [$claim->typedNode()],
+            ),
+        ))->withExporter('markdown', static function (BlockExtension $node, ExportHost $host) use (&$lines): string {
+            $lines[] = $node->pos?->startLine;
+
+            return "CARD\n";
+        });
+        $options = new Options(extensions: [$definition]);
+
+        self::assertSame("Intro.\n\nCARD\n", Carve::writeTo('markdown', Carve::parse("Intro.\n\n::: card\nx\n:::\n", $options), $options));
+        self::assertSame([3], $lines);
+    }
+
+    public function testATransformWhoseReturnTypeAdmitsBothFormsMayReturnAReadonlyNode(): void
+    {
+        $definition = new ExtensionDefinition(
+            'x.y',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'y'],
+            transform: static fn (Claim $claim): Node|InlineExtension => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: [new Text('a')],
+            ),
+            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>'
+                . ($host->inlines)($node->fallback ?? []) . '</i>',
+        );
+
+        self::assertSame('<p><i>a</i></p>', Carve::render(":y[b]\n", new Options(extensions: [$definition])));
+    }
+}

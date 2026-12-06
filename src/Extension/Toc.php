@@ -492,11 +492,11 @@ final class Toc
             $summary = is_string($props['summary'] ?? null) ? $props['summary'] : 'Table of Contents';
             $head = NavTree::indent('<summary>' . RenderHost::escapeText($summary) . '</summary>', $host->blockDepth + 1);
 
-            return '<details' . $host->attributes($node) . (($props['open'] ?? false) === true ? ' open' : '') . ">\n"
+            return '<details' . $host->engineAttributes($node) . (($props['open'] ?? false) === true ? ' open' : '') . ">\n"
                 . $head . "\n" . $list . "\n" . $close . '</details>';
         }
 
-        return '<nav' . $host->attributes($node) . self::navName($host, $node) . ">\n" . $list . "\n" . $close . '</nav>';
+        return '<nav' . $host->engineAttributes($node) . self::navName($host, $node) . ">\n" . $list . "\n" . $close . '</nav>';
     }
 
     public static function renderPlacement(Node $node, RenderHost $host): string
@@ -511,7 +511,7 @@ final class Toc
         if ($inner !== '') {
             $inner = "\n" . NavTree::indent((string)preg_replace('/\n$/u', '', $inner), $host->blockDepth + 1) . "\n" . $close;
         }
-        $nav = '<nav' . $host->attributes($node) . $name . '>' . $inner . '</nav>';
+        $nav = '<nav' . $host->engineAttributes($node) . $name . '>' . $inner . '</nav>';
 
         return $body === [] ? $nav : ltrim(NavTree::indent(($host->blocks)($body), $host->blockDepth)) . "\n" . $close . $nav;
     }

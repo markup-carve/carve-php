@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\IdPrefix;
+use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -34,6 +37,8 @@ final class RenderHost
      * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
      * @param bool $captioned The host already writes the figure of a claimed captioned fence.
      * @param string $idPrefix
+     * @param array<string, string> $texts The source texts by file, for the positions of readonly nodes.
+     * @param \MarkupCarve\Carve\Json\TypedNodeMap|null $map
      */
     public function __construct(
         public readonly Closure $blocks,
@@ -52,7 +57,49 @@ final class RenderHost
         public readonly bool $stripAuthoredStyle = false,
         public readonly bool $captioned = false,
         public readonly string $idPrefix = '',
+        private readonly array $texts = [],
+        private readonly ?TypedNodeMap $map = null,
     ) {
+    }
+
+    /**
+     * @internal The map a renderer that takes readonly nodes reads its node through.
+     */
+    public function typedMap(): TypedNodeMap
+    {
+        return new TypedNodeMap($this->texts);
+    }
+
+    /**
+     * @internal The helpers for a renderer that takes readonly nodes: each node it hands back is the engine node it
+     *   came from.
+     */
+    public function forTyped(TypedNodeMap $map): self
+    {
+        $blocks = $this->blocks;
+        $inlines = $this->inlines;
+        $plainText = $this->plainText;
+
+        return new self(
+            static fn (array $nodes, int $depth = 0): string => $blocks($map->engineNodes($nodes), $depth),
+            static fn (array $nodes): string => $inlines($map->engineNodes($nodes)),
+            static fn (array $nodes): string => $plainText($map->engineNodes($nodes)),
+            $this->nextId,
+            $this->profile,
+            $this->groupLabel,
+            $this->idTaken,
+            $this->attributes,
+            $this->mode,
+            $this->labels,
+            $this->sourceLines,
+            $this->blockDepth,
+            $this->urlAllowed,
+            $this->stripAuthoredStyle,
+            $this->captioned,
+            $this->idPrefix,
+            $this->texts,
+            $map,
+        );
     }
 
     /**
@@ -67,7 +114,17 @@ final class RenderHost
      * C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated
      * source line of a block element.
      */
-    public function attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    public function attributes(TypedNode $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    {
+        $engine = $this->map?->engineNode($node) ?? TypedTree::toInternal($node);
+
+        return $this->attributes === null ? '' : ($this->attributes)($engine, $block, $bare, $element);
+    }
+
+    /**
+     * @internal `attributes()` for the engine nodes the built-in renderers receive.
+     */
+    public function engineAttributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
     {
         return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare, $element);
     }

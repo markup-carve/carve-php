@@ -44,6 +44,9 @@ final class Spoiler
         return new Bundle([$inline, $block]);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'inline') {

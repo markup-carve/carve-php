@@ -57,6 +57,9 @@ final class CodeCallouts
         );
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Node $view): Node
     {
         self::visit($view);
@@ -216,6 +219,9 @@ final class CodeCallouts
         return $node;
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function renderCode(Node $node, RenderHost $host): string
     {
         $body = [];
@@ -235,9 +241,12 @@ final class CodeCallouts
         $language = is_array($props) ? ($props['language'] ?? null) : null;
         $code = is_string($language) ? ' class="language-' . RenderHost::escapeAttribute($language) . '"' : '';
 
-        return '<pre' . $host->attributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
+        return '<pre' . $host->engineAttributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function renderList(Node $node, RenderHost $host): string
     {
         $slots = $node->f['slots'] ?? null;
@@ -254,7 +263,7 @@ final class CodeCallouts
             $items .= '<li value="' . ($m[1] ?? '') . '">' . ($host->inlines)([$first, ...array_slice($line, 1)]) . '</li>';
         }
 
-        return '<ol' . $host->attributes(NodeAttributes::with($node, ['callouts'])) . '>' . $items . '</ol>';
+        return '<ol' . $host->engineAttributes(NodeAttributes::with($node, ['callouts'])) . '>' . $items . '</ol>';
     }
 
     private static function payload(Node $node): string

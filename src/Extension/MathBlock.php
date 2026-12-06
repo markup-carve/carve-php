@@ -24,7 +24,7 @@ final class MathBlock
             $attrs = $node->f['attrs'] ?? null;
             $role = $attrs instanceof Attrs && NodeAttributes::authored($attrs, 'role') ? [] : [['role', 'math']];
 
-            return '<div' . $host->attributes(NodeAttributes::with($node, ['math', 'display'], $role)) . '>';
+            return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['math', 'display'], $role)) . '>';
         };
         $render = static fn (Node $node, RenderHost $host): string => $open($node, $host)
             . '\\[' . RenderHost::escapeText(FencedRender::source($node)) . '\\]</div>';
@@ -43,6 +43,9 @@ final class MathBlock
         ]);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'fence') {

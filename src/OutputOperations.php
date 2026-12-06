@@ -89,6 +89,7 @@ trait OutputOperations
                     $doc,
                     $opts->extensions,
                     static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    source: $source,
                 );
             }
             SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);

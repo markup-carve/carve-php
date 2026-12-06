@@ -225,6 +225,9 @@ final class ColorSwatch
         ]);
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function transform(Claim $claim): ?Node
     {
         if ($claim->form !== 'inline') {

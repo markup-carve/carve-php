@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -98,7 +99,7 @@ final class HeadingShiftTest extends TestCase
             ] as [$source, $level, $html, $codes]
         ) {
             $result = Carve::renderWithDocumentTransforms($source, [
-                new DocumentTransform('sample.level', static function ($view) use ($level) {
+                new DocumentTransform('sample.level', static function (Node $view) use ($level): Node {
                     $view->children[0]->f['level'] = $level;
 
                     return $view;
@@ -116,7 +117,7 @@ final class HeadingShiftTest extends TestCase
     public function testInsertedHeadingCarriesFinalLevelMinusShift(): void
     {
         $result = Carve::renderWithDocumentTransforms("= A\n", [
-            new DocumentTransform('sample.add', static function ($view) {
+            new DocumentTransform('sample.add', static function (Node $view): Node {
                 $view->children[] = Engine::parse("=== B\n", ['headingIds' => 'off'])->children[0];
 
                 return $view;

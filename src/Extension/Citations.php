@@ -99,6 +99,9 @@ final class Citations
         return new ExtensionDefinition(self::CITE, '1', matcher: ['form' => 'inline', 'name' => 'cite'], transform: self::claim(...));
     }
 
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
     public static function claim(Claim $claim): ?Node
     {
         if ($claim->form !== 'inline') {
@@ -134,6 +137,8 @@ final class Citations
     }
 
     /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
      * @param \MarkupCarve\Carve\Node $view
      * @param string $mode
      * @param array<mixed>|null $bibliography
