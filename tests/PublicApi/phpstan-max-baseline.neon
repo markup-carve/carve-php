@@ -181,36 +181,6 @@ parameters:
 			path: ../../src/Export/Exporter.php
 
 		-
-			message: '#^Cannot access offset ''attrs'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Cannot access offset ''generatedId'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Cannot access property \$children on mixed\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Cannot access property \$f on mixed\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
-			count: 3
-			path: ../../src/Export/Markdown.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Export\\Markdown\:\:bodyAligns\(\) should return array\<int, mixed\> but returns array\<mixed\>\.$#'
 			identifier: return.type
 			count: 1
@@ -223,18 +193,6 @@ parameters:
 			path: ../../src/Export/Markdown.php
 
 		-
-			message: '#^Parameter \#1 \$children of closure expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Parameter \#1 \$heading of method MarkupCarve\\Carve\\Export\\Markdown\:\:gfmSlug\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
 			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array given\.$#'
 			identifier: argument.type
 			count: 1
@@ -243,12 +201,6 @@ parameters:
 		-
 			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
 			identifier: argument.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Possibly invalid array key type mixed\.$#'
-			identifier: offsetAccess.invalidOffset
 			count: 1
 			path: ../../src/Export/Markdown.php
 
@@ -992,12 +944,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$attrs of static method MarkupCarve\\Carve\\Json\\TreeMigration\:\:attributePairs\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Json/TreeMigration.php
-
-		-
-			message: '#^Parameter \#1 \$old of static method MarkupCarve\\Carve\\Json\\TreeMigration\:\:node\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Json/TreeMigration.php

@@ -283,7 +283,7 @@ final class ProseMirrorToCarve
         }
         $children = [];
         $origins = [];
-        foreach ($this->content($doc) as $at => $pm) {
+        foreach (self::content($doc) as $at => $pm) {
             if ($this->isPlaceholder($pm)) {
                 continue;
             }
@@ -390,7 +390,7 @@ final class ProseMirrorToCarve
         foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
             $this->collectIgnored($mark, $path . '/marks/' . $index);
         }
-        foreach ($this->content($pm) as $index => $child) {
+        foreach (self::content($pm) as $index => $child) {
             $this->collectIgnored($child, $path . '/content/' . $index);
         }
     }
@@ -420,7 +420,7 @@ final class ProseMirrorToCarve
      *
      * @return array<array<string, mixed>>
      */
-    private function content(array $pm): array
+    private static function content(array $pm): array
     {
         return Kit::nodes($pm['content'] ?? null);
     }
@@ -432,7 +432,7 @@ final class ProseMirrorToCarve
      */
     private function isPlaceholder(array $pm): bool
     {
-        if (($pm['type'] ?? null) !== 'paragraph' || $this->content($pm) !== []) {
+        if (($pm['type'] ?? null) !== 'paragraph' || self::content($pm) !== []) {
             return false;
         }
 
@@ -548,7 +548,7 @@ final class ProseMirrorToCarve
     private function saveMapped(array $pm, MappingEntry $entry, string $position, string $pointer): array
     {
         $type = Kit::str($pm['type'] ?? null);
-        $content = $this->content($pm);
+        $content = self::content($pm);
         if ($entry->as === null) {
             $toTree = $entry->toTree;
             if ($toTree === null) {
@@ -614,7 +614,7 @@ final class ProseMirrorToCarve
     {
         $node = $this->with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
 
-        return $node + ['children' => $this->blocks($this->content($pm), $pointer)];
+        return $node + ['children' => $this->blocks(self::content($pm), $pointer)];
     }
 
     /**
@@ -625,7 +625,7 @@ final class ProseMirrorToCarve
      */
     private function captioned(array $pm, string $pointer): ?array
     {
-        $content = $this->content($pm);
+        $content = self::content($pm);
         $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
@@ -662,7 +662,7 @@ final class ProseMirrorToCarve
     private function textOf(array $pm): string
     {
         $text = '';
-        foreach ($this->content($pm) as $child) {
+        foreach (self::content($pm) as $child) {
             $text .= Kit::str($child['text'] ?? null);
         }
 
@@ -686,7 +686,7 @@ final class ProseMirrorToCarve
                 $node[$key] = $attrs[$key];
             }
         }
-        $node['children'] = $this->inlines($this->content($pm), $pointer);
+        $node['children'] = $this->inlines(self::content($pm), $pointer);
 
         return $node;
     }
@@ -763,10 +763,10 @@ final class ProseMirrorToCarve
                 $node[$key] = $attrs[$key];
             }
         }
-        $content = $this->content($pm);
+        $content = self::content($pm);
         $offset = 0;
         if (($content[0]['type'] ?? null) === 'carveTitle') {
-            $title = $this->inlines($this->content($content[0]), $pointer . '/content/0');
+            $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
             if ($title !== []) {
                 $node['title'] = $title;
             }
@@ -800,7 +800,7 @@ final class ProseMirrorToCarve
      */
     private function filled(array $pm): bool
     {
-        return array_filter($this->content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
+        return array_filter(self::content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
     }
 
     /**
@@ -814,7 +814,7 @@ final class ProseMirrorToCarve
         $fields = Kit::treeFields(Kit::carveOf($pm));
         // An item with nothing in it is what Enter or a toggle leaves behind, unless it was loaded empty.
         $items = array_filter(
-            $this->content($pm),
+            self::content($pm),
             fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || $this->filled($item),
         );
         if ($items === []) {
@@ -873,7 +873,7 @@ final class ProseMirrorToCarve
                 $child['task'] = ['mark' => $checked ? 'x' : ' '];
             }
         }
-        $child['children'] = $this->blocks($this->content($item), $pointer);
+        $child['children'] = $this->blocks(self::content($item), $pointer);
 
         return $child;
     }
@@ -892,9 +892,9 @@ final class ProseMirrorToCarve
             $sections = [['type' => 'table_body']];
         }
         $pmRows = [];
-        foreach ($this->content($pm) as $at => $row) {
+        foreach (self::content($pm) as $at => $row) {
             $kept = array_filter(
-                $this->content($row),
+                self::content($row),
                 fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || $this->filled($cell),
             );
             $pmRows[] = [
@@ -1169,7 +1169,7 @@ final class ProseMirrorToCarve
      */
     private function cell(array $pm, string $pointer): array
     {
-        $content = $this->cellContent($this->content($pm));
+        $content = $this->cellContent(self::content($pm));
         $single = count(array_filter($content, fn (array $c): bool => !$this->isPlaceholder($c))) === 1;
         $children = [];
         foreach ($content as $at => $child) {
@@ -1177,7 +1177,7 @@ final class ProseMirrorToCarve
                 continue;
             }
             $node = isset($child['$run'])
-                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines($this->content($child), $pointer, $at)], $pointer)
+                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
                 : $this->block($child, $pointer . '/content/' . $at);
             if ($node === null) {
                 continue;
@@ -1613,7 +1613,7 @@ final class ProseMirrorToCarve
      */
     private function legacyText(array $pm, array $attrs): string
     {
-        return $this->content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
+        return self::content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
     }
 
     /**

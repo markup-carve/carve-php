@@ -3115,28 +3115,34 @@ final class Markdown
     private function headingSlugs(): void
     {
         $counts = [];
-        $visit = function (array $children) use (&$visit, &$counts): void {
-            foreach ($children as $child) {
-                if ($child->type === 'footnote') {
-                    continue;
-                }
-                if ($child->type === 'heading') {
-                    $attrs = $child->attrs();
-                    $id = $attrs instanceof Attrs && $attrs->id !== null ? $attrs->id : ($child->f['generatedId'] ?? null);
-                    $base = $this->gfmSlug($child);
-                    $seen = $counts[$base] ?? 0;
-                    $counts[$base] = $seen + 1;
-                    if (is_string($id) && !isset($this->slugs[$id])) {
-                        $this->slugs[$id] = $seen === 0 ? $base : $base . '-' . $seen;
-                    }
-                } elseif (isset(self::SLUG_CONTAINERS[$child->type]) && $child->children !== null) {
-                    $visit($child->children);
-                }
-            }
-        };
-        $visit($this->x->document->children ?? []);
+        $this->slugsIn($this->x->document->children ?? [], $counts);
         foreach ($this->x->renderState()->notes as $note) {
-            $visit($note->children ?? []);
+            $this->slugsIn($note->children ?? [], $counts);
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $children
+     * @param array<string, int> $counts The headings seen so far by GFM slug.
+     */
+    private function slugsIn(array $children, array &$counts): void
+    {
+        foreach ($children as $child) {
+            if ($child->type === 'footnote') {
+                continue;
+            }
+            if ($child->type === 'heading') {
+                $attrs = $child->attrs();
+                $id = $attrs instanceof Attrs && $attrs->id !== null ? $attrs->id : ($child->f['generatedId'] ?? null);
+                $base = $this->gfmSlug($child);
+                $seen = $counts[$base] ?? 0;
+                $counts[$base] = $seen + 1;
+                if (is_string($id) && !isset($this->slugs[$id])) {
+                    $this->slugs[$id] = $seen === 0 ? $base : $base . '-' . $seen;
+                }
+            } elseif (isset(self::SLUG_CONTAINERS[$child->type]) && $child->children !== null) {
+                $this->slugsIn($child->children, $counts);
+            }
         }
     }
 
