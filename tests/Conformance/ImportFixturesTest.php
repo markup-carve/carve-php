@@ -74,6 +74,25 @@ final class ImportFixturesTest extends TestCase
     ];
 
     /**
+     * Cases whose malformed input only the HTML5 parser (`Dom\HTMLDocument`, PHP 8.4) recovers as the fixture expects.
+     *
+     * @var array<string, true>
+     */
+    public const HTML5_PARSER = [
+        'test-html-23a2a755e6' => true,
+        'test-html-25b0fcc313' => true,
+        'test-html-3fca90befe' => true,
+        'test-html-47661dcf7e' => true,
+        'test-html-5e38168e5e' => true,
+        'test-html-706b38c8da' => true,
+        'test-html-7fc282e811' => true,
+        'test-html-8d92c11bd8' => true,
+        'test-html-9b4a1199cd' => true,
+        'test-html-a79a33640f' => true,
+        'test-html-ce2afc9af9' => true,
+    ];
+
+    /**
      * Known failures that exhaust memory, so they cannot run in the suite.
      *
      * @var array<string, string>
@@ -114,6 +133,9 @@ final class ImportFixturesTest extends TestCase
     #[DataProvider('cases')]
     public function testFixture(array $case): void
     {
+        if (isset(self::HTML5_PARSER[$case['id']]) && !HtmlParser::html5()) {
+            $this->markTestSkipped('the libxml parser recovers this input differently');
+        }
         $mismatches = $this->mismatches($case);
         $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
         if (isset(self::KNOWN_FAIL[$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
