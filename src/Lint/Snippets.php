@@ -19,6 +19,22 @@ use MarkupCarve\Carve\Snippet\Syntax;
 final class Snippets
 {
     /**
+     * The inlines whose content is not heading text, so a snippet use inside them does not name the heading.
+     *
+     * @var array<string, true>
+     */
+    private const NO_HEADING_TEXT = [
+        NodeType::FootnoteRef->value => true,
+        NodeType::InlineFootnote->value => true,
+        NodeType::Xref->value => true,
+        NodeType::Symbol->value => true,
+        NodeType::RawInline->value => true,
+        NodeType::CriticComment->value => true,
+        NodeType::Comment->value => true,
+        NodeType::CitationGroup->value => true,
+    ];
+
+    /**
      * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
      * @param \MarkupCarve\Carve\Node $document
@@ -121,10 +137,7 @@ final class Snippets
         while ($pending !== []) {
             $node = array_pop($pending);
             if (
-                in_array($node->kind, [
-                    NodeType::FootnoteRef, NodeType::InlineFootnote, NodeType::Xref, NodeType::Symbol, NodeType::RawInline,
-                    NodeType::CriticComment, NodeType::Comment, NodeType::CitationGroup,
-                ], true)
+                isset(self::NO_HEADING_TEXT[$node->type])
                 || ($node->kind === NodeType::InlineExtension && ($node->f['name'] ?? '') === 'index')
             ) {
                 continue;

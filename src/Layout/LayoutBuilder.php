@@ -23,10 +23,10 @@ final class LayoutBuilder
      * @var array<string, true>
      */
     private const OWN_BLANKS = [
-        'list_item' => true,
-        'definition_term' => true,
-        'definition_description' => true,
-        'caption' => true,
+        NodeType::ListItem->value => true,
+        NodeType::DefinitionTerm->value => true,
+        NodeType::DefinitionDescription->value => true,
+        NodeType::Caption->value => true,
     ];
 
     /**
@@ -35,17 +35,55 @@ final class LayoutBuilder
      * @var array<string, true>
      */
     private const BLOCK_PARENTS = [
-        'document' => true,
-        'block_quote' => true,
-        'list_item' => true,
-        'definition_description' => true,
-        'footnote' => true,
-        'div' => true,
-        'admonition' => true,
-        'directive' => true,
-        'figure_group' => true,
-        'section' => true,
-        'block_extension' => true,
+        NodeType::Document->value => true,
+        NodeType::BlockQuote->value => true,
+        NodeType::ListItem->value => true,
+        NodeType::DefinitionDescription->value => true,
+        NodeType::Footnote->value => true,
+        NodeType::Div->value => true,
+        NodeType::Admonition->value => true,
+        NodeType::Directive->value => true,
+        NodeType::FigureGroup->value => true,
+        NodeType::Section->value => true,
+        NodeType::BlockExtension->value => true,
+    ];
+
+    /**
+     * The marker each marked block opens with; a definition marker ends in its metadata separator.
+     *
+     * @var array<string, string>
+     */
+    private const MARKERS = [
+        NodeType::Heading->value => '/\G[\#=]+/',
+        NodeType::DefinitionTerm->value => '/\G::/',
+        NodeType::DefinitionDescription->value => '/\G:/',
+        NodeType::ListItem->value => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
+        NodeType::Footnote->value => self::DEFINITION_MARKER,
+        NodeType::LinkReferenceDefinition->value => self::DEFINITION_MARKER,
+        NodeType::AbbreviationDef->value => '/\G\*\[[^\]\n]+\]:/',
+    ];
+
+    /**
+     * @var string
+     */
+    private const DEFINITION_MARKER = '/\G\[[^\]\n]+\]:/';
+
+    /**
+     * The types with source facts of their own (C2-L-047); a code block or comment adds them to the marked blocks.
+     *
+     * @var array<string, string|true>
+     */
+    private const FACT_TYPES = self::MARKERS + [NodeType::CodeBlock->value => true, NodeType::Comment->value => true];
+
+    /**
+     * The types whose content column the measure registers.
+     *
+     * @var array<string, true>
+     */
+    private const CONTENT_COLUMN = [
+        NodeType::ListItem->value => true,
+        NodeType::DefinitionDescription->value => true,
+        NodeType::Footnote->value => true,
     ];
 
     /**
@@ -159,7 +197,7 @@ final class LayoutBuilder
      */
     private function list(array $list, string $path, Node $parent, int $quotes, bool $blocks, bool $inCaption): void
     {
-        $limit = $parent->end >= 0 && !in_array($parent->kind, [NodeType::Document, NodeType::BlockQuote], true)
+        $limit = $parent->end >= 0 && $parent->kind !== NodeType::Document && $parent->kind !== NodeType::BlockQuote
             ? $parent->end : strlen($this->lines->s);
         $previousEnd = max(0, $parent->start);
         $list = array_values($list);
@@ -239,17 +277,11 @@ final class LayoutBuilder
         if ($node->start < 0 || $node->end < 0) {
             return [];
         }
-        if (
-            !in_array($node->kind, [
-                NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote, NodeType::Heading,
-                NodeType::DefinitionTerm, NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef,
-                NodeType::CodeBlock, NodeType::Comment,
-            ], true)
-        ) {
+        if (!isset(self::FACT_TYPES[$node->type])) {
             return [];
         }
         $facts = [];
-        if (in_array($node->kind, [NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote], true)) {
+        if (isset(self::CONTENT_COLUMN[$node->type])) {
             $this->measure->register($path, [
                 'type' => $node->type,
                 'pos' => ['startOffset' => $node->start, 'endOffset' => $node->end],
@@ -274,21 +306,14 @@ final class LayoutBuilder
         $source = $this->lines->s;
         $firstEnd = $this->lines->lineEnd($node->start);
         $facts = [];
-        $definition = $node->kind === NodeType::Footnote || $node->kind === NodeType::LinkReferenceDefinition
-            || $node->kind === NodeType::AbbreviationDef;
-        $marker = match ($node->kind) {
-            NodeType::Heading => '/\G[\#=]+/',
-            NodeType::DefinitionTerm => '/\G::/',
-            NodeType::DefinitionDescription => '/\G:/',
-            NodeType::ListItem => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
-            NodeType::Footnote, NodeType::LinkReferenceDefinition => '/\G\[[^\]\n]+\]:/',
-            NodeType::AbbreviationDef => '/\G\*\[[^\]\n]+\]:/',
-            default => null,
-        };
+        $marker = self::MARKERS[$node->type] ?? null;
         if ($marker !== null && preg_match($marker, $source, $found, 0, $node->start) === 1) {
             $facts['markerRaw'] = $found[0];
             $facts['markerColumn'] = $this->measure->columnOf($node->start, $quotes);
-            if ($definition) {
+            if (
+                $node->kind === NodeType::Footnote || $node->kind === NodeType::LinkReferenceDefinition
+                || $node->kind === NodeType::AbbreviationDef
+            ) {
                 $after = $node->start + strlen($found[0]) - 1;
                 $facts['metadataSeparatorRaw'] = ':' . substr(
                     $source,
