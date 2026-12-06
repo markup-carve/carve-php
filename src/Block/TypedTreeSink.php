@@ -46,6 +46,8 @@ final class TypedTreeSink implements Sink
 
     private bool $pendingInline = false;
 
+    private bool $hasHeading = false;
+
     public function __construct(private string $source, bool $positions = true, private string $headingIds = 'keep-case')
     {
         $this->leaves = new TypedLeafFactory($source, $positions);
@@ -89,6 +91,7 @@ final class TypedTreeSink implements Sink
             $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
             $builder->children[] = $frame->handle;
             $this->pendingInline = true;
+            $this->hasHeading = $this->hasHeading || $frame->kind === Frame::HEADING;
             if ($frame->kind === Frame::SNIPPET_DEF) {
                 $this->hasSnippetDefinition = true;
             }
@@ -143,7 +146,9 @@ final class TypedTreeSink implements Sink
             if ($this->pendingInline && $this->hasAbbreviation) {
                 throw new LogicException('Abbreviation definitions need typed pairing closure');
             }
-            (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
+            if ($this->hasHeading && $this->headingIds !== 'off') {
+                (new TypedHeadingIds($this->leaves, $this->headingIds))->prepare($builder);
+            }
             $children = $this->closedChildren($builder);
             $this->root = new Document($this->leaves->blockChildren($children), '2.0', strlen($this->source));
 
