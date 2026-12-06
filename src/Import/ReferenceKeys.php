@@ -68,7 +68,7 @@ final class ReferenceKeys
             return $collapsed !== $shortcut && Chars::fold($node->attr('alt') ?? '') === $key;
         }
 
-        return $collapsed && !$shortcut && !self::holdsComment($key);
+        return $collapsed && !$shortcut && trim($node->plain(), " \t\n\r\f") !== '' && !self::holdsComment($key);
     }
 
     /**
