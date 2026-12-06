@@ -447,7 +447,7 @@ final class TypedInlineRenderer
         }
         $url = $this->destination($url);
         $structural = [['href', $url]];
-        $rel = $this->rel($attrs);
+        $rel = $attrs === null && $this->profile === null ? null : $this->rel($attrs);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
@@ -535,7 +535,7 @@ final class TypedInlineRenderer
         $href = $this->destination($node->href);
         $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
         $structural = [['href', $href]];
-        $rel = $this->rel($attrs);
+        $rel = $attrs === null && $this->profile === null ? null : $this->rel($attrs);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
@@ -667,7 +667,7 @@ final class TypedInlineRenderer
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
         }
-        $rel = $this->rel($merged);
+        $rel = $merged === null && $this->profile === null ? null : $this->rel($merged);
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
