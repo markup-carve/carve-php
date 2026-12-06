@@ -105,9 +105,6 @@ final class Markdown
     ];
 
     /**
-     * @var array
-     */
-    /**
      * @var array<string, true>
      */
     private const ATTRIBUTE_BLOCKS = [
@@ -125,12 +122,6 @@ final class Markdown
         'figure_group' => true,
     ];
 
-    /**
-     * @var array
-     */
-    /**
-     * @var array<string, true>
-     */
     /**
      * The text GFM slugs: `<br>` adds none, a no-break space and an emoji shortcode are dropped, as 0.1 slugged them.
      *
@@ -158,16 +149,10 @@ final class Markdown
     ];
 
     /**
-     * @var array
-     */
-    /**
      * @var array<string, true>
      */
     private const TABLE_MAY_FOLLOW = ['paragraph' => true, 'heading' => true, 'code_block' => true, 'thematic_break' => true];
 
-    /**
-     * @var array
-     */
     /**
      * @var array<string>
      */
@@ -175,9 +160,6 @@ final class Markdown
         '/^>/u', '/^#{1,6}(?:[ \t]|$)/u', '/^(?:`{3,}|~{3,})/u', '/^[-*+][ \t]+\S/u', '/^1[.)][ \t]+\S/u', '/^(?:\*[ \t]*){3,}$/u',
     ];
 
-    /**
-     * @var array
-     */
     /**
      * @var array<string, array{0: string, 1: array<string>}>
      */
@@ -202,7 +184,7 @@ final class Markdown
      *
      * @var string
      */
-    private const TEXT_SPECIAL = '_\\`*~[]<&';
+    public const TEXT_SPECIAL = '_\\`*~[]<&';
 
     /**
      * The field holding the literal text of the inlines the underscore scan reads directly.
@@ -365,22 +347,22 @@ final class Markdown
      *
      * @return string
      */
-    private static function clean(string $text): string
+    public static function clean(string $text): string
     {
         return (string)preg_replace('/[\r\x{7f}-\x{9f}]/u', '', $text);
     }
 
-    private static function escapeHtml(string $text): string
+    public static function escapeHtml(string $text): string
     {
         return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], self::clean($text));
     }
 
-    private static function escapeRawHtml(string $text): string
+    public static function escapeRawHtml(string $text): string
     {
         return str_replace('\\&', '&', self::escapeText(self::escapeHtml($text)));
     }
 
-    private static function underscorePairingView(string $text): string
+    public static function underscorePairingView(string $text): string
     {
         $view = '';
         $backslashes = 0;
@@ -393,7 +375,7 @@ final class Markdown
         return $view;
     }
 
-    private static function escapeAttribute(string $text): string
+    public static function escapeAttribute(string $text): string
     {
         return str_replace('"', '&quot;', self::escapeHtml($text));
     }
@@ -411,7 +393,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function escapeText(
+    public static function escapeText(
         string $text,
         bool $label = false,
         ?array $paired = null,
@@ -553,7 +535,7 @@ final class Markdown
         return substr($s, $at, $len);
     }
 
-    private static function escapeTitle(string $title): string
+    public static function escapeTitle(string $title): string
     {
         $value = self::clean($title);
         if (str_contains($value, '&')) {
@@ -571,7 +553,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function destinationText(string $url): string
+    public static function destinationText(string $url): string
     {
         $value = self::clean($url);
         $pipes = str_contains($value, '|');
@@ -596,7 +578,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function htmlAttributes(?Attrs $attrs, array $base = []): string
+    public static function htmlAttributes(?Attrs $attrs, array $base = []): string
     {
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $out = '';
@@ -621,7 +603,7 @@ final class Markdown
         return $out;
     }
 
-    private static function hasAttributes(?Attrs $attrs): bool
+    public static function hasAttributes(?Attrs $attrs): bool
     {
         return $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== [] || $attrs->pairs !== []);
     }
@@ -636,7 +618,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function delimited(string $inner, string $delimiter, string $tag): string
+    public static function delimited(string $inner, string $delimiter, string $tag): string
     {
         preg_match('/^\p{White_Space}*/u', $inner, $lm);
         $lead = $lm[0] ?? '';
@@ -869,7 +851,7 @@ final class Markdown
      *
      * @return array<int, true>
      */
-    private static function pairedUnderscores(string $value): array
+    public static function pairedUnderscores(string $value): array
     {
         $open = [];
         $close = [];
@@ -1032,7 +1014,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function terminalBreak(string $out, int $at): string
+    public static function terminalBreak(string $out, int $at): string
     {
         $rest = substr($out, $at + 2);
         if (strspn($rest, " \t\r\n") !== strlen($rest)) {
@@ -1269,7 +1251,7 @@ final class Markdown
      *
      * @return bool
      */
-    private static function flanks(string $before, string $after, bool $opening): bool
+    public static function flanks(string $before, string $after, bool $opening): bool
     {
         $inside = $opening ? $after : $before;
         $outside = $opening ? $before : $after;
@@ -1377,7 +1359,7 @@ final class Markdown
      *
      * @return string|null
      */
-    private static function movedSpaceRun(string $delimiter, string $written, string &$lead, string &$trail): ?string
+    public static function movedSpaceRun(string $delimiter, string $written, string &$lead, string &$trail): ?string
     {
         if (preg_match('/^(\p{White_Space}*)(.*?)(\p{White_Space}*)$/suD', $written, $m) !== 1) {
             return null;
@@ -1398,7 +1380,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function codeSpan(string $value): string
+    public static function codeSpan(string $value): string
     {
         $content = self::clean($value);
         if ($content === '') {
@@ -1447,7 +1429,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function safeDecode(string $fragment): string
+    public static function safeDecode(string $fragment): string
     {
         if (preg_match('/%(?![0-9A-Fa-f]{2})/', $fragment) === 1) {
             return $fragment;
@@ -1737,7 +1719,7 @@ final class Markdown
     /**
      * A link label needs odd backslash parity before a bracket; preserve a key that already supplies it.
      */
-    private static function escapeLabelBrackets(string $key): string
+    public static function escapeLabelBrackets(string $key): string
     {
         $out = '';
         $slashes = 0;
@@ -1832,7 +1814,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function protectLine(string $line, bool $first): string
+    public static function protectLine(string $line, bool $first): string
     {
         $text = rtrim(ltrim($line, " \t"), " \t");
         // A hard break keeps its backslash as the last character of the line, with no space before it.
@@ -1895,7 +1877,7 @@ final class Markdown
      *
      * @return list<string>
      */
-    private static function protectLines(string $text): array
+    public static function protectLines(string $text): array
     {
         $lines = explode("\n", $text);
         $out = [];
@@ -1914,7 +1896,7 @@ final class Markdown
         return $out;
     }
 
-    private static function rawParagraphs(string $text): string
+    public static function rawParagraphs(string $text): string
     {
         $parts = preg_split('/(\n(?:[ \t]*\n)+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($parts === false) {
@@ -1924,7 +1906,7 @@ final class Markdown
         return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part)), $parts));
     }
 
-    private static function paragraphText(string $text): string
+    public static function paragraphText(string $text): string
     {
         $content = str_ends_with($text, "\n") ? rtrim($text, "\n") : $text;
         $lines = self::protectLines($content);
@@ -2501,7 +2483,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function strongLine(string $text): string
+    public static function strongLine(string $text): string
     {
         $run = self::trimSpace(self::delimited(str_replace("\n", ' ', $text), '**', 'strong'));
 
@@ -2515,7 +2497,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function trimSpace(string $text): string
+    public static function trimSpace(string $text): string
     {
         return trim($text, " \t\n\r");
     }
@@ -2567,7 +2549,7 @@ final class Markdown
         return self::trimEndSpace($written) . $separator . self::protectLine($this->captionText($caption), true) . "\n\n";
     }
 
-    private static function trimEndSpace(string $text): string
+    public static function trimEndSpace(string $text): string
     {
         return rtrim($text, " \t\n\r");
     }
@@ -2647,7 +2629,7 @@ final class Markdown
         return $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
     }
 
-    private static function quote(string $inner): string
+    public static function quote(string $inner): string
     {
         $lines = explode("\n", rtrim($inner, "\n"));
 
@@ -2663,7 +2645,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function withMarker(string $marker, string $content, int $pad): string
+    public static function withMarker(string $marker, string $content, int $pad): string
     {
         $lines = explode("\n", rtrim($content, "\n"));
         $indent = str_repeat(' ', $pad);
@@ -2714,7 +2696,7 @@ final class Markdown
         return ($task['mark'] ?? null) === 'x' || ($task['mark'] ?? null) === 'X' ? '[x] ' : '[ ] ';
     }
 
-    private static function lastLine(string $text): string
+    public static function lastLine(string $text): string
     {
         $last = '';
         foreach (explode("\n", $text) as $line) {
@@ -2730,21 +2712,21 @@ final class Markdown
      * Whether a tight item may write `$written` right under the block above, with no blank line that makes it loose.
      *
      * @param string $written
-     * @param string|null $above
+     * @param bool $tableMayFollow The block above is a paragraph, a heading, a code block or a thematic break.
+     * @param bool $closedAbove The block above is a code block, a thematic break or a heading, which nothing continues.
      * @param string $aboveWritten
      *
      * @return bool
      */
-    private static function separatorCanGo(string $written, ?string $above, string $aboveWritten): bool
+    public static function separatorCanGo(string $written, bool $tableMayFollow, bool $closedAbove, string $aboveWritten): bool
     {
         $lines = explode("\n", $written, 3);
         $first = $lines[0];
         $second = $lines[1] ?? '';
         if (str_starts_with($first, '|')) {
-            return preg_match('/^\|(?:[ \t]*:?-+:?[ \t]*\|)+$/D', $second) === 1
-                && $above !== null && isset(self::TABLE_MAY_FOLLOW[$above]);
+            return preg_match('/^\|(?:[ \t]*:?-+:?[ \t]*\|)+$/D', $second) === 1 && $tableMayFollow;
         }
-        if ($above === 'code_block' || $above === 'thematic_break' || $above === 'heading') {
+        if ($closedAbove) {
             return true;
         }
         if (str_starts_with($first, '>') && str_starts_with(self::lastLine($aboveWritten), '>')) {
@@ -2785,7 +2767,12 @@ final class Markdown
             }
             if (
                 ($tight || $above === 'list') && str_ends_with($out, "\n\n")
-                && self::separatorCanGo($written, $above, $aboveWritten)
+                && self::separatorCanGo(
+                    $written,
+                    isset(self::TABLE_MAY_FOLLOW[$above]),
+                    $above === 'code_block' || $above === 'thematic_break' || $above === 'heading',
+                    $aboveWritten,
+                )
             ) {
                 $out = substr($out, 0, -1);
             }
@@ -2829,7 +2816,7 @@ final class Markdown
      *
      * @return string
      */
-    private static function escapePipes(string $cell): string
+    public static function escapePipes(string $cell): string
     {
         return str_replace('|', '\\|', $cell);
     }
