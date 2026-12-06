@@ -167,8 +167,8 @@ final class TableGrid
 
     /**
      * The column of each cell, past the slots that spans above and before it cover. With marks in the tree a count
-     * takes its slots only where no mark spells it (C2-A-093): a colspan not followed by its `<` cells, a rowspan with
-     * no `^` below it in the next row.
+     * takes its slots only where no mark spells it (C2-A-093): a colspan with no `<` behind it, a rowspan with no `^`
+     * below it in the next row.
      *
      * @param int $limit The number of rows to place.
      *
@@ -189,9 +189,9 @@ final class TableGrid
                 $id = spl_object_id($cell);
                 $this->column[$id] = $c;
                 $this->rowIndex[$id] = $r;
-                [$rows, $cols] = $this->slots($cells, $at);
+                [$rows, $cols, $width] = $this->slots($cells, $at);
                 if ($this->marks && $rows > 1) {
-                    $pending[$c] = [$r, $rows, $cols, $cell];
+                    $pending[$c] = [$r, $rows, $width, $cell];
                     $rows = 1;
                 }
                 for ($i = 0; $i < $rows; $i++) {
@@ -258,30 +258,35 @@ final class TableGrid
     }
 
     /**
-     * The rows and columns a cell takes before its row span is decided.
+     * The rows and columns a cell takes before its row span is decided, and the columns it spans. With marks in the
+     * tree a `<` behind the cell spells its colspan, so the cell takes one slot and spans its marks.
      *
      * @param array<int, \MarkupCarve\Carve\Node> $cells
      * @param int $at
      *
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int, 2: int}
      */
     private function slots(array $cells, int $at): array
     {
         $cell = $cells[$at];
         $cols = isset($cell->f['colspan']) ? self::count($cell, 'colspan') : 1;
         $rows = isset($cell->f['rowspan']) ? self::count($cell, 'rowspan') : 1;
-        if (!$this->marks || isset($cell->f['span'])) {
-            return $this->marks ? [1, 1] : [$rows, $cols];
+        if (!$this->marks) {
+            return [$rows, $cols, $cols];
         }
-        for ($k = 1; $k < $cols; $k++) {
-            if (($cells[$at + $k]->f['span'] ?? null) !== 'colspan') {
-                $this->spanned[spl_object_id($cell)] = [1, $cols];
-
-                return [$rows, $cols];
-            }
+        if (isset($cell->f['span'])) {
+            return [1, 1, 1];
         }
+        $marked = 0;
+        while (($cells[$at + $marked + 1]->f['span'] ?? null) === 'colspan') {
+            $marked++;
+        }
+        if ($marked > 0 || $cols === 1) {
+            return [$rows, 1, $marked + 1];
+        }
+        $this->spanned[spl_object_id($cell)] = [1, $cols];
 
-        return [$rows, 1];
+        return [$rows, $cols, $cols];
     }
 
     /**
