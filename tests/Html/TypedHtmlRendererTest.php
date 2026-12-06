@@ -73,6 +73,7 @@ final class TypedHtmlRendererTest extends TestCase
                 . "[r][d]{lang=it}\n\n[d]: /u {.dc :fr}\n",
                 null,
             ],
+            'comments' => ["a {% c %} b\n\nx\n{% c %}\ny\n\n{% only %}\n\n%% block\n\n> {% q %}\n> text\n\n- {% i %}\\\n  item\n", null],
             'attributes without sections' => ["# A {#own}\n\n## B {.b}\n\n{.p}\ntext\n", new Options(sections: false)],
         ];
     }

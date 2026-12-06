@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
@@ -77,9 +78,14 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The HTML of an inline list. A comment writes nothing; the first one in a list of several starts the list again
+     * without the line breaks C2-H-069 drops.
+     *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested The list is the content of an inline element, not of a block.
+     * @param bool $dropped The C2-H-069 breaks are already left out.
      */
-    public function inlines(array $nodes): string
+    public function inlines(array $nodes, bool $nested = false, bool $dropped = false): string
     {
         $out = '';
         foreach ($nodes as $node) {
@@ -88,12 +94,68 @@ final class TypedInlineRenderer
                 $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
             } elseif ($node instanceof SoftBreak) {
                 $out .= $this->softBreak;
+            } elseif ($node instanceof Comment) {
+                if (!$dropped && count($nodes) > 1) {
+                    return $this->inlines($this->dropCommentLineBreaks($nodes, $nested), $nested, true);
+                }
             } else {
                 $out .= $this->other($node);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * C2-H-069: one line break beside each line that holds only comments is not written, judged in this list alone.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function dropCommentLineBreaks(array $nodes, bool $nested): array
+    {
+        $drop = [];
+        $count = count($nodes);
+        $lineStart = 0;
+        for ($i = 0; $i <= $count; $i++) {
+            if ($i < $count && !$nodes[$i] instanceof SoftBreak && !$nodes[$i] instanceof HardBreak) {
+                continue;
+            }
+            if ($this->commentOnly($nodes, $lineStart, $i)) {
+                if ($i < $count && ($lineStart > 0 || !$nested)) {
+                    $drop[$i] = true;
+                } elseif ($i === $count && $lineStart > 0 && !$nested) {
+                    $drop[$lineStart - 1] = true;
+                }
+            }
+            $lineStart = $i + 1;
+        }
+
+        return $drop === [] ? $nodes : array_values(array_diff_key($nodes, $drop));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $from
+     * @param int $to
+     *
+     * @return bool
+     */
+    private function commentOnly(array $nodes, int $from, int $to): bool
+    {
+        $comment = false;
+        for ($i = $from; $i < $to; $i++) {
+            $node = $nodes[$i];
+            if ($node instanceof Comment) {
+                $comment = true;
+            } elseif (!$node instanceof Text || trim($node->value, " \t") !== '') {
+                return false;
+            }
+        }
+
+        return $comment;
     }
 
     private function other(InlineContent $node): string
@@ -112,7 +174,7 @@ final class TypedInlineRenderer
                 dir: $node->dir,
             );
 
-            return '<' . $tag . $attrs . '>' . $this->inlines($node->children) . '</' . $tag . '>';
+            return '<' . $tag . $attrs . '>' . $this->inlines($node->children, true) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
             $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
@@ -163,7 +225,7 @@ final class TypedInlineRenderer
             return $this->unresolved($node);
         }
         if ($this->linkDepth > 0) {
-            return $this->inlines($node->children);
+            return $this->inlines($node->children, true);
         }
         if (!UrlPolicy::passes($href, $this->o)) {
             // A denied destination is reported; the engine renderer owns the log.
@@ -172,7 +234,7 @@ final class TypedInlineRenderer
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
         $this->linkDepth++;
         try {
-            $inner = $this->inlines($node->children);
+            $inner = $this->inlines($node->children, true);
         } finally {
             $this->linkDepth--;
         }
@@ -260,7 +322,7 @@ final class TypedInlineRenderer
         if ($node->key === null) {
             throw new UnsupportedNode();
         }
-        $out = '[' . $this->inlines($node->children) . ']';
+        $out = '[' . $this->inlines($node->children, true) . ']';
         $out .= match ($node->refForm) {
             'full' => '[' . Escape::text($node->key) . ']',
             'collapsed' => '[]',

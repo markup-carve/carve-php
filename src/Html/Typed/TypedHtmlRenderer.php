@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -218,7 +220,7 @@ final class TypedHtmlRenderer
     {
         return match (true) {
             $node instanceof Paragraph => $this->paragraph($node, $depth, false),
-            $node instanceof LinkReferenceDefinition => null,
+            $node instanceof LinkReferenceDefinition, $node instanceof Comment => null,
             $node instanceof Heading => $this->heading($node, $depth, false),
             $node instanceof ListNode => $this->list($node, $depth),
             $node instanceof CodeBlock => $this->codeBlock($node, $depth),
@@ -252,16 +254,27 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-019, C2-H-070: a link definition writes nothing at its place, nor does a paragraph of only soft breaks
-     * (comments take the engine path).
+     * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
+     * comments once the breaks C2-H-069 drops are left out.
      */
     private function visible(BlockContent $node): bool
     {
         if (!$node instanceof Paragraph) {
-            return !$node instanceof LinkReferenceDefinition;
+            return !$node instanceof LinkReferenceDefinition && !$node instanceof Comment;
         }
+        $hard = false;
         foreach ($node->children as $kid) {
-            if (!$kid instanceof SoftBreak) {
+            if ($kid instanceof HardBreak) {
+                $hard = true;
+            } elseif (!$kid instanceof Comment && !$kid instanceof SoftBreak) {
+                return true;
+            }
+        }
+        if (!$hard) {
+            return false;
+        }
+        foreach ($this->inline->dropCommentLineBreaks($node->children, false) as $kid) {
+            if (!$kid instanceof Comment) {
                 return true;
             }
         }
