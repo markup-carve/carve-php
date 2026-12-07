@@ -1,0 +1,328 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed\Diff;
+
+use Closure;
+
+/**
+ * The HTML side of a diff (C2-H-220 to C2-H-222): diff markers, inert old regions, element slots, text runs and the
+ * live ids the after render owns.
+ *
+ * @internal
+ */
+final readonly class DiffMarkup
+{
+    /**
+     * Live attributes that must keep canonical values.
+     *
+     * @var string
+     */
+    private const LIVE_ATTRIBUTE = '/(\s)(id|name|href|for|aria-labelledby|aria-describedby|'
+        . 'aria-controls|aria-owns|headers)=(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
+
+    /**
+     * Attributes an old-only region drops (C2-H-222).
+     *
+     * @var string
+     */
+    private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
+
+    /**
+     * HTML tag scanner that accepts quoted attributes.
+     *
+     * @var string
+     */
+    private const HTML_TAG = '~</?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>~';
+
+    /**
+     * @var array<string>
+     */
+    private const LIVE_NAMES = [
+        'id', 'name', 'href', 'for', 'aria-labelledby', 'aria-describedby',
+        'aria-controls', 'aria-owns', 'headers',
+    ];
+
+    /**
+     * @var string
+     */
+    private const INS = '<ins class="carve-diff">';
+
+    /**
+     * @var string
+     */
+    private const DEL = '<del class="carve-diff">';
+
+    /**
+     * @var string
+     */
+    private const NOTES = '<section role="doc-endnotes"';
+
+    /**
+     * Character classes of C2-H-221 in test order; the rest is the fourth class.
+     *
+     * @var array<string>
+     */
+    private const TOKEN_CLASSES = ['/[\p{L}\p{N}\p{M}]/u', '/\p{White_Space}/u', '/\p{P}/u'];
+
+    /**
+     * `$html` in a deletion or insertion marker; a block marker stands on its own lines around the indented block.
+     */
+    public function mark(DiffStepKind $kind, string $html, bool $block = false): string
+    {
+        if ($html === '') {
+            return '';
+        }
+        $old = $kind === DiffStepKind::Old;
+        $open = $old ? self::DEL : self::INS;
+        $close = $old ? '</del>' : '</ins>';
+        if (!$block) {
+            return $open . $html . $close;
+        }
+        $content = preg_replace('/(^|\n)([ \t]*)(?=<(?!\/code>))/', '$1  $2', $html) ?? $html;
+
+        return $open . "\n" . $content . "\n" . $close;
+    }
+
+    /**
+     * Both markers of a changed block, the old one first.
+     */
+    public function replaced(string $before, string $after): string
+    {
+        return $this->mark(DiffStepKind::Old, $before, true) . "\n" . $this->mark(DiffStepKind::New, $after, true);
+    }
+
+    /**
+     * C2-H-222: an old-only region without ids, names, carriers and source-line annotations.
+     */
+    public function inert(string $html): string
+    {
+        return $this->replaceMatches(
+            '/<[A-Za-z][^>]*>/',
+            $html,
+            static fn (string $tag): string => preg_replace(self::INERT_ATTRIBUTE, '', $tag) ?? $tag,
+        );
+    }
+
+    /**
+     * Opaque host HTML of an old-only region, as text (C2-H-222).
+     */
+    public function escapeHost(string $html): string
+    {
+        return str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($html, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+    }
+
+    public function withoutNotes(string $html): string
+    {
+        $start = strrpos($html, self::NOTES);
+        if ($start === false) {
+            return $html;
+        }
+        $end = strpos($html, '</section>', $start);
+
+        return $end === false ? $html : rtrim(substr($html, 0, $start)) . substr($html, $end + 10);
+    }
+
+    /**
+     * The endnote section of a document render, or the empty string.
+     */
+    public function notes(string $html): string
+    {
+        $start = strrpos($html, self::NOTES);
+        if ($start === false) {
+            return '';
+        }
+        $depth = 0;
+        preg_match_all('~</?section\\b[^>]*>~', $html, $tags, PREG_OFFSET_CAPTURE, $start);
+        foreach ($tags[0] as [$tag, $at]) {
+            $depth += str_starts_with($tag, '</') ? -1 : 1;
+            if ($depth === 0) {
+                return substr($html, $start, $at + strlen($tag) - $start);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The content between the first start tag and the last end tag.
+     */
+    public function inside(string $html): string
+    {
+        $start = strpos($html, '>');
+        $end = strrpos($html, '</');
+
+        return $start !== false && $end !== false && $end > $start ? substr($html, $start + 1, $end - $start - 1) : $html;
+    }
+
+    public function withInside(string $html, string $value): string
+    {
+        $start = strpos($html, '>');
+        $end = strrpos($html, '</');
+
+        return $start !== false && $end !== false && $end > $start
+            ? substr($html, 0, $start + 1) . $value . substr($html, $end) : $html;
+    }
+
+    /**
+     * The element's content marked, its element kept (C2-H-220 structural parents).
+     */
+    public function markInside(DiffStepKind $kind, string $html): string
+    {
+        return $this->withInside($html, $this->mark($kind, $this->inside($html)));
+    }
+
+    /**
+     * `$html` with the content of its first text element replaced by `$body`.
+     */
+    public function replaceText(string $html, string $body): string
+    {
+        if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {
+            return $this->withInside($html, $body);
+        }
+        $tag = $match[1][0];
+        $start = $match[0][1] + strlen($match[0][0]);
+        $end = strpos($html, '</' . $tag . '>', $start);
+
+        return $end === false ? $html : substr($html, 0, $start) . $body . substr($html, $end);
+    }
+
+    /**
+     * C2-H-221: text split into maximal runs of one character class.
+     *
+     * @return list<string>
+     */
+    public function tokens(string $text): array
+    {
+        preg_match_all('/./us', $text, $matches);
+        $out = [];
+        $run = '';
+        $previous = -1;
+        foreach ($matches[0] as $char) {
+            $class = $this->tokenClass($char);
+            if ($class !== $previous && $run !== '') {
+                $out[] = $run;
+                $run = '';
+            }
+            $run .= $char;
+            $previous = $class;
+        }
+        if ($run !== '') {
+            $out[] = $run;
+        }
+
+        return $out;
+    }
+
+    private function tokenClass(string $char): int
+    {
+        foreach (self::TOKEN_CLASSES as $class => $pattern) {
+            if (preg_match($pattern, $char)) {
+                return $class;
+            }
+        }
+
+        return count(self::TOKEN_CLASSES);
+    }
+
+    /**
+     * C2-H-222: the live ids of the diff outside deletions take the values of the canonical after render, when both
+     * hold as many of a name.
+     */
+    public function reconcile(string $html, string $canonical): string
+    {
+        $expected = $this->identityValues($canonical);
+        $actual = $this->identityValues($html);
+        $seen = array_fill_keys(self::LIVE_NAMES, 0);
+
+        $attribute = static function (string $attribute) use ($expected, $actual, &$seen): string {
+            if (!preg_match(self::LIVE_ATTRIBUTE, $attribute, $match)) {
+                return $attribute;
+            }
+            $name = strtolower($match[2]);
+            $index = $seen[$name]++;
+            if (count($expected[$name]) !== count($actual[$name])) {
+                return $attribute;
+            }
+            $quote = str_contains($attribute, '="') ? '"' : (str_contains($attribute, "='") ? "'" : '');
+
+            return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+        };
+
+        return $this->mapLiveTags(
+            $html,
+            fn (string $tag): string => $this->replaceMatches(self::LIVE_ATTRIBUTE, $tag, $attribute),
+        );
+    }
+
+    /**
+     * `$subject` with each match of `$pattern` replaced by what `$replace` gives for it.
+     *
+     * @param string $pattern
+     * @param string $subject
+     * @param \Closure(string): string $replace
+     */
+    public function replaceMatches(string $pattern, string $subject, Closure $replace): string
+    {
+        preg_match_all($pattern, $subject, $matches, PREG_OFFSET_CAPTURE);
+        $out = '';
+        $at = 0;
+        foreach ($matches[0] as [$text, $offset]) {
+            $out .= substr($subject, $at, $offset - $at) . $replace($text);
+            $at = $offset + strlen($text);
+        }
+
+        return $out . substr($subject, $at);
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function identityValues(string $html): array
+    {
+        $values = array_fill_keys(self::LIVE_NAMES, []);
+        $this->mapLiveTags($html, static function (string $tag) use (&$values): string {
+            preg_match_all(self::LIVE_ATTRIBUTE, $tag, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($matches as $match) {
+                $values[strtolower((string)$match[2])][] = $match[3] ?? $match[4] ?? $match[5] ?? '';
+            }
+
+            return $tag;
+        });
+
+        return $values;
+    }
+
+    /**
+     * Visits each tag outside a generated or nested deletion.
+     *
+     * @param string $html
+     * @param \Closure(string): string $visit
+     */
+    private function mapLiveTags(string $html, Closure $visit): string
+    {
+        preg_match_all(self::HTML_TAG, $html, $tags, PREG_OFFSET_CAPTURE);
+        $out = '';
+        $at = 0;
+        $hidden = [];
+        foreach ($tags[0] as [$tag, $offset]) {
+            $out .= substr($html, $at, $offset - $at);
+            $at = $offset + strlen($tag);
+            if (str_starts_with($tag, '</del')) {
+                array_pop($hidden);
+                $out .= $tag;
+
+                continue;
+            }
+            $inside = $hidden !== [] && end($hidden);
+            if (str_starts_with($tag, '<del')) {
+                $inside = $inside || str_contains($tag, 'class="carve-diff"');
+                $hidden[] = $inside;
+            }
+            $out .= $inside ? $tag : $visit($tag);
+        }
+
+        return $out . substr($html, $at);
+    }
+}

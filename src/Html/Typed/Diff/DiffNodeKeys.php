@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed\Diff;
+
+use BackedEnum;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use WeakMap;
+
+/**
+ * C2-A-161 keys of readonly nodes for the diff: two nodes have one key exactly when their tree JSON, without
+ * positions, segments, source length and generated ids, is the same. The shallow key also leaves out child lists and
+ * the value of a text node, for the gap pairing of C2-H-220. A key is a digest of the node's fields and its children's
+ * keys, kept per node.
+ *
+ * @internal
+ */
+final class DiffNodeKeys
+{
+    /**
+     * Fields that never make a change (C2-A-161, C2-A-162), at any depth.
+     *
+     * @var array<string, true>
+     */
+    private const IGNORED = ['pos' => true, 'segments' => true, 'srcByteLength' => true, 'generatedId' => true];
+
+    /**
+     * Child lists the shallow key leaves out, at any depth.
+     *
+     * @var array<string, true>
+     */
+    private const CHILD_SLOTS = [
+        'children' => true,
+        'fallback' => true,
+        'title' => true,
+        'short' => true,
+        'prefix' => true,
+        'suffix' => true,
+    ];
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
+     */
+    private WeakMap $deep;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
+     */
+    private WeakMap $shallow;
+
+    public function __construct()
+    {
+        $this->deep = new WeakMap();
+        $this->shallow = new WeakMap();
+    }
+
+    public function equal(Node $a, Node $b): bool
+    {
+        return $a === $b || $this->key($a, true) === $this->key($b, true);
+    }
+
+    public function compatible(Node $a, Node $b): bool
+    {
+        return $a->type() === $b->type() && $this->key($a, false) === $this->key($b, false);
+    }
+
+    private function key(Node $node, bool $deep): string
+    {
+        $memo = $deep ? $this->deep : $this->shallow;
+        $key = $memo[$node] ?? null;
+        if ($key !== null) {
+            return $key;
+        }
+        $key = hash('xxh128', $this->nodeText($node, $deep), true);
+        $memo[$node] = $key;
+
+        return $key;
+    }
+
+    private function nodeText(Node $node, bool $deep): string
+    {
+        // Generated nodes hold public properties only, so the cast keys them by name.
+        $out = 'N' . $node->type()->value . '{';
+        $text = !$deep && $node instanceof Text;
+        foreach ((array)$node as $name => $value) {
+            if ($value === null || $this->skipped((string)$name, $deep, $text)) {
+                continue;
+            }
+            if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {
+                continue;
+            }
+            $out .= $this->label((string)$name) . $this->value($value, $deep);
+        }
+
+        return $out . '}';
+    }
+
+    private function skipped(string $name, bool $deep, bool $text): bool
+    {
+        return isset(self::IGNORED[$name]) || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
+    }
+
+    private function label(string $name): string
+    {
+        return strlen($name) . ':' . $name;
+    }
+
+    /**
+     * A field of a generated node or value object, or an item of one: the one place the walk reads untyped values. A
+     * map drops the fields C2-A-161 ignores, as the tree JSON is compared.
+     */
+    private function value(mixed $value, bool $deep): string
+    {
+        if ($value instanceof Node) {
+            return 'K' . $this->key($value, $deep);
+        }
+        if (is_object($value)) {
+            return $this->object($value, $deep);
+        }
+        if (!is_array($value)) {
+            return is_scalar($value) ? $this->scalar($value) : 'n';
+        }
+        $out = '[';
+        foreach ($value as $key => $item) {
+            if (is_string($key) && $this->skipped($key, $deep, false)) {
+                continue;
+            }
+            $out .= (is_int($key) ? 'I' . $key . ';' : $this->label($key)) . $this->value($item, $deep);
+        }
+
+        return $out . ']';
+    }
+
+    private function scalar(string|float|int|bool $value): string
+    {
+        if (is_float($value)) {
+            // An integral float reads back as the integer its JSON text decodes to.
+            $value = json_decode((string)json_encode($value));
+        }
+
+        return match (true) {
+            is_string($value) => 's' . $this->label($value),
+            is_int($value) => 'i' . $value . ';',
+            is_bool($value) => $value ? 'T' : 'F',
+            default => 'f' . json_encode($value) . ';',
+        };
+    }
+
+    private function attributes(Attributes $attrs, bool $deep): string
+    {
+        $fields = [];
+        if ($attrs->id !== null) {
+            $fields['id'] = $attrs->id;
+        }
+        if ($attrs->classes !== null && $attrs->classes !== []) {
+            $fields['classes'] = $attrs->classes;
+        }
+        if ($attrs->keyValues !== null && $attrs->keyValues !== []) {
+            $fields['keyValues'] = $attrs->keyValues;
+        }
+
+        return $this->value($fields, $deep);
+    }
+
+    private function object(object $value, bool $deep): string
+    {
+        if ($value instanceof BackedEnum) {
+            return $this->scalar($value->value);
+        }
+        if ($value instanceof JsonValue) {
+            // The tree JSON reads a payload as arrays, so an empty object is an empty list there.
+            return 'J' . $this->label((string)json_encode(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR)));
+        }
+        if ($value instanceof Attributes) {
+            return $this->attributes($value, $deep);
+        }
+        // Generated value objects hold public properties only; a map keeps its entries in `items`.
+        $fields = (array)$value;
+        $items = $fields['items'] ?? null;
+        if (count($fields) === 1 && is_array($items)) {
+            return $this->value($items, $deep);
+        }
+
+        $set = [];
+        foreach ($fields as $name => $field) {
+            if ($field !== null) {
+                $set[$name] = $field;
+            }
+        }
+
+        return $this->value($set, $deep);
+    }
+}

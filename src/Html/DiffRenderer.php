@@ -191,17 +191,12 @@ final class DiffRenderer
     /**
      * anchors diff rendering step.
      *
-     * @phpstan-param list<T> $a
-     * @phpstan-param list<T> $b
-     *
-     * @phpstan-return list<array{int, int}>
-     *
      * @template T
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<T> $a
+     * @param list<T> $b
      *
-     * @return array<mixed>
+     * @return list<array{int, int}>
      */
     private static function anchors(array $a, array $b): array
     {
@@ -249,14 +244,12 @@ final class DiffRenderer
     /**
      * Keep two score rows and two direction bits per alignment cell for long runs.
      *
-     * @phpstan-return list<array{int, int}>
-     *
      * @template T
      *
      * @param list<T> $a
      * @param list<T> $b
      *
-     * @return array<mixed>
+     * @return list<array{int, int}>
      */
     private static function packedAnchors(array $a, array $b): array
     {
@@ -308,18 +301,13 @@ final class DiffRenderer
     /**
      * gap diff rendering step.
      *
-     * @phpstan-param list<T> $a
-     * @phpstan-param list<T> $b
-     *
-     * @phpstan-return list<array{kind: 'same'|'pair', old: T, next: T}|array{kind: 'old', old: T}|array{kind: 'new', next: T}>
-     *
      * @template T
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<T> $a
+     * @param list<T> $b
      * @param bool $nodes
      *
-     * @return array<mixed>
+     * @return list<array{kind: 'same'|'pair', old: T, next: T}|array{kind: 'old', old: T}|array{kind: 'new', next: T}>
      */
     private static function gap(array $a, array $b, bool $nodes): array
     {
@@ -355,18 +343,13 @@ final class DiffRenderer
     /**
      * align diff rendering step.
      *
-     * @phpstan-param list<T> $a
-     * @phpstan-param list<T> $b
-     *
-     * @phpstan-return list<array{kind: 'same'|'pair', old: T, next: T}|array{kind: 'old', old: T}|array{kind: 'new', next: T}>
-     *
      * @template T
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<T> $a
+     * @param list<T> $b
      * @param bool $nodes
      *
-     * @return array<mixed>
+     * @return list<array{kind: 'same'|'pair', old: T, next: T}|array{kind: 'old', old: T}|array{kind: 'new', next: T}>
      */
     private static function align(array $a, array $b, bool $nodes = true): array
     {
@@ -546,11 +529,9 @@ final class DiffRenderer
     /**
      * Split text into maximal Unicode class runs.
      *
-     * @phpstan-return list<string>
-     *
      * @param string $text
      *
-     * @return array<mixed>
+     * @return list<string>
      */
     private static function tokens(string $text): array
     {
@@ -616,11 +597,8 @@ final class DiffRenderer
     /**
      * inlineSteps diff rendering step.
      *
-     * @phpstan-param list<DiffNode> $a
-     * @phpstan-param list<DiffNode> $b
-     *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
      */
     private function inlineSteps(array $a, array $b): string
     {
@@ -647,11 +625,8 @@ final class DiffRenderer
     /**
      * blockSteps diff rendering step.
      *
-     * @phpstan-param list<DiffNode> $a
-     * @phpstan-param list<DiffNode> $b
-     *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
      */
     private function blockSteps(array $a, array $b): string
     {
@@ -669,11 +644,8 @@ final class DiffRenderer
     /**
      * documentSteps diff rendering step.
      *
-     * @phpstan-param list<DiffNode> $a
-     * @phpstan-param list<DiffNode> $b
-     *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
      */
     private function documentSteps(array $a, array $b): string
     {

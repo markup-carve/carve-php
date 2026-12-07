@@ -1,0 +1,496 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed\Diff;
+
+use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+
+/**
+ * C2-H-219 to C2-H-222 on readonly nodes: one diff of two trees that are their own render views. A fragment is the
+ * node with the definitions of its tree, rendered by the readonly renderer; the old tree's fragments use the old-only
+ * options. `render()` gives null where the readonly renderer gives up, for the engine path.
+ *
+ * @internal
+ */
+final class TypedDiffRenderer
+{
+    private DiffMarkup $markup;
+
+    private DiffNodeKeys $keys;
+
+    /**
+     * @var \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<\MarkupCarve\Carve\Ast\Node>
+     */
+    private DiffAlignment $nodes;
+
+    /**
+     * @var \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<string>
+     */
+    private DiffAlignment $tokens;
+
+    private DiffStructures $structures;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private array $oldDefinitions;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private array $nextDefinitions;
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $old
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $next
+     * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $nextHtml
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
+     */
+    public function __construct(
+        private readonly Document $old,
+        private readonly Document $next,
+        private readonly TypedHtmlRenderer $oldHtml,
+        private readonly TypedHtmlRenderer $nextHtml,
+        DiffMarkup $markup,
+    ) {
+        $this->markup = $markup;
+        $this->keys = new DiffNodeKeys();
+        $keys = $this->keys;
+        $this->nodes = new DiffAlignment($keys->equal(...), $keys->compatible(...));
+        $this->tokens = new DiffAlignment(static fn (string $a, string $b): bool => $a === $b);
+        $this->structures = new DiffStructures($this, $markup, $this->nodes);
+        $this->oldDefinitions = $this->definitions($old);
+        $this->nextDefinitions = $this->definitions($next);
+    }
+
+    public function render(): ?string
+    {
+        try {
+            if ($this->keys->equal($this->old, $this->next)) {
+                return $this->documentHtml($this->nextHtml, $this->next);
+            }
+            $html = $this->documentSteps($this->old->children, $this->next->children);
+            $notes = $this->diffNotes();
+            if ($notes !== '') {
+                $html .= ($html === '' ? '' : "\n") . $notes;
+            }
+
+            return $this->markup->reconcile($html, $this->documentHtml($this->nextHtml, $this->next));
+        } catch (UnsupportedNode) {
+            return null;
+        }
+    }
+
+    /**
+     * A node alone with the definitions of its tree, rendered without the notes; an old-only fragment is inert.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param bool $deleted Old-only: the old tree's definitions and the old-only options.
+     * @param bool $oldLive The old tree's definitions with the after options.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function fragment(Node $node, bool $deleted = false, bool $oldLive = false): string
+    {
+        if (!$node instanceof BlockContent) {
+            throw new UnsupportedNode();
+        }
+        $doc = $deleted || $oldLive ? $this->old : $this->next;
+        $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
+        $html = $this->markup->withoutNotes(
+            $this->documentHtml($deleted ? $this->oldHtml : $this->nextHtml, $doc->withChildren([$node, ...$definitions])),
+        );
+
+        return $deleted ? $this->markup->inert($html) : $html;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    public function children(Node $node): ?array
+    {
+        // Generated nodes hold public properties only, so the cast keys them by name.
+        $children = ((array)$node)['children'] ?? null;
+        if (!is_array($children)) {
+            return null;
+        }
+        $out = [];
+        foreach ($children as $child) {
+            if (!$child instanceof Node) {
+                return null;
+            }
+            $out[] = $child;
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-H-221: paired inline children.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent> $b
+     */
+    public function inlineSteps(array $a, array $b): string
+    {
+        $out = '';
+        foreach ($this->nodes->align($this->nodeList($a), $this->nodeList($b)) as $step) {
+            $out .= match ($step->kind) {
+                DiffStepKind::Old => $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($step->old, true)),
+                DiffStepKind::New => $this->markup->mark(DiffStepKind::New, $this->inlineFragment($step->next)),
+                DiffStepKind::Pair => $this->pairedInline($this->node($step->old), $this->node($step->next)),
+                DiffStepKind::Same => $this->sameInline($step),
+            };
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-H-220: paired block children, one per line.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
+     */
+    public function blockSteps(array $a, array $b): string
+    {
+        $out = [];
+        foreach ($this->nodes->align($this->nodeList($a), $this->nodeList($b)) as $step) {
+            $html = $this->blockStep($step);
+            if ($html !== '') {
+                $out[] = $html;
+            }
+        }
+
+        return implode("\n", $out);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $items
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function nodeList(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof Node ? $item : throw new UnsupportedNode();
+        }
+
+        return $out;
+    }
+
+    public function node(Node|string|null $item): Node
+    {
+        return $item instanceof Node ? $item : throw new UnsupportedNode();
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function definitions(Document $doc): array
+    {
+        $out = [];
+        foreach ($doc->children as $child) {
+            if (
+                $child instanceof LinkReferenceDefinition || $child instanceof Footnote || $child instanceof AbbreviationDef
+                || $child instanceof CitationDefinition || $child instanceof SnippetDefinition
+            ) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
+    }
+
+    private function documentHtml(TypedHtmlRenderer $renderer, Document $doc): string
+    {
+        return $renderer->render($doc, false) ?? throw new UnsupportedNode();
+    }
+
+    private function sameInline(DiffStep $step): string
+    {
+        $before = $this->inlineFragment($step->old, true);
+        $after = $this->inlineFragment($step->next);
+
+        return $this->markup->inert($before) === $this->markup->inert($after) ? $after
+            : $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
+    }
+
+    private function inlineFragment(Node|string|null $item, bool $deleted = false): string
+    {
+        $node = $this->node($item);
+        if ($node instanceof SoftBreak) {
+            return "\n";
+        }
+        if ($node instanceof Text && $this->fullProfile()) {
+            return Escape::text($node->value);
+        }
+        if (!$node instanceof InlineContent) {
+            throw new UnsupportedNode();
+        }
+
+        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted));
+    }
+
+    private function fullProfile(): bool
+    {
+        return $this->nextHtml->o->profile === RenderProfile::Full;
+    }
+
+    /**
+     * A text token as the renderer writes it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function textRun(Node|string|null $token, bool $deleted): string
+    {
+        $value = is_string($token) ? $token : throw new UnsupportedNode();
+        if ($this->fullProfile()) {
+            return Escape::text($value);
+        }
+
+        return $this->markup->inside($this->fragment(new Paragraph([new Text($value)]), $deleted));
+    }
+
+    private function textDiff(string $old, string $next): string
+    {
+        $out = '';
+        $removed = '';
+        $added = '';
+        foreach ($this->tokens->align($this->markup->tokens($old), $this->markup->tokens($next)) as $step) {
+            if ($step->kind === DiffStepKind::Same) {
+                $out .= $this->markup->mark(DiffStepKind::Old, $removed) . $this->markup->mark(DiffStepKind::New, $added);
+                $removed = $added = '';
+                $out .= $this->textRun($step->next, false);
+            } elseif ($step->kind === DiffStepKind::Old) {
+                $removed .= $this->textRun($step->old, true);
+            } else {
+                $added .= $this->textRun($step->next, false);
+            }
+        }
+
+        return $out . $this->markup->mark(DiffStepKind::Old, $removed) . $this->markup->mark(DiffStepKind::New, $added);
+    }
+
+    private function pairedInline(Node $a, Node $b): string
+    {
+        if ($a instanceof Text && $b instanceof Text) {
+            return $this->textDiff($a->value, $b->value);
+        }
+        $left = $this->children($a);
+        $right = $this->children($b);
+        if ($left !== null && $right !== null) {
+            return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($left, $right));
+        }
+
+        return $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($a, true))
+            . $this->markup->mark(DiffStepKind::New, $this->inlineFragment($b));
+    }
+
+    /**
+     * C2-H-005, C2-H-009: the document's blocks inside the heading sections of the after tree.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $a
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $b
+     */
+    private function documentSteps(array $a, array $b): string
+    {
+        $steps = $this->nodes->align($this->nodeList($a), $this->nodeList($b));
+        if (!$this->nextHtml->o->sections) {
+            return implode("\n", array_filter(array_map($this->blockStep(...), $steps), static fn (string $x): bool => $x !== ''));
+        }
+        $sections = new DiffSections();
+        foreach ($steps as $step) {
+            if ($this->appendHeadingStep($step, $sections)) {
+                continue;
+            }
+            $html = $this->blockStep($step);
+            if ($html !== '') {
+                $sections->add($html);
+            }
+        }
+
+        return $sections->close();
+    }
+
+    /**
+     * Open the after tree's heading section and mark a newly inserted heading inside it.
+     */
+    private function appendHeadingStep(DiffStep $step, DiffSections $sections): bool
+    {
+        $next = $step->next;
+        if (!$next instanceof Heading) {
+            return false;
+        }
+        $html = $step->kind === DiffStepKind::New ? $this->fragment($next) : $this->blockStep($step);
+        $line = strpos($html, "\n");
+        $last = strrpos($html, "\n");
+        if ($line === false || $last === false || !str_ends_with($html, '</section>')) {
+            return false;
+        }
+        $sections->open(substr($html, 0, $line), $next->level);
+        $heading = substr($html, $line + 1, $last - $line - 1);
+        $heading = preg_replace('/^  /m', '', $heading) ?? $heading;
+        if ($step->kind === DiffStepKind::New) {
+            $heading = $this->markup->mark(DiffStepKind::New, $heading, true);
+        }
+        $sections->add($heading);
+
+        return true;
+    }
+
+    private function diffNotes(): string
+    {
+        $before = $this->markup->notes($this->documentHtml($this->nextHtml, $this->old));
+        $after = $this->markup->notes($this->documentHtml($this->nextHtml, $this->next));
+        if ($before === $after) {
+            return $after;
+        }
+        $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old));
+
+        return implode("\n", array_filter([
+            $this->markup->mark(DiffStepKind::Old, $this->markup->inert($deleted), true),
+            $this->markup->mark(DiffStepKind::New, $after, true),
+        ]));
+    }
+
+    private function blockStep(DiffStep $step): string
+    {
+        if ($step->kind === DiffStepKind::Old) {
+            return $this->markup->mark(DiffStepKind::Old, $this->fragment($this->node($step->old), true), true);
+        }
+        if ($step->kind === DiffStepKind::New) {
+            return $this->markup->mark(DiffStepKind::New, $this->fragment($this->node($step->next)), true);
+        }
+        $old = $this->node($step->old);
+        $next = $this->node($step->next);
+        $before = $this->fragment($old, true);
+        $after = $this->fragment($next);
+        if ($step->kind === DiffStepKind::Same && $this->markup->inert($before) === $this->markup->inert($after)) {
+            return $after;
+        }
+        $oldLive = $step->kind === DiffStepKind::Same ? $this->markup->inert($this->fragment($old, false, true)) : null;
+        if ($oldLive === $this->markup->inert($after)) {
+            return $after;
+        }
+        try {
+            return $this->pairedBlock($old, $next, $before, $after);
+        } catch (InvalidArgumentException) {
+            // A fragment the generated classes refuse, such as a lone description, is the engine path's.
+            throw new UnsupportedNode();
+        }
+    }
+
+    private function pairedBlock(Node $old, Node $next, string $before, string $after): string
+    {
+        $left = $this->children($old);
+        if ($next instanceof Paragraph || $next instanceof Heading || $next instanceof CellParagraph) {
+            if ($left === null) {
+                return $this->markup->replaced($before, $after);
+            }
+            if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
+                return $this->captionDiff($after, $old, $next);
+            }
+
+            return $this->captionDiff($this->markup->replaceText($after, $this->inlineSteps($left, $next->children)), $old, $next);
+        }
+
+        return match (true) {
+            $next instanceof BlockQuote && $old instanceof BlockQuote
+                => $this->captionDiff($this->structures->quote($old, $next, $after), $old, $next),
+            $next instanceof ListNode && $old instanceof ListNode => $this->structures->list($old, $next, $after),
+            $next instanceof Table && $old instanceof Table => $this->definitionsDiffer() ? $this->markup->replaced($before, $after)
+                : $this->captionDiff($this->structures->table($old, $next, $after), $old, $next),
+            $next instanceof DefinitionList && $old instanceof DefinitionList => $this->definitionsDiffer()
+                ? $this->markup->replaced($before, $after) : $this->structures->definitions($old, $next, $after),
+            default => $this->markup->replaced($before, $after),
+        };
+    }
+
+    private function captionDiff(string $html, Node $old, Node $next): string
+    {
+        $a = $this->captionInlines($old);
+        $b = $this->captionInlines($next);
+        if ($a === null || $b === null) {
+            return $html;
+        }
+        if (!preg_match('~(<(?:caption|figcaption)\\b[^>]*>)(.*?)(</(?:caption|figcaption)>)~s', $html, $match)) {
+            return $html;
+        }
+
+        return str_replace($match[0], $match[1] . $this->inlineSteps($a, $b) . $match[3], $html);
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function captionInlines(Node $node): ?array
+    {
+        $caption = $node instanceof Paragraph || $node instanceof BlockQuote || $node instanceof Table ? $node->caption : null;
+        $first = $caption?->children[0] ?? null;
+
+        return $first instanceof Node ? $this->children($first) : null;
+    }
+
+    private function definitionsDiffer(): bool
+    {
+        $a = $this->linkDefinitions($this->oldDefinitions);
+        $b = $this->linkDefinitions($this->nextDefinitions);
+        if (count($a) !== count($b)) {
+            return true;
+        }
+        foreach ($a as $i => $definition) {
+            if (!$this->keys->equal($definition, $b[$i])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $definitions
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     */
+    private function linkDefinitions(array $definitions): array
+    {
+        $out = [];
+        foreach ($definitions as $definition) {
+            if ($definition instanceof LinkReferenceDefinition) {
+                $out[] = $definition;
+            }
+        }
+
+        return $out;
+    }
+}
