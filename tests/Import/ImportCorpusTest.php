@@ -78,7 +78,11 @@ final class ImportCorpusTest extends TestCase
         $html5 = HtmlImporter::import($example['html'], $example['options']);
         $legacy = HtmlImporter::import($example['html'], $example['options'], true);
         if (isset(self::LEGACY_DIFFERS[$example['id']])) {
-            $this->assertNotSame(Corpus::sorted($html5->treeArray()), Corpus::sorted($legacy->treeArray()), self::LEGACY_DIFFERS[$example['id']]);
+            $this->assertNotSame(
+                Corpus::sorted($html5->treeArray()),
+                Corpus::sorted($legacy->treeArray()),
+                self::LEGACY_DIFFERS[$example['id']],
+            );
 
             return;
         }
