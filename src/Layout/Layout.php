@@ -36,7 +36,7 @@ final readonly class Layout implements JsonSerializable
     }
 
     /**
-     * @return array<string, int|string|bool|array<array<string, string|int|bool|array<string, string>|array<array<string|int>>>>>
+     * @return array<string, int|string|bool|array<array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>>>
      */
     public function toArray(): array
     {
@@ -66,7 +66,7 @@ final readonly class Layout implements JsonSerializable
     }
 
     /**
-     * @return array<string, int|string|bool|array<array<string, string|int|bool|array<string, string>|array<array<string|int>>>>>
+     * @return array<string, int|string|bool|array<array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>>>
      */
     public function jsonSerialize(): array
     {

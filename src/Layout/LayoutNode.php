@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use stdClass;
+
 /**
  * The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, its byte range in the source and the
  * facts the source spells. A fact the source does not set is null.
@@ -65,12 +67,12 @@ final readonly class LayoutNode
     /**
      * The JSON shape (C2-L-047), facts in the order the builders write them.
      *
-     * @return array<string, string|int|bool|array<string, string>|array<array<string, string|int>>|array<array{int, int, string}>>
+     * @return array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>
      */
     public function toArray(): array
     {
-        $out = ['path' => $this->path];
         $facts = [
+            'path' => $this->path,
             'startByte' => $this->startByte,
             'endByte' => $this->endByte,
             'attachment' => $this->attachment?->value,
@@ -80,54 +82,69 @@ final readonly class LayoutNode
             'continuationStyle' => $this->continuationStyle?->value,
             'fenced' => $this->fenced,
             'hardBreakOpener' => $this->hardBreakOpener,
-        ];
-        foreach ($facts as $key => $value) {
-            if ($value !== null) {
-                $out[$key] = $value;
-            }
-        }
-        if ($this->lazyComments !== null) {
-            $comments = [];
-            foreach ($this->lazyComments as $comment) {
-                $comments[] = [$comment->start, $comment->end, $comment->value];
-            }
-            $out['lazyComments'] = $comments;
-        }
-        $facts = [
+            'lazyComments' => $this->lazyComments === null ? null : $this->commentArrays($this->lazyComments),
             'markerRaw' => $this->markerRaw,
             'markerColumn' => $this->markerColumn,
             'metadataSeparatorRaw' => $this->metadataSeparatorRaw,
             'openerRaw' => $this->openerRaw,
             'closerRaw' => $this->closerRaw,
-        ];
-        foreach ($facts as $key => $value) {
-            if ($value !== null) {
-                $out[$key] = $value;
-            }
-        }
-        if ($this->optionSpelling !== null) {
-            $out['optionSpelling'] = $this->optionSpelling->toArray();
-        }
-        $facts = [
+            'optionSpelling' => $this->optionSpelling === null ? null : $this->spellingJson($this->optionSpelling),
             'rawRef' => $this->rawRef,
             'sourceFormat' => $this->sourceFormat?->value,
             'headerRows' => $this->headerRows,
             'blankLinesBefore' => $this->blankLinesBefore,
             'blankLinesAfter' => $this->blankLinesAfter,
+            'wraps' => $this->wraps === null ? null : $this->wrapArrays($this->wraps),
         ];
+        $out = [];
         foreach ($facts as $key => $value) {
             if ($value !== null) {
                 $out[$key] = $value;
             }
         }
-        if ($this->wraps !== null) {
-            $wraps = [];
-            foreach ($this->wraps as $wrap) {
-                $wraps[] = $wrap->toArray();
-            }
-            $out['wraps'] = $wraps;
+
+        return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Layout\LazyComment> $comments
+     *
+     * @return array<array{int, int, string}>
+     */
+    private function commentArrays(array $comments): array
+    {
+        $out = [];
+        foreach ($comments as $comment) {
+            $out[] = [$comment->start, $comment->end, $comment->value];
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Layout\LayoutWrap> $wraps
+     *
+     * @return array<array<string, string|int>>
+     */
+    private function wrapArrays(array $wraps): array
+    {
+        $out = [];
+        foreach ($wraps as $wrap) {
+            $out[] = $wrap->toArray();
+        }
+
+        return $out;
+    }
+
+    /**
+     * The schema wants an object; an empty array would encode as `[]`.
+     *
+     * @return \stdClass|array<string, string>
+     */
+    private function spellingJson(OptionSpelling $spelling): stdClass|array
+    {
+        $spellings = $spelling->toArray();
+
+        return $spellings === [] ? new stdClass() : $spellings;
     }
 }
