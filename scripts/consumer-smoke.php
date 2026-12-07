@@ -67,7 +67,8 @@ check(
 );
 Carve::validateTree($decoded);
 check(true, 'validateTree');
-check(Carve::positionOf("\u{e4}\nb", 3) === ['line' => 2, 'column' => 1], 'positionOf');
+$position = Carve::positionOf("\u{e4}\nb", 3);
+check($position->line === 2 && $position->column === 1, 'positionOf');
 $before = Carve::parse("a b\n");
 $patch = Carve::diffTree($before, Carve::parse("a c\n"));
 $after = Carve::applyPatch($before, $patch, Carve::treeFingerprint($before));

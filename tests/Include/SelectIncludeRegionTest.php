@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Include\IncludeRegion;
+use MarkupCarve\Carve\Include\RegionMode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 /**
  * C2-N-037 to C2-N-041: the region lookup an editor host runs on an included file, as `@region:name` selects it.
@@ -15,12 +17,12 @@ use PHPUnit\Framework\TestCase;
 final class SelectIncludeRegionTest extends TestCase
 {
     /**
-     * @return array<string, array{0: string, 1: string, 2: string, 3: array<string, mixed>}>
+     * @return array<string, array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Include\IncludeRegion|null}>
      */
     public static function regions(): array
     {
-        $invalid = ['ok' => false, 'rule' => 'include-region-invalid'];
-        $ok = static fn (int $start, int $end): array => ['ok' => true, 'start' => $start, 'end' => $end];
+        $invalid = null;
+        $ok = static fn (int $start, int $end): IncludeRegion => new IncludeRegion($start, $end);
 
         return [
             'carve lines between the markers' => [
@@ -47,17 +49,17 @@ final class SelectIncludeRegionTest extends TestCase
      * @param string $source
      * @param string $name
      * @param string $mode
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Include\IncludeRegion|null $expected
      */
     #[DataProvider('regions')]
-    public function testRegion(string $source, string $name, string $mode, array $expected): void
+    public function testRegion(string $source, string $name, string $mode, ?IncludeRegion $expected): void
     {
-        $this->assertSame($expected, Carve::selectIncludeRegion($source, $name, $mode));
+        $this->assertEquals($expected, Carve::selectIncludeRegion($source, $name, RegionMode::from($mode)));
     }
 
     public function testAnotherModeIsRefused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(TypeError::class);
         Carve::selectIncludeRegion("%% #region r\n%% #endregion\n", 'r', 'html');
     }
 }

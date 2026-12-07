@@ -261,12 +261,13 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?array $annotations): void`; a string is the tree's JSON |
 | `validateLayout(string, ?array $tree)` | `validateLayout(string, ?Document $tree)` |
 | `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document` |
-| `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, `treeFingerprint(Document)` |
-| `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)` |
+| `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
+| `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `document`, `layout`, `diagnostics` (`Diagnostic` objects) and `envelope` |
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
-| `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)` |
+| `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
-| `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, readonly `TableRow` and `TableCell` entries |
+| `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, a list of `Ast\TableGridRow` (`row`, `group`, `cells`) |
+| `selectIncludeRegion(string, string, string $mode)` | `selectIncludeRegion(string, string, Include\RegionMode $mode)`, an `Include\IncludeRegion` (`start`, `end`) or null for `include-region-invalid` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `importDocument($input, ['from' => 'bbcode'])` | `importDocument($input, ?Options, new PhpImport(ImportFormat::Bbcode))`; only the loss options apply |
 | `mergeTree(Node, Node, Node, array)` | `mergeTree(Document, Document, Document, ?Options): MergeResult`; `->tree` is a `Document` |
@@ -304,7 +305,6 @@ render option and `parse()` throws `OptionError` for it.
 - `RenderView` is new: `renderView()` returns it, with the view's JSON in `$json`. A view carries transient fields,
   such as the `origin` of a snippet copy, so it is not a `Document`.
 - `PatchError` names the failing tree path in `$path`; 0.2.0 called it `$pointer`.
-- A region-mode refusal of `selectIncludeRegion()` is an `OptionError`, like other option refusals.
 
 ### Exporters and output writers
 

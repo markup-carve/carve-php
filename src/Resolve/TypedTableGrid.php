@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -32,11 +33,7 @@ final class TypedTableGrid
     /**
      * Per row in order, its group and, per column, the cell that occupies the slot; a slot no cell reaches is null.
      *
-     * @return array<int, array{
-     *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
-     *     group: \MarkupCarve\Carve\Ast\Node,
-     *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
-     * }>
+     * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
     public function expand(Table $table): array
     {
@@ -50,7 +47,9 @@ final class TypedTableGrid
                 assert($typed === null || $typed instanceof TableCell);
                 $cells[] = $typed;
             }
-            $out[] = ['row' => $row, 'group' => $this->typed[spl_object_id($entry['group'])], 'cells' => $cells];
+            $group = $this->typed[spl_object_id($entry['group'])];
+            assert($group instanceof TableHead || $group instanceof TableBody || $group instanceof TableFoot);
+            $out[] = new TableGridRow($row, $group, $cells);
         }
 
         return $out;

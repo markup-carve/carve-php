@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonException;
+use LogicException;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
+use stdClass;
 use Throwable;
 
 /**
  * Internal engine type.
  *
  * @internal
+ *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
 final class TreeMigration
 {
@@ -48,10 +54,8 @@ final class TreeMigration
     /**
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
-     *
-     * @return array<string, mixed>
      */
-    public function migrate(array|string $input, array $options = []): array
+    public function migrate(array|string $input, array $options = []): MigrationResult
     {
         [$old, $envelope, $original] = $this->input($input);
         $current = ($old['astVersion'] ?? null) === '2.0' && $this->validCurrent($old);
@@ -65,7 +69,11 @@ final class TreeMigration
                 $layout = $parsed->layout;
             }
         }
-        $result = ['document' => $document, 'layout' => $layout, 'diagnostics' => $diagnostics];
+        $entries = [];
+        foreach ($diagnostics as $entry) {
+            $entries[] = new Diagnostic($entry['code'], Severity::Warning, Channel::RenderLoss, $entry['message'], $entry['path']);
+        }
+        $envelopeValue = null;
         if ($envelope) {
             $envelopeValue = ['astVersion' => '2.0', 'document' => $document];
             if (isset($original['vocabulary'])) {
@@ -74,10 +82,41 @@ final class TreeMigration
             if (isset($original['extensions'])) {
                 $envelopeValue['extensions'] = $original['extensions'];
             }
-            $result['envelope'] = $envelopeValue;
         }
 
-        return $result;
+        return new MigrationResult(
+            $this->jsonObject($document),
+            $this->jsonObject($layout),
+            $entries,
+            $envelopeValue === null ? null : $this->jsonObject($envelopeValue),
+        );
+    }
+
+    /**
+     * @param array<mixed> $value A decoded JSON object.
+     *
+     * @return array<array-key, Json>
+     */
+    private function jsonObject(array $value): array
+    {
+        return array_map($this->json(...), $value);
+    }
+
+    /**
+     * @throws \LogicException For a value no JSON decode gives.
+     *
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
+     */
+    private function json(mixed $value): stdClass|array|string|float|int|bool|null
+    {
+        if (is_array($value)) {
+            return $this->jsonObject($value);
+        }
+        if ($value === null || is_scalar($value) || $value instanceof stdClass) {
+            return $value;
+        }
+
+        throw new LogicException('A migrated tree holds a value that is not JSON');
     }
 
     /**

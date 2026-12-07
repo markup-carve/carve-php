@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -64,7 +65,7 @@ final class Candidate17TreeCallsTest extends TestCase
         if ($case['kind'] === 'diff') {
             $patch = Carve::diffTree($tree($source), $tree($case['inputAfter']));
             if (isset($expected['patch'])) {
-                self::assertSame($expected['patch'], $patch);
+                self::assertSame($expected['patch'], array_map(static fn (PatchOperation $o): array => $o->toArray(), $patch));
             }
             $after = Carve::applyPatch($tree($source), $patch);
             self::assertSame(Carve::encodeTree($tree($case['inputAfter'])), Carve::encodeTree($after));

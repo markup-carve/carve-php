@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\SourcePosition;
 use PHPUnit\Framework\TestCase;
 
 final class LeadingBomPositionTest extends TestCase
@@ -13,10 +14,10 @@ final class LeadingBomPositionTest extends TestCase
     public function testPublicAndCliPositionsSkipOnlyTheLeadingBom(): void
     {
         $source = "\xEF\xBB\xBF# é\n\xEF\xBB\xBFx";
-        self::assertSame(['line' => 1, 'column' => 1], Carve::positionOf($source, 0));
-        self::assertSame(['line' => 1, 'column' => 1], Carve::positionOf($source, 3));
-        self::assertSame(['line' => 1, 'column' => 3], Carve::positionOf($source, 5));
-        self::assertSame(['line' => 2, 'column' => 2], Carve::positionOf($source, 11));
+        self::assertEquals(new SourcePosition(1, 1), Carve::positionOf($source, 0));
+        self::assertEquals(new SourcePosition(1, 1), Carve::positionOf($source, 3));
+        self::assertEquals(new SourcePosition(1, 3), Carve::positionOf($source, 5));
+        self::assertEquals(new SourcePosition(2, 2), Carve::positionOf($source, 11));
 
         $state = ['offset' => 0, 'line' => 1, 'column' => 1];
         self::assertSame([1, 1], Command::location($source, 3, $state));
