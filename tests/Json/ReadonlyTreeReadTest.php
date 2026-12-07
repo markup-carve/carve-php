@@ -43,6 +43,15 @@ final class ReadonlyTreeReadTest extends TestCase
         $this->assertStringContainsString('"id":"i\u0000d"', Carve::encodeTree(Carve::decodeTree($json)));
     }
 
+    public function testNulInAPositionFileIsKept(): void
+    {
+        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":[{"type":"text",'
+            . '"value":"ab","pos":{"startLine":1,"endLine":1,"startColumn":1,"endColumn":3,"startOffset":0,'
+            . '"endOffset":2,"file":"a\u0000.crv"}}]}]}';
+
+        $this->assertStringContainsString('"file":"a\u0000.crv"', Carve::encodeTree(Carve::decodeTree($json)));
+    }
+
     public function testExpansionsPastTheDerivedTextBudgetAreDropped(): void
     {
         $paragraph = static fn (int $bytes): array => [

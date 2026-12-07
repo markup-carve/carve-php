@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Value\CarveStyleNode;
 use MarkupCarve\Carve\Ast\Value\CarveStyleRoot;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use ReflectionClass;
@@ -42,6 +43,16 @@ final class TypedTree
      * @var string
      */
     private const NUL_ESCAPE = '\u0000';
+
+    /**
+     * @var string
+     */
+    /**
+     * The values whose strings the engine reader kept as they are, NUL included.
+     *
+     * @var array<class-string, true>
+     */
+    private const RAW_STRING_OWNERS = [Attributes::class => true, Position::class => true];
 
     /**
      * @var string
@@ -471,15 +482,15 @@ final class TypedTree
     }
 
     /**
-     * A string value as the tree holds it: in tree JSON a NUL becomes U+FFFD outside attributes, as the engine reader
-     * reads it.
+     * A string value as the tree holds it: in tree JSON a NUL becomes U+FFFD outside attributes and positions, as the
+     * engine reader reads it.
      *
      * @param string $value
      * @param class-string $owner
      */
     private function text(string $value, string $owner): string
     {
-        if ($this->readsJson && $owner !== Attributes::class && str_contains($value, "\0")) {
+        if ($this->readsJson && !isset(self::RAW_STRING_OWNERS[$owner]) && str_contains($value, "\0")) {
             $value = str_replace("\0", "\u{FFFD}", $value);
         }
 
