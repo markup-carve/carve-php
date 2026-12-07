@@ -288,7 +288,7 @@ trait TableWriterRules1
         // A table in a cell is written while the rows of the table around it are.
         $outer = $this->spans;
         $outerKeeps = $this->keepsBodyKey;
-        $this->spans = SpanMarks::of($node, $path);
+        $this->spans = SpanMarks::of($this->w->read, $node, $path);
         try {
             $this->table($node, $path, $prefix, $prewritten);
         } finally {

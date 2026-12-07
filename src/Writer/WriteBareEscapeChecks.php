@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
 
@@ -481,7 +480,7 @@ trait WriteBareEscapeChecks
         $found = [];
         $prints = [];
         foreach ($leaves as $index => $leaf) {
-            $range = TreeEncoder::offsets($leaf['pos'] ?? null) ?? [-1, -1];
+            $range = $this->nodeRead->offsets($leaf) ?? [-1, -1];
             $other = $bareLeaves[$index] ?? null;
             $reported = count($bareLeaves) !== count($leaves) || $other === null || $this->moreBracketNodes($other, $leaf, $bare);
             $found[] = [$range[0], $range[1], $reported];
@@ -524,7 +523,7 @@ trait WriteBareEscapeChecks
     {
         $counts = [];
         foreach ($this->descendants($bare) as $node) {
-            $start = TreeEncoder::offsets($node['pos'] ?? null)[0] ?? -1;
+            $start = $this->nodeRead->offsets($node)[0] ?? -1;
             $opens = $start >= 0 && (($text[$start] ?? '') === '['
                 || (($text[$start + 1] ?? '') === '[' && in_array($text[$start] ?? '', ['!', '^'], true)));
             if ($opens) {

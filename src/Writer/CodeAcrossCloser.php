@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-088 (carve#7701, CC-3277): the bulk candidate escapes only the first backtick of each run, so a text run of two
  * keeps one bare backtick. Where a later single backtick closes it and the bare parse also pairs a run of a bracketed
@@ -16,20 +19,24 @@ namespace MarkupCarve\Carve\Writer;
 final class CodeAcrossCloser
 {
     /**
-     * @var array<string, true> The nodes that close with `]`.
+     * @var array<\MarkupCarve\Carve\Ast\NodeType> The nodes that close with `]`.
      */
-    private const BRACKETED = ['span' => true, 'link' => true, 'inline_footnote' => true, 'inline_extension' => true];
+    private const BRACKETED = [NodeType::Span, NodeType::Link, NodeType::InlineFootnote, NodeType::InlineExtension];
 
     /**
-     * @var array<string, true> A run of text glued to one of these takes a backslash on each backtick (C2-W-125, case
-     * six), so it pairs with no other run.
+     * @var array<\MarkupCarve\Carve\Ast\NodeType> A run of text glued to one of these takes a backslash on each
+     * backtick (C2-W-125, case six), so it pairs with no other run.
      */
-    private const CODE = ['code' => true, 'raw_inline' => true, 'literal_inline' => true, 'math' => true];
+    private const CODE = [NodeType::Code, NodeType::RawInline, NodeType::LiteralInline, NodeType::Math];
 
     /**
      * @var array<\MarkupCarve\Carve\Writer\TickRun> The backtick runs of the list, in written order.
      */
     private array $runs = [];
+
+    public function __construct(private NodeRead $read)
+    {
+    }
 
     /**
      * @param array<DecodedValue> $nodes
@@ -40,7 +47,7 @@ final class CodeAcrossCloser
         $list = array_values($nodes);
         $keys = array_keys($nodes);
         foreach ($list as $i => $node) {
-            if (is_array($node)) {
+            if ($node instanceof Node || is_array($node)) {
                 $this->addNode($node, $this->sibling($list, $i - 1), $this->sibling($list, $i + 1), $keys[$i]);
             }
         }
@@ -57,7 +64,7 @@ final class CodeAcrossCloser
     {
         $bracketed = [];
         foreach ($nodes as $k => $node) {
-            if (is_array($node) && isset(self::BRACKETED[Kinds::name($node)]) && $this->holdsTick($node)) {
+            if (($node instanceof Node || is_array($node)) && $this->read->isAny($node, self::BRACKETED) && $this->holdsTick($node)) {
                 $bracketed[] = $k;
             }
         }
@@ -141,16 +148,16 @@ final class CodeAcrossCloser
     /**
      * Adds the runs of `$node`, between the siblings `$before` and `$after` of its list.
      *
-     * @param array<DecodedValue> $node
-     * @param array<DecodedValue>|null $before
-     * @param array<DecodedValue>|null $after
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $after
      * @param string|int $sibling
      */
-    private function addNode(array $node, ?array $before, ?array $after, string|int $sibling): void
+    private function addNode(Node|array $node, Node|array|null $before, Node|array|null $after, string|int $sibling): void
     {
-        $type = Kinds::name($node);
-        $value = $node['value'] ?? null;
-        if (($type === 'code' || $type === 'raw_inline') && is_string($value)) {
+        $type = $this->read->kind($node);
+        $value = $this->read->string($node, 'value');
+        if (($type === NodeType::Code || $type === NodeType::RawInline) && $value !== null) {
             // Its fences are runs of the bare text too: a bare tick before it closes on its opening fence.
             $fence = strspn(Inline::codeSpan($value), '`');
             $this->runs[] = new TickRun($fence, false, $sibling, true);
@@ -158,16 +165,14 @@ final class CodeAcrossCloser
 
             return;
         }
-        if ($type === 'text') {
-            $this->addText(is_string($value) ? $value : '', $this->isCode($before), $this->isCode($after), $sibling);
+        if ($type === NodeType::Text) {
+            $this->addText($value ?? '', $this->isCode($before), $this->isCode($after), $sibling);
 
             return;
         }
-        $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+        $children = array_values($this->read->childList($node));
         foreach ($children as $i => $child) {
-            if (is_array($child)) {
-                $this->addNode($child, $this->sibling($children, $i - 1), $this->sibling($children, $i + 1), $sibling);
-            }
+            $this->addNode($child, $this->sibling($children, $i - 1), $this->sibling($children, $i + 1), $sibling);
         }
     }
 
@@ -184,35 +189,35 @@ final class CodeAcrossCloser
      * @param array<DecodedValue> $list
      * @param int $i
      *
-     * @return array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    private function sibling(array $list, int $i): ?array
+    private function sibling(array $list, int $i): Node|array|null
     {
         $node = $list[$i] ?? null;
 
-        return is_array($node) ? $node : null;
+        return $node instanceof Node || is_array($node) ? $node : null;
     }
 
     /**
-     * @param array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    private function isCode(?array $node): bool
+    private function isCode(Node|array|null $node): bool
     {
-        return $node !== null && isset(self::CODE[Kinds::name($node)]);
+        return $this->read->isAny($node, self::CODE);
     }
 
     /**
      * Whether a text below `$node` holds a backtick.
      *
-     * @param array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      */
-    private function holdsTick(array $node): bool
+    private function holdsTick(Node|array $node): bool
     {
-        if (Kinds::name($node) === 'text') {
-            return is_string($node['value'] ?? null) && str_contains($node['value'], '`');
+        if ($this->read->is($node, NodeType::Text)) {
+            return str_contains($this->read->string($node, 'value') ?? '', '`');
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && $this->holdsTick($child)) {
+        foreach ($this->read->childList($node) as $child) {
+            if ($this->holdsTick($child)) {
                 return true;
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -11,6 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
  * holding nothing, or only spaces and tabs, is written as an empty line or as the end of the block, so the tree that
  * reads back splits the block or loses the break. Each such soft break is reported, and so is one that only spaces and
  * tabs follow.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -47,38 +50,38 @@ final class BlankLines
     public static function lose(array $nodes, string $path, State $w): void
     {
         foreach ($nodes as $i => $node) {
-            if (is_array($node) && ($node['type'] ?? null) instanceof NodeType) {
+            if (($node instanceof Node || is_array($node)) && $w->read->kind($node) !== null) {
                 self::node($node, $path . '/' . $i, $w);
             }
         }
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return void
      */
-    private static function node(array $node, string $path, State $w): void
+    private static function node(Node|array $node, string $path, State $w): void
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-        $holder = isset(self::HOLDERS[$type->value ?? '']);
+        $read = $w->read;
+        $holder = isset(self::HOLDERS[$read->kind($node)->value ?? '']);
         if ($holder) {
             $scan = new self($w);
-            $scan->inlines(is_array($node['children'] ?? null) ? $node['children'] : [], $path . '/children');
+            $scan->inlines($read->childList($node), $path . '/children');
             if ($scan->blank && $scan->pending !== null) {
                 $w->lose($scan->pending, 'soft_break', null);
             }
         }
-        foreach ($node as $key => $value) {
-            if (!is_array($value) || in_array($key, ['attrs', 'data', 'pos'], true)) {
+        foreach ($read->fieldValues($node) as $key => $value) {
+            if (in_array($key, ['attrs', 'data', 'pos'], true)) {
                 continue;
             }
-            $at = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key);
-            if (($value['type'] ?? null) instanceof NodeType) {
+            $at = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], $key);
+            if ($read->kind($value) !== null) {
                 self::node($value, $at, $w);
-            } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
+            } elseif (is_array($value) && array_is_list($value) && (!$holder || $key !== 'children')) {
                 self::lose($value, $at, $w);
             }
         }
@@ -92,11 +95,12 @@ final class BlankLines
      */
     private function inlines(array $nodes, string $path): void
     {
+        $read = $this->w->read;
         foreach ($nodes as $i => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
+            $type = $read->kind($node);
             if ($type === NodeType::SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {
@@ -108,15 +112,15 @@ final class BlankLines
                 $this->blank = true;
                 $this->pending = null;
             } elseif ($type === NodeType::Text) {
-                $value = is_string($node['value'] ?? null) ? $node['value'] : '';
-                if (trim($value, " \t") !== '') {
+                if (trim($read->value($node), " \t") !== '') {
                     $this->filled();
                 }
             } else {
                 // The markers of a container or an atom fill the line they stand on.
                 $this->filled();
-                if (is_array($node['children'] ?? null) && array_is_list($node['children'])) {
-                    $this->inlines($node['children'], $path . '/' . $i . '/children');
+                $children = $read->children($node);
+                if ($children !== null && array_is_list($children)) {
+                    $this->inlines($children, $path . '/' . $i . '/children');
                     $this->filled();
                 }
             }

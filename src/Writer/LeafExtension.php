@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Node;
@@ -49,8 +50,8 @@ final class LeafExtension
      */
     public function line(array $node, string $path): string
     {
-        $name = Inline::str($node, 'name');
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $name = $this->w->read->str($node, 'name');
+        $children = $this->w->read->childList($node);
         $at = $path . '/children';
         $this->escapeUnpaired($children, $at);
         $label = $this->label($children, $at);
@@ -92,19 +93,20 @@ final class LeafExtension
      */
     private function escapeTextBrackets(array $nodes, string $path): void
     {
+        $read = $this->w->read;
         foreach ($nodes as $at => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof AstNode && !is_array($node)) {
                 continue;
             }
             $here = $path . '/' . $at;
-            if (($node['type'] ?? null) === NodeType::Text) {
-                $value = Inline::str($node, 'value');
+            if ($read->is($node, NodeType::Text)) {
+                $value = $read->str($node, 'value');
                 $n = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
                     $this->w->labelEscapes[$here][$i] = true;
                 }
-            } elseif (is_array($node['children'] ?? null)) {
-                $this->escapeTextBrackets($node['children'], $here . '/children');
+            } elseif ($read->children($node) !== null) {
+                $this->escapeTextBrackets($read->childList($node), $here . '/children');
             }
         }
     }
@@ -160,14 +162,14 @@ final class LeafExtension
                 continue;
             }
             $here = $path . '/' . $at;
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $type = $this->w->read->kind($node);
             if ($type === NodeType::Text) {
-                $this->textBrackets(Inline::str($node, 'value'), $here, $escaped[$here] ?? []);
-            } elseif ($type !== null && isset(Node::INLINE_PARENTS[$type->value]) && is_array($node['children'] ?? null)) {
+                $this->textBrackets($this->w->read->str($node, 'value'), $here, $escaped[$here] ?? []);
+            } elseif ($type !== null && isset(Node::INLINE_PARENTS[$type->value]) && $this->w->read->children($node) !== null) {
                 $spelling = $this->label([['children' => [['type' => NodeType::Text, 'value' => self::HOLE]]] + $node], $here);
                 [$before, $after] = explode(self::HOLE, $spelling, 2) + ['', ''];
                 $this->spelled($before);
-                $this->visit($node['children'], $here . '/children', $escaped);
+                $this->visit($this->w->read->childList($node), $here . '/children', $escaped);
                 $this->spelled($after);
             } else {
                 $this->spelled($this->label([$node], $here));

@@ -81,7 +81,7 @@ trait InlineRules1
     public function content(array $nodes, string $path, Context $c, int $next): string
     {
         // C2-W-088: with a sidecar source the repair stops for the authored-block fallback; without one the node is lost.
-        foreach ((new CodeAcrossCloser())->lost($nodes) as $k) {
+        foreach ((new CodeAcrossCloser($this->read))->lost($nodes) as $k) {
             if ($this->w->authoredSource) {
                 $this->w->refuseRepair($path . '/' . $k);
             } else {

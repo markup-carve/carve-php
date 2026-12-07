@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
  * @internal
@@ -155,7 +154,7 @@ trait RepairPlannerRules3
      */
     private function linkFallback(array $escapes, array $compared): array|bool|null
     {
-        [$positions, $links] = LinkFallback::positions($this->tree);
+        [$positions, $links] = (new LinkFallback($this->nodeRead))->positions($this->tree);
         $placed = [];
         foreach ($positions as $path => $offsets) {
             $offsets = array_diff_key($offsets, $this->escapes[$path] ?? []);
@@ -375,7 +374,7 @@ trait RepairPlannerRules3
             $node = array_pop($pending);
             $type = $nodeRead->kind($node);
             if ($type instanceof NodeType && in_array($type, self::BRACKETED, true)) {
-                [$start, $end] = TreeEncoder::offsets($node['pos'] ?? null) ?? [-1, -1];
+                [$start, $end] = $nodeRead->offsets($node) ?? [-1, -1];
                 $starts[$start][$type->value . ' ' . $end] = true;
                 if ($type === NodeType::Link) {
                     $ends[$end] = true;

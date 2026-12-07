@@ -312,8 +312,8 @@ trait RepairPlannerRules4
     private function laterNoteClosers(array $siblings, string $parent, int $i, int $from, int $last): void
     {
         foreach ($siblings as $k => $text) {
-            $value = $text['value'] ?? null;
-            if ($k < $i || $k >= $last || !$this->nodeRead->is($text, NodeType::Text) || !is_string($value)) {
+            $value = $this->nodeRead->string($text, 'value');
+            if ($k < $i || $k >= $last || !$this->nodeRead->is($text, NodeType::Text) || $value === null) {
                 continue;
             }
             for ($at = strpos($value, '^[', $k === $i ? $from : 0); $at !== false; $at = strpos($value, '^[', $at + 2)) {
@@ -379,8 +379,8 @@ trait RepairPlannerRules4
     {
         $depth = 0;
         foreach ($siblings as $k => $text) {
-            $value = $text['value'] ?? null;
-            if ($k < $i || !$this->nodeRead->is($text, NodeType::Text) || !is_string($value)) {
+            $value = $this->nodeRead->string($text, 'value');
+            if ($k < $i || !$this->nodeRead->is($text, NodeType::Text) || $value === null) {
                 continue;
             }
             $escaped = $this->escapes[$parent . $k] ?? [];

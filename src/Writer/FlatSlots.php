@@ -344,7 +344,7 @@ final class FlatSlots
     {
         $type = $nodeRead->kind($node);
         if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
-            return !$nodeRead->has($node, 'attrs') && trim(Inline::str($node, 'value'), " \t\r\n") === '';
+            return !$nodeRead->has($node, 'attrs') && trim($nodeRead->str($node, 'value'), " \t\r\n") === '';
         }
         $children = self::nodes($nodeRead->children($node));
         if ($type === NodeType::SmallCaps) {
@@ -557,7 +557,7 @@ final class FlatSlots
             return [];
         }
         // The text of a verbatim block on one line.
-        $value = (string)preg_replace('/[ \t\r\n]+/', ' ', Inline::str($node, 'value'));
+        $value = (string)preg_replace('/[ \t\r\n]+/', ' ', $nodeRead->str($node, 'value'));
         $value = (string)preg_replace('/^ | $/D', '', $value);
 
         return $nodeRead->is($node, NodeType::CodeBlock) ? [SlotInline::text($value)]

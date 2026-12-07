@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -422,7 +421,7 @@ trait RepairPlannerRules6
      */
     private static function actualSpans(NodeRead $nodeRead, array $node, ?string $parent, array &$ends, array &$parents): void
     {
-        $pos = TreeEncoder::offsets($node['pos'] ?? null);
+        $pos = $nodeRead->offsets($node);
         $type = Kinds::name($node);
         if ($pos !== null) {
             $key = $type . ':' . $pos[0];
