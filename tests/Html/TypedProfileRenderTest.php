@@ -98,24 +98,25 @@ final class TypedProfileRenderTest extends TestCase
     }
 
     /**
-     * A degraded block in a container the readonly path does not lay out, such as a note, is the engine's.
+     * A degraded block in a note is laid out by the readonly path as the engine lays it out.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
      */
-    public static function enginePathDocuments(): array
+    public static function noteDocuments(): array
     {
         return [
             'a degraded block in a note' => ["Text[^n].\n\n[^n]: ``` =html\n    <b>x</b>\n    ```\n", RenderProfile::Article],
         ];
     }
 
-    #[DataProvider('enginePathDocuments')]
-    public function testWhatTheReadonlyPathDoesNotDegradeTakesTheEnginePath(string $source, RenderProfile $profile): void
+    #[DataProvider('noteDocuments')]
+    public function testADegradedBlockInANoteIsWrittenFromTheReadonlyNodes(string $source, RenderProfile $profile): void
     {
         $doc = Carve::parse($source);
         $options = new Options(profile: $profile);
 
-        self::assertNull((new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
     }
 

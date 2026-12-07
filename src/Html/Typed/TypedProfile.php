@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\CriticComment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
@@ -210,12 +211,12 @@ final class TypedProfile
 
     /**
      * Whether a block degraded in `$parent` is written here: in the document (null), a quote, a list item, a
-     * description, a div or an admonition.
+     * description, a div, an admonition, a directive or a note.
      */
     private function places(?object $parent): bool
     {
         return $parent === null || $parent instanceof ListItem || $parent instanceof DefinitionDescription
-            || $parent instanceof Div || $parent instanceof Admonition
+            || $parent instanceof Div || $parent instanceof Admonition || $parent instanceof Directive || $parent instanceof Footnote
             || ($parent instanceof BlockQuote && $parent->caption === null);
     }
 
