@@ -74,6 +74,32 @@ final class TypedExtensionRenderTest extends TestCase
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
     }
 
+    /**
+     * The parse resolved the reference link in the fallback only; the render with the renderer resolves the one in the
+     * body, so the tree takes the engine path.
+     */
+    #[DataProvider('referenced')]
+    public function testAReferenceInAnExtensionTakesTheEnginePath(string $source): void
+    {
+        $options = new Options(extensions: ['carve.details'], renderers: new Renderers(['carve.details' => new StandardRenderer()]));
+        $doc = Carve::parse($source, new Options(extensions: ['carve.details']));
+
+        self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function referenced(): array
+    {
+        return [
+            'link defined later' => ["::: details\nA [link][foo].\n:::\n\n[foo]: /url\n"],
+            'link defined before' => ["[foo]: /url\n\n::: details\nA [link][foo].\n:::\n"],
+            'image' => ["::: details\n![alt][foo]\n:::\n\n[foo]: /i.png\n"],
+        ];
+    }
+
     public function testAFailingRendererWritesTheFallback(): void
     {
         $definition = self::definition(static function (): string {
