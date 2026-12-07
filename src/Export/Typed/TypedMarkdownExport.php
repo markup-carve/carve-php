@@ -130,7 +130,12 @@ final class TypedMarkdownExport
                 $snippets = new TypedMarkdownSnippets($doc, $refs);
                 $refs->targets = new TypedMarkdownTargets($snippets, $doc);
 
-                return $this->write($snippets->expand($doc), true);
+                $expanded = $snippets->expand($doc);
+                if ($snippets->headingCopies) {
+                    throw new UnsupportedNode();
+                }
+
+                return $this->write($expanded, true);
             }
             if ($expanded || $this->run->nodes->extensions) {
                 $refs = new TypedMarkdownCopyRefs($doc, $this->o);

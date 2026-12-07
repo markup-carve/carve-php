@@ -155,7 +155,7 @@ final class TypedMarkdownExportTest extends TestCase
     public static function formerEngineInputs(): array
     {
         $snippets = "[ref]: http://r.example\n\n{\$v .c}: see [r][ref], *x* and ^[note {{ \$w }}]\n\n{\$w}: W\n\n"
-            . "# Head {{ \$w }}\n\nA {{ \$v }} and {{ \$missing }}.\n\n{{ \$v }}\n\n- {{ \$w }}\n";
+            . "# Head\n\nA {{ \$v }} and {{ \$missing }}.\n\n{{ \$v }}\n\n- {{ \$w }}\n";
         $profiled = "---\nt: 1\n---\n\n# Title\n\n> - a *b* [l](http://e.example)\n>   > deep {% c %}\n\n"
             . "| a | b |\n| 1 | 2 |\n^ Cap\n\n{% only %}\n\n[d]: http://d.example\n\n:: term\n: desc[^n]\n\n[^n]: Note.\n";
 
@@ -293,5 +293,17 @@ final class TypedMarkdownExportTest extends TestCase
 
         self::assertNotNull((new TypedExports())->markdown($doc, null));
         self::assertNull((new TypedExports())->markdown($doc, new Options(maxNodes: 10)));
+    }
+
+    /**
+     * A heading that takes a snippet copy gets a new id on the engine path, and every reference to the headings is
+     * resolved again; the readonly export leaves that document to it.
+     */
+    public function testAHeadingWithASnippetUseTakesTheEnginePath(): void
+    {
+        $doc = Carve::parse("{\$a}: Hello\n\n{\$b}: [Hello][]\n\n# {{ \$a }}\n\n{{ \$b }}\n");
+
+        self::assertNull((new TypedExports())->markdown($doc, null));
+        self::assertSame("# Hello\n\n[Hello](#hello)\n", Carve::writeTo('markdown', $doc));
     }
 }

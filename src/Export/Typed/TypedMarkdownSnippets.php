@@ -101,6 +101,12 @@ final class TypedMarkdownSnippets
 
     private bool $strip = false;
 
+    /**
+     * Whether a heading took a copy: the engine then gives the headings new ids and resolves every reference to them
+     * again (ExportHeadingIds), which the readonly export does not do.
+     */
+    public bool $headingCopies = false;
+
     public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
     {
         $limits = Expander::$testLimits ?? [];
@@ -387,8 +393,12 @@ final class TypedMarkdownSnippets
         }
         if ($node instanceof Heading) {
             $children = $this->inlines($node->children);
+            if ($children === $node->children) {
+                return $node;
+            }
+            $this->headingCopies = true;
 
-            return $children === $node->children ? $node : $node->withChildren($children);
+            return $node->withChildren($children);
         }
         if ($node instanceof LeafExtension || $node instanceof BlockExtension) {
             return $this->extension($node);
