@@ -12,13 +12,13 @@ SOURCE = "tests/Conformance/ImportFixtureKnownFails.php"
 # Before the per-format lists, the runner kept one HTML list in the test itself.
 LEGACY_SOURCE = "tests/Conformance/ImportFixturesTest.php"
 PATTERN = re.compile(r"^\s*'([^']+)' => true,$", re.MULTILINE)
-FORMAT = re.compile(r"^        '([^']+)' => \[(.*?)^        \],$", re.MULTILINE | re.DOTALL)
+FORMAT = re.compile(r"^        '([^']+)' => (?:\[\]|\[(.*?)^        \]),$", re.MULTILINE | re.DOTALL)
 # A pull request is measured against the branch it targets, not main (typed-api lags main's fixture fixes).
 BASE = "origin/" + (os.environ.get("GITHUB_BASE_REF") or "main")
 
 
 def failure_ids(source: str) -> dict[str, set[str]]:
-    lists = {name: set(PATTERN.findall(body)) for name, body in FORMAT.findall(source)}
+    lists = {name: set(PATTERN.findall(body or "")) for name, body in FORMAT.findall(source)}
     if not lists:
         raise SystemExit("import fixture known-fail list is missing")
     return lists
