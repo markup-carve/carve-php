@@ -5,14 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use TypeError;
+use ValueError;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
- * `toTree()` builds the 0.2 tree, `convert()` writes it with `Engine::write()`. A ProseMirror node or mark with no
+ * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes with `Carve::write()`. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  */
 final class ProseMirrorToCarve
@@ -91,7 +98,7 @@ final class ProseMirrorToCarve
      *
      * @var array<string, array<string, mixed>|null>
      */
-    private static array $spelled = [];
+    private array $spelled = [];
 
     /**
      * Values the kit's own extensions give every node or mark of a type, which carry nothing to lose.
@@ -214,7 +221,12 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        return Engine::write($this->withRoles($this->toTree($doc)), null, $options ?? []);
+        $tree = $this->withRoles($this->toTree($doc));
+        $document = $this->readonly($tree);
+
+        return $document !== null
+            ? Carve::write($document, null, $options)
+            : Writer::write($tree, null, $options?->toFormatArray() ?? []);
     }
 
     /**
@@ -225,7 +237,29 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics($this->withRoles($this->toTree($doc)), null, $options ?? []);
+        $tree = $this->withRoles($this->toTree($doc));
+        $document = $this->readonly($tree);
+
+        return $document !== null
+            ? Carve::writeWithDiagnostics($document, null, $options)
+            : Writer::writeWithDiagnostics($tree, null, $options?->toFormatArray() ?? []);
+    }
+
+    /**
+     * The readonly document of the tree, or null for a tree no readonly node can hold. A host `toTree` result can be
+     * one; the writer then reads it as it is and reports what it cannot spell (structure-unspellable).
+     *
+     * @param array<mixed> $tree
+     */
+    private function readonly(array $tree): ?Document
+    {
+        try {
+            $document = TypedTree::fromEncoded($tree);
+        } catch (TreeError|TypeError|InvalidArgumentException|ValueError) {
+            return null;
+        }
+
+        return $document instanceof Document ? $document : null;
     }
 
     /**
@@ -1569,28 +1603,26 @@ final class ProseMirrorToCarve
      */
     private function lookup(string $sigil, string $type, string $field, string $name): ?array
     {
-        if (!array_key_exists($sigil . $name, self::$spelled)) {
-            self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
+        if (!array_key_exists($sigil . $name, $this->spelled)) {
+            $this->spelled[$sigil . $name] = $this->spelled($sigil . $name, $type, $field, $name);
         }
 
-        return self::$spelled[$sigil . $name];
+        return $this->spelled[$sigil . $name];
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    private static function spelled(string $source, string $type, string $field, string $name): ?array
+    private function spelled(string $source, string $type, string $field, string $name): ?array
     {
-        $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true);
-        $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
-        $inlines = count($blocks) === 1 && ($blocks[0]['type'] ?? null) === 'paragraph' ? Kit::nodes($blocks[0]['children'] ?? null) : [];
-        $node = count($inlines) === 1 ? $inlines[0] : null;
-        if ($node === null || ($node['type'] ?? null) !== $type || ($node[$field] ?? null) !== $name) {
+        $blocks = Carve::parse($source, null, false)->children;
+        $inlines = count($blocks) === 1 && $blocks[0] instanceof Paragraph ? $blocks[0]->children : [];
+        if (count($inlines) !== 1 || $inlines[0]->type()->value !== $type) {
             return null;
         }
-        unset($node['pos']);
+        $node = (new TreeJson())->clean($inlines[0]);
 
-        return $node;
+        return ($node[$field] ?? null) === $name ? $node : null;
     }
 
     /**

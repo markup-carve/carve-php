@@ -204,9 +204,9 @@ final class ProseMirrorRenderer
         return TypedTree::fromInternal($doc, $origin?->source);
     }
 
-    private function denied(mixed $url): bool
+    private function denied(?string $url): bool
     {
-        if (!is_string($url) || UrlPolicy::passes($url, $this->options)) {
+        if ($url === null || UrlPolicy::passes($url, $this->options)) {
             return false;
         }
         $this->blanked[] = $url;
@@ -916,7 +916,7 @@ final class ProseMirrorRenderer
                 foreach ($owned as $key) {
                     $attrs[$key] = $all[$key] ?? null;
                 }
-                if ($mark === 'link' && $this->denied($attrs['href'] ?? null)) {
+                if ($child instanceof Link && $this->denied($child->href)) {
                     $carve['href'] = $attrs['href'] ?? null;
                     $attrs['carve'] = $carve;
                     $attrs['href'] = null;
