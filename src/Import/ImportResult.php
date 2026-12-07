@@ -108,12 +108,8 @@ final class ImportResult
 
             return $this->tree;
         }
-        if ($name !== 'tree') {
-            // As PHP reports a read of an undeclared property.
-            trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
-
-            return null;
-        }
+        // As PHP reports a read of an undeclared property.
+        trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
 
         return null;
     }
