@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use Throwable;
 
 /**
@@ -233,11 +232,11 @@ final class GfmAdmonitionCarriers
             return $cache[$source];
         }
         try {
-            $tree = (new TreeEncoder())->encode(Engine::parse($source), null);
+            $tree = json_decode(Carve::toJson($source), true, 4096, JSON_THROW_ON_ERROR);
         } catch (Throwable) {
             return $cache[$source] = null;
         }
-        $blocks = $tree['children'] ?? null;
+        $blocks = is_array($tree) ? ($tree['children'] ?? null) : null;
         if (!is_array($blocks) || count($blocks) !== 1 || !is_array($blocks[0] ?? null)) {
             return $cache[$source] = null;
         }

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 
 /**
@@ -46,8 +45,9 @@ final class SimpleGfm
         if ($source === null) {
             return null;
         }
-        $parsed = Engine::parse($source);
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => TreeEncoder::decoded($parsed)['children']];
+        $parsed = Carve::parse($source);
+        $decoded = json_decode(Carve::encodeTree($parsed), true, 4096, JSON_THROW_ON_ERROR);
+        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => is_array($decoded) ? ($decoded['children'] ?? []) : []];
         $json = json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return new ImportResult(TreeReader::document($json), $document, $diagnostics, $source);

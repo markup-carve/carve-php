@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 
 /**
  * C2-H-187: the abbreviation template of a render holds the Carve source of a run of definitions.
@@ -84,7 +84,7 @@ final class Templates
             }
             $text .= $child->name;
         }
-        $tree = json_decode(Engine::toJson($text), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::toJson($text), true, 4096, JSON_THROW_ON_ERROR);
         $out = [];
         foreach (J::nodes(is_array($tree) ? $tree : []) as $child) {
             if ($child['type'] !== $type) {

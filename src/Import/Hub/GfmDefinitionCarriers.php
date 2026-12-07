@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use Throwable;
 
 /**
@@ -310,11 +309,11 @@ final class GfmDefinitionCarriers
     private static function preludeAttrs(array $preludes): ?array
     {
         try {
-            $tree = (new TreeEncoder())->encode(Engine::parse(implode("\n", $preludes) . "\n:: t\n: d\n"), null);
+            $tree = json_decode(Carve::toJson(implode("\n", $preludes) . "\n:: t\n: d\n"), true, 4096, JSON_THROW_ON_ERROR);
         } catch (Throwable) {
             return null;
         }
-        $blocks = $tree['children'] ?? null;
+        $blocks = is_array($tree) ? ($tree['children'] ?? null) : null;
         $parsed = is_array($blocks) ? ($blocks[0] ?? null) : null;
         $carried = is_array($parsed) && ($parsed['type'] ?? null) === 'definition_list' ? ($parsed['attrs'] ?? null) : null;
         if (!is_array($carried)) {
