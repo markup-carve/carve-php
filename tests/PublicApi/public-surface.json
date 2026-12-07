@@ -4592,6 +4592,7 @@
             "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $engineNode, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n))",
             "apply(MarkupCarve\\Carve\\Extension\\ClaimTransform $transform): ?MarkupCarve\\Carve\\Node",
             "copyNode(): MarkupCarve\\Carve\\Node",
+            "fallbackInlines(): array",
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
