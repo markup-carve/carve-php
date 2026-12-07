@@ -57,7 +57,8 @@ trait WriteAuthoredReferences
         }
         $flat = FlatSlots::of($this->nodeRead, $tree);
         if ($flat !== null) {
-            $written = $this->writeWithDiagnostics($flat->tree, $flat->layout($layout), $options, $readsSupplied);
+            $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
+            $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
         }
@@ -76,8 +77,9 @@ trait WriteAuthoredReferences
         $this->inGroups = false;
         try {
             $parsedSource = $this->parsedSource;
-            [$losses, $fallbackNodes] = $this->normalizedAttributeValueLosses($tree);
-            $this->lossReported = $losses !== [];
+            $findings = $this->attributeValueFindings($tree);
+            $tree = $this->attributeValuesSpelled($tree, $findings);
+            $this->lossReported = $findings->losses !== [];
             // C2-W-088, C2-W-075 (carve-js#5201): the rounds write every reference from the tree, so the escapes
             // outside a reference never depend on its authored spelling; the verbatim texts are taken after them.
             $verbatim = $this->verbatimTexts($tree, $layout, $options);
@@ -106,7 +108,7 @@ trait WriteAuthoredReferences
             }
             $written = $this->settledAfterRounds($written, $verbatim, $tree, $layout, $options);
 
-            $written = $this->withAttributeValueLosses($written, $losses, $fallbackNodes);
+            $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);

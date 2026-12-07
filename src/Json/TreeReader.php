@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
 
 /**
@@ -113,6 +114,8 @@ final class TreeReader
         // Expansions never add up to more bytes than the JSON holds, so a short text keeps them all.
         if (strlen($json) > DecodedExpansions::MIN_BUDGET) {
             (new DecodedExpansions())->limit($root);
+            // The checked JSON leaves free pages that the readonly tree otherwise allocates again at the memory cap.
+            HeapPages::release(4 * 1024 * 1024);
         }
 
         return TypedTree::document($root);

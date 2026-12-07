@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -113,6 +114,59 @@ trait NodeReadEdit
     }
 
     /**
+     * A copy of `$node` with `$each` applied to every node its fields hold, in a field, a list or a map at any depth;
+     * null where `$each` changes none. `$each` returns null for a node it leaves as it is. The value objects of a
+     * readonly node are not walked, so a caller that must see both forms alike skips `metadata`, `data` and `attrs`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node|array<DecodedValue>): (\MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null) $each
+     * @param array<string> $skip The fields left as they are.
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     */
+    public function withEachNode(Node|array $node, Closure $each, array $skip = []): Node|array|null
+    {
+        $changes = [];
+        foreach (is_array($node) ? $node : $this->fieldValues($node) as $name => $value) {
+            if ((is_array($value) || $value instanceof Node) && !in_array($name, $skip, true)) {
+                $changed = $this->eachNode($value, $each);
+                if ($changed !== null) {
+                    $changes[(string)$name] = $changed;
+                }
+            }
+        }
+        $copy = $changes === [] ? $node : $this->with($node, $changes);
+        $slots = $node instanceof Node && !in_array('slots', $skip, true) ? $this->slots($node) : [];
+        $changedSlots = $slots === [] ? null : $this->eachNode($slots, $each);
+        if ($changedSlots !== null) {
+            return $this->withSlots($copy, $this->slotLists($changedSlots));
+        }
+
+        return $changes === [] ? null : $copy;
+    }
+
+    /**
+     * A copy of `$node` with the key-value pairs of its attributes set to `$pairs`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param array<int, array{string, string}> $pairs
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>
+     */
+    public function withKeyValues(Node|array $node, array $pairs): Node|array
+    {
+        if ($node instanceof Node) {
+            $attrs = $this->attributes($node);
+
+            return $attrs === null ? $node : $this->with($node, ['attrs' => $attrs->withKeyValues($pairs)]);
+        }
+        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $attrs['keyValues'] = $pairs;
+
+        return $this->with($node, ['attrs' => $attrs]);
+    }
+
+    /**
      * @return array{type: \MarkupCarve\Carve\Ast\NodeType, value: string}
      */
     public function text(string $value): array
@@ -126,6 +180,14 @@ trait NodeReadEdit
     public function softBreak(): array
     {
         return ['type' => NodeType::SoftBreak];
+    }
+
+    /**
+     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, format: string, value: string}
+     */
+    public function rawInline(string $format, string $value): array
+    {
+        return ['type' => NodeType::RawInline, 'format' => $format, 'value' => $value];
     }
 
     /**
@@ -171,6 +233,51 @@ trait NodeReadEdit
     public function spanMark(string $span): array
     {
         return ['type' => NodeType::TableCell, 'header' => false, 'span' => $span, 'children' => []];
+    }
+
+    /**
+     * `$each` applied to a node, or to the nodes in a list or a map at any depth.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node|array<DecodedValue>): (\MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null) $each
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     */
+    private function eachNode(Node|array $value, Closure $each): Node|array|null
+    {
+        if ($value instanceof Node || ($value['type'] ?? null) instanceof NodeType) {
+            return $each($value);
+        }
+        $any = false;
+        foreach ($value as $key => $item) {
+            $changed = is_array($item) || $item instanceof Node ? $this->eachNode($item, $each) : null;
+            if ($changed !== null) {
+                $value[$key] = $changed;
+                $any = true;
+            }
+        }
+
+        return $any ? $value : null;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $slots
+     *
+     * @return array<string, array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>>
+     */
+    private function slotLists(Node|array $slots): array
+    {
+        $out = [];
+        foreach (is_array($slots) ? $slots : [] as $name => $blocks) {
+            $out[(string)$name] = [];
+            foreach (is_array($blocks) ? $blocks : [] as $block) {
+                if ($block instanceof Node || is_array($block)) {
+                    $out[(string)$name][] = $block;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

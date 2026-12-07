@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteReferenceAndAttributeChecks
@@ -500,10 +501,8 @@ trait WriteReferenceAndAttributeChecks
 
     /**
      * @param array<string, mixed> $tree
-     *
-     * @return array{array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, array<string, true>}
      */
-    private function normalizedAttributeValueLosses(array &$tree): array
+    private function attributeValueFindings(array $tree): AttributeValueFindings
     {
         $losses = [];
         $fallbackNodes = [];
@@ -515,24 +514,35 @@ trait WriteReferenceAndAttributeChecks
                 }
             }
         }
-        if ($decorative) {
-            foreach ($tree['children'] as &$child) {
-                if (is_array($child)) {
-                    $this->spellDecorative($child);
-                }
+
+        return new AttributeValueFindings($losses, $fallbackNodes, $decorative);
+    }
+
+    /**
+     * The tree as the read-back to compare with spells its attributes: the empty alt of a decorative image, and a
+     * space for the line feed of a reported value.
+     *
+     * @phpstan-return ($tree is array ? array<string, DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Writer\AttributeValueFindings $findings
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue>
+     */
+    private function attributeValuesSpelled(Node|array $tree, AttributeValueFindings $findings): Node|array
+    {
+        $children = $this->nodeRead->childList($tree);
+        $changed = false;
+        foreach ($children as $at => $child) {
+            $spelled = $findings->decorative ? $this->spelledDecorative($child) : null;
+            $spelled = $findings->losses !== [] ? $this->spelledAttributeValues($spelled ?? $child) ?? $spelled : $spelled;
+            if ($spelled !== null) {
+                $children[$at] = $spelled;
+                $changed = true;
             }
-            unset($child);
-        }
-        if ($losses !== []) {
-            foreach ($tree['children'] as &$child) {
-                if (is_array($child)) {
-                    $this->spellAttributeValues($child);
-                }
-            }
-            unset($child);
         }
 
-        return [$losses, $fallbackNodes];
+        return $changed ? $this->nodeRead->withChildren($tree, $children) : $tree;
     }
 
     /**
