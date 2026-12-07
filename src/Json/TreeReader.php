@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonException;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
@@ -92,21 +93,27 @@ final class TreeReader
      */
     public static function read(string $json, array $options = []): Node
     {
-        try {
-            $value = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
-            throw new TreeError($e->getCode() === JSON_ERROR_DEPTH ? 'depth' : 'schema', '', $e);
-        }
-        TreeNumbers::check($json);
-
-        // Decoded JSON holds no invalid UTF-8, and TreeNumbers refused every number binary64 does not keep, so the tree is
-        // built from it directly.
-        $root = self::checked($value, $options);
-        unset($value);
-        $node = TreeDecoder::consume($root);
+        $node = TreeDecoder::consume(self::check($json, $options));
         $node->layout['jsonByteLength'] = strlen($json);
 
         return $node;
+    }
+
+    /**
+     * `read()` into readonly nodes, with no engine tree in between.
+     *
+     * @param string $json
+     * @param array<string, mixed> $options
+     */
+    public static function document(string $json, array $options = []): Document
+    {
+        $root = self::check($json, $options);
+        // Expansions never add up to more bytes than the JSON holds, so a short text keeps them all.
+        if (strlen($json) > DecodedExpansions::MIN_BUDGET) {
+            (new DecodedExpansions())->limit($root);
+        }
+
+        return TypedTree::document($root);
     }
 
     /**
@@ -136,29 +143,6 @@ final class TreeReader
     }
 
     /**
-     * @param mixed $decoded
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     */
-    public static function readValue(mixed $decoded, array $options = []): Node
-    {
-        $root = self::checked($decoded, $options);
-        try {
-            $json = json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, self::JSON_DEPTH);
-        } catch (JsonException $e) {
-            throw new TreeError($e->getCode() === JSON_ERROR_INF_OR_NAN ? 'number' : 'schema', '', $e);
-        }
-        TreeNumbers::check($json);
-        $node = TreeDecoder::json($json, self::JSON_DEPTH);
-        if ($node === null) {
-            throw new TreeError('schema', '');
-        }
-
-        return $node;
-    }
-
-    /**
      * Whether a tree in array form is deeper than `read()` takes (C2-A-171), counted as `read()` counts, without
      * encoding or decoding it.
      *
@@ -176,8 +160,10 @@ final class TreeReader
      * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
+     *
+     * @return \stdClass The checked document object, envelope declarations lifted into it.
      */
-    public static function check(string $json, array $options = []): void
+    public static function check(string $json, array $options = []): stdClass
     {
         try {
             $value = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
@@ -185,7 +171,10 @@ final class TreeReader
             throw new TreeError($e->getCode() === JSON_ERROR_DEPTH ? 'depth' : 'schema', '', $e);
         }
         TreeNumbers::check($json);
-        self::checked($value, $options);
+
+        // Decoded JSON holds no invalid UTF-8, and TreeNumbers refused every number binary64 does not keep, so a tree
+        // is built from it directly.
+        return self::checked($value, $options);
     }
 
     /**

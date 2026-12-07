@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
+use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -147,7 +148,7 @@ trait ParseOperations
      */
     public static function validateLayout(string $json, ?array $tree = null): array
     {
-        return LayoutReader::read($json, $tree);
+        return LayoutReader::read($json, $tree === null ? null : new ArraySlots($tree));
     }
 
     /**
