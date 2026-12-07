@@ -43,6 +43,14 @@ final class WriterUnheldLeaf6832Test extends TestCase
         }
     }
 
+    public function testSlashWrapperKeepsLinkUrlEscapes(): void
+    {
+        $source = "= \\/[\\`a](https:\\/\\/x)\\/ a`\n";
+        $expected = "= \\/[\\`a](https:\\/\\/x)/ a\\`\n";
+
+        self::assertSame($expected, Carve::format($source));
+    }
+
     public function testOrdinaryCodeSpanBesideLinkKeepsOrderedMarker(): void
     {
         $source = "1. `x` [a](u)\n";
@@ -55,6 +63,14 @@ final class WriterUnheldLeaf6832Test extends TestCase
     {
         $source = "1. x\n\n[k\\[]: /u\n\nUse [k\\[] and [a](u).\n\n= _[\\`a]()_ a`\n";
         $expected = "1. x\n\n[k\\[]: /u\n\nUse [k\\[] and [a](u).\n\n= _[\\`a]()_ a\\`\n";
+
+        self::assertSame($expected, Carve::format($source));
+    }
+
+    public function testLintControlKeepsItsFollowingBlankLine(): void
+    {
+        $source = "%% carve-lint-disable-next-line\n\n== H [a]()\n\n= _[\\`a]()_ a`\n";
+        $expected = "%% carve-lint-disable-next-line\n\n== H [a]()\n\n= _[\\`a]()_ a\\`\n";
 
         self::assertSame($expected, Carve::format($source));
     }

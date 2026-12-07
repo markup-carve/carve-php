@@ -7717,11 +7717,6 @@ final class Writer
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? self::wrappedHeadingLinkTickPaths($tree) : [];
-        $authoredLayout = null;
-        if ($tickPaths !== []) {
-            $authoredLayout = $writeLayout;
-            unset($writeLayout['source']);
-        }
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -7735,11 +7730,11 @@ final class Writer
         self::$parsedSource = $source;
         try {
             $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
-            if ($authoredLayout !== null && self::onlyRefused($written)) {
-                $written = self::withAuthoredBlock($written, $tree, $authoredLayout, $options);
-            }
-            if ($authoredLayout !== null && ($written->diagnostics !== [] || in_array('/', $tickPaths, true))) {
-                $written = self::recoverWrappedLinkTick($written, $tree, $authoredLayout, $options, $tickPaths);
+            if ($tickPaths !== [] && $written->diagnostics === []) {
+                $canonicalLayout = $writeLayout;
+                unset($canonicalLayout['source']);
+                $canonical = self::writeWithDiagnostics($tree, $canonicalLayout, $options);
+                $written = self::recoverWrappedLinkTick($written, $canonical, $tree, $writeLayout, $options, $tickPaths);
             }
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
@@ -7815,6 +7810,7 @@ final class Writer
     /**
      * Keep an authored fallback for other blocks while taking the corrected leaf from the kind rounds.
      *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $authored
      * @param \MarkupCarve\Carve\Writer\WriteResult $candidate
      * @param array<mixed> $tree
      * @param array<mixed> $layout
@@ -7822,31 +7818,68 @@ final class Writer
      * @param array<string, string> $paths
      */
     private static function recoverWrappedLinkTick(
+        WriteResult $authored,
         WriteResult $candidate,
         array $tree,
         array $layout,
         array $options,
         array $paths,
     ): WriteResult {
-        $authored = self::writeWithDiagnostics($tree, $layout, $options);
-        if ($authored->diagnostics !== []) {
-            return $candidate;
-        }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $from = self::blockSpans(Carve::parseWithLayout($candidate->source, $parseOptions)->layout);
         $to = self::blockSpans(Carve::parseWithLayout($authored->source, $parseOptions)->layout);
         $taken = [];
         foreach ($paths as $path => $mark) {
             if (!isset($from[$path], $to[$path])) {
-                return $candidate;
+                return $authored;
             }
             $block = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
-            $taken[$path] = $mark === '/' ? str_replace('\\/', '/', $block) : $block;
+            if ($mark === '/') {
+                $authoredBlock = substr($authored->source, $to[$path][0], $to[$path][1] - $to[$path][0]);
+                $block = self::takeTickEscapes($authoredBlock, $block);
+                if ($block === null) {
+                    return $authored;
+                }
+            }
+            $taken[$path] = $block;
         }
         $trial = self::withBlocks($authored->source, $to, $taken);
         $wanted = self::trimmedPrint($tree, $layout, $options);
 
-        return self::readsBack($trial, $wanted, $options) ? new WriteResult($trial, []) : $candidate;
+        return self::readsBack($trial, $wanted, $options) ? new WriteResult($trial, []) : $authored;
+    }
+
+    /**
+     * Copy only the candidate's new tick backslashes into an authored heading, retaining its other escapes.
+     */
+    private static function takeTickEscapes(string $authored, string $candidate): ?string
+    {
+        $out = '';
+        $start = 0;
+        $authoredAt = 0;
+        $candidateAt = 0;
+        while (($authoredAt = strpos($authored, '`', $authoredAt)) !== false) {
+            $candidateAt = strpos($candidate, '`', $candidateAt);
+            if ($candidateAt === false) {
+                return null;
+            }
+            $before = $authoredAt;
+            while ($before > 0 && $authored[$before - 1] === '\\') {
+                $before--;
+            }
+            $other = $candidateAt;
+            while ($other > 0 && $candidate[$other - 1] === '\\') {
+                $other--;
+            }
+            if ((($authoredAt - $before) & 1) === 0 && (($candidateAt - $other) & 1) === 1) {
+                $out .= substr($authored, $start, $authoredAt - $start) . '\\';
+                $start = $authoredAt;
+            }
+            $authoredAt++;
+            $candidateAt++;
+        }
+
+        return strpos($candidate, '`', $candidateAt) === false ? $out . substr($authored, $start) : null;
     }
 
     /**
