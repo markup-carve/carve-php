@@ -155,8 +155,9 @@ final class TypedFigures
                     [$this->r->table($child, $depth + 2)],
                     $depth + 1,
                 ),
-                // A claimed fence panel writes the panel figure the engine path places.
-                $child instanceof BlockExtension => throw new UnsupportedNode(),
+                // A captioned claimed fence panel writes the panel figure the engine path places.
+                $child instanceof BlockExtension && $this->inline->extensionRenderer?->view->captionedFence($child) !== null
+                    => throw new UnsupportedNode(),
                 default => $this->r->block($child, $depth + 1),
             };
             if ($html !== null) {
