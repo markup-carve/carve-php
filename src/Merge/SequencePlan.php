@@ -97,10 +97,18 @@ final class SequencePlan
         $backward = self::increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
         $longest = max($forward);
         $count = count($order);
+        $inLongest = [];
+        $rankCounts = [];
+        foreach ($order as $at => $index) {
+            $inLongest[$at] = $forward[$at] + $backward[$count - $at - 1] - 1 === $longest;
+            if ($inLongest[$at]) {
+                $rankCounts[$forward[$at]] = ($rankCounts[$forward[$at]] ?? 0) + 1;
+            }
+        }
         $result = [];
         foreach ($order as $at => $index) {
-            $inLongest = $forward[$at] + $backward[$count - $at - 1] - 1 === $longest;
-            if (!isset($deleting[$index]) && (!$inLongest || $longest === 1)) {
+            $ambiguousRank = ($rankCounts[$forward[$at]] ?? 0) > 1;
+            if (!isset($deleting[$index]) && (!$inLongest[$at] || $ambiguousRank)) {
                 $result[] = $index;
             }
         }

@@ -78,6 +78,7 @@ final class MergeSourcePatchTest extends TestCase
             'deleted then moved' => ["A\n\nB\n\nC\n", "B\n\nC\n", "B\n\nC\n\nA\n"],
             'two siblings' => ["A\n\nB\n", "B\n\nA\n", "B\n"],
             'two siblings opposite deletion' => ["A\n\nB\n", "B\n\nA\n", "A\n"],
+            'swap within three siblings' => ["A\n\nB\n\nC\n", "B\n\nA\n\nC\n", "B\n\nC\n"],
             'two moves with one deletion' => ["A\n\nB\n\nC\n\nD\n\nE\n", "C\n\nA\n\nB\n\nE\n\nD\n", "A\n\nB\n\nD\n\nE\n"],
         ];
     }
