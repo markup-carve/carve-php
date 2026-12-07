@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimTransform;
@@ -32,6 +34,7 @@ final class FallbackInlinesTest extends TestCase
             'with attributes' => [":product[x :k[y]{#i .c key=v} z]\n"],
             'nested core extensions' => [":product[:a[b :c[d]] e]\n"],
             'inside emphasis' => [":product[*a :b[c]*]\n"],
+            'inside a link and a note' => [":product[[l :d[e]](u) ^[n :f[g]]]\n"],
             'qualified name kept' => [":product[plain]\n"],
             'empty' => [":product[]\n"],
         ];
@@ -59,6 +62,22 @@ final class FallbackInlinesTest extends TestCase
 
         self::assertSame(Carve::render($source, $engine), Carve::render($source, $readonly));
         self::assertSame(Carve::format($source, $engine), Carve::format($source, $readonly));
+    }
+
+    public function testCoreExtensionsAreLoweredAtEveryDepth(): void
+    {
+        $lowered = null;
+        $definition = self::definition(static function (Claim $claim) use (&$lowered): InlineExtension {
+            $lowered = $claim->fallbackInlines();
+
+            return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $lowered);
+        });
+        Carve::parse(":product[*a :b[c]* [l :d[e]](u) ^[n :f[g]]]\n", new Options(extensions: [$definition]));
+
+        self::assertNotNull($lowered);
+        foreach ((new NodeWalker(new Paragraph($lowered)))->walk() as $node) {
+            self::assertNotInstanceOf(InlineExtension::class, $node);
+        }
     }
 
     public function testTheReproductionOfTheTicket(): void

@@ -5,8 +5,20 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -53,8 +65,8 @@ final class Claim
     }
 
     /**
-     * The claimed inline content as a fallback can hold it: each core inline extension in it becomes the span the
-     * renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
+     * The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the
+     * span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
      *
      * @return array<\MarkupCarve\Carve\Ast\InlineContent>
      */
@@ -96,14 +108,24 @@ final class Claim
 
     private function lowered(InlineContent $node): InlineContent
     {
-        if (!$node instanceof InlineExtension || str_contains($node->name, '.')) {
+        if ($node instanceof InlineExtension && !str_contains($node->name, '.')) {
+            return new Span(
+                children: array_map($this->lowered(...), $node->children),
+                attrs: new Attributes($node->attrs?->id, ['ext-' . $node->name, ...$node->attrs->classes ?? []], $node->attrs?->keyValues),
+                pos: $node->pos,
+            );
+        }
+        if (
+            !$node instanceof Emphasis && !$node instanceof Strong && !$node instanceof Link && !$node instanceof Span
+            && !$node instanceof Delete && !$node instanceof Insert && !$node instanceof Highlight && !$node instanceof Strike
+            && !$node instanceof Subscript && !$node instanceof Superscript && !$node instanceof Underline
+            && !$node instanceof SmallCaps && !$node instanceof InlineFootnote
+        ) {
             return $node;
         }
+        $children = array_map($this->lowered(...), $node->children);
 
-        return new Span(
-            children: array_map($this->lowered(...), $node->children),
-            attrs: new Attributes($node->attrs?->id, ['ext-' . $node->name, ...$node->attrs->classes ?? []], $node->attrs?->keyValues),
-            pos: $node->pos,
-        );
+        // An unchanged node stays the claimed one, which keeps its engine facts.
+        return $children === $node->children ? $node : $node->withChildren($children);
     }
 }

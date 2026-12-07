@@ -2127,7 +2127,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, C2-X-011).
 
 - `typedNode(): Node`: The claimed core node.
-- `fallbackInlines(): array`: The claimed inline content as a fallback can hold it: each core inline extension in it becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
+- `fallbackInlines(): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
 
 ### `MarkupCarve\Carve\Extension\ClaimTransform`
 
