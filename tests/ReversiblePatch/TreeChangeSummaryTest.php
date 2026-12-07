@@ -272,4 +272,38 @@ final class TreeChangeSummaryTest extends TestCase
             $changes,
         );
     }
+
+    public function testACrossParentMoveWhenTheParentsSwapPlaces(): void
+    {
+        $before = TreeFixture::tree("> a\n\n> b\n", static function (stdClass $tree): void {
+            $tree->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
+            $tree->children[0]->data = (object)['carve.identity' => (object)['id' => 'q0']];
+            $tree->children[1]->data = (object)['carve.identity' => (object)['id' => 'q1']];
+        });
+        $after = TreeFixture::edited($before, static function (stdClass $tree): void {
+            [$q0, $q1] = $tree->children;
+            array_push($q1->children, ...$q0->children);
+            $q0->children = [];
+            $tree->children = [$q1, $q0];
+        });
+        $this->assertSame(
+            [
+                [
+                    'kind' => 'moved',
+                    'path' => '/children/0/children/1',
+                    'nodeType' => 'paragraph',
+                    'beforePath' => '/children/0/children/0',
+                    'afterPath' => '/children/0/children/1',
+                ],
+                [
+                    'kind' => 'moved',
+                    'path' => '/children/1',
+                    'nodeType' => 'block_quote',
+                    'beforePath' => '/children/0',
+                    'afterPath' => '/children/1',
+                ],
+            ],
+            TreeFixture::summary($before, $after),
+        );
+    }
 }

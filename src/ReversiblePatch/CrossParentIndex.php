@@ -46,9 +46,14 @@ final class CrossParentIndex
      * @param array<\MarkupCarve\Carve\ReversiblePatch\LocatedNode> $oldNodes
      * @param array<\MarkupCarve\Carve\ReversiblePatch\LocatedNode> $newNodes
      * @param array<\MarkupCarve\Carve\ReversiblePatch\TreeChange> $changes
+     * @param array<string, string> $paired Later-tree path to the earlier-tree path it was compared with.
      */
-    public function __construct(array $oldNodes, array $newNodes, private readonly array $changes)
-    {
+    public function __construct(
+        array $oldNodes,
+        array $newNodes,
+        private readonly array $changes,
+        private readonly array $paired,
+    ) {
         foreach ($oldNodes as $node) {
             $this->oldCounts[$node->key] = ($this->oldCounts[$node->key] ?? 0) + 1;
             $this->oldByPath[$node->path] = $node;
@@ -112,7 +117,11 @@ final class CrossParentIndex
             return null;
         }
         $next = $this->newByKey[$old->key] ?? null;
-        if ($next === null || $next->type !== $old->type || $old->parent() === $next->parent()) {
+        if ($next === null || $next->type !== $old->type) {
+            return null;
+        }
+        // Compare the paired parents, not their paths: reordered parents can share a path.
+        if (($this->paired[$next->parent()] ?? null) === $old->parent()) {
             return null;
         }
         $addition = $this->additions[$next->path] ?? null;

@@ -32,6 +32,11 @@ final class TreeChangeSummary
      */
     private WeakMap $signatures;
 
+    /**
+     * @var array<string, string> Later-tree path to the earlier-tree path it was compared with.
+     */
+    private array $paired = [];
+
     private function __construct(stdClass $before, stdClass $after)
     {
         $this->identity = self::declaresIdentity($before) && self::declaresIdentity($after);
@@ -467,6 +472,7 @@ final class TreeChangeSummary
         bool $ast,
         string $beforePath,
     ): void {
+        $this->paired[$path] = $beforePath;
         if ($this->equal($before, $after, $ast)) {
             return;
         }
@@ -554,7 +560,7 @@ final class TreeChangeSummary
         if (!in_array(TreeChangeKind::Removed, $kinds, true) || !in_array(TreeChangeKind::Added, $kinds, true)) {
             return;
         }
-        $index = new CrossParentIndex($this->locator($before), $this->locator($after), $this->changes);
+        $index = new CrossParentIndex($this->locator($before), $this->locator($after), $this->changes, $this->paired);
         $moved = $index->moves();
         if ($moved === []) {
             return;
