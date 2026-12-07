@@ -16,6 +16,12 @@ final class DjotReferenceDefinitionPortsTest extends TestCase
         $this->assertSame("[t][u]\n", $source);
     }
 
+    public function testHeadingReferenceUsesTheFirstDuplicateId(): void
+    {
+        $source = Carve::importDocument("{#x ID=y}\n# T\n\n[t][T]\n", ['from' => 'djot'])->source;
+        $this->assertSame("{#x}\n= T\n\n[t](#x)\n", $source);
+    }
+
     /**
      * Port of carve-php 0.1.18 DjotLossReportTest::testAdjacentFootnotesRemainFootnotesBesideCaretReference (carve#7045).
      */
