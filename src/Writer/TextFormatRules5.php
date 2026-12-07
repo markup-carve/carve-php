@@ -43,7 +43,7 @@ trait TextFormatRules5
         $at = $c->here + 1 + strspn($c->flat, " \t", $c->here + 1);
         $node = ($c->flat[$at] ?? '') === "\0" && ($c->flatTypes[$at] ?? null) === NodeType::Comment ? $c->flatNodes[$at] ?? null : null;
 
-        return is_array($node) && $this->read->string($node, 'form') === 'line';
+        return $this->read->string($node, 'form') === 'line';
     }
 
     protected static function canOpenBlockAtLineStart(string $value, Context $c): bool

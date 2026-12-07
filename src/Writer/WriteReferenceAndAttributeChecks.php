@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -343,7 +344,9 @@ trait WriteReferenceAndAttributeChecks
         foreach ($paths as $at => $path) {
             $mark = $base . $at . 'x';
             $target = $moved($path);
-            if ($target !== null && $this->probeAt($probe, explode('/', trim($target, '/')), $mark)) {
+            $probed = $target === null ? null : $this->probeAt($probe, explode('/', trim($target, '/')), $mark);
+            if (is_array($probed)) {
+                $probe = $probed;
                 $marks[$path] = $mark;
             }
         }
@@ -393,7 +396,7 @@ trait WriteReferenceAndAttributeChecks
         ksort($blocks);
         $renumber = array_flip(array_keys($blocks));
         $children = $this->nodeRead->childList($probe);
-        $probe['children'] = array_values(array_intersect_key($children, $renumber));
+        $probe = $this->nodeRead->withChildren($probe, array_values(array_intersect_key($children, $renumber)));
         $moved = function (string $path) use ($renumber): ?string {
             if (preg_match('#^/children/(\d+)(/.*)?$#', $path, $m) !== 1) {
                 return $path;
@@ -418,41 +421,34 @@ trait WriteReferenceAndAttributeChecks
     /**
      * Gives the reference at `$parts` the text `x`, a soft break and `$mark`; an image becomes a link with that text.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param array<string> $parts
      * @param string $mark
      *
-     * @return bool Whether a reference stood there.
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null The node so changed, null where no reference stood there.
      */
-    private function probeAt(array &$node, array $parts, string $mark): bool
+    private function probeAt(Node|array $node, array $parts, string $mark): Node|array|null
     {
         if ($parts === []) {
             $type = $this->nodeRead->kind($node);
             if (($type !== NodeType::Link && $type !== NodeType::Image) || !$this->nodeRead->has($node, 'key')) {
-                return false;
+                return null;
             }
             if ($type === NodeType::Image) {
-                $node = [
-                    'type' => NodeType::Link,
-                    'key' => $this->nodeRead->string($node, 'key'),
-                    'refForm' => 'full',
-                    'href' => $this->nodeRead->string($node, 'src') ?? '',
-                ];
+                $node = $this->nodeRead->fullReference($this->nodeRead->string($node, 'key'), $this->nodeRead->string($node, 'src') ?? '');
             }
-            $node['children'] = [
-                ['type' => NodeType::Text, 'value' => 'x'],
-                ['type' => NodeType::SoftBreak],
-                ['type' => NodeType::Text, 'value' => $mark],
-            ];
 
-            return true;
+            return $this->nodeRead->withChildren($node, [
+                $this->nodeRead->text('x'),
+                $this->nodeRead->softBreak(),
+                $this->nodeRead->text($mark),
+            ]);
         }
         $part = array_shift($parts);
-        if (!is_array($node[$part] ?? null)) {
-            return false;
-        }
+        $next = $this->nodeRead->step($node, $part);
+        $probed = $next === null ? null : $this->probeAt($next, $parts, $mark);
 
-        return $this->probeAt($node[$part], $parts, $mark);
+        return $probed === null ? null : $this->nodeRead->with($node, [$part => $probed]);
     }
 
     /**

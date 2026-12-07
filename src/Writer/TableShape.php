@@ -388,7 +388,7 @@ final class TableShape
                 }
                 $wanted = $type === NodeType::TableHead || $r < $bodyHeaders;
                 foreach ($this->read->childList($row) as $cell) {
-                    $header = is_array($cell) && $this->read->header($cell);
+                    $header = $this->read->header($cell);
                     if (!is_array($cell) || $this->plainCell($cell) === null || $header !== $wanted) {
                         return false;
                     }

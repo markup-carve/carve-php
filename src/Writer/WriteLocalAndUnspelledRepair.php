@@ -381,7 +381,7 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror(['type' => NodeType::Document, 'children' => $children], '', true);
+        $document = Node::mirror($this->nodeRead->document($children), '', true);
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -617,7 +617,7 @@ trait WriteLocalAndUnspelledRepair
                 }
             }
             $blocks = array_slice($children, $range[0], $range[1] - $range[0] + 1);
-            if (Text::treePairOpeners(['type' => NodeType::Document, 'children' => $blocks], []) === []) {
+            if (Text::treePairOpeners($this->nodeRead->document($blocks), []) === []) {
                 $candidates[] = $range;
             }
         }
@@ -655,8 +655,8 @@ trait WriteLocalAndUnspelledRepair
 
         $blocks = array_slice($children, $first, $last - $first + 1);
 
-        return RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $blocks])[0]
-            === RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $this->nodeRead->children($alone) ?? []])[0];
+        return RepairPlanner::readPrints($this->nodeRead->document($blocks))[0]
+            === RepairPlanner::readPrints($this->nodeRead->document($this->nodeRead->childList($alone)))[0];
     }
 
     /**

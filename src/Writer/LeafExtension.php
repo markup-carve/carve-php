@@ -166,7 +166,7 @@ final class LeafExtension
             if ($type === NodeType::Text) {
                 $this->textBrackets($this->w->read->str($node, 'value'), $here, $escaped[$here] ?? []);
             } elseif ($type !== null && isset(Node::INLINE_PARENTS[$type->value]) && $this->w->read->children($node) !== null) {
-                $spelling = $this->label([['children' => [['type' => NodeType::Text, 'value' => self::HOLE]]] + $node], $here);
+                $spelling = $this->label([$this->w->read->withChildren($node, [$this->w->read->text(self::HOLE)])], $here);
                 [$before, $after] = explode(self::HOLE, $spelling, 2) + ['', ''];
                 $this->spelled($before);
                 $this->visit($this->w->read->childList($node), $here . '/children', $escaped);

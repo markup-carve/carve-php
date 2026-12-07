@@ -250,8 +250,7 @@ trait WriteLossAndStandaloneChecks
                     $kinds[$at], $this->groupFactsKey($subLayout), $this->groupFactsKey($verbatim),
                 ]));
                 if (!array_key_exists($key, $forms)) {
-                    $sub = $tree;
-                    $sub['children'] = [$child];
+                    $sub = $this->nodeRead->withChildren($tree, [$child]);
                     [, $captures] = $this->recording(fn (): array => $this->localWrite($sub, $subLayout, $options, false), false);
                     [$local, $ranges] = $captures[0] ?? ['', null];
                     $text = $ranges === null || count($ranges) !== 1 ? null
@@ -416,8 +415,7 @@ trait WriteLossAndStandaloneChecks
             return null;
         }
         [$keep, $risky, $map, $expected] = $kept;
-        $sub = $tree;
-        $sub['children'] = array_values(array_intersect_key($children, $map));
+        $sub = $this->nodeRead->withChildren($tree, array_values(array_intersect_key($children, $map)));
         $subLayout = $this->remapRoot($layout, $map);
         [$subResult, $captures] = $this->recording(fn (): WriteResult => $this->writeChecked($sub, $subLayout, $options), true);
         $finalRanges = null;
@@ -505,8 +503,7 @@ trait WriteLossAndStandaloneChecks
 
                 continue;
             }
-            $sub = $tree;
-            $sub['children'] = array_slice($children, $first, $last - $first + 1);
+            $sub = $this->nodeRead->withChildren($tree, array_slice($children, $first, $last - $first + 1));
             $subLayout = $this->remapRange($layout, $index, $first, $last);
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
             $authored = $this->authoredGroup($subLayout);

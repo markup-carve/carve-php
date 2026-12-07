@@ -269,16 +269,16 @@ trait WriteGroupReadback
         $map = [$child => 0];
         if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
-                if (is_array($node) && $this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $i !== $child) {
+                if ($this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $i !== $child) {
                     $map[$i] = count($map);
                 }
             }
         }
-        $sub = $tree;
-        $sub['children'] = [];
+        $blocks = [];
         foreach ($map as $i => $_) {
-            $sub['children'][] = $children[$i];
+            $blocks[] = $children[$i];
         }
+        $sub = $this->nodeRead->withChildren($tree, $blocks);
 
         return [$sub, $this->isolatedLayout($layout, $index, $map)];
     }
@@ -585,7 +585,7 @@ trait WriteGroupReadback
         $at = 0;
         foreach ($this->nodeRead->children($paragraph) as $index => $node) {
             if ($index % 2 === 1) {
-                if ($node !== ['type' => NodeType::SoftBreak] || ($source[$at] ?? '') !== "\n") {
+                if ($node !== $this->nodeRead->softBreak() || ($source[$at] ?? '') !== "\n") {
                     return false;
                 }
                 $at++;

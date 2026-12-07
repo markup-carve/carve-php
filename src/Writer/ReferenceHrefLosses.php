@@ -246,7 +246,7 @@ final class ReferenceHrefLosses
         }
         foreach ($children as $child) {
             if (
-                is_array($child) && $nodeRead->is($child, NodeType::LinkReferenceDefinition)
+                $nodeRead->is($child, NodeType::LinkReferenceDefinition)
                 && $nodeRead->string($child, 'key') !== null && $nodeRead->string($child, 'href') !== null
             ) {
                 $key = Chars::fold($nodeRead->string($child, 'key'));

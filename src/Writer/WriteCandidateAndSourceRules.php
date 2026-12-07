@@ -314,7 +314,7 @@ trait WriteCandidateAndSourceRules
             return false;
         }
         $first = $this->nodeRead->childList($node)[0] ?? null;
-        $value = is_array($first) && $this->nodeRead->is($first, NodeType::Text)
+        $value = $this->nodeRead->is($first, NodeType::Text)
             ? $this->nodeRead->value($first) : '';
 
         return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === '=';
