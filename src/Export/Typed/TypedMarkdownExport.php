@@ -82,13 +82,13 @@ final class TypedMarkdownExport
 
     private TypedMarkdownListTable $listTables;
 
-    private TypedMarkdownExporters $exporters;
+    private TypedExporters $exporters;
 
     private TypedMarkdownFlattened $flattened;
 
     private TypedMarkdownCarriers $carriers;
 
-    private ?TypedMarkdownProfile $profile = null;
+    private ?TypedExportProfile $profile = null;
 
     /**
      * The document the export reads: the caller's, or its copy with the snippet uses expanded.
@@ -114,7 +114,7 @@ final class TypedMarkdownExport
         $this->doc = $doc;
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
-        $this->exporters = new TypedMarkdownExporters($this->o);
+        $this->exporters = new TypedExporters($this->o, 'markdown');
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
@@ -175,7 +175,7 @@ final class TypedMarkdownExport
         if ($this->o->profile === RenderProfile::Full) {
             return;
         }
-        $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
+        $this->profile = new TypedExportProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
         $this->inline->profile = $this->profile;
         $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
     }
@@ -185,7 +185,19 @@ final class TypedMarkdownExport
      */
     private function profiled(BlockContent $node): ?string
     {
-        return $this->profile !== null && $node instanceof Node ? $this->profile->block($node) : null;
+        $degraded = $this->profile !== null && $node instanceof Node ? $this->profile->block($node) : null;
+        if ($degraded === null) {
+            return null;
+        }
+        $paragraphs = [];
+        foreach ($degraded as $lines) {
+            $paragraphs[] = implode("\\\n", array_map(
+                static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
+                $lines,
+            ));
+        }
+
+        return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
     }
 
     /**

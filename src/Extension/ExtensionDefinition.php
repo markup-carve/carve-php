@@ -26,7 +26,7 @@ final class ExtensionDefinition
     public readonly ?Closure $documentTransform;
 
     /**
-     * @var array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string>
+     * @var array<string, \MarkupCarve\Carve\Extension\NodeExporter>
      */
     public readonly array $exporters;
 
@@ -48,8 +48,8 @@ final class ExtensionDefinition
      *   single, quote glyphs that smart typography writes.
      * @param (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null $documentTransform C2-X-053: a document
      *   transform the extension registers; `render()` runs it, in registration order, on the render view.
-     * @param array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string> $exporters
-     *   Target-specific output of this registered extension. Other targets write its core fallback.
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeExporter|\Closure> $exporters Target-specific output of this
+     *   registered extension; a closure has the shape of `NodeExporter::export()`. Other targets write its core fallback.
      * @param string|null $apostrophe Provisional: the glyph of the apostrophe (C2-I-105) while `quotes` is set; `’` when
      *   it is not given (C2-X-075).
      */
@@ -72,7 +72,11 @@ final class ExtensionDefinition
         $this->renderer = self::renderer($renderer);
         $this->buildTimeRenderer = self::renderer($buildTimeRenderer);
         $this->documentTransform = TypedCallbacks::documentTransform($documentTransform);
-        $this->exporters = array_map(TypedCallbacks::exporter(...), $exporters);
+        $this->exporters = array_map(
+            static fn (NodeExporter|Closure $exporter): NodeExporter => $exporter instanceof Closure
+                ? new ClosureExporter($exporter) : $exporter,
+            $exporters,
+        );
     }
 
     /**
@@ -148,13 +152,13 @@ final class ExtensionDefinition
     /**
      * Register an exporter for one built-in target. Its output is trusted host text.
      *
-     * @param string $target
-     * @param \Closure $exporter `(node, ExportHost): string`; the node is the readonly one unless the closure declares
-     *   the internal engine node.
+     * @param string $target `markdown`, `plain` or `ansi`.
+     * @param \MarkupCarve\Carve\Extension\NodeExporter|\Closure $exporter A closure has the shape of
+     *   `NodeExporter::export()`: it gets the readonly node.
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
-    public function withExporter(string $target, Closure $exporter): self
+    public function withExporter(string $target, NodeExporter|Closure $exporter): self
     {
         if (!in_array($target, ['markdown', 'plain', 'ansi'], true)) {
             throw new OptionError('unknown extension export target ' . $target);

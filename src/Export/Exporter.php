@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\NodeExporter;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -335,7 +336,9 @@ final class Exporter
             return $fallback();
         }
 
-        return $exporter($node, new ExportHost($this->target, $fallback, $this->texts));
+        $host = new ExportHost($this->target, $fallback, $this->texts);
+
+        return $exporter->export($host->typedMap()->typed($node), $host);
     }
 
     /**
@@ -350,7 +353,7 @@ final class Exporter
         return $this->extensionExporter($node) !== null;
     }
 
-    private function extensionExporter(Node $node): ?Closure
+    private function extensionExporter(Node $node): ?NodeExporter
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $version = $node->f['version'] ?? null;

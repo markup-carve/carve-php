@@ -180,8 +180,9 @@ Options: `smartTypography` (default `true`: the glyph of smart punctuation; `fal
 something) and `urlPolicy` (`['deny' => [...]]` or `['allow' => [...]]`; a denied destination is written empty and
 reported). `extensions` accepts the same registrations and bundles as `parse`. A registration can use
 `withExporter('markdown', $callback)`, `withExporter('plain', $callback)` or `withExporter('ansi', $callback)`.
-The callback receives the resolved extension node and an `Export\ExportHost`; `$host->target` names the current
-target and `$host->fallback()` writes the node's core fallback through that target. Its returned text replaces
+The callback receives the resolved readonly extension node and an `Export\ExportHost`; `$host->target` names the
+current target and `$host->fallback()` writes the node's core fallback through that target. An object implementing
+`Extension\NodeExporter` (`export(Node $node, ExportHost $host): string`) works in place of the closure. Its returned text replaces
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
 throws `OptionError`.
 

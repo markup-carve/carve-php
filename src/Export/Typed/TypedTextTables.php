@@ -13,11 +13,9 @@ use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Export\Text as Sgr;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
- * Tables as plain text rows or an ANSI box (Text::table()). A spanned cell records a loss, so a table with one takes
- * the engine path.
+ * Tables as plain text rows or an ANSI box (Text::table()), with a loss for each spanned cell.
  *
  * @internal
  */
@@ -66,9 +64,7 @@ final class TypedTextTables
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     *
-     * @return array<array{0: string, 1: bool}>
+     * @return array<array{0: string, 1: bool}> Each cell's text and whether it is a header cell.
      */
     private function cells(TableRow $row): array
     {
@@ -77,10 +73,19 @@ final class TypedTextTables
             if (!$cell instanceof TableCell) {
                 continue;
             }
-            if ($cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
-                throw new UnsupportedNode();
+            if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
+                $this->inline->losses->record(
+                    $cell,
+                    'table-span-flattened',
+                    'Flattened a spanned table cell while rendering ' . $this->inline->target->value,
+                );
             }
-            $cells[] = [$this->text($cell), $cell->header];
+            // A cell a span covers writes nothing in plain text, and an empty cell in a box.
+            if ($cell->span === null) {
+                $cells[] = [$this->text($cell), $cell->header];
+            } elseif ($this->inline->ansi) {
+                $cells[] = ['', $cell->header];
+            }
         }
 
         return $cells;

@@ -71,7 +71,7 @@ final class TypedMarkdownListTable
      */
     private SplObjectStorage $spans;
 
-    public function __construct(private TypedMarkdownLosses $losses)
+    public function __construct(private TypedExportLosses $losses)
     {
         $this->spans = new SplObjectStorage();
     }

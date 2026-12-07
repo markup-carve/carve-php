@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +21,7 @@ final class ReferenceAttrs7441Test extends TestCase
         $this->assertSame(
             '<p><a href="/u" data-carve-ref="a" data-carve-ref-shortcut data-carve-ref-attrs="{.c k=1}" class="c" k="1">a</a> and '
             . '<a href="/u" data-carve-ref="a" data-carve-ref-attrs="{.c k=1}" id="i" class="c" k="2">b</a></p>',
-            Carve::render("[a] and [b][a]{#i k=2}\n\n{.c k=1}\n[a]: /u", ['roundtrip' => true]),
+            Carve::render("[a] and [b][a]{#i k=2}\n\n{.c k=1}\n[a]: /u", ...Opts::render(['roundtrip' => true])),
         );
     }
 
@@ -29,7 +30,7 @@ final class ReferenceAttrs7441Test extends TestCase
         $this->assertSame('<p><a href="/u" class="c">a</a></p>', Carve::render("[a]\n\n{.c}\n[a]: /u"));
         $this->assertSame(
             '<p><a href="/u" data-carve-ref="a" data-carve-ref-shortcut>a</a></p>',
-            Carve::render("[a]\n\n[a]: /u", ['roundtrip' => true]),
+            Carve::render("[a]\n\n[a]: /u", ...Opts::render(['roundtrip' => true])),
         );
     }
 
@@ -49,10 +50,10 @@ final class ReferenceAttrs7441Test extends TestCase
     #[DataProvider('roundTrips')]
     public function testUnchangedRoundTripHtmlGivesBackTheSourceTree(string $input): void
     {
-        $html = Carve::render($input, ['roundtrip' => true]);
+        $html = Carve::render($input, ...Opts::render(['roundtrip' => true]));
         $result = HtmlImporter::import($html);
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($html, Carve::render($result->source, ['roundtrip' => true]));
+        $this->assertSame($html, Carve::render($result->source, ...Opts::render(['roundtrip' => true])));
     }
 
     public function testShortcutWhoseDefinitionCarriesAClassKeepsItsForm(): void
@@ -131,13 +132,13 @@ final class ReferenceAttrs7441Test extends TestCase
 
     public function testKeyTheFirstElementDoesNotHoldStaysOnALaterElement(): void
     {
-        $html = Carve::render("![a][r] [x][r]\n\n{alt=foo}\n[r]: /u", ['roundtrip' => true]);
+        $html = Carve::render("![a][r] [x][r]\n\n{alt=foo}\n[r]: /u", ...Opts::render(['roundtrip' => true]));
         $this->assertSame("![a][r] [x][r]{alt=foo}\n\n[r]: /u\n", HtmlImporter::import($html)->source);
     }
 
     public function testHeadingReferenceKeepsTheCarrierAttributes(): void
     {
-        $html = Carve::render("[Intro][]\n\n{.c}\n[Intro]: #intro\n\n{#intro}\n# Intro", ['roundtrip' => true]);
+        $html = Carve::render("[Intro][]\n\n{.c}\n[Intro]: #intro\n\n{#intro}\n# Intro", ...Opts::render(['roundtrip' => true]));
         $this->assertSame("[Intro][]{.c}\n\n{#intro}\n= Intro\n", HtmlImporter::import($html)->source);
     }
 
@@ -159,7 +160,7 @@ final class ReferenceAttrs7441Test extends TestCase
 
     public function testAttributeTheReferenceAndItsDefinitionBothGiveComesBackOnTheDefinition(): void
     {
-        $html = Carve::render("[x][r]{k=1}\n\n{k=1}\n[r]: /u", ['roundtrip' => true]);
+        $html = Carve::render("[x][r]{k=1}\n\n{k=1}\n[r]: /u", ...Opts::render(['roundtrip' => true]));
         $this->assertSame("[x][r]\n\n{k=1}\n[r]: /u\n", HtmlImporter::import($html)->source);
     }
 

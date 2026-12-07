@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -118,7 +119,7 @@ final class ImportFixturesTest extends TestCase
         try {
             $result = $from === 'html'
                 ? HtmlImporter::refuseStrictLosses(HtmlImporter::import($input, $case['options']), $case['options'])
-                : Carve::importDocument($input, ['from' => $from] + $case['options']);
+                : Carve::importDocument($input, ...Opts::import(['from' => $from] + $case['options']));
         } catch (Throwable $error) {
             return $this->refusalMismatches($expected, $error);
         }

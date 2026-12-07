@@ -30,7 +30,7 @@ use MarkupCarve\Carve\Options;
  *
  * @internal
  */
-final class TypedMarkdownLeaves
+final class TypedMarkdownLeaves implements TypedXrefText
 {
     /**
      * The GFM slug of each heading by the id the document gave it.

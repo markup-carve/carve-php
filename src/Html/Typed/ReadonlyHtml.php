@@ -7,13 +7,16 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
 
 /**
@@ -46,15 +49,86 @@ final class ReadonlyHtml
     }
 
     /**
-     * The render of Carve source: the typed parse with the render options, then the readonly renderer. The parse
-     * entries are the record's only entries, since a lossless render has no loss and a typed parse no include.
+     * `render()` of a tree from its readonly nodes; under `strictLosses` a counted loss refuses the render (C2-H-130).
+     *
+     * @return string|null Null for the engine path.
+     */
+    public function html(Document $input, ?TypedOptions $options, ?PhpRender $host = null): ?string
+    {
+        $result = $this->rendered($input, $this->options($options, $host), false);
+
+        return $result?->html;
+    }
+
+    /**
+     * `renderWithDiagnostics()` of a tree from its readonly nodes: a tree has no parse entries, only its losses.
+     *
+     * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
+     */
+    public function result(Document $input, ?TypedOptions $options, ?PhpRender $host = null): ?RenderResult
+    {
+        return $this->rendered($input, $this->options($options, $host), true);
+    }
+
+    private function rendered(Document $input, Options $opts, bool $diagnostics): ?RenderResult
+    {
+        $origin = TypedSources::origin($input);
+        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds) {
+            return null;
+        }
+        $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
+
+        return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, [], 0);
+    }
+
+    /**
+     * The record of a render: the given entries, then the losses, capped once (C2-H-205); under `strictLosses` a
+     * counted loss empties the HTML, or without entries refuses the render.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Html\Typed\TypedRendered $out
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param string|null $source
+     * @param bool $diagnostics
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     */
+    private function withLosses(
+        Document $doc,
+        TypedRendered $out,
+        Options $opts,
+        ?string $source,
+        bool $diagnostics,
+        array $entries,
+        int $suppressed,
+    ): RenderResult {
+        $losses = new TypedRenderLosses($opts);
+        $counted = $losses->counted($out->losses);
+        $refused = $opts->strictLosses && $counted !== [];
+        if (!$diagnostics) {
+            return $refused ? throw new RenderError() : new RenderResult($out->html, []);
+        }
+        if ($counted !== []) {
+            [$entries, $capped] = Cap::apply([...$entries, ...$losses->diagnostics($doc, $counted, $source)], $opts, true);
+            $suppressed += $capped;
+        }
+
+        return new RenderResult($refused ? '' : $out->html, $entries, $suppressed);
+    }
+
+    /**
+     * The render of Carve source: the typed parse with the render options, then the readonly renderer. The record
+     * holds the parse entries, then the losses; without `$lossless` it holds no entries.
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param bool $lossless Null for a render with a loss too, for a caller that reports losses.
+     * @param bool $lossless The caller reports losses.
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
      *
      * @throws \MarkupCarve\Carve\InputError
+     * @throws \MarkupCarve\Carve\RenderError
      *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
      */
@@ -67,8 +141,7 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts);
         $parse = new TypedParse($opts);
-        // Expanded includes still render through the engine from source (stage R2).
-        if (!$renderer->supports() || !$parse->takes($source) || $opts->includeResolver !== null) {
+        if (!$renderer->supports() || !$parse->takes($source)) {
             return null;
         }
         if (!$lossless && ($options === null || $options->isUnselected())) {
@@ -77,14 +150,50 @@ final class ReadonlyHtml
                 return new RenderResult($html, []);
             }
         }
-        $ownLines = $opts->sourceLines ? new OwnLines() : null;
-        // A host code block renderer reads the positions of the nodes it is handed.
-        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null;
-        $parsed = $parse->parse($source, $positions, $ownLines);
-        $snippets = TypedSources::origin($parsed->tree)->snippets ?? true;
-        $html = $renderer->render($parsed->tree, false, $lossless, $ownLines, $snippets);
+        // A host code block renderer reads the positions of the nodes it is handed. A reported loss names the range of
+        // its node; the host's include resolver is asked once, so its parse keeps positions from the start.
+        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null || ($lossless && $opts->includeResolver !== null);
+        try {
+            [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
+            if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
+                [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
+            }
+        } catch (TypedIncludeFallback) {
+            return null;
+        }
+        if ($out === null) {
+            return null;
+        }
 
-        return $html === null ? null : new RenderResult($html, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+        return $this->withLosses(
+            $parsed->tree,
+            $out,
+            $opts,
+            $source,
+            $lossless,
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
+    }
+
+    /**
+     * @return array{0: \MarkupCarve\Carve\ParseResult, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered|null}
+     */
+    private function parsedAndRendered(
+        TypedParse $parse,
+        TypedHtmlRenderer $renderer,
+        string $source,
+        bool $positions,
+        bool $lossless,
+    ): array {
+        $ownLines = $renderer->o->sourceLines ? new OwnLines() : null;
+        $parsed = $parse->parse($source, $positions, $ownLines);
+        $origin = TypedSources::origin($parsed->tree);
+
+        return [
+            $parsed,
+            $renderer->renderLogged($parsed->tree, $origin->includes ?? true, $lossless, $ownLines, $origin->snippets ?? true),
+        ];
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

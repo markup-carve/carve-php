@@ -29,7 +29,7 @@ final class TypedIncludes
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node instanceof IncludeNode && $node->children !== null) {
+            if ($node instanceof IncludeNode && $node->children !== null && $this->r->flattens($node)) {
                 $this->r->expandedInclude();
                 array_push($out, ...$this->flatten($node->children));
             } else {
@@ -67,17 +67,16 @@ final class TypedIncludes
     }
 
     /**
-     * C2-H-133: the directive as text in a paragraph. It is reported as unresolved, which under `strictLosses` the
-     * engine path does.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-133: the directive as text in a paragraph, reported as unresolved.
      */
     public function unexpanded(IncludeNode $node, int $depth, bool $bare): string
     {
-        if ($this->r->strict()) {
-            throw new UnsupportedNode();
+        $spelled = new TypedIncludeText();
+        $log = $this->r->log();
+        if ($log->tracking) {
+            $log->loss('include-unresolved', 'warning', ['path' => $spelled->shownPath($node)], $node->pos?->file);
         }
-        $text = Escape::text((new TypedIncludeText())->text($node));
+        $text = Escape::text($spelled->text($node));
 
         if ($bare) {
             return $this->r->pad($depth) . $text;
