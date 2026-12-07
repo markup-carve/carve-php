@@ -119,12 +119,12 @@ final class ReadonlyRenderView
         if ($opts->headingShift === 0 && $source !== null && !str_contains($source, '{{')) {
             return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($doc));
         }
-        $uses = $this->uses($doc, $opts->headingShift);
-        if ($uses === null) {
+        $scan = $this->scan($doc, $opts->headingShift);
+        if ($scan === null || ($scan->used && !$this->expandable($scan))) {
             return null;
         }
         $origins = null;
-        if ($uses) {
+        if ($scan->used) {
             $origins = new TypedViewOrigins();
             $refs = new TypedMarkdownCopyRefs($doc, $opts);
             $snippets = new TypedMarkdownSnippets($doc, $refs);
@@ -132,12 +132,9 @@ final class ReadonlyRenderView
             $doc = $snippets->expandWithOrigins($doc, $origins);
         }
         $overlay = new TypedViewOverlay($origins);
-        if ($opts->headingShift !== 0) {
-            foreach ((new NodeWalker($doc))->filter(Heading::class) as $heading) {
-                if ($heading instanceof Heading) {
-                    $overlay->replace($heading, [$heading->withLevel($heading->level + $opts->headingShift)]);
-                }
-            }
+        // A heading holds no use here, so the expanded tree keeps each heading the walk found.
+        foreach ($opts->headingShift === 0 ? [] : $scan->headings as $heading) {
+            $overlay->replace($heading, [$heading->withLevel($heading->level + $opts->headingShift)]);
         }
         $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
 
@@ -145,26 +142,46 @@ final class ReadonlyRenderView
     }
 
     /**
-     * Whether the tree holds a snippet use the view expands or spells, or null where the view needs the engine path:
-     * a use in a heading (its copy is the text of the generated id), a definition whose copies take numbers (notes,
-     * citations, equations, captions), or a heading shift over an extension's slots.
+     * One walk of the tree, or null where a heading shift meets an extension's slots, which the engine path shifts.
      */
-    private function uses(Document $doc, int $shift): ?bool
+    private function scan(Document $doc, int $shift): ?TypedViewScan
     {
         $used = false;
+        $headings = [];
+        $definitions = [];
         foreach ((new NodeWalker($doc))->walk() as $node) {
-            $used = $used || $node instanceof SnippetUse;
-            $refused = match (true) {
-                $node instanceof Heading => $this->holds($node, [SnippetUse::class]),
-                $node instanceof SnippetDefinition => $this->holds($node, self::NUMBERED),
-                default => $shift !== 0 && $this->isExtension($node),
-            };
-            if ($refused) {
+            if ($node instanceof SnippetUse) {
+                $used = true;
+            } elseif ($node instanceof Heading) {
+                $headings[] = $node;
+            } elseif ($node instanceof SnippetDefinition) {
+                $definitions[] = $node;
+            } elseif ($shift !== 0 && $this->isExtension($node)) {
                 return null;
             }
         }
 
-        return $used;
+        return new TypedViewScan($used, $headings, $definitions);
+    }
+
+    /**
+     * Whether the readonly expansion gives the engine's view: no use in a heading (its copy is the text of the
+     * generated id) and no definition whose copies take numbers again (notes, citations, equations, captions).
+     */
+    private function expandable(TypedViewScan $scan): bool
+    {
+        foreach ($scan->headings as $heading) {
+            if ($this->holds($heading, [SnippetUse::class])) {
+                return false;
+            }
+        }
+        foreach ($scan->definitions as $definition) {
+            if ($this->holds($definition, self::NUMBERED)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function isExtension(object $node): bool

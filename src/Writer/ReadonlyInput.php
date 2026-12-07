@@ -124,25 +124,22 @@ final class ReadonlyInput
             $out['children'] = $children;
         }
         $pos = $fields['pos'] ?? null;
+        if ($pos instanceof Position) {
+            $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
+        }
 
-        return $this->withPlace($node, $pos instanceof Position ? $pos : null, $out);
+        return $out;
     }
 
     /**
-     * The node's position, and in a render view the origin of a placed snippet copy.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
-     * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
-     * @param array<string, DecodedValue> $out
+     * A node of a render view list, with the origin of a placed snippet copy.
      *
      * @return array<string, DecodedValue>
      */
-    private function withPlace(Node|BlockContent|InlineContent $node, ?Position $pos, array $out): array
+    private function viewNode(Node $node): array
     {
-        if ($pos !== null) {
-            $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
-        }
-        $origin = $node instanceof Node ? $this->overlay?->origins?->originOf($node) : null;
+        $out = $this->node($node);
+        $origin = $this->overlay?->origins?->originOf($node);
         if ($origin !== null) {
             $out['origin'] = $this->origin($origin);
         }
@@ -230,12 +227,12 @@ final class ReadonlyInput
         foreach ($items as $item) {
             $placed = $item instanceof Node ? $this->overlay?->replacementsOf($item) : null;
             if ($placed === null) {
-                $out[] = $item instanceof Node ? $this->node($item) : $this->value($item);
+                $out[] = $item instanceof Node ? $this->viewNode($item) : $this->value($item);
 
                 continue;
             }
             foreach ($placed as $node) {
-                $out[] = $this->node($node);
+                $out[] = $this->viewNode($node);
             }
         }
 
