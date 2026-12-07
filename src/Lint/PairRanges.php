@@ -27,21 +27,23 @@ final class PairRanges
      * @param string $text
      * @param string $mark
      * @param string $id
+     * @param int|null $work
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function find(string $text, string $mark, string $id): array
+    public static function find(string $text, string $mark, string $id, ?int &$work = null): array
     {
         if (in_array($id, self::WRITER_PAIRS, true)) {
             return self::readPairs($text, $mark, $id);
         }
         // The Djot pairs, as their rule rows take them: left to right, each opener with the next closer.
+        $work = 0;
         $ranges = [];
         $length = strlen($text);
-        for ($at = 0; ($start = strpos($text, $mark, $at)) !== false;) {
-            $end = $start + 2 <= $length ? strpos($text, $mark, $start + 2) : false;
+        for ($at = 0; ($start = self::findMark($text, $mark, $at, $work)) !== false;) {
+            $end = $start + 2 <= $length ? self::findMark($text, $mark, $start + 2, $work) : false;
             while ($end !== false && (self::endsWith($text, $end, '[\p{Zs}\t\n\r]') || self::escapedAt($text, $end))) {
-                $end = strpos($text, $mark, $end + 1);
+                $end = self::findMark($text, $mark, $end + 1, $work);
             }
             if ($end === false) {
                 break;
@@ -80,6 +82,24 @@ final class PairRanges
         $before = $start > 0 ? $text[$start - 1] : '';
 
         return $before !== '{' && $before !== $mark && ($text[$end + 1] ?? '') !== '}';
+    }
+
+    /**
+     * Count the source bytes searched for the next Djot pair mark.
+     *
+     * @param string $text
+     * @param string $mark
+     * @param int $from
+     * @param int|null $work
+     *
+     * @return int|false
+     */
+    private static function findMark(string $text, string $mark, int $from, ?int &$work): int|false
+    {
+        $found = strpos($text, $mark, $from);
+        $work += ($found === false ? strlen($text) : $found + 1) - $from;
+
+        return $found;
     }
 
     private static function canOpen(string $text, string $mark, string $id, int $at): bool
