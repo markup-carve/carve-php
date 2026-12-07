@@ -85,6 +85,19 @@ final class SemanticNameFormTest extends TestCase
         self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]));
     }
 
+    public function testDeepNestingAndLongAttributeChain(): void
+    {
+        $nested = str_repeat(':kbd[', 11) . 'x' . str_repeat(']', 11);
+        $expected = str_repeat('[', 11) . 'x' . str_repeat(']{kbd}', 11);
+        self::assertSame($expected, Fixer::fix($nested, ['upgrade' => true]));
+
+        $attributes = str_repeat('{abbr}', 512);
+        self::assertSame(
+            '[x]{kbd}' . str_repeat('{ABBR}', 512),
+            Fixer::fix(':kbd[x]' . $attributes, ['upgrade' => true]),
+        );
+    }
+
     public function testNameContentContainerAndSiblingVariants(): void
     {
         $names = ['abbr', 'time', 'kbd', 'samp', 'var', 'dfn'];
