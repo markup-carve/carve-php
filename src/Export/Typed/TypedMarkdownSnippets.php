@@ -55,6 +55,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -107,6 +108,11 @@ final class TypedMarkdownSnippets
      */
     public bool $headingCopies = false;
 
+    /**
+     * Set for a render view, which marks each placed copy with the use it came from.
+     */
+    private ?TypedViewOrigins $origins = null;
+
     public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
     {
         $limits = Expander::$testLimits ?? [];
@@ -120,6 +126,21 @@ final class TypedMarkdownSnippets
     public function expand(Document $doc): Document
     {
         return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * Expands as `expand()` and marks each placed copy with its origin in `$origins` (C2-T-054).
+     */
+    public function expandWithOrigins(Document $doc, TypedViewOrigins $origins): Document
+    {
+        $this->origins = $origins;
+        $this->copier->origins = $origins;
+        try {
+            return $this->expand($doc);
+        } finally {
+            $this->origins = null;
+            $this->copier->origins = null;
+        }
     }
 
     /**
@@ -490,12 +511,14 @@ final class TypedMarkdownSnippets
     private function inlineUse(SnippetUse $use): array
     {
         $copy = $this->copy($use);
-        if ($copy === null) {
-            return [new Text(Syntax::spelling($use->name), pos: $use->pos)];
-        }
-        [$children, $attrs] = $copy;
+        $placed = match (true) {
+            $copy === null => [new Text(Syntax::spelling($use->name), pos: $use->pos)],
+            $copy->attrs === null => $copy->children,
+            default => [new Span($copy->children, attrs: $copy->attrs)],
+        };
+        $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
 
-        return $attrs === null ? $children : [new Span($children, attrs: $attrs)];
+        return $placed;
     }
 
     /**
@@ -504,20 +527,21 @@ final class TypedMarkdownSnippets
     private function blockUse(SnippetUse $use): Paragraph
     {
         $copy = $this->copy($use);
-        if ($copy === null) {
-            return new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos);
-        }
+        $placed = $copy === null
+            ? new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos)
+            : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos);
+        $this->origins?->place([$placed], $copy === null ? $this->origins->originOf($use) : $copy->origin);
 
-        return new Paragraph($copy[0], attrs: $copy[1], pos: $use->pos);
+        return $placed;
     }
 
     /**
      * The expanded copy of the definition a use names and the attributes of its wrapper, or null for a use that is
      * unresolved, closes a cycle, passes the depth limit or does not fit the budgets (C2-N-093, C2-N-094).
      *
-     * @return array{0: array<int, \MarkupCarve\Carve\Ast\InlineContent>, 1: \MarkupCarve\Carve\Ast\Value\Attributes|null}|null
+     * @return \MarkupCarve\Carve\Export\Typed\TypedSnippetCopy|null
      */
-    private function copy(SnippetUse $use): ?array
+    private function copy(SnippetUse $use): ?TypedSnippetCopy
     {
         $definition = $this->registry[$use->name] ?? null;
         if ($definition === null || isset($this->stack[spl_object_id($definition)]) || count($this->stack) + 1 > $this->depth) {
@@ -540,11 +564,15 @@ final class TypedMarkdownSnippets
         }
         $id = spl_object_id($definition);
         $this->stack[$id] = true;
+        $outer = $this->origins?->enter($use);
         try {
-            return [$this->inlines($copy), $attrs];
+            $children = $this->inlines($copy);
         } finally {
             unset($this->stack[$id]);
+            $origin = $this->origins?->leave($outer);
         }
+
+        return new TypedSnippetCopy($children, $attrs, $origin);
     }
 
     /**

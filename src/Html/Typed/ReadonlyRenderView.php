@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
@@ -25,19 +31,25 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
-use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * C2-T-054: the render view of a `parse()` result or of Carve source, read from readonly nodes. The view is the
- * resolved tree with the heading shift applied (C2-H-208) and each snippet use that has no definition written as its
- * spelling (C2-N-093); expanded includes stay as the parse expanded them. The view shares every node it does not
- * change with the tree.
+ * resolved tree with each snippet use expanded to a copy of its definition that names its origin, or written as its
+ * spelling (C2-N-091 to C2-N-094), and the heading shift applied (C2-H-208); expanded includes stay as the parse
+ * expanded them. The view shares every node it does not change with the tree.
  *
  * @internal
  */
 final class ReadonlyRenderView
 {
+    /**
+     * The inline kinds whose copies the engine numbers again over the whole expanded tree.
+     *
+     * @var list<class-string<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private const NUMBERED = [FootnoteRef::class, InlineFootnote::class, CitationGroup::class, Math::class, CaptionNumber::class];
+
     /**
      * @return string|null The view as JSON, or null for the engine path.
      */
@@ -104,10 +116,28 @@ final class ReadonlyRenderView
     private function json(Document $doc, Options $opts, ?string $source): ?string
     {
         // A use is spelled with `{{`: without a shift a source without one is its own view.
-        $overlay = $opts->headingShift === 0 && $source !== null && !str_contains($source, '{{')
-            ? new TypedViewOverlay() : $this->overlay($doc, $opts->headingShift);
-        if ($overlay === null) {
+        if ($opts->headingShift === 0 && $source !== null && !str_contains($source, '{{')) {
+            return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($doc));
+        }
+        $uses = $this->uses($doc, $opts->headingShift);
+        if ($uses === null) {
             return null;
+        }
+        $origins = null;
+        if ($uses) {
+            $origins = new TypedViewOrigins();
+            $refs = new TypedMarkdownCopyRefs($doc, $opts);
+            $snippets = new TypedMarkdownSnippets($doc, $refs);
+            $refs->targets = new TypedMarkdownTargets($snippets, $doc);
+            $doc = $snippets->expandWithOrigins($doc, $origins);
+        }
+        $overlay = new TypedViewOverlay($origins);
+        if ($opts->headingShift !== 0) {
+            foreach ((new NodeWalker($doc))->filter(Heading::class) as $heading) {
+                if ($heading instanceof Heading) {
+                    $overlay->replace($heading, [$heading->withLevel($heading->level + $opts->headingShift)]);
+                }
+            }
         }
         $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
 
@@ -115,31 +145,26 @@ final class ReadonlyRenderView
     }
 
     /**
-     * The nodes the view writes in place of nodes of the tree, or null where the view needs the engine path: a
-     * snippet use that a definition expands, a use in a heading, or a heading shift over an extension's slots.
+     * Whether the tree holds a snippet use the view expands or spells, or null where the view needs the engine path:
+     * a use in a heading (its copy is the text of the generated id), a definition whose copies take numbers (notes,
+     * citations, equations, captions), or a heading shift over an extension's slots.
      */
-    private function overlay(Document $doc, int $shift): ?TypedViewOverlay
+    private function uses(Document $doc, int $shift): ?bool
     {
-        $overlay = new TypedViewOverlay();
-        $defined = false;
         $used = false;
         foreach ((new NodeWalker($doc))->walk() as $node) {
-            if ($node instanceof SnippetDefinition) {
-                $defined = true;
-            } elseif ($node instanceof SnippetUse) {
-                $used = true;
-                $overlay->replace($node, [$this->spelled($node)]);
-            } elseif ($node instanceof Heading && $this->holdsUse($node)) {
-                // The spelling of a use is the text its generated id is derived from.
-                return null;
-            } elseif ($shift !== 0 && $node instanceof Heading) {
-                $overlay->replace($node, [$node->withLevel($node->level + $shift)]);
-            } elseif ($shift !== 0 && $this->isExtension($node)) {
+            $used = $used || $node instanceof SnippetUse;
+            $refused = match (true) {
+                $node instanceof Heading => $this->holds($node, [SnippetUse::class]),
+                $node instanceof SnippetDefinition => $this->holds($node, self::NUMBERED),
+                default => $shift !== 0 && $this->isExtension($node),
+            };
+            if ($refused) {
                 return null;
             }
         }
 
-        return $defined && $used ? null : $overlay;
+        return $used;
     }
 
     private function isExtension(object $node): bool
@@ -147,23 +172,21 @@ final class ReadonlyRenderView
         return $node instanceof BlockExtension || $node instanceof LeafExtension || $node instanceof InlineExtension;
     }
 
-    private function holdsUse(Heading $heading): bool
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Heading|\MarkupCarve\Carve\Ast\Generated\SnippetDefinition $node
+     * @param array<class-string<\MarkupCarve\Carve\Ast\Node>> $kinds
+     */
+    private function holds(Heading|SnippetDefinition $node, array $kinds): bool
     {
-        foreach ((new NodeWalker($heading))->filter(SnippetUse::class) as $use) {
-            return $use instanceof SnippetUse;
+        foreach ((new NodeWalker($node))->walk() as $inner) {
+            foreach ($kinds as $kind) {
+                if ($inner instanceof $kind) {
+                    return true;
+                }
+            }
         }
 
         return false;
-    }
-
-    /**
-     * C2-N-093: a use with no definition is its spelling, in a paragraph of its own for a block use.
-     */
-    private function spelled(SnippetUse $use): Text|Paragraph
-    {
-        $text = new Text(Syntax::spelling($use->name), pos: $use->pos);
-
-        return $use->mode === 'block' ? new Paragraph([$text], pos: $use->pos) : $text;
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

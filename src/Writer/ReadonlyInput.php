@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -123,8 +124,42 @@ final class ReadonlyInput
             $out['children'] = $children;
         }
         $pos = $fields['pos'] ?? null;
-        if ($pos instanceof Position) {
+
+        return $this->withPlace($node, $pos instanceof Position ? $pos : null, $out);
+    }
+
+    /**
+     * The node's position, and in a render view the origin of a placed snippet copy.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
+     * @param array<string, DecodedValue> $out
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function withPlace(Node|BlockContent|InlineContent $node, ?Position $pos, array $out): array
+    {
+        if ($pos !== null) {
             $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
+        }
+        $origin = $node instanceof Node ? $this->overlay?->origins?->originOf($node) : null;
+        if ($origin !== null) {
+            $out['origin'] = $this->origin($origin);
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-T-054: the snippet use a placed copy of a render view came from.
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function origin(TypedViewOrigin $origin): array
+    {
+        $out = ['kind' => 'snippet', 'name' => $origin->name, 'use' => $origin->use === null ? null : $this->position($origin->use)];
+        if ($origin->parent !== null) {
+            $out['parent'] = $this->origin($origin->parent);
         }
 
         return $out;

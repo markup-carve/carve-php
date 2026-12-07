@@ -65,12 +65,14 @@ final class TypedRenderViewTest extends TestCase
      */
     public static function documents(): array
     {
-        $inner = ['{{ $missing }}', 'x {{ $a }} y', '{{ inc.crv }}', 'plain *t*'];
+        $inner = ['{{ $missing }}', 'x {{ $a }} y', '{{ inc.crv }}', 'plain *t*', '{{ $v }} and {{ $w }}'];
         $places = [
             "%s\n", "- a\n- %s\n", "> %s\n", "| a | %s |\n", "Term\n: %s\n", "::: note\n## In div\n\n%s\n:::\n",
             "x[^n]\n\n[^n]: ### In note\n\n    %s\n", "> > #### Deep\n> >\n> > %s\n", "1. ##### Five\n\n   %s\n",
             '{{ $blk }}' . "\n\n%s\n", "# Same\n\n# Same\n\n%s\n\n###### six\n",
         ];
+        $places[] = '{$v}{.c}: V *v* [r][]' . "\n" . '{$w}: W {{ $v }}' . "\n\n%s\n\n[r]: /u\n";
+        $places[] = "%s\n\n" . '{$v}: late {{ $w }}' . "\n" . '{$w}: loop {{ $v }}' . "\n";
         $sets = [
             'defaults' => null,
             'shift 1' => new Options(headingShift: 1),
@@ -90,7 +92,8 @@ final class TypedRenderViewTest extends TestCase
     }
 
     /**
-     * Headings at every depth take the shift; a use without a definition, block or inline, is its spelling.
+     * Headings at every depth take the shift; a use is a copy of its definition that names its origin, a nested use
+     * names the copy around it, and a use without a definition or in a cycle is its spelling.
      */
     #[DataProvider('documents')]
     public function testEachShapeMatchesTheEnginePath(string $source, ?Options $options): void

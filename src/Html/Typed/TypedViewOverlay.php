@@ -8,8 +8,8 @@ use MarkupCarve\Carve\Ast\Node;
 use WeakMap;
 
 /**
- * The nodes a render view writes in place of nodes of the tree it is read from (C2-T-054), so the view shares every
- * node it does not change with the tree.
+ * The nodes a render view writes in place of nodes of the tree it is read from, and the origins of its snippet copies
+ * (C2-T-054), so the view shares every node it does not change with the tree.
  *
  * @internal
  */
@@ -20,7 +20,10 @@ final class TypedViewOverlay
      */
     private WeakMap $replacements;
 
-    public function __construct()
+    /**
+     * @param \MarkupCarve\Carve\Html\Typed\TypedViewOrigins|null $origins The origins of the placed snippet copies.
+     */
+    public function __construct(public readonly ?TypedViewOrigins $origins = null)
     {
         $this->replacements = new WeakMap();
     }
@@ -46,6 +49,6 @@ final class TypedViewOverlay
 
     public function isEmpty(): bool
     {
-        return count($this->replacements) === 0;
+        return count($this->replacements) === 0 && $this->origins === null;
     }
 }
