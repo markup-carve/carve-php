@@ -219,10 +219,11 @@ final readonly class DiffStructures
         $target = $kind === DiffStepKind::Old ? $before : $after;
         $markup = $this->markup;
 
-        $mark = /** @param array<int|string, string> $m */
-            static fn (array $m): string => $m[1] . $markup->mark($kind, $m[2]) . $m[3];
-
-        return preg_replace_callback('~(<t[dh]\\b[^>]*>)(.*?)(</t[dh]>)~s', $mark, $target) ?? $target;
+        return $markup->replaceMatches(
+            self::CELL,
+            $target,
+            static fn (string $cell): string => $markup->markInside($kind, $cell),
+        );
     }
 
     private function pairedRow(Node $old, Node $next, string $before, string $after): string

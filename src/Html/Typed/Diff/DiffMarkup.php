@@ -23,6 +23,13 @@ final readonly class DiffMarkup
         . 'aria-controls|aria-owns|headers)=(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
 
     /**
+     * Attributes an old-only region drops (C2-H-222).
+     *
+     * @var string
+     */
+    private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
+
+    /**
      * HTML tag scanner that accepts quoted attributes.
      *
      * @var string
@@ -91,14 +98,11 @@ final readonly class DiffMarkup
      */
     public function inert(string $html): string
     {
-        $strip = /** @param array<int|string, string> $m */
-            static fn (array $m): string => preg_replace(
-                '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/',
-                '',
-                $m[0],
-            ) ?? $m[0];
-
-        return preg_replace_callback('/<[A-Za-z][^>]*>/', $strip, $html) ?? $html;
+        return $this->replaceMatches(
+            '/<[A-Za-z][^>]*>/',
+            $html,
+            static fn (string $tag): string => preg_replace(self::INERT_ATTRIBUTE, '', $tag) ?? $tag,
+        );
     }
 
     /**
@@ -232,22 +236,44 @@ final readonly class DiffMarkup
         $actual = $this->identityValues($html);
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        $attribute = /** @param array<int|string, string> $match */
-            static function (array $match) use ($expected, $actual, &$seen): string {
-                $name = strtolower($match[2]);
-                $index = $seen[$name]++;
-                if (count($expected[$name]) !== count($actual[$name])) {
-                    return $match[0];
-                }
-                $quote = str_contains($match[0], '="') ? '"' : (str_contains($match[0], "='") ? "'" : '');
+        $attribute = static function (string $attribute) use ($expected, $actual, &$seen): string {
+            if (!preg_match(self::LIVE_ATTRIBUTE, $attribute, $match)) {
+                return $attribute;
+            }
+            $name = strtolower($match[2]);
+            $index = $seen[$name]++;
+            if (count($expected[$name]) !== count($actual[$name])) {
+                return $attribute;
+            }
+            $quote = str_contains($attribute, '="') ? '"' : (str_contains($attribute, "='") ? "'" : '');
 
-                return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
-            };
+            return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+        };
 
         return $this->mapLiveTags(
             $html,
-            static fn (string $tag): string => preg_replace_callback(self::LIVE_ATTRIBUTE, $attribute, $tag) ?? $tag,
+            fn (string $tag): string => $this->replaceMatches(self::LIVE_ATTRIBUTE, $tag, $attribute),
         );
+    }
+
+    /**
+     * `$subject` with each match of `$pattern` replaced by what `$replace` gives for it.
+     *
+     * @param string $pattern
+     * @param string $subject
+     * @param \Closure(string): string $replace
+     */
+    public function replaceMatches(string $pattern, string $subject, Closure $replace): string
+    {
+        preg_match_all($pattern, $subject, $matches, PREG_OFFSET_CAPTURE);
+        $out = '';
+        $at = 0;
+        foreach ($matches[0] as [$text, $offset]) {
+            $out .= substr($subject, $at, $offset - $at) . $replace($text);
+            $at = $offset + strlen($text);
+        }
+
+        return $out . substr($subject, $at);
     }
 
     /**
