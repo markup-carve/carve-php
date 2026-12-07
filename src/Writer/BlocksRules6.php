@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -188,13 +189,13 @@ trait BlocksRules6
     /**
      * C2-A-175: a node with no spelling of its own is its children, or its fallback.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function childrenOnly(array $node, string $path, string $prefix): void
+    private function childrenOnly(Node|array $node, string $path, string $prefix): void
     {
         $this->w->lose($path, Kinds::name($node), null);
         $fallback = $this->w->read->nodes($node, 'fallback');

@@ -93,7 +93,7 @@ trait TableWriterRules2
         $groups = [];
         foreach ($this->w->read->childList($node) as $at => $group) {
             $type = is_array($group) ? $this->w->read->kind($group) : null;
-            if (!is_array($group) || $type === null || !in_array($type, TableShape::GROUPS, true)) {
+            if ($type === null || !in_array($type, TableShape::GROUPS, true)) {
                 continue;
             }
             $children = $this->groupChildren($this->w->read->childList($group), "$path/children/$at");

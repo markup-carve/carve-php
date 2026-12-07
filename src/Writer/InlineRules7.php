@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
@@ -181,12 +182,12 @@ trait InlineRules7
     /**
      * The base and annotation lists of the ruby `$node` at `$key`, by path, in written order.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $key
      *
      * @return array<string, array<mixed>>
      */
-    private function rubyTexts(array $node, string $key): array
+    private function rubyTexts(Node|array $node, string $key): array
     {
         $lists = [];
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
@@ -283,13 +284,13 @@ trait InlineRules7
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function link(array $node, string $path, Context $c): string
+    private function link(Node|array $node, string $path, Context $c): string
     {
         $raw = $this->rawReference($node, $path, $c);
         if ($raw !== null) {
@@ -456,9 +457,9 @@ trait InlineRules7
      * C2-I-078, C2-I-079: a collapsed or shortcut reference whose key, its content, starts with a caret; the writer spells
      * that caret through the key.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function keyIsContent(array $node): bool
+    private function keyIsContent(Node|array $node): bool
     {
         $key = $this->read->string($node, 'key');
 

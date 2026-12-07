@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -32,11 +33,11 @@ trait InlineRules3
     ];
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return string|null
      */
-    private function simpleSpanSpelling(array $node): ?string
+    private function simpleSpanSpelling(Node|array $node): ?string
     {
         $type = $this->read->kind($node);
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
@@ -493,10 +494,10 @@ trait InlineRules3
     /**
      * Whether `$node` is or holds, outside brackets, an emphasis or strong of `$mark`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $mark
      */
-    private static function spellsBareMark(array $node, string $mark): bool
+    private static function spellsBareMark(Node|array $node, string $mark): bool
     {
         $read = new NodeRead();
         $type = $read->kind($node);
@@ -507,7 +508,7 @@ trait InlineRules3
             return false;
         }
         foreach ($read->childList($node) as $child) {
-            if (is_array($child) && self::spellsBareMark($child, $mark)) {
+            if (self::spellsBareMark($child, $mark)) {
                 return true;
             }
         }

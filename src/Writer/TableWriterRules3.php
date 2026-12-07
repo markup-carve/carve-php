@@ -44,15 +44,15 @@ trait TableWriterRules3
     /**
      * Whether a link or image of the row has a title with a backtick.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function titleTicks(array $node): bool
+    private function titleTicks(Node|array $node): bool
     {
         if (str_contains($this->w->read->string($node, 'tooltip') ?? '', '`')) {
             return true;
         }
         foreach ($this->w->read->childList($node) as $child) {
-            if (is_array($child) && $this->titleTicks($child)) {
+            if ($this->titleTicks($child)) {
                 return true;
             }
         }
@@ -64,13 +64,13 @@ trait TableWriterRules3
      * C2-B-169: a bare backtick run of one cell can pair with a run of a later cell of its line and hide the pipes
      * between them. The cells of a row that hold a backtick, up to two.
      *
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
      */
-    private function tickedCells(array $row): int
+    private function tickedCells(Node|array $row): int
     {
         $count = 0;
         foreach ($this->w->read->childList($row) as $cell) {
-            if (is_array($cell) && $this->holdsTick($cell) && ++$count >= 2) {
+            if ($this->holdsTick($cell) && ++$count >= 2) {
                 break;
             }
         }
@@ -86,11 +86,11 @@ trait TableWriterRules3
      * The cell behind the hidden pipe starts with a letter, a digit or a backtick of its text: a span or punctuation
      * there is compared again in the round, which can ask for more.
      *
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
      * @param string $path
      * @param array<int, string> $cells The first character written behind the hidden pipe, by cell.
      */
-    private function plainTicks(array $row, string $path, array $cells): bool
+    private function plainTicks(Node|array $row, string $path, array $cells): bool
     {
         $nodes = [];
         foreach ($this->spans->rows[$path] ?? $this->rowCells($row, $path) as [$cell]) {
@@ -165,29 +165,27 @@ trait TableWriterRules3
     }
 
     /**
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
      * @param string $path
      *
-     * @return \Generator<int, array{0: array<mixed>, 1: string}> Each cell and its path.
+     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Node|array<mixed>, 1: string}> Each cell and its path.
      */
-    private function rowCells(array $row, string $path): Generator
+    private function rowCells(Node|array $row, string $path): Generator
     {
         foreach ($this->w->read->childList($row) as $at => $cell) {
-            if (is_array($cell)) {
-                yield [$cell, $path . '/children/' . $at];
-            }
+            yield [$cell, $path . '/children/' . $at];
         }
     }
 
     /**
      * C2-W-065, C2-W-098: a row attribute glued to the closing pipe.
      *
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
      * @param string $path
      *
      * @return string
      */
-    private function rowAttributes(array $row, string $path): string
+    private function rowAttributes(Node|array $row, string $path): string
     {
         return BraceBlock::of($row);
     }

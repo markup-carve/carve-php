@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -153,9 +154,9 @@ trait TextFormatRules3
      * C2-I-074: a line comment runs to the line end as the bare parse reads it, so a `]` in it can close a bracket
      * before it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    protected function openComment(array $node): bool
+    protected function openComment(Node|array $node): bool
     {
         return $this->read->is($node, NodeType::Comment) && $this->read->string($node, 'form') === 'line';
     }
@@ -398,11 +399,11 @@ trait TextFormatRules3
     /**
      * The bare opening mark of emphasis or strong whose text starts with `}`, which spells a closer of that mark, or ''.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return string
      */
-    protected function openingCloser(array $node): string
+    protected function openingCloser(Node|array $node): string
     {
         $lead = $this->read->childList($node)[0] ?? null;
         $value = $this->read->is($lead, NodeType::Text) ? $this->read->string($lead, 'value') : null;

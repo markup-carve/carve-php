@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -149,10 +150,10 @@ trait WriteAuthoredReferences
     /**
      * C2-W-022 applies to the returned document, including one whose only block disappeared.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
+    private function withFinalLineFeed(Node|array $tree, WriteResult $written): WriteResult
     {
         return $this->nodeRead->is($tree, NodeType::Document) && $written->source === ''
             ? new WriteResult("\n", $written->diagnostics) : $written;
@@ -342,9 +343,9 @@ trait WriteAuthoredReferences
      * follows it, and a line no break shows without the quote markers the first line stands behind.
      *
      * @param string $authored
-     * @param array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
      */
-    private function authoredContent(string $authored, array $leaf): ?string
+    private function authoredContent(string $authored, Node|array $leaf): ?string
     {
         $range = $this->inlineRange($leaf);
         if ($range === null) {
@@ -403,9 +404,9 @@ trait WriteAuthoredReferences
      * its position is not known.
      *
      * @param string $source
-     * @param array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
      */
-    private function firstPrefix(string $source, array $leaf): ?string
+    private function firstPrefix(string $source, Node|array $leaf): ?string
     {
         $breaks = $this->lineBreaks($this->nodeRead->childList($leaf));
         if ($breaks === []) {
@@ -448,11 +449,11 @@ trait WriteAuthoredReferences
     /**
      * The bytes from the first inline node of `$leaf` to the end of its last.
      *
-     * @param array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
      *
      * @return array{int, int}|null
      */
-    private function inlineRange(array $leaf): ?array
+    private function inlineRange(Node|array $leaf): ?array
     {
         $children = array_values($this->nodeRead->childList($leaf));
         $head = $children[0] ?? null;

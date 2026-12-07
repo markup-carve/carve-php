@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -103,7 +104,7 @@ trait WriteUnspelledGroupChecks
      * `writtenInlines`). Where its text is not inert, the group also places no pair escape (C2-W-146) and reads back
      * from the local source. Null where a marked path is outside a top-level block.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result The local write.
@@ -113,7 +114,7 @@ trait WriteUnspelledGroupChecks
      * @return array<int, true>|null
      */
     private function unspelledKept(
-        array $tree,
+        Node|array $tree,
         ?array $layout,
         array $options,
         WriteResult $result,

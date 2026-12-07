@@ -563,12 +563,12 @@ trait RepairPlannerRules1
      * (`ControlLines::keepAbove()`) and the byte offsets only in the authored-block fallback, so the key leaves out the
      * source and holds the offsets relative to the block.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param array<mixed>|null $layout
      *
      * @return array<mixed>|null
      */
-    private static function retestLayoutKey(array $tree, ?array $layout): ?array
+    private static function retestLayoutKey(Node|array $tree, ?array $layout): ?array
     {
         $nodes = $layout['nodes'] ?? null;
         if (!is_array($nodes) || str_contains(serialize($tree), 'carve-lint-disable-next-line')) {

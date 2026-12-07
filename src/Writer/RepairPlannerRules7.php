@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -18,11 +19,11 @@ trait RepairPlannerRules7
      * `escapeContentConstruct`).
      *
      * @param string $path
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return array<array{string, int}>
      */
-    private function contentConstruct(string $path, array $node): array
+    private function contentConstruct(string $path, Node|array $node): array
     {
         $children = array_values($this->nodeRead->childList($node));
         $type = $this->nodeRead->kind($node);
@@ -420,9 +421,9 @@ trait RepairPlannerRules7
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private static function closer(NodeRead $nodeRead, array $node): string
+    private static function closer(NodeRead $nodeRead, Node|array $node): string
     {
         return match ($nodeRead->kind($node)) {
             NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',

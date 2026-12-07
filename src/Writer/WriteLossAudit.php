@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -423,11 +424,11 @@ trait WriteLossAudit
      * A lost child shifts later read-back siblings. An empty text node with a lost value and a lost structure have no
      * matching read-back node, so neither consumes an index in the key comparison.
      *
-     * @param array<mixed> $child
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $child
      * @param string $path
      * @param array<string, bool> $lost
      */
-    private function unreadReferenceChildWasOmitted(array $child, string $path, array $lost): bool
+    private function unreadReferenceChildWasOmitted(Node|array $child, string $path, array $lost): bool
     {
         return ($lost[$path] ?? false)
             || ($this->nodeRead->is($child, NodeType::Text) && $this->nodeRead->string($child, 'value') === ''
@@ -435,10 +436,10 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed> $read
      */
-    private function referenceKeyChanged(array $expected, array $read): bool
+    private function referenceKeyChanged(Node|array $expected, array $read): bool
     {
         return $this->nodeRead->is($expected, NodeType::Link)
             && in_array($this->nodeRead->string($expected, 'refForm'), ['collapsed', 'shortcut'], true)

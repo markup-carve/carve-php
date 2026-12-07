@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -655,11 +656,11 @@ trait WriteCheckInitialization
      * A note opener in every separate block can affect each block's local escape decisions.
      * A note in only one of several blocks does not change the rounds of its neighbors.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param array<mixed>|null $layout
      * @param string|null $parsed
      */
-    private function noteRoundSource(array $tree, ?array $layout, ?string $parsed): bool
+    private function noteRoundSource(Node|array $tree, ?array $layout, ?string $parsed): bool
     {
         if ($parsed === null || !$this->hasNoteOpener($parsed)) {
             return false;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
@@ -73,11 +74,11 @@ trait RepairPlannerRules5
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return array<int, array<mixed>>
      */
-    private static function childrenOf(NodeRead $nodeRead, array $node): array
+    private static function childrenOf(NodeRead $nodeRead, Node|array $node): array
     {
         return array_filter($nodeRead->childList($node), 'is_array');
     }

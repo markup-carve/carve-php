@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -553,10 +554,10 @@ trait WriteGroupPasses
      * C2-W-088 that a form reading back as the tree can still lack. `$written` is a spelling of the tree; without a
      * brace in it no opener stands in a text.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param string $written
      */
-    private function procedureRisk(array $tree, string $written): bool
+    private function procedureRisk(Node|array $tree, string $written): bool
     {
         return str_contains($written, '{') && $this->hasBracedCloserRisk($tree) && $this->hasPairMarkRisk($tree);
     }

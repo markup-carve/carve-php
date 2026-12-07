@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -182,7 +183,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param string $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int, true>> $localEscapes
@@ -191,7 +192,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $pairsOnly
      */
     private function checkedKindEligible(
-        array $tree,
+        Node|array $tree,
         WriteResult $result,
         string $parsed,
         array $localEscapes,
