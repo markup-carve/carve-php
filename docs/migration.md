@@ -350,8 +350,8 @@ render option and `parse()` throws `OptionError` for it.
 - The `codeBlockRenderer` option receives readonly nodes when it declares a readonly type or none.
 - A matcher transform reads the claimed node with `Claim::typedNode()`. `Claim::fallbackInlines()` gives the claimed
   inline content with each core inline extension lowered to its `ext-NAME` span, the form a readonly fallback holds
-  (C2-X-022). The claimed nodes it keeps retain their source positions. `Claim::copyNode()` and the engine node of a
-  claim are internal.
+  (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
+  `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
 - The `RenderHost` helpers (`blocks`, `inlines`, `plainText`) take the readonly nodes the callback received.
   `RenderHost::attributes()` takes a readonly node and an optional element name; `RenderHost::attribute()` is new and
   writes one escaped attribute value with the render's id prefix applied.

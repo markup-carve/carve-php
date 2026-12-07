@@ -4762,7 +4762,8 @@
     "MarkupCarve\\Carve\\Extension\\Claim": {
         "kind": "class",
         "modifiers": [
-            "final"
+            "final",
+            "readonly"
         ],
         "parent": null,
         "interfaces": [],
@@ -4770,9 +4771,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $engineNode, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n), ?MarkupCarve\\Carve\\Json\\TreeEncoder $encoder = NULL, ?array $quotes = NULL)",
-            "apply(MarkupCarve\\Carve\\Extension\\ClaimTransform $transform): ?MarkupCarve\\Carve\\Node",
-            "copyNode(): MarkupCarve\\Carve\\Node",
+            "__construct(string $form, string $name, array $source, MarkupCarve\\Carve\\Extension\\ClaimSite $site, ?array $quotes = NULL)",
             "divAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "divName(MarkupCarve\\Carve\\Ast\\Node $div): ?string",
             "divSourceOf(MarkupCarve\\Carve\\Ast\\Node $div, string $name): array",
@@ -4781,9 +4780,6 @@
         ],
         "properties": [
             "readonly ?array $quotes",
-            "readonly Closure $divSource",
-            "readonly Closure $sourceName",
-            "readonly MarkupCarve\\Carve\\Node $engineNode",
             "readonly array $source",
             "readonly string $form",
             "readonly string $name"
