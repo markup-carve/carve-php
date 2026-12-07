@@ -101,11 +101,11 @@ final class ReadbackPrint
     }
 
     /**
-     * The array form of a field value of a read-back node.
+     * The array forms the prints hash, which the steps that still walk arrays read a read-back node's fields in.
      */
-    public function fieldValue(mixed $value): mixed
+    public function arrays(): ReadonlyInput
     {
-        return $this->arrays->value($value);
+        return $this->arrays;
     }
 
     /**

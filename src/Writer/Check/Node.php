@@ -23,6 +23,14 @@ use MarkupCarve\Carve\Writer\ReadbackPrint;
 final class Node
 {
     /**
+     * The fields the array form of a read-back holds after the others, in their order; all but `children` come from the
+     * view's own properties.
+     *
+     * @var array<int, string>
+     */
+    private const ARRAY_LAST = ['children', 'type', 'value', 'pos'];
+
+    /**
      * The written array node, kept for repeated group writes.
      *
      * @var array<string, mixed>|null
@@ -189,8 +197,14 @@ final class Node
         foreach ((array)$node as $name => $field) {
             if ($field instanceof ReadonlyNode) {
                 $slots[$name] = [self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
-            } elseif (is_array($field) && self::isReadonlyList($field)) {
-                $list = array_map(fn (ReadonlyNode $child): self => self::view($child, $this->prints), $field);
+            } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
+                // The generated nodes hold lists of one element type.
+                $list = [];
+                foreach ($field as $child) {
+                    if ($child instanceof ReadonlyNode) {
+                        $list[] = self::view($child, $this->prints);
+                    }
+                }
                 if ($name === 'children') {
                     $children = $list;
                 } else {
@@ -243,33 +257,6 @@ final class Node
         }
 
         return true;
-    }
-
-    /**
-     * @phpstan-assert-if-true list<\MarkupCarve\Carve\Ast\Node> $field
-     *
-     * @param array<mixed> $field
-     */
-    private static function isReadonlyList(array $field): bool
-    {
-        if ($field === [] || !array_is_list($field)) {
-            return false;
-        }
-        foreach ($field as $item) {
-            if (!$item instanceof ReadonlyNode) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether a field of a readonly node holds a slot: a node, or a list of nodes.
-     */
-    private static function isSlot(mixed $field): bool
-    {
-        return $field instanceof ReadonlyNode || (is_array($field) && self::isReadonlyList($field));
     }
 
     /**
@@ -376,30 +363,31 @@ final class Node
         if ($this->written !== null) {
             return $this->written[$name] ?? null;
         }
-        if ($this->read === null) {
-            return $name === 'type' ? $this->kind : null;
+        if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
+            return $this->ownField($name);
         }
+        $field = $this->read !== null && property_exists($this->read, $name) ? $this->read->{$name} : null;
+        if (
+            $field === null || $field instanceof ReadonlyNode
+            || (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode)
+        ) {
+            return null;
+        }
+        $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->arrays()->value($field);
 
-        return match ($name) {
-            'type' => $this->kind,
-            'value' => $this->value,
-            'pos' => $this->start !== null && $this->end !== null ? $this->start << 32 | $this->end : null,
-            default => $this->readField($name),
-        };
+        return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
     }
 
     /**
-     * A field of a read-back other than its type, value and offsets, in the array form `fieldMap()` gives it.
+     * The type, value or offsets of a node that is not written, as its array form holds them.
      */
-    private function readField(string $name): mixed
+    private function ownField(string $name): NodeType|string|int|null
     {
-        $field = $this->read !== null && property_exists($this->read, $name) ? $this->read->{$name} : null;
-        if ($field === null || self::isSlot($field)) {
-            return null;
-        }
-        $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->fieldValue($field);
-
-        return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
+        return match ($name) {
+            'type' => $this->kind,
+            'value' => $this->read !== null ? $this->value : null,
+            default => $this->read !== null && $this->start !== null && $this->end !== null ? $this->start << 32 | $this->end : null,
+        };
     }
 
     public function string(string $name): ?string
@@ -429,36 +417,19 @@ final class Node
             return ['type' => $this->kind];
         }
 
-        return $this->readFields($this->read);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function readFields(ReadonlyNode $node): array
-    {
+        // A read-back gives its fields in the order of its array form, then its type, value and offsets.
         $fields = [];
-        $children = null;
-        foreach ((array)$node as $name => $field) {
-            if ($field === null || $name === 'value' || $name === 'pos' || self::isSlot($field)) {
-                continue;
-            }
-            $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->fieldValue($field);
-            if ($name === 'children') {
-                $children = $value;
-            } elseif ($value !== [] || !isset(TreeEncoder::OMIT_EMPTY[$name])) {
+        foreach ((array)$this->read as $name => $_) {
+            $value = in_array($name, self::ARRAY_LAST, true) ? null : $this->field($name);
+            if ($value !== null) {
                 $fields[$name] = $value;
             }
         }
-        if ($children !== null) {
-            $fields['children'] = $children;
-        }
-        $fields['type'] = $this->kind;
-        if ($this->value !== null) {
-            $fields['value'] = $this->value;
-        }
-        if ($this->start !== null && $this->end !== null) {
-            $fields['pos'] = $this->start << 32 | $this->end;
+        foreach (self::ARRAY_LAST as $name) {
+            $value = $this->field($name);
+            if ($value !== null) {
+                $fields[$name] = $value;
+            }
         }
 
         return $fields;
