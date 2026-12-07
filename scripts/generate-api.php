@@ -53,8 +53,17 @@ if ($unexpected !== []) {
 }
 foreach ($files as $file => $code) {
     if ($check) {
-        if (!is_file($file) || file_get_contents($file) !== $code) {
-            fwrite(STDERR, "$file is out of date: run php scripts/generate-api.php\n");
+        $current = is_file($file) ? (string) file_get_contents($file) : '';
+        if ($current !== $code) {
+            $have = explode("\n", $current);
+            $want = explode("\n", $code);
+            $line = 0;
+            while (($have[$line] ?? null) === ($want[$line] ?? null)) {
+                $line++;
+            }
+            fwrite(STDERR, "$file is out of date: run php scripts/generate-api.php\n"
+                . 'First difference at line ' . ($line + 1) . "\n  checked in: " . ($have[$line] ?? '(end of file)')
+                . "\n  generated:  " . ($want[$line] ?? '(end of file)') . "\n");
             exit(1);
         }
         continue;
