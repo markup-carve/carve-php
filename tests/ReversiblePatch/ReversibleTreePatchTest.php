@@ -32,7 +32,7 @@ final class ReversibleTreePatchTest extends TestCase
         self::assertIsArray($data);
         $out = [];
         foreach ($data['cases'] as $case) {
-            if ($case['kind'] === 'reversible-tree-patch' && isset($case['input']['before'])) {
+            if ($case['kind'] === 'reversible-tree-patch' && is_string($case['input']['before'] ?? null)) {
                 $out[$case['id']] = [$case];
             }
         }
@@ -49,6 +49,44 @@ final class ReversibleTreePatchTest extends TestCase
         $before = Carve::parse($case['input']['before']);
         $after = Carve::parse($case['input']['after']);
         $patch = ReversibleTreePatch::fromJson((string)json_encode(Carve::createReversibleTreePatch($before, $after)));
+        $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($before, $patch, 'forward'), $after));
+        $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse), $before));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function treeCases(): array
+    {
+        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/restore-capabilities.json'), true);
+        self::assertIsArray($data);
+        $out = [];
+        foreach ($data['cases'] as $case) {
+            if ($case['kind'] === 'reversible-tree-patch' && is_array($case['input']['before'] ?? null)) {
+                $out[$case['id']] = [$case];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $case
+     */
+    #[DataProvider('treeCases')]
+    public function testTreeCasesSummarizeAndReplay(array $case): void
+    {
+        $before = Carve::decodeTree((string)json_encode($case['input']['before']));
+        $after = Carve::decodeTree((string)json_encode($case['input']['after']));
+        $sorted = static function (array $records): array {
+            return array_map(static function (array $record): array {
+                ksort($record);
+
+                return $record;
+            }, $records);
+        };
+        $this->assertSame($sorted($case['expected']['summary']), $sorted(TreeFixture::summary($before, $after)));
+        $patch = Carve::createReversibleTreePatch($before, $after);
         $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($before, $patch, 'forward'), $after));
         $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse), $before));
     }
