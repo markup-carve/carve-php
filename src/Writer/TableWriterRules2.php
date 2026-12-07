@@ -18,11 +18,6 @@ use MarkupCarve\Carve\Resolve\TableGrid;
 trait TableWriterRules2
 {
     /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT = [NodeType::TableHead, NodeType::TableBody, NodeType::TableFoot];
-
-    /**
      * C2-W-002, C2-W-117: a group the written rows read back as another group, or not at all, is reported, so no
      * group is lost without a report (carve-js `reportUnread`).
      *
@@ -36,7 +31,7 @@ trait TableWriterRules2
     private function loseUnreadGroup(array $node, string $path, string $attributeLine, array $written): void
     {
         $groups = $this->writtenGroups($node, $path);
-        if ($groups === null || $groups === [] || self::plainGroups($groups)) {
+        if ($groups === null || $groups === [] || $this->shape->plainGroups($groups)) {
             return;
         }
         $source = ($attributeLine === '' ? '' : $attributeLine . "\n") . implode("\n", $written) . "\n";
@@ -47,7 +42,7 @@ trait TableWriterRules2
         $before = false;
         foreach ($sink->root->children ?? [] as $block) {
             // A comment before the first row reads back before the table.
-            if ($block->type !== 'comment') {
+            if ($block->kind !== NodeType::Comment) {
                 $table = $block;
 
                 break;
@@ -59,10 +54,10 @@ trait TableWriterRules2
 
             return;
         }
-        $read = self::readGroups($table);
+        $read = $this->readGroups($table);
         foreach ($groups as $k => [$type, $rows, $at, , $kinds, $lead]) {
             if (!isset($read[$k]) || [$read[$k][0], $read[$k][1]] !== [$type, $rows]) {
-                $this->w->lose($path . '/children/' . $at, $type, null);
+                $this->w->lose($path . '/children/' . $at, $type->value, null);
 
                 return;
             }
@@ -70,7 +65,7 @@ trait TableWriterRules2
                 continue;
             }
             // A comment before the first row of a group reads back at the end of the group above.
-            $this->w->lose($path . '/children/' . $at, $type, null);
+            $this->w->lose($path . '/children/' . $at, $type->value, null);
             $next = $groups[$k + 1] ?? null;
             if ($next !== null && $next[5] !== null && !str_starts_with($read[$k + 1][2] ?? '', 'c')) {
                 $this->w->lose($path . '/children/' . $next[2] . '/children/' . $next[5], 'comment', null);
@@ -80,7 +75,7 @@ trait TableWriterRules2
         }
         if (count($read) > count($groups)) {
             [$type, , $at] = $groups[count($groups) - 1];
-            $this->w->lose($path . '/children/' . $at, $type, null);
+            $this->w->lose($path . '/children/' . $at, $type->value, null);
         }
     }
 
@@ -91,25 +86,22 @@ trait TableWriterRules2
      * @param array<mixed> $node
      * @param string $path
      *
-     * @return array<array{0: string, 1: int, 2: int|string, 3: array<mixed>, 4: string, 5: int|string|null}>|null
+     * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: int, 3: array<array<mixed>>, 4: string, 5: int|null}>|null
      */
     private function writtenGroups(array $node, string $path): ?array
     {
         $groups = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $group) {
-            $type = is_array($group) ? $group['type'] ?? null : null;
-            if (
-                !is_array($group) || !$type instanceof NodeType
-                || !in_array($type, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)
-            ) {
+        foreach ($this->w->read->childList($node) as $at => $group) {
+            $type = is_array($group) ? $this->w->read->kind($group) : null;
+            if (!is_array($group) || $type === null || !in_array($type, TableShape::GROUPS, true)) {
                 continue;
             }
-            $children = $this->groupChildren(is_array($group['children'] ?? null) ? $group['children'] : [], "$path/children/$at");
+            $children = $this->groupChildren($this->w->read->childList($group), "$path/children/$at");
             if ($children === null) {
                 return null;
             }
             [$rows, $kinds, $lead] = $children;
-            $groups[] = [$type->value, count($rows), $at, $rows, $kinds, $lead];
+            $groups[] = [$type, count($rows), $at, $rows, $kinds, $lead];
         }
 
         return $groups;
@@ -118,10 +110,10 @@ trait TableWriterRules2
     /**
      * The rows of a group, its rows and comments in order (`r`, `c`), and the index of a comment before its first row.
      *
-     * @param array<mixed> $children
+     * @param array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      *
-     * @return array{0: array<mixed>, 1: string, 2: int|string|null}|null
+     * @return array{0: array<array<mixed>>, 1: string, 2: int|null}|null
      */
     private function groupChildren(array $children, string $path): ?array
     {
@@ -129,13 +121,16 @@ trait TableWriterRules2
         $kinds = '';
         $lead = null;
         foreach ($children as $r => $row) {
-            if (is_array($row) && ($row['type'] ?? null) === NodeType::Comment) {
+            if (!is_array($row)) {
+                continue;
+            }
+            if ($this->w->read->is($row, NodeType::Comment)) {
                 $kinds .= 'c';
                 $lead ??= $rows === [] ? $r : null;
 
                 continue;
             }
-            if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
+            if (!$this->w->read->is($row, NodeType::TableRow)) {
                 continue;
             }
             if ($this->w->lostAt("$path/children/$r")) {
@@ -149,57 +144,29 @@ trait TableWriterRules2
     }
 
     /**
-     * @return array<array{0: string, 1: int, 2: string}>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: string}>
      */
-    private static function readGroups(?Node $table): array
+    private function readGroups(?Node $table): array
     {
         $read = [];
-        if ($table === null || $table->type !== 'table') {
+        if ($table === null || $table->kind !== NodeType::Table) {
             return $read;
         }
         foreach ($table->children ?? [] as $group) {
-            if (in_array($group->kind, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)) {
+            if ($group->kind !== null && in_array($group->kind, TableShape::GROUPS, true)) {
                 $kinds = '';
                 foreach ($group->children ?? [] as $row) {
-                    $kinds .= $row->type === 'table_row' ? 'r' : ($row->type === 'comment' ? 'c' : '');
+                    $kinds .= match ($row->kind) {
+                        NodeType::TableRow => 'r',
+                        NodeType::Comment => 'c',
+                        default => '',
+                    };
                 }
-                $read[] = [$group->type, substr_count($kinds, 'r'), $kinds];
+                $read[] = [$group->kind, substr_count($kinds, 'r'), $kinds];
             }
         }
 
         return $read;
-    }
-
-    /**
-     * A body, or a head of header rows above one body that does not lead with a header row, reads back unchanged.
-     *
-     * @param array<array{0: string, 1: int, 2: int|string, 3: array<mixed>, 4: string, 5: int|string|null}> $groups
-     */
-    private static function plainGroups(array $groups): bool
-    {
-        foreach ($groups as $group) {
-            if ($group[5] !== null) {
-                return false;
-            }
-        }
-        $body = $groups[count($groups) - 1];
-        if ($body[0] !== 'table_body' || $body[1] === 0 || count($groups) > 2 || self::leadingHeaderRows([$body[3][0]]) > 0) {
-            return false;
-        }
-        if (count($groups) === 1) {
-            return true;
-        }
-        $head = $groups[0];
-        if ($head[0] !== 'table_head' || $head[1] === 0) {
-            return false;
-        }
-        foreach ($head[3] as $row) {
-            if (self::leadingHeaderRows([$row]) !== 1) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
@@ -215,7 +182,7 @@ trait TableWriterRules2
     {
         if ($this->spans !== null) {
             // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
-            if (self::writtenWidth($node, $path, $this->spans) !== count(is_array($node['columns'] ?? null) ? $node['columns'] : [])) {
+            if ($this->shape->writtenWidth($node, $path, $this->spans) !== count($this->w->read->columns($node))) {
                 $this->w->lose($path, 'table', 'columns');
             }
             foreach ($this->spans->unspelled as $at) {
@@ -224,14 +191,14 @@ trait TableWriterRules2
 
             return;
         }
-        if (!self::hasSpanFields($node)) {
+        if (!$this->shape->hasSpanFields($node)) {
             return;
         }
         $table = TreeDecoder::fromArray(['type' => NodeType::Table] + $node);
         if ($table === null) {
             return;
         }
-        $supplied = self::cells($table, $path);
+        $supplied = $this->cells($table, $path);
         $grid = TableGrid::of($table);
         $grid->deriveSpans();
         foreach ($supplied as [$cell, $at, $fields]) {
@@ -246,75 +213,18 @@ trait TableWriterRules2
     }
 
     /**
-     * The columns a parse of the written rows counts: the cells of the widest row, with the marks `$spans` adds.
-     *
-     * @param array<mixed> $node
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\SpanMarks $spans
-     */
-    private static function writtenWidth(array $node, string $path, SpanMarks $spans): int
-    {
-        $width = 0;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
-            if (!is_array($group) || ($group['type'] ?? null) === NodeType::Comment) {
-                continue;
-            }
-            foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $r => $row) {
-                if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
-                    continue;
-                }
-                $cells = $spans->rows[$path . '/children/' . $g . '/children/' . $r]
-                    ?? array_filter(is_array($row['children'] ?? null) ? $row['children'] : [], 'is_array');
-                $width = max($width, count($cells));
-            }
-        }
-
-        return $width;
-    }
-
-    /**
-     * Without a mark or a count there is no span to compare and no tree copy is
-     * needed. Plain wide tables otherwise duplicate every cell in JSON form.
-     *
-     * @param array<mixed> $table
-     */
-    private static function hasSpanFields(array $table): bool
-    {
-        foreach (is_array($table['children'] ?? null) ? $table['children'] : [] as $group) {
-            if (!is_array($group)) {
-                continue;
-            }
-            foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $row) {
-                if (!is_array($row)) {
-                    continue;
-                }
-                foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $cell) {
-                    if (
-                        is_array($cell) && (isset($cell['span']) || ($cell['colspan'] ?? 1) > 1
-                        || ($cell['rowspan'] ?? 1) > 1)
-                    ) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Node $table
      * @param string $path
      *
      * @return array<array{0: \MarkupCarve\Carve\Node, 1: string, 2: array<string, mixed>}> Each cell, its path and its
      *   fields as supplied.
      */
-    private static function cells(Node $table, string $path): array
+    private function cells(Node $table, string $path): array
     {
         $out = [];
         foreach ($table->children ?? [] as $g => $group) {
-            foreach ($group->type === 'comment' ? [] : $group->children ?? [] as $r => $row) {
-                foreach ($row->type === 'table_row' ? $row->children ?? [] : [] as $k => $cell) {
+            foreach ($group->kind === NodeType::Comment ? [] : $group->children ?? [] as $r => $row) {
+                foreach ($row->kind === NodeType::TableRow ? $row->children ?? [] : [] as $k => $cell) {
                     $out[] = [$cell, $path . '/children/' . $g . '/children/' . $r . '/children/' . $k, $cell->f];
                 }
             }
@@ -329,16 +239,15 @@ trait TableWriterRules2
      * @param array<mixed> $node
      * @param string $path
      *
-     * @return array<array{lead: string, segments: array<string>, tail: string}|string>
+     * @return array<\MarkupCarve\Carve\Writer\TableLine|string>
      */
     private function lines(array $node, string $path): array
     {
         $lines = [];
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->w->read->childList($node);
         $lastGroup = -1;
         foreach ($children as $g => $group) {
-            $type = is_array($group) ? $group['type'] ?? null : null;
-            if (in_array($type, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)) {
+            if ($this->w->read->isAny($group, TableShape::GROUPS)) {
                 $lastGroup = $g;
             }
         }
@@ -346,7 +255,7 @@ trait TableWriterRules2
             if (!is_array($group)) {
                 continue;
             }
-            if (($group['type'] ?? null) === NodeType::Comment) {
+            if ($this->w->read->is($group, NodeType::Comment)) {
                 $lines[] = $this->commentLine($group, $path . '/children/' . $g);
 
                 continue;
@@ -361,17 +270,18 @@ trait TableWriterRules2
      * @param array<mixed> $group
      * @param string $path
      * @param bool $last
-     * @param array<array{lead: string, segments: array<string>, tail: string}|string> $lines
+     * @param array<\MarkupCarve\Carve\Writer\TableLine|string> $lines
      *
      * @return void
      */
     private function group(array $group, string $path, bool $last, array &$lines): void
     {
-        $items = is_array($group['children'] ?? null) ? $group['children'] : [];
+        $items = $this->w->read->childList($group);
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
         $this->loseGroupFields($group, $path);
         // C2-W-136: beside a body key that `attrs` keeps, no `body-header-rows` is made and the marks stay.
-        $bodyHeaders = ($group['type'] ?? null) === NodeType::TableBody && !$this->keepsBodyKey ? self::leadingHeaderRows($items) : 0;
+        $bodies = $this->w->read->is($group, NodeType::TableBody) && !$this->keepsBodyKey;
+        $bodyHeaders = $bodies ? $this->shape->leadingHeaderRows($items) : 0;
         $this->blocked = $this->blockedMarks($items, $path);
         $rowIndex = 0;
         $lastAt = count($items) - 1;
@@ -379,7 +289,7 @@ trait TableWriterRules2
             if (!is_array($item)) {
                 continue;
             }
-            if (($item['type'] ?? null) === NodeType::Comment) {
+            if ($this->w->read->is($item, NodeType::Comment)) {
                 // C2-W-135: a comment that ends the last group is kept in it by an empty continuation row, which
                 // stands for the empty continuation rows recorded below the last row.
                 if ($last && $at === $lastAt) {
@@ -387,12 +297,12 @@ trait TableWriterRules2
                 }
                 $lines[] = $this->commentLine($item, $path . '/children/' . $at);
                 if ($last && $at === $lastAt) {
-                    $lines[] = ['lead' => '+', 'segments' => [' '], 'tail' => ''];
+                    $lines[] = new TableLine('+', [' ']);
                 }
 
                 continue;
             }
-            $head = ($group['type'] ?? null) === NodeType::TableHead;
+            $head = $this->w->read->is($group, NodeType::TableHead);
             foreach ($this->row($item, $path . '/children/' . $at, $head, $rowIndex < $bodyHeaders) as $line) {
                 $lines[] = $line;
             }
@@ -409,7 +319,7 @@ trait TableWriterRules2
     private function loseGroupFields(array $group, string $path): void
     {
         foreach (['attrs', 'lang', 'dir'] as $field) {
-            if (isset($group[$field])) {
+            if ($this->w->read->has($group, $field)) {
                 $this->w->lose($path, Kinds::name($group), $field);
             }
         }
@@ -418,7 +328,7 @@ trait TableWriterRules2
     /**
      * Removes the continuation rows of only empty fragments that end the last row written.
      *
-     * @param array<array{lead: string, segments: array<string>, tail: string}|string> $lines
+     * @param array<\MarkupCarve\Carve\Writer\TableLine|string> $lines
      *
      * @return void
      */
@@ -428,7 +338,7 @@ trait TableWriterRules2
         while ($at >= 0 && is_string($lines[$at])) {
             $at--;
         }
-        while ($at > 0 && is_array($lines[$at]) && $lines[$at]['lead'] === '+' && trim(implode('', $lines[$at]['segments'])) === '') {
+        while ($at > 0 && $lines[$at] instanceof TableLine && $lines[$at]->blankContinuation()) {
             array_splice($lines, $at, 1);
             $at--;
         }
@@ -444,10 +354,10 @@ trait TableWriterRules2
      */
     private function commentLine(array $comment, string $path): string
     {
-        if (($comment['form'] ?? 'line') !== 'line') {
+        if (($this->w->read->form($comment) ?? 'line') !== 'line') {
             $this->w->lose($path, 'comment', 'form');
         }
-        $value = rtrim(str_replace("\n", ' ', is_string($comment['value'] ?? null) ? $comment['value'] : ''), " \t");
+        $value = rtrim(str_replace("\n", ' ', $this->w->read->value($comment)), " \t");
 
         return $value === '' ? '%%' : '%% ' . $value;
     }
@@ -460,7 +370,7 @@ trait TableWriterRules2
      * @param bool $head
      * @param bool $bodyHeader
      *
-     * @return array<array{lead: string, segments: array<string>, tail: string}>
+     * @return array<\MarkupCarve\Carve\Writer\TableLine>
      */
     private function row(array $row, string $path, bool $head, bool $bodyHeader): array
     {
@@ -476,7 +386,7 @@ trait TableWriterRules2
         // C2-B-169, C2-W-088: a bare run of a cell that pairs with a run of a later cell reads as a code span, whose
         // opener reports the backtick kind of that cell, as the first read-back round would. A cell found again is
         // left to the rounds.
-        $ticked = $this->w->repairTrace === null && self::tickedCells($row) >= 2;
+        $ticked = $this->w->repairTrace === null && $this->tickedCells($row) >= 2;
         while ($ticked) {
             $cells = self::cellsPairedAcross([$first, ...self::continuedSegments($first, $continued, $height)]);
             if ($cells === [] || array_intersect_key($cells, $this->tickedCells) !== [] || !$this->plainTicks($row, $path, $cells)) {
@@ -489,7 +399,7 @@ trait TableWriterRules2
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start, [$cells, $first, $continued]);
         }
         $this->tickedCells = [];
-        if (self::titleTicks($row) && self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
+        if ($this->titleTicks($row) && self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
             $this->tickedTitles = true;
             $this->w->wrapPoints = $points;
             $this->w->wrapStarts = $starts;
@@ -502,9 +412,9 @@ trait TableWriterRules2
         }
         $tail = $this->rowAttributes($row, $path);
         $lines = [];
-        $lines[] = ['lead' => '|', 'segments' => $first, 'tail' => $tail];
+        $lines[] = new TableLine('|', $first, $tail);
         foreach (self::continuedSegments($first, $continued, $height) as $segments) {
-            $lines[] = ['lead' => '+', 'segments' => $segments, 'tail' => ''];
+            $lines[] = new TableLine('+', $segments);
         }
 
         return $lines;
@@ -530,12 +440,12 @@ trait TableWriterRules2
         $continued = [];
         // C2-L-020: the `<` marks that join the cell before them, which hold the `col` fragments of that cell.
         $marks = [];
-        foreach ($this->spans->rows[$path] ?? self::rowCells($row, $path) as $index => [$cell, $at]) {
-            if (($cell['span'] ?? null) === 'colspan' && !isset($this->blocked[$at])) {
+        foreach ($this->spans->rows[$path] ?? $this->rowCells($row, $path) as $index => [$cell, $at]) {
+            if ($this->w->read->span($cell) === 'colspan' && !isset($this->blocked[$at])) {
                 $marks[$index] = true;
             }
         }
-        foreach ($this->spans->rows[$path] ?? self::rowCells($row, $path) as $index => [$cell, $at]) {
+        foreach ($this->spans->rows[$path] ?? $this->rowCells($row, $path) as $index => [$cell, $at]) {
             if ($again !== null && !isset($again[0][$index])) {
                 $first[] = $again[1][$index];
                 if (isset($again[2][$index])) {

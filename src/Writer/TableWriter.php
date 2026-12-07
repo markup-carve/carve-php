@@ -27,10 +27,7 @@ final class TableWriter
      */
     private const VALIGN_MARKS = ['top' => '^', 'middle' => '~', 'bottom' => 'v'];
 
-    /**
-     * @var array<string>
-     */
-    private const GROUPS = ['table_head', 'table_body', 'table_foot'];
+    private TableShape $shape;
 
     /**
      * C2-W-145: the marks of the span counts of the table being written, or null where it needs none.
@@ -70,11 +67,6 @@ final class TableWriter
      * @var int
      */
     private const PERCENT_CACHE = 256;
-
-    /**
-     * @var array<string>
-     */
-    private const BODY_KEYS = ['body-rows', 'body-header-rows', 'body-header-cols'];
 
     /**
      * Width entries already written, by the bytes of the width.

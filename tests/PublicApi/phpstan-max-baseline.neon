@@ -1999,12 +1999,6 @@ parameters:
 			path: ../../src/Writer/TableWriter.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\TableWriter\:\:groups\(\) should return array\<array\{string, array\<array\<string, mixed\>\>\}\> but returns list\<array\{''table_body''\|''table_foot''\|''table_head'', list\<non\-empty\-array\<mixed\>\>\}\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/TableWriter.php
-
-		-
 			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Json\\TreeDecoder\:\:fromArray\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1

@@ -45,13 +45,13 @@ trait TableWriterRules3
      *
      * @param array<mixed> $node
      */
-    private static function titleTicks(array $node): bool
+    private function titleTicks(array $node): bool
     {
-        if (is_string($node['tooltip'] ?? null) && str_contains($node['tooltip'], '`')) {
+        if (str_contains($this->w->read->string($node, 'tooltip') ?? '', '`')) {
             return true;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && self::titleTicks($child)) {
+        foreach ($this->w->read->childList($node) as $child) {
+            if (is_array($child) && $this->titleTicks($child)) {
                 return true;
             }
         }
@@ -65,11 +65,11 @@ trait TableWriterRules3
      *
      * @param array<mixed> $row
      */
-    private static function tickedCells(array $row): int
+    private function tickedCells(array $row): int
     {
         $count = 0;
-        foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $cell) {
-            if (is_array($cell) && self::holdsTick($cell) && ++$count >= 2) {
+        foreach ($this->w->read->childList($row) as $cell) {
+            if (is_array($cell) && $this->holdsTick($cell) && ++$count >= 2) {
                 break;
             }
         }
@@ -92,18 +92,18 @@ trait TableWriterRules3
     private function plainTicks(array $row, string $path, array $cells): bool
     {
         $nodes = [];
-        foreach ($this->spans->rows[$path] ?? self::rowCells($row, $path) as [$cell]) {
+        foreach ($this->spans->rows[$path] ?? $this->rowCells($row, $path) as [$cell]) {
             $nodes[] = $cell;
         }
         foreach ($cells as $at => $char) {
-            $next = self::cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
-            $text = is_array($next) && ($next['type'] ?? null) === NodeType::Text;
+            $next = $this->cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
+            $text = $this->w->read->is($next, NodeType::Text);
             if (!ctype_alnum($char) && !($char === '`' && $text)) {
                 return false;
             }
         }
         foreach ($nodes as $index => $cell) {
-            if (RepairPlanner::gluedTicks($this->w->read, $cell) !== [] || (isset($cells[$index]) && !self::plainText($cell))) {
+            if (RepairPlanner::gluedTicks($this->w->read, $cell) !== [] || (isset($cells[$index]) && !$this->plainText($cell))) {
                 return false;
             }
         }
@@ -116,15 +116,14 @@ trait TableWriterRules3
      *
      * @param array<mixed> $cell
      */
-    private static function plainText(array $cell): bool
+    private function plainText(array $cell): bool
     {
-        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
-        if (count($blocks) !== 1) {
+        if (count($this->w->read->childList($cell)) !== 1) {
             return false;
         }
-        foreach (self::cellInlines($cell) as $child) {
-            $value = is_array($child) && ($child['type'] ?? null) === NodeType::Text ? $child['value'] ?? null : null;
-            if (!is_string($value) || preg_match('/[!$]`/', $value) === 1) {
+        foreach ($this->cellInlines($cell) as $child) {
+            $value = $this->w->read->is($child, NodeType::Text) ? $this->w->read->string($child, 'value') : null;
+            if ($value === null || preg_match('/[!$]`/', $value) === 1) {
                 return false;
             }
         }
@@ -135,28 +134,28 @@ trait TableWriterRules3
     /**
      * The inline nodes of the first block of a cell.
      *
-     * @return array<mixed>
+     * @param array<mixed>|null $cell
+     *
+     * @return array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node>
      */
-    private static function cellInlines(mixed $cell): array
+    private function cellInlines(?array $cell): array
     {
-        $block = is_array($cell) && is_array($cell['children'] ?? null) ? $cell['children'][0] ?? null : null;
-
-        return is_array($block) && is_array($block['children'] ?? null) ? $block['children'] : [];
+        return $this->w->read->childList($this->w->read->childList($cell)[0] ?? null);
     }
 
     /**
      * @param array<mixed> $node
      */
-    private static function holdsTick(array $node): bool
+    private function holdsTick(array $node): bool
     {
-        if (in_array($node['type'] ?? null, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
+        if ($this->w->read->isAny($node, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE)) {
             return true;
         }
-        if (is_string($node['value'] ?? null) && str_contains($node['value'], '`')) {
+        if (str_contains($this->w->read->value($node), '`')) {
             return true;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && self::holdsTick($child)) {
+        foreach ($this->w->read->childList($node) as $child) {
+            if (is_array($child) && $this->holdsTick($child)) {
                 return true;
             }
         }
@@ -170,9 +169,9 @@ trait TableWriterRules3
      *
      * @return \Generator<int, array{0: array<mixed>, 1: string}> Each cell and its path.
      */
-    private static function rowCells(array $row, string $path): Generator
+    private function rowCells(array $row, string $path): Generator
     {
-        foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $at => $cell) {
+        foreach ($this->w->read->childList($row) as $at => $cell) {
             if (is_array($cell)) {
                 yield [$cell, $path . '/children/' . $at];
             }
@@ -206,22 +205,20 @@ trait TableWriterRules3
      */
     private function cell(array $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers): array
     {
-        if (isset($cell['span'])) {
+        if ($this->w->read->span($cell) !== null) {
             return $this->mark($cell, $path, $head, $bodyHeader);
         }
-        $header = !$bodyHeader && ($cell['header'] ?? false) === true ? '=' : '';
+        $header = !$bodyHeader && $this->w->read->header($cell) ? '=' : '';
         $this->unspellable($cell, $path);
-        $prefix = $header . BraceBlock::of($cell, ['mark' => self::alignmentMark($cell), 'pipes' => true]);
-        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
+        $prefix = $header . BraceBlock::of($cell, ['mark' => $this->alignmentMark($cell), 'pipes' => true]);
+        $blocks = $this->w->read->childList($cell);
         $lines = $this->registerWraps($path, $below, $cell, $covers);
         $content = $this->content($blocks, $path, $this->tickedRow);
         $visibleContent = $this->w->repairTrace?->decode($content)['source'] ?? $content;
         $this->loseLeadingBlank($visibleContent, $blocks, $path);
 
-        $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
-        $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
-        $last = end($inlines);
-        $terminalHardBreak = is_array($last) && ($last['type'] ?? null) === NodeType::HardBreak;
+        $inlines = $this->w->read->childList($blocks[0] ?? null);
+        $terminalHardBreak = $this->w->read->is(end($inlines) ?: null, NodeType::HardBreak);
 
         return [$prefix, $this->escapedLead($this->fragments($content, $lines, $path, $terminalHardBreak, $blocks))];
     }
@@ -250,7 +247,7 @@ trait TableWriterRules3
      * by the text that holds it.
      *
      * @param string $content
-     * @param array<mixed> $blocks
+     * @param array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
      *
      * @return void
@@ -260,13 +257,11 @@ trait TableWriterRules3
         if ($content === '' || ($content[0] !== ' ' && $content[0] !== "\t")) {
             return;
         }
-        $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
-        $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
-        foreach ($inlines as $at => $inline) {
-            if (!is_array($inline) || ($inline['type'] ?? null) !== NodeType::Text) {
+        foreach ($this->w->read->childList($blocks[0] ?? null) as $at => $inline) {
+            if (!$this->w->read->is($inline, NodeType::Text)) {
                 break;
             }
-            if (Inline::str($inline, 'value') !== '') {
+            if ($this->w->read->value($inline) !== '') {
                 $this->w->lose($path . '/children/0/children/' . $at, 'text', 'value');
 
                 return;
@@ -278,10 +273,10 @@ trait TableWriterRules3
     /**
      * @param array<mixed> $cell
      */
-    private static function alignmentMark(array $cell): string
+    private function alignmentMark(array $cell): string
     {
-        $align = is_string($cell['align'] ?? null) ? (self::ALIGN_MARKS[$cell['align']] ?? '') : '';
-        $valign = is_string($cell['valign'] ?? null) ? (self::VALIGN_MARKS[$cell['valign']] ?? '') : '';
+        $align = self::ALIGN_MARKS[$this->w->read->align($cell) ?? ''] ?? '';
+        $valign = self::VALIGN_MARKS[$this->w->read->valign($cell) ?? ''] ?? '';
 
         return $valign === '' ? $align : ($align === '' ? '?' : $align) . $valign;
     }
@@ -297,18 +292,18 @@ trait TableWriterRules3
      */
     private function loseEmptyGroups(array $node, string $path): void
     {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
+        foreach ($this->w->read->childList($node) as $g => $group) {
             if (!is_array($group)) {
                 continue;
             }
             $at = $path . '/children/' . $g;
-            if (($group['type'] ?? null) !== NodeType::TableBody) {
+            if (!$this->w->read->is($group, NodeType::TableBody)) {
                 $this->w->lose($at, Kinds::name($group), null);
 
                 continue;
             }
             $this->loseGroupFields($group, $at);
-            foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $e => $entry) {
+            foreach ($this->w->read->childList($group) as $e => $entry) {
                 if (is_array($entry)) {
                     $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
                 }
@@ -330,7 +325,7 @@ trait TableWriterRules3
     {
         $this->markLoss($cell, $path, isset($this->blocked[$path]) ? $head || $bodyHeader : null);
 
-        return [$head ? '=' : '', [[$cell['span'] === 'colspan' ? '<' : '^']]];
+        return [$head ? '=' : '', [[$this->w->read->span($cell) === 'colspan' ? '<' : '^']]];
     }
 
     /**
@@ -349,25 +344,38 @@ trait TableWriterRules3
     private function markLoss(array $cell, string $path, ?bool $blockedHeader): void
     {
         if ($blockedHeader !== null) {
-            $field = ($cell['header'] ?? false) !== $blockedHeader ? 'header' : 'span';
+            $field = $this->w->read->header($cell) !== $blockedHeader ? 'header' : 'span';
             $this->w->lose($path, 'table_cell', $field);
-            $cell = ['children' => $cell['children'] ?? null];
         }
-        foreach ($cell as $field => $value) {
+        $lost = $blockedHeader === null ? $this->markField($cell) : null;
+        if ($lost !== null) {
+            $this->w->lose($path, 'table_cell', $lost);
+        }
+        foreach ($this->w->read->childList($cell) as $at => $block) {
+            $this->w->lose($path . '/children/' . $at, Kinds::name($block), null);
+        }
+    }
+
+    /**
+     * The first field of a mark cell, in node order, that its read-back does not keep: a mark reads back with `header`
+     * false, no children and no other field (C2-A-092).
+     *
+     * @param array<mixed> $cell
+     */
+    private function markField(array $cell): ?string
+    {
+        foreach ($this->w->read->fieldNames($cell) as $field) {
             $kept = match ($field) {
                 'type', 'pos', 'span', 'children' => true,
-                'header' => $value === false,
+                'header' => !$this->w->read->header($cell),
                 default => false,
             };
             if (!$kept) {
-                $this->w->lose($path, 'table_cell', (string)$field);
-
-                break;
+                return $field;
             }
         }
-        foreach (is_array($cell['children'] ?? null) ? $cell['children'] : [] as $at => $block) {
-            $this->w->lose($path . '/children/' . $at, Kinds::name($block), null);
-        }
+
+        return null;
     }
 
     /**
@@ -383,7 +391,7 @@ trait TableWriterRules3
     {
         $rows = [];
         foreach ($items as $at => $item) {
-            if (is_array($item) && ($item['type'] ?? null) === NodeType::TableRow) {
+            if (is_array($item) && $this->w->read->is($item, NodeType::TableRow)) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }
@@ -398,8 +406,8 @@ trait TableWriterRules3
         foreach ($rows as $rowPath => $row) {
             $current = [];
             $c = 0;
-            foreach ($this->spans->rows[$rowPath] ?? self::rowCells($row, (string)$rowPath) as [$cell, $cellPath]) {
-                $span = $cell['span'] ?? null;
+            foreach ($this->spans->rows[$rowPath] ?? $this->rowCells($row, (string)$rowPath) as [$cell, $cellPath]) {
+                $span = $this->w->read->span($cell);
                 $target = self::markTarget($span, $cover, [$previous, $current], [$r, $c]);
                 if ($target === null) {
                     if ($span !== null) {
@@ -431,8 +439,8 @@ trait TableWriterRules3
     private function hasMarks(array $rows): bool
     {
         foreach ($rows as $rowPath => $row) {
-            foreach ($this->spans->rows[$rowPath] ?? self::rowCells($row, (string)$rowPath) as [$cell]) {
-                if (isset($cell['span'])) {
+            foreach ($this->spans->rows[$rowPath] ?? $this->rowCells($row, (string)$rowPath) as [$cell]) {
+                if ($this->w->read->span($cell) !== null) {
                     return true;
                 }
             }
@@ -444,7 +452,7 @@ trait TableWriterRules3
     /**
      * The covering cell a mark at row `$r` and column `$c` joins, as TableBuilder::spanTarget() reads it, or null.
      *
-     * @param mixed $span
+     * @param string|null $span
      * @param array{row: array<int>, col: array<int>, colspan: array<int>, rowspan: array<int>} $cover
      * @param array{0: array<int, int>, 1: array<int, int>} $lines The covering cell of each column of the row above
      *   and of this row so far.
@@ -452,7 +460,7 @@ trait TableWriterRules3
      *
      * @return int|null
      */
-    private static function markTarget(mixed $span, array $cover, array $lines, array $at): ?int
+    private static function markTarget(?string $span, array $cover, array $lines, array $at): ?int
     {
         [$r, $c] = $at;
         if ($span === 'colspan') {
@@ -481,11 +489,11 @@ trait TableWriterRules3
     private function unspellable(array $cell, string $path): void
     {
         foreach (['scope', 'headerIds'] as $field) {
-            if (isset($cell[$field])) {
+            if ($this->w->read->has($cell, $field)) {
                 $this->w->lose($path, 'table_cell', $field);
             }
         }
-        if (($cell['valign'] ?? null) === 'baseline') {
+        if ($this->w->read->valign($cell) === 'baseline') {
             $this->w->lose($path, 'table_cell', 'valign');
         }
     }
@@ -505,7 +513,7 @@ trait TableWriterRules3
         if (!is_array($block)) {
             return '';
         }
-        $inlines = is_array($block['children'] ?? null) ? $block['children'] : [];
+        $inlines = array_filter($this->w->read->childList($block), 'is_array');
         $c = new Context();
         $c->writerState = $this->w;
         $c->inCell = true;
