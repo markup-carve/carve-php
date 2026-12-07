@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -11,12 +12,15 @@ use MarkupCarve\Carve\Ast\NodeType;
  * marks a parse reads back as that count. The rows are written from cells with the marks added; an added mark keeps
  * the path of its covering cell, so a loss names the supplied tree.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class SpanMarks
 {
     /**
-     * @param array<string, array<array{0: array<mixed>, 1: string}>> $rows The cells of each changed row, by row path.
+     * @param array<string, array<array{0: array<DecodedValue>, 1: string}>> $rows The cells
+     *   of each changed row, by row path.
      * @param array<string> $unspelled The paths of the cells whose row span has no spelling.
      */
     private function __construct(public readonly array $rows, public readonly array $unspelled)
@@ -24,39 +28,41 @@ final class SpanMarks
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $path
      *
      * @return self|null
      */
-    public static function of(array $node, string $path): ?self
+    public static function of(NodeRead $read, Node|array $node, string $path): ?self
     {
-        if (!self::implicit($node)) {
+        if (!self::implicit($read, $node)) {
             return null;
         }
         $rows = [];
         $unspelled = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
-            if (!is_array($group) || ($group['type'] ?? null) === NodeType::Comment) {
+        foreach ($read->childList($node) as $g => $group) {
+            if ($read->is($group, NodeType::Comment)) {
                 continue;
             }
-            self::group($group, $path . '/children/' . $g, $rows, $unspelled);
+            self::group($read, $group, $path . '/children/' . $g, $rows, $unspelled);
         }
 
         return new self($rows, $unspelled);
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      *
      * @return bool
      */
-    private static function implicit(array $node): bool
+    private static function implicit(NodeRead $read, Node|array $node): bool
     {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            foreach (is_array($group) && ($group['type'] ?? null) !== NodeType::Comment ? (array)($group['children'] ?? []) : [] as $row) {
-                foreach (is_array($row) && ($row['type'] ?? null) === NodeType::TableRow ? (array)($row['children'] ?? []) : [] as $cell) {
-                    if (is_array($cell) && (self::count($cell, 'colspan') > 1 || self::count($cell, 'rowspan') > 1)) {
+        foreach ($read->childList($node) as $group) {
+            foreach ($read->is($group, NodeType::Comment) ? [] : $read->childList($group) as $row) {
+                foreach ($read->is($row, NodeType::TableRow) ? $read->childList($row) : [] as $cell) {
+                    if (($read->colspan($cell) ?? 1) > 1 || ($read->rowspan($cell) ?? 1) > 1) {
                         return true;
                     }
                 }
@@ -64,17 +70,6 @@ final class SpanMarks
         }
 
         return false;
-    }
-
-    /**
-     * @param array<mixed> $cell
-     * @param string $field
-     *
-     * @return int
-     */
-    private static function count(array $cell, string $field): int
-    {
-        return is_int($cell[$field] ?? null) ? $cell[$field] : 1;
     }
 
     /**
@@ -90,23 +85,24 @@ final class SpanMarks
     /**
      * The cells of each row of one group with the marks of its counts, by the column counting of C2-B-172.
      *
-     * @param array<mixed> $group
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $group
      * @param string $path
-     * @param array<string, array<array{0: array<mixed>, 1: string}>> $rows
+     * @param array<string, array<array{0: array<DecodedValue>, 1: string}>> $rows
      * @param array<string> $unspelled
      *
      * @return void
      */
-    private static function group(array $group, string $path, array &$rows, array &$unspelled): void
+    private static function group(NodeRead $read, Node|array $group, string $path, array &$rows, array &$unspelled): void
     {
         // The row span from above that holds each column: the path of its cell, the rows it still takes, its width.
         $pending = [];
-        foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $r => $row) {
-            if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
+        foreach ($read->childList($group) as $r => $row) {
+            if (!$read->is($row, NodeType::TableRow)) {
                 continue;
             }
             $rowPath = $path . '/children/' . $r;
-            $cells = self::row($row, $rowPath, $pending, $unspelled);
+            $cells = self::row($read, $row, $rowPath, $pending, $unspelled);
             if ($cells !== null) {
                 $rows[$rowPath] = $cells;
             }
@@ -120,37 +116,41 @@ final class SpanMarks
     }
 
     /**
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $row
      * @param string $path
      * @param array<int, array{0: string, 1: int, 2: int}> $pending
      * @param array<string> $unspelled
      *
-     * @return array<array{0: array<mixed>, 1: string}>|null The cells with the marks, or null where it needs none.
+     * @return array<array{0: array<DecodedValue>, 1: string}>|null The cells with the
+     *   marks, or null where it needs none.
      */
-    private static function row(array $row, string $path, array &$pending, array &$unspelled): ?array
+    private static function row(NodeRead $read, Node|array $row, string $path, array &$pending, array &$unspelled): ?array
     {
         $out = [];
         $column = 0;
         $changed = false;
-        $cells = array_values(array_filter(is_array($row['children'] ?? null) ? $row['children'] : [], 'is_array'));
-        $keys = array_keys(array_filter(is_array($row['children'] ?? null) ? $row['children'] : [], 'is_array'));
+        // The table writer takes its cells as arrays until the writer input is readonly nodes (#6658, stage W2f).
+        $children = array_filter($read->childList($row), 'is_array');
+        $cells = array_values($children);
+        $keys = array_keys($children);
         foreach ($cells as $n => $cell) {
-            $changed = self::takePending($pending, $column, $out, $cell, $unspelled) || $changed;
+            $changed = self::takePending($read, $pending, $column, $out, $cell, $unspelled) || $changed;
             $at = $path . '/children/' . $keys[$n];
             $out[] = [$cell, $at];
-            if (($cell['span'] ?? null) === 'rowspan' && isset($pending[$column])) {
+            if ($read->span($cell) === 'rowspan' && isset($pending[$column])) {
                 $pending[$column][1]--;
             }
-            $colspan = self::count($cell, 'colspan');
-            $missing = self::addColumns($cells, $n, $colspan, $at, $out);
+            $colspan = $read->colspan($cell) ?? 1;
+            $missing = self::addColumns($read, $cells, $n, $colspan, $at, $out);
             $changed = $changed || $missing > 0;
-            $rowspan = self::count($cell, 'rowspan');
+            $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
                 $pending[$column] = [$at, $rowspan - 1, $colspan];
             }
             $column += 1 + $missing;
         }
-        $changed = self::takePending($pending, $column, $out, null, $unspelled) || $changed;
+        $changed = self::takePending($read, $pending, $column, $out, null, $unspelled) || $changed;
         // A row span that no cell of this row reaches has no place in it.
         foreach ($pending as $start => $held) {
             if ($start >= $column && $held[1] > 0) {
@@ -167,20 +167,21 @@ final class SpanMarks
     /**
      * Adds the `<` marks of the cell `$cells[$n]` that the tree does not hold behind it. Returns how many it added.
      *
-     * @param array<array<mixed>> $cells
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<int, array<DecodedValue>> $cells
      * @param int $n
      * @param int $colspan
      * @param string $at The path of the cell.
-     * @param array<array{0: array<mixed>, 1: string}> $out
+     * @param array<array{0: array<DecodedValue>, 1: string}> $out
      *
      * @return int
      */
-    private static function addColumns(array $cells, int $n, int $colspan, string $at, array &$out): int
+    private static function addColumns(NodeRead $read, array $cells, int $n, int $colspan, string $at, array &$out): int
     {
-        if (isset($cells[$n]['span'])) {
+        if ($read->has($cells[$n], 'span')) {
             return 0;
         }
-        $missing = $colspan - 1 - self::markedColumns($cells, $n, $colspan);
+        $missing = $colspan - 1 - self::markedColumns($read, $cells, $n, $colspan);
         for ($k = 0; $k < $missing; $k++) {
             $out[] = [self::mark('colspan'), $at];
         }
@@ -191,16 +192,17 @@ final class SpanMarks
     /**
      * How many of the `$colspan - 1` cells behind `$cells[$at]` are its marks.
      *
-     * @param array<array<mixed>> $cells
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<int, array<DecodedValue>> $cells
      * @param int $at
      * @param int $colspan
      *
      * @return int
      */
-    private static function markedColumns(array $cells, int $at, int $colspan): int
+    private static function markedColumns(NodeRead $read, array $cells, int $at, int $colspan): int
     {
         $held = 0;
-        while ($held < $colspan - 1 && ($cells[$at + 1 + $held]['span'] ?? null) === 'colspan') {
+        while ($held < $colspan - 1 && $read->span($cells[$at + 1 + $held] ?? null) === 'colspan') {
             $held++;
         }
 
@@ -210,19 +212,26 @@ final class SpanMarks
     /**
      * The marks of the row spans from above that hold the columns from `$column` on, before the cell `$next`.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<int, array{0: string, 1: int, 2: int}> $pending
      * @param int $column
-     * @param array<array{0: array<mixed>, 1: string}> $out
-     * @param array<mixed>|null $next
+     * @param array<array{0: array<DecodedValue>, 1: string}> $out
+     * @param array<DecodedValue>|null $next
      * @param array<string> $unspelled
      *
      * @return bool Whether a mark was added.
      */
-    private static function takePending(array &$pending, int &$column, array &$out, ?array $next, array &$unspelled): bool
-    {
+    private static function takePending(
+        NodeRead $read,
+        array &$pending,
+        int &$column,
+        array &$out,
+        ?array $next,
+        array &$unspelled,
+    ): bool {
         $added = false;
         // A `^` the tree holds at the column is the mark of its row, so none is added.
-        while (isset($pending[$column]) && $pending[$column][1] > 0 && ($next['span'] ?? null) !== 'rowspan') {
+        while (isset($pending[$column]) && $pending[$column][1] > 0 && $read->span($next) !== 'rowspan') {
             [$at, , $width] = $pending[$column];
             // A `^` below a cell of more than one column joins nothing, so that row span stays unspelled.
             if ($width === 1) {

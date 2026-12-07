@@ -256,7 +256,7 @@ trait WriteLossAudit
             $key = $type === NodeType::AbbreviationDef || $type === NodeType::LinkReferenceDefinition
                 ? $this->nodeRead->string($node, 'key') : null;
             if ($key !== null && $type === NodeType::AbbreviationDef) {
-                $w->abbreviations[$key] ??= Inline::str($node, 'expansion');
+                $w->abbreviations[$key] ??= $this->nodeRead->str($node, 'expansion');
             } elseif ($key !== null) {
                 $w->labels[$key] = true;
             }

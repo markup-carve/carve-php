@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
  * @internal
@@ -173,7 +172,7 @@ trait RepairPlannerRules8
      */
     private function probeOpener(array $candidate, array $item, string $path, int $end, int $first, string $closer): ?array
     {
-        $pos = TreeEncoder::offsets($item['pos'] ?? null);
+        $pos = $this->nodeRead->offsets($item);
         if ($pos === null) {
             return null;
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -39,7 +40,7 @@ final class FirstLine
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
-        $textFirst = is_array($first) && ($first['type'] ?? null) === NodeType::Text;
+        $textFirst = (new NodeRead())->is(is_array($first) || $first instanceof Node ? $first : null, NodeType::Text);
         if ($newline === false) {
             return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
@@ -131,8 +132,9 @@ final class FirstLine
     private static function children(array $children, bool &$hard = false): ?array
     {
         $hard = false;
+        $read = new NodeRead();
         foreach ($children as $at => $child) {
-            $type = is_array($child) ? $child['type'] ?? null : null;
+            $type = is_array($child) || $child instanceof Node ? $read->kind($child) : null;
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $hard = $type === NodeType::HardBreak;
 

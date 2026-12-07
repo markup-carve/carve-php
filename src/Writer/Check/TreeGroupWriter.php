@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
 use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteSession;
@@ -543,7 +544,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     private static function escapeLoneLinkBrackets(WriterState $w, array $group, array $tree): bool
     {
-        [$positions] = LinkFallback::positions($tree);
+        [$positions] = (new LinkFallback(new NodeRead()))->positions($tree);
         if ($positions === []) {
             return false;
         }

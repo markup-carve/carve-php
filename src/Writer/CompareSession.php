@@ -73,6 +73,8 @@ final class CompareSession
 
     private ?Options $parseOptions = null;
 
+    private NodeRead $read;
+
     /**
      * The node types below which `parts()` keeps no part, as `RepairPlanner::readPrints()`.
      *
@@ -83,6 +85,7 @@ final class CompareSession
     public function __construct(private TextWriteContext $text)
     {
         $this->trees = new WeakMap();
+        $this->read = new NodeRead();
         $this->arrays = new ReadonlyInput(kinds: true, readBack: true);
         $this->prints = new ReadbackPrint($this->arrays);
         $this->partStops = array_fill_keys(RepairPlanner::INLINE_CONTAINERS, true);
@@ -762,18 +765,17 @@ final class CompareSession
         }
         $owner = $tree;
         foreach (explode('/', trim(substr($path, 0, $cut), '/')) as $key) {
-            if ($key === '') {
-                continue;
+            if ($key !== '' && $owner !== null) {
+                $owner = $this->read->step($owner, $key);
             }
-            $owner = is_array($owner) ? ($owner[ctype_digit($key) ? (int)$key : $key] ?? null) : null;
         }
-        if (!is_array($owner) || !in_array($owner['type'] ?? null, self::CLOSING_MARK_NODES, true)) {
+        if (!$this->read->isAny($owner, self::CLOSING_MARK_NODES)) {
             return false;
         }
-        $children = is_array($owner['children'] ?? null) ? $owner['children'] : [];
+        $children = $this->read->childList($owner);
         $index = (int)substr($path, $cut + 10);
         $text = $children[$index] ?? null;
-        $value = is_array($text) && ($text['type'] ?? null) === NodeType::Text && is_string($text['value'] ?? null) ? $text['value'] : '';
+        $value = $this->read->is($text, NodeType::Text) ? $this->read->value($text) : '';
 
         return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
     }

@@ -322,7 +322,7 @@ trait InlineRules3
         foreach ($nodes as $k => $node) {
             $type = $this->read->kind(is_array($node) ? $node : null);
             if ($type === NodeType::Text) {
-                $value = self::str((array)$node, 'value');
+                $value = $this->read->str(is_array($node) ? $node : null, 'value');
                 $marks = $marks || strpbrk($value, '/*') !== false;
                 $at[$path . '/' . $k] = strlen($flat);
                 $flat .= $value;
@@ -375,7 +375,7 @@ trait InlineRules3
             $type = $this->read->kind(is_array($node) ? $node : null);
             if ($type === NodeType::Text) {
                 $c->flatAt[$path . '/' . $at] = strlen((string)$c->flat);
-                $c->flat .= self::str((array)$node, 'value');
+                $c->flat .= $this->read->str(is_array($node) ? $node : null, 'value');
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $c->flat .= "\n";
             } else {
@@ -567,11 +567,11 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = [];
-        for ($span = $nodes[$end] ?? null; is_array($span) && ($span['type'] ?? null) === NodeType::Code; $span = $nodes[$end] ?? null) {
+        for ($span = $nodes[$end] ?? null; is_array($span) && $this->read->is($span, NodeType::Code); $span = $nodes[$end] ?? null) {
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }
-            $value .= self::str($span, 'value');
+            $value .= $this->read->str($span, 'value');
             $last = $span;
             $end++;
             if (BraceBlock::of($span) !== '') {

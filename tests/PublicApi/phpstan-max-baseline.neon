@@ -1778,12 +1778,6 @@ parameters:
 			path: ../../src/Snippet/Expander.php
 
 		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Writer\\BlankLines\:\:node\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Writer/BlankLines.php
-
-		-
 			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$f \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
 			identifier: assign.propertyType
 			count: 1

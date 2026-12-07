@@ -214,7 +214,7 @@ final class LineEndBlanks
     private function cells(array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
     {
         $format = $formats[$path] ?? null;
-        $spans = SpanMarks::of($table, $path) !== null;
+        $spans = SpanMarks::of($this->read, $table, $path) !== null;
         if (TableWriter::writesDelimited($table, $format, $spans)) {
             return null;
         }

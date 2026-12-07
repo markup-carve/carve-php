@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -43,6 +44,9 @@ final class Kinds
      */
     public static function name(mixed $node): string
     {
+        if ($node instanceof Node) {
+            return $node->type()->value;
+        }
         $type = is_array($node) ? $node['type'] ?? null : null;
 
         return $type instanceof NodeType ? $type->value : (is_string($type) ? $type : '');

@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
 
@@ -362,7 +361,7 @@ trait WriteAuthoredReferences
         $text = '';
         $at = $from;
         foreach ($breaks as $node) {
-            $pos = TreeEncoder::offsets($node['pos'] ?? null);
+            $pos = $this->nodeRead->offsets($node);
             if ($pos === null || $pos[0] < $at) {
                 return null;
             }
@@ -412,7 +411,7 @@ trait WriteAuthoredReferences
         if ($breaks === []) {
             return '';
         }
-        $first = TreeEncoder::offsets($breaks[0]['pos'] ?? null);
+        $first = $this->nodeRead->offsets($breaks[0]);
         if ($first === null) {
             return null;
         }
@@ -458,8 +457,8 @@ trait WriteAuthoredReferences
         $children = array_values($this->nodeRead->childList($leaf));
         $head = $children[0] ?? null;
         $tail = $children[count($children) - 1] ?? null;
-        $first = is_array($head) ? TreeEncoder::offsets($head['pos'] ?? null) : null;
-        $last = is_array($tail) ? TreeEncoder::offsets($tail['pos'] ?? null) : null;
+        $first = $this->nodeRead->offsets($head);
+        $last = $this->nodeRead->offsets($tail);
 
         return $first === null || $last === null || $last[1] < $first[0] ? null : [$first[0], $last[1]];
     }

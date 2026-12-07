@@ -560,7 +560,7 @@ trait InlineRules2
                 break;
             }
             if ($nextType === NodeType::Text) {
-                $value = self::str((array)$node, 'value');
+                $value = $this->read->str(is_array($node) ? $node : null, 'value');
                 $break = strpos($value, "\n");
                 $fragment = $break === false ? $value : substr($value, 0, $break);
                 $spelled = $this->w->text->escape($fragment, $probe, $break === false ? -1 : 10);

@@ -505,7 +505,7 @@ trait InlineRules8
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
             return;
         }
-        if (!self::nameTakesWhole(self::str($node, $field), $this->read->value($following))) {
+        if (!self::nameTakesWhole($this->read->str($node, $field), $this->read->value($following))) {
             $this->w->lose($path . '/' . ($at + 1), 'text', 'value');
         }
     }
