@@ -30,6 +30,26 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Ast\\EditorChange": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $from, int $to, string $insert)"
+        ],
+        "properties": [
+            "readonly int $from",
+            "readonly int $to",
+            "readonly string $insert"
+        ]
+    },
     "MarkupCarve\\Carve\\Ast\\EditorChangeError": {
         "kind": "class",
         "modifiers": [

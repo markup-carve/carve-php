@@ -47,6 +47,8 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
     array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
     the array options of `Engine` read.
+12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
+    of arrays. The snapshot it returns keeps its array shape for now.
 
 ## New
 

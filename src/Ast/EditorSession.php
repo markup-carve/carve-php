@@ -90,7 +90,7 @@ final class EditorSession
      *
      * @phpstan-return Snapshot
      *
-     * @param array<mixed> $changes
+     * @param array<\MarkupCarve\Carve\Ast\EditorChange> $changes In source order, not overlapping.
      *
      * @throws \MarkupCarve\Carve\Ast\EditorChangeError
      *
@@ -106,14 +106,11 @@ final class EditorSession
         $cursor = 0;
         $parts = [];
         $validated = [];
-        foreach ($changes as $change) {
-            if (
-                !is_array($change) || !is_int($change['from'] ?? null) || !is_int($change['to'] ?? null)
-                || !is_string($change['insert'] ?? null) || $change['from'] < $cursor
-                || $change['to'] < $change['from'] || $change['to'] > strlen($old)
-            ) {
+        foreach ($changes as $edit) {
+            if ($edit->from < $cursor || $edit->to < $edit->from || $edit->to > strlen($old)) {
                 throw new EditorChangeError('Invalid or overlapping editor change.');
             }
+            $change = ['from' => $edit->from, 'to' => $edit->to, 'insert' => $edit->insert];
             foreach ([$change['from'], $change['to']] as $at) {
                 if ($at < strlen($old) && (ord($old[$at]) & 0xc0) === 0x80) {
                     throw new EditorChangeError('Editor change splits a UTF-8 scalar.');

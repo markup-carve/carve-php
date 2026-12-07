@@ -181,6 +181,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Writer\WriteResult' => 'result',
         'MarkupCarve\Carve\Import\ImportResult' => 'result',
         'MarkupCarve\Carve\Ast\EditorSession' => 'editor',
+        'MarkupCarve\Carve\Ast\EditorChange' => 'editor',
         'MarkupCarve\Carve\Diagnostics\Diagnostic' => 'result',
         'MarkupCarve\Carve\Diagnostics\Severity' => 'result',
         'MarkupCarve\Carve\Diagnostics\Channel' => 'result',

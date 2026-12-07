@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\EditorChange;
 use MarkupCarve\Carve\Ast\EditorChangeError;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
@@ -22,11 +23,11 @@ final class EditorChangeErrorTest extends TestCase
     public static function refusedChanges(): array
     {
         return [
-            'not a list' => [['a' => ['from' => 0, 'to' => 0, 'insert' => 'x']]],
-            'range past the end' => [[['from' => 0, 'to' => 9, 'insert' => '']]],
-            'out of order' => [[['from' => 2, 'to' => 2, 'insert' => 'x'], ['from' => 0, 'to' => 0, 'insert' => 'y']]],
-            'splits a scalar' => [[['from' => 1, 'to' => 1, 'insert' => 'x']]],
-            'invalid UTF-8 insert' => [[['from' => 0, 'to' => 0, 'insert' => "\xff"]]],
+            'not a list' => [['a' => new EditorChange(0, 0, 'x')]],
+            'range past the end' => [[new EditorChange(0, 9, '')]],
+            'out of order' => [[new EditorChange(2, 2, 'x'), new EditorChange(0, 0, 'y')]],
+            'splits a scalar' => [[new EditorChange(1, 1, 'x')]],
+            'invalid UTF-8 insert' => [[new EditorChange(0, 0, "\xff")]],
         ];
     }
 
