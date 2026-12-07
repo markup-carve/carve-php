@@ -105,7 +105,7 @@ trait InlineRules3
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following);
         }
-        if ($followingType === $type && self::gluesSpan($type, $following)) {
+        if ($followingType === $type && is_array($following) && self::gluesSpan($type, $following)) {
             $after = 0x7B;
         }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
@@ -133,11 +133,11 @@ trait InlineRules3
      * Whether `$following`, of the same kind as the node before it, is a non-empty span the node glues to.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param mixed $following
+     * @param array<mixed> $following
      */
-    private static function gluesSpan(?NodeType $type, mixed $following): bool
+    private static function gluesSpan(?NodeType $type, array $following): bool
     {
-        return isset(self::PAIRED[$type->value ?? '']) && is_array($following) && ($following['children'] ?? []) !== [];
+        return isset(self::PAIRED[$type->value ?? '']) && ($following['children'] ?? []) !== [];
     }
 
     /**
