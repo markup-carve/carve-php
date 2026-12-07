@@ -121,7 +121,7 @@ final class TableAssessment
      */
     private function fallbacks(Node $row, array $columns): void
     {
-        foreach ($row->children ?? [] as $at => $cell) {
+        foreach (array_values($row->children ?? []) as $at => $cell) {
             if (isset($cell->f['span'])) {
                 continue;
             }

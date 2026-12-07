@@ -2284,7 +2284,7 @@ final class DataRules
     }
 
     /**
-     * @param array<string, mixed> $expr
+     * @param array<mixed> $expr
      */
     private function lookupSimpleKey(array $expr): ?string
     {

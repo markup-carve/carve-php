@@ -58,13 +58,13 @@ final class PlusEvent
     /**
      * The plus forms of each readonly document a typed parse made.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<int, self>>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<self>>|null
      */
     private static ?WeakMap $typed = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param array<int, self> $events
+     * @param array<self> $events
      */
     public static function remember(Document $doc, array $events): void
     {

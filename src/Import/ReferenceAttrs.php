@@ -160,7 +160,7 @@ final class ReferenceAttrs
                 unset($value[self::FIELD]);
                 [$key, $read] = $this->given[$id];
                 if (!isset($kept[$key])) {
-                    $value = self::withDefinition($value, $read);
+                    $value = self::withDefinition(ReferenceForms::checkedBlocks([$value])[0], $read);
                 }
             }
             $this->restore($value, $kept);

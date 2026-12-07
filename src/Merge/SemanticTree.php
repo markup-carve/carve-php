@@ -61,10 +61,10 @@ final class SemanticTree
     /**
      * Whether a revision keeps every text anchor of a base run whose soft breaks it removed.
      *
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $base
+     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $revision
      *
-     * @return array<null|bool|int|float|string|array<mixed>|\stdClass>
+     * @return array<int, null|bool|int|float|string|array<mixed>|\stdClass>
      */
     public static function bridged(array $base, array $revision): array
     {

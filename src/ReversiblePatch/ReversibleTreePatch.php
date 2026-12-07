@@ -26,8 +26,8 @@ final readonly class ReversibleTreePatch implements JsonSerializable
     private const FINGERPRINT = '/^sha256:[0-9a-f]{64}$/D';
 
     /**
-     * @param array<array<string, mixed>|\stdClass> $forward The operations from the before tree to the after tree.
-     * @param array<array<string, mixed>|\stdClass> $inverse The operations from the after tree back to the before tree.
+     * @param array<array<mixed>|\stdClass> $forward The operations from the before tree to the after tree.
+     * @param array<array<mixed>|\stdClass> $inverse The operations from the after tree back to the before tree.
      * @param string $beforeFingerprint
      * @param string $afterFingerprint
      * @param int $version
@@ -111,7 +111,16 @@ final readonly class ReversibleTreePatch implements JsonSerializable
             if (!is_array($value) || !array_is_list($value)) {
                 throw new CarveReversiblePatchError('/' . $field, ReversiblePatchReason::InvalidPatch);
             }
-            $fields[$field] = $value;
+            $operations = [];
+            foreach ($value as $index => $operation) {
+                if (!is_array($operation) && !$operation instanceof stdClass) {
+                    $at = TreePatch::malformedField($operation) ?? 'op';
+
+                    throw new CarveReversiblePatchError('/' . $field . '/' . $index . '/' . $at, ReversiblePatchReason::InvalidPatch);
+                }
+                $operations[] = $operation;
+            }
+            $fields[$field] = $operations;
         }
 
         return new self($fields['forward'], $fields['inverse'], $fields['beforeFingerprint'], $fields['afterFingerprint']);
@@ -120,8 +129,8 @@ final readonly class ReversibleTreePatch implements JsonSerializable
     /**
      * @return array{
      *     version: int,
-     *     forward: array<array<string, mixed>|\stdClass>,
-     *     inverse: array<array<string, mixed>|\stdClass>,
+     *     forward: array<array<mixed>|\stdClass>,
+     *     inverse: array<array<mixed>|\stdClass>,
      *     beforeFingerprint: string,
      *     afterFingerprint: string,
      * }
@@ -140,8 +149,8 @@ final readonly class ReversibleTreePatch implements JsonSerializable
     /**
      * @return array{
      *     version: int,
-     *     forward: array<array<string, mixed>|\stdClass>,
-     *     inverse: array<array<string, mixed>|\stdClass>,
+     *     forward: array<array<mixed>|\stdClass>,
+     *     inverse: array<array<mixed>|\stdClass>,
      *     beforeFingerprint: string,
      *     afterFingerprint: string,
      * }
@@ -152,7 +161,7 @@ final readonly class ReversibleTreePatch implements JsonSerializable
     }
 
     /**
-     * @return array<array<string, mixed>|\stdClass>
+     * @return array<array<mixed>|\stdClass>
      */
     public function operations(PatchDirection $direction): array
     {

@@ -50,7 +50,7 @@ final class ParseSession
     public readonly Findings $findings;
 
     /**
-     * @var array<\MarkupCarve\Carve\Block\Frame>
+     * @var array<int, \MarkupCarve\Carve\Block\Frame>
      */
     private array $stack = [];
 

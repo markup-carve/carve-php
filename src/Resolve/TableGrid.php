@@ -180,7 +180,7 @@ final class TableGrid
         $taken = [];
         $pending = [];
         for ($r = 0; $r < $limit; $r++) {
-            $cells = $this->rows[$r][0]->children ?? [];
+            $cells = array_values($this->rows[$r][0]->children ?? []);
             $c = 0;
             foreach ($cells as $at => $cell) {
                 if ($cell->kind !== NodeType::TableCell) {

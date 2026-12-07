@@ -65,7 +65,7 @@ final class TableHeadMarks
             return $alignments;
         }
         foreach ($rows as $row) {
-            foreach ($row->children ?? [] as $at => $cell) {
+            foreach (array_values($row->children ?? []) as $at => $cell) {
                 $align = $cell->f['align'] ?? null;
                 if (!isset($alignments[$at]) && is_string($align)) {
                     $alignments[$at] = $align;
@@ -110,7 +110,7 @@ final class TableHeadMarks
         $fromHead = $this->align;
         $alignments = [];
         $columns = $table->f['columns'] ?? [];
-        foreach (is_array($columns) ? $columns : [] as $at => $column) {
+        foreach (is_array($columns) ? array_values($columns) : [] as $at => $column) {
             $own = $column instanceof Node ? $column->f['align'] ?? $column->f['resolvedAlign'] ?? null : null;
             $align = $fromHead[$at] ?? $own;
             if (is_string($align)) {

@@ -126,9 +126,9 @@ final class TablePreservation
      */
     private static function renderSettings(array $options): Options
     {
-        $normalize = Closure::bind(static fn (array $o): array => Engine::normalize($o), null, Engine::class);
+        $normalize = Closure::bind(static fn (): array => Engine::normalize($options), null, Engine::class);
 
-        return Options::from($normalize($options), ['parse', 'resolve', 'render']);
+        return Options::from($normalize(), ['parse', 'resolve', 'render']);
     }
 
     /**

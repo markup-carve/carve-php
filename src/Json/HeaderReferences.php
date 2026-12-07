@@ -29,11 +29,16 @@ final class HeaderReferences
         if (($node->type ?? null) !== 'table_cell') {
             return;
         }
-        if (($node->header ?? false) === true && is_string($node->attrs->id ?? null)) {
-            $this->headers[$node->attrs->id] = true;
+        $attrs = $node->attrs ?? null;
+        $id = $attrs instanceof stdClass ? $attrs->id ?? null : null;
+        if (($node->header ?? false) === true && is_string($id)) {
+            $this->headers[$id] = true;
         }
-        foreach ($node->headerIds ?? [] as $at => $id) {
-            $this->references[] = [(string)$id, $path . '/headerIds/' . $at];
+        $ids = $node->headerIds ?? null;
+        foreach (is_array($ids) ? $ids : [] as $at => $headerId) {
+            if (is_string($headerId)) {
+                $this->references[] = [$headerId, $path . '/headerIds/' . $at];
+            }
         }
     }
 

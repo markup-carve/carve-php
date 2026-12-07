@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\LayoutError;
@@ -98,7 +99,7 @@ final class SourcePatcher
     {
         $decoded = json_decode(Carve::encodeTree($tree), true, 100000, JSON_THROW_ON_ERROR);
 
-        return is_array($decoded) ? $decoded : [];
+        return is_array($decoded) ? ReferenceForms::checkedBlocks([$decoded])[0] : [];
     }
 
     /**

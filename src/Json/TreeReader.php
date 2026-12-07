@@ -852,15 +852,15 @@ final class TreeReader
     private static function rowspans(stdClass $group, string $path): void
     {
         $rows = [];
-        foreach ($group->children ?? [] as $r => $row) {
-            if (($row->type ?? null) === 'table_row') {
+        foreach (self::list($group->children ?? null) as $r => $row) {
+            if ($row instanceof stdClass && ($row->type ?? null) === 'table_row') {
                 $rows[] = [$row, $r];
             }
         }
         foreach ($rows as $offset => [$row, $r]) {
-            $cells = $row->children ?? [];
+            $cells = self::list($row->children ?? null);
             foreach ($cells as $c => $cell) {
-                if (isset($cell->span)) {
+                if (!$cell instanceof stdClass || isset($cell->span)) {
                     continue;
                 }
                 $cellPath = $path . '/children/' . $r . '/children/' . $c;
@@ -902,6 +902,16 @@ final class TreeReader
         return $count;
     }
 
+    /**
+     * The items of a JSON array by index; anything else has none.
+     *
+     * @return array<int, mixed>
+     */
+    private static function list(mixed $value): array
+    {
+        return is_array($value) ? array_values($value) : [];
+    }
+
     private static function spanOf(mixed $cell): ?string
     {
         return $cell instanceof stdClass && is_string($cell->span ?? null) ? $cell->span : null;
@@ -916,7 +926,10 @@ final class TreeReader
     {
         $count = 0;
         $total = count($rows);
-        for ($next = $offset + 1; $next < $total && self::spanOf(($rows[$next][0]->children ?? [])[$at] ?? null) === 'rowspan'; $next++) {
+        for ($next = $offset + 1; $next < $total; $next++) {
+            if (self::spanOf(self::list($rows[$next][0]->children ?? null)[$at] ?? null) !== 'rowspan') {
+                break;
+            }
             $count++;
         }
 

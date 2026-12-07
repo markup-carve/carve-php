@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\LayoutError;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -138,7 +139,7 @@ final class SourcePlanner
     {
         $isolated = ['children' => [$this->targetChildren[$index]]] + $this->target;
         unset($isolated['srcByteLength'], $isolated['pos']);
-        $result = Engine::writeWithDiagnostics($isolated, null, $this->options);
+        $result = Engine::writeWithDiagnostics(ReferenceForms::checkedBlocks([$isolated])[0], null, $this->options);
         $refused = Writer::refusing($result->diagnostics);
         if ($refused !== []) {
             throw new CarveWriteError($result->diagnostics);

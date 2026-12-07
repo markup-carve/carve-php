@@ -568,7 +568,7 @@ final class HtmlImporter
     }
 
     /**
-     * @param array<string, mixed> $document
+     * @param array<mixed> $document
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      */

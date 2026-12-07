@@ -78,7 +78,7 @@ final class TableCells
      */
     private function markerSpans(Node $row, string $path, ColumnCover $covered): array
     {
-        $cells = $row->children ?? [];
+        $cells = array_values($row->children ?? []);
         $marked = false;
         foreach ($cells as $cell) {
             $marked = $marked || isset($cell->f['span']);

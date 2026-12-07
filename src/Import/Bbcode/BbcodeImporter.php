@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 
@@ -88,7 +89,9 @@ final class BbcodeImporter
         return HtmlImporter::import(
             $html,
             ['rawHtml' => false] + array_intersect_key($options, ['strictLosses' => true, 'allowLosses' => true, 'maxLosses' => true]),
-            finish: static fn (array $children): array => self::tightLists(HubImporter::commentEmptyBodies($children)),
+            finish: static fn (array $children): array => ReferenceForms::checkedBlocks(
+                self::tightLists(HubImporter::commentEmptyBodies($children)),
+            ),
             // The HTML is generated here; its byte positions do not locate the BBCode input.
             report: static fn (array $diagnostics): array => array_merge(
                 $findings,
