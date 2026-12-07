@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 
 /**
@@ -98,13 +99,7 @@ final class Extensions
             if (is_int($origin) && isset($copies[$origin])) {
                 $copy->layout['snippetOriginScope'] = spl_object_id($copies[$origin]);
             }
-            // C2-A-173: a placed node of the copy stands for the copy of its authored node, where the copy holds one.
-            if ($copy->standsFor !== null) {
-                $copy->standsFor = $copies[spl_object_id($copy->standsFor)] ?? $copy->standsFor;
-            }
-            if ($copy->replacesUse !== null) {
-                $copy->replacesUse = $copies[spl_object_id($copy->replacesUse)] ?? $copy->replacesUse;
-            }
+            Placement::remap($copy, $copies);
         }
 
         return $out;
@@ -121,7 +116,7 @@ final class Extensions
     {
         $out = clone $node;
         $copies[spl_object_id($node)] = $out;
-        if (is_int($out->layout['snippetOriginScope'] ?? null) || $out->standsFor !== null || $out->replacesUse !== null) {
+        if (is_int($out->layout['snippetOriginScope'] ?? null) || Placement::isLinked($out)) {
             $linked[] = $out;
         }
         if ($node->children !== null) {
@@ -158,11 +153,9 @@ final class Extensions
                 return false;
             }
         }
-        $own = get_object_vars($a);
-        $other = get_object_vars($b);
-        // The snippet placement links of a copy point into that copy (C2-A-173), never at the same object.
+        $own = Placement::withoutLinks(get_object_vars($a));
+        $other = Placement::withoutLinks(get_object_vars($b));
         unset($own['children'], $own['f'], $other['children'], $other['f']);
-        unset($own['standsFor'], $own['replacesUse'], $other['standsFor'], $other['replacesUse']);
 
         return $own === $other;
     }

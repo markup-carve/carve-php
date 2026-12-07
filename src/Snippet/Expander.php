@@ -523,14 +523,20 @@ final class Expander
      * @param \MarkupCarve\Carve\Node $use
      * @param \MarkupCarve\Carve\Node $authored
      * @param array<\MarkupCarve\Carve\Node> $nodes
-     * @param bool $copied Whether `$nodes` are the copy itself, whose nodes already stand for the definition's.
+     * @param array<\MarkupCarve\Carve\Node> $copy The copy placed by an expanded use, whose nodes stand for the definition's.
      *
      * @return void
      */
-    private function place(array &$list, int $at, Node $use, Node $authored, array $nodes, bool $copied = false): void
-    {
+    private function place(
+        array &$list,
+        int $at,
+        Node $use,
+        Node $authored,
+        array $nodes,
+        array $copy = [],
+    ): void {
         if (!$this->origins) {
-            if (!$copied) {
+            if ($nodes !== $copy) {
                 foreach ($nodes as $node) {
                     $node->standsFor = $authored;
                 }
@@ -582,7 +588,7 @@ final class Expander
                     $this->walkRange($nodes, 0, count($nodes));
                 }, false);
 
-                return;
+                break;
             }
         }
     }
@@ -622,7 +628,7 @@ final class Expander
         if ($this->roundtrip && $holder !== null) {
             $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
         }
-        $this->place($list, $at, $use, $authored, $wrapper === null ? $copy : [$wrapper], $wrapper === null);
+        $this->place($list, $at, $use, $authored, $wrapper === null ? $copy : [$wrapper], $copy);
 
         $length = $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
         $this->origin = $outerOrigin;

@@ -158,12 +158,12 @@ final class Findings
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            if (!$placed) {
+            if ($placed && $node->children !== null) {
+                self::pushPathList($node->children, $path . '/children', $stack);
+            } else {
                 foreach ($node->children ?? [] as $i => $child) {
                     $stack[] = [$child, $path . '/children/' . $i];
                 }
-            } elseif ($node->children !== null && $node->children !== []) {
-                self::pushPathList($node->children, $path . '/children', $stack);
             }
             foreach ($node->f as $key => $value) {
                 self::pushPathValues($value, $path . '/' . $key, $stack, $placed);
@@ -202,7 +202,8 @@ final class Findings
     }
 
     /**
-     * C2-A-173: a list counted as authored, where the nodes placed in place of one snippet use take one index.
+     * C2-A-173: a list walked as authored. The nodes placed in place of one snippet use take one index, which goes to
+     * the use; a finding on a placed node is located at the authored node it stands for, so they need no path.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
      * @param string $path
@@ -210,19 +211,16 @@ final class Findings
      */
     private static function pushPathList(array $list, string $path, array &$stack): void
     {
-        $at = -1;
+        $at = 0;
         $last = null;
         foreach ($list as $node) {
-            $replaced = $node->replacesUse;
-            if ($replaced === null || $replaced !== $last) {
-                $at++;
-                if ($replaced !== null) {
-                    // The use itself left the tree; a finding on a node that stands for it is placed at its index.
-                    $stack[] = [$replaced, $path . '/' . $at];
-                }
+            $replaced = $node->layout[Placement::REPLACES] ?? null;
+            if (!$replaced instanceof Node) {
+                $stack[] = [$node, $path . '/' . $at++];
+            } elseif ($replaced !== $last) {
+                $stack[] = [$replaced, $path . '/' . $at++];
             }
             $last = $replaced;
-            $stack[] = [$node, $path . '/' . $at];
         }
     }
 }

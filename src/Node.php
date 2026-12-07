@@ -83,11 +83,6 @@ final class Node
     public ?self $standsFor = null;
 
     /**
-     * C2-A-173: the authored use this node stands in place of in an authored list, placed by the snippet expansion.
-     */
-    public ?self $replacesUse = null;
-
-    /**
      * C2-X-032: an extension node in the slots of one whose renderer is registered shows its slots too.
      */
     public bool $slotView = false;
