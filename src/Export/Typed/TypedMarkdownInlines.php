@@ -104,8 +104,11 @@ final class TypedMarkdownInlines
      */
     public ?TypedMarkdownProfile $profile = null;
 
-    public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
-    {
+    public function __construct(
+        private TypedMarkdownRun $run,
+        private TypedMarkdownLeaves $leaves,
+        private TypedMarkdownExporters $exporters,
+    ) {
         $this->nodes = $run->nodes;
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
         $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
@@ -497,7 +500,8 @@ final class TypedMarkdownInlines
             $node instanceof InlineFootnote => $this->inlineFootnote($node),
             $node instanceof Abbreviation => $this->leaves->abbreviation($node, $this->abbrDepth > 0),
             $node instanceof RawInline => $this->rawInline($node),
-            $node instanceof InlineExtension => $this->inlines($this->nodes->extensionContent($node)),
+            $node instanceof InlineExtension
+                => $this->exporters->output($node, fn (): string => $this->inlines($this->nodes->extensionContent($node))),
             // Ruby is not produced by the parse.
             default => throw new UnsupportedNode(),
         };

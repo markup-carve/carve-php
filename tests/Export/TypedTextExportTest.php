@@ -88,18 +88,31 @@ final class TypedTextExportTest extends TestCase
     }
 
     /**
-     * A node the export records a loss for, an option it does not read, or another heading id mode keeps the engine
-     * path, with its losses and errors.
+     * A node the export records a loss for, or an option it does not read, keeps the engine path, with its losses and
+     * errors.
      */
     public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
     {
         $raw = Carve::parse("```=html\n<b>x</b>\n```\n");
-        $ascii = Carve::parse("# Héllo\n\nSee </#Hello>.\n", new Options(headingIds: HeadingIds::Ascii));
 
         self::assertNull((new TypedExports())->text($raw, null, false));
         self::assertSame(['raw-format-dropped'], (new PlainTextExporter())->export($raw)->codes());
-        self::assertNull((new TypedExports())->text($ascii, null, false));
         self::assertNull((new TypedExports())->text($raw, new Options(headingShift: 1), false));
         self::assertNotNull((new TypedExports())->text($raw, null, true));
+    }
+
+    /**
+     * The export resolves a parse() result with the ids of its parse, so any heading id mode takes the readonly path.
+     */
+    public function testAnyHeadingIdModeTakesTheReadonlyPath(): void
+    {
+        foreach (HeadingIds::cases() as $mode) {
+            $doc = Carve::parse("# Héllo\n\nSee </#Hello> and [Héllo][].\n", new Options(headingIds: $mode));
+
+            $typed = (new TypedExports())->text($doc, null, false);
+
+            self::assertNotNull($typed, $mode->value);
+            self::assertSame(Exports::run('plain', TypedSources::internal($doc), [])->output, $typed->output, $mode->value);
+        }
     }
 }

@@ -119,7 +119,8 @@ final class TypedMarkdownScan
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
             return null;
         }
-        if ($node->slots !== null) {
+        // The export writes no slot but the rows and caption of a list table, which hold nodes of its fallback.
+        if ($node->slots !== null && !($node instanceof BlockExtension && TypedMarkdownListTable::isExtension($node))) {
             throw new UnsupportedNode();
         }
         $this->run->nodes->extensions = true;

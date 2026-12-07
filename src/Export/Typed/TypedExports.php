@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
@@ -33,7 +34,7 @@ final class TypedExports
      *
      * @var array<string>
      */
-    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile', 'roundtrip'];
+    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile', 'roundtrip', 'extensions'];
 
     public function text(Document $tree, ?TypedOptions $options, bool $ansi, bool $colors = true): ?ExportResult
     {
@@ -76,6 +77,10 @@ final class TypedExports
         $other = array_diff(array_keys($selected), $read);
         if ($origin === null || $other !== []) {
             return null;
+        }
+
+        if (isset($selected['extensions']) && is_array($selected['extensions'])) {
+            $selected['extensions'] = Exporter::definitions($selected['extensions']);
         }
 
         return Options::from($selected);

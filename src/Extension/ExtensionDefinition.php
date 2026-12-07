@@ -156,7 +156,8 @@ final class ExtensionDefinition
      * Register an exporter for one built-in target. Its output is trusted host text.
      *
      * @param string $target
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string $exporter
+     * @param \Closure $exporter `(node, ExportHost): string`; the node is the readonly one unless the closure declares
+     *   the internal engine node.
      *
      * @throws \MarkupCarve\Carve\OptionError
      */

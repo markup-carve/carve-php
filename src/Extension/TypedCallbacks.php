@@ -60,6 +60,20 @@ final class TypedCallbacks
     }
 
     /**
+     * The exporter a host registered that takes readonly nodes, from the wrapper exporter() made of it; null for an
+     * exporter that takes the internal engine node. The readonly exports call it with their own node.
+     */
+    public static function typedExporter(Closure $exporter): ?Closure
+    {
+        if (!self::isOwn($exporter)) {
+            return null;
+        }
+        $callback = (new ReflectionFunction($exporter))->getClosureUsedVariables()['callback'] ?? null;
+
+        return $callback instanceof Closure ? $callback : null;
+    }
+
+    /**
      * The code-block renderer option: `(node, default HTML): ?string`. The engine passes a map with the source texts third.
      *
      * @phpstan-return ($callback is null ? null : \Closure)

@@ -34,6 +34,7 @@ final class TypedMarkdownTables
         private TypedMarkdownInlines $inline,
         private TypedMarkdownFlattened $flattened,
         private TypedMarkdownRun $run,
+        private TypedMarkdownListTable $listTables,
     ) {
     }
 
@@ -145,7 +146,7 @@ final class TypedMarkdownTables
      */
     private function cell(TableCell $cell, bool $headerRow): string
     {
-        if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1) {
+        if (($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1 || $this->listTables->isSpanMark($cell)) {
             $this->run->losses->record($cell, 'table-span-flattened', 'Flattened a spanned table cell while rendering markdown');
         }
         if (!$headerRow && $cell->header) {

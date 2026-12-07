@@ -80,6 +80,10 @@ final class TypedMarkdownExport
 
     private TypedMarkdownTables $tables;
 
+    private TypedMarkdownListTable $listTables;
+
+    private TypedMarkdownExporters $exporters;
+
     private TypedMarkdownFlattened $flattened;
 
     private TypedMarkdownCarriers $carriers;
@@ -111,10 +115,12 @@ final class TypedMarkdownExport
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
         $this->leaves->targets = $targets;
-        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves);
+        $this->exporters = new TypedMarkdownExporters($this->o);
+        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
-        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
+        $this->listTables = new TypedMarkdownListTable($this->run->losses);
+        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc, $this->o->headingShift);
@@ -314,13 +320,15 @@ final class TypedMarkdownExport
      * Markdown::writeFlat() for a titled container: its title lines and blocks in the run of its siblings, between the
      * carrier comments of `roundtrip`. A div records a loss; one named `list-table` is written as the table it stands
      * for, on the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function container(BlockRun $run, Admonition|Directive|Div $node): void
     {
-        if ($node instanceof Div && ($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1) {
-            throw new UnsupportedNode();
+        $table = $node instanceof Div ? $this->listTables->divTable($node) : null;
+        if ($table !== null) {
+            $label = $node->groupLabel === null ? '' : Markdown::strongLine(Markdown::escapeText($node->groupLabel));
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
         }
         $markers = $this->carriers->markers($node);
         $admonition = $markers !== null && $node instanceof Admonition;
@@ -351,13 +359,32 @@ final class TypedMarkdownExport
     /**
      * Markdown::flatExtensionFallback(): with no exporter registered, a block extension writes its fallback, or its
      * children, in the run of its siblings. The list-table extension is written as a table, on the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function blockExtension(BlockRun $run, BlockExtension $node): void
     {
-        if ($node->name === 'carve.listTable' && $node->version === '1') {
-            throw new UnsupportedNode();
+        if ($this->exporters->has($node)) {
+            $this->writeText($run, $this->exporters->output($node, function () use ($node): string {
+                $fallback = new BlockRun();
+                $this->extensionFallback($fallback, $node);
+
+                return $fallback->out;
+            }));
+
+            return;
+        }
+        $this->extensionFallback($run, $node);
+    }
+
+    private function extensionFallback(BlockRun $run, BlockExtension $node): void
+    {
+        $table = $this->listTables->extensionTable($node);
+        if ($table !== null) {
+            $props = $node->props === null ? null : json_decode($node->props->json, true);
+            $label = is_array($props) && is_string($props['label'] ?? null)
+                ? Markdown::strongLine(Markdown::escapeText($props['label'])) : '';
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
         }
         $this->writeBlocks($run, $node->fallback !== [] ? $node->fallback : $node->children);
     }

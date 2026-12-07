@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -139,18 +146,107 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * A kind the readonly export does not write, a block the profile degrades, an option it does not read, or another
-     * heading id mode keeps the engine path.
+     * Inputs the readonly export now writes itself (stage A5): snippets, list tables, degrading profiles, every heading
+     * id mode, abbreviations past the parse budget, headings in notes and registered exporters that take readonly nodes.
+     *
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null, 2: \MarkupCarve\Carve\Generated\Options|null}>
      */
-    public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
+    public static function formerEngineInputs(): array
     {
-        $div = Carve::parse("::: list-table\n- - a\n  - b\n:::\n");
-        $ascii = Carve::parse("# Héllo\n\nSee </#Hello>.\n", new Options(headingIds: HeadingIds::Ascii));
-        $plain = Carve::parse("Just text.\n");
+        $snippets = "[ref]: http://r.example\n\n{\$v .c}: see [r][ref], *x* and ^[note {{ \$w }}]\n\n{\$w}: W\n\n"
+            . "# Head {{ \$w }}\n\nA {{ \$v }} and {{ \$missing }}.\n\n{{ \$v }}\n\n- {{ \$w }}\n";
+        $profiled = "---\nt: 1\n---\n\n# Title\n\n> - a *b* [l](http://e.example)\n>   > deep {% c %}\n\n"
+            . "| a | b |\n| 1 | 2 |\n^ Cap\n\n{% only %}\n\n[d]: http://d.example\n\n:: term\n: desc[^n]\n\n[^n]: Note.\n";
 
-        self::assertNull((new TypedExports())->markdown($div, null));
-        self::assertNull((new TypedExports())->markdown($ascii, null));
-        self::assertNull((new TypedExports())->markdown(Carve::parse("# Title\n"), new Options(profile: RenderProfile::Minimal)));
-        self::assertNotNull((new TypedExports())->markdown($plain, null));
+        return [
+            'snippets' => [$snippets, null, null],
+            'snippets under roundtrip' => [$snippets, null, new Options(roundtrip: true, maxLosses: 2)],
+            'list table div' => [
+                "{header-rows=1 aligns=\"right\"}\n::: list-table \"Cap\" [grp]\n- - a\n  - ^\n- - > q\n  - b\n:::\n",
+                null,
+                null,
+            ],
+            'comment profile' => [$profiled, null, new Options(profile: RenderProfile::Comment)],
+            'minimal profile' => [$profiled, null, new Options(profile: RenderProfile::Minimal, headingShift: 2)],
+            'ascii heading ids' => ["# Héllo\n\nSee </#Hello> and [Héllo][].\n", new Options(headingIds: HeadingIds::Ascii), null],
+            'heading in a note' => ["# A\n\nText[^1]\n\n[^1]: = A\n        more\n", null, null],
+        ];
+    }
+
+    #[DataProvider('formerEngineInputs')]
+    public function testFormerEngineInputsTakeTheReadonlyPath(string $source, ?Options $parse, ?Options $options): void
+    {
+        $doc = Carve::parse($source, $parse);
+
+        $typed = (new TypedExports())->markdown($doc, $options);
+        $engine = Exports::run('markdown', TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+
+        self::assertNotNull($typed);
+        self::assertSame($engine->output, $typed->output);
+        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+        self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics);
+    }
+
+    public function testAProfileByteLimitRefusesTheSourceAsTheEnginePathDoes(): void
+    {
+        $doc = Carve::parse(str_repeat('word ', 2100) . "\n");
+
+        $this->expectException(InputError::class);
+        $this->expectExceptionMessage('the source exceeds the profile byte limit');
+
+        (new TypedExports())->markdown($doc, new Options(profile: RenderProfile::Minimal));
+    }
+
+    public function testAListTableExtensionTakesTheReadonlyPath(): void
+    {
+        $source = "::: list-table \"T\"\n- - a\n  - <\n- - [x](javascript:y)\n:::\n";
+        $doc = Carve::parse($source, new Options(extensions: [ListTable::bundle()]));
+
+        $typed = (new TypedExports())->markdown($doc, null);
+        $engine = Exports::run('markdown', TypedSources::internal($doc), []);
+
+        self::assertNotNull($typed);
+        self::assertSame($engine->output, $typed->output);
+        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+    }
+
+    /**
+     * A registered exporter that takes the readonly node is called with it; one that takes the internal engine node
+     * keeps the engine path.
+     */
+    public function testRegisteredExportersTakeTheReadonlyNode(): void
+    {
+        $transform = static function (Claim $claim): Node {
+            $node = new Node('inline_extension', []);
+            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
+
+            return $node;
+        };
+        $definition = new ExtensionDefinition('x.wiki', '1', matcher: ['form' => 'inline', 'name' => 'wiki'], transform: $transform);
+        $typed = $definition->withExporter(
+            'markdown',
+            static fn (InlineExtension $node, ExportHost $host): string => '[[' . $node->name . '|' . $host->fallback() . ']]',
+        );
+        $engine = $definition->withExporter('markdown', static fn (Node $node, ExportHost $host): string => 'engine');
+        $doc = Carve::parse("See :wiki[the *page*].\n", new Options(extensions: [$typed]));
+
+        $readonly = (new TypedExports())->markdown($doc, new Options(extensions: [$typed]));
+
+        self::assertNotNull($readonly);
+        self::assertSame("See [[x.wiki|the **page**]].\n", $readonly->output);
+        self::assertSame($readonly->output, Exports::run('markdown', TypedSources::internal($doc), ['extensions' => [$typed]])->output);
+        self::assertNull((new TypedExports())->markdown($doc, new Options(extensions: [$engine])));
+        self::assertSame("See engine.\n", Carve::writeTo('markdown', $doc, new Options(extensions: [$engine])));
+    }
+
+    /**
+     * An option the readonly export does not read keeps the engine path.
+     */
+    public function testAnOptionTheReadonlyExportDoesNotReadTakesTheEnginePath(): void
+    {
+        $doc = Carve::parse("Just text.\n");
+
+        self::assertNotNull((new TypedExports())->markdown($doc, null));
+        self::assertNull((new TypedExports())->markdown($doc, new Options(maxNodes: 10)));
     }
 }
