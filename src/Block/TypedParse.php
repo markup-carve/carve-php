@@ -26,12 +26,11 @@ final readonly class TypedParse
     }
 
     /**
-     * Extensions, includes, U+0000 and ill-formed UTF-8 take the engine parse instead.
+     * Extensions and includes take the engine parse instead.
      */
-    public function takes(string $source): bool
+    public function takes(): bool
     {
-        return $this->options->extensions === [] && $this->options->includeResolver === null
-            && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
+        return $this->options->extensions === [] && $this->options->includeResolver === null;
     }
 
     /**

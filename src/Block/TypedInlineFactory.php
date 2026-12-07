@@ -49,7 +49,10 @@ final class TypedInlineFactory
 
     private TypedInlineFreezer $freezer;
 
-    private bool $repair;
+    /**
+     * One repairer for the whole parse, so a string many nodes share is repaired once (C2-B-218).
+     */
+    private ?NulReplacer $repair;
 
     public function __construct(
         private string $source,
@@ -59,7 +62,7 @@ final class TypedInlineFactory
         private ?OwnLines $ownLines = null,
     ) {
         $this->context = new InlineContext();
-        $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
+        $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8') ? new NulReplacer() : null;
         $this->freezer = new TypedInlineFreezer($positions, $findings, $layout);
     }
 
@@ -250,9 +253,9 @@ final class TypedInlineFactory
     public function parse(array $spans, int $mode): array
     {
         $nodes = array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
-        if ($this->repair) {
+        if ($this->repair !== null) {
             foreach ($nodes as $node) {
-                NulReplacer::apply($node);
+                $this->repair->repair($node);
             }
         }
 

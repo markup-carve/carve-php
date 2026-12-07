@@ -19,22 +19,31 @@ final class NulReplacer
     private const SHARED_BYTES = 32;
 
     /**
-     * @param \MarkupCarve\Carve\Node $doc
+     * Every abbreviation node holds its definition's expansion: repaired once per repairer, not once per use (uses
+     * times length).
      *
-     * @return void
+     * @var array<string, string>
      */
+    private array $repaired = [];
+
     public static function apply(Node $doc): void
     {
+        (new self())->repair($doc);
+    }
+
+    /**
+     * Repairs one tree; strings already repaired by this instance are shared.
+     */
+    public function repair(Node $doc): void
+    {
         $stack = [$doc];
-        // Every abbreviation node holds its definition's expansion: repaired once, not once per use (uses times length).
-        $repaired = [];
         while ($stack !== []) {
             $node = array_pop($stack);
             if (is_array($node->layout['cellWraps'] ?? null)) {
                 self::repairWraps($node);
             }
             foreach ($node->f as $key => $value) {
-                $node->f[$key] = self::value($value, $stack, $repaired);
+                $node->f[$key] = $this->value($value, $stack);
             }
             foreach ($node->children ?? [] as $child) {
                 $stack[] = $child;
@@ -85,14 +94,13 @@ final class NulReplacer
     /**
      * @param mixed $value
      * @param array<\MarkupCarve\Carve\Node> $stack
-     * @param array<string, string> $repaired
      *
      * @return mixed
      */
-    private static function value(mixed $value, array &$stack, array &$repaired): mixed
+    private function value(mixed $value, array &$stack): mixed
     {
         if (is_string($value)) {
-            return strlen($value) < self::SHARED_BYTES ? Utf8::repair($value) : ($repaired[$value] ??= Utf8::repair($value));
+            return strlen($value) < self::SHARED_BYTES ? Utf8::repair($value) : ($this->repaired[$value] ??= Utf8::repair($value));
         }
         if ($value instanceof Node) {
             $stack[] = $value;
@@ -111,7 +119,7 @@ final class NulReplacer
         }
         if (is_array($value)) {
             foreach ($value as $k => $v) {
-                $value[$k] = self::value($v, $stack, $repaired);
+                $value[$k] = $this->value($v, $stack);
             }
         }
 

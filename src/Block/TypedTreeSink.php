@@ -119,7 +119,7 @@ final class TypedTreeSink implements Sink
         $this->recordLeafFindings($frame);
         $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
         if (($frame->kind === Frame::LINK_DEF || $frame->kind === Frame::ABBR_DEF) && $node instanceof Node) {
-            $this->define($node, $parent->kind === Frame::DOCUMENT);
+            $this->define($node, $frame, $parent->kind === Frame::DOCUMENT);
             $this->hasDefinition = true;
         } elseif ($frame->kind === Frame::INCLUDE) {
             $this->hasInclude = true;
@@ -201,18 +201,19 @@ final class TypedTreeSink implements Sink
     }
 
     /**
-     * The inline pass sees every definition (C2-I-125); references resolve against top-level ones only.
+     * The inline pass sees every definition (C2-I-125); references resolve against top-level ones only. The keys are
+     * read as the engine sink spells them, before C2-B-218 repairs the rest of the bytes.
      */
-    private function define(Node $definition, bool $topLevel): void
+    private function define(Node $definition, Frame $frame, bool $topLevel): void
     {
         if ($definition instanceof LinkReferenceDefinition) {
-            $this->context->linkKeys[Chars::fold($definition->key)] = true;
+            $this->context->linkKeys[Chars::fold(NodeFactory::v($frame->value))] = true;
             if ($topLevel) {
                 $this->definitions->addLink($definition);
             }
         } elseif ($definition instanceof AbbreviationDef) {
             // C2-B-084: the first definition of a term counts.
-            $this->context->abbreviations[Chars::fold($definition->key)] ??= $definition->expansion;
+            $this->context->abbreviations[Chars::fold($frame->value)] ??= NodeFactory::v($frame->href);
             if ($topLevel) {
                 $this->definitions->addAbbreviation($definition);
             }
