@@ -104,14 +104,15 @@ final class InlineRenderer
      * @param \MarkupCarve\Carve\Html\RenderState $state
      * @param \MarkupCarve\Carve\Html\AttrWriter $aw
      * @param \MarkupCarve\Carve\Html\RenderLog $log
-     * @param \Closure(): \MarkupCarve\Carve\Extension\RenderHost $host
+     * @param \Closure(\MarkupCarve\Carve\Extension\NodeRenderer, \MarkupCarve\Carve\Node): string $extension The HTML
+     *   of a registered renderer for an inline extension node.
      */
     public function __construct(
         private Options $o,
         private RenderState $state,
         private AttrWriter $aw,
         private RenderLog $log,
-        private Closure $host,
+        private Closure $extension,
     ) {
     }
 
@@ -1322,7 +1323,7 @@ final class InlineRenderer
             $renderer = $this->o->rendered[Walk::key($node)] ?? null;
             if ($renderer !== null) {
                 try {
-                    return ($this->host)()->renderNode($renderer, $node);
+                    return ($this->extension)($renderer, $node);
                 } catch (Throwable $error) {
                     $this->log->rendererFailed($node, $error);
                 }

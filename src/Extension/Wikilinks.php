@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
  * Provisional. The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.
@@ -27,9 +27,11 @@ final class Wikilinks
         $generate = $urlGenerator ?? self::slug(...);
         $classes = array_values(array_filter(explode(' ', $cssClass), static fn (string $c): bool => $c !== ''));
         $link = static function (Node $node, RenderHost $host) use ($generate, $classes, $newWindow): string {
-            $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-            $props = $node->f['props'] ?? [];
-            $target = is_array($props) && is_string($props['target'] ?? null) ? $props['target'] : ($host->plainText)($fallback);
+            if (!$node instanceof InlineExtension) {
+                return '';
+            }
+            $fallback = $node->fallback ?? [];
+            $target = (new Props($node->props))->string('target') ?? ($host->plainText)($fallback);
             [$page, $anchor] = self::target($target);
             $href = $generate($page) . $anchor;
             // C2-X-057: the target becomes a link only through the URL policy (C2-H-159).
@@ -42,11 +44,14 @@ final class Wikilinks
             foreach ($generated as [$name]) {
                 $names[$name] = true;
             }
-            $authored = $node->attrs();
-            $attrs = $authored instanceof Attrs ? clone $authored : new Attrs();
-            $kept = array_values(array_filter($attrs->pairs, static fn (array $p): bool => !isset($names[strtolower($p[0])])));
-            $attrs->classes = [...$classes, ...$attrs->classes];
-            $attrs->pairs = [$generated[0], ...$kept, ...array_slice($generated, 1)];
+            $authored = $node->attrs;
+            $kept = array_filter($authored->keyValues ?? [], static fn (array $p): bool => !isset($names[strtolower($p[0])]));
+            $own = [...$classes, ...$authored->classes ?? []];
+            $attrs = new Attributes(
+                $authored?->id,
+                $own === [] ? null : $own,
+                [$generated[0], ...array_values($kept), ...array_slice($generated, 1)],
+            );
 
             return '<a href="' . $host->attribute('href', $href) . '"' . AuthorAttrs::write($attrs, $host, element: 'a') . '>'
                 . RenderHost::escapeText(self::linkText($node, $host, $page, $anchor)) . '</a>';
@@ -54,7 +59,7 @@ final class Wikilinks
         $definition = Standard::definitions('carve.wiki')[0] ?? null;
         assert($definition instanceof ExtensionDefinition);
 
-        return new Bundle([$definition->withRenderer(new EngineRenderer($link))->withBuildTimeRenderer(new EngineRenderer($link))]);
+        return new Bundle([$definition->withRenderer(new ClosureRenderer($link))->withBuildTimeRenderer(new ClosureRenderer($link))]);
     }
 
     public static function slug(string $page): string
@@ -68,15 +73,14 @@ final class Wikilinks
     /**
      * The display text, or the page (else the anchor) when the inline source has no `|`.
      */
-    private static function linkText(Node $node, RenderHost $host, string $page, string $anchor): string
+    private static function linkText(InlineExtension $node, RenderHost $host, string $page, string $anchor): string
     {
-        $source = $node->f['source'] ?? [];
-        $body = is_array($source) && ($source['form'] ?? null) === 'inline' ? ($source['body'] ?? null) : null;
-        if (is_string($body) && !str_contains($body, '|')) {
+        $body = $node->source?->form === 'inline' ? $node->source->body : null;
+        if ($body !== null && !str_contains($body, '|')) {
             return $page === '' ? $anchor : $page;
         }
 
-        return ($host->plainText)(PlainText::nodes($node->f['fallback'] ?? []));
+        return ($host->plainText)($node->fallback ?? []);
     }
 
     /**

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -247,10 +251,15 @@ final class Apparatus
 
     /**
      * The schema of a directive claim.
+     *
+     * @param string $name
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $render
+     *
+     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */
     public static function directiveDefinition(string $name, Closure $render): ExtensionDefinition
     {
-        $renderer = new EngineRenderer($render);
+        $renderer = new ClosureRenderer($render);
 
         return new ExtensionDefinition($name, '1', ['body'], renderer: $renderer, buildTimeRenderer: $renderer);
     }
@@ -258,17 +267,17 @@ final class Apparatus
     /**
      * One renderer for both channels: the transform built core content, so static output is the same (C2-X-052).
      */
-    public static function body(Node $node, RenderHost $host): string
+    public static function body(TypedNode $node, RenderHost $host): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
+        $slots = $node instanceof BlockExtension || $node instanceof InlineExtension ? $node->slots?->items : null;
 
-        return ($host->blocks)(PlainText::nodes($slots['body'] ?? []));
+        return ($host->blocks)($slots['body'] ?? []);
     }
 
     /**
-     * The attributes of an inline node with `$base` as its first class and without the keys `$drop` names.
+     * The attributes of an inline extension node with `$base` as its first class and without the keys `$drop` names.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Ast\Generated\InlineExtension $node
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param string $base
      * @param \Closure(string): bool $drop
@@ -276,16 +285,33 @@ final class Apparatus
      *
      * @return string
      */
-    public static function inlineAttributes(Node $node, RenderHost $host, string $base, Closure $drop, ?string $element = null): string
-    {
-        $attrs = $node->attrs();
-        $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
-        $attrs->classes = [$base, ...$attrs->classes];
-        $attrs->pairs = array_values(array_filter($attrs->pairs, static fn (array $pair): bool => !$drop($pair[0])));
-        $copy = clone $node;
-        $copy->f['attrs'] = $attrs;
+    public static function inlineAttributes(
+        InlineExtension $node,
+        RenderHost $host,
+        string $base,
+        Closure $drop,
+        ?string $element = null,
+    ): string {
+        $attrs = $node->attrs;
+        $pairs = array_values(array_filter($attrs->keyValues ?? [], static fn (array $pair): bool => !$drop($pair[0])));
+        $written = new Attributes($attrs?->id, [$base, ...$attrs->classes ?? []], $pairs === [] ? null : $pairs);
 
-        return $host->engineAttributes($copy, false, false, $element);
+        return $host->attributes($node->withAttrs($written), false, false, $element);
+    }
+
+    /**
+     * The value of an attribute of readonly attributes, the last one written.
+     */
+    public static function attributeOf(?Attributes $attrs, string $key): ?string
+    {
+        $found = null;
+        foreach ($attrs->keyValues ?? [] as [$name, $value]) {
+            if ($name === $key) {
+                $found = $value;
+            }
+        }
+
+        return $found;
     }
 
     /**

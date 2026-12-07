@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -75,8 +77,8 @@ final class IndexTerms
 
                 return $node;
             }),
-            renderer: new EngineRenderer(self::renderMarker(...)),
-            buildTimeRenderer: new EngineRenderer(self::renderMarker(...)),
+            renderer: new ClosureRenderer(self::renderMarker(...)),
+            buildTimeRenderer: new ClosureRenderer(self::renderMarker(...)),
         );
     }
 
@@ -234,13 +236,12 @@ final class IndexTerms
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderMarker(Node $node, RenderHost $host): string
+    public static function renderMarker(TypedNode $node, RenderHost $host): string
     {
-        $props = $node->f['props'] ?? null;
-        $id = is_array($props) ? ($props['id'] ?? null) : null;
+        $id = $node instanceof InlineExtension ? (new Props($node->props))->string('id') : null;
 
         // A marker the transform did not count, as in a note, has no id, so the index never points at it.
-        return is_string($id)
+        return $id !== null
             ? '<span id="' . $host->attribute('id', $id) . '" class="index-term"></span>'
             : '<span class="index-term"></span>';
     }

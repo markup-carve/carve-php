@@ -335,6 +335,10 @@ render option and `parse()` throws `OptionError` for it.
   `withRenderer()`, `withBuildTimeRenderer()` and `Renderers` take an implementation or a closure of the same shape.
   A renderer or transform always receives readonly nodes: a closure that declares the 0.2.0 engine node fails as a
   renderer and is reported as `extension-renderer-failed`, and a transform must return a readonly node or null.
+- `RenderHost` reads and hands back readonly nodes only: `blocks`, `inlines`, `plainText` and `attributes()` take
+  readonly nodes, and `engineAttributes()`, `renderNode()`, `forTyped()`, `typedMap()` and the `texts` and `map`
+  constructor arguments are gone. The renderers of the standard extensions (`Tabs::render()`, `Details::disclosure()`,
+  `ImgFence::render()` and the rest) take readonly nodes too.
 - Exporters are typed by `NodeExporter::export(Node $node, ExportHost $host): string` on readonly nodes.
   `ExtensionDefinition` and `withExporter()` take an implementation or a closure of the same shape; a closure that
   declares the 0.2.0 engine node fails with a `TypeError`.

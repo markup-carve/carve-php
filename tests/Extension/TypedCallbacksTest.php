@@ -16,13 +16,14 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\DocumentTransform;
-use MarkupCarve\Carve\Extension\EngineRenderer;
 use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\TabsRenderer;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Options;
@@ -205,20 +206,26 @@ final class TypedCallbacksTest extends TestCase
         self::assertStringContainsString('<p data-source-line="4">x</p>', $html);
     }
 
-    public function testTheBuiltInCallbacksAreNotWrapped(): void
+    public function testTheBuiltInRenderersReadReadonlyNodes(): void
     {
         $names = array_keys((new ReflectionClassConstant(Standard::class, 'DEFINITION_METHODS'))->getValue());
         foreach ($names as $name) {
             foreach (Standard::definitions($name) ?? [] as $definition) {
                 foreach ([$definition->renderer, $definition->buildTimeRenderer] as $renderer) {
-                    self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
+                    self::assertTrue(
+                        $renderer === null || $renderer instanceof ClosureRenderer || $renderer instanceof TabsRenderer,
+                        $definition->name,
+                    );
                 }
                 $standard = [
                     Standard::renderer($definition->name, RenderMode::Interactive),
                     Standard::renderer($definition->name, RenderMode::Static),
                 ];
                 foreach ($standard as $renderer) {
-                    self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
+                    self::assertTrue(
+                        $renderer === null || $renderer instanceof ClosureRenderer || $renderer instanceof TabsRenderer,
+                        $definition->name,
+                    );
                 }
                 self::assertTrue($definition->transform === null || $definition->transform instanceof EngineTransform, $definition->name);
                 self::assertTrue(

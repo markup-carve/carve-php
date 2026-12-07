@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -34,8 +42,8 @@ final class ListTable
                 ['rows', 'caption'],
                 matcher: ['form' => 'div', 'name' => 'list-table'],
                 transform: new EngineTransform(self::transform(...)),
-                renderer: new EngineRenderer(self::render(...)),
-                buildTimeRenderer: new EngineRenderer(self::render(...)),
+                renderer: new ClosureRenderer(self::render(...)),
+                buildTimeRenderer: new ClosureRenderer(self::render(...)),
             ),
         ]);
     }
@@ -112,21 +120,14 @@ final class ListTable
         return $items === [] ? null : $items;
     }
 
-    private static function attrs(?Node $node): ?Attrs
+    private static function label(?JsonValue $props): string
     {
-        $attrs = $node?->f['attrs'] ?? null;
-
-        return $attrs instanceof Attrs ? $attrs : null;
-    }
-
-    private static function label(mixed $props): string
-    {
-        $label = is_array($props) && is_string($props['label'] ?? null) ? $props['label'] : '';
+        $label = (new Props($props))->string('label') ?? '';
 
         return $label === '' ? '' : '<p class="div-label">' . RenderHost::escapeText($label) . "</p>\n";
     }
 
-    private static function headerCount(?Attrs $attrs, string $key): int
+    private static function headerCount(?Attributes $attrs, string $key): int
     {
         $value = AuthorAttrs::value($attrs, $key);
         if ($value === null) {
@@ -136,33 +137,35 @@ final class ListTable
         return preg_match('/^\d+$/', $value) === 1 && (int)$value <= self::MAX_ROWS ? (int)$value : 0;
     }
 
-    private static function marker(Node $item): ?string
+    private static function marker(ListItem $item): ?string
     {
-        $blocks = $item->children ?? [];
-        if (self::attrs($item) !== null || count($blocks) !== 1 || $blocks[0]->type !== 'paragraph') {
+        $blocks = $item->children;
+        $paragraph = $blocks[0] ?? null;
+        if ($item->attrs !== null || count($blocks) !== 1 || !$paragraph instanceof Paragraph) {
             return null;
         }
-        $inlines = $blocks[0]->children ?? [];
-        if (count($inlines) !== 1 || $inlines[0]->type !== 'text') {
+        $text = $paragraph->children[0] ?? null;
+        if (count($paragraph->children) !== 1 || !$text instanceof Text) {
             return null;
         }
-        // C2-X-076: only a text node is a mark; a literal-text span `!`<`` is a cell holding `<`.
-        $value = PlainText::str($inlines[0]->f['value'] ?? '');
 
-        return $value === '^' || $value === '<' ? $value : null;
+        // C2-X-076: only a text node is a mark; a literal-text span `!`<`` is a cell holding `<`.
+        return $text->value === '^' || $text->value === '<' ? $text->value : null;
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function render(Node $node, RenderHost $host): string
+    public static function render(TypedNode $node, RenderHost $host): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        [$rows, $rowHeads] = self::extract(PlainText::nodes($slots['rows'] ?? [])[0] ?? null);
-        if ($rows === []) {
-            return ($host->blocks)(PlainText::nodes($node->f['fallback'] ?? []));
+        if (!$node instanceof BlockExtension) {
+            return '';
         }
-        $attrs = self::attrs($node);
+        [$rows, $rowHeads] = self::extract($node->slots?->items['rows'][0] ?? null);
+        if ($rows === []) {
+            return ($host->blocks)($node->fallback);
+        }
+        $attrs = $node->attrs;
         $count = count($rows);
         $head = min(self::headerCount($attrs, 'header-rows'), $count);
         $foot = min(self::headerCount($attrs, 'footer-rows'), $count - $head);
@@ -171,9 +174,8 @@ final class ListTable
         $bodyEnd = $count - $foot;
         $boundaries = self::bodyBoundaries($rowHeads, $head, $bodyEnd);
         self::resolveSpans($rows, self::groupIds($count, $head, $foot, $boundaries));
-        $props = $node->f['props'] ?? null;
-        $label = self::label($props);
-        $title = PlainText::nodes($slots['caption'] ?? []);
+        $label = self::label($node->props);
+        $title = $node->slots?->items['caption'] ?? [];
         $caption = $title === [] ? '' : '  <caption>' . ($host->inlines)($title) . "</caption>\n";
         $consumed = ['header-rows', 'header-cols', 'footer-rows', 'aligns', 'valigns', 'widths'];
         if ($host->sourceLines) {
@@ -194,7 +196,7 @@ final class ListTable
         for ($i = 0; $i < $last; $i++) {
             $bodies .= self::group($table, $boundaries[$i], $boundaries[$i + 1], 'tbody', $host);
         }
-        $html = $label . '<table' . AuthorAttrs::write($attrs, $host, $consumed) . $host->engineAttributes($node, true, true) . ">\n"
+        $html = $label . '<table' . AuthorAttrs::write($attrs, $host, $consumed) . $host->attributes($node, true, true) . ">\n"
             . $caption . self::columns($attrs) . self::group($table, 0, $head, 'thead', $host) . $bodies
             . self::group($table, $bodyEnd, $count, 'tfoot', $host) . '</table>';
 
@@ -206,20 +208,35 @@ final class ListTable
      *
      * @return array{0: array<array<\MarkupCarve\Carve\Extension\ListTableCell>>, 1: array<bool>}
      */
-    private static function extract(?Node $list): array
+    private static function extract(?TypedNode $list): array
     {
         $rows = [];
         $rowHeads = [];
-        foreach ($list?->type === 'list' ? $list->children ?? [] : [] as $row) {
-            $items = self::rowCells($row);
-            if ($items === null) {
+        foreach ($list instanceof ListNode ? $list->children : [] as $row) {
+            $items = $row instanceof ListItem ? self::typedCells($row) : [];
+            if ($items === []) {
                 return [[], []];
             }
-            $rowHeads[] = AuthorAttrs::value(self::attrs($items[0]), 'header-row') !== null;
-            $rows[] = array_map(static fn (Node $item): ListTableCell => new ListTableCell($item, self::marker($item)), $items);
+            $rowHeads[] = AuthorAttrs::value($items[0]->attrs, 'header-row') !== null;
+            $rows[] = array_map(static fn (ListItem $item): ListTableCell => new ListTableCell($item, self::marker($item)), $items);
         }
 
         return [$rows, $rowHeads];
+    }
+
+    /**
+     * The cells of a row as `rowCells()` reads them, or none.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Generated\ListItem>
+     */
+    private static function typedCells(ListItem $row): array
+    {
+        $list = $row->children[0] ?? null;
+        if (count($row->children) !== 1 || !$list instanceof ListNode) {
+            return [];
+        }
+
+        return array_values(array_filter($list->children, static fn (TypedNode $item): bool => $item instanceof ListItem));
     }
 
     /**
@@ -325,7 +342,7 @@ final class ListTable
         for ($row = $start; $row < $end; $row++) {
             $rows[] = self::row($table, $row, $host);
         }
-        $annotation = $host->engineAttributes($table->rows[$start][0]->item, true, true);
+        $annotation = $host->attributes($table->rows[$start][0]->item, true, true);
 
         return '  <' . $name . $annotation . ">\n" . implode("\n", $rows) . "\n  </" . $name . ">\n";
     }
@@ -339,7 +356,7 @@ final class ListTable
         }
         $content .= str_repeat('<td></td>', max(0, $table->width - count($cells)));
 
-        return '    <tr' . $host->engineAttributes($cells[0]->item, true, true) . '>' . $content . '</tr>';
+        return '    <tr' . $host->attributes($cells[0]->item, true, true) . '>' . $content . '</tr>';
     }
 
     private static function cell(ListTableData $table, ListTableCell $cell, int $col, int $row, RenderHost $host): string
@@ -347,7 +364,7 @@ final class ListTable
         if ($cell->skip) {
             return '';
         }
-        $attrs = self::attrs($cell->item);
+        $attrs = $cell->item->attrs;
         $rowHead = $table->rowHeads[$row] ?? false;
         $heading = $row < $table->head || $rowHead || $col < $table->headCols || AuthorAttrs::value($attrs, 'header') !== null;
         $tag = $heading ? 'th' : 'td';
@@ -361,31 +378,48 @@ final class ListTable
             . self::content($cell->item, $host) . '</' . $tag . '>';
     }
 
-    private static function cellAttributes(?Attrs $attrs, string $style, RenderHost $host): string
+    private static function cellAttributes(?Attributes $attrs, string $style, RenderHost $host): string
     {
         $generated = '';
         if ($style !== '') {
             if ($host->stripAuthoredStyle) {
                 $generated = ' style="' . RenderHost::escapeAttribute($style) . '"';
             } else {
-                $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
                 $authored = AuthorAttrs::value($attrs, 'style');
                 $authored = $authored === null ? '' : trim($authored);
-                $attrs->setKey('style', ($authored === '' ? '' : rtrim($authored, ';') . '; ') . $style);
+                $attrs = self::withStyle($attrs, ($authored === '' ? '' : rtrim($authored, ';') . '; ') . $style);
             }
         }
 
         return $generated . AuthorAttrs::write($attrs, $host, ['rowspan', 'colspan', 'scope', 'header', 'header-row', 'align', 'valign']);
     }
 
-    private static function content(Node $item, RenderHost $host): string
+    /**
+     * The attributes with `style` set in place of the first authored one, or added.
+     */
+    private static function withStyle(?Attributes $attrs, string $style): Attributes
     {
-        $blocks = $item->children ?? [];
-        if (count($blocks) === 1 && $blocks[0]->type === 'paragraph') {
-            return ($host->inlines)($blocks[0]->children ?? []);
+        $pairs = $attrs->keyValues ?? [];
+        foreach ($pairs as $at => [$key]) {
+            if (strtolower($key) === 'style') {
+                $pairs[$at][1] = $style;
+
+                return new Attributes($attrs?->id, $attrs?->classes, $pairs);
+            }
         }
 
-        return implode("\n", array_map(static fn (Node $block): string => ($host->blocks)([$block]), $blocks));
+        return new Attributes($attrs?->id, $attrs?->classes, [...$pairs, ['style', $style]]);
+    }
+
+    private static function content(ListItem $item, RenderHost $host): string
+    {
+        $blocks = $item->children;
+        $first = $blocks[0] ?? null;
+        if (count($blocks) === 1 && $first instanceof Paragraph) {
+            return ($host->inlines)($first->children);
+        }
+
+        return implode("\n", array_map(static fn (BlockContent $block): string => ($host->blocks)([$block]), $blocks));
     }
 
     /**
@@ -406,7 +440,7 @@ final class ListTable
      *
      * @return array<string>
      */
-    private static function entries(?Attrs $table, string $key): array
+    private static function entries(?Attributes $table, string $key): array
     {
         $value = AuthorAttrs::value($table, $key);
         $valid = $key === 'valigns' ? TableBuilder::validValigns($value) : TableBuilder::validList($value, false);
@@ -416,7 +450,7 @@ final class ListTable
 
     private static function style(ListTableCell $cell, int $col, ListTableData $table): string
     {
-        $own = self::attrs($cell->item);
+        $own = $cell->item->attrs;
         $h = self::alignment(AuthorAttrs::value($own, 'align'), ['left', 'right', 'center'])
             ?? $table->aligns[$col] ?? null;
         $v = self::alignment(AuthorAttrs::value($own, 'valign'), ['top', 'middle', 'bottom', 'baseline'])
@@ -426,7 +460,7 @@ final class ListTable
             . ($v === null ? '' : 'vertical-align: ' . $v . ';');
     }
 
-    private static function columns(?Attrs $attrs): string
+    private static function columns(?Attributes $attrs): string
     {
         $value = AuthorAttrs::value($attrs, 'widths');
         if (!TableBuilder::validList($value, true)) {

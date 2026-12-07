@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -30,8 +29,8 @@ final class Tabs
             ['tabs'],
             matcher: ['form' => 'div', 'name' => 'tabs'],
             transform: new EngineTransform(self::transform(...)),
-            renderer: $renderer ? new EngineRenderer($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
-            buildTimeRenderer: $renderer ? new EngineRenderer(self::renderStatic(...)) : null,
+            renderer: $renderer ? new TabsRenderer($mode === 'aria' ? TabsView::Aria : TabsView::Css) : null,
+            buildTimeRenderer: $renderer ? new TabsRenderer(TabsView::Static) : null,
         );
 
         return [$tab, $tabs];
@@ -114,150 +113,5 @@ final class Tabs
         }
 
         return $node;
-    }
-
-    /**
-     * C2-X-043 to C2-X-048: one radio input, one linked label and one panel per tab; every panel stays in the HTML.
-     *
-     * @internal Called by the extension bundle; hosts use the bundle.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     *
-     * @return string
-     */
-    public static function render(Node $node, RenderHost $host): string
-    {
-        $controls = '';
-        $panels = '';
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
-        $selected = self::selected($tabs);
-        $group = self::group($tabs, $host, false);
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
-            $id = $group . '-' . $at;
-            $writtenId = $host->attribute('id', $id);
-            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="'
-                . $writtenId . '"' . ($at === $selected ? ' checked' : '') . '>';
-            $shownTitle = $title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title);
-            $controls .= '<label for="' . $writtenId . '">' . $shownTitle
-                . '</label>';
-            $panels .= '<div class="tab-panel" role="group" aria-label="' . RenderHost::escapeAttribute($label) . '">'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
-        }
-
-        return self::wrapper($node, $host, 'group')
-            . $controls . $panels . '</div>';
-    }
-
-    /**
-     * C2-X-043: WAI-ARIA tablist controls and named panels, with no script.
-     *
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderAria(Node $node, RenderHost $host): string
-    {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
-        $selected = self::selected($tabs);
-        $group = self::group($tabs, $host, true);
-        $controls = '';
-        $panels = '';
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
-            $id = $group . '-' . $at;
-            $panel = $id . '-panel';
-            $active = $at === $selected;
-            $writtenId = $host->attribute('id', $id);
-            $writtenPanel = $host->attribute('id', $panel);
-            $controls .= '<button type="button" role="tab" id="' . $writtenId . '" aria-selected="' . ($active ? 'true' : 'false')
-                . '" aria-controls="' . $writtenPanel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
-                . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title)) . '</button>';
-            $panels .= '<div class="tab-panel" role="tabpanel" id="' . $writtenPanel . '" aria-labelledby="' . $writtenId . '"'
-                . ($active ? '' : ' hidden') . '>' . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
-        }
-
-        return self::wrapper($node, $host, 'tablist') . $controls . $panels . '</div>';
-    }
-
-    private static function wrapper(Node $node, RenderHost $host, string $role): string
-    {
-        $attrs = $node->attrs();
-        $pairs = [];
-        if (!$attrs instanceof Attrs || !NodeAttributes::authored($attrs, 'role')) {
-            $pairs[] = ['role', $role];
-        }
-        if (
-            !$attrs instanceof Attrs
-            || (!NodeAttributes::authored($attrs, 'aria-label') && !NodeAttributes::authored($attrs, 'aria-labelledby'))
-        ) {
-            $pairs[] = ['aria-label', $host->groupLabel];
-        }
-
-        return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['tabs'], $pairs, true)) . '>';
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     * @param bool $aria
-     */
-    private static function group(array $tabs, RenderHost $host, bool $aria): string
-    {
-        do {
-            $group = ($host->nextId)('tabs', false);
-            $conflict = false;
-            foreach ($tabs as $at => $_tab) {
-                if (($host->idTaken)($group . '-' . $at) || ($aria && ($host->idTaken)($group . '-' . $at . '-panel'))) {
-                    $conflict = true;
-
-                    break;
-                }
-            }
-        } while ($conflict);
-
-        return $group;
-    }
-
-    /**
-     * C2-X-043: the build-time channel has content sections and no controls.
-     *
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderStatic(Node $node, RenderHost $host): string
-    {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []);
-        $sections = '';
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? RenderHost::escapeText('Tab ' . ($at + 1)) : ($host->inlines)($title);
-            $sections .= '<section class="tabs-panel"><h3 class="tabs-label">' . $label . '</h3>'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</section>';
-        }
-
-        return self::wrapper($node, $host, 'group')
-            . $sections . '</div>';
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
-     */
-    private static function selected(array $tabs): int
-    {
-        foreach ($tabs as $at => $tab) {
-            $attrs = $tab->attrs();
-            if ($attrs instanceof Attrs && $attrs->get('selected') !== null) {
-                return $at;
-            }
-        }
-
-        return 0;
     }
 }

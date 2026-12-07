@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
@@ -57,8 +59,8 @@ final class Glossary
 
                 return $node;
             }),
-            renderer: new EngineRenderer(self::renderTerm(...)),
-            buildTimeRenderer: new EngineRenderer(self::renderTerm(...)),
+            renderer: new ClosureRenderer(self::renderTerm(...)),
+            buildTimeRenderer: new ClosureRenderer(self::renderTerm(...)),
         );
     }
 
@@ -204,21 +206,24 @@ final class Glossary
     private static function withFirstClass(Node $node, string $class): Attrs
     {
         $attrs = $node->attrs();
+        $out = $attrs instanceof Attrs ? clone $attrs : new Attrs();
+        array_unshift($out->classes, $class);
 
-        return AuthorAttrs::withClass($attrs instanceof Attrs ? $attrs : null, $class);
+        return $out;
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderTerm(Node $node, RenderHost $host): string
+    public static function renderTerm(TypedNode $node, RenderHost $host): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $text = ($host->inlines)(PlainText::nodes($slots['text'] ?? []));
-        $props = $node->f['props'] ?? null;
-        $href = is_array($props) ? ($props['href'] ?? null) : null;
+        if (!$node instanceof InlineExtension) {
+            return '';
+        }
+        $text = ($host->inlines)($node->slots->items['text'] ?? []);
+        $href = (new Props($node->props))->string('href');
         // The glossary target wins over an authored `href`, so the link has one.
-        if (is_string($href)) {
+        if ($href !== null) {
             $attrs = Apparatus::inlineAttributes(
                 $node,
                 $host,

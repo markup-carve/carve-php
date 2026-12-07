@@ -33,9 +33,14 @@ final class TypedNodeMap
      * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
      *   nodes; empty for none.
      * @param bool $copies A result gets a copy of every engine node it keeps, as the fallback of a claim (C2-X-016).
+     * @param \MarkupCarve\Carve\Json\TreeEncoder|null $encoder Shared by the maps of one render, so each text's line
+     *   starts are read once.
      */
-    public function __construct(private readonly array $sources = [], private readonly bool $copies = false)
-    {
+    public function __construct(
+        private readonly array $sources = [],
+        private readonly bool $copies = false,
+        private ?TreeEncoder $encoder = null,
+    ) {
         $this->engine = new SplObjectStorage();
         $this->placed = new SplObjectStorage();
     }
@@ -50,7 +55,8 @@ final class TypedNodeMap
 
     public function typed(Node $node): TypedNode
     {
-        $typed = TypedTree::fromEncoded(TreeEncoder::subtreeView($node, $this->sources));
+        $this->encoder ??= new TreeEncoder();
+        $typed = TypedTree::fromEncoded($this->encoder->subtree($node, $this->sources));
         $this->pair($typed, $node);
 
         return $typed;

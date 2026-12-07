@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use SplObjectStorage;
@@ -60,7 +63,7 @@ final class Citations
         if (!in_array($mode, self::MODES, true)) {
             throw new InvalidArgumentException('citations: unknown mode ' . $mode);
         }
-        $render = new EngineRenderer(static fn (Node $node, RenderHost $host): string => self::render($node, $host, $mode));
+        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::render($node, $host, $mode));
 
         return new Bundle(
             [
@@ -84,7 +87,7 @@ final class Citations
      */
     public static function standardDefinitions(string $mode): array
     {
-        $render = static fn (Node $node, RenderHost $host): string => self::render($node, $host, $mode);
+        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::render($node, $host, $mode));
         $cite = self::citeDefinition();
 
         return [
@@ -93,8 +96,8 @@ final class Citations
                 $cite->version,
                 matcher: $cite->matcher,
                 transform: $cite->transform,
-                renderer: new EngineRenderer($render),
-                buildTimeRenderer: new EngineRenderer($render),
+                renderer: $render,
+                buildTimeRenderer: $render,
                 documentTransform: new EngineViewTransform(static fn (Node $view): Node => self::transform($view, $mode, null)),
             ),
             Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
@@ -608,18 +611,20 @@ final class Citations
         return $item;
     }
 
-    private static function render(Node $node, RenderHost $host, string $mode): string
+    private static function render(TypedNode $node, RenderHost $host, string $mode): string
     {
-        $props = $node->f['props'] ?? null;
-        $refs = is_array($props) ? ($props['refs'] ?? null) : null;
-        if (!is_array($refs)) {
-            return ($host->inlines)(PlainText::nodes($node->f['fallback'] ?? []));
+        if (!$node instanceof InlineExtension) {
+            return ($host->inlines)(self::fallbackOf($node));
         }
-        $text = self::citationText($node, $refs, $mode, $host);
-        $integral = Apparatus::attribute($node, 'mode') === 'author-in-text';
-        $attrs = $node->attrs();
-        $own = $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== []
-            || array_filter($attrs->pairs, static fn (array $p): bool => !in_array($p[0], self::OWN, true)) !== []);
+        $refs = (new Props($node->props))->citationRefs();
+        if ($refs === null) {
+            return ($host->inlines)($node->fallback ?? []);
+        }
+        $attrs = $node->attrs;
+        $text = self::citationText($attrs, $refs, $mode, $host);
+        $integral = Apparatus::attributeOf($attrs, 'mode') === 'author-in-text';
+        $own = $attrs !== null && ($attrs->id !== null || $attrs->classes !== null
+            || array_filter($attrs->keyValues ?? [], static fn (array $p): bool => !in_array($p[0], self::OWN, true)) !== []);
         // As in 0.1 the citation stands bare unless it is integral or carries attributes of its own.
         if (!$integral && !$own) {
             return $text;
@@ -632,25 +637,32 @@ final class Citations
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<mixed> $refs
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private static function fallbackOf(TypedNode $node): array
+    {
+        return $node instanceof InlineExtension || $node instanceof BlockExtension ? $node->fallback ?? [] : [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     * @param array<\MarkupCarve\Carve\Extension\CitationRef> $refs
      * @param string $mode
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
      * @return string
      */
-    private static function citationText(Node $node, array $refs, string $mode, RenderHost $host): string
+    private static function citationText(?Attributes $attrs, array $refs, string $mode, RenderHost $host): string
     {
         $items = [];
         foreach ($refs as $ref) {
-            $ref = is_array($ref) ? $ref : [];
-            $id = is_string($ref['id'] ?? null) ? ' id="' . $host->attribute('id', $ref['id']) . '"' : '';
-            $items[] = '<a' . $id . ' href="' . $host->attribute('href', PlainText::str($ref['href'] ?? '')) . '" data-cite-key="'
-                . RenderHost::escapeAttribute(PlainText::str($ref['key'] ?? '')) . '">'
-                . RenderHost::escapeText(PlainText::str($ref['label'] ?? '')) . '</a>';
+            $id = $ref->id !== null ? ' id="' . $host->attribute('id', $ref->id) . '"' : '';
+            $items[] = '<a' . $id . ' href="' . $host->attribute('href', $ref->href) . '" data-cite-key="'
+                . RenderHost::escapeAttribute($ref->key) . '">'
+                . RenderHost::escapeText($ref->label) . '</a>';
         }
-        $part = static function (string $key, string $before, string $after) use ($node): string {
-            $value = Apparatus::attribute($node, $key);
+        $part = static function (string $key, string $before, string $after) use ($attrs): string {
+            $value = Apparatus::attributeOf($attrs, $key);
 
             return $value === null ? '' : $before . RenderHost::escapeText($value) . $after;
         };

@@ -9,7 +9,9 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\TypedRenderHelpers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
@@ -103,6 +105,11 @@ final class HtmlRenderer
 
     private TaskName $taskName;
 
+    /**
+     * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
+     */
+    private ?TreeEncoder $extensionEncoder = null;
+
     private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
         $this->log = new RenderLog();
@@ -120,7 +127,7 @@ final class HtmlRenderer
         }
         $this->aw = new AttrWriter($o, $this->log);
         $this->taskName = new TaskName($o);
-        $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->host(...));
+        $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->renderExtension(...));
         $this->inline->profile = $this->profile;
         $this->tables = new TableRenderer($this);
         $this->notes = new NoteRenderer($this);
@@ -2201,13 +2208,19 @@ final class HtmlRenderer
     }
 
     /**
-     * C2-X-033: the helpers an extension renderer receives.
-     *
-     * @return \MarkupCarve\Carve\Extension\RenderHost
+     * C2-X-033: a registered renderer reads the readonly form of an extension node; each node it hands back to a helper
+     * is the engine node it came from.
      */
-    private function host(int $depth = 0, bool $captioned = false): RenderHost
+    private function renderExtension(NodeRenderer $renderer, Node $node, int $depth = 0, bool $captioned = false): string
     {
-        return new RenderHost(
+        $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
+
+        return $renderer->render($map->typed($node), $this->host($map, $depth, $captioned));
+    }
+
+    private function host(TypedNodeMap $map, int $depth, bool $captioned): RenderHost
+    {
+        $engine = new TypedRenderHelpers(
             function (array $nodes, int $depth = 0): string {
                 if ($depth === 0) {
                     return implode("\n", $this->blocks($nodes, 0));
@@ -2217,10 +2230,6 @@ final class HtmlRenderer
             },
             fn (array $nodes): string => $this->inline->inlines($nodes, 0),
             static fn (array $nodes): string => PlainText::of($nodes),
-            $this->state->nextExtensionId(...),
-            $this->o->profile->value,
-            $this->o->label('tabsGroup'),
-            $this->state->isIdTaken(...),
             function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
                 if (!$bare) {
                     return $this->attrs($node, block: $block, element: $element);
@@ -2229,6 +2238,18 @@ final class HtmlRenderer
 
                 return $line === null ? '' : ' data-source-line="' . $line . '"';
             },
+            $map,
+        );
+
+        return new RenderHost(
+            $engine->blocks(...),
+            $engine->inlines(...),
+            $engine->plainText(...),
+            $this->state->nextExtensionId(...),
+            $this->o->profile->value,
+            $this->o->label('tabsGroup'),
+            $this->state->isIdTaken(...),
+            $engine->attributes(...),
             $this->o->mode->value,
             $this->o->labels,
             $this->o->sourceLines,
@@ -2237,7 +2258,6 @@ final class HtmlRenderer
             $this->o->stripAuthoredStyle,
             $captioned,
             $this->o->idPrefix,
-            texts: $this->sourceTexts(),
         );
     }
 
@@ -2327,7 +2347,7 @@ final class HtmlRenderer
         if ($renderer !== null) {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             try {
-                return $this->host($depth, $captioned)->renderNode($renderer, $node);
+                return $this->renderExtension($renderer, $node, $depth, $captioned);
             } catch (Throwable $error) {
                 $this->log->rendererFailed($node, $error);
             }

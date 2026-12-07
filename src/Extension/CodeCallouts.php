@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -46,15 +50,15 @@ final class CodeCallouts
                 new ExtensionDefinition(
                     self::CODE,
                     '1',
-                    renderer: new EngineRenderer(self::renderCode(...)),
-                    buildTimeRenderer: new EngineRenderer(self::renderCode(...)),
+                    renderer: new ClosureRenderer(self::renderCode(...)),
+                    buildTimeRenderer: new ClosureRenderer(self::renderCode(...)),
                 ),
                 new ExtensionDefinition(
                     self::LIST,
                     '1',
                     ['lines'],
-                    renderer: new EngineRenderer(self::renderList(...)),
-                    buildTimeRenderer: new EngineRenderer(self::renderList(...)),
+                    renderer: new ClosureRenderer(self::renderList(...)),
+                    buildTimeRenderer: new ClosureRenderer(self::renderList(...)),
                 ),
             ],
             [new DocumentTransform('carve.codeCallouts', new EngineViewTransform(self::transform(...)))],
@@ -228,7 +232,7 @@ final class CodeCallouts
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderCode(Node $node, RenderHost $host): string
+    public static function renderCode(TypedNode $node, RenderHost $host): string
     {
         $body = [];
         foreach (explode("\n", self::payload($node)) as $line) {
@@ -243,39 +247,57 @@ final class CodeCallouts
             $body[] = RenderHost::escapeText($text) . substr($before, strlen($text))
                 . '<b class="callout" data-callout="' . $n . '">' . $n . '</b>';
         }
-        $props = $node->f['props'] ?? null;
-        $language = is_array($props) ? ($props['language'] ?? null) : null;
-        $code = is_string($language) ? ' class="language-' . RenderHost::escapeAttribute($language) . '"' : '';
+        $language = $node instanceof BlockExtension ? (new Props($node->props))->string('language') : null;
+        $code = $language !== null ? ' class="language-' . RenderHost::escapeAttribute($language) . '"' : '';
 
-        return '<pre' . $host->engineAttributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
+        return '<pre' . $host->attributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderList(Node $node, RenderHost $host): string
+    public static function renderList(TypedNode $node, RenderHost $host): string
     {
-        $slots = $node->f['slots'] ?? null;
+        if (!$node instanceof BlockExtension) {
+            return '';
+        }
         $items = '';
-        foreach (self::lines(PlainText::nodes(is_array($slots) ? $slots['lines'] ?? [] : [])) as $line) {
+        foreach (self::typedLines($node->slots?->items['lines'] ?? []) as $line) {
             $head = $line[0];
-            if ($head->type !== 'text') {
+            if (!$head instanceof Text) {
                 continue;
             }
-            $value = PlainText::str($head->f['value'] ?? '');
-            preg_match(self::ITEM, $value, $m);
-            $first = clone $head;
-            $first->f['value'] = (string)preg_replace(self::ITEM, '', $value);
+            preg_match(self::ITEM, $head->value, $m);
+            $first = $head->withValue((string)preg_replace(self::ITEM, '', $head->value));
             $items .= '<li value="' . ($m[1] ?? '') . '">' . ($host->inlines)([$first, ...array_slice($line, 1)]) . '</li>';
         }
 
-        return '<ol' . $host->engineAttributes(NodeAttributes::with($node, ['callouts'])) . '>' . $items . '</ol>';
+        return '<ol' . $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts'))) . '>' . $items . '</ol>';
     }
 
-    private static function payload(Node $node): string
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @return array<array<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private static function typedLines(array $children): array
     {
-        $payload = $node->f['payload'] ?? null;
-        $value = is_array($payload) && is_array($payload[0] ?? null) ? ($payload[0]['value'] ?? '') : '';
+        $lines = [[]];
+        foreach ($children as $child) {
+            if ($child instanceof SoftBreak) {
+                $lines[] = [];
+            } else {
+                $lines[count($lines) - 1][] = $child;
+            }
+        }
+
+        return array_values(array_filter($lines));
+    }
+
+    private static function payload(TypedNode $node): string
+    {
+        $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
+        $value = $item === null ? null : json_decode($item->value->json, true, 512, JSON_THROW_ON_ERROR);
 
         return is_string($value) ? $value : '';
     }

@@ -4643,8 +4643,8 @@
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static renderCode(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderList(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static renderCode(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static renderList(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Node $view): MarkupCarve\\Carve\\Node"
         ],
         "properties": []
@@ -4692,11 +4692,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static attrs(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host, ?string $base = NULL): string",
+            "static attrs(MarkupCarve\\Carve\\Ast\\Node $node, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs, MarkupCarve\\Carve\\Extension\\RenderHost $host, ?string $base = NULL): string",
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static container(string $head, string $inner, array $body, string $tail, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static definition(string $name, string $source, Closure $render, Closure $static): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static disclosure(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host, string $label, ?string $base = NULL): string",
+            "static disclosure(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host, string $label, ?string $base = NULL): string",
             "static titledFallback(array $title, array $body): array"
         ],
         "properties": []
@@ -4788,7 +4788,7 @@
             "static name(string $word): string",
             "static plantuml(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static presets(array $builders = array (\n)): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static source(MarkupCarve\\Carve\\Node $node): string",
+            "static source(MarkupCarve\\Carve\\Ast\\Node $node): string",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node",
             "static vegaLite(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static wavedrom(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle"
@@ -4810,7 +4810,7 @@
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static renderTerm(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static renderTerm(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static termDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "static transform(MarkupCarve\\Carve\\Node $view): MarkupCarve\\Carve\\Node"
         ],
@@ -4829,7 +4829,7 @@
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static definition(string $language): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static render(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node"
         ],
         "properties": []
@@ -4850,7 +4850,7 @@
         "methods": [
             "static bundle(string $backrefLabel = 'Back to'): MarkupCarve\\Carve\\Extension\\Bundle",
             "static markerDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static renderMarker(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static renderMarker(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Node $view, string $backrefLabel): MarkupCarve\\Carve\\Node"
         ],
         "properties": []
@@ -4867,7 +4867,7 @@
         "constants": [],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static render(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
+            "static render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node"
         ],
         "properties": []
@@ -5016,17 +5016,13 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '', array $texts = array (\n), ?MarkupCarve\\Carve\\Json\\TypedNodeMap $map = NULL)",
+            "__construct(Closure $blocks, Closure $inlines, Closure $plainText, Closure $nextId, string $profile, string $groupLabel, Closure $idTaken, ?Closure $attributes = NULL, string $mode = 'interactive', array $labels = array (\n), bool $sourceLines = false, int $blockDepth = 0, ?Closure $urlAllowed = NULL, bool $stripAuthoredStyle = false, bool $captioned = false, string $idPrefix = '')",
             "attribute(string $name, string $value, ?string $element = NULL): string",
             "attributes(MarkupCarve\\Carve\\Ast\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
-            "engineAttributes(MarkupCarve\\Carve\\Node $node, bool $block = true, bool $bare = false, ?string $element = NULL): string",
-            "forTyped(MarkupCarve\\Carve\\Json\\TypedNodeMap $map): MarkupCarve\\Carve\\Extension\\RenderHost",
             "isUrlAllowed(string $url): bool",
             "label(string $key, string $default = ''): string",
-            "renderNode(MarkupCarve\\Carve\\Extension\\NodeRenderer $renderer, MarkupCarve\\Carve\\Node $node): string",
             "static escapeAttribute(string $value): string",
-            "static escapeText(string $value): string",
-            "typedMap(): MarkupCarve\\Carve\\Json\\TypedNodeMap"
+            "static escapeText(string $value): string"
         ],
         "properties": [
             "readonly Closure $blocks",
@@ -5146,9 +5142,6 @@
         "constants": [],
         "methods": [
             "static extensions(bool $renderer = false, string $mode = 'css'): array",
-            "static render(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderAria(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderStatic(MarkupCarve\\Carve\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node"
         ],
         "properties": []

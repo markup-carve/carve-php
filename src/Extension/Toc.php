@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
@@ -102,8 +104,8 @@ final class Toc
             self::TOC,
             '1',
             ['list'],
-            renderer: new EngineRenderer(self::renderToc(...)),
-            buildTimeRenderer: new EngineRenderer(self::renderToc(...)),
+            renderer: new ClosureRenderer(self::renderToc(...)),
+            buildTimeRenderer: new ClosureRenderer(self::renderToc(...)),
             documentTransform: new EngineViewTransform($run),
         );
     }
@@ -142,8 +144,8 @@ final class Toc
             self::PLACEMENT,
             '1',
             ['title', 'body', 'list'],
-            renderer: new EngineRenderer(self::renderPlacement(...)),
-            buildTimeRenderer: new EngineRenderer(self::renderPlacement(...)),
+            renderer: new ClosureRenderer(self::renderPlacement(...)),
+            buildTimeRenderer: new ClosureRenderer(self::renderPlacement(...)),
             documentTransform: new EngineViewTransform($run),
         );
     }
@@ -474,60 +476,70 @@ final class Toc
         return is_array($value) ? array_map(static fn ($v) => self::plain($v, $authored, $positions), $value) : $value;
     }
 
-    private static function navName(RenderHost $host, Node $node): string
+    private static function navName(RenderHost $host, BlockExtension $node): string
     {
-        $authored = NavTree::pairOf($node, 'aria-label') !== null || NavTree::pairOf($node, 'aria-labelledby') !== null;
+        $authored = AuthorAttrs::value($node->attrs, 'aria-label') !== null
+            || AuthorAttrs::value($node->attrs, 'aria-labelledby') !== null;
         $label = $host->label('tocNav', 'Table of contents');
 
         return $authored || $label === '' ? '' : ' aria-label="' . RenderHost::escapeAttribute($label) . '"';
     }
 
-    public static function renderToc(Node $node, RenderHost $host): string
+    public static function renderToc(TypedNode $node, RenderHost $host): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $list = NavTree::indent(($host->blocks)(PlainText::nodes($slots['list'] ?? [])), $host->blockDepth + 1);
+        if (!$node instanceof BlockExtension) {
+            return '';
+        }
+        $list = NavTree::indent(($host->blocks)($node->slots?->items['list'] ?? []), $host->blockDepth + 1);
         $close = str_repeat('  ', $host->blockDepth);
-        $props = is_array($node->f['props'] ?? null) ? $node->f['props'] : [];
-        if (($props['collapsible'] ?? false) === true) {
-            $summary = is_string($props['summary'] ?? null) ? $props['summary'] : 'Table of Contents';
+        if (self::flag($node, 'collapsible')) {
+            $summary = (new Props($node->props))->string('summary') ?? 'Table of Contents';
             $head = NavTree::indent('<summary>' . RenderHost::escapeText($summary) . '</summary>', $host->blockDepth + 1);
 
-            return '<details' . $host->engineAttributes($node) . (($props['open'] ?? false) === true ? ' open' : '') . ">\n"
+            return '<details' . $host->attributes($node) . (self::flag($node, 'open') ? ' open' : '') . ">\n"
                 . $head . "\n" . $list . "\n" . $close . '</details>';
         }
 
-        return '<nav' . $host->engineAttributes($node) . self::navName($host, $node) . ">\n" . $list . "\n" . $close . '</nav>';
+        return '<nav' . $host->attributes($node) . self::navName($host, $node) . ">\n" . $list . "\n" . $close . '</nav>';
     }
 
-    public static function renderPlacement(Node $node, RenderHost $host): string
+    public static function renderPlacement(TypedNode $node, RenderHost $host): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $body = PlainText::nodes($slots['body'] ?? []);
-        $list = PlainText::nodes($slots['list'] ?? []);
-        $title = PlainText::nodes($slots['title'] ?? []);
-        [$head, $name] = self::placementHead($node, $title, $host);
+        if (!$node instanceof BlockExtension) {
+            return '';
+        }
+        $slots = $node->slots->items ?? [];
+        $body = $slots['body'] ?? [];
+        $list = $slots['list'] ?? [];
+        [$head, $name] = self::placementHead($node, $slots['title'] ?? [], $host);
         $inner = $head . ($list === [] ? '' : ($host->blocks)($list));
         $close = str_repeat('  ', $host->blockDepth);
         if ($inner !== '') {
             $inner = "\n" . NavTree::indent((string)preg_replace('/\n$/u', '', $inner), $host->blockDepth + 1) . "\n" . $close;
         }
-        $nav = '<nav' . $host->engineAttributes($node) . $name . '>' . $inner . '</nav>';
+        $nav = '<nav' . $host->attributes($node) . $name . '>' . $inner . '</nav>';
 
         return $body === [] ? $nav : ltrim(NavTree::indent(($host->blocks)($body), $host->blockDepth)) . "\n" . $close . $nav;
+    }
+
+    private static function flag(BlockExtension $node, string $key): bool
+    {
+        $decoded = $node->props === null ? null : json_decode($node->props->json, true, 512, JSON_THROW_ON_ERROR);
+
+        return is_array($decoded) && ($decoded[$key] ?? false) === true;
     }
 
     /**
      * The title and label lines of a placed table, and the attribute that names its nav.
      *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<\MarkupCarve\Carve\Node> $title
+     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension $node
+     * @param array<\MarkupCarve\Carve\Ast\Node> $title
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
      * @return array{0: string, 1: string}
      */
-    private static function placementHead(Node $node, array $title, RenderHost $host): array
+    private static function placementHead(BlockExtension $node, array $title, RenderHost $host): array
     {
-        $props = is_array($node->f['props'] ?? null) ? $node->f['props'] : [];
         $head = '';
         $name = self::navName($host, $node);
         if ($title !== []) {
@@ -538,8 +550,8 @@ final class Toc
             $head .= '<p class="admonition-title"' . ($id === '' ? '' : ' id="' . $host->attribute('id', $id) . '"') . '>'
                 . ($host->inlines)($title) . "</p>\n";
         }
-        $label = $props['label'] ?? null;
-        if (is_string($label) && $label !== '') {
+        $label = (new Props($node->props))->string('label');
+        if ($label !== null && $label !== '') {
             $head .= '<p class="div-label">' . RenderHost::escapeText($label) . "</p>\n";
         }
 

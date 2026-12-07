@@ -249,11 +249,17 @@ trait TreeEncodingWalk
         $this->currentFile = $file;
         $this->s = $this->sources[$file];
         $this->bom = str_starts_with($this->s, "\u{FEFF}") ? 3 : 0;
-        $this->lineStarts = [0];
-        $pos = 0;
-        while (($nl = strpos($this->s, "\n", $pos)) !== false) {
-            $this->lineStarts[] = $nl + 1;
-            $pos = $nl + 1;
+        $cached = $this->lineStartsByFile[$file] ?? null;
+        if ($cached !== null && $cached[0] === $this->s) {
+            $this->lineStarts = $cached[1];
+        } else {
+            $this->lineStarts = [0];
+            $pos = 0;
+            while (($nl = strpos($this->s, "\n", $pos)) !== false) {
+                $this->lineStarts[] = $nl + 1;
+                $pos = $nl + 1;
+            }
+            $this->lineStartsByFile[$file] = [$this->s, $this->lineStarts];
         }
         $this->cacheLine = -1;
         $this->checkpoints = [];
