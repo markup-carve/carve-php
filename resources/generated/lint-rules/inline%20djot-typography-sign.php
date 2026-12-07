@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['b5f10ae8e81ab0de'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b5f10ae8e81ab0de'] = function (stdClass $record) : mixed {
         return !self::truthy(in_array($this->field('node.kind', $record), self::set(array (
   0 => 'apostrophe',
   1 => 'ellipsis',

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['1db2d4bc173770b1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1db2d4bc173770b1'] = function (stdClass $record) : mixed {
         $list = $this->field('node.children', $record);
         if (!is_array($list)) {
             return false;
@@ -26,11 +26,11 @@ return function (): array {
 
         return false;
     };
-    $functions['512bfcaa193a28a3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['512bfcaa193a28a3'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($this->field('text', $record), '/')) === false) {
             return false;
         }
-        if (self::truthy($functions['1db2d4bc173770b1']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline slash-emphasis-across-lines']['1db2d4bc173770b1']($record)) === false) {
             return false;
         }
         return true;

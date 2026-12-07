@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['4a8ed13b00258545'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4a8ed13b00258545'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->variable('next_text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['c41c440b43dfbc7f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c41c440b43dfbc7f'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->variable('next_raw', $record);
         if (!is_string($a)) {
@@ -40,15 +40,15 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['1e45be706be52863'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1e45be706be52863'] = function (stdClass $record) : mixed {
         return $this->variable('next_raw', $record);
     };
-    $functions['44037de120cb680b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['44037de120cb680b'] = function (stdClass $record) : mixed {
         return $this->moreAttributeLine(array (
   'v' => 'next_raw',
 ), $record, 'attribute_line');
     };
-    $functions['1bce15e5f340016d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1bce15e5f340016d'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->variable('next_raw', $record);
         if (!is_string($a)) {
@@ -63,12 +63,12 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['be7f221a3a8d80e6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['be7f221a3a8d80e6'] = function (stdClass $record) : mixed {
         $a = $this->variable('next_raw', $record);
         $b = $this->groups['attr'][0] ?? null;
         return is_string($a) ? self::slice($a, self::integer($b), self::integer(self::lengthValue($this->variable('next_raw', $record)))) : "";
     };
-    $functions['88690bcb469781dc'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['88690bcb469781dc'] = function (stdClass $record) : mixed {
         return $this->moreAttributeLine(array (
   'slice' => 
   array (
@@ -90,22 +90,22 @@ return function (): array {
   ),
 ), $record, 'attribute_line');
     };
-    $functions['d2c12cdbe2b04802'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy($functions['4a8ed13b00258545']($record)) === false) {
+    $functions['d2c12cdbe2b04802'] = function (stdClass $record) : mixed {
+        if (self::truthy($this->generatedRuleCache['block link-definition-indented-line']['4a8ed13b00258545']($record)) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy((self::truthy($functions['c41c440b43dfbc7f']($record)) || self::truthy($functions['44037de120cb680b']($record)) || self::truthy((self::truthy($functions['1bce15e5f340016d']($record)) && self::truthy($functions['88690bcb469781dc']($record)))))))) === false) {
+        if (self::truthy((!self::truthy((self::truthy($this->generatedRuleCache['block link-definition-indented-line']['c41c440b43dfbc7f']($record)) || self::truthy($this->generatedRuleCache['block link-definition-indented-line']['44037de120cb680b']($record)) || self::truthy((self::truthy($this->generatedRuleCache['block link-definition-indented-line']['1bce15e5f340016d']($record)) && self::truthy($this->generatedRuleCache['block link-definition-indented-line']['88690bcb469781dc']($record)))))))) === false) {
             return false;
         }
         return true;
     };
-    $functions['30936913979b79ed'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['30936913979b79ed'] = function (stdClass $record) : mixed {
         return !self::truthy(self::startsValue($this->simpleRelatedField($record, 'item', 'raw_body'), '%%'));
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['e87908e70255ac53'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e87908e70255ac53'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -137,7 +137,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['e48a253403feb007'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e48a253403feb007'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -169,7 +169,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['d506e8ccc7841ffa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d506e8ccc7841ffa'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -201,7 +201,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['688ddc5eec2d2e0c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['688ddc5eec2d2e0c'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

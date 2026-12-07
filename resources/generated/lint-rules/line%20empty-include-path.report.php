@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['08f1b70b6624a4e3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['08f1b70b6624a4e3'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['include'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['include'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -63,16 +63,16 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['2227e54c84ef5e3e'] = function (stdClass $record) use (&$functions): mixed {
-        return !self::truthy($functions['08f1b70b6624a4e3']($record));
+    $functions['2227e54c84ef5e3e'] = function (stdClass $record) : mixed {
+        return !self::truthy($this->generatedRuleCache['line empty-include-path']['08f1b70b6624a4e3']($record));
     };
-    $functions['c71dd9343f43251f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c71dd9343f43251f'] = function (stdClass $record) : mixed {
         return $this->groups['include'][0] ?? null;
     };
-    $functions['2b88555f90cebe72'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2b88555f90cebe72'] = function (stdClass $record) : mixed {
         return $this->groups['include'][1] ?? null;
     };
-    $functions['ef6896766697d9fe'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ef6896766697d9fe'] = function (stdClass $record) : mixed {
         $a = $this->field('text', $record);
         $b = (self::integer($this->groups['include'][0] ?? null) - self::integer($record->start ?? null));
         return is_string($a) ? self::slice($a, self::integer($b), self::integer((self::integer($this->groups['include'][1] ?? null) - self::integer($record->start ?? null)))) : "";

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['42eeab22a6d73bcb'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['42eeab22a6d73bcb'] = function (stdClass $record) : mixed {
         if (self::truthy((self::truthy((($record->leaf ?? null) === ('definition_term'))) && self::truthy((!self::truthy($record->leaf_first ?? null))) && self::truthy((($this->variable('term_next', $record)) === ($record->start ?? null))))) === true) {
             return true;
         }
@@ -26,13 +26,13 @@ return function (): array {
         }
         return false;
     };
-    $functions['30936913979b79ed'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['30936913979b79ed'] = function (stdClass $record) : mixed {
         return !self::truthy(self::startsValue($this->simpleRelatedField($record, 'item', 'raw_body'), '%%'));
     };
-    $functions['1c46f2be5387da65'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1c46f2be5387da65'] = function (stdClass $record) : mixed {
         return $this->field('leaf_head.end', $record);
     };
-    $functions['5af49e732c825f30'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['5af49e732c825f30'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

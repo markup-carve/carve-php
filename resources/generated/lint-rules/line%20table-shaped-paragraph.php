@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['6ec238b016f8b270'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6ec238b016f8b270'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['b727b3ee3c646646'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b727b3ee3c646646'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'caption',
   1 => 'definition_term',
@@ -41,7 +41,7 @@ return function (): array {
         if (self::truthy((($record->body ?? null) !== ('|'))) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['6ec238b016f8b270']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['line table-shaped-paragraph']['6ec238b016f8b270']($record)))) === false) {
             return false;
         }
         return true;

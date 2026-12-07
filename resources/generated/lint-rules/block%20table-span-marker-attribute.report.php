@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['291810815cf46cba'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['291810815cf46cba'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($this->field('text', $record), '{')) === true) {
             return true;
         }
@@ -19,7 +19,7 @@ return function (): array {
         }
         return false;
     };
-    $functions['f5ca2b7fec0cc3a8'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f5ca2b7fec0cc3a8'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($this->field('text', $record), '=')) === false) {
             return false;
         }
@@ -28,16 +28,16 @@ return function (): array {
         }
         return true;
     };
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['42d8bd38518ca529'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['42d8bd38518ca529'] = function (stdClass $record) : mixed {
         return self::truthy((($this->field('node.span', $record)) === ('rowspan'))) ? '^' : '<';
     };
-    $functions['68e18a0b50adc5c1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['68e18a0b50adc5c1'] = function (stdClass $record) : mixed {
         return self::truthy((($this->field('node.span', $record)) === ('rowspan'))) ? 'above it' : 'to its left';
     };
 

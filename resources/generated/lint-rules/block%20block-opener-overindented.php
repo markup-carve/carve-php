@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['00cbcf670474d955'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['00cbcf670474d955'] = function (stdClass $record) : mixed {
         if (self::truthy((!self::truthy($this->field('after_quote_mark', $record)))) === false) {
             return false;
         }
@@ -22,7 +22,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['43569d0303529ab0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['43569d0303529ab0'] = function (stdClass $record) : mixed {
         $a = $this->simpleRelatedField($record, 'owner', 'marker_column');
         $b = 2;
         if ((is_float($a) && is_nan($a))) {
@@ -33,8 +33,8 @@ return function (): array {
         $sum += self::integer(2);
         return $sum;
     };
-    $functions['1c5554657025e17d'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((($this->simpleRelatedField($record, 'owner', 'type')) === ('footnote'))) ? (self::truthy((($this->simpleRelatedField($record, 'line', 'number')) === ($this->simpleRelatedField($record, 'owner', 'start_line')))) ? $this->simpleRelatedField($record, 'owner', 'content_column') : $functions['43569d0303529ab0']($record)) : $this->simpleRelatedField($record, 'owner', 'content_column');
+    $functions['1c5554657025e17d'] = function (stdClass $record) : mixed {
+        return self::truthy((($this->simpleRelatedField($record, 'owner', 'type')) === ('footnote'))) ? (self::truthy((($this->simpleRelatedField($record, 'line', 'number')) === ($this->simpleRelatedField($record, 'owner', 'start_line')))) ? $this->simpleRelatedField($record, 'owner', 'content_column') : $this->generatedRuleCache['block block-opener-overindented']['43569d0303529ab0']($record)) : $this->simpleRelatedField($record, 'owner', 'content_column');
     };
 
     return $functions;

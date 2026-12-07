@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['794dad4c801f6b3c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['794dad4c801f6b3c'] = function (stdClass $record) : mixed {
         $list = $this->field('node.children.0.children', $record);
         if (!is_array($list)) {
             return 0;
@@ -24,7 +24,7 @@ return function (): array {
 
         return $found;
     };
-    $functions['33eac19a1e238ccb'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['33eac19a1e238ccb'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -39,7 +39,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['b99b8c3fefaf1b18'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b99b8c3fefaf1b18'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->source_format ?? null) === ('pipe'))) === false) {
             return false;
         }
@@ -49,7 +49,7 @@ return function (): array {
         if (self::truthy((($this->field('node.children.0.type', $record)) === ('cell_paragraph'))) === false) {
             return false;
         }
-        if (self::truthy((($functions['794dad4c801f6b3c']($record)) === (1))) === false) {
+        if (self::truthy((($this->generatedRuleCache['block table-span-marker-blocked']['794dad4c801f6b3c']($record)) === (1))) === false) {
             return false;
         }
         if (self::truthy((($this->field('node.children.0.children.0.type', $record)) === ('text'))) === false) {
@@ -61,7 +61,7 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['33eac19a1e238ccb']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['block table-span-marker-blocked']['33eac19a1e238ccb']($record)))) === false) {
             return false;
         }
         return true;

@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['30936913979b79ed'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['30936913979b79ed'] = function (stdClass $record) : mixed {
         return !self::truthy(self::startsValue($this->simpleRelatedField($record, 'item', 'raw_body'), '%%'));
     };
-    $functions['01e53e0af86f53d0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['01e53e0af86f53d0'] = function (stdClass $record) : mixed {
         return $record->opener_start ?? null;
     };
-    $functions['72f4ef05e598b772'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['72f4ef05e598b772'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -48,7 +48,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['590429afa5767043'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['590429afa5767043'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -80,7 +80,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['ebcea2d5293b1dae'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ebcea2d5293b1dae'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -112,10 +112,10 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['8576536bc006aa37'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8576536bc006aa37'] = function (stdClass $record) : mixed {
         return $this->variable('line_start', $record);
     };
-    $functions['c7346ec62204a46f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c7346ec62204a46f'] = function (stdClass $record) : mixed {
         return $this->variable('line_end', $record);
     };
 

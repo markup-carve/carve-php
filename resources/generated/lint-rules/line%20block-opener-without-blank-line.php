@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['992d74f8375c129d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['992d74f8375c129d'] = function (stdClass $record) : mixed {
         if (self::truthy($this->field('prev', $record) !== null) === false) {
             return false;
         }

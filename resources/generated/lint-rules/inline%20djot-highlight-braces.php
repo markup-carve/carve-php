@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['9385848af6d21b1f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['9385848af6d21b1f'] = function (stdClass $record) : mixed {
         $a = $this->field('text', $record);
         $b = '{=';
         return is_string($a) && str_starts_with($a, $b);

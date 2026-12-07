@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['55a5bdbbb4c83c0d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['55a5bdbbb4c83c0d'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'line', 'start');
     };
-    $functions['46d4ed08ee22f7a5'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['46d4ed08ee22f7a5'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'line', 'end');
     };
 

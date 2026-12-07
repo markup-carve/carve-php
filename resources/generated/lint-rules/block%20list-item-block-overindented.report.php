@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['46d4ed08ee22f7a5'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['46d4ed08ee22f7a5'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'line', 'end');
     };
-    $functions['7187790c787e096b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7187790c787e096b'] = function (stdClass $record) : mixed {
         $a = $this->simpleRelatedField($record, 'item_owner', 'content_column');
         $b = 1;
         if ((is_float($a) && is_nan($a))) {

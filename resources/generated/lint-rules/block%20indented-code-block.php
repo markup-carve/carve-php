@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['da82462f7a48fe59'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['da82462f7a48fe59'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('line.prev.text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4757531dab760582'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4757531dab760582'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('line.text', $record);
         if (!is_string($a)) {
@@ -40,20 +40,20 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['0adc457c3f2685a9'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0adc457c3f2685a9'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->simpleRelatedField($record, 'parent', 'type')) === ('document'))) === false) {
             return false;
         }
         if (self::truthy(self::compareValue('gt', $this->simpleRelatedField($record, 'line', 'number'), 1)) === false) {
             return false;
         }
-        if (self::truthy($functions['da82462f7a48fe59']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block indented-code-block']['da82462f7a48fe59']($record)) === false) {
             return false;
         }
         if (self::truthy((($this->field('prev_type', $record)) !== ('list'))) === false) {
             return false;
         }
-        if (self::truthy($functions['4757531dab760582']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block indented-code-block']['4757531dab760582']($record)) === false) {
             return false;
         }
         return true;

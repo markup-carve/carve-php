@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['270526cd2170cfc2'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['270526cd2170cfc2'] = function (stdClass $record) : mixed {
         $a = $record->index ?? null;
         $b = 1;
         if ((is_float($a) && is_nan($a))) {
@@ -21,7 +21,7 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['a2d8e2a897a6d708'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a2d8e2a897a6d708'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -36,7 +36,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4a56e8d22e6c154a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4a56e8d22e6c154a'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($this->simpleRelatedField($record, 'parent', 'type'), self::set(array (
   0 => 'admonition',
   1 => 'block_quote',
@@ -50,13 +50,13 @@ return function (): array {
         if (self::truthy(((self::lengthValue($this->field('node.children', $record))) === (1))) === false) {
             return false;
         }
-        if (self::truthy((($this->variable('next_index', $record)) === ($functions['270526cd2170cfc2']($record)))) === false) {
+        if (self::truthy((($this->variable('next_index', $record)) === ($this->generatedRuleCache['block ordered-list-kind-split']['270526cd2170cfc2']($record)))) === false) {
             return false;
         }
         if (self::truthy((self::truthy((self::truthy((($this->field('node.marker.style', $record)) === ('i'))) && self::truthy((($this->variable('next_style', $record)) === ('a'))))) || self::truthy((self::truthy((($this->field('node.marker.style', $record)) === ('a'))) && self::truthy((($this->variable('next_style', $record)) === ('i'))))) || self::truthy((self::truthy((($this->field('node.marker.style', $record)) === ('I'))) && self::truthy((($this->variable('next_style', $record)) === ('A'))))) || self::truthy((self::truthy((($this->field('node.marker.style', $record)) === ('A'))) && self::truthy((($this->variable('next_style', $record)) === ('I'))))))) === false) {
             return false;
         }
-        if (self::truthy($functions['a2d8e2a897a6d708']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block ordered-list-kind-split']['a2d8e2a897a6d708']($record)) === false) {
             return false;
         }
         if (self::truthy(self::compareValue('lt', (self::integer($this->variable('next_line', $record)) - self::integer($this->simpleRelatedField($record, 'last_line', 'number'))), 4)) === false) {
@@ -64,10 +64,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.0', $record);
     };
-    $functions['32884b8b2ed07efa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['32884b8b2ed07efa'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -92,7 +92,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['db6db77e35773aef'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['db6db77e35773aef'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -117,7 +117,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['4adb4e1f9e4ed8ad'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4adb4e1f9e4ed8ad'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

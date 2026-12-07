@@ -56,6 +56,11 @@ final class Context
     public array $dataNodeTypes = [];
 
     /**
+     * The plan of this run's active data rules, when the lint model has rules.
+     */
+    public ?ActiveRulePlan $dataPlan = null;
+
+    /**
      * @var array<string, array<string, mixed>> The source layout entry of each node, by path (data rules only).
      */
     public array $layoutEntries = [];
@@ -119,7 +124,7 @@ final class Context
     private array $activeRules = [];
 
     /**
-     * @var array<string, array<array{0: string, 1: \Closure}>> The active node rules by node type.
+     * @var array<string, array<\MarkupCarve\Carve\Lint\NodeRule>> The active node rules by node type.
      */
     public array $nodeRules = [];
 
@@ -130,10 +135,12 @@ final class Context
      */
     public function __construct(public string $source, public array $options, private array $catalog)
     {
-        $this->dataRules = DataRulePlan::enabled();
+        $rules = DataRuleSet::shared();
+        $this->dataRules = $rules->enabled();
         if ($this->dataRules) {
-            $this->dataIds = DataRulePlan::ids();
-            $this->dataNodeTypes = DataRulePlan::nodeTypes($this);
+            $this->dataIds = $rules->ids;
+            $this->dataPlan = $rules->planFor($this);
+            $this->dataNodeTypes = $this->dataPlan->nodeTypes;
             $this->attributeRules = DataRules::attributesActive($this);
         }
         $start = 0;

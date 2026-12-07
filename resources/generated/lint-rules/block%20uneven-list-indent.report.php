@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.0', $record);
     };
-    $functions['1570d5cf6dfc22c6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1570d5cf6dfc22c6'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -38,10 +38,10 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['4b334045c3d9bcaa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4b334045c3d9bcaa'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'identity');
     };
-    $functions['d6402693b67785f9'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d6402693b67785f9'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -65,7 +65,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.1', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['dffebac50d09cdf2'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['dffebac50d09cdf2'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -82,10 +82,10 @@ return function (): array {
         $valueOf ??= null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['fda654e07bbc2349'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy(self::containsValue($this->field('ancestors', $record), 'footnote')) ? $functions['dffebac50d09cdf2']($record) : 0;
+    $functions['fda654e07bbc2349'] = function (stdClass $record) : mixed {
+        return self::truthy(self::containsValue($this->field('ancestors', $record), 'footnote')) ? $this->generatedRuleCache['block uneven-list-indent']['dffebac50d09cdf2']($record) : 0;
     };
-    $functions['c8ed11f928c1b8a7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c8ed11f928c1b8a7'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -109,7 +109,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['ecd7e2cf46a6d587'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ecd7e2cf46a6d587'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -133,7 +133,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -157,10 +157,10 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
 

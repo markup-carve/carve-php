@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e035c07c9cee7090'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e035c07c9cee7090'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false);
         if (!is_string($a)) {
@@ -45,13 +45,13 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4bf698470924ed35'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((self::truthy((($record->leaf ?? null) === ('comment_block'))) && self::truthy((!self::truthy($record->leaf_first ?? null))))) ? (self::truthy($functions['e035c07c9cee7090']($record)) ? self::sliceValue(self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false), 0, $this->groups['op'][1] ?? null, true) : '') : '';
+    $functions['4bf698470924ed35'] = function (stdClass $record) : mixed {
+        return self::truthy((self::truthy((($record->leaf ?? null) === ('comment_block'))) && self::truthy((!self::truthy($record->leaf_first ?? null))))) ? (self::truthy($this->generatedRuleCache['line comment-fence-closer-with-text']['e035c07c9cee7090']($record)) ? self::sliceValue(self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false), 0, $this->groups['op'][1] ?? null, true) : '') : '';
     };
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
 

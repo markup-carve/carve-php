@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['0b0a615afb6ab9bf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0b0a615afb6ab9bf'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['777b8e0b00841d4e'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['777b8e0b00841d4e'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -40,7 +40,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['a730728d77819635'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a730728d77819635'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'heading',
   1 => 'paragraph',
@@ -49,10 +49,10 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['0b0a615afb6ab9bf']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['line github-alert-marker']['0b0a615afb6ab9bf']($record)))) === false) {
             return false;
         }
-        if (self::truthy($functions['777b8e0b00841d4e']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line github-alert-marker']['777b8e0b00841d4e']($record)) === false) {
             return false;
         }
         return true;

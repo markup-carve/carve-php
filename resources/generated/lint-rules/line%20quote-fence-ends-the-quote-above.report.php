@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['41a7432067173897'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['41a7432067173897'] = function (stdClass $record) : mixed {
         return $this->groups['fence'][0] ?? null;
     };
-    $functions['d7e0057bf65fd15a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d7e0057bf65fd15a'] = function (stdClass $record) : mixed {
         return $this->groups['fence'][1] ?? null;
     };
 

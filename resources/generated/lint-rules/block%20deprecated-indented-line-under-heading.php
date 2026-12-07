@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['cef6a965c1890a93'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['cef6a965c1890a93'] = function (stdClass $record) : mixed {
         return $this->variable('line_body', $record);
     };
-    $functions['ab86c22a237d183a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ab86c22a237d183a'] = function (stdClass $record) : mixed {
         $list = $this->field('ancestors', $record);
         if (!is_array($list)) {
             return 0;
@@ -29,7 +29,7 @@ return function (): array {
 
         return $found;
     };
-    $functions['e92509f0c1fa70a8'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e92509f0c1fa70a8'] = function (stdClass $record) : mixed {
         return $this->moreColumn(array (
   0 => 
   array (
@@ -55,22 +55,22 @@ return function (): array {
   ),
 ), $record, 'column');
     };
-    $functions['f931c5f06c02db8a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f931c5f06c02db8a'] = function (stdClass $record) : mixed {
         if (self::truthy(self::compareValue('lt', $this->variable('line_start', $record), $record->end ?? null)) === false) {
             return false;
         }
-        if (self::truthy(self::compareValue('gt', $functions['e92509f0c1fa70a8']($record), $this->field('mark_column', $record))) === false) {
+        if (self::truthy(self::compareValue('gt', $this->generatedRuleCache['block deprecated-indented-line-under-heading']['e92509f0c1fa70a8']($record), $this->field('mark_column', $record))) === false) {
             return false;
         }
         return true;
     };
-    $functions['30936913979b79ed'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['30936913979b79ed'] = function (stdClass $record) : mixed {
         return !self::truthy(self::startsValue($this->simpleRelatedField($record, 'item', 'raw_body'), '%%'));
     };
-    $functions['01e53e0af86f53d0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['01e53e0af86f53d0'] = function (stdClass $record) : mixed {
         return $record->opener_start ?? null;
     };
-    $functions['72f4ef05e598b772'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['72f4ef05e598b772'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -102,7 +102,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['590429afa5767043'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['590429afa5767043'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -134,7 +134,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['ebcea2d5293b1dae'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ebcea2d5293b1dae'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

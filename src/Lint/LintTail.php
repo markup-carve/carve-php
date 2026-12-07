@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\OptionError;
 
 /**
@@ -60,7 +61,7 @@ trait LintTail
         for ($line = 1; $line <= $count; $line++) {
             foreach ($controls[$line] ?? [] as [$kind, $ids]) {
                 if ($kind === 'disable' || $kind === 'enable') {
-                    foreach ($ids === [] ? array_keys(self::catalog()) : $ids as $id) {
+                    foreach ($ids === [] ? array_keys(Tables::LINT_CATALOG) : $ids as $id) {
                         $state[$id] = $kind === 'disable';
                     }
                 }
@@ -116,7 +117,7 @@ trait LintTail
         if ($nodeTypes === []) {
             return $out;
         }
-        $lineIds = DataRulePlan::lineIds();
+        $lineIds = DataRuleSet::shared()->lineIds;
         $visit = null;
         $count = count($out);
         for ($from = 0; $from < $count; $from = $to) {
@@ -164,75 +165,11 @@ trait LintTail
     }
 
     /**
-     * @param string $type
-     *
-     * @return array<array{0: string, 1: \Closure}>
-     */
-    private static function rulesFor(string $type): array
-    {
-        if (self::$byType === null) {
-            self::$byType = [];
-            foreach (NodeRules::all() as [$id, $types, $check]) {
-                foreach ($types as $t) {
-                    self::$byType[$t][] = [$id, $check];
-                }
-            }
-        }
-
-        return self::$byType[$type] ?? [];
-    }
-
-    /**
-     * C2-A-025: the slots of a node type, `title` first, without the metadata slots a parsed tree does not hold.
-     *
-     * @param string $type
-     *
-     * @return array<array{0: array<string>|null, 1: string}>
-     */
-    private static function slotsOf(string $type): array
-    {
-        if (self::$slots === null) {
-            $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json'), true);
-            self::$slots = [];
-            foreach (is_array($data) && is_array($data['nodes'] ?? null) ? $data['nodes'] : [] as $name => $paths) {
-                $core = [];
-                foreach (is_array($paths) ? $paths : [] as $slot) {
-                    if (is_string($slot) && !str_starts_with($slot, 'metadata.')) {
-                        $core[] = $slot;
-                    }
-                }
-                if (in_array('title', $core, true)) {
-                    $core = array_merge(['title'], array_values(array_diff($core, ['title'])));
-                }
-                self::$slots[(string)$name] = array_map(static fn (string $slot): array => $slot === 'slots.*'
-                    ? [null, '']
-                    : [explode('.', $slot), '/' . str_replace('.', '/', $slot)], $core);
-            }
-        }
-
-        return self::$slots[$type] ?? [];
-    }
-
-    /**
      * @return array<string, array{severity: string, default: string|null, status: string|null}>
      */
     public static function catalog(): array
     {
-        if (self::$catalog === null) {
-            $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
-            self::$catalog = [];
-            foreach (is_array($data) && is_array($data['rules'] ?? null) ? $data['rules'] : [] as $rule) {
-                if (is_array($rule) && ($rule['channel'] ?? null) === Channel::Lint->value && is_string($rule['id'] ?? null)) {
-                    self::$catalog[$rule['id']] = [
-                        'severity' => is_string($rule['severity'] ?? null) ? $rule['severity'] : 'warning',
-                        'default' => is_string($rule['default'] ?? null) ? $rule['default'] : null,
-                        'status' => is_string($rule['status'] ?? null) ? $rule['status'] : null,
-                    ];
-                }
-            }
-        }
-
-        return self::$catalog;
+        return Tables::LINT_CATALOG;
     }
 
     /**
@@ -264,7 +201,7 @@ trait LintTail
             throw new OptionError('option rules: not a map');
         }
         foreach ($rules as $name => $value) {
-            if (!isset(self::catalog()[$name]) || !is_string($value) || RuleState::tryFrom($value) === null) {
+            if (!isset(Tables::LINT_CATALOG[$name]) || !is_string($value) || RuleState::tryFrom($value) === null) {
                 throw new OptionError('option rules: invalid rule ' . $name);
             }
         }

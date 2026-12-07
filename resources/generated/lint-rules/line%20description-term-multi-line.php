@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['6a11ca1a1604cc0f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6a11ca1a1604cc0f'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,14 +25,14 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['f40d32d2f8c3c22e'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f40d32d2f8c3c22e'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('definition_term'))) === false) {
             return false;
         }
         if (self::truthy((!self::truthy($record->leaf_first ?? null))) === false) {
             return false;
         }
-        if (self::truthy($functions['6a11ca1a1604cc0f']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line description-term-multi-line']['6a11ca1a1604cc0f']($record)) === false) {
             return false;
         }
         return true;

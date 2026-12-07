@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['c2bdbcf4363990a1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c2bdbcf4363990a1'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,11 +25,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['14d2bab867214dcf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['14d2bab867214dcf'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }
-        if (self::truthy($functions['c2bdbcf4363990a1']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line djot-plus-bullet']['c2bdbcf4363990a1']($record)) === false) {
             return false;
         }
         return true;

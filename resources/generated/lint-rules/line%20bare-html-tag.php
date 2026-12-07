@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['b58f27c262d2bb63'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b58f27c262d2bb63'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['7aaf9620ea798575'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7aaf9620ea798575'] = function (stdClass $record) : mixed {
         if (self::truthy((self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'heading',
   1 => 'paragraph',
@@ -35,7 +35,7 @@ return function (): array {
         if (self::truthy(self::containsValue($this->field('text', $record), '<')) === false) {
             return false;
         }
-        if (self::truthy($functions['b58f27c262d2bb63']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line bare-html-tag']['b58f27c262d2bb63']($record)) === false) {
             return false;
         }
         return true;

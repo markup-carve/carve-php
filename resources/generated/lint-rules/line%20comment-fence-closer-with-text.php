@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['95e3339247b2374d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['95e3339247b2374d'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['763b4b08cb725db4'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['763b4b08cb725db4'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('comment_block'))) === false) {
             return false;
         }
@@ -38,12 +38,12 @@ return function (): array {
         if (self::truthy(self::startsValue($record->body ?? null, $this->variable('opener', $record))) === false) {
             return false;
         }
-        if (self::truthy($functions['95e3339247b2374d']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line comment-fence-closer-with-text']['95e3339247b2374d']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['e035c07c9cee7090'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e035c07c9cee7090'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false);
         if (!is_string($a)) {
@@ -78,8 +78,8 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4bf698470924ed35'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((self::truthy((($record->leaf ?? null) === ('comment_block'))) && self::truthy((!self::truthy($record->leaf_first ?? null))))) ? (self::truthy($functions['e035c07c9cee7090']($record)) ? self::sliceValue(self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false), 0, $this->groups['op'][1] ?? null, true) : '') : '';
+    $functions['4bf698470924ed35'] = function (stdClass $record) : mixed {
+        return self::truthy((self::truthy((($record->leaf ?? null) === ('comment_block'))) && self::truthy((!self::truthy($record->leaf_first ?? null))))) ? (self::truthy($this->generatedRuleCache['line comment-fence-closer-with-text']['e035c07c9cee7090']($record)) ? self::sliceValue(self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false), 0, $this->groups['op'][1] ?? null, true) : '') : '';
     };
 
     return $functions;

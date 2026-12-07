@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['591e69514a897792'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['591e69514a897792'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,19 +25,19 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['fc734fa9bcd237d0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['fc734fa9bcd237d0'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }
-        if (self::truthy($functions['591e69514a897792']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline unclosed-inline-emphasis']['591e69514a897792']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['f42d89785647b8fa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f42d89785647b8fa'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -56,7 +56,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['c817749ee8bf1104'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c817749ee8bf1104'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -75,7 +75,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['bcbe31fe9085f100'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bcbe31fe9085f100'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -94,7 +94,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['950ad06634d8f0ae'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['950ad06634d8f0ae'] = function (stdClass $record) : mixed {
         $a = $record->start ?? null;
         $b = 1;
         if ((is_float($a) && is_nan($a))) {
@@ -105,7 +105,7 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['021921bddc5f8bce'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['021921bddc5f8bce'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
