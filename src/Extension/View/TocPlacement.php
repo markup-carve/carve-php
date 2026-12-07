@@ -167,11 +167,12 @@ final readonly class TocPlacement implements ViewTransform
             $fallback[] = new Paragraph([new Strong($this->edit->copies($directive->title))]);
         }
         array_push($fallback, ...$fallbackBody);
-        // Both the registered renderer and the renderer-free fallback read the same bounded list slot.
+        // Both the registered renderer and the renderer-free fallback read the same bounded list; a render walks the
+        // slots or the fallback, never both, so they share it.
         $slots = ['body' => $directive->children, 'list' => []];
         if ($list !== null) {
-            $fallback[] = $this->edit->copies([$list])[0];
-            $slots['list'] = $this->edit->copies([$list]);
+            $fallback[] = $list;
+            $slots['list'] = [$list];
         }
         if ($directive->title !== null) {
             $slots['title'] = $directive->title;

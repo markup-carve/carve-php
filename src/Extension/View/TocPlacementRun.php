@@ -32,6 +32,8 @@ final class TocPlacementRun
      */
     private array $openLevels = [];
 
+    private ViewEdit $edit;
+
     /**
      * @param list<\MarkupCarve\Carve\Extension\View\TocEntry> $entries
      * @param bool $repeated
@@ -39,6 +41,7 @@ final class TocPlacementRun
      */
     public function __construct(private readonly array $entries, private readonly bool $repeated, private int $budget)
     {
+        $this->edit = new ViewEdit();
     }
 
     public function openLevel(int $level): void
@@ -67,8 +70,14 @@ final class TocPlacementRun
             return null;
         }
         $this->budget -= $cost;
+        if (!$plan->placed) {
+            $plan->placed = true;
 
-        return $plan->list;
+            return $plan->list;
+        }
+
+        // A view holds each node once, so a later placement of the same window gets a copy.
+        return $this->edit->copies([$plan->list])[0];
     }
 
     private function plan(int $minLevel, int $maxLevel): TocPlan

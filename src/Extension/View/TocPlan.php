@@ -11,9 +11,14 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
  *
  * @internal
  */
-final readonly class TocPlan
+final class TocPlan
 {
-    public function __construct(public ?ListNode $list, public int $cost, public int $entries)
+    /**
+     * Whether a placement holds the list itself already.
+     */
+    public bool $placed = false;
+
+    public function __construct(public readonly ?ListNode $list, public readonly int $cost, public readonly int $entries)
     {
     }
 }

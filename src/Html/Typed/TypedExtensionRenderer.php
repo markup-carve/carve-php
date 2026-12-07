@@ -96,9 +96,14 @@ final class TypedExtensionRenderer
         if ($fence !== null) {
             return $this->captioned($node, $fence, $depth);
         }
-        $html = $this->rendered($node, $depth);
-        if ($html !== null) {
-            return $this->r->pad($depth) . $html;
+        if ($this->log->tracking && $this->view->renderer($node) === null) {
+            // C2-X-052: an extension node no renderer claims writes its fallback, reported as a loss.
+            $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $node->name], $node->pos?->file, at: $node);
+        } else {
+            $html = $this->rendered($node, $depth);
+            if ($html !== null) {
+                return $this->r->pad($depth) . $html;
+            }
         }
         $fallback = $node->fallback;
         $attrs = $this->inline->attrsOf($node->attrs);
