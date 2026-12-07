@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -53,18 +54,18 @@ final readonly class CarveEngine
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record (C2-L-046).
      */
-    public function write(Document $tree, ?array $layout = null): string
+    public function write(Document $tree, ?Layout $layout = null): string
     {
         return Carve::write($tree, $layout, $this->options);
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record (C2-L-046).
      */
-    public function writeWithDiagnostics(Document $tree, ?array $layout = null): WriteResult
+    public function writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult
     {
         return Carve::writeWithDiagnostics($tree, $layout, $this->options);
     }

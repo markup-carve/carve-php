@@ -77,7 +77,7 @@ final class TypeRatchet
      */
     public function count(string $directory): array
     {
-        foreach (array_keys(PublicSurface::CLASSES) as $className) {
+        foreach (PublicSurface::classNames() as $className) {
             foreach ((new ReflectionClass($className))->getTraitNames() as $traitName) {
                 $this->publicTraits[$traitName] = true;
             }

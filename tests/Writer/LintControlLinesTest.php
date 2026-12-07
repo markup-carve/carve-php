@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -62,7 +63,7 @@ final class LintControlLinesTest extends TestCase
     {
         $c = self::CONTROL;
         $tree = Carve::parse("x\n\n$c\n\n## See [a]()\n");
-        $layout = ['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64'];
+        $layout = (new LayoutDecoder())->layout(['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64']);
         self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), $layout));
     }
 

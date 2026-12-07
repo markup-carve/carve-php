@@ -25,7 +25,7 @@ final class PublicSignatureSnapshot
     public function capture(): array
     {
         $inventory = [];
-        foreach (PublicSurface::CLASSES as $name => $_role) {
+        foreach (PublicSurface::classNames() as $name) {
             $class = new ReflectionClass($name);
             $parent = $class->getParentClass();
             $interfaces = $class->getInterfaceNames();

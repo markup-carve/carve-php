@@ -130,7 +130,7 @@ final class SourcePatcher
             throw new LayoutError('does not describe the snapshot source', '/source');
         }
         $parsed = Carve::parseWithLayout($snapshot->source, $options);
-        if (!TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree)) || $parsed->layout !== $layout) {
+        if (!TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree)) || $parsed->layout->toArray() !== $layout) {
             throw new LayoutError('does not describe the snapshot tree and source', '');
         }
     }

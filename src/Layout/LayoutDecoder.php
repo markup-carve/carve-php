@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Layout;
+
+use BackedEnum;
+use Closure;
+
+/**
+ * Reads a layout record array, as the builders and `LayoutReader` give it, into `Layout`.
+ *
+ * @internal
+ */
+final class LayoutDecoder
+{
+    /**
+     * @var array<string>
+     */
+    private const STRINGS = ['markerRaw', 'metadataSeparatorRaw', 'openerRaw', 'closerRaw', 'rawRef'];
+
+    /**
+     * @var array<string>
+     */
+    private const INTS = ['contentColumn', 'continuationLines', 'markerColumn', 'headerRows', 'blankLinesBefore', 'blankLinesAfter'];
+
+    /**
+     * @var array<string>
+     */
+    private const BOOLS = ['bare', 'fenced', 'hardBreakOpener'];
+
+    /**
+     * @var array<string>
+     */
+    private const OPTIONS = ['lines', 'region', 'rows', 'cols', 'shift', 'code'];
+
+    /**
+     * @param array<mixed> $record
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    public function layout(array $record): Layout
+    {
+        $entries = $record['nodes'] ?? null;
+        if (!is_array($entries) || !array_is_list($entries)) {
+            throw new LayoutError('not a list', '/nodes');
+        }
+        $nodes = [];
+        foreach ($entries as $index => $entry) {
+            if (!is_array($entry)) {
+                throw new LayoutError('not an object', '/nodes/' . $index);
+            }
+            $nodes[] = $this->node($entry, '/nodes/' . $index);
+        }
+
+        return new Layout(
+            $nodes,
+            isset($record['encoding']) ? LayoutEncoding::tryFrom($this->string($record, 'encoding', ''))
+                ?? throw new LayoutError('unknown encoding', '/encoding') : null,
+            isset($record['source']) ? $this->string($record, 'source', '') : null,
+            isset($record['lineEndings']) ? LineEndings::tryFrom($this->string($record, 'lineEndings', ''))
+                ?? throw new LayoutError('unknown line endings', '/lineEndings') : null,
+            is_bool($record['bom'] ?? null) ? $record['bom'] : null,
+        );
+    }
+
+    /**
+     * @param array<mixed> $entry
+     * @param string $at
+     */
+    private function node(array $entry, string $at): LayoutNode
+    {
+        $strings = [];
+        foreach (self::STRINGS as $key) {
+            $strings[$key] = isset($entry[$key]) ? $this->string($entry, $key, $at) : null;
+        }
+        $ints = [];
+        foreach (['startByte', 'endByte', ...self::INTS] as $key) {
+            $ints[$key] = isset($entry[$key]) ? $this->int($entry, $key, $at) : null;
+        }
+        $bools = [];
+        foreach (self::BOOLS as $key) {
+            $bools[$key] = is_bool($entry[$key] ?? null) ? $entry[$key] : null;
+        }
+
+        return new LayoutNode(
+            $this->string($entry, 'path', $at),
+            $ints['startByte'],
+            $ints['endByte'],
+            wraps: isset($entry['wraps']) ? $this->wraps($entry['wraps'], $at . '/wraps') : null,
+            lazyComments: isset($entry['lazyComments']) ? $this->lazyComments($entry['lazyComments'], $at . '/lazyComments') : null,
+            optionSpelling: isset($entry['optionSpelling'])
+                ? $this->optionSpelling($entry['optionSpelling'], $at . '/optionSpelling') : null,
+            attachment: $this->enum($entry, 'attachment', $at, Attachment::tryFrom(...)),
+            continuationStyle: $this->enum($entry, 'continuationStyle', $at, ContinuationStyle::tryFrom(...)),
+            sourceFormat: $this->enum($entry, 'sourceFormat', $at, SourceFormat::tryFrom(...)),
+            bare: $bools['bare'],
+            fenced: $bools['fenced'],
+            hardBreakOpener: $bools['hardBreakOpener'],
+            contentColumn: $ints['contentColumn'],
+            continuationLines: $ints['continuationLines'],
+            markerColumn: $ints['markerColumn'],
+            headerRows: $ints['headerRows'],
+            blankLinesBefore: $ints['blankLinesBefore'],
+            blankLinesAfter: $ints['blankLinesAfter'],
+            markerRaw: $strings['markerRaw'],
+            metadataSeparatorRaw: $strings['metadataSeparatorRaw'],
+            openerRaw: $strings['openerRaw'],
+            closerRaw: $strings['closerRaw'],
+            rawRef: $strings['rawRef'],
+        );
+    }
+
+    /**
+     * @template TEnum of \BackedEnum
+     *
+     * @param array<mixed> $entry
+     * @param string $key
+     * @param string $at
+     * @param \Closure(string): (TEnum|null) $from
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     *
+     * @return TEnum|null
+     */
+    private function enum(array $entry, string $key, string $at, Closure $from): ?BackedEnum
+    {
+        if (!isset($entry[$key])) {
+            return null;
+        }
+
+        return $from($this->string($entry, $key, $at)) ?? throw new LayoutError('unknown ' . $key, $at . '/' . $key);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     *
+     * @return array<\MarkupCarve\Carve\Layout\LayoutWrap>
+     */
+    private function wraps(mixed $value, string $at): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new LayoutError('not a list', $at);
+        }
+        $out = [];
+        foreach ($value as $index => $wrap) {
+            $where = $at . '/' . $index;
+            if (!is_array($wrap)) {
+                throw new LayoutError('not an object', $where);
+            }
+            $out[] = new LayoutWrap(
+                $this->int($wrap, 'line', $where),
+                $this->string($wrap, 'path', $where),
+                $this->int($wrap, 'offset', $where),
+                isset($wrap['row']) ? $this->int($wrap, 'row', $where) : null,
+                isset($wrap['col']) ? $this->int($wrap, 'col', $where) : null,
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     *
+     * @return array<\MarkupCarve\Carve\Layout\LazyComment>
+     */
+    private function lazyComments(mixed $value, string $at): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new LayoutError('not a list', $at);
+        }
+        $out = [];
+        foreach ($value as $index => $item) {
+            if (!is_array($item) || !is_int($item[0] ?? null) || !is_int($item[1] ?? null) || !is_string($item[2] ?? null)) {
+                throw new LayoutError('not a lazy comment', $at . '/' . $index);
+            }
+            $out[] = new LazyComment($item[0], $item[1], $item[2]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    private function optionSpelling(mixed $value, string $at): OptionSpelling
+    {
+        if (!is_array($value)) {
+            throw new LayoutError('not an object', $at);
+        }
+        $spellings = [];
+        foreach ($value as $key => $spelling) {
+            if (!in_array($key, self::OPTIONS, true) || !is_string($spelling)) {
+                throw new LayoutError('not an include option spelling', $at . '/' . $key);
+            }
+            $spellings[$key] = $spelling;
+        }
+
+        return new OptionSpelling($spellings);
+    }
+
+    /**
+     * @param array<mixed> $map
+     * @param string $key
+     * @param string $at
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    private function string(array $map, string $key, string $at): string
+    {
+        $value = $map[$key] ?? null;
+
+        return is_string($value) ? $value : throw new LayoutError('not a string', $at . '/' . $key);
+    }
+
+    /**
+     * @param array<mixed> $map
+     * @param string $key
+     * @param string $at
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    private function int(array $map, string $key, string $at): int
+    {
+        $value = $map[$key] ?? null;
+
+        return is_int($value) ? $value : throw new LayoutError('not an integer', $at . '/' . $key);
+    }
+}

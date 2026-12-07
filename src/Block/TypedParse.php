@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
 use MarkupCarve\Carve\LayoutResult;
@@ -83,7 +84,9 @@ final readonly class TypedParse
             }
         }
 
-        return new LayoutResult($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+        $record = (new LayoutDecoder())->layout($layout);
+
+        return new LayoutResult($parsed->tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
     private function run(

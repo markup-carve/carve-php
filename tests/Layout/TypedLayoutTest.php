@@ -49,7 +49,7 @@ final class TypedLayoutTest extends TestCase
         $engine = Engine::parseWithLayout($source, []);
         $typed = Carve::parseWithLayout($source);
 
-        $this->assertSame($engine->layout, $typed->layout);
+        $this->assertSame($engine->layout, $typed->layout->toArray());
         $this->assertSame(TypedTree::json(TypedTree::fromInternal($engine->tree, $source)), TypedTree::json($typed->tree));
         $this->assertEquals($engine->diagnostics, $typed->diagnostics);
     }
@@ -58,7 +58,7 @@ final class TypedLayoutTest extends TestCase
     {
         $typed = Carve::parseWithLayout("> a\n", positions: false);
 
-        $this->assertSame(Engine::parseWithLayout("> a\n", [])->layout, $typed->layout);
+        $this->assertSame(Engine::parseWithLayout("> a\n", [])->layout, $typed->layout->toArray());
         $this->assertNull($typed->tree->children[0]->pos);
     }
 }

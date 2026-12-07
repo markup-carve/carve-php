@@ -85,7 +85,7 @@ final class LineEndBlanksRoundTest extends TestCase
         $moved = static fn (mixed $entry): mixed => is_array($entry) && ($entry['path'] ?? null) === '/children/0/children/4'
             ? ['path' => '/children/0/children/5'] + $entry
             : $entry;
-        $layout = Carve::parseWithLayout($source)->layout;
+        $layout = Carve::parseWithLayout($source)->layout->toArray();
         $layout['nodes'] = array_map($moved, (array)$layout['nodes']);
         $text = ['type' => 'text', 'value' => ' '];
         $tree = TreeEncoder::decodedForWriter(Engine::parse($source));

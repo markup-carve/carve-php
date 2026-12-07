@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use LogicException;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -193,6 +194,16 @@ final class PublicSurface
         'MarkupCarve\Carve\Json\MigrationResult' => 'result',
         'MarkupCarve\Carve\Json\PatchOperation' => 'result',
         'MarkupCarve\Carve\Json\PatchOp' => 'result',
+        'MarkupCarve\Carve\Layout\Layout' => 'result',
+        'MarkupCarve\Carve\Layout\LayoutNode' => 'result',
+        'MarkupCarve\Carve\Layout\LayoutWrap' => 'result',
+        'MarkupCarve\Carve\Layout\OptionSpelling' => 'result',
+        'MarkupCarve\Carve\Layout\LazyComment' => 'result',
+        'MarkupCarve\Carve\Layout\LayoutEncoding' => 'result',
+        'MarkupCarve\Carve\Layout\LineEndings' => 'result',
+        'MarkupCarve\Carve\Layout\SourceFormat' => 'result',
+        'MarkupCarve\Carve\Layout\ContinuationStyle' => 'result',
+        'MarkupCarve\Carve\Layout\Attachment' => 'result',
         'MarkupCarve\Carve\CarveException' => 'error',
         'MarkupCarve\Carve\OptionError' => 'error',
         'MarkupCarve\Carve\InputError' => 'error',
@@ -278,6 +289,26 @@ final class PublicSurface
         'MarkupCarve\Carve\Export\ExportHost' => 'provisional',
         'MarkupCarve\Carve\Extension\ImgFence' => 'provisional',
     ];
+
+    /**
+     * The public class names; PHPStan reads a constant array this long as plain strings.
+     *
+     * @throws \LogicException For a name that is no class, interface or enum.
+     *
+     * @return list<class-string>
+     */
+    public static function classNames(): array
+    {
+        $out = [];
+        foreach (array_keys(self::CLASSES) as $name) {
+            if (!class_exists($name) && !interface_exists($name) && !enum_exists($name)) {
+                throw new LogicException('The public surface names a missing class: ' . $name);
+            }
+            $out[] = $name;
+        }
+
+        return $out;
+    }
 
     /**
      * @var array<string, string>

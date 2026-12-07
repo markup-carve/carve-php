@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -357,7 +358,7 @@ final class WriterClausesTest extends TestCase
     public function testSidecarNumbersOverrideBareDot(): void
     {
         $tree = WriterGate::tree("1. a\n2. b\n");
-        $layout = ['nodes' => [['path' => '/children/0', 'bare' => false]]];
+        $layout = (new LayoutDecoder())->layout(['nodes' => [['path' => '/children/0', 'bare' => false]]]);
 
         // C2-L-030, C2-L-031, C2-W-127
         $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree)));

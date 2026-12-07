@@ -37,7 +37,7 @@ $tree = Carve::parse("# T\n\n{{ part.crv }}\n", $includes);
 check($tree->type()->value === 'document', 'parse');
 check(Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n")->codes() === ['duplicate-id'], 'parseWithDiagnostics');
 $layout = Carve::parseWithLayout("- a\n");
-check(is_array(Carve::validateLayout((string)json_encode($layout->layout))), 'parseWithLayout, validateLayout');
+check(Carve::validateLayout((string)json_encode($layout->layout)) == $layout->layout, 'parseWithLayout, validateLayout');
 check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
 check(Carve::toHtml("a\n") === '<p>a</p>', 'toHtml');

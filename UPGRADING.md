@@ -37,6 +37,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion()` takes a `RegionMode` and
    returns an `IncludeRegion` or null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
    `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+10. **Layout record.** `parseWithLayout()->layout` and `validateLayout()` give a `Layout\Layout` (`nodes` of
+    `LayoutNode`, `encoding`, `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`,
+    `writeWithDiagnostics()`, `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar
+    with `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the
+    record's JSON as before.
 
 ## New
 

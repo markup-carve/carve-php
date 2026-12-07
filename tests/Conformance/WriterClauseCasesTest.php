@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Conformance;
 use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -107,7 +109,7 @@ final class WriterClauseCasesTest extends TestCase
         try {
             $result = $case['kind'] === 'format'
                 ? Carve::formatWithDiagnostics($case['input'], Opts::of($options))
-                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), $case['layout'] ?? null, Opts::of($options));
+                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), self::layout($case), Opts::of($options));
         } catch (Throwable $error) {
             if (!isset($expected['refusal'])) {
                 return ['threw ' . $error::class . ': ' . $error->getMessage()];
@@ -121,7 +123,7 @@ final class WriterClauseCasesTest extends TestCase
             }
             // A `write` refusal is a throw of `write`; `writeWithDiagnostics` reports the same losses instead.
             try {
-                Carve::write(Opts::doc($case['tree']), $case['layout'] ?? null, Opts::of($options));
+                Carve::write(Opts::doc($case['tree']), self::layout($case), Opts::of($options));
             } catch (Throwable $error) {
                 return [
                     ...self::refusalMismatches($expected['refusal'], $error),
@@ -262,5 +264,13 @@ final class WriterClauseCasesTest extends TestCase
             'channel' => $diagnostic->channel->value,
             'path' => $diagnostic->path,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $case
+     */
+    private static function layout(array $case): ?Layout
+    {
+        return is_array($case['layout'] ?? null) ? (new LayoutDecoder())->layout($case['layout']) : null;
     }
 }
