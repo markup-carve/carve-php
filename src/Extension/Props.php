@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Resolve\PlainText;
+use stdClass;
 
 /**
  * Reads the members of an extension node's `props`.
@@ -15,14 +16,14 @@ use MarkupCarve\Carve\Resolve\PlainText;
 final readonly class Props
 {
     /**
-     * @var array<string, mixed>
+     * @var array<int|string, mixed> A numeric member name reads as an int key.
      */
     private array $members;
 
     public function __construct(?JsonValue $props)
     {
-        $decoded = $props === null ? null : json_decode($props->json, true, 512, JSON_THROW_ON_ERROR);
-        $this->members = is_array($decoded) ? $decoded : [];
+        $decoded = $props === null ? null : json_decode($props->json, false, 512, JSON_THROW_ON_ERROR);
+        $this->members = $decoded instanceof stdClass ? get_object_vars($decoded) : [];
     }
 
     public function string(string $key): ?string
@@ -45,7 +46,7 @@ final readonly class Props
         }
         $out = [];
         foreach ($refs as $ref) {
-            $ref = is_array($ref) ? $ref : [];
+            $ref = $ref instanceof stdClass ? get_object_vars($ref) : [];
             $out[] = new CitationRef(
                 is_string($ref['id'] ?? null) ? $ref['id'] : null,
                 PlainText::str($ref['href'] ?? ''),
