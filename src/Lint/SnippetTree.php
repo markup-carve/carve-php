@@ -158,7 +158,7 @@ final class SnippetTree
     public static function lists(Node $node): array
     {
         $lists = [];
-        $fields = get_object_vars($node);
+        $fields = (array)$node;
         if (is_array($fields['children'] ?? null) && $fields['children'] !== []) {
             $lists[] = $fields['children'];
         }
@@ -187,7 +187,7 @@ final class SnippetTree
      */
     private static function mapItems(object $map): array
     {
-        $fields = get_object_vars($map);
+        $fields = (array)$map;
 
         return is_array($fields['items'] ?? null) ? $fields['items'] : [];
     }

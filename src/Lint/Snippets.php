@@ -99,7 +99,7 @@ final class Snippets
         foreach (Support::kids($node) as $index => $child) {
             self::headingIds($child, $path . '/children/' . $index, $out);
         }
-        foreach (get_object_vars($node) as $key => $value) {
+        foreach ((array)$node as $key => $value) {
             if ($key === 'children') {
                 continue;
             }

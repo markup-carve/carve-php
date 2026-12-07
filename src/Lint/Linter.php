@@ -579,7 +579,7 @@ final class Linter
      */
     private static function bare(AstNode $node, array $set): bool
     {
-        foreach (get_object_vars($node) as $field => $value) {
+        foreach ((array)$node as $field => $value) {
             if ($value !== null && !in_array($field, $set, true)) {
                 return false;
             }

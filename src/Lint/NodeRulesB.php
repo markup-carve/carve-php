@@ -483,7 +483,7 @@ final class NodeRulesB
         if ($value instanceof Image) {
             return true;
         }
-        foreach (get_object_vars($value) as $field) {
+        foreach ((array)$value as $field) {
             if (is_object($field) ? self::linkHasImage($field) : is_array($field) && self::listHasImage($field)) {
                 return true;
             }

@@ -78,7 +78,7 @@ final class SnippetFootnotes
     private static function children(AstNode $node, string $path, bool $inSnippet): array
     {
         $children = [];
-        foreach (get_object_vars($node) as $key => $value) {
+        foreach ((array)$node as $key => $value) {
             if ($value instanceof AstNode) {
                 $children[] = [$value, $path . '/' . $key, $inSnippet];
 

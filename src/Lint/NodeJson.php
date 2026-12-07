@@ -46,7 +46,7 @@ final class NodeJson
         if (!is_object($value) || $value instanceof BackedEnum) {
             return null;
         }
-        $fields = get_object_vars($value);
+        $fields = (array)$value;
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
             return self::part($fields['items'], $part);
         }
@@ -84,7 +84,7 @@ final class NodeJson
         if ($value instanceof Attributes) {
             return self::attributes($value);
         }
-        $fields = get_object_vars($value);
+        $fields = (array)$value;
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
             return self::value($fields['items']);
         }
@@ -119,7 +119,7 @@ final class NodeJson
      */
     public static function node(Node $node): array
     {
-        $fields = get_object_vars($node);
+        $fields = (array)$node;
         $out = ['type' => $node->type()->value];
         foreach ($fields as $key => $item) {
             if ($item === null || $key === 'children' || $key === 'pos' || ($item === [] && isset(TreeEncoder::OMIT_EMPTY[$key]))) {
