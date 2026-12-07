@@ -17,18 +17,10 @@ final class Escape
     }
 
     /**
-     * Whether `$escapes` holds escapes and each is of a backtick.
-     *
-     * @param array<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     * Whether this escape marks a backtick.
      */
-    public static function allTicks(array $escapes): bool
+    public function isTick(): bool
     {
-        foreach ($escapes as $escape) {
-            if (($escape->node->value ?? '')[$escape->at] !== '`') {
-                return false;
-            }
-        }
-
-        return $escapes !== [];
+        return ($this->node->value ?? '')[$this->at] === '`';
     }
 }

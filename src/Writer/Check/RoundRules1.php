@@ -52,7 +52,7 @@ trait RoundRules1
             $added = array_slice($check->escapes, count($beforeKinds));
             // C2-W-088 (carve-js#6360): a bulk backtick candidate keeps what the round asked for before the kinds; the
             // closing run of a code span the parse holds is no reported opener.
-            $check->beforeKinds = Escape::allTicks($added)
+            $check->beforeKinds = $check->allTicks($added)
                 ? array_values(array_filter($beforeKinds, static fn (Escape $escape): bool => !Check::has($check->codeClosers, $escape)))
                 : null;
         }

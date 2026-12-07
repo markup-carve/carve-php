@@ -17,17 +17,7 @@ final readonly class BulkKindCandidate
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $reported The escapes the bare round asked for before the
      *   kinds were added.
      */
-    private function __construct(public GroupSnapshot $bare, public array $reported)
+    public function __construct(public GroupSnapshot $bare, public array $reported)
     {
-    }
-
-    /**
-     * The candidate of a bare round whose check added kinds; null where it added none.
-     */
-    public static function after(GroupSnapshot $bare, ?Check $check): ?self
-    {
-        $reported = $check?->beforeKinds;
-
-        return $reported === null ? null : new self($bare, $reported);
     }
 }

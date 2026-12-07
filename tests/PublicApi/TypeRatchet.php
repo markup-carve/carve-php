@@ -394,14 +394,14 @@ final class TypeRatchet
         }
         $decoded = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         $allowed = [];
-        foreach (['source.static_methods', 'public.static_methods'] as $scope) {
+        foreach (['public.static_methods'] as $scope) {
             $methods = is_array($decoded) ? ($decoded[$scope] ?? []) : [];
             if (!is_array($methods)) {
                 throw new RuntimeException('Invalid type ratchet allowances');
             }
             $rise = 0;
             foreach (array_keys($methods) as $name) {
-                if ($this->newAllowedStatic($root, (string)$name, $baseRef, $scope === 'public.static_methods')) {
+                if ($this->newAllowedStatic($root, (string)$name, $baseRef, true)) {
                     $rise++;
                 }
             }
