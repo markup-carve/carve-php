@@ -117,8 +117,6 @@ final class Writer
      */
     private static ?bool $firstUndecided = null;
 
-    private static ?WriteResult $firstLocalTick = null;
-
     /**
      * The fingerprint each read-back of the outer write gave, by source: the steps after the rounds read some of their
      * forms again. Each entry also holds whether the read came through `ReadbackRound` and whether it has a table cell,
@@ -2162,13 +2160,6 @@ final class Writer
         ?array $groups,
         array $marked,
     ): ?WriteResult {
-        if (
-            $parsed !== null && $result->diagnostics === [] && $groups !== null && count($groups) > 1
-            && str_contains($result->source, '\\`') && str_contains($result->source, '](')
-            && self::readsBack($result->source, self::trimmedPrint($tree, $layout, $options), $options)
-        ) {
-            return $result;
-        }
         // C2-A-175: as in carve-js, a tree that loses only nodes with no spelling is repaired around them.
         if (self::onlyUnspelledLosses($tree, $result)) {
             return self::unspelledRepair($tree, $layout, $options, $result, $marked);
@@ -5574,25 +5565,12 @@ final class Writer
     {
         $parsed = self::$parsedSource;
         $outer = self::$firstUndecided;
-        $outerLocal = self::$firstLocalTick;
         self::$firstUndecided = null;
-        self::$firstLocalTick = null;
         try {
             $written = self::writeChecked($tree, $layout, $options);
             $undecided = self::firstUndecided();
-            $earlier = self::firstLocalTick();
         } finally {
             self::$firstUndecided = $outer;
-            self::$firstLocalTick = $outerLocal;
-        }
-        if ($parsed !== null && $written->diagnostics === [] && $earlier !== null && str_contains($written->source, '\\`')) {
-            if (
-                $earlier->diagnostics === []
-                && TickEscapeChoice::onlyAddsTickEscapes($earlier->source, $written->source)
-                && self::readsBack($earlier->source, self::trimmedPrint($tree, $layout, $options), $options)
-            ) {
-                return $earlier;
-            }
         }
         if ($written->diagnostics === [] || !$undecided || self::$lossTarget !== null) {
             return $written;
@@ -5608,11 +5586,6 @@ final class Writer
     private static function firstUndecided(): bool
     {
         return self::$firstUndecided === true;
-    }
-
-    private static function firstLocalTick(): ?WriteResult
-    {
-        return self::$firstLocalTick;
     }
 
     /**
@@ -5683,7 +5656,6 @@ final class Writer
             self::$lossyRanges = $records[0];
         }
         self::$firstUndecided ??= $local[2];
-        self::$firstLocalTick ??= $local[0];
 
         return [...$local, $records[0][1] ?? null];
     }

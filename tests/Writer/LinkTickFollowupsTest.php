@@ -17,7 +17,7 @@ final class LinkTickFollowupsTest extends TestCase
     {
         return [
             'carve-php#6744' => ['z ```a[\\`\\`a]()a``', "z `\\``a[\\``a]()a``\n"],
-            'carve#7752' => ["intro\n\n# [\\`a]()a` *b*", "intro\n\n= [\\`a]()a` *b*\n"],
+            'carve#7752 ruled spelling' => ["intro\n\n# [\\`a]()a` *b*", "intro\n\n= [\\`a]()a\\` *b*\n"],
         ];
     }
 
