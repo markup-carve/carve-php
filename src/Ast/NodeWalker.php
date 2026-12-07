@@ -57,31 +57,52 @@ final readonly class NodeWalker
     }
 
     /**
+     * The direct child nodes of a node, in slot order.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function children(Node $node): array
+    {
+        return iterator_to_array($this->slotNodes($node, false), false);
+    }
+
+    /**
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
     private function visit(Node $node): Generator
     {
         yield $node;
+        yield from $this->slotNodes($node, true);
+    }
 
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param bool $deep Visit each child's own subtree as well.
+     *
+     * @return \Generator<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function slotNodes(Node $node, bool $deep): Generator
+    {
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
             if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
-                yield from $this->extensionSlotNodes($node);
+                yield from $this->extensionSlotNodes($node, $deep);
 
                 continue;
             }
 
-            yield from $this->at($node, explode('.', $path));
+            yield from $this->at($node, explode('.', $path), $deep);
         }
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $extension
+     * @param bool $deep
      *
      * @throws \InvalidArgumentException When a slot is absent from the document's extension declaration.
      *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
-    private function extensionSlotNodes(BlockExtension|InlineExtension $extension): Generator
+    private function extensionSlotNodes(BlockExtension|InlineExtension $extension, bool $deep): Generator
     {
         $items = $extension->slots === null ? [] : $extension->slots->items;
         $declared = $this->extensionSlots[$extension->name] ?? null;
@@ -93,7 +114,7 @@ final readonly class NodeWalker
         }
         $names = $declared ?? array_keys($items);
         foreach ($names as $name) {
-            yield from $this->nodes($items[$name] ?? []);
+            yield from $this->nodes($items[$name] ?? [], $deep);
         }
     }
 
@@ -102,22 +123,23 @@ final readonly class NodeWalker
      *
      * @param object|array<array-key, TValue> $value
      * @param list<string> $parts
+     * @param bool $deep
      *
      * @throws \LogicException When a generated node is missing a declared slot.
      *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
-    private function at(object|array $value, array $parts): Generator
+    private function at(object|array $value, array $parts, bool $deep): Generator
     {
         if ($parts === []) {
-            yield from $this->nodes($value);
+            yield from $this->nodes($value, $deep);
 
             return;
         }
         $part = array_shift($parts);
         if ($part === '*') {
             foreach ($this->members($value) as $member) {
-                yield from $this->at($member, $parts);
+                yield from $this->at($member, $parts, $deep);
             }
 
             return;
@@ -127,7 +149,7 @@ final readonly class NodeWalker
         }
         $next = is_array($value) ? ($value[$part] ?? null) : $value->{$part};
         if (is_object($next) || is_array($next)) {
-            yield from $this->at($next, $parts);
+            yield from $this->at($next, $parts, $deep);
         }
     }
 
@@ -135,18 +157,23 @@ final readonly class NodeWalker
      * @template TValue
      *
      * @param object|array<array-key, TValue> $value
+     * @param bool $deep
      *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
-    private function nodes(object|array $value): Generator
+    private function nodes(object|array $value, bool $deep): Generator
     {
         if ($value instanceof Node) {
-            yield from $this->visit($value);
+            if ($deep) {
+                yield from $this->visit($value);
+            } else {
+                yield $value;
+            }
 
             return;
         }
         foreach ($this->members($value) as $member) {
-            yield from $this->nodes($member);
+            yield from $this->nodes($member, $deep);
         }
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -25,6 +26,8 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedTableAlignment;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
@@ -149,7 +152,15 @@ final class TypedViewResolver
 
     private TypedPlainText $labels;
 
-    public function __construct(private readonly Options $o)
+    private ?NodeWalker $walker = null;
+
+    /**
+     * @param \MarkupCarve\Carve\Options $o
+     * @param bool $wholeTree Resolve a tree no renderer reads, such as an importer's probe: a kind the readonly
+     *   renderer does not write is walked through its schema slots instead of refused, and the render's own checks
+     *   are skipped.
+     */
+    public function __construct(private readonly Options $o, private readonly bool $wholeTree = false)
     {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
@@ -161,6 +172,7 @@ final class TypedViewResolver
      */
     public function resolve(Document $view): TypedResolution
     {
+        $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
         $this->results = new WeakMap();
         $this->noteNumbers = new WeakMap();
         $this->seen = new WeakMap();
@@ -207,11 +219,11 @@ final class TypedViewResolver
     private function collect(array $nodes, array &$headings): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->viewChildrenOf($node, $this->o->rendered !== []);
+            [$attrs, $children] = $this->walkChildren($node, $this->o->rendered !== []);
             if ($attrs?->id !== null) {
                 $this->taken[$attrs->id] = true;
             }
-            if (!$node instanceof Text) {
+            if (!$node instanceof Text && $this->walker === null) {
                 $this->once($node);
             }
             if ($node instanceof Heading) {
@@ -219,12 +231,37 @@ final class TypedViewResolver
             } elseif ($node instanceof Link || $node instanceof Image || $node instanceof Xref || $node instanceof Abbreviation) {
                 $this->uses[] = $node;
             } elseif ($node instanceof Table) {
-                $this->checkAlignment($node);
+                if ($this->walker === null) {
+                    $this->checkAlignment($node);
+                }
                 $this->collect($node->columns, $headings);
-            } elseif ($node instanceof BlockExtension) {
+            } elseif ($node instanceof BlockExtension && $this->walker === null) {
                 $this->refuseClaimedFence($node);
             }
             $this->collect($children, $headings);
+        }
+    }
+
+    /**
+     * The attributes and child nodes of a node; on a whole tree, a kind the view refuses gives its slots' nodes.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function walkChildren(object $node, bool $claimed): array
+    {
+        try {
+            return $this->viewChildrenOf($node, $claimed);
+        } catch (UnsupportedNode $refused) {
+            if ($this->walker === null) {
+                throw $refused;
+            }
+
+            return [
+                $node instanceof Attributed ? $node->attributes() : null,
+                $node instanceof Node ? $this->walker->children($node) : [],
+            ];
         }
     }
 
@@ -305,7 +342,7 @@ final class TypedViewResolver
             if ($node instanceof FootnoteRef) {
                 $this->noteRef($node);
             }
-            $this->noteRefs($this->viewChildrenOf($node, false)[1]);
+            $this->noteRefs($this->walkChildren($node, false)[1]);
         }
     }
 
@@ -425,7 +462,7 @@ final class TypedViewResolver
     private function captionsIn(array $nodes, bool $owned, bool $panels): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->viewChildrenOf($node, false);
+            [$attrs, $children] = $this->walkChildren($node, false);
             $panel = $panels && $this->isPanel($node);
             $mark = $this->mark($node);
             $inner = $owned;

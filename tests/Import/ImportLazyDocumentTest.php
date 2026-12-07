@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -13,7 +14,6 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -74,7 +74,7 @@ final class ImportLazyDocumentTest extends TestCase
     public function testTheConstructorStillTakesAnArray(): void
     {
         $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => []];
-        $result = new ImportResult(new Node('document', []), $document, [], '', 0);
+        $result = new ImportResult(new Document([], '2.0'), $document, [], '', 0);
 
         $this->assertSame($document, $result->document);
         $this->assertTrue((new ReflectionProperty(ImportResult::class, 'document'))->isInitialized($result));

@@ -58,7 +58,7 @@ $html = Carve::render("Text.\n", new Options(profile: RenderProfile::Article), n
 ### 3. Walk every node
 
 A loop over `children` misses captions, footnotes, metadata and the other named slots. `NodeWalker` visits every slot
-in schema order.
+in schema order, and `children($node)` gives the direct child nodes of one node across all its slots.
 
 ```php
 foreach ($document->children ?? [] as $child) { /* ... */ }
@@ -76,6 +76,7 @@ foreach ((new NodeWalker($document))->walk() as $node) {
 }
 $headings = iterator_to_array((new NodeWalker($document))->filter(NodeType::Heading), false);
 $same = iterator_to_array((new NodeWalker($document))->filter(Heading::class), false);
+$blocks = (new NodeWalker($document))->children($document);
 ```
 
 ### 4. Read attributes
