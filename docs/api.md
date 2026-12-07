@@ -56,6 +56,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static decodeTree(string $json, array $options = []): Node`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
 - `static migrateTree(array|string $tree, array $options = []): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`, not the whole result.
 - `static validateTree(Node|array $tree, array $options = []): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise.
+- `static smartTypographyTree(Node|array $document, array $options = []): Node`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; the caller's tree is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
 - `static tableGrid(Node $table): array`: The cell grid of a `table` node with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A cell spanning columns or rows fills every slot it covers and a slot no cell reaches is null; every row has as many columns as the widest.
 - `static safeCodeFence(string $content, string $marker = '`'): string`: The shortest code fence of `$marker` (three at least) that is longer than every run of it opening a line of `$content`, so the content cannot close the fence.
@@ -678,6 +679,7 @@ Class. Provisional. The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057)
 Class. Provisional. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smartTypography` option still turns it on. Quote nodes that carry the default glyph of their kind take the locale glyph.
 
 - `static bundle(string $locale = 'en', ?string $openDoubleQuote = null, ?string $closeDoubleQuote = null, ?string $openSingleQuote = null, ?string $closeSingleQuote = null): Bundle`
+- `static glyphs(string $locale): array`: The quote glyphs of a locale (C2-X-075): the exact locale, then its language, then English.
 - `static locales(): array`
 - `static isLocaleSupported(string $locale): bool`
 

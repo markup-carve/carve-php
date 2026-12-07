@@ -60,6 +60,9 @@ $decoded = Carve::decodeTree(Carve::encodeEnvelope(Carve::parse("a\n")));
 check(Carve::encodeTree($decoded) === Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($decoded))), 'encodeTree, encodeEnvelope, decodeTree');
 Carve::validateTree($decoded);
 check(true, 'validateTree');
+$typed = Carve::smartTypographyTree(Carve::decodeTree('{"type":"document","astVersion":"2.0","children":[{"type":"paragraph",'
+    . '"children":[{"type":"text","value":"\\"a\\" -- b..."}]}]}'), ['locale' => 'de']);
+check(Carve::write($typed) === "„a“ – b…\n", 'smartTypographyTree');
 check(Carve::positionOf("\u{e4}\nb", 3) === ['line' => 2, 'column' => 1], 'positionOf');
 $before = Carve::parse("a b\n");
 $patch = Carve::diffTree($before, Carve::parse("a c\n"));
