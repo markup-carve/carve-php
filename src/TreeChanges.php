@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Merge\MergeResult;
+use MarkupCarve\Carve\Merge\TreeMerge;
+use MarkupCarve\Carve\Preservation\TablePreservation;
+use MarkupCarve\Carve\Preservation\TablePreservationOptions;
+use MarkupCarve\Carve\Preservation\TableTarget;
+use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
+use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
+use stdClass;
+
+/**
+ * The tree merge, reversible patch, source patch and table preservation calls of `Carve` (C2-T-063 to C2-T-075) on
+ * readonly trees and typed options.
+ *
+ * @internal
+ */
+final class TreeChanges
+{
+    public static function merge(Document $base, Document $ours, Document $theirs, ?TypedOptions $options): MergeResult
+    {
+        $reader = self::checkedReader($options, $base, $ours, $theirs);
+
+        return TreeMerge::merge(
+            Carve::encodeTree($base),
+            Carve::encodeTree($ours),
+            Carve::encodeTree($theirs),
+            static fn (string $json): Document => TreeReader::document($json, $reader),
+        );
+    }
+
+    public static function patcher(?TypedOptions $options, Document ...$trees): ReversiblePatcher
+    {
+        $reader = self::checkedReader($options, ...$trees);
+
+        return new ReversiblePatcher(
+            static fn (Document $tree): string => Carve::encodeTree($tree),
+            static fn (string $json): Document => TreeReader::document($json, $reader),
+        );
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
+     */
+    public static function summary(Document $before, Document $after, ?TypedOptions $options): array
+    {
+        self::checkedReader($options, $before, $after);
+        $old = json_decode(Carve::encodeTree($before), false, 100000, JSON_THROW_ON_ERROR);
+        $new = json_decode(Carve::encodeTree($after), false, 100000, JSON_THROW_ON_ERROR);
+
+        return $old instanceof stdClass && $new instanceof stdClass ? TreeChangeSummary::between($old, $new) : [];
+    }
+
+    public static function tablePreservation(
+        TableTarget $target,
+        ?TypedOptions $options,
+        ?TablePreservationOptions $run,
+    ): TablePreservation {
+        $settings = ($run ?? new TablePreservationOptions())->toArray() + ($options?->toSelectedArray() ?? []);
+
+        return new TablePreservation($target, $settings);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param array<string> $allowed
+     *
+     * @throws \MarkupCarve\Carve\OptionError An option outside `$allowed`.
+     */
+    public static function only(?TypedOptions $options, array $allowed): TypedOptions
+    {
+        foreach (array_keys($options?->toSelectedArray() ?? []) as $name) {
+            if (!in_array($name, $allowed, true)) {
+                throw new OptionError('unknown option ' . $name);
+            }
+        }
+
+        return $options ?? TypedOptions::defaults();
+    }
+
+    /**
+     * Validates each tree with the tree options of `$options` and returns the reader options.
+     *
+     * @return array<string, mixed>
+     */
+    private static function checkedReader(?TypedOptions $options, Document ...$trees): array
+    {
+        foreach ($trees as $tree) {
+            Carve::validateTree($tree, $options);
+        }
+        $options?->assertFor(['tree']);
+
+        return Engine::readerOptions($options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions]);
+    }
+}

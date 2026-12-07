@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
+use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -31,6 +33,9 @@ use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Preservation\TablePreservation;
+use MarkupCarve\Carve\Preservation\TablePreservationOutput;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -228,16 +233,43 @@ trait ParseOperations
     }
 
     /**
+     * C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target
+     * renderer; an HTML source is parsed once, for both.
+     *
+     * @throws \LogicException
+     */
+    public static function renderWithTablePreservation(Node|string $sourceOrTree, TablePreservation $run): TablePreservationOutput
+    {
+        if (!is_string($sourceOrTree) || $run->target !== TableTarget::Html) {
+            return $run->render($sourceOrTree);
+        }
+        $report = null;
+        $rendered = self::renderDetailed(
+            $sourceOrTree,
+            [],
+            $run->renderOptions,
+            assess: static function (Node $doc) use ($run, &$report): void {
+                $report = $run->assess($doc);
+            },
+        );
+        $report ??= throw new LogicException('source not assessed');
+
+        return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \Closure|null $assess
      */
     private static function renderDetailed(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options,
         ?PhpRender $host = null,
+        ?Closure $assess = null,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
@@ -247,28 +279,51 @@ trait ParseOperations
         return PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
-            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts),
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess),
         );
+    }
+
+    /**
+     * The resolved tree of a render input with its source, parse findings and resolver facts.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
+     *
+     * @return array{\MarkupCarve\Carve\Node, string|null, \MarkupCarve\Carve\Diagnostics\Findings, \MarkupCarve\Carve\Resolve\Facts|null}
+     */
+    private static function renderInput(Node|array|string $input, Options $opts, ?Closure $assess): array
+    {
+        if (!is_string($input)) {
+            [$doc, $source, $facts] = self::resolvedTree($input, $opts);
+
+            return [$doc, $source, new Findings(), $facts];
+        }
+        self::checkRenderInput($input, $opts);
+        [$doc, $findings, $facts] = self::parsed($input, $opts, true);
+        if ($assess !== null) {
+            $assess($doc);
+        }
+        // carve#7241: the TOC placement budget measures authored title nodes with their positions.
+        $doc->layout['transformSource'] = $input;
+
+        return [$doc, $input, $findings, $facts];
     }
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Options $opts
+     * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
      */
-    private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
-    {
+    private static function renderDetailedWith(
+        Node|array|string $input,
+        array $transforms,
+        Options $opts,
+        ?Closure $assess = null,
+    ): RenderResult {
         $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
-        if (is_string($input)) {
-            $source = $input;
-            self::checkRenderInput($source, $opts);
-            [$doc, $findings, $facts] = self::parsed($source, $opts, true);
-            // carve#7241: the TOC placement budget measures authored title nodes with their positions.
-            $doc->layout['transformSource'] = $source;
-        } else {
-            [$doc, $source, $facts] = self::resolvedTree($input, $opts);
-            $findings = new Findings();
-        }
+        [$doc, $source, $findings, $facts] = self::renderInput($input, $opts, $assess);
         $shiftAbove = HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
         $shiftPath = $shiftAbove !== null ? (Findings::paths($doc)[$shiftAbove] ?? null) : null;
         $transformEntries = [];
@@ -637,9 +692,14 @@ trait ParseOperations
         ?InlineTally $tally = null,
     ): array {
         $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source, $fileStart);
+        $parser = new BlockParser($sink);
+        $parser->parse($source, $fileStart);
         $doc = $sink->root;
         assert($doc !== null);
+        if ($parser->plusEvents !== []) {
+            $doc->layout['plus'] = $parser->plusEvents;
+        }
+        unset($parser);
         $ctx = $sink->hasDefinition ? InlineContext::collect($doc, $source) : new InlineContext();
         if ($scope !== null) {
             if ($scope->folded) {

@@ -117,6 +117,7 @@ trait BlocksRules3
         }
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
         $c = $this->context($children, $mark === '', $prefix);
+        $c->headingHost = $type === 'heading';
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
         if (Inline::endsInLoneEmptyText($children)) {
@@ -128,6 +129,7 @@ trait BlocksRules3
             $kind = $this->w->repairTrace === null && $protected !== $text ? FirstLine::kind($text, $protected) : null;
             if ($kind !== null) {
                 $c = $this->context($children, true, $prefix);
+                $c->headingHost = $type === 'heading';
                 $c->kinds = [$kind => true];
                 $text = $this->inline->content($children, $path . '/children', $c, -1);
                 $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove, $this->w->text);

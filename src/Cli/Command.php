@@ -186,6 +186,9 @@ final class Command
 
             return 0;
         }
+        if (MergeCommand::applies($args)) {
+            return MergeCommand::main(array_slice($args, 1), $out, $err);
+        }
         if (in_array('--help', $args, true)) {
             if (self::commandHelp($args[0] ?? null, $out)) {
                 return 0;
@@ -195,8 +198,9 @@ Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
        carve import --from FORMAT [flags] [file]
+       carve merge [--json] BASE OURS THEIRS
 
-Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, migrate-ast
+Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, merge, migrate-ast
 Input: a file path or - for standard input; no file reads standard input.
 
 Every command: --help, --version; every switch --NAME also has --no-NAME
@@ -213,7 +217,7 @@ AST: --view parsed|render, --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
-Import: --from markdown|gfm|djot|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
+Import: --from markdown|gfm|djot|bbcode|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
 Common file options: --output FILE (-o), --include-root DIR,
   --includes, --no-includes, --report-includes FILE

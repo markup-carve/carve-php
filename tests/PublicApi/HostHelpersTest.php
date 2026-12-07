@@ -117,6 +117,50 @@ final class HostHelpersTest extends TestCase
         $this->assertSame([['a', 'a', 'b'], ['a', 'a', 'c'], ['d', 'e', 'f']], $this->texts(Carve::tableGrid($table)));
     }
 
+    public function testTableGridPlacesImportedCountsBesideMarks(): void
+    {
+        // carve-php#6686: a count no mark spells takes its slots in a table that has marks.
+        $cell = static fn (?string $text, array $extra = []): array => [
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => $text === null ? [] : [['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => $text]]]],
+        ] + $extra;
+        $grid = function (array ...$rows): array {
+            $tree = Carve::decodeTree((string)json_encode([
+                'type' => 'document',
+                'astVersion' => '2.0',
+                'children' => [
+                    [
+                        'type' => 'table',
+                        'columns' => [['type' => 'table_column'], ['type' => 'table_column'], ['type' => 'table_column']],
+                        'children' => [
+                            [
+                                'type' => 'table_body',
+                                'children' => array_map(
+                                    static fn (array $cells): array => ['type' => 'table_row', 'children' => $cells],
+                                    $rows,
+                                ),
+                            ],
+                        ],
+                    ],
+                ],
+            ]));
+            $table = $tree->children[0] ?? null;
+            $this->assertInstanceOf(Table::class, $table);
+
+            return $this->texts(Carve::tableGrid($table));
+        };
+
+        $this->assertSame(
+            [['wide', 'wide', 'c'], ['a', 'a', 'd']],
+            $grid([$cell('wide', ['colspan' => 2]), $cell('c')], [$cell('a'), $cell(null, ['span' => 'colspan']), $cell('d')]),
+        );
+        $this->assertSame(
+            [['a', 'a', 'b'], ['a', 'a', 'c']],
+            $grid([$cell('a', ['colspan' => 2, 'rowspan' => 2]), $cell('b')], [$cell(null, ['span' => 'rowspan']), $cell('c')]),
+        );
+    }
+
     public function testTableGridRefusesAnotherNode(): void
     {
         $this->expectException(OptionError::class);

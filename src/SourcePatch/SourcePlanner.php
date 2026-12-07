@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\SourcePatch;
+
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\Writer;
+
+/**
+ * Plans the edits of a changed tree on the source line islands of its top-level blocks (C2-T-066, C2-T-067).
+ *
+ * @internal
+ */
+final class SourcePlanner
+{
+    /**
+     * @var array<string, array{int, int}> The byte range of each layout path.
+     */
+    private array $ranges = [];
+
+    /**
+     * @var array<int, array<mixed>>
+     */
+    private readonly array $baseChildren;
+
+    /**
+     * @var array<int, array<mixed>>
+     */
+    private readonly array $targetChildren;
+
+    /**
+     * @param string $bytes
+     * @param array<mixed> $base The encoded snapshot tree.
+     * @param array<mixed> $target The encoded target tree.
+     * @param array<string, mixed> $layout
+     * @param \MarkupCarve\Carve\Generated\Options $options `extensions` for the writer.
+     */
+    public function __construct(
+        private readonly string $bytes,
+        private readonly array $base,
+        private readonly array $target,
+        private readonly array $layout,
+        private readonly Options $options,
+    ) {
+        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+            if (
+                is_array($entry) && is_string($entry['path'] ?? null)
+                && is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+            ) {
+                $this->ranges[$entry['path']] = [$entry['startByte'], $entry['endByte']];
+            }
+        }
+        $this->baseChildren = self::children($base);
+        $this->targetChildren = self::children($target);
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\SourcePatch\SourceEdit>|null The edits, or null when no safe islands exist.
+     */
+    public function edits(): ?array
+    {
+        if (count($this->baseChildren) !== count($this->targetChildren)) {
+            return $this->singleStructuralEdit();
+        }
+        $edits = [];
+        foreach (array_keys($this->targetChildren) as $index) {
+            if ($this->same($index, $index)) {
+                continue;
+            }
+            $edit = $this->blockEdit($index);
+            if ($edit !== null) {
+                $edits[] = $edit;
+            }
+        }
+
+        return $edits;
+    }
+
+    /**
+     * @param array<mixed> $tree
+     *
+     * @return array<int, array<mixed>>
+     */
+    private static function children(array $tree): array
+    {
+        $children = $tree['children'] ?? [];
+
+        return is_array($children) ? array_values(array_filter($children, 'is_array')) : [];
+    }
+
+    private function blockEdit(int $index): ?SourceEdit
+    {
+        [$first, $last] = $this->range($index);
+        $written = $this->written($index);
+        $ending = $this->islandEnding($first, $last);
+        $replacement = match ($ending) {
+            "\r\n" => str_replace("\n", "\r\n", $written),
+            '' => (string)preg_replace('/\n$/D', '', $written),
+            default => $written,
+        };
+
+        return Utf8Units::narrow(substr($this->bytes, $first, $last - $first), $replacement, $first);
+    }
+
+    private function same(int $baseIndex, int $targetIndex): bool
+    {
+        return TreeEquality::equal(
+            TreeIdentity::free(['children' => [$this->baseChildren[$baseIndex]]] + $this->base),
+            TreeIdentity::free(['children' => [$this->targetChildren[$targetIndex]]] + $this->target),
+        );
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     *
+     * @return array{int, int} The line island of a top-level block.
+     */
+    private function range(int $index): array
+    {
+        $path = '/children/' . $index;
+        $entry = $this->ranges[$path] ?? null;
+        if ($entry === null) {
+            throw new LayoutError('has no source range', $path);
+        }
+
+        return $this->lineIsland($entry[0], $entry[1]);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError
+     */
+    private function written(int $index): string
+    {
+        $isolated = ['children' => [$this->targetChildren[$index]]] + $this->target;
+        unset($isolated['srcByteLength'], $isolated['pos']);
+        $result = Engine::writeWithDiagnostics($isolated, null, $this->options);
+        $refused = Writer::refusing($result->diagnostics);
+        if ($refused !== []) {
+            throw new CarveWriteError($result->diagnostics);
+        }
+
+        return $result->source;
+    }
+
+    private function writtenBlock(int $index): string
+    {
+        $written = $this->written($index);
+
+        return ($this->layout['lineEndings'] ?? null) === 'crlf' ? str_replace("\n", "\r\n", $written) : $written;
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    private function lineIsland(int $start, int $end): array
+    {
+        $first = $start;
+        while ($first > 0 && $this->bytes[$first - 1] !== "\n") {
+            $first--;
+        }
+        if ($first === 0 && str_starts_with($this->bytes, "\u{FEFF}")) {
+            $first = 3;
+        }
+        $length = strlen($this->bytes);
+        $last = $end;
+        while ($last < $length && $this->bytes[$last] !== "\n") {
+            $last++;
+        }
+
+        return [$first, $last < $length ? $last + 1 : $last];
+    }
+
+    private function islandEnding(int $first, int $last): string
+    {
+        for ($at = $first; $at < $last; $at++) {
+            if ($this->bytes[$at] === "\n") {
+                return $at > $first && $this->bytes[$at - 1] === "\r" ? "\r\n" : "\n";
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\SourcePatch\SourceEdit>|null
+     */
+    private function singleStructuralEdit(): ?array
+    {
+        $before = count($this->baseChildren);
+        $after = count($this->targetChildren);
+        if (abs($before - $after) !== 1) {
+            return null;
+        }
+        $shorter = min($before, $after);
+        $gap = 0;
+        while ($gap < $shorter && $this->same($gap, $gap)) {
+            $gap++;
+        }
+        for ($at = $gap; $at < $shorter; $at++) {
+            if (!$this->same($at + ($before > $after ? 1 : 0), $at + ($after > $before ? 1 : 0))) {
+                return null;
+            }
+        }
+
+        return $after > $before ? $this->insertion($gap, $before) : $this->deletion($gap, $before);
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\SourcePatch\SourceEdit>
+     */
+    private function insertion(int $gap, int $before): array
+    {
+        $length = strlen($this->bytes);
+        $offset = $gap < $before ? $this->range($gap)[0] : $length;
+        $separator = ($this->layout['lineEndings'] ?? null) === 'crlf' ? "\r\n" : "\n";
+        $block = $this->writtenBlock($gap);
+        $needsBreak = $length > 0 && $this->bytes[$length - 1] !== "\n";
+        $replacement = match (true) {
+            $gap < $before => $block . $separator,
+            $before === 0 => $block,
+            default => ($needsBreak ? $separator . $separator : $separator) . $block,
+        };
+
+        return [new SourceEdit($offset, $offset, $replacement)];
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\SourcePatch\SourceEdit>
+     */
+    private function deletion(int $gap, int $before): array
+    {
+        [$start, $end] = $this->range($gap);
+        $first = $gap === $before - 1 && $gap > 0 ? $this->range($gap - 1)[1] : $start;
+        $last = $gap < $before - 1 ? $this->range($gap + 1)[0] : $end;
+
+        return [new SourceEdit($first, $last, '')];
+    }
+}

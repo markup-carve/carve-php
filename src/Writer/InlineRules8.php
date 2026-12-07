@@ -377,7 +377,10 @@ trait InlineRules8
         if ($value === '') {
             // C2-W-116: an empty run pair reads back as text.
             $this->w->lose($path, $kind, null);
-        } elseif (str_starts_with($value, ' `') || str_ends_with($value, '` ') || self::losesLineEdges($value)) {
+        } elseif (
+            !$this->w->lostAt($path)
+            && (str_starts_with($value, ' `') || str_ends_with($value, '` ') || self::losesLineEdges($value))
+        ) {
             $this->w->lose($path, $kind, 'value');
         }
 
@@ -426,6 +429,12 @@ trait InlineRules8
                     }
 
                     continue;
+                }
+                if (trim($line, " \t") === '') {
+                    // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
+                    $this->w->lose($path, $kind, null);
+
+                    break;
                 }
                 if ($this->w->text->opensBlock($line, $c)) {
                     $this->w->lose($path, $kind, 'value');

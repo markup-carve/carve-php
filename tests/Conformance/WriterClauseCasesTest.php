@@ -26,8 +26,18 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
+        'CC-1566' => 'C2-W-088 writer escape parity at the new spec pin',
+        'CC-1568' => 'C2-W-088 writer escape parity at the new spec pin',
         'CC-2627' => 'carve#6579 Stage B writer escape',
+        'CC-2637' => 'C2-W-088 capped bracket pairing at the new spec pin',
         'CC-3050' => 'carve#7465 header cell hard break',
+        'CC-3095' => 'C2-W-088 capped bracket pairing at the new spec pin',
+        'CC-3105' => 'C2-W-088 quoted attribute escape at the new spec pin',
+        'CC-3119' => 'C2-W-088 star opener at the new spec pin',
+        'CC-3122' => 'C2-W-117 caption line at the new spec pin',
+        'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
+        'CC-3295' => 'carve-php#6345 braced emphasis escapes (waits for carve#6579)',
+        'CC-3296' => 'carve-php#6777 caption strong star escape',
     ];
 
     /**

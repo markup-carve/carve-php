@@ -268,6 +268,15 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
 | `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, readonly `TableRow` and `TableCell` entries |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
+| `importDocument($input, ['from' => 'bbcode'])` | `importDocument($input, ?Options, new PhpImport(ImportFormat::Bbcode))`; only the loss options apply |
+| `mergeTree(Node, Node, Node, array)` | `mergeTree(Document, Document, Document, ?Options): MergeResult`; `->tree` is a `Document` |
+| `createReversibleTreePatch(Node, Node, array)` | `createReversibleTreePatch(Document, Document, ?Options): ReversibleTreePatch` |
+| `applyReversibleTreePatch(Node, ReversibleTreePatch, PatchDirection\|string, array)` | `applyReversibleTreePatch(Document, ReversibleTreePatch, PatchDirection, ?Options): Document` |
+| `summarizeTreeChanges(Node, Node, array)` | `summarizeTreeChanges(Document, Document, ?Options): array` |
+| `createSourcePatch(SourceSnapshot, Node, array)` | `createSourcePatch(SourceSnapshot, Document, ?Options)`; `SourceSnapshot->tree` is a `Document` |
+| `formatSourcePatch(string, array)` | `formatSourcePatch(string, ?Options)` |
+| `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
+| `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
 ### `CarveEngine`
 

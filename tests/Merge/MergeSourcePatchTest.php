@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Merge;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Merge\ConflictReason;
+use MarkupCarve\Carve\Merge\MergeStatus;
+use MarkupCarve\Carve\SourcePatch\SourcePatch;
+use MarkupCarve\Carve\SourcePatch\SourcePatchError;
+use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
+use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+/**
+ * Behavior of `Carve::mergeTree()` and the source patch calls beyond the staged clause cases (C2-T-063 to C2-T-069).
+ */
+final class MergeSourcePatchTest extends TestCase
+{
+    /**
+     * @param string $source
+     * @param array<int, string|null> $ids An id per top-level block, or null for none.
+     */
+    private static function identified(string $source, array $ids): stdClass
+    {
+        $json = json_decode(Carve::encodeTree(Carve::parse($source)));
+        self::assertInstanceOf(stdClass::class, $json);
+        $json->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
+        foreach ($ids as $at => $id) {
+            if ($id !== null) {
+                $json->children[$at]->data = (object)['carve.identity' => (object)['id' => $id]];
+            }
+        }
+
+        return $json;
+    }
+
+    private static function tree(stdClass $json): Document
+    {
+        return Carve::decodeTree((string)json_encode($json));
+    }
+
+    public function testIdentityFollowsAOneSidedMoveAndAnEdit(): void
+    {
+        $base = self::identified("a\n\nb\n", ['p0', 'p1']);
+        $ours = self::identified("b\n\na\n", ['p1', 'p0']);
+        $theirs = self::identified("a\n\nb changed\n", ['p0', 'p1']);
+        $result = Carve::mergeTree(self::tree($base), self::tree($ours), self::tree($theirs));
+        $this->assertSame(MergeStatus::Merged, $result->status);
+        $this->assertNotNull($result->tree);
+        $this->assertSame("b changed\n\na\n", Carve::write($result->tree));
+        $this->assertSame(['id' => 'p1'], json_decode(Carve::encodeTree($result->tree), true)['children'][0]['data']['carve.identity']);
+    }
+
+    public function testAReusedInsertionIdentityConflicts(): void
+    {
+        $base = self::identified("a\n", []);
+        $ours = self::identified("a\n\nb\n", [1 => 'new']);
+        $theirs = self::identified("a\n\nc\n", [1 => 'new']);
+        $result = Carve::mergeTree(self::tree($base), self::tree($ours), self::tree($theirs));
+        $this->assertSame(MergeStatus::Conflicted, $result->status);
+        $this->assertSame(ConflictReason::IdentityCollision, $result->conflicts[0]->reason);
+    }
+
+    /**
+     * @return array<string, array{string, string, string, string|null}>
+     */
+    public static function sequences(): array
+    {
+        return [
+            'move and a deleted sibling' => ["a\n\nb\n\nc\n", "a\n\nc\n", "c\n\na\n\nb\n", "c\n\na\n"],
+            'unchanged duplicates' => ["a\n\na\n\nb\n\nc\n", "a\n\na\n\nB\n\nc\n", "a\n\na\n\nb\n\nC\n", "a\n\na\n\nB\n\nC\n"],
+            'shared insertions coalesce once' => ["a\n", "a\n\nb\n", "a\n\nb\n\nb\n", "a\n\nb\n\nb\n"],
+            'competing moves' => ["a\n\nb\n\nc\n", "b\n\na\n\nc\n", "a\n\nc\n\nb\n", null],
+            'ambiguous duplicates' => ["a\n\na\n", "b\n\na\n", "a\n\nc\n", null],
+            'duplicate beside an edit' => ["a\n", "a\n\na\n", "A\n", null],
+        ];
+    }
+
+    #[DataProvider('sequences')]
+    public function testSiblingSequences(string $base, string $ours, string $theirs, ?string $expected): void
+    {
+        $result = Carve::mergeTree(Carve::parse($base), Carve::parse($ours), Carve::parse($theirs));
+        if ($expected === null) {
+            $this->assertSame(MergeStatus::Conflicted, $result->status);
+            $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $result->conflicts[0]->reason);
+
+            return;
+        }
+        $this->assertNotNull($result->tree);
+        $this->assertSame($expected, Carve::write($result->tree));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function preserved(): array
+    {
+        return [
+            'bom' => ["\u{FEFF}a\n\nb\n", "\u{FEFF}a\n\n"],
+            'crlf' => ["a\r\n\r\nb\r\n", "a\r\n\r\n"],
+            'comment' => ["- a\n\n%% comment\n\nb\n", "- a\n\n%% comment\n\n"],
+        ];
+    }
+
+    #[DataProvider('preserved')]
+    public function testUnchangedBlocksKeepTheirBytes(string $source, string $unchanged): void
+    {
+        $target = json_decode(Carve::encodeTree(Carve::parse($source)));
+        $target->children[count($target->children) - 1]->children[0]->value = 'changed';
+        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), self::tree($target));
+        $this->assertSame(SourcePatchStatus::Ready, $result->status);
+        $this->assertNotNull($result->patch);
+        $this->assertStringStartsWith($unchanged, Carve::applySourcePatch($source, $result->patch));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function targets(): array
+    {
+        return [
+            'table cell' => ["|= A |= B |\n| x | y |\n", "|= A |= B |\n| x | z |\n"],
+            'reference' => ["[x][id]\n\n[id]: /a\n", "[x][id]\n\n[id]: /b\n"],
+            'list child' => ["- a\n- b\n", "- a\n- c\n"],
+            'insert inside' => ["a\n\nb\n", "a\n\nc\n\nb\n"],
+            'insert first' => ["a\n\nb\n", "c\n\na\n\nb\n"],
+            'insert last' => ["a\n\nb\n", "a\n\nb\n\nc\n"],
+            'delete inside' => ["a\n\nb\n\nc\n", "a\n\nc\n"],
+            'delete first' => ["a\n\nb\n\nc\n", "b\n\nc\n"],
+            'delete last' => ["a\n\nb\n\nc\n", "a\n\nb\n"],
+            'append without final line feed' => ['a', "a\n\nb\n"],
+        ];
+    }
+
+    #[DataProvider('targets')]
+    public function testOneChangeReadsBackAsTheTarget(string $source, string $desired): void
+    {
+        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), Carve::parse($desired));
+        $this->assertSame(SourcePatchStatus::Ready, $result->status);
+        $this->assertNotNull($result->patch);
+        $applied = Carve::applySourcePatch($source, $result->patch);
+        $this->assertTrue(TreeEquality::equal(
+            json_decode(Carve::encodeTree(Carve::parse($applied)), true),
+            json_decode(Carve::encodeTree(Carve::parse($desired)), true),
+        ));
+    }
+
+    public function testIdentitiesAreCarriedWhenBlocksExchangePlaces(): void
+    {
+        $source = "a\n\nb\n";
+        $parsed = Carve::parseWithLayout($source);
+        $snapshot = new SourceSnapshot($source, self::tree(self::identified($source, ['p0', 'p1'])), $parsed->layout);
+        $target = self::identified("b\n\na\n", ['p1', 'p0']);
+        $result = Carve::createSourcePatch($snapshot, self::tree($target));
+        $this->assertNotNull($result->patch);
+        $this->assertSame("b\n\na\n", Carve::applySourcePatch($source, $result->patch));
+    }
+
+    public function testAStaleLayoutIsRefusedBeforePlanning(): void
+    {
+        $original = Carve::parseWithLayout("a\n");
+        $this->expectException(LayoutError::class);
+        Carve::createSourcePatch(new SourceSnapshot("a\n", $original->tree, Carve::parseWithLayout("b\n")->layout), $original->tree);
+    }
+
+    public function testAnUnspellableTargetIsUnresolved(): void
+    {
+        $source = "- a\n- b\n";
+        $target = json_decode(Carve::encodeTree(Carve::parse($source)));
+        $target->children[0]->children[0]->children = [];
+        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), self::tree($target));
+        $this->assertSame(SourcePatchStatus::Unresolved, $result->status);
+        $this->assertNull($result->patch);
+        $this->assertSame('structure-unspellable', $result->diagnostics[0]->code);
+    }
+
+    public function testPatchJsonRefusesUnknownFields(): void
+    {
+        try {
+            SourcePatch::fromArray([
+                'version' => 2,
+                'sourceFingerprint' => '',
+                'sourceBytes' => 0,
+                'targetTreeFingerprint' => '',
+                'edits' => [],
+                'extra' => 1,
+            ]);
+            $this->fail('expected refusal');
+        } catch (SourcePatchError $e) {
+            $this->assertSame('/extra', $e->path);
+        }
+        $patch = SourcePatch::fromArray(json_decode((string)json_encode(Carve::formatSourcePatch('a')->patch), true));
+        $this->assertSame("a\n", Carve::applySourcePatch('a', $patch));
+    }
+}

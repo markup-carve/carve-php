@@ -1,0 +1,2399 @@
+{
+  "description": "Reports of carve-js main (d1b01156) for the C2-T-074 staged cases CC-3211 to CC-3224, a table-dropping profile and a URL policy.",
+  "cases": {
+    "CC-3211 simple table html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "source": "|= Name |= Qty |\n| Apples | 3 |\n"
+    },
+    "CC-3211 simple table markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ]
+      ],
+      "source": "|= Name |= Qty |\n| Apples | 3 |\n"
+    },
+    "CC-3212 colspan html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "source": "| a | < |\n| b | c |\n"
+    },
+    "CC-3212 colspan markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-span",
+          "flattened"
+        ]
+      ],
+      "source": "| a | < |\n| b | c |\n"
+    },
+    "CC-3212 rowspan html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "source": "| a | b |\n| ^ | c |\n"
+    },
+    "CC-3212 rowspan markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-span",
+          "flattened"
+        ]
+      ],
+      "source": "| a | b |\n| ^ | c |\n"
+    },
+    "CC-3213 caption html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "source": "|= H |\n| x |\n^ Caption\n"
+    },
+    "CC-3213 caption markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 3,
+      "diagnostics": [
+        [
+          "/children/0/caption",
+          "caption-association",
+          "conditional"
+        ],
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ]
+      ],
+      "source": "|= H |\n| x |\n^ Caption\n"
+    },
+    "CC-3213 caption plain": {
+      "target": "plain",
+      "options": {},
+      "total": 4,
+      "diagnostics": [
+        [
+          "/children/0/caption",
+          "caption-association",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0",
+          "header-role",
+          "flattened"
+        ]
+      ],
+      "source": "|= H |\n| x |\n^ Caption\n"
+    },
+    "CC-3214 short caption html": {
+      "target": "html",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/caption/short",
+          "caption-short",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "caption": {
+              "type": "caption",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Long"
+                    }
+                  ]
+                }
+              ],
+              "short": [
+                {
+                  "type": "text",
+                  "value": "S"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CC-3214 short caption markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/0/caption",
+          "caption-association",
+          "conditional"
+        ],
+        [
+          "/children/0/caption/short",
+          "caption-short",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "caption": {
+              "type": "caption",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Long"
+                    }
+                  ]
+                }
+              ],
+              "short": [
+                {
+                  "type": "text",
+                  "value": "S"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CC-3215 head rows and row header html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_head",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "h"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "i"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "j"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "k"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "rowHeadColumns": 1,
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3215 head rows and row header markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 5,
+      "diagnostics": [
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/1/children/0",
+          "header-role",
+          "conditional"
+        ],
+        [
+          "/children/0/children/0/children/1/children/1",
+          "header-role",
+          "conditional"
+        ],
+        [
+          "/children/0/children/1/children/0/children/0",
+          "header-role",
+          "conditional"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_head",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "h"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "i"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "j"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "k"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "rowHeadColumns": 1,
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3216 header row after data markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/1/children/0",
+          "header-role",
+          "conditional"
+        ],
+        [
+          "/children/0/children/0/children/1/children/1",
+          "header-role",
+          "conditional"
+        ]
+      ],
+      "source": "| a | b |\n|= H |= I |\n| c | d |\n"
+    },
+    "CC-3217 bodies and foot html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "d"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_foot",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "e"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "f"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3217 bodies and foot markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 3,
+      "diagnostics": [
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/2",
+          "group-partition",
+          "flattened"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "d"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_foot",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "e"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "f"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3218 column width html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "width": 0.25
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3218 column width markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/columns/0",
+          "column-width",
+          "conditional"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "width": 0.25
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3218 column width plain": {
+      "target": "plain",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/columns/0",
+          "column-width",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "width": 0.25
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3218 column width ansi": {
+      "target": "ansi",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/columns/0",
+          "column-width",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "width": 0.25
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3219 cell alignment html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "align": "center",
+                "resolvedAlign": "center"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "right"
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "left"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "d"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3219 cell alignment markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-alignment",
+          "conditional"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "align": "center",
+                "resolvedAlign": "center"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "right"
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "left"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "d"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3219 cell alignment plain": {
+      "target": "plain",
+      "options": {},
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-alignment",
+          "omitted"
+        ],
+        [
+          "/children/0/columns/0",
+          "cell-alignment",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column",
+                "align": "center",
+                "resolvedAlign": "center"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "right"
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ],
+                        "align": "left"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "d"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3220 scope and header ids html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_head",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "h"
+                              }
+                            ]
+                          }
+                        ],
+                        "attrs": {
+                          "id": "h1"
+                        }
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "i"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "scope": "row",
+                        "headerIds": [
+                          "h1"
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3220 scope and header ids plain": {
+      "target": "plain",
+      "options": {},
+      "total": 7,
+      "diagnostics": [
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0",
+          "header-role",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/0/children/1",
+          "header-role",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0/attrs/id",
+          "attributes",
+          "omitted"
+        ],
+        [
+          "/children/0/children/1/children/0/children/0",
+          "header-association",
+          "omitted"
+        ],
+        [
+          "/children/0/children/1/children/0/children/0",
+          "header-association",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_head",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "h"
+                              }
+                            ]
+                          }
+                        ],
+                        "attrs": {
+                          "id": "h1"
+                        }
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": true,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "i"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "scope": "row",
+                        "headerIds": [
+                          "h1"
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3221 row and cell attributes html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "attrs": {
+                          "classes": [
+                            "c"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "attrs": {
+                      "id": "r"
+                    }
+                  }
+                ]
+              }
+            ],
+            "attrs": {
+              "classes": [
+                "t"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CC-3221 row and cell attributes markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 3,
+      "diagnostics": [
+        [
+          "/children/0/attrs/classes/0",
+          "attributes",
+          "conditional"
+        ],
+        [
+          "/children/0/children/0/children/0/attrs/id",
+          "attributes",
+          "conditional"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0/attrs/classes/0",
+          "attributes",
+          "conditional"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "attrs": {
+                          "classes": [
+                            "c"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "attrs": {
+                      "id": "r"
+                    }
+                  }
+                ]
+              }
+            ],
+            "attrs": {
+              "classes": [
+                "t"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CC-3222 cell blocks html": {
+      "target": "html",
+      "options": {},
+      "total": 0,
+      "diagnostics": [],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "p"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "q"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3222 cell blocks markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-blocks",
+          "conditional"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "p"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "q"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3222 cell blocks plain": {
+      "target": "plain",
+      "options": {},
+      "total": 1,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0",
+          "cell-blocks",
+          "flattened"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "p"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "q"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "CC-3223 nested owners markdown": {
+      "target": "markdown",
+      "options": {},
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/1/children/1/children/0/children/1/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/1/children/1/children/0/children/1/children/1",
+          "group-partition",
+          "flattened"
+        ]
+      ],
+      "source": "Text[^n].\n\n[^n]: Note\n\n  - item\n\n    |= H |\n    | x |\n^ Cap\n"
+    },
+    "CC-3224 cap 1 plain": {
+      "target": "plain",
+      "options": {
+        "maxDiagnostics": 1
+      },
+      "total": 4,
+      "diagnostics": [
+        [
+          "/children/0/caption",
+          "caption-association",
+          "flattened"
+        ]
+      ],
+      "source": "|= H |\n| x |\n^ Caption\n"
+    },
+    "CC-3224 cap 0 plain": {
+      "target": "plain",
+      "options": {
+        "maxDiagnostics": 0
+      },
+      "total": 4,
+      "diagnostics": [],
+      "source": "|= H |\n| x |\n^ Caption\n"
+    },
+    "profile minimal html": {
+      "target": "html",
+      "options": {
+        "profile": "minimal"
+      },
+      "total": 5,
+      "diagnostics": [
+        [
+          "/children/0/caption",
+          "caption-association",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/1",
+          "group-partition",
+          "flattened"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0",
+          "header-role",
+          "flattened"
+        ],
+        [
+          "/children/0/attrs/classes/0",
+          "attributes",
+          "omitted"
+        ]
+      ],
+      "source": "{.t}\n|= H |\n| x |\n^ Caption\n"
+    },
+    "url policy html": {
+      "target": "html",
+      "options": {
+        "urlPolicy": {
+          "deny": [
+            "http"
+          ]
+        }
+      },
+      "total": 2,
+      "diagnostics": [
+        [
+          "/children/0/children/0/children/0/children/0/attrs/keyValues/1",
+          "attributes",
+          "omitted"
+        ],
+        [
+          "/children/0/children/0/children/0/children/0/attrs/keyValues/2",
+          "attributes",
+          "omitted"
+        ]
+      ],
+      "tree": {
+        "type": "document",
+        "astVersion": "2.0",
+        "children": [
+          {
+            "type": "table",
+            "columns": [
+              {
+                "type": "table_column"
+              },
+              {
+                "type": "table_column"
+              }
+            ],
+            "children": [
+              {
+                "type": "table_body",
+                "children": [
+                  {
+                    "type": "table_row",
+                    "children": [
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              }
+                            ]
+                          }
+                        ],
+                        "attrs": {
+                          "keyValues": [
+                            [
+                              "cite",
+                              "http://a.test"
+                            ],
+                            [
+                              "onclick",
+                              "x"
+                            ],
+                            [
+                              "data-carve-ref",
+                              "y"
+                            ]
+                          ]
+                        }
+                      },
+                      {
+                        "type": "table_cell",
+                        "header": false,
+                        "children": [
+                          {
+                            "type": "cell_paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

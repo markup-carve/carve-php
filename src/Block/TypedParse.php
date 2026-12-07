@@ -104,9 +104,12 @@ final readonly class TypedParse
                 $expander,
                 scope: $scope,
             );
-            (new BlockParser($sink))->parse($source);
+            $parser = new BlockParser($sink);
+            $parser->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
+            PlusEvent::remember($doc, $parser->plusEvents);
+            unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
             $entries = array_map(

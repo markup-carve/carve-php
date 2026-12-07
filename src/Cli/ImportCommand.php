@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -112,11 +113,11 @@ final class ImportCommand
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }
         if ($from === null || count($files) > 1) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
+            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
         $format = ImportFormat::tryFrom($from);
         if ($format === null) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
+            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
         if ($directory !== null) {
             if (
@@ -197,6 +198,9 @@ final class ImportCommand
             throw new OptionError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);
+        if ($from === ImportFormat::Bbcode) {
+            return self::importBbcode($input, $options);
+        }
 
         return $from === ImportFormat::Html
             ? HtmlImporter::import($input, $options, checksTree: false)
@@ -209,6 +213,25 @@ final class ImportCommand
                 highlight: $highlight,
                 abbreviations: $abbreviations,
             );
+    }
+
+    /**
+     * C2-T-076: a BBCode import takes the loss options only.
+     *
+     * @param string $input
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    private static function importBbcode(string $input, array $options): ImportResult
+    {
+        foreach (['rawHtml', 'listTable', 'adapter'] as $name) {
+            if (($options[$name] ?? false) !== false) {
+                throw new OptionError('option ' . $name . ': HTML only');
+            }
+        }
+
+        return BbcodeImporter::import($input, $options, checksTree: false);
     }
 
     private static function validatePaths(?string $output, ?string $report): void
@@ -314,7 +337,7 @@ final class ImportCommand
      */
     private static function placed(Diagnostic $entry, array $input): bool
     {
-        return $entry->startOffset >= 0 && ($input[0] === 'html' || $entry->sourceLine !== null);
+        return $entry->startOffset >= 0 && ($input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null);
     }
 
     /**

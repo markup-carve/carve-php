@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\PlusEvent;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -29,6 +30,7 @@ final class LayoutBuilder
     public static function build(string $source, Node $root): array
     {
         $builder = new self(new SourceFacts(new SourceLines($source)));
+        $builder->facts->plusLines(PlusEvent::of($root));
         $builder->walk($root, '', null, 0, false);
 
         return $builder->facts->record();

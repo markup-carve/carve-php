@@ -143,6 +143,7 @@ enum DiagnosticCode: string
     case IncludeUnreadable = 'include-unreadable';
     case IncludeUnresolved = 'include-unresolved';
     case IndentedCodeBlock = 'indented-code-block';
+    case InlineAttributeAsText = 'inline-attribute-as-text';
     case LinkDefinitionIndentedLine = 'link-definition-indented-line';
     case LinkGapBeforeDestination = 'link-gap-before-destination';
     case ListItemBlockOverindented = 'list-item-block-overindented';
@@ -161,6 +162,8 @@ enum DiagnosticCode: string
     case OrderedMarkerRightAligned = 'ordered-marker-right-aligned';
     case PlatformIssueReference = 'platform-issue-reference';
     case PlatformMentionToken = 'platform-mention-token';
+    case PlusAttach = 'plus-attach';
+    case PlusRefused = 'plus-refused';
     case ProfileConstructDegraded = 'profile-construct-degraded';
     case QuoteFenceEndsTheQuoteAbove = 'quote-fence-ends-the-quote-above';
     case RawFormatDropped = 'raw-format-dropped';
@@ -172,6 +175,7 @@ enum DiagnosticCode: string
     case SemanticAttributeValueIgnored = 'semantic-attribute-value-ignored';
     case SetextHeadingUnderline = 'setext-heading-underline';
     case SigilAfterLetter = 'sigil-after-letter';
+    case SlashEmphasisAcrossLines = 'slash-emphasis-across-lines';
     case SnippetCycle = 'snippet-cycle';
     case SnippetDefinitionId = 'snippet-definition-id';
     case SnippetDepth = 'snippet-depth';

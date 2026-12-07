@@ -103,9 +103,35 @@ final class SourceFacts
 
     private LintLayout $measure;
 
+    /**
+     * Region lines of effective plus forms by start offset: true for an indented line, false for a line that is none.
+     *
+     * @var array<int, bool>
+     */
+    private array $plusLine = [];
+
     public function __construct(public readonly SourceLines $lines)
     {
         $this->measure = new LintLayout($lines->s);
+    }
+
+    /**
+     * C2-L-052: an effective plus reads its region lines with the host prefix. Its plus line, or the line merged into
+     * a marker line, is no continuation line; every other region line is indented.
+     *
+     * @param array<\MarkupCarve\Carve\Block\PlusEvent> $events
+     */
+    public function plusLines(array $events): void
+    {
+        foreach ($events as $event) {
+            if ($event->refused !== null) {
+                continue;
+            }
+            $this->plusLine[$event->ls] = false;
+            foreach ($event->lines as $k => [$ls]) {
+                $this->plusLine[$ls] = !($event->marker && $k === 0);
+            }
+        }
     }
 
     /**
@@ -351,6 +377,13 @@ final class SourceFacts
         $later = false;
         while ($feed !== false && $feed + 1 < $end) {
             $line = $feed + 1;
+            $virtual = $this->plusLine[$line] ?? null;
+            if ($virtual !== null) {
+                $later = $later || $virtual;
+                $feed = strpos($source, "\n", $line);
+
+                continue;
+            }
             $lineEnd = $this->lines->lineEnd($line);
             $at = $this->lines->prefix($line, $lineEnd, $quotes)[0];
             $at += strspn($source, " \t", $at, max(0, $lineEnd - $at));
@@ -366,6 +399,9 @@ final class SourceFacts
             return 'marker_line';
         }
         for ($feed = strpos($source, "\n", $start); $feed !== false && $feed + 1 < $end; $feed = strpos($source, "\n", $feed + 1)) {
+            if ($this->plusLine[$feed + 1] ?? false) {
+                return 'indent';
+            }
             $at = $this->lines->prefix($feed + 1, $this->lines->lineEnd($feed + 1), $quotes)[0];
             $at += strspn($source, " \t", $at);
             if ($this->measure->columnOf($at, $quotes) >= $column) {

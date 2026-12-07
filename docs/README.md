@@ -86,8 +86,16 @@ literal by default for Markdown and GFM; pass `['from' => 'gfm', 'math' => true]
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
 renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading or link is
 dropped, reference links become inline links, a code fence keeps only its language, and Djot smart punctuation keeps
-its glyph. Findings name no byte range, as the HTML they point into is not the caller's input. BBCode import is
-JavaScript only (`@markup-carve/carve/import`).
+its glyph. Findings name no byte range, as the HTML they point into is not the caller's input.
+
+`Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
+package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
+of `[code]`, `[c]`, `[icode]` and `[noparse]` is never read as tags. `[color]`, `[size]` and `[font]` keep their
+content and report `import-attribute-dropped`, as does a quote field the `name (date) #id` caption leaves out; these
+findings carry the byte range of the tag in the input. An unknown tag keeps its content and reports
+`import-element-mapped`. Every list is tight, as in 0.1. Inputs over 262,144 bytes throw
+`MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError` (an `ImportInputError`). Only the loss options (`strictLosses`, `allowLosses`, `maxLosses`) apply; the
+HTML and Markdown options are refused. The command line is `carve import --from bbcode FILE`.
 
 A GFM import also returns one `import-assessment` entry for each source construct, as the 0.1 Markdown importer's
 fidelity report did: its `foreignType` (the micromark name, such as `paragraph`, `atxHeading` or `link`),
@@ -210,6 +218,63 @@ The losses are `render-loss` entries with the pointer of their node: `markdown-c
 `editorial-comment-flattened` (plain, ANSI); and `table-span-flattened`, `raw-format-dropped`, `destination-denied`,
 `include-unresolved` and `derived-text-budget` (all three). The command line writes them with
 `carve render --to markdown|plain|ansi`.
+
+## Table preservation
+
+`assessTablePreservation($tree, $target)` reports which table fields a target loses (C2-T-074). The targets are the
+cases of `Preservation\TableTarget`: `Html`, `Markdown`, `Plain` and `Ansi`. Each `TableFinding` has a JSON pointer, a
+`TableField` and a `TableReason`. `totalDiagnostics` counts every finding even when `maxDiagnostics` (default 100)
+keeps fewer, and `complete` stays `false`, since the matrix covers table structure only. The `Options` are those of the
+target renderer; `maxDiagnostics`, `strictPreservation`, `useColors` (ANSI) and the `PhpRender` switches (HTML) go in
+a `Preservation\TablePreservationOptions`.
+
+`renderWithTablePreservation($sourceOrTree, $target, $options, $run)` assesses and renders one input (C2-T-075):
+`output` and `diagnostics` are those of `renderWithDiagnostics()` or the export, and `preservation` is the report.
+With `strictPreservation` a report with findings throws `CarvePreservationError`, which carries the report, even when
+`maxDiagnostics` is 0.
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Preservation\TableField;
+use MarkupCarve\Carve\Preservation\TableTarget;
+
+$tree = Carve::parse("|= Name |= Qty |\n| Apples | 3 |\n^ Inventory\n");
+$report = Carve::assessTablePreservation($tree, TableTarget::Markdown);
+assert($report->totalDiagnostics === 3);
+assert($report->diagnostics[0]->field === TableField::CaptionAssociation);
+assert($report->diagnostics[0]->path === '/children/0/caption');
+
+$rendered = Carve::renderWithTablePreservation($tree, TableTarget::Html);
+assert($rendered->output === Carve::render($tree));
+assert($rendered->preservation->totalDiagnostics === 0);
+```
+
+## Reversible tree patches
+
+`createReversibleTreePatch($before, $after)` returns a `ReversiblePatch\ReversibleTreePatch` (C2-T-070): the `forward`
+and `inverse` JSON Patch lists and the `treeFingerprint` of both complete trees, so a host can undo after it has
+dropped the old tree. `json_encode()` serializes it and `ReversibleTreePatch::fromJson()` reads it back.
+`applyReversibleTreePatch($tree, $patch, $direction)` replays `PatchDirection::Forward` on the before tree or
+`PatchDirection::Inverse` on the after tree; the direction has no default. A stale input, a malformed patch, a refused operation or a wrong result throws
+`CarveReversiblePatchError` with a JSON pointer `path` and a `ReversiblePatchReason`, and no tree is returned
+(C2-T-071, C2-T-072).
+
+`summarizeTreeChanges($before, $after)` lists `TreeChange` records of kind `added`, `removed`, `moved` or `changed`
+with paths into the encoded trees, in later-tree document order (C2-T-073). Positions alone give no record. A move
+needs a shared `carve.identity` id or an unambiguous match; swapped duplicate siblings are not guessed.
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+
+$before = Carve::parse("a\n");
+$after = Carve::parse("b\n");
+$patch = ReversibleTreePatch::fromJson(json_encode(Carve::createReversibleTreePatch($before, $after)));
+assert(Carve::encodeTree(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse)) === Carve::encodeTree($before));
+$change = Carve::summarizeTreeChanges($before, $after)[0];
+assert($change->path === '/children/0/children/0' && $change->field === 'value');
+```
 
 ## Output writers
 

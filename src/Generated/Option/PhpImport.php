@@ -34,7 +34,7 @@ final readonly class PhpImport
         }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);
-            if ($from === ImportFormat::Html) {
+            if ($from === ImportFormat::Html || $from === ImportFormat::Bbcode) {
                 throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
             }
         }

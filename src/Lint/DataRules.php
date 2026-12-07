@@ -777,6 +777,8 @@ final class DataRules
      */
     private static function absentRules(Context $context): array
     {
+        $context->needsInlineAttributeFacts = $context->activeRule('inline-attribute-as-text')
+            && InlineSourceFacts::hasInvalidBlock($context->source);
         $footnoteKeys = [];
         $duplicateFootnoteKey = false;
         foreach ($context->footnoteDefinitions as [$definition]) {
@@ -788,6 +790,7 @@ final class DataRules
         }
         // These facts are necessary for the corresponding rules to report a finding.
         $absentRule = [
+            'inline-attribute-as-text' => !$context->needsInlineAttributeFacts,
             'footnote-labels-differ-only-in-whitespace' => !$duplicateFootnoteKey,
             'unused-footnote-definition' => false,
             'heading-marker-mixed' => !str_contains($context->source, '='),
@@ -1057,6 +1060,9 @@ final class DataRules
         if (!is_array($entries) || !is_string($rule['id'] ?? null)) {
             return;
         }
+        if ($this->isEmptyInlineAttribute($rule['id'])) {
+            return;
+        }
         $range = is_array($rule['range'] ?? null) ? $rule['range'] : [];
         $ruleValues = is_array($rule['values'] ?? null) ? $rule['values'] : [];
         $key = is_string($rule['key'] ?? null) ? $rule['key'] : '';
@@ -1105,6 +1111,16 @@ final class DataRules
         $this->context->report($ruleId, $start, $end, $path, $values, $message);
 
         return true;
+    }
+
+    private function isEmptyInlineAttribute(string $ruleId): bool
+    {
+        if ($ruleId !== 'inline-attribute-as-text') {
+            return false;
+        }
+        [$start, $end] = $this->groups['block'] ?? [0, 0];
+
+        return preg_match('/^\{ *\}$/D', substr($this->context->source, $start, $end - $start)) === 1;
     }
 
     /**
@@ -1424,7 +1440,7 @@ final class DataRules
         if ($field === 'opener_text') {
             return $record->opener_start ?? 0;
         }
-        if ($field === 'text') {
+        if ($field === 'text' || $field === 'attribute_scan_text') {
             return $record->start ?? 0;
         }
         if (isset($expr['text_from'])) {
@@ -2258,15 +2274,28 @@ final class DataRules
     private function indexedLookup(array $expr, stdClass $record, string $field, string $over, string $site, string $key): mixed
     {
         if (!isset($this->lookupIndexes[$site])) {
-            $simpleKey = is_array($expr['key'] ?? null) && count($expr['key']) === 1
-                && is_string($expr['key']['f'] ?? null) && str_starts_with($expr['key']['f'], 'item.')
-                ? substr($expr['key']['f'], 5) : null;
+            $simpleKey = $this->lookupSimpleKey($expr);
             $keyOf = $simpleKey === null && isset($expr['key'])
                 ? ($this->compiledKeys[$site] ??= $this->generatedClosure($expr['key'])) : null;
             $this->lookupIndexes[$site] = $this->lookupIndex($over, $expr, $record, $keyOf, $simpleKey);
         }
 
         return $this->pick($expr, $record, $field, $this->lookupIndexes[$site][$key] ?? [], [$site, $key]);
+    }
+
+    /**
+     * @param array<string, mixed> $expr
+     */
+    private function lookupSimpleKey(array $expr): ?string
+    {
+        $key = $expr['key'] ?? null;
+        if (is_string($key)) {
+            return $key;
+        }
+
+        return is_array($key) && count($key) === 1
+            && is_string($key['f'] ?? null) && str_starts_with($key['f'], 'item.')
+                ? substr($key['f'], 5) : null;
     }
 
     /**

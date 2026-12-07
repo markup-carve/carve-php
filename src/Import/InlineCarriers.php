@@ -91,6 +91,11 @@ final class InlineCarriers
      */
     private array $holding = [0];
 
+    /**
+     * Set while `indexDocument()` walks: a probe it runs may read a ranged comment the walk has not reached yet.
+     */
+    private bool $indexing = false;
+
     public function __construct(private InlineReader $reader)
     {
         $this->context = $reader->context;
@@ -314,6 +319,10 @@ final class InlineCarriers
             return null;
         }
 
+        if (in_array($forms[0] ?? null, ['data-carve-autolink', 'data-carve-xref'], true)) {
+            $this->context->referenceAttrs->reportStray($node);
+        }
+
         return match ($forms[0] ?? null) {
             'data-carve-autolink' => $this->autolink($node),
             'data-carve-xref' => $this->xref($node),
@@ -338,6 +347,7 @@ final class InlineCarriers
             return null;
         }
         $label = $node->plain();
+        $this->context->autolink = true;
         $out = ['type' => 'autolink', 'href' => $href];
         if ($label !== $href) {
             $out['text'] = $label;
@@ -447,6 +457,10 @@ final class InlineCarriers
      */
     private function rangedComment(HtmlNode $node): array
     {
+        if ($this->indexing) {
+            // A probe only asks whether the comment gives an inline; its reports and claimed ends are not kept.
+            return $node->plain() === '' ? [] : [$this->pointComment($node)];
+        }
         $order = $this->indexDocument($node);
         $last = $order[$node][1];
         $ends = $this->ends[$node->attr('data-comment-id') ?? "\0"] ?? [];
@@ -472,9 +486,18 @@ final class InlineCarriers
         if ($end !== null && $this->rangeHolds($last + 1, $order[$end][0])) {
             $this->context->report($node, 'import-structure-repaired', 'Ranged comment read as a point: its range is lost');
         }
+
+        return [$this->pointComment($node)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pointComment(HtmlNode $node): array
+    {
         $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, ['data-comment-id']), ['comment-start']);
 
-        return [['type' => 'critic_comment', 'value' => $value] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS)];
+        return ['type' => 'critic_comment', 'value' => $node->plain()] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS);
     }
 
     /**
@@ -537,6 +560,7 @@ final class InlineCarriers
         }
         $context = $this->context;
         [$diagnostics, $anchorKeys, $definitions] = [$context->diagnostics, $context->anchorKeys, $context->definitions];
+        $referenceAttrs = clone $context->referenceAttrs;
         $joinedValues = $context->joinedValues;
         [$context->diagnostics, $context->joinedValues] = [[], []];
         $copyBudget = $context->copyBudget;
@@ -545,6 +569,7 @@ final class InlineCarriers
         $kept = $this->reader->inline($read) !== [];
         $this->reader->skip = null;
         [$context->diagnostics, $context->anchorKeys, $context->definitions] = [$diagnostics, $anchorKeys, $definitions];
+        $context->referenceAttrs = $referenceAttrs;
         $context->joinedValues = $joinedValues;
         $context->copyBudget = $copyBudget;
 
@@ -641,6 +666,7 @@ final class InlineCarriers
         $empty = new SplObjectStorage();
         $pending = [];
         $count = 0;
+        $this->indexing = true;
         $stack = [[$root, false, 0]];
         while ($stack !== []) {
             [$at, $closing, $before] = array_pop($stack);
@@ -667,6 +693,7 @@ final class InlineCarriers
                 $stack[] = [$at->children[$i], false, 0];
             }
         }
+        $this->indexing = false;
         $this->holding = [0];
         foreach ($own as $i => $gives) {
             $this->holding[$i + 1] = $this->holding[$i] + ($gives ? 1 : 0);
@@ -845,7 +872,7 @@ final class InlineCarriers
         if ($tooltip !== null) {
             $definition['tooltip'] = $tooltip;
         }
-        $this->context->definitions[$key] = $definition;
+        $this->context->definitions[$key] = $this->context->referenceAttrs->definition($definition, $key);
     }
 
     /**
@@ -879,8 +906,10 @@ final class InlineCarriers
         $href = $this->safe($node, $node->attr('href'));
         $ref = $this->reference($node, $children);
         // C2-M-051: a link that falls back to a span keeps its `title` as an attribute of the span.
-        if ($href === null && $ref === null) {
-            return self::spanOf(Attrs::of($node, $this->context, ['href']), $children);
+        $span = $href === null && $ref === null;
+        [$own, $given] = $this->context->referenceAttrs->split($node, $ref['key'] ?? null, $span ? ['href'] : ['href', 'title']);
+        if ($span) {
+            return self::spanOf($own, $children);
         }
         $out = ['type' => 'link', 'children' => $children];
         if ($href !== null) {
@@ -894,7 +923,7 @@ final class InlineCarriers
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
 
-        return [$this->formed($out + Attrs::of($node, $this->context, ['href', 'title']), $node)];
+        return [$this->formed(ReferenceAttrs::tag($out + $own, $given), $node)];
     }
 
     /**
@@ -907,6 +936,7 @@ final class InlineCarriers
         $src = $this->safe($node, $node->attr('src'));
         $long = $this->safe($node, $node->attr('longdesc'));
         $ref = $this->reference($node, $node->attr('alt'));
+        [$own, $given] = $this->context->referenceAttrs->split($node, $ref['key'] ?? null, ['src', 'alt', 'title', 'longdesc']);
         // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
         if ($node->attr('src') !== null && $src === null && $ref === null) {
             return self::deniedImage($node, $long !== null, $this->reader->context);
@@ -933,7 +963,7 @@ final class InlineCarriers
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
 
-        return [$this->formed($out + Attrs::of($node, $this->context, ['src', 'alt', 'title', 'longdesc']), $node)];
+        return [$this->formed(ReferenceAttrs::tag($out + $own, $given), $node)];
     }
 
     /**

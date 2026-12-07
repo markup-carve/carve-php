@@ -10,30 +10,24 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Node;
 
 /**
- * The cell grid of a readonly table, as `TableGrid::expand()` gives it for an engine table: with span marks in the tree
- * (C2-B-172) every cell, a mark cell included, holds one slot; without them the counts place the cells.
+ * The cell grid of a readonly table, which `TableGrid::expand()` places: the engine reads a shadow table of the groups,
+ * rows and span fields only, so both trees share one placement.
  *
  * @internal
  */
 final class TypedTableGrid
 {
     /**
-     * Rows in order, each with its group.
+     * The readonly node of each shadow node, by object id.
      *
-     * @var array<int, array{0: \MarkupCarve\Carve\Ast\Generated\TableRow, 1: \MarkupCarve\Carve\Ast\Node}>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    private array $rows = [];
-
-    /**
-     * Starting column per cell, by object id.
-     *
-     * @var array<int, int>
-     */
-    private array $column = [];
-
-    private bool $marks = false;
+    private array $typed = [];
 
     /**
      * Per row in order, its group and, per column, the cell that occupies the slot; a slot no cell reaches is null.
@@ -46,113 +40,59 @@ final class TypedTableGrid
      */
     public function expand(Table $table): array
     {
-        $this->collectRows($table);
-        $this->place();
-        $owner = [];
-        $width = 0;
-        foreach ($this->rows as $r => [$row]) {
-            foreach ($row->children as $cell) {
-                if ($cell instanceof TableCell) {
-                    $width = max($width, $this->occupy($owner, $r, $cell));
-                }
-            }
-        }
         $out = [];
-        foreach ($this->rows as $r => [$row, $group]) {
+        foreach (TableGrid::expand($this->shadow($table)) as $entry) {
+            $row = $this->typed[spl_object_id($entry['row'])];
+            assert($row instanceof TableRow);
             $cells = [];
-            for ($c = 0; $c < $width; $c++) {
-                $cells[] = $owner[$r][$c] ?? null;
+            foreach ($entry['cells'] as $cell) {
+                $typed = $cell === null ? null : $this->typed[spl_object_id($cell)];
+                assert($typed === null || $typed instanceof TableCell);
+                $cells[] = $typed;
             }
-            $out[] = ['row' => $row, 'group' => $group, 'cells' => $cells];
+            $out[] = ['row' => $row, 'group' => $this->typed[spl_object_id($entry['group'])], 'cells' => $cells];
         }
 
         return $out;
     }
 
-    /**
-     * @param array<int, array<int, \MarkupCarve\Carve\Ast\Generated\TableCell>> $owner
-     * @param \MarkupCarve\Carve\Ast\Generated\TableCell $cell
-     * @param int $r
-     *
-     * @return int The column after the last slot of the cell.
-     */
-    private function occupy(array &$owner, int $r, TableCell $cell): int
+    private function shadow(Table $table): Node
     {
-        $c = $this->column[spl_object_id($cell)];
-        if ($this->marks) {
-            $by = match ($cell->span) {
-                'colspan' => $owner[$r][$c - 1] ?? null,
-                'rowspan' => $owner[$r - 1][$c] ?? null,
-                default => null,
-            };
-            $owner[$r][$c] = $by ?? $cell;
-
-            return $c + 1;
-        }
-        $cols = $this->count($cell->colspan);
-        $rows = min($this->count($cell->rowspan), count($this->rows) - $r);
-        for ($i = 0; $i < $rows; $i++) {
-            for ($j = 0; $j < $cols; $j++) {
-                $owner[$r + $i][$c + $j] ??= $cell;
-            }
-        }
-
-        return $c + $cols;
-    }
-
-    /**
-     * The rows of the head, body and foot groups in order; whether any cell is a span mark.
-     */
-    private function collectRows(Table $table): void
-    {
+        $groups = [];
         foreach ($table->children as $group) {
             if (!$group instanceof TableHead && !$group instanceof TableBody && !$group instanceof TableFoot) {
                 continue;
             }
+            $rows = [];
             foreach ($group->children as $row) {
-                if (!$row instanceof TableRow) {
-                    continue;
-                }
-                $this->rows[] = [$row, $group];
-                foreach ($row->children as $cell) {
-                    if ($cell instanceof TableCell && $cell->span !== null) {
-                        $this->marks = true;
-                    }
+                if ($row instanceof TableRow) {
+                    $rows[] = $this->remember(Node::of(NodeType::TableRow, array_map($this->cell(...), $row->children)), $row);
                 }
             }
+            $groups[] = $this->remember(Node::of($group->type(), $rows), $group);
         }
+
+        return Node::of(NodeType::Table, $groups);
     }
 
-    /**
-     * The column of each cell, past the slots that spans above and before it cover.
-     */
-    private function place(): void
+    private function cell(AstNode $cell): Node
     {
-        $taken = [];
-        foreach ($this->rows as $r => [$row]) {
-            $c = 0;
-            foreach ($row->children as $cell) {
-                if (!$cell instanceof TableCell) {
-                    continue;
-                }
-                while (isset($taken[$r][$c])) {
-                    $c++;
-                }
-                $this->column[spl_object_id($cell)] = $c;
-                $cols = $this->marks ? 1 : $this->count($cell->colspan);
-                $rows = $this->marks ? 1 : $this->count($cell->rowspan);
-                for ($i = 0; $i < $rows; $i++) {
-                    for ($j = 0; $j < $cols; $j++) {
-                        $taken[$r + $i][$c + $j] = true;
-                    }
-                }
-                $c += $cols;
-            }
+        if (!$cell instanceof TableCell) {
+            return $this->remember(Node::of($cell->type()), $cell);
         }
+        $shadow = $this->remember(Node::of(NodeType::TableCell), $cell);
+        $shadow->f = array_filter(
+            ['colspan' => $cell->colspan, 'rowspan' => $cell->rowspan, 'span' => $cell->span],
+            static fn (int|string|null $value): bool => $value !== null,
+        );
+
+        return $shadow;
     }
 
-    private function count(?int $span): int
+    private function remember(Node $shadow, AstNode $typed): Node
     {
-        return $span !== null && $span > 1 ? min($span, 1000) : 1;
+        $this->typed[spl_object_id($shadow)] = $typed;
+
+        return $shadow;
     }
 }

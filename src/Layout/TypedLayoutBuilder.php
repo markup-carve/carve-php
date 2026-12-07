@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\PlusEvent;
 
 /**
  * The source-layout record of a readonly tree from a typed parse, with the facts that parse recorded: the same record
@@ -47,6 +48,7 @@ final class TypedLayoutBuilder
      */
     public function build(Document $root): array
     {
+        $this->out->plusLines(PlusEvent::of($root));
         $this->walk($root, $this->fields($root), '', null, 0, false);
 
         return $this->out->record();

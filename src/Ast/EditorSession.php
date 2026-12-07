@@ -26,7 +26,7 @@ use MarkupCarve\Carve\Generated\Options;
 final class EditorSession
 {
     /**
-     * @var array<string, list<string>>|null
+     * @var array<string, list<array{list<string>, list<string>}>>|null
      */
     private static ?array $slotPaths = null;
 
@@ -776,14 +776,19 @@ final class EditorSession
             $attrs[$path] = true;
         }
         foreach (self::slotsForType($node['type']) as $slot) {
-            self::slotNodes($node, explode('.', $slot), $path, $out, $signatures, $attrs);
+            $first = $slot[0][0];
+            if ($first === '*') {
+                self::slotNodes($node, $slot, 0, $path, $out, $signatures, $attrs);
+            } elseif (is_array($node[$first] ?? null)) {
+                self::slotNodes($node[$first], $slot, 1, $path . '/' . $slot[1][0], $out, $signatures, $attrs);
+            }
         }
     }
 
     /**
-     * The structural slots declared for a node type.
+     * The structural slots declared for a node type, as path parts and their escaped forms.
      *
-     * @return list<string>
+     * @return list<array{list<string>, list<string>}>
      */
     private static function slotsForType(string $type): array
     {
@@ -793,8 +798,13 @@ final class EditorSession
             $nodes = is_array($data) ? ($data['nodes'] ?? []) : [];
             $slots = [];
             foreach (is_array($nodes) ? $nodes : [] as $name => $paths) {
-                if (is_string($name) && is_array($paths)) {
-                    $slots[$name] = array_values(array_filter($paths, 'is_string'));
+                if (!is_string($name) || !is_array($paths)) {
+                    continue;
+                }
+                $slots[$name] = [];
+                foreach (array_filter($paths, 'is_string') as $slot) {
+                    $parts = explode('.', $slot);
+                    $slots[$name][] = [$parts, array_map(self::escapePath(...), $parts)];
                 }
             }
             self::$slotPaths = $slots;
@@ -804,34 +814,42 @@ final class EditorSession
     }
 
     /**
-     * Follow a declared node slot, including wildcard members.
+     * Follow a declared node slot from part `$at`, including wildcard members.
      *
      * @param mixed $value
-     * @param list<string> $parts
+     * @param array{list<string>, list<string>} $slot
+     * @param int $at
      * @param string $path
      * @param list<MappedNode> $out
      * @param array<string, string> $signatures
      * @param array<string, true> $attrs
      */
-    private static function slotNodes(mixed $value, array $parts, string $path, array &$out, array &$signatures, array &$attrs): void
-    {
-        if ($parts === []) {
-            if (is_array($value)) {
-                self::childNodes($value, $path, $out, $signatures, $attrs);
-            }
+    private static function slotNodes(
+        mixed $value,
+        array $slot,
+        int $at,
+        string $path,
+        array &$out,
+        array &$signatures,
+        array &$attrs,
+    ): void {
+        if (!is_array($value)) {
+            return;
+        }
+        if (!isset($slot[0][$at])) {
+            self::childNodes($value, $path, $out, $signatures, $attrs);
 
             return;
         }
-        $part = array_shift($parts);
+        $part = $slot[0][$at];
         if ($part === '*') {
-            foreach (is_array($value) ? $value : [] as $key => $child) {
-                self::slotNodes($child, $parts, $path . '/' . self::escapePath((string)$key), $out, $signatures, $attrs);
+            foreach ($value as $key => $child) {
+                self::slotNodes($child, $slot, $at + 1, $path . '/' . self::escapePath((string)$key), $out, $signatures, $attrs);
             }
 
             return;
         }
-        $next = is_array($value) ? ($value[$part] ?? null) : null;
-        self::slotNodes($next, $parts, $path . '/' . self::escapePath($part), $out, $signatures, $attrs);
+        self::slotNodes($value[$part] ?? null, $slot, $at + 1, $path . '/' . $slot[1][$at], $out, $signatures, $attrs);
     }
 
     private static function escapePath(string $part): string

@@ -566,6 +566,7 @@ trait WriteCandidateAndSourceRules
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
         $w->repairTrace = $trace;
+        $w->authoredSource = isset($layout['source']);
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];

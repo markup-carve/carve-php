@@ -75,6 +75,40 @@ final class TreePatch
         }
     }
 
+    /**
+     * The field that makes one serialized operation invalid, checked before any replay: `op`, `path`, `value`,
+     * `from`, or null.
+     *
+     * @param mixed $operation
+     *
+     * @return string|null
+     */
+    public static function malformedField(mixed $operation): ?string
+    {
+        if ($operation instanceof stdClass) {
+            $operation = get_object_vars($operation);
+        }
+        if (!is_array($operation) || ($operation !== [] && array_is_list($operation))) {
+            return 'op';
+        }
+        if (!self::isPointer($operation['path'] ?? null)) {
+            return 'path';
+        }
+
+        return match ($operation['op'] ?? null) {
+            'add', 'replace', 'test' => array_key_exists('value', $operation) && json_encode($operation['value']) !== false
+                && self::jsonValue($operation['value'])[0] ? null : 'value',
+            'remove' => null,
+            'move', 'copy' => self::isPointer($operation['from'] ?? null) ? null : 'from',
+            default => 'op',
+        };
+    }
+
+    private static function isPointer(mixed $pointer): bool
+    {
+        return is_string($pointer) && ($pointer === '' || $pointer[0] === '/') && preg_match('/~(?![01])/', $pointer) !== 1;
+    }
+
     private static function decode(string $json): mixed
     {
         return json_decode($json, false, 100000, JSON_THROW_ON_ERROR);

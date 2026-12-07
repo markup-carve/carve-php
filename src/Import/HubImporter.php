@@ -405,7 +405,7 @@ final class HubImporter
         [$package, $class] = match ($format) {
             ImportFormat::Markdown, ImportFormat::Gfm => self::COMMONMARK,
             ImportFormat::Djot => self::DJOT,
-            ImportFormat::Html => ['', ''],
+            ImportFormat::Html, ImportFormat::Bbcode => ['', ''],
         };
         if ($class !== '' && !class_exists($class)) {
             throw new ImportInputError($format->value . ' import requires the ' . $package . ' package: composer require ' . $package);
@@ -602,7 +602,7 @@ final class HubImporter
      *
      * @return array<mixed>
      */
-    private static function commentEmptyBodies(array $nodes, array $types): array
+    public static function commentEmptyBodies(array $nodes, array $types = self::EMPTY_BODIES): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node) || !is_array($node['children'] ?? null)) {
@@ -795,7 +795,7 @@ final class HubImporter
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function withoutHtmlRanges(array $diagnostics, ImportFormat $format): array
+    public static function withoutHtmlRanges(array $diagnostics, ImportFormat $format): array
     {
         // Djot itself reads a line break in an attribute value as a space.
         $authored = $format !== ImportFormat::Djot;

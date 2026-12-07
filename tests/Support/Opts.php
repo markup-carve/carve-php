@@ -29,6 +29,9 @@ use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\Preservation\TablePreservationOptions;
+use MarkupCarve\Carve\Preservation\TableTarget;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 
 /**
  * The typed options of an option map as the spec fixtures spell it (`options` of a clause case, corpus row or
@@ -227,6 +230,55 @@ final class Opts
     public static function treeInput(Document|array|string $tree): Document|string
     {
         return is_array($tree) ? self::json($tree) : $tree;
+    }
+
+    /**
+     * A table target as the fixtures spell it; an unknown name is refused as the engine refuses it.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    public static function tableTarget(TableTarget|string $target): TableTarget
+    {
+        return $target instanceof TableTarget ? $target : TableTarget::tryFrom($target)
+            ?? throw new OptionError('option target: unsupported table target', path: '/target');
+    }
+
+    /**
+     * The render options and the run switches of a table preservation map, for `...` into the call.
+     *
+     * @param array<string, mixed> $map
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Preservation\TablePreservationOptions|null}
+     */
+    public static function preservation(array $map): array
+    {
+        $run = array_intersect_key($map, ['maxDiagnostics' => true, 'strictPreservation' => true, 'useColors' => true]);
+        if (array_key_exists('maxDiagnostics', $run) && !is_int($run['maxDiagnostics'])) {
+            throw new OptionError('option maxDiagnostics: not a count', path: '/maxDiagnostics');
+        }
+        foreach (['strictPreservation', 'useColors'] as $name) {
+            if (array_key_exists($name, $run) && !is_bool($run[$name])) {
+                throw new OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
+            }
+        }
+
+        [$options, $render] = self::render(array_diff_key($map, $run));
+        if ($render !== null) {
+            $run['render'] = $render;
+        }
+
+        return [$options, $run === [] ? null : new TablePreservationOptions(...$run)];
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    public static function direction(PatchDirection|string $direction): PatchDirection
+    {
+        return $direction instanceof PatchDirection ? $direction : PatchDirection::tryFrom($direction)
+            ?? throw new OptionError('option direction: forward or inverse required');
     }
 
     /**

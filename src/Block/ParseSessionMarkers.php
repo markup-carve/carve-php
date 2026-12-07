@@ -312,6 +312,9 @@ trait ParseSessionMarkers
         $content = $m->content;
         $this->i = $content;
         $this->col = $c + self::width($this->source, $j, $content);
+        if ($content < $this->le && $this->source[$content] === '+' && $this->markerPlus($content)) {
+            return;
+        }
         $this->openLine(count($this->stack) - 1, $content, $this->col);
     }
 

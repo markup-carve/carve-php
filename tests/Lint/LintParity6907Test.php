@@ -52,7 +52,8 @@ final class LintParity6907Test extends TestCase
             'closed quotes, then a line' => ["x /u \"t\"\ny\n", [['unclosed-inline-emphasis', '', 2, 3]]],
             // The later line holds the delimiter, so the earlier one is not reported (C2-I-051).
             'delimiter on a later line' => ["x /u\ny /v\n", [['unclosed-inline-emphasis', '', 7, 8]]],
-            'closer on a later line' => ["x /u\ny/\n", []],
+            // carve#6321: the formed bare span now receives the cross-line hint.
+            'closer on a later line' => ["x /u\ny/\n", [['slash-emphasis-across-lines', '', 2, 7]]],
         ];
     }
 
