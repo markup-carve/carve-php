@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -23,6 +24,7 @@ use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\Ruby;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
@@ -56,6 +58,13 @@ final class TypedPlainText
         'right_single_quote' => 3,
         'apostrophe' => 4,
     ];
+
+    /**
+     * The plain text of a snippet use: that of its copy, or its spelling (C2-N-091, C2-N-093).
+     *
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Generated\SnippetUse): string)|null
+     */
+    public ?Closure $useText = null;
 
     /**
      * @param bool $source A smart punctuation node writes its source (`written()` while smart typography is off).
@@ -106,6 +115,7 @@ final class TypedPlainText
             $node instanceof CaptionNumber => $node->n === null ? '' : (string)$node->n,
             $node instanceof Ruby => $this->ruby($node),
             $node instanceof Symbol && $this->symbols !== null => $this->symbols[$node->name] ?? ':' . $node->name . ':',
+            $node instanceof SnippetUse && $this->useText !== null => ($this->useText)($node),
             default => '',
         };
     }

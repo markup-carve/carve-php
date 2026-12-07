@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
@@ -55,20 +56,39 @@ final class TypedLeaves
                 ['critic-comment'],
                 dir: $node->dir,
             ) . '>' . Escape::text($node->value) . '</span>',
+            $node instanceof InlineExtension => $this->extension($node),
             default => null,
         };
     }
 
     /**
-     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is reported by
-     * the engine path.
+     * C2-H-076: with no extension registered, an inline extension is a span of its name around its content. A
+     * qualified one, which writes its fallback, and one with slots take the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function extension(InlineExtension $node): string
+    {
+        if ($node->slots !== null || str_contains($node->name, '.')) {
+            throw new UnsupportedNode();
+        }
+
+        $attrs = $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['ext-' . $node->name], dir: $node->dir);
+
+        return '<span' . $attrs . '>' . $this->inline->inlines($node->children, true) . '</span>';
+    }
+
+    /**
+     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is dropped, and
+     * reported by the engine path when losses count.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function rawInline(RawInline $node): string
     {
         if ($node->format !== 'html') {
-            throw new UnsupportedNode();
+            // C2-H-051: raw content of another format is dropped and reported.
+            return $this->inline->spans->strict ? throw new UnsupportedNode() : '';
         }
 
         if ($this->o->rawHtml) {

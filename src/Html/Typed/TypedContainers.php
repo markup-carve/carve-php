@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -119,6 +120,24 @@ final class TypedContainers
         $open = '<aside' . $built . '>';
 
         return $this->r->container($open, '</aside>', $children, $depth);
+    }
+
+    /**
+     * C2-H-218: a leaf extension no handler claimed is a div of its name around its label.
+     */
+    public function leafExtension(LeafExtension $node, int $depth): string
+    {
+        $attrs = $this->aw->build(
+            [],
+            null,
+            $this->inline->attrsOf($node->attrs),
+            $node->lang,
+            ['ext-' . $node->name],
+            sourceLine: $this->r->line($node->pos),
+            dir: $node->dir,
+        );
+
+        return $this->r->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';
     }
 
     /**

@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -303,7 +304,7 @@ final class TypedDegrade
     {
         return match (true) {
             $node instanceof Paragraph, $node instanceof DefinitionTerm, $node instanceof CellParagraph,
-            $node instanceof Line => $this->inlineText($node->children),
+            $node instanceof Line, $node instanceof LeafExtension => $this->inlineText($node->children),
             $node instanceof Div, $node instanceof Admonition, $node instanceof Directive => implode(' ', array_filter(
                 [$this->plain->of($node->title ?? []), $this->joined($node->children)],
                 static fn (string $part): bool => $part !== '',
@@ -414,7 +415,13 @@ final class TypedDegrade
             $out .= match (true) {
                 $node instanceof Image => '[img: ' . ($node->alt ?? '') . ']',
                 $node instanceof RawInline, $node instanceof Symbol => $this->profile->text($node, $this->plain),
-                $node instanceof Xref, $node instanceof InlineExtension => throw new UnsupportedNode(),
+                $node instanceof Xref => throw new UnsupportedNode(),
+                // An index term degrades to nothing; a qualified extension, which degrades to its fallback, is the engine's.
+                $node instanceof InlineExtension => match (true) {
+                    str_contains($node->name, '.') => throw new UnsupportedNode(),
+                    $node->name === 'index' => '',
+                    default => $this->inlineText($node->children),
+                },
                 $node instanceof Emphasis, $node instanceof Strong, $node instanceof Delete, $node instanceof Insert,
                 $node instanceof Highlight, $node instanceof Strike, $node instanceof Subscript,
                 $node instanceof Superscript, $node instanceof Underline, $node instanceof SmallCaps,

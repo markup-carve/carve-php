@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -194,7 +195,12 @@ final class TypedProfile
                     $inDegraded = true;
                 }
             }
-            foreach ($this->childrenOf($node)[1] as $kid) {
+            try {
+                $kids = $this->childrenOf($node)[1];
+            } catch (UnsupportedNode $refused) {
+                $kids = $this->extensionNodes($node, $refused);
+            }
+            foreach ($kids as $kid) {
                 $stack[] = [$kid, $level, $inDegraded, $node];
             }
         }
@@ -404,6 +410,7 @@ final class TypedProfile
             && !$node instanceof Highlight && !$node instanceof Strike && !$node instanceof Subscript
             && !$node instanceof Superscript && !$node instanceof Underline && !$node instanceof SmallCaps
             && !$node instanceof Span && !$node instanceof Link && !$node instanceof InlineFootnote
+            && !($node instanceof InlineExtension && !str_contains($node->name, '.'))
         ) {
             throw new UnsupportedNode();
         }

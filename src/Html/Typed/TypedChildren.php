@@ -32,8 +32,10 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -117,6 +119,24 @@ trait TypedChildren
         }
 
         return $this->captionedChildren($node);
+    }
+
+    /**
+     * The child nodes of the extension nodes no extension claims, which the HTML renderer writes and childrenOf() leaves
+     * to the engine path (the text export reads them there): a leaf extension's label, an inline extension's content
+     * and fallback. A walk asks for them only where childrenOf() refuses a node, so the common kinds pay no check.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other kind.
+     *
+     * @return array<object>
+     */
+    private function extensionNodes(object $node, UnsupportedNode $refused): array
+    {
+        return match (true) {
+            $node instanceof LeafExtension => $node->children,
+            $node instanceof InlineExtension && $node->slots === null => [...$node->children, ...$node->fallback ?? []],
+            default => throw $refused,
+        };
     }
 
     /**

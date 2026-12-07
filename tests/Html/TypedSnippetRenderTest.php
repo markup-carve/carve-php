@@ -45,6 +45,10 @@ final class TypedSnippetRenderTest extends TestCase
                 null,
             ],
             'a definition alone writes nothing' => [$def('v', 'unused') . "Text.\n", null],
+            'a task item names its box with the copy' => [
+                $def('v', '*X* "q"') . '- [ ] task ' . $use('v') . "\n" . '- [x] ' . $use('v') . ' and ' . $use('zz') . "\n",
+                null,
+            ],
         ];
     }
 
@@ -118,5 +122,22 @@ final class TypedSnippetRenderTest extends TestCase
 
         self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
         self::assertStringEndsWith('<p>{{ $v }}</p>', $html);
+    }
+
+    /**
+     * C2-N-094: a task label that would read more copies than the budgets admit takes the engine path, where the
+     * expansion pass refuses the uses, instead of expanding them all.
+     */
+    public function testATaskLabelPastTheBudgetTakesTheEnginePath(): void
+    {
+        $defs = [];
+        for ($level = 0; $level < 8; $level++) {
+            $defs[] = '{$s' . $level . '}: ' . str_repeat('x{{ $s' . ($level + 1) . ' }} ', 8);
+        }
+        $source = implode("\n\n", $defs) . "\n\n" . '{$s8}: leaf' . "\n\n" . '- [ ] task {{ $s0 }}' . "\n";
+        $doc = Carve::parse($source);
+
+        self::assertNull((new TypedHtmlRenderer((new Options())->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        self::assertSame(Engine::render(TypedSources::input($doc), []), Carve::render($doc));
     }
 }
