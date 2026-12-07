@@ -606,13 +606,15 @@ final class TypedHtmlRenderer
     {
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
         $visible = array_values(array_filter($this->expanded($node->children), $this->visible(...)));
-        if (count($visible) === 1 && $this->leadParagraph($visible[0])) {
+        // C2-N-077: a degraded include is reported as degraded, not as an unresolved directive.
+        $degraded = count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true;
+        if (count($visible) === 1 && !($degraded && $visible[0] instanceof IncludeNode) && $this->leadParagraph($visible[0])) {
             $p = $this->lead($visible[0], 0, false);
             if ($p !== null) {
                 return $this->pad($depth) . $open . $p . '</blockquote>';
             }
         }
-        if (count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true) {
+        if ($degraded) {
             return $this->degrade->quote($open, $visible[0], $depth);
         }
 
