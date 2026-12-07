@@ -216,7 +216,7 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        $tree = $this->withRoles($this->toTree($doc));
+        $tree = Kit::map($this->withRoles($this->toTree($doc)));
         $document = $this->readonly($tree);
 
         return $document !== null
@@ -232,7 +232,7 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        $tree = $this->withRoles($this->toTree($doc));
+        $tree = Kit::map($this->withRoles($this->toTree($doc)));
         $document = $this->readonly($tree);
 
         return $document !== null
@@ -244,7 +244,7 @@ final class ProseMirrorToCarve
      * The readonly document of the tree, or null for a tree no readonly node can hold. A host `toTree` result can be
      * one; the writer then reads it as it is and reports what it cannot spell (structure-unspellable).
      *
-     * @param array<mixed> $tree
+     * @param array<string, mixed> $tree
      */
     private function readonly(array $tree): ?Document
     {
