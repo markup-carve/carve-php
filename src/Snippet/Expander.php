@@ -532,10 +532,10 @@ final class Expander
         if (!$this->origins) {
             if (!$copied) {
                 foreach ($nodes as $node) {
-                    Placement::standFor($node, $authored);
+                    $node->standsFor = $authored;
                 }
             }
-            Placement::replace($nodes, $use);
+            Placement::replace($this->doc, $nodes, $use);
         }
         array_splice($list, $at, 1, $nodes);
     }
@@ -916,7 +916,7 @@ final class Expander
             $out->layout['snippetAuthoredUse'] = $node->layout['snippetAuthoredUse'] ?? $node;
         }
         if (!$this->origins) {
-            Placement::standFor($out, $node);
+            $out->standsFor = $node;
         }
         if ($node->children !== null) {
             $out->children = [];

@@ -16,27 +16,11 @@ use MarkupCarve\Carve\Node;
 final class Placement
 {
     /**
+     * Set on a document whose lists hold nodes placed in place of an authored use.
+     *
      * @var string
      */
-    private const STAND_IN = 'snippetStandIn';
-
-    /**
-     * @var string
-     */
-    private const REPLACES = 'snippetReplaces';
-
-    /**
-     * Records that `$node`, placed by the expansion, stands for the authored node `$authored`.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \MarkupCarve\Carve\Node $authored
-     *
-     * @return void
-     */
-    public static function standFor(Node $node, Node $authored): void
-    {
-        $node->layout[self::STAND_IN] = $authored;
-    }
+    public const PLACED = 'snippetsPlaced';
 
     /**
      * The authored node a finding on `$node` is located at: `$node` itself unless the expansion placed it.
@@ -47,42 +31,28 @@ final class Placement
      */
     public static function standIn(Node $node): Node
     {
-        $authored = $node->layout[self::STAND_IN] ?? null;
-
-        return $authored instanceof Node ? $authored : $node;
+        return $node->standsFor ?? $node;
     }
 
     /**
-     * Records that `$nodes` stand in the list in place of `$use`, or of the authored use `$use` itself replaced.
+     * Records that `$nodes` stand in the list of `$doc` in place of `$use`, or of the authored use `$use` itself replaced.
      *
+     * @param \MarkupCarve\Carve\Node $doc
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param \MarkupCarve\Carve\Node $use
      *
      * @return void
      */
-    public static function replace(array $nodes, Node $use): void
+    public static function replace(Node $doc, array $nodes, Node $use): void
     {
         // A copied use outside an authored list replaces nothing the walk counts.
-        $replaced = self::replaced($use) ?? (isset($use->layout[self::STAND_IN]) ? null : $use);
+        $replaced = $use->replacesUse ?? ($use->standsFor === null ? $use : null);
         if ($replaced === null) {
             return;
         }
+        $doc->layout[self::PLACED] = true;
         foreach ($nodes as $node) {
-            $node->layout[self::REPLACES] = $replaced;
+            $node->replacesUse = $replaced;
         }
-    }
-
-    /**
-     * The authored use `$node` stands in place of in its list, or null for an authored node.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     *
-     * @return \MarkupCarve\Carve\Node|null
-     */
-    public static function replaced(Node $node): ?Node
-    {
-        $use = $node->layout[self::REPLACES] ?? null;
-
-        return $use instanceof Node ? $use : null;
     }
 }

@@ -153,15 +153,20 @@ final class Findings
     {
         /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, string> $paths */
         $paths = new SplObjectStorage();
+        $placed = isset($doc->layout[Placement::PLACED]);
         $stack = [[$doc, '']];
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            if ($node->children !== null) {
+            if (!$placed) {
+                foreach ($node->children ?? [] as $i => $child) {
+                    $stack[] = [$child, $path . '/children/' . $i];
+                }
+            } elseif ($node->children !== null && $node->children !== []) {
                 self::pushPathList($node->children, $path . '/children', $stack);
             }
             foreach ($node->f as $key => $value) {
-                self::pushPathValues($value, $path . '/' . $key, $stack);
+                self::pushPathValues($value, $path . '/' . $key, $stack, $placed);
             }
         }
 
@@ -172,8 +177,9 @@ final class Findings
      * @param mixed $value
      * @param string $path
      * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
+     * @param bool $placed Whether a list may hold nodes placed in place of a snippet use.
      */
-    private static function pushPathValues(mixed $value, string $path, array &$stack): void
+    private static function pushPathValues(mixed $value, string $path, array &$stack, bool $placed): void
     {
         if ($value instanceof Node) {
             $stack[] = [$value, $path];
@@ -183,14 +189,14 @@ final class Findings
         if (!is_array($value)) {
             return;
         }
-        if ($value !== [] && array_is_list($value) && $value[0] instanceof Node) {
+        if ($placed && $value !== [] && array_is_list($value) && $value[0] instanceof Node) {
             self::pushPathList($value, $path, $stack);
 
             return;
         }
         foreach ($value as $key => $item) {
             if ($item instanceof Node || is_array($item)) {
-                self::pushPathValues($item, $path . '/' . $key, $stack);
+                self::pushPathValues($item, $path . '/' . $key, $stack, $placed);
             }
         }
     }
@@ -207,7 +213,7 @@ final class Findings
         $at = -1;
         $last = null;
         foreach ($list as $node) {
-            $replaced = Placement::replaced($node);
+            $replaced = $node->replacesUse;
             if ($replaced === null || $replaced !== $last) {
                 $at++;
                 if ($replaced !== null) {
