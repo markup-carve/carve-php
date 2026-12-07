@@ -45,7 +45,7 @@ final class TypedMarkdownCopyRefs
      * The expanded includes around the definition being copied, innermost first; its references resolve in them
      * before the document (Resolver::definition()).
      *
-     * @var array<\MarkupCarve\Carve\Ast\Generated\IncludeNode>
+     * @var array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode>
      */
     public array $includes = [];
 

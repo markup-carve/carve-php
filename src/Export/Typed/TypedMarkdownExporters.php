@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 use ReflectionFunction;
+use TypeError;
 
 /**
  * Exporter::extensionOutput() for the readonly Markdown export: a registered extension's Markdown exporter gets the
@@ -73,10 +74,14 @@ final class TypedMarkdownExporters
 
     /**
      * The exporter's text, held to a string as Exporter::extensionOutput() holds it.
+     *
+     * @throws \TypeError
      */
     private function call(Closure $exporter, BlockExtension|InlineExtension $node, ExportHost $host): string
     {
-        return $exporter($node, $host);
+        $out = $exporter($node, $host);
+
+        return is_string($out) ? $out : throw new TypeError('An extension exporter returned no string');
     }
 
     public function has(BlockExtension|InlineExtension $node): bool

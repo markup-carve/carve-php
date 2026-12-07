@@ -78,7 +78,7 @@ final class TypedMarkdownSnippets
      * The expanded includes around the first definition of each name, innermost first: a copy resolves in the
      * definition's file (C2-N-092).
      *
-     * @var array<string, array<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     * @var array<string, array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode>>
      */
     private array $scopes = [];
 
@@ -140,7 +140,7 @@ final class TypedMarkdownSnippets
      * Expander::registry(): definitions count where they stand, in containers and expanded includes too.
      *
      * @param array<object> $nodes
-     * @param array<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The expanded includes around them, innermost first.
+     * @param array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The expanded includes around them, innermost first.
      */
     private function register(array $nodes, array $includes): void
     {
@@ -175,9 +175,9 @@ final class TypedMarkdownSnippets
     /**
      * Expander::walkRange() over inline content: each use replaced by its copy; the same array where nothing changed.
      *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $list
      *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
     private function inlines(array $list): array
     {
@@ -201,9 +201,9 @@ final class TypedMarkdownSnippets
     /**
      * Expander::walkRange() over blocks: a block use is the paragraph of its copy; a definition is not walked.
      *
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $list
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $list
      *
-     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\BlockContent>
      */
     private function blocks(array $list): array
     {
@@ -226,9 +226,9 @@ final class TypedMarkdownSnippets
     /**
      * The lists of list items, terms and descriptions, table parts, cells and lines.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $list
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $list
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
     private function parts(array $list): array
     {
@@ -354,9 +354,9 @@ final class TypedMarkdownSnippets
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
     private function slotNodes(array $nodes): array
     {
@@ -485,7 +485,7 @@ final class TypedMarkdownSnippets
      * Expander::expandUse() for an inline use: the copy, in a span where the definition has attributes, or the
      * spelling of a use that is not expanded.
      *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
     private function inlineUse(SnippetUse $use): array
     {
@@ -515,7 +515,7 @@ final class TypedMarkdownSnippets
      * The expanded copy of the definition a use names and the attributes of its wrapper, or null for a use that is
      * unresolved, closes a cycle, passes the depth limit or does not fit the budgets (C2-N-093, C2-N-094).
      *
-     * @return array{0: array<\MarkupCarve\Carve\Ast\InlineContent>, 1: \MarkupCarve\Carve\Ast\Value\Attributes|null}|null
+     * @return array{0: array<int, \MarkupCarve\Carve\Ast\InlineContent>, 1: \MarkupCarve\Carve\Ast\Value\Attributes|null}|null
      */
     private function copy(SnippetUse $use): ?array
     {

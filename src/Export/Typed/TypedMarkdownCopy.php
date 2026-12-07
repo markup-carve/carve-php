@@ -64,7 +64,7 @@ final class TypedMarkdownCopy
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The includes around the definition being
+     * @param array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The includes around the definition being
      *   copied, innermost first.
      */
     public function scope(array $includes): void

@@ -282,7 +282,7 @@ final class TypedMarkdownProfile
      * HtmlRenderer::onlyComments(): only comments and breaks, and every hard break beside a line of comments only
      * (C2-H-019, C2-H-069).
      *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $kids
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $kids
      */
     private function onlyComments(array $kids): bool
     {
@@ -380,7 +380,7 @@ final class TypedMarkdownProfile
     /**
      * C2-X-032, C2-H-165: a qualified inline extension degrades to the text of its fallback.
      *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
     private function extensionView(InlineExtension $node): array
     {
@@ -614,7 +614,7 @@ final class TypedMarkdownProfile
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
     private function captionInlines(object $block): array
     {

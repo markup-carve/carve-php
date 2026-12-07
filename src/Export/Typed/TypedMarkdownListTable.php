@@ -133,7 +133,7 @@ final class TypedMarkdownListTable
     /**
      * Every list in a row gives cells; any other block joins the cell before it (0.1.17).
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Generated\ListItem, 1: array<\MarkupCarve\Carve\Ast\Node>}>|null
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Generated\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
      */
     private function rowEntries(ListItem $row): ?array
     {
@@ -162,9 +162,9 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $blocks
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
     private function nodes(array $blocks): array
     {
@@ -172,7 +172,7 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @return array{0: array<\MarkupCarve\Carve\Ast\Generated\TableRow>, 1: int}|null
+     * @return array{0: array<int, \MarkupCarve\Carve\Ast\Generated\TableRow>, 1: int}|null
      */
     private function rowsOf(ListNode $outer, ?Attributes $attrs): ?array
     {
@@ -222,7 +222,7 @@ final class TypedMarkdownListTable
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\ListItem $item
-     * @param array<\MarkupCarve\Carve\Ast\Node> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param bool $header
      */
     private function cell(ListItem $item, array $blocks, bool $header): TableCell
@@ -244,7 +244,7 @@ final class TypedMarkdownListTable
      * A cell is a span mark only as the bare `^` or `<`; an escaped `\^` spans two source bytes and stays text.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\ListItem $item
-     * @param array<\MarkupCarve\Carve\Ast\Node> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      */
     private function span(ListItem $item, array $blocks): ?string
     {
@@ -263,7 +263,7 @@ final class TypedMarkdownListTable
     /**
      * @param array<object> $children
      *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function flatBlocks(array $children): ?array
     {
@@ -286,7 +286,7 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function flatBlock(object $block): ?array
     {
@@ -307,7 +307,7 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function flatList(ListNode $list): ?array
     {
