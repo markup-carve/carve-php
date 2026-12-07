@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
@@ -14,6 +15,17 @@ use MarkupCarve\Carve\Generated\Tables;
  */
 trait BlocksRules5
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_DIV_ADMONITION_AND_3 = [
+        NodeType::Div,
+        NodeType::Admonition,
+        NodeType::Directive,
+        NodeType::FigureGroup,
+        NodeType::LineBlock,
+    ];
+
     /**
      * @param array<mixed> $node
      * @param string $path
@@ -55,8 +67,9 @@ trait BlocksRules5
 
             return;
         }
-        $first = array_values(array_filter($entries, static fn ($e): bool => is_array($e) && ($e['type'] ?? '') !== 'comment'))[0] ?? null;
-        if (($first['type'] ?? '') !== 'definition_term') {
+        $first = array_values(array_filter($entries, static fn ($e): bool => is_array($e)
+            && ($e['type'] ?? null) !== NodeType::Comment))[0] ?? null;
+        if (($first['type'] ?? null) !== NodeType::DefinitionTerm) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
@@ -83,12 +96,15 @@ trait BlocksRules5
         if (isset($this->longestRunByPath[$path])) {
             return $this->longestRunByPath[$path];
         }
+        if (is_string($node['type'] ?? null)) {
+            $node = (new Kinds())->tree($node);
+        }
         $longest = 0;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $child) {
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? '') === 'block_extension') {
+            if (($child['type'] ?? null) === NodeType::BlockExtension) {
                 $longest = max($longest, self::extensionRun($child));
 
                 continue;
@@ -128,12 +144,12 @@ trait BlocksRules5
      */
     private function hasColonRun(array $node, string $path): bool
     {
-        $type = $node['type'] ?? '';
-        if ($type === 'block_quote') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::BlockQuote) {
             return $this->w->fact($path, 'fenced') === true;
         }
 
-        return in_array($type, ['div', 'admonition', 'directive', 'figure_group', 'line_block'], true);
+        return in_array($type, self::KINDS_DIV_ADMONITION_AND_3, true);
     }
 
     /**
@@ -308,7 +324,7 @@ trait BlocksRules5
     private static function softBreakBelow(array $node): bool
     {
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && (($child['type'] ?? '') === 'soft_break' || self::softBreakBelow($child))) {
+            if (is_array($child) && (($child['type'] ?? null) === NodeType::SoftBreak || self::softBreakBelow($child))) {
                 return true;
             }
         }
@@ -385,7 +401,7 @@ trait BlocksRules5
         $after = 0;
         while (
             self::hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
-            && ($children[$count - 1 - $after]['type'] ?? '') === 'comment'
+            && ($children[$count - 1 - $after]['type'] ?? null) === NodeType::Comment
         ) {
             $after++;
         }
@@ -419,14 +435,14 @@ trait BlocksRules5
     private function captionedCode(array $nodes, int $at, string $path, string $prefix): int
     {
         $node = is_array($nodes[$at]) ? $nodes[$at] : [];
-        if (($node['type'] ?? null) === 'code_block') {
+        if (($node['type'] ?? null) === NodeType::CodeBlock) {
             $this->codeBlock($node, $path . '/' . $at, $prefix, false);
         } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
             return $at;
         }
         $last = $at;
         for (
-            $next = $nodes[$last + 1] ?? null; is_array($next) && ($next['type'] ?? '') === 'comment'
+            $next = $nodes[$last + 1] ?? null; is_array($next) && ($next['type'] ?? null) === NodeType::Comment
             && ($next['form'] ?? '') === 'line'; $next = $nodes[$last + 1] ?? null
         ) {
             $last++;
@@ -453,7 +469,7 @@ trait BlocksRules5
         $this->fenced($node, $path, $prefix, ' |', false, function () use ($lines, $path, $prefix): void {
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
-                if (is_array($line) && ($line['type'] ?? '') === 'comment') {
+                if (is_array($line) && ($line['type'] ?? null) === NodeType::Comment) {
                     $this->comment($line, $path . '/children/' . $at, $prefix);
 
                     continue;
@@ -512,7 +528,7 @@ trait BlocksRules5
      */
     private function takeLazyComments(array &$inlines, string $path): array
     {
-        $isLine = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? '') === 'comment'
+        $isLine = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? null) === NodeType::Comment
             && ($node['form'] ?? '') === 'line';
         $lazy = [];
         for ($last = end($inlines); is_array($last) && $isLine($last); $last = end($inlines)) {

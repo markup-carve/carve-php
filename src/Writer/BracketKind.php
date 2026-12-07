@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-088, C2-W-125 (carve#6656): a `]` in the text of a bracketed node takes its case-five backslash only after the
  * round that reads the bare form, where it can pair with a bracket before the node, so that round still reports the
@@ -37,19 +39,19 @@ final class BracketKind
         $part = '';
         foreach (explode('/', trim($path, '/')) as $part) {
             $type = $node['type'] ?? null;
-            if (is_string($type) && isset(self::BRACKETED[$type])) {
+            if ($type instanceof NodeType && isset(self::BRACKETED[$type->value])) {
                 return false;
             }
             $siblings = $node;
             $node = is_array($node[$part] ?? null) ? $node[$part] : [];
         }
         $index = (int)$part;
-        $previous = 'soft_break';
+        $previous = NodeType::SoftBreak;
         if ($at === 0 && $index > 0) {
             $sibling = $siblings[$index - 1] ?? null;
             $previous = is_array($sibling) ? $sibling['type'] ?? null : null;
         }
-        $lineStart = $at > 0 ? $value[$at - 1] === "\n" : $previous === 'soft_break' || $previous === 'hard_break';
+        $lineStart = $at > 0 ? $value[$at - 1] === "\n" : $previous === NodeType::SoftBreak || $previous === NodeType::HardBreak;
 
         return !$lineStart || preg_match('/\G\[[^\]\n]*\]:/', $value, $m, 0, $at) !== 1;
     }

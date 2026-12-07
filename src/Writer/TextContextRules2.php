@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -16,6 +17,17 @@ use MarkupCarve\Carve\Snippet\Syntax;
  */
 trait TextContextRules2
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LINK_IMAGE_AND_3 = [
+        NodeType::Link,
+        NodeType::Image,
+        NodeType::Span,
+        NodeType::InlineFootnote,
+        NodeType::InlineExtension,
+    ];
+
     /**
      * @param string $value
      * @param int $i
@@ -282,10 +294,11 @@ trait TextContextRules2
         }
         // C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
         // non-breaking space, the read-back decides.
-        if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$c->flatTypes[$at - 1] ?? ''])) {
+        $host = $c->flatTypes[$at - 1]->value ?? '';
+        if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$host])) {
             $spelled = Text::spelledFrom($c, $at);
             if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) >= 0) {
-                return isset(self::HOSTS[$c->flatTypes[$at - 1] ?? '']) || $this->undecided();
+                return isset(self::HOSTS[$host]) || $this->undecided();
             }
         }
         if ($this->braceTakesNode($flat, $at, $c)) {
@@ -559,7 +572,11 @@ trait TextContextRules2
         $behind = $at + 1;
 
         return !isset($c->partners[$ch][$at]) && ($c->flat[$behind] ?? '') === "\0"
-            && !in_array($c->flatTypes[$behind] ?? '', ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
+            && !in_array(
+                $c->flatTypes[$behind] ?? null,
+                self::KINDS_LINK_IMAGE_AND_3,
+                true,
+            )
             && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || $this->holdsPairable($c->flatNodes[$behind] ?? [], $ch));
     }
 
@@ -616,20 +633,20 @@ trait TextContextRules2
         $closes = false;
         $between = false;
         $blocked = false;
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        $edge = ['strong' => 0x2A, 'emphasis' => 0x2F][$type] ?? 0x7D;
+        $type = Kinds::of($node);
+        $edge = ['strong' => 0x2A, 'emphasis' => 0x2F][$type->value ?? ''] ?? 0x7D;
         $nodes = is_array($node['children'] ?? null) ? $node['children'] : [];
         $last = array_key_last($nodes);
         foreach ($nodes as $k => $child) {
             if (!is_array($child)) {
                 continue;
             }
-            $type = is_string($child['type'] ?? null) ? $child['type'] : '';
-            if ($type === 'text' && is_string($child['value'] ?? null)) {
+            $type = Kinds::of($child);
+            if ($type === NodeType::Text && is_string($child['value'] ?? null)) {
                 $behind = $k === $last ? $edge : 0x7D;
                 $this->textMarks($child['value'], $mark, $edge, $behind, $closes, $between, $blocked, $k > array_key_first($nodes));
             } elseif (
-                !isset(self::WHOLE[$type]) && !in_array($type, ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)
+                !isset(self::WHOLE[$type->value ?? '']) && !in_array($type, self::KINDS_LINK_IMAGE_AND_3, true)
                 && is_array($child['children'] ?? null)
             ) {
                 [$held, $inside, $first] = $this->heldMarks($child, $mark);

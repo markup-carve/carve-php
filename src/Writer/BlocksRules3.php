@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
@@ -18,6 +19,16 @@ use MarkupCarve\Carve\Node;
  */
 trait BlocksRules3
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_FOOTNOTE_REF_LINK = [NodeType::FootnoteRef, NodeType::Link];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LIST_LIST_ITEM_BLOCK_QUOTE = [NodeType::ListNode, NodeType::ListItem, NodeType::BlockQuote];
+
     /**
      * C2-B-157, C2-B-158, C2-B-198: the role a paragraph written as `$text` reads back with. The reader gives it to a
      * paragraph of one line that is a block image or display math, and keeps it when that is its one child besides
@@ -54,12 +65,12 @@ trait BlocksRules3
         ));
         $only = array_shift($children);
         foreach ($children as $child) {
-            if (!is_array($child) || ($child['type'] ?? '') !== 'comment') {
+            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Comment) {
                 return null;
             }
         }
 
-        return is_array($only) && ($only['type'] ?? '') === $role ? $role : null;
+        return is_array($only) && $role !== null && ($only['type'] ?? null) === NodeType::from($role) ? $role : null;
     }
 
     /**
@@ -69,11 +80,11 @@ trait BlocksRules3
      */
     private static function vanishes(array $child): bool
     {
-        $type = $child['type'] ?? '';
+        $type = Kinds::of($child);
         $value = $child['value'] ?? null;
 
-        return $type === 'soft_break' || $type === 'hard_break'
-            || ($type === 'text' && is_string($value) && trim($value, " \t") === '');
+        return $type === NodeType::SoftBreak || $type === NodeType::HardBreak
+            || ($type === NodeType::Text && is_string($value) && trim($value, " \t") === '');
     }
 
     /**
@@ -88,9 +99,10 @@ trait BlocksRules3
     private function textLeaf(array $node, string $path, string $prefix, string $mark, string $indent): ?string
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
         if (self::onlyBlankText($children)) {
-            $this->w->lose($path, Inline::str($node, 'type'), null);
+            $this->w->lose($path, $type, null);
 
             return null;
         }
@@ -99,7 +111,7 @@ trait BlocksRules3
         }
         $lines = count($this->w->lines);
         $this->attributeLine($node, $path, $prefix);
-        if (($node['type'] ?? null) === 'heading') {
+        if (($node['type'] ?? null) === NodeType::Heading) {
             // C2-B-154: behind a lead wider than the body column, a continuation still stands past the marker.
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
         }
@@ -108,7 +120,7 @@ trait BlocksRules3
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
         if (Inline::endsInLoneEmptyText($children)) {
-            $this->w->lose($path, Inline::str($node, 'type'), null);
+            $this->w->lose($path, $type, null);
         }
         if ($mark === '') {
             $idAbove = self::hasId($node);
@@ -124,11 +136,11 @@ trait BlocksRules3
             $text = $protected;
         }
         $text = self::endContent($text, $children, $c);
-        if ($mark === '' && ($node['type'] ?? null) === 'paragraph' && self::metadataLead($children, $path, $text)) {
+        if ($mark === '' && ($node['type'] ?? null) === NodeType::Paragraph && self::metadataLead($children, $path, $text)) {
             $text = $this->metadataLeadText($node, $path, $text, count($this->w->lines) > $lines);
         }
         if ($this->w->takeSmartRun()) {
-            SmartReadBack::leafReadBack($this->w, $children, $text, $path, Inline::str($node, 'type'), $mark, $indent);
+            SmartReadBack::leafReadBack($this->w, $children, $text, $path, $type, $mark, $indent);
         }
         $this->w->smartRun = $outer;
         $this->w->emitLines($prefix, $indent, $text);
@@ -224,7 +236,7 @@ trait BlocksRules3
      */
     private static function isReferenceLead(array $first, string $text): bool
     {
-        return in_array($first['type'] ?? '', ['footnote_ref', 'link'], true)
+        return in_array($first['type'] ?? null, self::KINDS_FOOTNOTE_REF_LINK, true)
             && str_starts_with($text, '[') && str_contains($text, ']');
     }
 
@@ -296,7 +308,7 @@ trait BlocksRules3
         // with the same children. The first one that keeps the paragraph is written, and the read-back reports the run.
         $paragraph = null;
         $marker = ctype_alnum($text[0]);
-        $leadText = is_array($children[0] ?? null) && ($children[0]['type'] ?? null) === 'text';
+        $leadText = is_array($children[0] ?? null) && ($children[0]['type'] ?? null) === NodeType::Text;
         for ($i = 0, $n = strlen($text); $i < $n; $i++) {
             if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === '\\')) {
                 continue;
@@ -374,19 +386,19 @@ trait BlocksRules3
             return $isParagraph;
         }
         $parsed = Engine::parse($line . "\n");
-        $tree = TreeEncoder::decoded($parsed);
+        $tree = TreeEncoder::decoded($parsed, kinds: true);
         unset($parsed);
         $rootChildren = is_array($tree['children'] ?? null) ? $tree['children'] : [];
         $node = $rootChildren[0] ?? null;
         foreach ($containers as $type) {
-            if (!is_array($node) || ($node['type'] ?? '') !== $type) {
+            if (!is_array($node) || !(($node['type'] ?? null) instanceof NodeType) || $node['type']->value !== $type) {
                 return false;
             }
             $nested = is_array($node['children'] ?? null) ? $node['children'] : [];
             $node = $nested[0] ?? null;
         }
 
-        $isParagraph = is_array($node) && ($node['type'] ?? '') === 'paragraph';
+        $isParagraph = is_array($node) && ($node['type'] ?? null) === NodeType::Paragraph;
 
         return $isParagraph && TreeEquality::equal($node['children'] ?? [], $children);
     }
@@ -447,11 +459,11 @@ trait BlocksRules3
 
             return [];
         }
-        $tree = TreeEncoder::decoded(Engine::parse($line . "\n"));
+        $tree = TreeEncoder::decoded(Engine::parse($line . "\n"), kinds: true);
         $node = is_array($tree['children'] ?? null) ? ($tree['children'][0] ?? null) : null;
         $types = [];
-        while (is_array($node) && in_array($node['type'] ?? '', ['list', 'list_item', 'block_quote'], true)) {
-            $types[] = $node['type'];
+        while (is_array($node) && in_array($node['type'] ?? null, self::KINDS_LIST_LIST_ITEM_BLOCK_QUOTE, true)) {
+            $types[] = $node['type']->value;
             $nested = is_array($node['children'] ?? null) ? $node['children'] : [];
             $node = $nested[0] ?? null;
         }
@@ -475,7 +487,7 @@ trait BlocksRules3
     private static function endContent(string $text, array $children, Context $c): string
     {
         $last = end($children);
-        if (!is_array($last) || ($last['type'] ?? '') !== 'hard_break' || !str_ends_with($text, "\n")) {
+        if (!is_array($last) || ($last['type'] ?? null) !== NodeType::HardBreak || !str_ends_with($text, "\n")) {
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.
@@ -574,10 +586,10 @@ trait BlocksRules3
         $texts = [];
         foreach ($inlines as $at => $inline) {
             $type = is_array($inline) ? $inline['type'] ?? null : null;
-            if ($type === 'caption_number') {
+            if ($type === NodeType::CaptionNumber) {
                 break;
             }
-            if ($type === 'text' && str_contains(Inline::str($inline, 'value'), '#')) {
+            if ($type === NodeType::Text && str_contains(Inline::str($inline, 'value'), '#')) {
                 $texts[$path . '/' . $at] = true;
             }
         }
@@ -603,7 +615,7 @@ trait BlocksRules3
         if (end($lines) === '') {
             array_pop($lines);
         } else {
-            $this->w->lose($path, Inline::str($node, 'type'), 'value');
+            $this->w->lose($path, Kinds::name($node), 'value');
         }
 
         return $lines;

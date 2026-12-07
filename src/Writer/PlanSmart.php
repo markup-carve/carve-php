@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -14,6 +15,11 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class PlanSmart
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * @var string
      */
@@ -80,7 +86,7 @@ final class PlanSmart
     {
         $node = $leaf->nodeAt($at);
         $kind = $leaf->kinds[$at];
-        if ($kind === PlanLeaf::ATOM && ($node['type'] ?? '') === 'smart_punctuation') {
+        if ($kind === PlanLeaf::ATOM && ($node['type'] ?? null) === NodeType::SmartPunctuation) {
             return self::lastCodePoint(self::smartGlyph($node));
         }
         if ($kind === PlanLeaf::OPEN) {
@@ -89,14 +95,14 @@ final class PlanSmart
         if ($kind === PlanLeaf::CLOSE) {
             return self::AFTER_NODE;
         }
-        if ($kind !== PlanLeaf::ATOM || $node === null || ($node['type'] ?? '') === 'comment') {
+        if ($kind !== PlanLeaf::ATOM || $node === null || ($node['type'] ?? null) === NodeType::Comment) {
             return null;
         }
-        if (($node['type'] ?? '') === 'non_breaking_space') {
+        if (($node['type'] ?? null) === NodeType::NonBreakingSpace) {
             return 0xA0;
         }
 
-        return in_array($node['type'] ?? '', ['soft_break', 'hard_break'], true) ? 10 : self::AFTER_NODE;
+        return in_array($node['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK, true) ? 10 : self::AFTER_NODE;
     }
 
     private static function previousOf(PlanLeaf $leaf, int $from): ?int
@@ -198,7 +204,7 @@ final class PlanSmart
      */
     private static function readsBack(PlanLeaf $leaf, int $at, int $end, array $node): bool
     {
-        if (($node['type'] ?? '') !== 'smart_punctuation') {
+        if (($node['type'] ?? null) !== NodeType::SmartPunctuation) {
             return false;
         }
         $previous = self::previousOf($leaf, $at - 1);
@@ -248,7 +254,7 @@ final class PlanSmart
         $node = $leaf->nodeAt($at);
 
         return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && self::code($leaf, $at) === 45
-            && ($node['type'] ?? '') === 'smart_punctuation' && in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true);
+            && ($node['type'] ?? null) === NodeType::SmartPunctuation && in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true);
     }
 
     /**
@@ -290,7 +296,7 @@ final class PlanSmart
             $node = $leaf->nodeAt($unit);
             if (
                 ($leaf->owners[$unit - 1] ?? null) !== $leaf->owners[$unit]
-                && ($node['type'] ?? '') === 'smart_punctuation'
+                && ($node['type'] ?? null) === NodeType::SmartPunctuation
             ) {
                 $kinds[] = $node['kind'] ?? '';
             }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
@@ -21,6 +22,16 @@ use MarkupCarve\Carve\Json\TreeEquality;
 trait WriteCandidateAndSourceRules
 {
     /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_BLOCK_EXTENSION_INLINE_EXTENSION = [NodeType::BlockExtension, NodeType::InlineExtension];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_UNDERLINE_EMPHASIS = [NodeType::Underline, NodeType::Emphasis];
+
+    /**
      * @param string $source
      * @param string $treePrint
      * @param array<string, mixed> $options
@@ -31,14 +42,17 @@ trait WriteCandidateAndSourceRules
         if (isset($options['extensions'])) {
             $parseOptions = ['extensions' => $options['extensions']];
 
-            return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions))) === $treePrint;
+            $parsed = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true);
+
+            return TreeEquality::fingerprint($parsed) === $treePrint;
         }
         $round = $this->compare->memoActive();
         $known = $this->readPrints[$source] ?? null;
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep) : TreeEncoder::decodedForWriter(Engine::parse($source));
+        $read = $round ? $this->compare->read($source, $options, $keep)
+            : TreeEncoder::decodedForWriter(Engine::parse($source), kinds: true);
         $print = TreeEquality::fingerprint($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);
@@ -74,7 +88,7 @@ trait WriteCandidateAndSourceRules
      */
     private function hasTableCell(array $node): bool
     {
-        if (($node['type'] ?? null) === 'table_cell') {
+        if (($node['type'] ?? null) === NodeType::TableCell) {
             return true;
         }
         foreach ($node as $value) {
@@ -148,7 +162,7 @@ trait WriteCandidateAndSourceRules
      */
     private function hasExtensionNode(array $node): bool
     {
-        if (in_array($node['type'] ?? null, ['block_extension', 'inline_extension'], true)) {
+        if (in_array($node['type'] ?? null, self::KINDS_BLOCK_EXTENSION_INLINE_EXTENSION, true)) {
             return true;
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
@@ -195,7 +209,7 @@ trait WriteCandidateAndSourceRules
      */
     private function hasNestedLink(array $node, bool $inLink = false): bool
     {
-        $link = ($node['type'] ?? null) === 'link';
+        $link = ($node['type'] ?? null) === NodeType::Link;
         if ($link && $inLink) {
             return true;
         }
@@ -228,11 +242,11 @@ trait WriteCandidateAndSourceRules
      */
     private function pairMarkFacts(array $node): array
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        if ($type === 'text') {
+        $type = Kinds::of($node);
+        if ($type === NodeType::Text) {
             return [false, is_string($node['value'] ?? null) && strpbrk($node['value'], '/*{') !== false];
         }
-        $paired = isset(self::PAIRED_CLOSERS[$type]);
+        $paired = isset(self::PAIRED_CLOSERS[$type->value ?? '']);
         $marked = false;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
             if (!is_array($child)) {
@@ -259,8 +273,8 @@ trait WriteCandidateAndSourceRules
      */
     private function hasBracedCloserRisk(array $node, string $closers = ''): bool
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        if ($closers !== '' && $type === 'text') {
+        $type = Kinds::of($node);
+        if ($closers !== '' && $type === NodeType::Text) {
             $value = is_string($node['value'] ?? null) ? $node['value'] : '';
             for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
                 if ($at + 1 < strlen($value) && str_contains($closers, $value[$at + 1])) {
@@ -273,9 +287,10 @@ trait WriteCandidateAndSourceRules
         if ($this->opensAttributeKey($node)) {
             return true;
         }
-        if (isset(self::BRACED_CLOSERS[$type])) {
-            $closers .= self::BRACED_CLOSERS[$type];
-        } elseif (isset(self::PAIRED_CLOSERS[$type])) {
+        $name = $type->value ?? '';
+        if (isset(self::BRACED_CLOSERS[$name])) {
+            $closers .= self::BRACED_CLOSERS[$name];
+        } elseif (isset(self::PAIRED_CLOSERS[$name])) {
             $closers .= '/*';
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
@@ -295,11 +310,12 @@ trait WriteCandidateAndSourceRules
      */
     private function opensAttributeKey(array $node): bool
     {
-        if (!in_array($node['type'] ?? null, ['underline', 'emphasis'], true)) {
+        if (!in_array($node['type'] ?? null, self::KINDS_UNDERLINE_EMPHASIS, true)) {
             return false;
         }
         $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        $value = is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text
+            && is_string($first['value'] ?? null) ? $first['value'] : '';
 
         return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === '=';
     }
@@ -314,7 +330,7 @@ trait WriteCandidateAndSourceRules
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $paired = 0;
         foreach ($children as $child) {
-            if (is_array($child) && in_array($child['type'] ?? '', self::PAIRED_INLINES, true)) {
+            if (is_array($child) && in_array($child['type'] ?? null, self::PAIRED_INLINES, true)) {
                 $paired++;
                 if ($paired >= 2) {
                     break;
@@ -322,9 +338,9 @@ trait WriteCandidateAndSourceRules
             }
         }
         $pairedHere = $pairedBefore || $paired >= 2;
-        $bracketed = $bracketedBefore || in_array($node['type'] ?? '', self::BRACKETED_INLINES, true);
+        $bracketed = $bracketedBefore || in_array($node['type'] ?? null, self::BRACKETED_INLINES, true);
         if (
-            $pairedHere && !$bracketed && ($node['type'] ?? '') === 'text'
+            $pairedHere && !$bracketed && ($node['type'] ?? null) === NodeType::Text
             && is_string($node['value'] ?? null) && strpbrk($node['value'], '[`<{$:') !== false
         ) {
             return true;
@@ -362,6 +378,9 @@ trait WriteCandidateAndSourceRules
         array $escapes = [],
         bool $mark = true,
     ): array {
+        if (is_string($tree['type'] ?? null)) {
+            $tree = (new Kinds())->tree($tree);
+        }
         if (!$mark) {
             $write = function () use ($tree, $layout, $options, $escapes): array {
                 $trace = new RepairTrace($escapes, false);
@@ -564,7 +583,7 @@ trait WriteCandidateAndSourceRules
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
         $first = is_array($children[0] ?? null) ? $children[0] : [];
         $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
-        if ($opener && ($first['type'] ?? '') !== 'frontmatter') {
+        if ($opener && ($first['type'] ?? null) !== NodeType::Frontmatter) {
             $source = "\n" . $source;
         }
         // A text U+FEFF is a byte order mark only at byte zero. Keep it behind one blank line there.

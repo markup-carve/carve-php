@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -265,7 +266,7 @@ final class PlanLeaf
             return null;
         }
 
-        return $this->nodes[$owner] ?? ['type' => $this->ownerTypes[$unit]];
+        return $this->nodes[$owner] ?? ['type' => NodeType::tryFrom($this->ownerTypes[$unit])];
     }
 
     public function trimText(int $from): void

@@ -236,7 +236,7 @@ final class Context
     public array $flatAt = [];
 
     /**
-     * @var array<int, string> The type of the node that each `\0` of `$flat` stands for, by offset.
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType|null> The kind of the node that each `\0` of `$flat` stands for, by offset.
      */
     public array $flatTypes = [];
 
@@ -279,8 +279,14 @@ final class Context
     /**
      * The content of a node being written, flattened as the leaf is, so its texts pair across their siblings.
      *
-     * @var array{flat: string, at: array<string, int>, types: array<int, string>, nodes: array<int, array<mixed>>,
-     *   next: int, partners?: array<string, array<int, bool>>}|null
+     * @var array{
+     *     flat: string,
+     *     at: array<string, int>,
+     *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
+     *     nodes: array<int, array<mixed>>,
+     *     next: int,
+     *     partners?: array<string, array<int, bool>>
+     * }|null
      */
     public ?array $siblings = null;
 

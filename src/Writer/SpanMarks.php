@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-145: a span count that no mark cell covers, as an import or a bridge gives it (C2-A-093), is written with the
  * marks a parse reads back as that count. The rows are written from cells with the marks added; an added mark keeps
@@ -35,7 +37,7 @@ final class SpanMarks
         $rows = [];
         $unspelled = [];
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
-            if (!is_array($group) || ($group['type'] ?? '') === 'comment') {
+            if (!is_array($group) || ($group['type'] ?? null) === NodeType::Comment) {
                 continue;
             }
             self::group($group, $path . '/children/' . $g, $rows, $unspelled);
@@ -52,8 +54,8 @@ final class SpanMarks
     private static function implicit(array $node): bool
     {
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            foreach (is_array($group) && ($group['type'] ?? '') !== 'comment' ? (array)($group['children'] ?? []) : [] as $row) {
-                foreach (is_array($row) && ($row['type'] ?? '') === 'table_row' ? (array)($row['children'] ?? []) : [] as $cell) {
+            foreach (is_array($group) && ($group['type'] ?? null) !== NodeType::Comment ? (array)($group['children'] ?? []) : [] as $row) {
+                foreach (is_array($row) && ($row['type'] ?? null) === NodeType::TableRow ? (array)($row['children'] ?? []) : [] as $cell) {
                     if (is_array($cell) && (self::count($cell, 'colspan') > 1 || self::count($cell, 'rowspan') > 1)) {
                         return true;
                     }
@@ -82,7 +84,7 @@ final class SpanMarks
      */
     private static function mark(string $span): array
     {
-        return ['type' => 'table_cell', 'header' => false, 'span' => $span, 'children' => []];
+        return ['type' => NodeType::TableCell, 'header' => false, 'span' => $span, 'children' => []];
     }
 
     /**
@@ -100,7 +102,7 @@ final class SpanMarks
         // The row span from above that holds each column: the path of its cell, the rows it still takes, its width.
         $pending = [];
         foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $r => $row) {
-            if (!is_array($row) || ($row['type'] ?? '') !== 'table_row') {
+            if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
                 continue;
             }
             $rowPath = $path . '/children/' . $r;

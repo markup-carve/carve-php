@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The position of each inline list in a planned block group.
  * Mirrors `notePlaces` and `innerPlace` in carve-js write-plan.ts.
@@ -14,6 +16,20 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class PlanPlaces
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LIST_ITEM_DEFINITION_DESCRIPTION_FOOTNOTE = [
+        NodeType::ListItem,
+        NodeType::DefinitionDescription,
+        NodeType::Footnote,
+    ];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_COMMENT_SOFT_BREAK_HARD_BREAK = [NodeType::Comment, NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * @var array<int, string>
      */
@@ -28,17 +44,24 @@ final class PlanPlaces
     private const MAX_DEPTH = 200;
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const BLOCK_CAP_CONTAINERS = [
-        'block_quote', 'list', 'list_item', 'definition_list', 'definition_description', 'footnote', 'div',
-        'admonition', 'directive', 'figure_group', 'line_block',
+        NodeType::BlockQuote, NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList, NodeType::DefinitionDescription,
+        NodeType::Footnote, NodeType::Div,
+        NodeType::Admonition, NodeType::Directive, NodeType::FigureGroup, NodeType::LineBlock,
     ];
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
-    private const ITEM_BREAKERS = ['block_quote', 'div', 'admonition', 'directive', 'block_extension'];
+    private const ITEM_BREAKERS = [
+        NodeType::BlockQuote,
+        NodeType::Div,
+        NodeType::Admonition,
+        NodeType::Directive,
+        NodeType::BlockExtension,
+    ];
 
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
@@ -64,11 +87,11 @@ final class PlanPlaces
                 if (self::referenceNeedsCheck($node) && $plan->undecided === null) {
                     $plan->undecided = 'reference label';
                 }
-                $before = $at > 0 && is_array($list[$at - 1] ?? null) ? self::type($list[$at - 1]) : null;
+                $before = $at > 0 && is_array($list[$at - 1] ?? null) ? (self::type($list[$at - 1])->value ?? '') : null;
                 $inner = self::inner($node, $place, $before, $at + 1 < $count);
                 $inner['documentStart'] = $first && $depth === 0 && $at === 0;
                 $below = $containers + (in_array($type, self::BLOCK_CAP_CONTAINERS, true) ? 1 : 0);
-                if ($below > self::MAX_DEPTH / 2 && $type === 'image' && $plan->undecided === null) {
+                if ($below > self::MAX_DEPTH / 2 && $type === NodeType::Image && $plan->undecided === null) {
                     $plan->undecided = 'deep image';
                 }
                 $inner['capped'] = $below >= self::MAX_DEPTH;
@@ -83,7 +106,7 @@ final class PlanPlaces
         }
     }
 
-    private static function isLeafPlace(string $type, string $slot): bool
+    private static function isLeafPlace(?NodeType $type, string $slot): bool
     {
         if ($slot === 'title') {
             return true;
@@ -93,8 +116,9 @@ final class PlanPlaces
         }
 
         return in_array($type, [
-            'paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'citation_definition',
-            'snippet_definition', 'leaf_extension',
+            NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
+            NodeType::CitationDefinition,
+            NodeType::SnippetDefinition, NodeType::LeafExtension,
         ], true);
     }
 
@@ -186,20 +210,20 @@ final class PlanPlaces
         $type = self::type($node);
 
         return [
-            'paragraph' => $type === 'paragraph',
+            'paragraph' => $type === NodeType::Paragraph,
             'inItem' => !in_array($type, self::ITEM_BREAKERS, true)
-                && ($place['inItem'] || in_array($type, ['list_item', 'definition_description', 'footnote'], true)),
-            'inQuote' => $place['inQuote'] || $type === 'block_quote',
-            'inDescriptionList' => $place['inDescriptionList'] || $type === 'definition_list',
-            'nested' => $place['nested'] || $type !== 'paragraph',
-            'item' => $type === 'list_item' ? (isset($node['task']) ? 'task' : 'plain')
-                : ($type === 'paragraph' ? $place['item'] : null),
+                && ($place['inItem'] || in_array($type, self::KINDS_LIST_ITEM_DEFINITION_DESCRIPTION_FOOTNOTE, true)),
+            'inQuote' => $place['inQuote'] || $type === NodeType::BlockQuote,
+            'inDescriptionList' => $place['inDescriptionList'] || $type === NodeType::DefinitionList,
+            'nested' => $place['nested'] || $type !== NodeType::Paragraph,
+            'item' => $type === NodeType::ListItem ? (isset($node['task']) ? 'task' : 'plain')
+                : ($type === NodeType::Paragraph ? $place['item'] : null),
             'before' => $before,
             'followed' => $followed,
-            'attributed' => $type === 'paragraph' && BraceBlock::of($node) !== '',
+            'attributed' => $type === NodeType::Paragraph && BraceBlock::of($node) !== '',
             'documentStart' => false,
-            'line' => $type === 'line',
-            'term' => $type === 'definition_term',
+            'line' => $type === NodeType::Line,
+            'term' => $type === NodeType::DefinitionTerm,
             'capped' => false,
         ];
     }
@@ -215,18 +239,18 @@ final class PlanPlaces
             return 'block depth cap';
         }
         if (
-            $type === 'paragraph' && !isset($node['role']) && self::holdsOnly(
+            $type === NodeType::Paragraph && !isset($node['role']) && self::holdsOnly(
                 $node['children'] ?? [],
-                static fn (array $child): bool => ($child['type'] ?? '') === 'image'
-                || (($child['type'] ?? '') === 'math' && ($child['display'] ?? false) === true),
+                static fn (array $child): bool => ($child['type'] ?? null) === NodeType::Image
+                || (($child['type'] ?? null) === NodeType::Math && ($child['display'] ?? false) === true),
             )
         ) {
             return 'block role';
         }
         $children = $node['children'] ?? null;
         if (
-            $type === 'footnote' && is_array($children) && $children !== []
-            && (!is_array($children[0] ?? null) || ($children[0]['type'] ?? '') !== 'paragraph')
+            $type === NodeType::Footnote && is_array($children) && $children !== []
+            && (!is_array($children[0] ?? null) || ($children[0]['type'] ?? null) !== NodeType::Paragraph)
         ) {
             return 'footnote container';
         }
@@ -250,7 +274,7 @@ final class PlanPlaces
             }
             if ($test($child)) {
                 $found++;
-            } elseif (!in_array(self::type($child), ['comment', 'soft_break', 'hard_break'], true)) {
+            } elseif (!in_array(self::type($child), self::KINDS_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
             }
         }
@@ -264,15 +288,15 @@ final class PlanPlaces
     private static function referenceNeedsCheck(array $node): bool
     {
         $type = self::type($node);
-        if ($type === 'image') {
+        if ($type === NodeType::Image) {
             return is_string($node['alt'] ?? null) && preg_match('/%%[^\r\n]*\[/u', $node['alt']) === 1;
         }
-        if ($type !== 'link' || ($node['refForm'] ?? null) !== 'collapsed') {
+        if ($type !== NodeType::Link || ($node['refForm'] ?? null) !== 'collapsed') {
             return false;
         }
         $children = $node['children'] ?? null;
         foreach (is_array($children) ? $children : [] as $child) {
-            if (is_array($child) && self::type($child) === 'comment') {
+            if (is_array($child) && self::type($child) === NodeType::Comment) {
                 return true;
             }
         }
@@ -283,9 +307,9 @@ final class PlanPlaces
     /**
      * @param array<mixed> $node
      */
-    private static function type(array $node): string
+    private static function type(array $node): ?NodeType
     {
-        return is_string($node['type'] ?? null) ? $node['type'] : '';
+        return ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
     }
 
     /**

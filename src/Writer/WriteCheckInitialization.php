@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
@@ -27,7 +29,7 @@ trait WriteCheckInitialization
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if (is_string($value['type'] ?? null)) {
+        if (($value['type'] ?? null) instanceof NodeType) {
             $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
 
             return;
@@ -37,7 +39,7 @@ trait WriteCheckInitialization
                 continue;
             }
             // A node of scalar fields alone has no fallback, attributes or nodes in it.
-            $leaf = is_string($part['type'] ?? null);
+            $leaf = ($part['type'] ?? null) instanceof NodeType;
             foreach ($leaf ? $part : [] as $field) {
                 if (is_array($field)) {
                     $leaf = false;
@@ -61,7 +63,7 @@ trait WriteCheckInitialization
      */
     private function spellDecorative(array &$node): void
     {
-        if (($node['type'] ?? null) === 'image' && ($node['decorative'] ?? null) === true && !array_key_exists('alt', $node)) {
+        if (($node['type'] ?? null) === NodeType::Image && ($node['decorative'] ?? null) === true && !array_key_exists('alt', $node)) {
             unset($node['decorative']);
             $node['alt'] = '';
         }
@@ -96,7 +98,7 @@ trait WriteCheckInitialization
         foreach ($node as $slot => &$value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || (($node['type'] ?? null) === 'include' && $slot === 'children') || !is_array($value)
+                || (($node['type'] ?? null) === NodeType::IncludeNode && $slot === 'children') || !is_array($value)
             ) {
                 continue;
             }
@@ -110,7 +112,7 @@ trait WriteCheckInitialization
      */
     private function spellAttributeSlotValues(array &$value): void
     {
-        if (is_string($value['type'] ?? null)) {
+        if (($value['type'] ?? null) instanceof NodeType) {
             $this->spellAttributeValues($value);
 
             return;
@@ -193,12 +195,12 @@ trait WriteCheckInitialization
         $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
         if (
             $parsed === null || !$this->hasNoteOpener($parsed) || $layout === null || $this->inGroups || $this->lossTarget !== null
-            || count($children) < 2 || ($tree['type'] ?? null) !== 'document' || isset($options['extensions'])
+            || count($children) < 2 || ($tree['type'] ?? null) !== NodeType::Document || isset($options['extensions'])
         ) {
             return null;
         }
         foreach ($children as $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== 'paragraph') {
+            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Paragraph) {
                 return null;
             }
         }
@@ -614,7 +616,7 @@ trait WriteCheckInitialization
         if (
             $parsed === null || !$depthCapSeen || !$risk || $undecided || !is_array($children)
             || count($children) !== 1 || !is_array($children[0] ?? null)
-            || ($children[0]['type'] ?? null) !== 'paragraph' || isset($options['extensions'])
+            || ($children[0]['type'] ?? null) !== NodeType::Paragraph || isset($options['extensions'])
         ) {
             return null;
         }

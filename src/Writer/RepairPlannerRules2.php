@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -11,6 +12,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 trait RepairPlannerRules2
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * The escapes by the top-level child they stand in, in their order.
      *
@@ -263,7 +269,10 @@ trait RepairPlannerRules2
             $cut = (int)strrpos($path, '/');
             $index = (int)substr($path, $cut + 1);
             $before = $index === 0 ? null : self::nodeAt($tree, substr($path, 0, $cut + 1) . ($index - 1));
-            if (($value[0] ?? '') === '#' && ($before === null || in_array($before['type'] ?? '', ['soft_break', 'hard_break'], true))) {
+            if (
+                ($value[0] ?? '') === '#' && ($before === null
+                || in_array($before['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK, true))
+            ) {
                 $expanded[$path][0] = true;
             }
             for ($at = strpos($value, "\n#"); $at !== false; $at = strpos($value, "\n#", $at + 1)) {

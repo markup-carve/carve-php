@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -267,7 +268,7 @@ final class ControlLines
     {
         $options = $extensions === [] ? [] : ['extensions' => $extensions];
 
-        return TreeEncoder::decodedWithPositions(Engine::parse($source, $options), $source);
+        return TreeEncoder::decodedWithPositions(Engine::parse($source, $options), $source, kinds: true);
     }
 
     /**
@@ -284,7 +285,7 @@ final class ControlLines
             return $found;
         }
         if (
-            ($node['type'] ?? null) === 'comment' && ($node['form'] ?? null) === 'line' && is_string($node['value'] ?? null)
+            ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? null) === 'line' && is_string($node['value'] ?? null)
             && preg_match(self::CONTROL_VALUE, $node['value']) === 1
         ) {
             $found[] = $node;

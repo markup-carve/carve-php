@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -12,6 +13,28 @@ use MarkupCarve\Carve\Snippet\Syntax;
  */
 trait BlocksRules2
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE = [
+        NodeType::Paragraph,
+        NodeType::Heading,
+        NodeType::DefinitionTerm,
+        NodeType::Table,
+    ];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_BLOCK_QUOTE_DIV_AND_4 = [
+        NodeType::BlockQuote,
+        NodeType::Div,
+        NodeType::Admonition,
+        NodeType::Directive,
+        NodeType::FigureGroup,
+        NodeType::LineBlock,
+    ];
+
     /**
      * Whether the paragraph `node` starts with an em dash node of source `---` and a format name (C2-B-232).
      *
@@ -25,8 +48,8 @@ trait BlocksRules2
         $first = $children[0] ?? null;
         $next = $children[1] ?? null;
         if (
-            !is_array($first) || ($first['type'] ?? null) !== 'smart_punctuation' || ($first['source'] ?? null) !== '---'
-            || !is_array($next) || ($next['type'] ?? null) !== 'text'
+            !is_array($first) || ($first['type'] ?? null) !== NodeType::SmartPunctuation || ($first['source'] ?? null) !== '---'
+            || !is_array($next) || ($next['type'] ?? null) !== NodeType::Text
         ) {
             return false;
         }
@@ -100,7 +123,7 @@ trait BlocksRules2
      */
     private function commentBlankLines(array $before, array $node, bool $openFence = false): int
     {
-        if (($before['type'] ?? '') === 'code_block' && self::hasCaption($before) && ($node['form'] ?? '') === 'line') {
+        if (($before['type'] ?? null) === NodeType::CodeBlock && self::hasCaption($before) && ($node['form'] ?? '') === 'line') {
             return 0;
         }
         if (self::isCommentLine($node) && $this->isOpenContainer($before)) {
@@ -126,14 +149,14 @@ trait BlocksRules2
      */
     private function takesLineBelow(array $node): bool
     {
-        $type = $node['type'] ?? '';
-        if (in_array($type, ['paragraph', 'heading', 'definition_term', 'table'], true) || self::hasCaption($node)) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE, true) || self::hasCaption($node)) {
             return true;
         }
         if (!in_array($type, self::LAZY, true)) {
             return false;
         }
-        if ($type === 'block_quote') {
+        if ($type === NodeType::BlockQuote) {
             return true;
         }
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
@@ -169,9 +192,9 @@ trait BlocksRules2
         $fallback = $node['fallback'] ?? null;
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         if (
-            ($node['type'] ?? null) !== 'block_extension' || ($source['form'] ?? null) !== 'fence'
+            ($node['type'] ?? null) !== NodeType::BlockExtension || ($source['form'] ?? null) !== 'fence'
             || !is_array($fallback) || count($fallback) !== 1 || !is_array($fallback[0] ?? null)
-            || ($fallback[0]['type'] ?? null) !== 'code_block'
+            || ($fallback[0]['type'] ?? null) !== NodeType::CodeBlock
         ) {
             return null;
         }
@@ -186,7 +209,7 @@ trait BlocksRules2
      */
     private function isOpenContainer(array $node): bool
     {
-        return in_array($node['type'] ?? '', self::OPEN, true);
+        return in_array($node['type'] ?? null, self::OPEN, true);
     }
 
     /**
@@ -197,7 +220,7 @@ trait BlocksRules2
     private function holdsTerminalFence(array $node): bool
     {
         return $this->isOpenContainer($node)
-            || in_array($node['type'] ?? '', ['block_quote', 'div', 'admonition', 'directive', 'figure_group', 'line_block'], true);
+            || in_array($node['type'] ?? null, self::KINDS_BLOCK_QUOTE_DIV_AND_4, true);
     }
 
     /**
@@ -218,9 +241,10 @@ trait BlocksRules2
             }
             $at = $last;
         }
-        $type = $at['type'] ?? '';
+        $type = ($at['type'] ?? null) instanceof NodeType ? $at['type'] : null;
 
-        return $type === 'code_block' || $type === 'raw_block' || ($type === 'comment' && ($at['form'] ?? '') === 'block') ? $at : null;
+        return $type === NodeType::CodeBlock || $type === NodeType::RawBlock || ($type === NodeType::Comment
+            && ($at['form'] ?? '') === 'block') ? $at : null;
     }
 
     /**
@@ -266,11 +290,11 @@ trait BlocksRules2
      */
     private function followingAttributes(array $node, string $path): string
     {
-        $type = $node['type'] ?? '';
-        if ($type === 'list') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::ListNode) {
             return $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]);
         }
-        if ($type === 'div') {
+        if ($type === NodeType::Div) {
             $classes = self::classes($node);
             if ($this->usesHardBreakOpener($node, $path)) {
                 return BraceBlock::of($node, ['skipClasses' => [count($classes) - 1]]);
@@ -280,7 +304,7 @@ trait BlocksRules2
 
             return $block === '' && $name !== null ? BraceBlock::of($node) : $block;
         }
-        if ($type === 'table') {
+        if ($type === NodeType::Table) {
             $line = $this->tables()->attributeLine($node, $path);
 
             return $line !== '' ? $line : '{footer-rows=0}';
@@ -301,7 +325,7 @@ trait BlocksRules2
      */
     private function isNestedList(array $before, array $node, int $at, string $path): bool
     {
-        if ($at !== 1 || ($node['type'] ?? '') !== 'list' || ($before['type'] ?? '') !== 'paragraph') {
+        if ($at !== 1 || ($node['type'] ?? null) !== NodeType::ListNode || ($before['type'] ?? null) !== NodeType::Paragraph) {
             return false;
         }
         $marker = is_array($node['marker'] ?? null) ? $node['marker'] : [];
@@ -334,68 +358,70 @@ trait BlocksRules2
      */
     public function block(array $node, string $path, string $prefix): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        $this->w->starts[] = [count($this->w->lines), $path, $type];
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $this->w->starts[] = [count($this->w->lines), $path, $type->value ?? ''];
         if (!$this->leafBlock($type, $node, $path, $prefix)) {
             $this->containerBlock($type, $node, $path, $prefix);
         }
     }
 
     /**
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param array<mixed> $node
      * @param string $path
      * @param string $prefix
      *
      * @return bool
      */
-    private function leafBlock(string $type, array $node, string $path, string $prefix): bool
+    private function leafBlock(?NodeType $type, array $node, string $path, string $prefix): bool
     {
         match ($type) {
-            'paragraph' => $this->paragraph($node, $path, $prefix),
-            'heading' => $this->heading($node, $path, $prefix),
-            'thematic_break' => $this->leafLine($node, $prefix, '***'),
-            'code_block', 'raw_block' => $this->codeBlock($node, $path, $prefix, true),
-            'comment' => $this->comment($node, $path, $prefix),
-            'frontmatter' => $this->frontmatter($node, $path, $prefix),
-            'include' => $this->includeBlock($node, $path, $prefix),
-            'link_reference_definition' => $this->linkDefinition($node, $path, $prefix),
-            'abbreviation_def' => $this->abbreviationDefinition($node, $path, $prefix),
-            'snippet_definition' => $this->snippetDefinition($node, $path, $prefix),
-            'snippet_use' => $this->w->emit($prefix, Syntax::spelling(Inline::str($node, 'name'))),
-            'definition_term' => $this->textLeaf($node, $path, $prefix, ':: ', '   '),
-            'table' => $this->table($node, $path, $prefix),
+            NodeType::Paragraph => $this->paragraph($node, $path, $prefix),
+            NodeType::Heading => $this->heading($node, $path, $prefix),
+            NodeType::ThematicBreak => $this->leafLine($node, $prefix, '***'),
+            NodeType::CodeBlock, NodeType::RawBlock => $this->codeBlock($node, $path, $prefix, true),
+            NodeType::Comment => $this->comment($node, $path, $prefix),
+            NodeType::Frontmatter => $this->frontmatter($node, $path, $prefix),
+            NodeType::IncludeNode => $this->includeBlock($node, $path, $prefix),
+            NodeType::LinkReferenceDefinition => $this->linkDefinition($node, $path, $prefix),
+            NodeType::AbbreviationDef => $this->abbreviationDefinition($node, $path, $prefix),
+            NodeType::SnippetDefinition => $this->snippetDefinition($node, $path, $prefix),
+            NodeType::SnippetUse => $this->w->emit($prefix, Syntax::spelling(Inline::str($node, 'name'))),
+            NodeType::DefinitionTerm => $this->textLeaf($node, $path, $prefix, ':: ', '   '),
+            NodeType::Table => $this->table($node, $path, $prefix),
             default => null,
         };
 
         return in_array($type, [
-            'paragraph', 'heading', 'thematic_break', 'code_block', 'raw_block', 'comment', 'frontmatter', 'include',
-            'link_reference_definition', 'abbreviation_def', 'snippet_definition', 'snippet_use', 'definition_term', 'table',
+            NodeType::Paragraph, NodeType::Heading, NodeType::ThematicBreak, NodeType::CodeBlock, NodeType::RawBlock, NodeType::Comment,
+            NodeType::Frontmatter, NodeType::IncludeNode,
+            NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef, NodeType::SnippetDefinition, NodeType::SnippetUse,
+            NodeType::DefinitionTerm, NodeType::Table,
         ], true);
     }
 
     /**
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param array<mixed> $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function containerBlock(string $type, array $node, string $path, string $prefix): void
+    private function containerBlock(?NodeType $type, array $node, string $path, string $prefix): void
     {
         match ($type) {
-            'footnote' => $this->footnote($node, $path, $prefix),
-            'list' => $this->listBlock($node, $path, $prefix),
-            'definition_list' => $this->definitionList($node, $path, $prefix),
-            'definition_description' => $this->body($node, $path, $prefix, ': ', 2, false),
-            'block_quote' => $this->blockQuote($node, $path, $prefix),
-            'div' => $this->div($node, $path, $prefix),
-            'admonition', 'directive' => $this->namedDiv($node, $path, $prefix),
-            'figure_group' => $this->figureGroup($node, $path, $prefix),
-            'line_block' => $this->lineBlock($node, $path, $prefix),
-            'block_extension' => $this->blockExtension($node, $path, $prefix),
-            'leaf_extension' => $this->leafExtension($node, $path, $prefix),
+            NodeType::Footnote => $this->footnote($node, $path, $prefix),
+            NodeType::ListNode => $this->listBlock($node, $path, $prefix),
+            NodeType::DefinitionList => $this->definitionList($node, $path, $prefix),
+            NodeType::DefinitionDescription => $this->body($node, $path, $prefix, ': ', 2, false),
+            NodeType::BlockQuote => $this->blockQuote($node, $path, $prefix),
+            NodeType::Div => $this->div($node, $path, $prefix),
+            NodeType::Admonition, NodeType::Directive => $this->namedDiv($node, $path, $prefix),
+            NodeType::FigureGroup => $this->figureGroup($node, $path, $prefix),
+            NodeType::LineBlock => $this->lineBlock($node, $path, $prefix),
+            NodeType::BlockExtension => $this->blockExtension($node, $path, $prefix),
+            NodeType::LeafExtension => $this->leafExtension($node, $path, $prefix),
             default => $this->childrenOnly($node, $path, $prefix),
         };
     }
@@ -434,13 +460,14 @@ trait BlocksRules2
      */
     public function checkAttrs(array $node, string $path): void
     {
+        $type = Kinds::name($node);
         foreach (self::classes($node) as $class) {
             if (strpbrk($class, " \t\n") !== false || $class === '') {
-                $this->w->lose($path, Inline::str($node, 'type'), 'attrs');
+                $this->w->lose($path, $type, 'attrs');
             }
         }
         if (isset($node['dir'])) {
-            $this->w->lose($path, Inline::str($node, 'type'), 'dir');
+            $this->w->lose($path, $type, 'dir');
         }
     }
 
@@ -515,7 +542,8 @@ trait BlocksRules2
         // C2-W-159: a paragraph whose only child is an inline use reads as a block use, so it is written as one.
         $children = $node['children'] ?? null;
         if (
-            is_array($children) && count($children) === 1 && is_array($children[0]) && ($children[0]['type'] ?? null) === 'snippet_use'
+            is_array($children) && count($children) === 1 && is_array($children[0])
+                && ($children[0]['type'] ?? null) === NodeType::SnippetUse
             && !isset($node['attrs']) && !isset($node['caption'])
         ) {
             $this->w->lose($path, 'paragraph', null);
@@ -575,7 +603,7 @@ trait BlocksRules2
     {
         $first = $children[0] ?? null;
         if (
-            !is_array($first) || ($first['type'] ?? null) !== 'smart_punctuation' || ($first['source'] ?? null) !== '---'
+            !is_array($first) || ($first['type'] ?? null) !== NodeType::SmartPunctuation || ($first['source'] ?? null) !== '---'
             || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;

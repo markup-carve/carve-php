@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-092: the first line of a paragraph that goes on is tested for every block opener, as a one-line paragraph is.
  * A line that ends in a hard break is tested with its backslash, which keeps it from being a row (C2-B-167).
@@ -37,7 +39,7 @@ final class FirstLine
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
-        $textFirst = is_array($first) && ($first['type'] ?? null) === 'text';
+        $textFirst = is_array($first) && ($first['type'] ?? null) === NodeType::Text;
         if ($newline === false) {
             return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
@@ -131,12 +133,12 @@ final class FirstLine
         $hard = false;
         foreach ($children as $at => $child) {
             $type = is_array($child) ? $child['type'] ?? null : null;
-            if ($type === 'soft_break' || $type === 'hard_break') {
-                $hard = $type === 'hard_break';
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+                $hard = $type === NodeType::HardBreak;
 
                 return $at === 0 ? null : array_slice($children, 0, $at);
             }
-            if ($type === 'comment' || ($type !== 'text' && is_array($child) && self::holdsLineBreak($child))) {
+            if ($type === NodeType::Comment || ($type !== NodeType::Text && is_array($child) && self::holdsLineBreak($child))) {
                 return null;
             }
         }
@@ -152,7 +154,7 @@ final class FirstLine
     private static function holdsLineBreak(array $node): bool
     {
         foreach ($node as $field => $value) {
-            if ($field === 'type' && ($value === 'soft_break' || $value === 'hard_break')) {
+            if ($field === 'type' && ($value === NodeType::SoftBreak || $value === NodeType::HardBreak)) {
                 return true;
             }
             if (is_string($value) ? $field !== 'type' && str_contains($value, "\n") : is_array($value) && self::holdsLineBreak($value)) {

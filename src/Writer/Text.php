@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -161,9 +162,9 @@ class Text
     /**
      * The inline nodes written between backticks.
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    protected const TICK_ATOMS = ['code', 'raw_inline', 'math', 'literal_inline'];
+    protected const TICK_ATOMS = [NodeType::Code, NodeType::RawInline, NodeType::Math, NodeType::LiteralInline];
 
     /**
      * C2-W-088: the nodes whose content a leaf's backtick plan reads, written at the path of their `children`; a code

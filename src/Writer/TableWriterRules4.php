@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -29,14 +31,14 @@ trait TableWriterRules4
             if (!is_array($node)) {
                 continue;
             }
-            $type = Inline::str($node, 'type');
-            if ($type === 'text' && str_contains(Inline::str($node, 'value'), "\n")) {
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text && str_contains(Inline::str($node, 'value'), "\n")) {
                 $this->w->lose($at, 'text', 'value');
 
                 return;
             }
-            if ($type === 'soft_break' || $type === 'hard_break') {
-                $this->w->lose($at, $type, null);
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+                $this->w->lose($at, $type->value, null);
 
                 return;
             }
@@ -87,7 +89,7 @@ trait TableWriterRules4
                 return [];
             }
             $target = self::nodeAt($cell, $path, $wrap['path']);
-            if ($target !== null && ($target['type'] ?? null) !== 'text') {
+            if ($target !== null && ($target['type'] ?? null) !== NodeType::Text) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
                 // behind text that ends in the joining space.
                 if ($wrap['offset'] !== 0 || isset($starts[$wrap['path']]) || !self::startsFragment($cell, $path, $wrap['path'])) {
@@ -152,7 +154,7 @@ trait TableWriterRules4
         $block = is_array($cell['children'] ?? null) ? $cell['children'][0] ?? null : null;
         $before = is_array($block) && is_array($block['children'] ?? null) ? $block['children'][$index - 1] ?? null : null;
 
-        return is_array($before) && ($before['type'] ?? null) === 'text' && str_ends_with(Inline::str($before, 'value'), ' ');
+        return is_array($before) && ($before['type'] ?? null) === NodeType::Text && str_ends_with(Inline::str($before, 'value'), ' ');
     }
 
     /**
@@ -269,14 +271,17 @@ trait TableWriterRules4
         if ($blocks === []) {
             return '';
         }
-        if (count($blocks) !== 1 || !is_array($blocks[0]) || ($blocks[0]['type'] ?? '') !== 'cell_paragraph') {
+        if (count($blocks) !== 1 || !is_array($blocks[0]) || ($blocks[0]['type'] ?? null) !== NodeType::CellParagraph) {
             return null;
         }
         $inlines = is_array($blocks[0]['children'] ?? null) ? $blocks[0]['children'] : [];
         if ($inlines === []) {
             return '';
         }
-        if (count($inlines) !== 1 || !is_array($inlines[0]) || ($inlines[0]['type'] ?? '') !== 'text' || isset($inlines[0]['attrs'])) {
+        if (
+            count($inlines) !== 1 || !is_array($inlines[0]) || ($inlines[0]['type'] ?? null) !== NodeType::Text
+            || isset($inlines[0]['attrs'])
+        ) {
             return null;
         }
 

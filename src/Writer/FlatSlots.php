@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
@@ -298,15 +299,15 @@ final class FlatSlots
      */
     private function changed(array $node, string $path): ?array
     {
-        $type = $node['type'] ?? null;
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         // A slot that source can hold has one leaf of inline content, so nothing below it is a slot.
-        if ($type === 'caption' || $type === 'table_cell') {
+        if ($type === NodeType::Caption || $type === NodeType::TableCell) {
             return self::isSpelled($node) ? null : $this->replaced($node, $path);
         }
-        if (!is_string($type) || !isset(Node::INLINE_PARENTS[$type])) {
+        if ($type === null || !isset(Node::INLINE_PARENTS[$type->value])) {
             return $this->fields($node, $path);
         }
-        $caption = $type === 'paragraph' ? $node['caption'] ?? null : null;
+        $caption = $type === NodeType::Paragraph ? $node['caption'] ?? null : null;
         $changed = is_array($caption) ? $this->changed($caption, $path . '/caption') : null;
         if ($changed === null) {
             return null;
@@ -337,16 +338,16 @@ final class FlatSlots
      */
     private static function isBlank(array $node): bool
     {
-        $type = Inline::str($node, 'type');
-        if ($type === 'text' || $type === 'soft_break') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
             return !isset($node['attrs']) && trim(Inline::str($node, 'value'), " \t\r\n") === '';
         }
         $children = self::nodes($node['children'] ?? null);
-        if ($type === 'small_caps') {
+        if ($type === NodeType::SmallCaps) {
             return self::areBlank($children);
         }
 
-        return isset(self::NEEDS_CONTENT[$type]) && $children === [] && BraceBlock::of($node) === '';
+        return isset(self::NEEDS_CONTENT[$type->value ?? '']) && $children === [] && BraceBlock::of($node) === '';
     }
 
     /**
@@ -362,11 +363,11 @@ final class FlatSlots
         }
         $block = $blocks[0] ?? null;
         $type = is_array($block) ? $block['type'] ?? null : null;
-        if ($slot['type'] === 'table_cell') {
-            return $type === 'cell_paragraph';
+        if ($slot['type'] === NodeType::TableCell) {
+            return $type === NodeType::CellParagraph;
         }
 
-        return $type === 'paragraph' && !isset($block['caption']) && !self::areBlank(self::nodes($block['children'] ?? null));
+        return $type === NodeType::Paragraph && !isset($block['caption']) && !self::areBlank(self::nodes($block['children'] ?? null));
     }
 
     /**
@@ -379,7 +380,7 @@ final class FlatSlots
     {
         $slot = LineEndBlanks::below($slot, $path, $this->removed);
         $blocks = self::nodes($slot['children'] ?? null);
-        $inCell = $slot['type'] === 'table_cell';
+        $inCell = $slot['type'] === NodeType::TableCell;
         $content = self::trimmed($this->asParsed($this->flattened($slot, $blocks, $path, $inCell), $inCell));
         $slot['children'] = [];
         if (!$inCell) {
@@ -390,9 +391,9 @@ final class FlatSlots
         }
         $at = $path . '/children/0';
         $this->origins[$at] = $inCell ? $path : $at;
-        $paragraph = ['type' => $inCell ? 'cell_paragraph' : 'paragraph', 'children' => $this->placed($content, $at)];
+        $paragraph = ['type' => $inCell ? NodeType::CellParagraph : NodeType::Paragraph, 'children' => $this->placed($content, $at)];
         $slot['children'][] = $paragraph;
-        if (!$inCell && count($blocks) === 1 && $blocks[0]['type'] !== 'paragraph') {
+        if (!$inCell && count($blocks) === 1 && $blocks[0]['type'] !== NodeType::Paragraph) {
             $sole = self::soleParagraph($blocks[0], $at);
             if ($sole !== null) {
                 $this->wrapped[$at] = [$sole[0], $sole[1], $paragraph];
@@ -412,12 +413,12 @@ final class FlatSlots
     private function captionContent(array $content): array
     {
         foreach ($content as $item) {
-            if (!self::isBlank($item->isMadeText() ? ['type' => 'text', 'value' => $item->value] : $item->node)) {
+            if (!self::isBlank($item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node)) {
                 return $content;
             }
         }
         foreach ($content as $item) {
-            if ($item->path !== null && $item->type !== 'text' && $item->type !== 'soft_break') {
+            if ($item->path !== null && $item->type !== NodeType::Text && $item->type !== NodeType::SoftBreak) {
                 $this->lose($item->node, $item->path);
             }
         }
@@ -442,7 +443,7 @@ final class FlatSlots
         $parts = [];
         foreach ($blocks as $at => $block) {
             $here = $path . '/children/' . $at;
-            if (!$inCell && $block['type'] !== 'paragraph') {
+            if (!$inCell && $block['type'] !== NodeType::Paragraph) {
                 $this->lose($block, $here);
             } elseif (!$inCell && $sole && isset($block['role'])) {
                 $this->lose($block, $here, 'role');
@@ -460,7 +461,7 @@ final class FlatSlots
      */
     private function lose(array $node, string $path, ?string $field = null): void
     {
-        $this->lost[] = [$path, Inline::str($node, 'type'), $field];
+        $this->lost[] = [$path, Kinds::name($node), $field];
     }
 
     /**
@@ -480,11 +481,11 @@ final class FlatSlots
         }
         $parts[] = self::items($node['title'] ?? null, $path . '/title');
         $caption = is_array($node['caption'] ?? null) ? $this->nested($node['caption'], $path . '/caption') : [];
-        $isTable = $node['type'] === 'table';
+        $isTable = $node['type'] === NodeType::Table;
         if ($isTable) {
             $parts[] = $caption;
         }
-        if (isset(Node::INLINE_PARENTS[Inline::str($node, 'type')])) {
+        if (($node['type'] ?? null) instanceof NodeType && isset(Node::INLINE_PARENTS[$node['type']->value])) {
             $parts[] = self::items($node['children'] ?? null, $path . '/children');
         } else {
             array_push($parts, self::verbatim($node, $path), $this->blocks($node, $path));
@@ -506,7 +507,7 @@ final class FlatSlots
      */
     private function blocks(array $node, string $path): array
     {
-        $field = $node['type'] === 'block_extension' ? 'fallback' : 'children';
+        $field = $node['type'] === NodeType::BlockExtension ? 'fallback' : 'children';
         $parts = [];
         foreach (self::nodes($node[$field] ?? null) as $at => $child) {
             $parts[] = $this->nested($child, $path . '/' . $field . '/' . $at);
@@ -525,9 +526,10 @@ final class FlatSlots
      */
     private function nested(array $node, string $path): array
     {
-        $type = Inline::str($node, 'type');
-        $isComment = $type === 'comment';
-        $inline = isset(self::INLINE_LEAVES[$type]) || (isset(Node::INLINE_PARENTS[$type]) && !isset(self::LEAF_BLOCKS[$type]));
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $name = $type->value ?? '';
+        $isComment = $type === NodeType::Comment;
+        $inline = isset(self::INLINE_LEAVES[$name]) || (isset(Node::INLINE_PARENTS[$name]) && !isset(self::LEAF_BLOCKS[$name]));
         if ($inline && (!$isComment || ($node['form'] ?? null) === 'braced')) {
             return [new SlotInline($node, $path)];
         }
@@ -544,15 +546,15 @@ final class FlatSlots
      */
     private static function verbatim(array $node, string $path): array
     {
-        if ($node['type'] !== 'code_block' && $node['type'] !== 'raw_block') {
+        if ($node['type'] !== NodeType::CodeBlock && $node['type'] !== NodeType::RawBlock) {
             return [];
         }
         // The text of a verbatim block on one line.
         $value = (string)preg_replace('/[ \t\r\n]+/', ' ', Inline::str($node, 'value'));
         $value = (string)preg_replace('/^ | $/D', '', $value);
 
-        return $node['type'] === 'code_block' ? [SlotInline::text($value)]
-            : [new SlotInline(['type' => 'raw_inline', 'format' => $node['format'] ?? '', 'value' => $value], $path)];
+        return $node['type'] === NodeType::CodeBlock ? [SlotInline::text($value)]
+            : [new SlotInline(['type' => NodeType::RawInline, 'format' => $node['format'] ?? '', 'value' => $value], $path)];
     }
 
     /**
@@ -571,7 +573,7 @@ final class FlatSlots
             }
             $last = $out === [] ? null : $out[count($out) - 1];
             if ($last !== null && !$last->isBreak()) {
-                $out[] = $last->endsLine() ? new SlotInline(['type' => 'soft_break'], null) : SlotInline::text(' ');
+                $out[] = $last->endsLine() ? new SlotInline(['type' => NodeType::SoftBreak], null) : SlotInline::text(' ');
             }
             array_push($out, ...$part);
         }
@@ -585,7 +587,7 @@ final class FlatSlots
     private static function isEmpty(array $part): bool
     {
         foreach ($part as $item) {
-            if ($item->type !== 'text' || $item->value !== '') {
+            if ($item->type !== NodeType::Text || $item->value !== '') {
                 return false;
             }
         }
@@ -606,13 +608,13 @@ final class FlatSlots
         $out = [];
         $text = null;
         foreach ($items as $item) {
-            $value = $item->type === 'text' && !isset($item->node['attrs']) ? $item->value : null;
+            $value = $item->type === NodeType::Text && !isset($item->node['attrs']) ? $item->value : null;
             if ($inCell && $item->endsLine()) {
                 $value = $this->lineEndValue($item, $text);
             }
             if ($value === null) {
                 $text = null;
-                if (isset(Node::INLINE_PARENTS[$item->type])) {
+                if (isset(Node::INLINE_PARENTS[$item->type->value ?? ''])) {
                     $item->children = $this->asParsed(self::items($item->node['children'] ?? null, $item->path . '/children'), $inCell);
                 }
                 $out[] = $item;
@@ -661,7 +663,7 @@ final class FlatSlots
 
         return array_values(array_filter(
             $content,
-            static fn (SlotInline $item): bool => $item->type !== 'text' || $item->value !== '',
+            static fn (SlotInline $item): bool => $item->type !== NodeType::Text || $item->value !== '',
         ));
     }
 
@@ -679,7 +681,7 @@ final class FlatSlots
         foreach ($items as $at => $item) {
             $here = $path . '/children/' . $at;
             $this->origins[$here] = $item->path;
-            $node = $item->isMadeText() ? ['type' => 'text', 'value' => $item->value] : $item->node;
+            $node = $item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node;
             if ($item->children !== null) {
                 $node['children'] = $this->placed($item->children, $here);
             }
@@ -705,7 +707,7 @@ final class FlatSlots
             [$at, $node] = array_pop($pending);
             foreach (self::nodes($node['children'] ?? null) as $index => $child) {
                 $here = $at . '/children/' . $index;
-                if ($child['type'] !== 'paragraph') {
+                if ($child['type'] !== NodeType::Paragraph) {
                     $pending[] = [$here, $child];
                 } elseif ($found !== null) {
                     return null;

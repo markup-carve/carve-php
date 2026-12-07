@@ -64,7 +64,7 @@ trait WriteLossAndStandaloneChecks
     {
         $escaped = $this->localWrite($tree, $layout, $options, true)[0]->source;
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $target = TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($escaped, $parseOptions)));
+        $target = TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($escaped, $parseOptions), kinds: true));
         $this->lossTarget = [$tree, $target];
         $this->parsedSource = $parsed;
         $outer = $this->firstUndecided;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -12,6 +13,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 trait RepairPlannerRules6
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_TEXT_SOFT_BREAK_HARD_BREAK = [NodeType::Text, NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * The trials that change how their leaf reads. Several trials of one round are tested together: one source without
      * them and one with all of them, each leaf compared on its own, so a round costs two reads and not two per leaf.
@@ -135,7 +141,7 @@ trait RepairPlannerRules6
             $held = self::childrenOf($wanted[$at]);
             $index = 0;
             foreach (self::childrenOf($leaf) as $node) {
-                if (in_array($node['type'] ?? '', ['text', 'soft_break', 'hard_break'], true)) {
+                if (in_array($node['type'] ?? null, self::KINDS_TEXT_SOFT_BREAK_HARD_BREAK, true)) {
                     continue;
                 }
                 while (isset($held[$index]) && !TreeEquality::same($held[$index], $node)) {
@@ -165,7 +171,7 @@ trait RepairPlannerRules6
             if (is_array($node['caption'] ?? null)) {
                 $pending[] = $node['caption'];
             }
-            if (in_array($node['type'] ?? '', self::INLINE_LEAF_TYPES, true)) {
+            if (in_array($node['type'] ?? null, self::INLINE_LEAF_TYPES, true)) {
                 $leaves[] = $node;
             } else {
                 foreach (array_reverse(self::childrenOf($node)) as $child) {
@@ -412,7 +418,7 @@ trait RepairPlannerRules6
     private static function actualSpans(array $node, ?string $parent, array &$ends, array &$parents): void
     {
         $pos = TreeEncoder::offsets($node['pos'] ?? null);
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = Kinds::name($node);
         if ($pos !== null) {
             $key = $type . ':' . $pos[0];
             $ends[$key] = $pos[1];
@@ -452,7 +458,7 @@ trait RepairPlannerRules6
         $parent = implode('/', $parts);
         while ($step < 14) {
             $case = $step++;
-            if ($case === 1 && ($node['type'] ?? '') === 'inline_footnote') {
+            if ($case === 1 && ($node['type'] ?? null) === NodeType::InlineFootnote) {
                 $openers = self::priorNoteOpeners(self::lastText(self::nodeAt($this->tree, $prior), $prior), $this->escapes);
                 if ($openers !== []) {
                     return [...$openers, ...self::loneNoteBrackets($node, $path, $this->escapes)];
@@ -538,7 +544,7 @@ trait RepairPlannerRules6
                 continue;
             }
             $atPath = $path . '/' . $index;
-            if (($child['type'] ?? '') === 'text' && is_string($child['value'] ?? null)) {
+            if (($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null)) {
                 for ($at = 0, $length = strlen($child['value']); $at < $length; $at++) {
                     if ($child['value'][$at] === '[') {
                         $open[] = [$atPath, $at];
@@ -547,8 +553,8 @@ trait RepairPlannerRules6
                     }
                 }
             } elseif (
-                ($child['type'] ?? '') !== 'image'
-                && !in_array($child['type'] ?? '', self::BRACKETED, true)
+                ($child['type'] ?? null) !== NodeType::Image
+                && !in_array($child['type'] ?? null, self::BRACKETED, true)
                 && is_array($child['children'] ?? null)
             ) {
                 self::noteBracketWalk($child['children'], $atPath . '/children', $open);

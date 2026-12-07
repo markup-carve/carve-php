@@ -34,8 +34,9 @@ final class ReadonlyInput
     /**
      * @param bool $jsonObjects Keep the objects of JSON payloads as objects, as the canonical JSON and a JSON tree need:
      *   an empty one is `{}` there, not `[]`. The writer reads them as arrays.
+     * @param bool $kinds Node kinds as `NodeType` cases, the form the writer reads.
      */
-    public function __construct(private bool $jsonObjects = false)
+    public function __construct(private bool $jsonObjects = false, private bool $kinds = false)
     {
     }
 
@@ -60,7 +61,7 @@ final class ReadonlyInput
         $fields = (array)$node;
         $title = isset($fields['title']) ? $this->value($fields['title']) : null;
         $children = is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
-        $out = ['type' => $node->type()->value];
+        $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
         foreach ($fields as $key => $item) {
             if ($item === null || $key === 'children' || $key === 'pos') {
                 continue;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Node;
 
@@ -96,7 +97,7 @@ final class LeafExtension
                 continue;
             }
             $here = $path . '/' . $at;
-            if (($node['type'] ?? null) === 'text') {
+            if (($node['type'] ?? null) === NodeType::Text) {
                 $value = Inline::str($node, 'value');
                 $n = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
@@ -159,11 +160,11 @@ final class LeafExtension
                 continue;
             }
             $here = $path . '/' . $at;
-            $type = $node['type'] ?? null;
-            if ($type === 'text') {
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text) {
                 $this->textBrackets(Inline::str($node, 'value'), $here, $escaped[$here] ?? []);
-            } elseif (is_string($type) && isset(Node::INLINE_PARENTS[$type]) && is_array($node['children'] ?? null)) {
-                $spelling = $this->label([['children' => [['type' => 'text', 'value' => self::HOLE]]] + $node], $here);
+            } elseif ($type !== null && isset(Node::INLINE_PARENTS[$type->value]) && is_array($node['children'] ?? null)) {
+                $spelling = $this->label([['children' => [['type' => NodeType::Text, 'value' => self::HOLE]]] + $node], $here);
                 [$before, $after] = explode(self::HOLE, $spelling, 2) + ['', ''];
                 $this->spelled($before);
                 $this->visit($node['children'], $here . '/children', $escaped);

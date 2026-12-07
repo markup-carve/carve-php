@@ -21,6 +21,16 @@ use MarkupCarve\Carve\Node as CarveNode;
 final class Counter
 {
     /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_EMPHASIS_STRONG_LINK = [NodeType::Emphasis, NodeType::Strong, NodeType::Link];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
+    /**
      * @param list<string> $lines
      *
      * @return list<array{string, int, int, string|null}>|null
@@ -98,7 +108,7 @@ final class Counter
         $pairs = [];
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
-            if (in_array($node->kind, [NodeType::Emphasis, NodeType::Strong, NodeType::Link], true)) {
+            if (in_array($node->kind, self::KINDS_EMPHASIS_STRONG_LINK, true)) {
                 if ($node->start === null || $node->end === null) {
                     return null;
                 }
@@ -108,7 +118,7 @@ final class Counter
                 if (str_contains($node->value ?? '', "\n")) {
                     return null;
                 }
-            } elseif (!in_array($node->kind, [NodeType::SoftBreak, NodeType::HardBreak], true)) {
+            } elseif (!in_array($node->kind, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 return null;
             }
             foreach ($node->children() as $child) {
@@ -131,13 +141,13 @@ final class Counter
         $count = 0;
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
-            if (in_array($node->kind, [NodeType::Emphasis, NodeType::Strong, NodeType::Link], true)) {
+            if (in_array($node->kind, self::KINDS_EMPHASIS_STRONG_LINK, true)) {
                 $count++;
             } elseif ($node->kind === NodeType::Text) {
                 if (str_contains($node->value ?? '', "\n")) {
                     return null;
                 }
-            } elseif (!in_array($node->kind, [NodeType::SoftBreak, NodeType::HardBreak], true)) {
+            } elseif (!in_array($node->kind, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 return null;
             }
             foreach ($node->children() as $child) {

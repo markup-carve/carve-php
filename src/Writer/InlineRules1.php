@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -44,16 +45,16 @@ trait InlineRules1
             if (!is_array($node)) {
                 continue;
             }
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-            if ($type === 'text' && is_string($node['value'] ?? null)) {
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
                 if (strpbrk($node['value'], '/*') !== false) {
                     $counts['/'] += substr_count($node['value'], '/');
                     $counts['*'] += substr_count($node['value'], '*');
                 }
-            } elseif ($type === 'smart_punctuation' && is_string($node['source'] ?? null)) {
+            } elseif ($type === NodeType::SmartPunctuation && is_string($node['source'] ?? null)) {
                 $counts['/'] += substr_count($node['source'], '/');
-            } elseif (isset(self::PAIRED[$type])) {
-                $counts[self::PAIRED[$type]] += 2;
+            } elseif ($type !== null && isset(self::PAIRED[$type->value])) {
+                $counts[self::PAIRED[$type->value]] += 2;
             }
             if (is_array($node['children'] ?? null)) {
                 self::count($node['children'], $counts);
@@ -158,7 +159,7 @@ trait InlineRules1
         $fastAdded = [];
         $hashOnlyText = false;
         if (
-            count($nodes) === 1 && is_array($nodes[0] ?? null) && ($nodes[0]['type'] ?? null) === 'text'
+            count($nodes) === 1 && is_array($nodes[0] ?? null) && ($nodes[0]['type'] ?? null) === NodeType::Text
             && $kinds === ['#' => true]
             && $c->runPairEscapes === [] && !$c->inCell && $this->leftBare($kinds)
             && is_string($nodes[0]['value'] ?? null)
@@ -307,14 +308,6 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed>|null $node
-     */
-    private static function isText(?array $node): bool
-    {
-        return $node !== null && ($node['type'] ?? null) === 'text';
-    }
-
-    /**
      * The inline nodes one spelling of a leaf's content parses to.
      */
     private function inlineShape(string $text, Context $c): string
@@ -346,7 +339,7 @@ trait InlineRules1
             }
             ksort($fields);
             $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-            $out .= '(' . self::str($node, 'type') . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)
+            $out .= '(' . (Kinds::name($node)) . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)
                 . self::treeShape($children, $numbered) . ')';
         }
 
@@ -489,9 +482,9 @@ trait InlineRules1
             if (!is_array($node)) {
                 continue;
             }
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
             $following = $nodes[$at + 1] ?? null;
-            $text = $type === 'text';
+            $text = $type === NodeType::Text;
             $firstFollowing = $this->prepareContentNode(
                 $nodes,
                 $node,
@@ -511,7 +504,10 @@ trait InlineRules1
                 $out,
             );
             $first = $at;
-            if ($type === 'code' && BraceBlock::of($node) === '' && is_array($following) && ($following['type'] ?? '') === 'code') {
+            if (
+                $type === NodeType::Code && BraceBlock::of($node) === '' && is_array($following)
+                && ($following['type'] ?? null) === NodeType::Code
+            ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
             } else {
                 // A continuation row can move the line start, which the first of a hard break reads.
@@ -519,7 +515,7 @@ trait InlineRules1
             }
             // C2-W-125 case six: a reported braced opener in a paired node can take a trial beside it in the same
             // round. Force that trial at the closer mark which starts the following text, without giving it a kind.
-            if (isset(self::PAIRED[$type])) {
+            if ($type !== null && isset(self::PAIRED[$type->value])) {
                 $this->markFollowingPairedEscape($node, $following, $part, $path, $at, $c, $traced);
             }
             $parts[0][] = strlen($out);

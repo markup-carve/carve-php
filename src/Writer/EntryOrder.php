@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-158: the writer's entries on a supplied tree in document order of their paths (C2-L-011). A field of a node
  * stands before the nodes in its slots; entries the order does not decide keep the order in which they were found.
@@ -151,7 +153,7 @@ final class EntryOrder
         if (!is_array($value)) {
             return null;
         }
-        if (is_string($value['type'] ?? null)) {
+        if (($value['type'] ?? null) instanceof NodeType) {
             return [$value, $used, [...$parts, 0]];
         }
         $token = $segments[$at] ?? null;
@@ -160,7 +162,7 @@ final class EntryOrder
         }
         $node = $value[(int)$token] ?? null;
 
-        return is_array($node) && is_string($node['type'] ?? null) ? [$node, $used + 1, [...$parts, (int)$token]] : null;
+        return is_array($node) && ($node['type'] ?? null) instanceof NodeType ? [$node, $used + 1, [...$parts, (int)$token]] : null;
     }
 
     /**

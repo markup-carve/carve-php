@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -25,7 +26,7 @@ final class TreeEncoder
     private const CHECKPOINT = 1024;
 
     /**
-     * @var array<string, mixed>
+     * @var array{type: string, header: false, children: array{array{type: string, children: array{}}}, __lintEmptyCell: true}
      */
     private const EMPTY_TABLE_CELL_FOR_LINT = [
         'type' => 'table_cell',
@@ -35,12 +36,109 @@ final class TreeEncoder
     ];
 
     /**
-     * @var array<string, mixed>
+     * @var array{type: string, header: false, children: array{array{type: string, children: array{}}}}
      */
     private const EMPTY_TABLE_CELL_FOR_WRITER = [
         'type' => 'table_cell',
         'header' => false,
         'children' => [['type' => 'cell_paragraph', 'children' => []]],
+    ];
+
+    /**
+     * @var array{
+     *     type: \MarkupCarve\Carve\Ast\NodeType,
+     *     header: false,
+     *     children: array{array{type: \MarkupCarve\Carve\Ast\NodeType, children: array{}}}
+     * }
+     */
+    private const EMPTY_TABLE_CELL_WITH_KINDS = [
+        'type' => NodeType::TableCell,
+        'header' => false,
+        'children' => [['type' => NodeType::CellParagraph, 'children' => []]],
+    ];
+
+    /**
+     * The writer's node kinds by name; a table lookup costs less than `NodeType::from()` for every node.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS = [
+        'abbreviation' => NodeType::Abbreviation,
+        'abbreviation_def' => NodeType::AbbreviationDef,
+        'admonition' => NodeType::Admonition,
+        'autolink' => NodeType::Autolink,
+        'block_extension' => NodeType::BlockExtension,
+        'block_quote' => NodeType::BlockQuote,
+        'caption' => NodeType::Caption,
+        'caption_number' => NodeType::CaptionNumber,
+        'cell_paragraph' => NodeType::CellParagraph,
+        'citation' => NodeType::Citation,
+        'citation_definition' => NodeType::CitationDefinition,
+        'citation_group' => NodeType::CitationGroup,
+        'code' => NodeType::Code,
+        'code_block' => NodeType::CodeBlock,
+        'comment' => NodeType::Comment,
+        'critic_comment' => NodeType::CriticComment,
+        'definition_description' => NodeType::DefinitionDescription,
+        'definition_list' => NodeType::DefinitionList,
+        'definition_term' => NodeType::DefinitionTerm,
+        'delete' => NodeType::Delete,
+        'directive' => NodeType::Directive,
+        'div' => NodeType::Div,
+        'document' => NodeType::Document,
+        'emphasis' => NodeType::Emphasis,
+        'figure_group' => NodeType::FigureGroup,
+        'footnote' => NodeType::Footnote,
+        'footnote_ref' => NodeType::FootnoteRef,
+        'frontmatter' => NodeType::Frontmatter,
+        'hard_break' => NodeType::HardBreak,
+        'heading' => NodeType::Heading,
+        'highlight' => NodeType::Highlight,
+        'image' => NodeType::Image,
+        'include' => NodeType::IncludeNode,
+        'inline_extension' => NodeType::InlineExtension,
+        'inline_footnote' => NodeType::InlineFootnote,
+        'insert' => NodeType::Insert,
+        'leaf_extension' => NodeType::LeafExtension,
+        'line' => NodeType::Line,
+        'line_block' => NodeType::LineBlock,
+        'link' => NodeType::Link,
+        'link_reference_definition' => NodeType::LinkReferenceDefinition,
+        'list' => NodeType::ListNode,
+        'list_item' => NodeType::ListItem,
+        'literal_inline' => NodeType::LiteralInline,
+        'math' => NodeType::Math,
+        'mention' => NodeType::Mention,
+        'non_breaking_space' => NodeType::NonBreakingSpace,
+        'paragraph' => NodeType::Paragraph,
+        'raw_block' => NodeType::RawBlock,
+        'raw_inline' => NodeType::RawInline,
+        'ruby' => NodeType::Ruby,
+        'section' => NodeType::Section,
+        'small_caps' => NodeType::SmallCaps,
+        'smart_punctuation' => NodeType::SmartPunctuation,
+        'snippet_definition' => NodeType::SnippetDefinition,
+        'snippet_use' => NodeType::SnippetUse,
+        'soft_break' => NodeType::SoftBreak,
+        'span' => NodeType::Span,
+        'strike' => NodeType::Strike,
+        'strong' => NodeType::Strong,
+        'subscript' => NodeType::Subscript,
+        'superscript' => NodeType::Superscript,
+        'symbol' => NodeType::Symbol,
+        'table' => NodeType::Table,
+        'table_body' => NodeType::TableBody,
+        'table_cell' => NodeType::TableCell,
+        'table_column' => NodeType::TableColumn,
+        'table_foot' => NodeType::TableFoot,
+        'table_head' => NodeType::TableHead,
+        'table_row' => NodeType::TableRow,
+        'tag' => NodeType::Tag,
+        'text' => NodeType::Text,
+        'thematic_break' => NodeType::ThematicBreak,
+        'underline' => NodeType::Underline,
+        'xref' => NodeType::Xref,
+        'ruby_pair' => NodeType::RubyPair,
     ];
 
     /**
@@ -103,6 +201,11 @@ final class TreeEncoder
      * Positions as the list `[startOffset, endOffset]` only.
      */
     private bool $offsetsOnly = false;
+
+    /**
+     * Node kinds as `NodeType` cases, the form the writer reads.
+     */
+    private bool $kinds = false;
 
     /**
      * Positions of the main source as the int `startOffset << 32 | endOffset` (lint).
@@ -220,9 +323,10 @@ final class TreeEncoder
      *
      * @return array<string, mixed>
      */
-    public static function decoded(Node $root): array
+    public static function decoded(Node $root, bool $kinds = false): array
     {
         $encoder = new self();
+        $encoder->kinds = $kinds;
         $tree = $encoder->encode($root, null);
         self::decodedArray($tree);
 
@@ -233,13 +337,17 @@ final class TreeEncoder
      * The writer needs a cell's place in its row, but an empty cell carries no
      * content or fields that differ from any other empty cell.
      *
+     * @param \MarkupCarve\Carve\Node $root
+     * @param bool $kinds Node kinds as `NodeType` cases, the tree the writer reads.
+     *
      * @return array<string, mixed>
      */
-    public static function decodedForWriter(Node $root): array
+    public static function decodedForWriter(Node $root, bool $kinds = false): array
     {
         $encoder = new self();
         $encoder->release = true;
         $encoder->compactEmptyCells = true;
+        $encoder->kinds = $kinds;
         $tree = $encoder->encode($root, null);
         self::decodedArray($tree);
 
@@ -250,11 +358,16 @@ final class TreeEncoder
      * The decoded AST shape with the positions of `$source`, without canonical JSON.
      * The children of `$root` are released while it is encoded.
      *
+     * @param \MarkupCarve\Carve\Node $root
+     * @param string $source
+     * @param bool $kinds Node kinds as `NodeType` cases, the form the writer reads.
+     *
      * @return array<string, mixed>
      */
-    public static function decodedWithPositions(Node $root, string $source): array
+    public static function decodedWithPositions(Node $root, string $source, bool $kinds = false): array
     {
         $encoder = new self();
+        $encoder->kinds = $kinds;
         $tree = $encoder->encodeReleasing($root, $source);
         self::decodedArray($tree);
 
@@ -266,12 +379,17 @@ final class TreeEncoder
      * read-back of its own candidate: one integer per node and not an array keeps a 128 KB read-back a third smaller.
      * The children of `$root` are released while it is encoded.
      *
+     * @param \MarkupCarve\Carve\Node $root
+     * @param string $source
+     * @param bool $kinds Node kinds as `NodeType` cases, the form the writer compares.
+     *
      * @return array<string, mixed>
      */
-    public static function decodedWithOffsets(Node $root, string $source): array
+    public static function decodedWithOffsets(Node $root, string $source, bool $kinds = false): array
     {
         $encoder = new self();
         $encoder->offsetsOnly = true;
+        $encoder->kinds = $kinds;
         $tree = $encoder->encodeReleasing($root, $source);
         self::decodedArray($tree);
 

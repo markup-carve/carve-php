@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -16,6 +17,11 @@ use MarkupCarve\Carve\Resolve\TableGrid;
  */
 trait TableWriterRules2
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT = [NodeType::TableHead, NodeType::TableBody, NodeType::TableFoot];
+
     /**
      * C2-W-002, C2-W-117: a group the written rows read back as another group, or not at all, is reported, so no
      * group is lost without a report (carve-js `reportUnread`).
@@ -91,7 +97,11 @@ trait TableWriterRules2
     {
         $groups = [];
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $group) {
-            if (!is_array($group) || !in_array($group['type'] ?? '', self::GROUPS, true)) {
+            $type = is_array($group) ? $group['type'] ?? null : null;
+            if (
+                !is_array($group) || !$type instanceof NodeType
+                || !in_array($type, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)
+            ) {
                 continue;
             }
             $children = $this->groupChildren(is_array($group['children'] ?? null) ? $group['children'] : [], "$path/children/$at");
@@ -99,7 +109,7 @@ trait TableWriterRules2
                 return null;
             }
             [$rows, $kinds, $lead] = $children;
-            $groups[] = [(string)$group['type'], count($rows), $at, $rows, $kinds, $lead];
+            $groups[] = [$type->value, count($rows), $at, $rows, $kinds, $lead];
         }
 
         return $groups;
@@ -119,13 +129,13 @@ trait TableWriterRules2
         $kinds = '';
         $lead = null;
         foreach ($children as $r => $row) {
-            if (is_array($row) && ($row['type'] ?? '') === 'comment') {
+            if (is_array($row) && ($row['type'] ?? null) === NodeType::Comment) {
                 $kinds .= 'c';
                 $lead ??= $rows === [] ? $r : null;
 
                 continue;
             }
-            if (!is_array($row) || ($row['type'] ?? '') !== 'table_row') {
+            if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
                 continue;
             }
             if ($this->w->lostAt("$path/children/$r")) {
@@ -148,7 +158,7 @@ trait TableWriterRules2
             return $read;
         }
         foreach ($table->children ?? [] as $group) {
-            if (in_array($group->type, self::GROUPS, true)) {
+            if (in_array($group->kind, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)) {
                 $kinds = '';
                 foreach ($group->children ?? [] as $row) {
                     $kinds .= $row->type === 'table_row' ? 'r' : ($row->type === 'comment' ? 'c' : '');
@@ -217,7 +227,7 @@ trait TableWriterRules2
         if (!self::hasSpanFields($node)) {
             return;
         }
-        $table = TreeDecoder::fromArray(['type' => 'table'] + $node);
+        $table = TreeDecoder::fromArray(['type' => NodeType::Table] + $node);
         if ($table === null) {
             return;
         }
@@ -246,11 +256,11 @@ trait TableWriterRules2
     {
         $width = 0;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $g => $group) {
-            if (!is_array($group) || ($group['type'] ?? '') === 'comment') {
+            if (!is_array($group) || ($group['type'] ?? null) === NodeType::Comment) {
                 continue;
             }
             foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $r => $row) {
-                if (!is_array($row) || ($row['type'] ?? '') !== 'table_row') {
+                if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
                     continue;
                 }
                 $cells = $spans->rows[$path . '/children/' . $g . '/children/' . $r]
@@ -327,7 +337,8 @@ trait TableWriterRules2
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $lastGroup = -1;
         foreach ($children as $g => $group) {
-            if (is_array($group) && in_array($group['type'] ?? '', self::GROUPS, true)) {
+            $type = is_array($group) ? $group['type'] ?? null : null;
+            if (in_array($type, self::KINDS_TABLE_HEAD_TABLE_BODY_TABLE_FOOT, true)) {
                 $lastGroup = $g;
             }
         }
@@ -335,7 +346,7 @@ trait TableWriterRules2
             if (!is_array($group)) {
                 continue;
             }
-            if (($group['type'] ?? '') === 'comment') {
+            if (($group['type'] ?? null) === NodeType::Comment) {
                 $lines[] = $this->commentLine($group, $path . '/children/' . $g);
 
                 continue;
@@ -360,7 +371,7 @@ trait TableWriterRules2
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
         $this->loseGroupFields($group, $path);
         // C2-W-136: beside a body key that `attrs` keeps, no `body-header-rows` is made and the marks stay.
-        $bodyHeaders = ($group['type'] ?? '') === 'table_body' && !$this->keepsBodyKey ? self::leadingHeaderRows($items) : 0;
+        $bodyHeaders = ($group['type'] ?? null) === NodeType::TableBody && !$this->keepsBodyKey ? self::leadingHeaderRows($items) : 0;
         $this->blocked = $this->blockedMarks($items, $path);
         $rowIndex = 0;
         $lastAt = count($items) - 1;
@@ -368,7 +379,7 @@ trait TableWriterRules2
             if (!is_array($item)) {
                 continue;
             }
-            if (($item['type'] ?? '') === 'comment') {
+            if (($item['type'] ?? null) === NodeType::Comment) {
                 // C2-W-135: a comment that ends the last group is kept in it by an empty continuation row, which
                 // stands for the empty continuation rows recorded below the last row.
                 if ($last && $at === $lastAt) {
@@ -381,7 +392,7 @@ trait TableWriterRules2
 
                 continue;
             }
-            $head = ($group['type'] ?? '') === 'table_head';
+            $head = ($group['type'] ?? null) === NodeType::TableHead;
             foreach ($this->row($item, $path . '/children/' . $at, $head, $rowIndex < $bodyHeaders) as $line) {
                 $lines[] = $line;
             }
@@ -399,7 +410,7 @@ trait TableWriterRules2
     {
         foreach (['attrs', 'lang', 'dir'] as $field) {
             if (isset($group[$field])) {
-                $this->w->lose($path, self::typeOf($group), $field);
+                $this->w->lose($path, Kinds::name($group), $field);
             }
         }
     }

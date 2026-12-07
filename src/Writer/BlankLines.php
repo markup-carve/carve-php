@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-021, C2-W-117, C2-W-151: a soft break of a paragraph, a heading or a line of a line block that ends a line
  * holding nothing, or only spaces and tabs, is written as an empty line or as the end of the block, so the tree that
@@ -45,7 +47,7 @@ final class BlankLines
     public static function lose(array $nodes, string $path, State $w): void
     {
         foreach ($nodes as $i => $node) {
-            if (is_array($node) && is_string($node['type'] ?? null)) {
+            if (is_array($node) && ($node['type'] ?? null) instanceof NodeType) {
                 self::node($node, $path . '/' . $i, $w);
             }
         }
@@ -60,8 +62,8 @@ final class BlankLines
      */
     private static function node(array $node, string $path, State $w): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        $holder = isset(self::HOLDERS[$type]);
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $holder = isset(self::HOLDERS[$type->value ?? '']);
         if ($holder) {
             $scan = new self($w);
             $scan->inlines(is_array($node['children'] ?? null) ? $node['children'] : [], $path . '/children');
@@ -74,7 +76,7 @@ final class BlankLines
                 continue;
             }
             $at = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key);
-            if (is_string($value['type'] ?? null)) {
+            if (($value['type'] ?? null) instanceof NodeType) {
                 self::node($value, $at, $w);
             } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
                 self::lose($value, $at, $w);
@@ -94,18 +96,18 @@ final class BlankLines
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? '';
-            if ($type === 'soft_break') {
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {
                     $this->w->lose($at, 'soft_break', null);
                 }
                 $this->blank = true;
                 $this->pending = $at;
-            } elseif ($type === 'hard_break') {
+            } elseif ($type === NodeType::HardBreak) {
                 $this->blank = true;
                 $this->pending = null;
-            } elseif ($type === 'text') {
+            } elseif ($type === NodeType::Text) {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
                 if (trim($value, " \t") !== '') {
                     $this->filled();

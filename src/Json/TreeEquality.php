@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use HashContext;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * C2-A-161, C2-A-162: whether two trees, as decoded JSON arrays, are the same document.
@@ -86,7 +88,8 @@ final class TreeEquality
     public static function fingerprintParts(array $tree, array $stop): array
     {
         $type = $tree['type'] ?? null;
-        if (!is_string($type)) {
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
+        if ($type === null) {
             return [self::fingerprint($tree), []];
         }
         $context = hash_init('xxh128');
@@ -161,8 +164,10 @@ final class TreeEquality
         if (!isset($a['children']) && self::identicalLeaves($a, $b)) {
             return true;
         }
-        $typeA = is_string($a['type'] ?? null) ? $a['type'] : null;
-        $typeB = is_string($b['type'] ?? null) ? $b['type'] : null;
+        $typeA = $a['type'] ?? null;
+        $typeA = $typeA instanceof NodeType ? $typeA->value : (is_string($typeA) ? $typeA : null);
+        $typeB = $b['type'] ?? null;
+        $typeB = $typeB instanceof NodeType ? $typeB->value : (is_string($typeB) ? $typeB : null);
         if ($typeA === 'table') {
             $marksA = self::hasSpanMarks($a);
         }
@@ -203,10 +208,12 @@ final class TreeEquality
         if (isset($a['children']) || isset($b['children'])) {
             return false;
         }
-        if (is_string($a['type'] ?? null)) {
+        $typeA = $a['type'] ?? null;
+        if ($typeA instanceof NodeType || is_string($typeA)) {
             unset($a['pos']);
         }
-        if (is_string($b['type'] ?? null)) {
+        $typeB = $b['type'] ?? null;
+        if ($typeB instanceof NodeType || is_string($typeB)) {
             unset($b['pos']);
         }
 
@@ -248,7 +255,8 @@ final class TreeEquality
 
             return;
         }
-        $type = is_string($value['type'] ?? null) ? $value['type'] : null;
+        $type = $value['type'] ?? null;
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
         if ($type === 'table') {
             $spanMarks = self::hasSpanMarks($value);
         }
@@ -259,6 +267,8 @@ final class TreeEquality
             $item = $value[$name];
             if (is_string($item)) {
                 $buffer .= 's:' . strlen($item) . ':"' . $item . '";';
+            } elseif ($item instanceof NodeType) {
+                $buffer .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
             } else {
                 self::feed($context, $buffer, $item, $spanMarks);
             }
@@ -304,6 +314,8 @@ final class TreeEquality
                 $own = $own || $name === 'children';
                 if (is_string($item)) {
                     $stream .= 's:' . strlen($item) . ':"' . $item . '";';
+                } elseif ($item instanceof NodeType) {
+                    $stream .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
                 } else {
                     self::feed($context, $stream, $item, $spanMarks);
                 }
@@ -313,7 +325,8 @@ final class TreeEquality
             $stream .= 'l' . count($item) . ':';
             foreach ($item as $k => $child) {
                 $childType = is_array($child) ? $child['type'] ?? null : null;
-                if (is_array($child) && is_string($childType) && !isset($stop[$childType]) && is_array($child['children'] ?? null)) {
+                $childType = $childType instanceof NodeType ? $childType->value : (is_string($childType) ? $childType : null);
+                if (is_array($child) && $childType !== null && !isset($stop[$childType]) && is_array($child['children'] ?? null)) {
                     self::feedParts($context, $stream, $child, $childType, $spanMarks, $path . '/children/' . $k, $stop, $ranges);
                 } elseif (is_string($child)) {
                     $own = true;
@@ -385,7 +398,8 @@ final class TreeEquality
     {
         $text = false;
         foreach ($list as $item) {
-            $isText = is_array($item) && ($item['type'] ?? null) === 'text';
+            $kind = is_array($item) ? $item['type'] ?? null : null;
+            $isText = $kind === NodeType::Text || $kind === 'text';
             if ($isText && $text) {
                 return true;
             }
@@ -406,12 +420,13 @@ final class TreeEquality
     public static function normalize(mixed $value, bool $spanMarks = false): mixed
     {
         if (!is_array($value)) {
-            return $value;
+            return $value instanceof NodeType ? $value->value : $value;
         }
         if (array_is_list($value)) {
             return array_map(static fn (mixed $item): mixed => self::normalize($item, $spanMarks), self::coalesced($value));
         }
-        $type = is_string($value['type'] ?? null) ? $value['type'] : null;
+        $type = $value['type'] ?? null;
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
         if ($type === 'table') {
             $spanMarks = self::hasSpanMarks($value);
         }
@@ -463,8 +478,8 @@ final class TreeEquality
         $last = -1;
         foreach ($list as $item) {
             if (
-                $last >= 0 && is_array($item) && ($item['type'] ?? null) === 'text'
-                && is_array($out[$last]) && ($out[$last]['type'] ?? null) === 'text'
+                $last >= 0 && is_array($item) && Kinds::name($item) === 'text'
+                && is_array($out[$last]) && Kinds::name($out[$last]) === 'text'
             ) {
                 $out[$last]['value'] = self::str($out[$last]['value'] ?? '') . self::str($item['value'] ?? '');
 
@@ -494,7 +509,7 @@ final class TreeEquality
         foreach (self::listOf($table) as $group) {
             foreach (self::listOf($group) as $row) {
                 foreach (self::listOf($row) as $cell) {
-                    if (is_array($cell) && ($cell['type'] ?? null) === 'table_cell' && isset($cell['span'])) {
+                    if (is_array($cell) && Kinds::name($cell) === 'table_cell' && isset($cell['span'])) {
                         return true;
                     }
                 }

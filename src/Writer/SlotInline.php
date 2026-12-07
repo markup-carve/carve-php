@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * One inline node of the text that stands for the blocks of a caption or a cell (`FlatSlots`).
  *
@@ -11,7 +13,7 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class SlotInline
 {
-    public readonly string $type;
+    public readonly ?NodeType $type;
 
     /**
      * The value of a text.
@@ -29,23 +31,23 @@ final class SlotInline
      */
     public function __construct(public readonly array $node, public readonly ?string $path)
     {
-        $this->type = Inline::str($node, 'type');
-        $this->value = $this->type === 'text' ? Inline::str($node, 'value') : '';
+        $this->type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $this->value = $this->type === NodeType::Text ? Inline::str($node, 'value') : '';
     }
 
     public static function text(string $value): self
     {
-        return new self(['type' => 'text', 'value' => $value], null);
+        return new self(['type' => NodeType::Text, 'value' => $value], null);
     }
 
     public function isMadeText(): bool
     {
-        return $this->path === null && $this->type === 'text';
+        return $this->path === null && $this->type === NodeType::Text;
     }
 
     public function isBreak(): bool
     {
-        return $this->type === 'soft_break' || $this->type === 'hard_break';
+        return $this->type === NodeType::SoftBreak || $this->type === NodeType::HardBreak;
     }
 
     /**
@@ -53,6 +55,6 @@ final class SlotInline
      */
     public function endsLine(): bool
     {
-        return $this->isBreak() || ($this->type === 'comment' && ($this->node['form'] ?? null) !== 'braced');
+        return $this->isBreak() || ($this->type === NodeType::Comment && ($this->node['form'] ?? null) !== 'braced');
     }
 }

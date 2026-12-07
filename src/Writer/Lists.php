@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The markers of a list (C2-W-042 to C2-W-045) and whether two lists would read as one (C2-W-028).
  *
@@ -11,6 +13,11 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class Lists
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LIST_LIST = [NodeType::ListNode, NodeType::ListNode];
+
     /**
      * C2-B-036: a number marker has at most nine digits.
      *
@@ -112,12 +119,12 @@ final class Lists
         }
         $children = is_array($item['children'] ?? null) ? $item['children'] : [];
         $first = $children[0] ?? null;
-        if (!is_array($first) || ($first['type'] ?? null) !== 'paragraph') {
+        if (!is_array($first) || ($first['type'] ?? null) !== NodeType::Paragraph) {
             return false;
         }
         $text = '';
         foreach (is_array($first['children'] ?? null) ? $first['children'] : [] as $inline) {
-            if (!is_array($inline) || ($inline['type'] ?? null) !== 'text') {
+            if (!is_array($inline) || ($inline['type'] ?? null) !== NodeType::Text) {
                 break;
             }
             $text .= Inline::strOr($inline, 'value', '');
@@ -193,11 +200,11 @@ final class Lists
      */
     public static function sameKind(array $a, array $b): bool
     {
-        $types = [Inline::str($a, 'type'), Inline::str($b, 'type')];
-        if ($types[0] === 'definition_list') {
-            return $types[1] === 'definition_list';
+        $types = [Kinds::of($a), Kinds::of($b)];
+        if ($types[0] === NodeType::DefinitionList) {
+            return $types[1] === NodeType::DefinitionList;
         }
-        if ($types !== ['list', 'list']) {
+        if ($types !== self::KINDS_LIST_LIST) {
             return false;
         }
         $ma = is_array($a['marker'] ?? null) ? $a['marker'] : [];

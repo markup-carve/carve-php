@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
@@ -502,7 +503,7 @@ trait WriteBareEscapeChecks
             if (!is_array($child)) {
                 continue;
             }
-            if (is_string($child['type'] ?? null) && isset(TreeNode::INLINE_PARENTS[$child['type']])) {
+            if (($child['type'] ?? null) instanceof NodeType && isset(TreeNode::INLINE_PARENTS[$child['type']->value])) {
                 $leaves[] = $child;
             } else {
                 array_push($leaves, ...$this->leafBlocks($child));
@@ -527,12 +528,12 @@ trait WriteBareEscapeChecks
             $opens = $start >= 0 && (($text[$start] ?? '') === '['
                 || (($text[$start + 1] ?? '') === '[' && in_array($text[$start] ?? '', ['!', '^'], true)));
             if ($opens) {
-                $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+                $type = Kinds::name($node);
                 $counts[$type] = ($counts[$type] ?? 0) + 1;
             }
         }
         foreach ($this->descendants($tree) as $node) {
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $type = Kinds::name($node);
             if (isset($counts[$type])) {
                 $counts[$type]--;
             }
@@ -557,7 +558,7 @@ trait WriteBareEscapeChecks
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? '') !== 'text') {
+            if (($node['type'] ?? null) !== NodeType::Text) {
                 $found[] = $node;
             }
             foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {

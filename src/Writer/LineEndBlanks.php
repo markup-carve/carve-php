@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
  * write is compared with: a parse never gives them. Mirrors carve-js `write-trim.ts`.
@@ -156,18 +158,18 @@ final class LineEndBlanks
      */
     private static function node(array $node, string $path, array $formats, array &$removed): ?array
     {
-        $type = $node['type'] ?? null;
-        if ($type === 'text') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::Text) {
             return null;
         }
-        $holder = is_string($type) && isset(self::LINE_HOLDERS[$type]);
+        $holder = $type !== null && isset(self::LINE_HOLDERS[$type->value]);
         $any = false;
         foreach ($node as $key => $value) {
             if ($key === 'type' || !is_array($value) || $value === []) {
                 continue;
             }
             $slot = $path . '/' . $key;
-            if (is_string($value['type'] ?? null)) {
+            if (($value['type'] ?? null) instanceof NodeType) {
                 $changed = self::node($value, $slot, $formats, $removed);
                 if ($changed !== null) {
                     $node[$key] = $changed;
@@ -176,10 +178,10 @@ final class LineEndBlanks
 
                 continue;
             }
-            if (!array_is_list($value) || !is_array($value[0]) || !is_string($value[0]['type'] ?? null)) {
+            if (!array_is_list($value) || !is_array($value[0]) || !(($value[0]['type'] ?? null) instanceof NodeType)) {
                 continue;
             }
-            $changed = $type === 'table' && $key === 'children'
+            $changed = $type === NodeType::Table && $key === 'children'
                 ? self::cells($node, $value, $slot, $path, $formats, $removed)
                 : self::list($value, $slot, $holder && $key === 'children', $formats, $removed);
             if ($changed !== null) {
@@ -234,7 +236,7 @@ final class LineEndBlanks
         if (array_intersect_key($text, array_flip(self::KEEPING_FIELDS)) !== []) {
             return null;
         }
-        $endsLine = $after === null ? $atLineEnd : is_array($after) && ($after['type'] ?? null) === 'soft_break';
+        $endsLine = $after === null ? $atLineEnd : is_array($after) && ($after['type'] ?? null) === NodeType::SoftBreak;
         if (!$endsLine) {
             return null;
         }
@@ -267,7 +269,7 @@ final class LineEndBlanks
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? null) !== 'text') {
+            if (($child['type'] ?? null) !== NodeType::Text) {
                 $changed = self::node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;

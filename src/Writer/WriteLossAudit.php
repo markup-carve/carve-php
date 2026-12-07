@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
@@ -91,7 +92,7 @@ trait WriteLossAudit
      */
     public function writeBlocksWithDiagnostics(array $blocks, array $options = []): WriteResult
     {
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => array_values($blocks)];
+        $document = ['type' => NodeType::Document, 'astVersion' => '2.0', 'children' => (new Kinds())->blocks(array_values($blocks))];
 
         $result = $this->writeWithDiagnostics($document, null, $options);
 
@@ -200,7 +201,7 @@ trait WriteLossAudit
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
         ));
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = TreeEncoder::decodedForWriter($parsed->tree, kinds: true);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         // The read-back parser may need the same memory as the initial parse.
@@ -255,10 +256,10 @@ trait WriteLossAudit
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? '') === 'abbreviation_def' && is_string($node['key'] ?? null)) {
+            if (($node['type'] ?? null) === NodeType::AbbreviationDef && is_string($node['key'] ?? null)) {
                 $w->abbreviations[$node['key']] ??= Inline::str($node, 'expansion');
             }
-            if (($node['type'] ?? '') === 'link_reference_definition' && is_string($node['key'] ?? null)) {
+            if (($node['type'] ?? null) === NodeType::LinkReferenceDefinition && is_string($node['key'] ?? null)) {
                 $w->labels[$node['key']] = true;
             }
             if (is_array($node['children'] ?? null)) {
@@ -284,20 +285,20 @@ trait WriteLossAudit
                 continue;
             }
             $here = $path . '/' . $at;
-            if (!is_string($node['type'] ?? null)) {
+            if (!(($node['type'] ?? null) instanceof NodeType)) {
                 $this->fieldLosses($node, $here, $w);
 
                 continue;
             }
             $type = $node['type'];
-            foreach (self::UNSPELLED_FIELDS[$type] ?? [] as $field) {
+            foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
                 if (isset($node[$field])) {
-                    $w->lose($here, $type, $field);
+                    $w->lose($here, $type->value, $field);
                 }
             }
             // C2-W-117: an atom that hosts no attribute block reports one of its fields (`Inline::loseAtomAttributes()`).
-            if (isset($node['dir']) && !(isset(Inline::NO_HOSTS[$type]) && (isset($node['attrs']) || isset($node['lang'])))) {
-                $w->lose($here, $type, 'dir');
+            if (isset($node['dir']) && !(isset(Inline::NO_HOSTS[$type->value]) && (isset($node['attrs']) || isset($node['lang'])))) {
+                $w->lose($here, $type->value, 'dir');
             }
             foreach ($node as $field => $value) {
                 if (is_array($value) && !isset(self::UNWALKED_FIELDS[$field])) {
@@ -332,7 +333,8 @@ trait WriteLossAudit
             if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
                 $node = $this->nodeAt($tree, substr($at, 0, -6));
                 $value = $node['value'] ?? null;
-                $multilineCode = $multilineCode || (($node['type'] ?? null) === 'code' && is_string($value) && str_contains($value, "\n"));
+                $multilineCode = $multilineCode || (($node['type'] ?? null) === NodeType::Code && is_string($value)
+                    && str_contains($value, "\n"));
             }
             $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
@@ -344,7 +346,7 @@ trait WriteLossAudit
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions), kinds: true);
         unset($read['srcByteLength'], $read['stages']);
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
@@ -406,7 +408,7 @@ trait WriteLossAudit
                 if ($this->unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
                     continue;
                 }
-                $isText = ($child['type'] ?? null) === 'text';
+                $isText = ($child['type'] ?? null) === NodeType::Text;
                 if ($isText && $previousText) {
                     continue;
                 }
@@ -428,7 +430,7 @@ trait WriteLossAudit
     private function unreadReferenceChildWasOmitted(array $child, string $path, array $lost): bool
     {
         return ($lost[$path] ?? false)
-            || (($child['type'] ?? null) === 'text' && ($child['value'] ?? null) === '' && isset($lost[$path . '/value']));
+            || (($child['type'] ?? null) === NodeType::Text && ($child['value'] ?? null) === '' && isset($lost[$path . '/value']));
     }
 
     /**
@@ -437,7 +439,7 @@ trait WriteLossAudit
      */
     private function referenceKeyChanged(array $expected, array $read): bool
     {
-        return ($expected['type'] ?? null) === 'link'
+        return ($expected['type'] ?? null) === NodeType::Link
             && in_array($expected['refForm'] ?? null, ['collapsed', 'shortcut'], true)
             && $expected['refForm'] === ($read['refForm'] ?? null)
             && is_string($expected['key'] ?? null)
@@ -457,7 +459,7 @@ trait WriteLossAudit
             return $written;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions), kinds: true);
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $lost = [];
         foreach ($written->diagnostics as $entry) {
@@ -474,7 +476,7 @@ trait WriteLossAudit
      */
     private function hasCollapsedReference(array $node): bool
     {
-        if (($node['type'] ?? null) === 'link' && in_array($node['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
+        if (($node['type'] ?? null) === NodeType::Link && in_array($node['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
             return true;
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
@@ -507,7 +509,8 @@ trait WriteLossAudit
         if ($lost[$path] ?? false) {
             return;
         }
-        $type = is_string($expected['type'] ?? null) ? $expected['type'] : '';
+        $type = Kinds::of($expected);
+        $name = $type->value ?? '';
         $kept = $this->keptChildren($expected, $path, $lost);
         $pruned = $expected;
         if (isset($pruned['children'])) {
@@ -516,10 +519,10 @@ trait WriteLossAudit
         if ($read !== null && TreeEquality::equal($pruned, $read)) {
             return;
         }
-        if ($read === null || !isset(self::UNREAD_CONTAINERS[$type]) || ($read['type'] ?? null) !== $type) {
+        if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || ($read['type'] ?? null) !== $type) {
             // A leaf that holds a loss differs by that loss alone.
-            if ($read === null || isset(self::UNREAD_CONTAINERS[$type]) || !isset($below[$path])) {
-                $w->lose($path, $type, null);
+            if ($read === null || isset(self::UNREAD_CONTAINERS[$name]) || !isset($below[$path])) {
+                $w->lose($path, $name, null);
             }
 
             return;
@@ -529,13 +532,13 @@ trait WriteLossAudit
         // A field that reads back otherwise is that field's loss; the children are compared on.
         foreach ($this->changedFields($pruned, $read) as $field) {
             if (!isset($below[$path . '/' . $field])) {
-                $w->lose($path, $type, $field);
+                $w->lose($path, $name, $field);
             }
         }
         if ($detectExtra && count($readChildren) > count($kept)) {
             // A lost field can split the containing block into additional blocks. The field report alone does not
             // describe the resulting structural loss (C2-W-117).
-            $w->lose($path, $type, null);
+            $w->lose($path, $name, null);
 
             return;
         }

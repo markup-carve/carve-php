@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-125 case five: the brackets of link text without a partner there, which the rounds write bare in their first
  * round only (carve-js `loneLinkBrackets`, `linkFallback`).
@@ -38,7 +40,7 @@ final class LinkFallback
      */
     private static function walk(array $node, string $path, array &$out, array &$links): void
     {
-        if (($node['type'] ?? null) === 'link') {
+        if (($node['type'] ?? null) === NodeType::Link) {
             $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
             self::scan(self::written($node, $path), $scan);
             foreach ([...$scan['lone'], ...$scan['open']] as $place) {
@@ -62,7 +64,7 @@ final class LinkFallback
         foreach ($nodes as $at => $node) {
             $at = (string)$at;
             $type = $node['type'] ?? null;
-            if ($type === 'text') {
+            if ($type === NodeType::Text) {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
                 $length = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $length; $i += 1 + strcspn($value, '[]', $i + 1)) {
@@ -76,7 +78,7 @@ final class LinkFallback
                         $scan['loneCount']++;
                     }
                 }
-            } elseif ($type === 'link') {
+            } elseif ($type === NodeType::Link) {
                 $inner = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
                 self::scan(self::written($node, $at), $inner);
                 $scan['loneCount'] += max(0, $inner['loneCount'] - $scan['size']);
@@ -90,7 +92,7 @@ final class LinkFallback
                     }
                     $scan['size'] += $inner['size'];
                 }
-            } elseif ($type !== 'citation_group') {
+            } elseif ($type !== NodeType::CitationGroup) {
                 self::scan(self::written($node, $at), $scan);
             }
         }
@@ -128,7 +130,7 @@ final class LinkFallback
      */
     private static function written(array $node, string $path): array
     {
-        if (($node['type'] ?? null) !== 'ruby') {
+        if (($node['type'] ?? null) !== NodeType::Ruby) {
             return self::listed($node['children'] ?? null, $path . '/children/');
         }
         $nodes = [];

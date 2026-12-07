@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -17,6 +18,11 @@ use MarkupCarve\Carve\Node;
  */
 final class CompareSession
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_TEXT_PARAGRAPH_CELL_PARAGRAPH_LINE = [NodeType::Text, NodeType::Paragraph, NodeType::CellParagraph, NodeType::Line];
+
     /**
      * @var array<string, array{array<string, true>, array<string, mixed>}>|null
      */
@@ -47,25 +53,33 @@ final class CompareSession
     /**
      * The inline nodes that close with a mark, not a bracket.
      *
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const CLOSING_MARK_NODES = [
-        'superscript', 'subscript', 'emphasis', 'strong', 'underline', 'strike', 'highlight', 'insert', 'delete',
+        NodeType::Superscript,
+        NodeType::Subscript,
+        NodeType::Emphasis,
+        NodeType::Strong,
+        NodeType::Underline,
+        NodeType::Strike,
+        NodeType::Highlight,
+        NodeType::Insert,
+        NodeType::Delete,
     ];
 
     /**
      * An unexpected block container can hide more unexpected openers in its descendants.
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const BLOCK_CONTAINERS = [
-        'div',
-        'admonition',
-        'block_quote',
-        'list',
-        'list_item',
-        'definition_list',
-        'definition_description',
+        NodeType::Div,
+        NodeType::Admonition,
+        NodeType::BlockQuote,
+        NodeType::ListNode,
+        NodeType::ListItem,
+        NodeType::DefinitionList,
+        NodeType::DefinitionDescription,
     ];
 
     /**
@@ -171,7 +185,7 @@ final class CompareSession
 
         $parsed = $this->parse($source, $parseOptions, $scope);
         HeapPages::release();
-        $tree = TreeEncoder::decodedWithOffsets($parsed, $source);
+        $tree = TreeEncoder::decodedWithOffsets($parsed, $source, kinds: true);
         if ($memo && strlen($source) <= self::KEPT_SOURCE_BYTES) {
             $this->keepTree($source, $tree);
         }
@@ -226,7 +240,7 @@ final class CompareSession
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
             $type = $node['type'] ?? null;
-            if ($type === 'link_reference_definition' || $type === 'abbreviation_def') {
+            if ($type === NodeType::LinkReferenceDefinition || $type === NodeType::AbbreviationDef) {
                 return true;
             }
             foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
@@ -456,8 +470,8 @@ final class CompareSession
     private function noteAttached(array $node, array &$attached): void
     {
         $start = ($node['attrs'] ?? []) !== [] ? TreeEncoder::offsets($node['pos'] ?? null)[0] ?? null : null;
-        if ($start !== null && is_string($node['type'] ?? null)) {
-            $attached[$node['type'] . "\0" . $start] = true;
+        if ($start !== null && ($node['type'] ?? null) instanceof NodeType) {
+            $attached[$node['type']->value . "\0" . $start] = true;
         }
     }
 
@@ -507,14 +521,14 @@ final class CompareSession
             }
             $unexpected = $this->noteNode($node, $text, $actual, $openers, $expected);
             $this->noteAttached($node, $attached);
-            if ($unexpected && !in_array($node['type'] ?? '', self::BLOCK_CONTAINERS, true)) {
+            if ($unexpected && !in_array($node['type'] ?? null, self::BLOCK_CONTAINERS, true)) {
                 // An inline construct consumes its source. A block container still exposes its nested
                 // openers to the same kind round.
                 continue;
             }
             if ($unexpected) {
                 $opened = TreeEncoder::offsets($node['pos'] ?? null)[0] ?? null;
-            } elseif ($lines && $opened !== null && ($node['type'] ?? '') === 'paragraph') {
+            } elseif ($lines && $opened !== null && ($node['type'] ?? null) === NodeType::Paragraph) {
                 $this->notePlainLine($node, $opened, $text, $openers);
             }
             foreach (array_reverse(is_array($node['children'] ?? null) ? $node['children'] : []) as $child) {
@@ -539,10 +553,10 @@ final class CompareSession
         if ($pos === null) {
             return false;
         }
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         [$start, $end] = $pos;
-        $actual[$type . "\0" . $start] = $end;
-        if (in_array($type, ['text', 'paragraph', 'cell_paragraph', 'line'], true)) {
+        $actual[($type->value ?? '') . "\0" . $start] = $end;
+        if (in_array($type, self::KINDS_TEXT_PARAGRAPH_CELL_PARAGRAPH_LINE, true)) {
             return false;
         }
         $shift = $this->openerShift($node, $type) + $this->orderedShift($type, $text['source'], $start);
@@ -605,13 +619,13 @@ final class CompareSession
             }
             $owner = is_array($owner) ? ($owner[ctype_digit($key) ? (int)$key : $key] ?? null) : null;
         }
-        if (!is_array($owner) || !in_array($owner['type'] ?? '', self::CLOSING_MARK_NODES, true)) {
+        if (!is_array($owner) || !in_array($owner['type'] ?? null, self::CLOSING_MARK_NODES, true)) {
             return false;
         }
         $children = is_array($owner['children'] ?? null) ? $owner['children'] : [];
         $index = (int)substr($path, $cut + 10);
         $text = $children[$index] ?? null;
-        $value = is_array($text) && ($text['type'] ?? '') === 'text' && is_string($text['value'] ?? null) ? $text['value'] : '';
+        $value = is_array($text) && ($text['type'] ?? null) === NodeType::Text && is_string($text['value'] ?? null) ? $text['value'] : '';
 
         return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
     }
@@ -619,15 +633,15 @@ final class CompareSession
     /**
      * C2-W-088, C2-W-090: an ordered marker reports its delimiter, the line kind it is escaped at.
      *
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $source
      * @param int $start
      *
      * @return int
      */
-    private function orderedShift(string $type, string $source, int $start): int
+    private function orderedShift(?NodeType $type, string $source, int $start): int
     {
-        if ($type !== 'list_item') {
+        if ($type !== NodeType::ListItem) {
             return 0;
         }
         $digits = strspn($source, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $start);
@@ -639,18 +653,18 @@ final class CompareSession
      * Where in a reported node its opener takes the backslash, counted from its first character.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      */
-    private function openerShift(array $node, string $type): int
+    private function openerShift(array $node, ?NodeType $type): int
     {
         // C2-W-125 case five: an inline footnote is kept from forming by its bracket, not its caret. C2-W-090: so is
         // an image whose bracket is text; one whose bracket opens a node takes the backslash on its `!`.
         // C2-W-090, C2-W-099: a literal or a math span takes the backslash on its backtick, behind its sigils, and a
         // hyphen run before its second hyphen.
         return match ($type) {
-            'inline_footnote', 'image', 'literal_inline' => 1,
-            'smart_punctuation' => (int)in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true),
-            'math' => ($node['display'] ?? false) === true ? 2 : 1,
+            NodeType::InlineFootnote, NodeType::Image, NodeType::LiteralInline => 1,
+            NodeType::SmartPunctuation => (int)in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true),
+            NodeType::Math =>($node['display'] ?? false) === true ? 2 : 1,
             default => 0,
         };
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
@@ -19,6 +20,17 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 trait TextContextRules3
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LINK_IMAGE_AND_3 = [
+        NodeType::Link,
+        NodeType::Image,
+        NodeType::Span,
+        NodeType::InlineFootnote,
+        NodeType::InlineExtension,
+    ];
+
     /**
      * The marks of one text for `heldMarks()`, between the characters `$edge` before it and `$behind` after it.
      *
@@ -130,7 +142,7 @@ trait TextContextRules3
      * across a text bracket is marked false: the reader may pair the bracket's content first, so the read-back decides.
      *
      * @param string $text
-     * @param array<int, string> $types
+     * @param array<int, \MarkupCarve\Carve\Ast\NodeType|null> $types
      * @param array<int, array<mixed>> $nodes
      * @param \Closure(int): bool|null $braced Whether the mark at an offset behind a `{` is the mark of a braced opener.
      * @param string $behind The character written behind the text, read for flanking and runs only.
@@ -155,7 +167,7 @@ trait TextContextRules3
             $ch = $text[$at];
             if ($ch === "\0") {
                 $before = Chars::before($text, $at);
-                $this->pairNode($types[$at] ?? '', $nodes[$at] ?? [], $open, $paired, $inner, $at, $bracket, $before);
+                $this->pairNode($types[$at] ?? null, $nodes[$at] ?? [], $open, $paired, $inner, $at, $bracket, $before);
 
                 continue;
             }
@@ -198,7 +210,7 @@ trait TextContextRules3
     }
 
     /**
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param array<mixed> $node
      * @param array<string, array<int>> $open
      * @param array<string, array<int, bool>> $paired
@@ -208,7 +220,7 @@ trait TextContextRules3
      * @param int $before The byte before the node.
      */
     private function pairNode(
-        string $type,
+        ?NodeType $type,
         array $node,
         array &$open,
         array &$paired,
@@ -219,7 +231,10 @@ trait TextContextRules3
     ): void {
         // A bracketed node bounds the delimiter stack. Its marks cannot close
         // a pair opened in text outside its bracketed spelling.
-        if (isset(self::WHOLE[$type]) || in_array($type, ['link', 'image', 'span', 'inline_footnote', 'inline_extension'], true)) {
+        if (
+            $type === null || isset(self::WHOLE[$type->value])
+            || in_array($type, self::KINDS_LINK_IMAGE_AND_3, true)
+        ) {
             return;
         }
         $closes = !$this->opensOnly($node, $before);
@@ -231,7 +246,7 @@ trait TextContextRules3
                 $inner[$mark] = $at;
             }
             $own = $closes && $before !== ord($mark)
-                && (($mark === '*' && $type === 'strong') || ($mark === '/' && $type === 'emphasis'));
+                && (($mark === '*' && $type === NodeType::Strong) || ($mark === '/' && $type === NodeType::Emphasis));
             if ($open[$mark] !== [] && ($held && ($before !== ord($mark) || $this->braceHolds($node, $mark)) || $own)) {
                 $from = array_pop($open[$mark]);
                 // C2-I-060: behind a text `{` the node's own opener is a braced one, which closes nothing; the read-back
@@ -634,8 +649,8 @@ trait TextContextRules3
      */
     private function braceHolds(array $node, string $mark): bool
     {
-        $type = $node['type'] ?? '';
-        if (($type !== 'emphasis' || $mark !== '/') && ($type !== 'strong' || $mark !== '*')) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
             return true;
         }
 
@@ -655,7 +670,8 @@ trait TextContextRules3
             return true;
         }
         $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        $value = is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text
+            && is_string($first['value'] ?? null) ? $first['value'] : '';
 
         return $value !== '' && Chars::isWord(Chars::at($value, 0));
     }

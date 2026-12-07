@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -14,6 +15,17 @@ use MarkupCarve\Carve\Inline\InlineRunner;
  */
 trait InlineRules7
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_TEXT_SOFT_BREAK_AND_3 = [
+        NodeType::Text,
+        NodeType::SoftBreak,
+        NodeType::HardBreak,
+        NodeType::Link,
+        NodeType::InlineFootnote,
+    ];
+
     /**
      * Pair brackets in text across emphasis and other unbracketed nodes. Nested bracketed constructs own their pairs.
      * C2-W-094: a pair inside one text that forms a construct of its own (its label resolves, a link tail, label or
@@ -82,9 +94,9 @@ trait InlineRules7
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? '';
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
             // A text of its value alone, as most are.
-            if ($type === 'text' && count($node) === 2 && is_string($node['value'] ?? null)) {
+            if ($type === NodeType::Text && count($node) === 2 && is_string($node['value'] ?? null)) {
                 if (str_contains($node['value'], '}')) {
                     return true;
                 }
@@ -92,7 +104,7 @@ trait InlineRules7
                 continue;
             }
             if (
-                !in_array($type, ['text', 'soft_break', 'hard_break', 'link', 'inline_footnote'], true)
+                !in_array($type, self::KINDS_TEXT_SOFT_BREAK_AND_3, true)
                 || isset($node['attrs']) || self::holds($node, '}', 'children')
                 || (is_array($node['children'] ?? null) && self::mayWriteBrace($node['children']))
             ) {
@@ -148,13 +160,13 @@ trait InlineRules7
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? '';
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
             $key = $base . '/' . $at;
             $walk['last'] = $key;
-            if ($type === 'text') {
+            if ($type === NodeType::Text) {
                 $value = is_string($node['value'] ?? null) ? $node['value'] : '';
                 self::pairText($value, $key, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
-            } elseif ($type === 'ruby') {
+            } elseif ($type === NodeType::Ruby) {
                 // C2-A-175: pair text stands in the bracket around the ruby, each base before its annotation.
                 foreach (self::rubyTexts($node, $key) as $at => $texts) {
                     self::pairWalk($texts, $at, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
@@ -328,7 +340,7 @@ trait InlineRules7
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if (is_array($node) && ($node['type'] ?? '') === 'link' && self::caretText($node)) {
+            if (is_array($node) && ($node['type'] ?? null) === NodeType::Link && self::caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -338,8 +350,8 @@ trait InlineRules7
         $depth = 0;
         $closers = false;
         foreach ($nodes as $at => $node) {
-            $type = is_array($node) ? ($node['type'] ?? '') : '';
-            if ($type === 'text' && is_string($node['value'] ?? null)) {
+            $type = is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
                 self::scanTextNote($node['value'], $depth, $closers);
             } elseif (isset($caretLinks[$at]) && $closers) {
                 if (!in_array($caretLinks[$at]['refForm'] ?? '', ['collapsed', 'shortcut'], true)) {
@@ -347,7 +359,7 @@ trait InlineRules7
                 }
                 $depth = 0;
                 $closers = false;
-            } elseif ($type !== 'soft_break' && $type !== 'hard_break') {
+            } elseif ($type !== NodeType::SoftBreak && $type !== NodeType::HardBreak) {
                 $depth = 0;
                 $closers = false;
             }
@@ -388,8 +400,9 @@ trait InlineRules7
     {
         $children = $node['children'] ?? null;
 
-        return ($node['type'] ?? '') === 'link' && is_array($children) && count($children) === 1
-            && is_array($children[0] ?? null) && ($children[0]['type'] ?? '') === 'text' && ($children[0]['value'] ?? null) === '^';
+        return ($node['type'] ?? null) === NodeType::Link && is_array($children) && count($children) === 1
+            && is_array($children[0] ?? null) && ($children[0]['type'] ?? null) === NodeType::Text
+            && ($children[0]['value'] ?? null) === '^';
     }
 
     /**

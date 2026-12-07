@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -237,7 +238,7 @@ trait RepairPlannerRules8
         return $this->writer->plan->read(
             'print',
             [$source, $options],
-            static fn (): string => TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $options))),
+            static fn (): string => TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $options), kinds: true)),
         );
     }
 
@@ -262,11 +263,11 @@ trait RepairPlannerRules8
     private static function textLeaves(array $node, string $path, string $leaf, array &$order, array &$leaves): void
     {
         $type = $node['type'] ?? null;
-        if ($type === 'text') {
+        if ($type === NodeType::Text) {
             $order[$path] = count($order);
             $leaves[$path] = $leaf;
         }
-        $inner = in_array($type, self::INLINE_CONTAINERS, true) ? $leaf : $path;
+        $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
             if (is_array($child)) {
                 self::textLeaves($child, $path . '/children/' . $index, $inner, $order, $leaves);
@@ -281,7 +282,7 @@ trait RepairPlannerRules8
      */
     private static function textOrder(array $node, string $path, array &$order): void
     {
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             $order[$path] = count($order);
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
@@ -299,7 +300,7 @@ trait RepairPlannerRules8
      */
     private static function textDifferences(array $expected, ?array $actual, string $path, array &$differences): void
     {
-        if (($expected['type'] ?? '') === 'text') {
+        if (($expected['type'] ?? null) === NodeType::Text) {
             $at = self::firstTextDifference($expected, $actual);
             if ($at !== null) {
                 $differences[$path][$at] = true;
@@ -307,7 +308,7 @@ trait RepairPlannerRules8
 
             return;
         }
-        if ($actual === null || ($expected['type'] ?? '') !== ($actual['type'] ?? '')) {
+        if ($actual === null || ($expected['type'] ?? null) !== ($actual['type'] ?? null)) {
             return;
         }
         $actualChildren = is_array($actual['children'] ?? null) ? $actual['children'] : [];
@@ -326,7 +327,7 @@ trait RepairPlannerRules8
     private static function firstTextDifference(array $expected, ?array $actual): ?int
     {
         $value = is_string($expected['value'] ?? null) ? $expected['value'] : '';
-        $other = ($actual['type'] ?? '') === 'text' && is_string($actual['value'] ?? null) ? $actual['value'] : '';
+        $other = ($actual['type'] ?? null) === NodeType::Text && is_string($actual['value'] ?? null) ? $actual['value'] : '';
         $at = 0;
         $end = min(strlen($value), strlen($other));
         while ($at < $end && $value[$at] === $other[$at]) {

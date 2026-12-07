@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -200,7 +201,7 @@ trait WriteReferenceAndAttributeChecks
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
 
-        return TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions));
+        return TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true);
     }
 
     /**
@@ -429,16 +430,16 @@ trait WriteReferenceAndAttributeChecks
     {
         if ($parts === []) {
             $type = $node['type'] ?? null;
-            if (($type !== 'link' && $type !== 'image') || !isset($node['key'])) {
+            if (($type !== NodeType::Link && $type !== NodeType::Image) || !isset($node['key'])) {
                 return false;
             }
-            if ($type === 'image') {
-                $node = ['type' => 'link', 'key' => $node['key'], 'refForm' => 'full', 'href' => $node['src'] ?? ''];
+            if ($type === NodeType::Image) {
+                $node = ['type' => NodeType::Link, 'key' => $node['key'], 'refForm' => 'full', 'href' => $node['src'] ?? ''];
             }
             $node['children'] = [
-                ['type' => 'text', 'value' => 'x'],
-                ['type' => 'soft_break'],
-                ['type' => 'text', 'value' => $mark],
+                ['type' => NodeType::Text, 'value' => 'x'],
+                ['type' => NodeType::SoftBreak],
+                ['type' => NodeType::Text, 'value' => $mark],
             ];
 
             return true;
@@ -671,7 +672,7 @@ trait WriteReferenceAndAttributeChecks
         foreach ($node as $slot => $value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || (($node['type'] ?? null) === 'include' && $slot === 'children') || !is_array($value)
+                || (($node['type'] ?? null) === NodeType::IncludeNode && $slot === 'children') || !is_array($value)
             ) {
                 continue;
             }

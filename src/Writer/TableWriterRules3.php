@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Generator;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 
 /**
@@ -12,6 +13,16 @@ use MarkupCarve\Carve\Block\TableBuilder;
  */
 trait TableWriterRules3
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE = [
+        NodeType::Code,
+        NodeType::Math,
+        NodeType::LiteralInline,
+        NodeType::RawInline,
+    ];
+
     /**
      * C2-B-169: a backtick of a quoted title can pair with one in a later cell, so a written line splits otherwise.
      *
@@ -86,7 +97,7 @@ trait TableWriterRules3
         }
         foreach ($cells as $at => $char) {
             $next = self::cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
-            $text = is_array($next) && ($next['type'] ?? '') === 'text';
+            $text = is_array($next) && ($next['type'] ?? null) === NodeType::Text;
             if (!ctype_alnum($char) && !($char === '`' && $text)) {
                 return false;
             }
@@ -112,7 +123,7 @@ trait TableWriterRules3
             return false;
         }
         foreach (self::cellInlines($cell) as $child) {
-            $value = is_array($child) && ($child['type'] ?? '') === 'text' ? $child['value'] ?? null : null;
+            $value = is_array($child) && ($child['type'] ?? null) === NodeType::Text ? $child['value'] ?? null : null;
             if (!is_string($value) || preg_match('/[!$]`/', $value) === 1) {
                 return false;
             }
@@ -138,7 +149,7 @@ trait TableWriterRules3
      */
     private static function holdsTick(array $node): bool
     {
-        if (in_array($node['type'] ?? '', ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
+        if (in_array($node['type'] ?? null, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return true;
         }
         if (is_string($node['value'] ?? null) && str_contains($node['value'], '`')) {
@@ -210,7 +221,7 @@ trait TableWriterRules3
         $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
         $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
         $last = end($inlines);
-        $terminalHardBreak = is_array($last) && ($last['type'] ?? '') === 'hard_break';
+        $terminalHardBreak = is_array($last) && ($last['type'] ?? null) === NodeType::HardBreak;
 
         return [$prefix, $this->escapedLead($this->fragments($content, $lines, $path, $terminalHardBreak, $blocks))];
     }
@@ -252,7 +263,7 @@ trait TableWriterRules3
         $first = is_array($blocks[0] ?? null) ? $blocks[0] : [];
         $inlines = is_array($first['children'] ?? null) ? $first['children'] : [];
         foreach ($inlines as $at => $inline) {
-            if (!is_array($inline) || ($inline['type'] ?? '') !== 'text') {
+            if (!is_array($inline) || ($inline['type'] ?? null) !== NodeType::Text) {
                 break;
             }
             if (Inline::str($inline, 'value') !== '') {
@@ -275,11 +286,6 @@ trait TableWriterRules3
         return $valign === '' ? $align : ($align === '' ? '?' : $align) . $valign;
     }
 
-    private static function typeOf(mixed $node): string
-    {
-        return is_array($node) && is_string($node['type'] ?? null) ? $node['type'] : '';
-    }
-
     /**
      * C2-L-036: what the delimited form of a table without rows cannot hold: a head, a foot, a comment, the attributes
      * of a body and what a body holds.
@@ -296,16 +302,15 @@ trait TableWriterRules3
                 continue;
             }
             $at = $path . '/children/' . $g;
-            $type = self::typeOf($group);
-            if ($type !== 'table_body') {
-                $this->w->lose($at, $type, null);
+            if (($group['type'] ?? null) !== NodeType::TableBody) {
+                $this->w->lose($at, Kinds::name($group), null);
 
                 continue;
             }
             $this->loseGroupFields($group, $at);
             foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $e => $entry) {
                 if (is_array($entry)) {
-                    $this->w->lose($at . '/children/' . $e, self::typeOf($entry), null);
+                    $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
                 }
             }
         }
@@ -361,7 +366,7 @@ trait TableWriterRules3
             }
         }
         foreach (is_array($cell['children'] ?? null) ? $cell['children'] : [] as $at => $block) {
-            $this->w->lose($path . '/children/' . $at, self::typeOf($block), null);
+            $this->w->lose($path . '/children/' . $at, Kinds::name($block), null);
         }
     }
 
@@ -378,7 +383,7 @@ trait TableWriterRules3
     {
         $rows = [];
         foreach ($items as $at => $item) {
-            if (is_array($item) && ($item['type'] ?? '') === 'table_row') {
+            if (is_array($item) && ($item['type'] ?? null) === NodeType::TableRow) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }
