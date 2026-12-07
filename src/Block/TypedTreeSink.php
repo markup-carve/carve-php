@@ -169,12 +169,14 @@ final class TypedTreeSink implements Sink
         }
         $this->findings->authored($frame);
         if (isset(TypedFrameBuilder::INLINE_KINDS[$frame->kind])) {
-            $frame->handle = new TypedFrameBuilder($frame, $builder->hardBreaks);
-            $builder->place($frame->handle, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
+            $inline = new TypedFrameBuilder($frame, $builder->hardBreaks);
+            $frame->handle = $inline;
+            $builder->place($inline, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
             if ($frame->kind === Frame::SNIPPET_DEF) {
                 $this->hasSnippetDefinition = true;
                 $this->findings->snippetDefinition($frame);
             }
+            $inline->close($this->leaves);
 
             return;
         }
@@ -223,7 +225,7 @@ final class TypedTreeSink implements Sink
     public function exit(Frame $frame): void
     {
         $builder = array_pop($this->stack);
-        if (!$builder instanceof TypedFrameBuilder || $builder->frame !== $frame) {
+        if (!$builder instanceof TypedFrameBuilder || !$builder->holds($frame)) {
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
@@ -242,7 +244,7 @@ final class TypedTreeSink implements Sink
             }
             (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source)))
                 ->resolve($builder);
-            $children = $this->closedChildren($builder, $this->leaves);
+            $children = $builder->closeChildren($this->leaves);
             $root = new Document(
                 $this->leaves->blockChildren($children),
                 '2.0',
@@ -253,7 +255,7 @@ final class TypedTreeSink implements Sink
             $this->root = $root;
             // The document frame and its builder point at each other; left in place, the cycle holds every closed
             // child until the collector runs.
-            $builder->frame->handle = null;
+            $frame->handle = null;
             $this->recordIncludeFindings();
             $this->findings->finishDefinitions($root);
             $this->findings->duplicateAuthoredIds($root);
@@ -266,20 +268,21 @@ final class TypedTreeSink implements Sink
         }
         if ($frame->kind === Frame::FOOTNOTE) {
             $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
-            if ($parent->frame->kind === Frame::DOCUMENT) {
+            if ($parent->kind === Frame::DOCUMENT) {
                 $this->definitions->addFootnote(Utf8::repairIfNeeded($frame->value), $builder);
             }
         }
         // Titles are inline content too: every container closes once the definitions are known.
         $parent->append($builder, $frame->start);
         $this->findings->authored($frame);
-        $this->findings->definition($frame, $parent->frame->kind === Frame::DOCUMENT);
+        $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
         if ($frame->kind === Frame::DIV) {
             $this->findings->noteFrame($frame);
             if (!$frame->closed) {
                 $this->findings->note($frame, DiagnosticCode::UnclosedContainerFence);
             }
         }
+        $builder->close($this->leaves);
     }
 
     /**
@@ -333,62 +336,6 @@ final class TypedTreeSink implements Sink
         }
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $builder
-     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves The factory of the file the builder was parsed from.
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function closedChildren(TypedFrameBuilder $builder, TypedLeafFactory $leaves): array
-    {
-        return $this->closedList($builder->children, $leaves);
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Block\TypedFrameBuilder> $items
-     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function closedList(array $items, TypedLeafFactory $leaves): array
-    {
-        $children = [];
-        foreach ($items as $child) {
-            $children[] = $child instanceof TypedFrameBuilder ? $this->closePending($child, $child->leaves ?? $leaves) : $child;
-        }
-
-        return $children;
-    }
-
-    private function closePending(TypedFrameBuilder $builder, TypedLeafFactory $leaves): Node
-    {
-        $frame = $builder->frame;
-        if ($builder->inline) {
-            if ($builder->paired === null) {
-                $children = $leaves->plainInline($frame, $builder->hardBreaks);
-            } else {
-                $children = $leaves->drainInline($builder->paired);
-                $builder->paired = null;
-            }
-            $node = $leaves->inlineParent($frame, $children, $builder->generatedId);
-        } elseif ($builder->leaf) {
-            $node = $leaves->withFollowers(
-                $builder->closed ?? $leaves->create($frame),
-                $this->closedChildren($builder, $leaves),
-            );
-            if ($builder->expansion !== null && $node instanceof IncludeNode) {
-                $node = $node->withChildren($leaves->blockChildren($this->closedList($builder->expansion->children, $leaves)));
-            }
-        } else {
-            $node = $leaves->container($frame, $this->closedChildren($builder, $leaves));
-        }
-
-        $frame->handle = $builder->caption === null
-            ? $node : $leaves->withCaption($node, $builder->caption, $frame, $builder->hardBreaks);
-
-        return $frame->handle;
-    }
-
     public function caption(Frame $caption, Frame $parent, Frame $target): void
     {
         $builder = $parent->handle;
@@ -404,6 +351,7 @@ final class TypedTreeSink implements Sink
                 $builder->children[$at] = $child;
                 $target->handle = $child;
             }
+            $child->retain($target);
             $figure = NodeType::tryFrom($target->node) === NodeType::FigureGroup;
             if ($figure || ($target->kind === Frame::TABLE && $target->delimited === '')) {
                 array_push($child->children, ...$this->captionComments($builder, $at));

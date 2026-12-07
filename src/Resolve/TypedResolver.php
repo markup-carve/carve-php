@@ -113,11 +113,16 @@ final class TypedResolver
         $body = [];
         $all = [];
         $bodyBlocks = [];
-        foreach ($root->children as $child) {
+        $children = $root->children;
+        $root->children = [];
+        foreach (array_keys($children) as $at) {
+            $child = $children[$at];
+            unset($children[$at]);
             $contents = $collector->collect($child);
+            $root->children[] = $child;
             array_push($all, ...$contents);
             // C2-H-087: a top-level definition is no body; one inside an expanded include is.
-            if ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::FOOTNOTE) {
+            if ($child instanceof TypedFrameBuilder && $child->kind === Frame::FOOTNOTE) {
                 continue;
             }
             array_push($body, ...$contents);
@@ -251,7 +256,7 @@ final class TypedResolver
         }
         foreach ($contents as $content) {
             $heading = $content->heading();
-            if ($heading === null || $heading->frame->attrs?->id !== null) {
+            if ($heading === null || $heading->authoredId() !== null) {
                 continue;
             }
             $slug = Slug::of(PlainText::of($content->nodes), $this->headingIds);
@@ -273,7 +278,7 @@ final class TypedResolver
     {
         foreach ($contents as $content) {
             $heading = $content->heading();
-            $authored = $heading?->frame->attrs?->id;
+            $authored = $heading?->authoredId();
             $id = $authored === null ? $heading?->generatedId : Utf8::repairIfNeeded($authored);
             if ($id === null) {
                 continue;

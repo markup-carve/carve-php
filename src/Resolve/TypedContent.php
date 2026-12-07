@@ -38,6 +38,6 @@ final readonly class TypedContent
 
     public function heading(): ?TypedFrameBuilder
     {
-        return $this->owner->frame->kind === Frame::HEADING && !$this->caption ? $this->owner : null;
+        return $this->owner->kind === Frame::HEADING && !$this->caption ? $this->owner : null;
     }
 }

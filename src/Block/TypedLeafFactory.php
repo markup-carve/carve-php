@@ -353,9 +353,7 @@ final class TypedLeafFactory
         if ($end <= $start && $lazyComments === []) {
             return new Line([]);
         }
-        $content = new Frame(Frame::PARAGRAPH, $start);
-        $content->spans = [$start, $end];
-        $children = $end <= $start ? [] : $this->inlines->plainInline($content, mode: Scanner::LINE_BLOCK);
+        $children = $end <= $start ? [] : $this->inlines->plainInline([$start, $end], mode: Scanner::LINE_BLOCK);
         if ($lazyComments !== []) {
             $this->fact(NodeType::Line, $start, $lazyComments[count($lazyComments) - 1][1], ['lazyComments' => $lazyComments]);
         }
@@ -408,11 +406,48 @@ final class TypedLeafFactory
     }
 
     /**
+     * @param array<int> $spans
+     * @param bool $hardBreaks
+     *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function plainInline(Frame $frame, bool $hardBreaks = false): array
+    public function plainInline(array $spans, bool $hardBreaks = false): array
     {
-        return $this->inlines->plainInline($frame, $hardBreaks);
+        return $this->inlines->plainInline($spans, $hardBreaks);
+    }
+
+    /**
+     * The node of a released container (`TypedFrameBuilder::close()`) with its closed children.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $head
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @throws \LogicException
+     */
+    public function withChildren(Node $head, array $children): Node
+    {
+        return match (true) {
+            $head instanceof ListNode, $head instanceof DefinitionList => $head->withChildren($children),
+            $head instanceof ListItem, $head instanceof BlockQuote, $head instanceof DefinitionDescription
+                => $head->withChildren($this->blockChildren($children)),
+            default => throw new LogicException('Only released containers take their children later'),
+        };
+    }
+
+    /**
+     * The node of a released inline block with its closed content.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $head
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     *
+     * @throws \LogicException
+     */
+    public function withInline(Node $head, array $children): Paragraph|DefinitionTerm
+    {
+        return match (true) {
+            $head instanceof Paragraph, $head instanceof DefinitionTerm => $head->withChildren($children),
+            default => throw new LogicException('Only released paragraphs and terms take their content later'),
+        };
     }
 
     /**
@@ -556,11 +591,8 @@ final class TypedLeafFactory
         if ($frame->title === null) {
             return null;
         }
-        [$start, $end] = $frame->title;
-        $content = new Frame(Frame::PARAGRAPH, $start);
-        $content->spans = [$start, $end];
 
-        return $this->plainInline($content);
+        return $this->plainInline($frame->title);
     }
 
     /**

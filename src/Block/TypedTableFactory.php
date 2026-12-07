@@ -500,10 +500,8 @@ final class TypedTableFactory
         if ($cell->joined) {
             $paragraph = new CellParagraph($this->joinedInline($cell, $joins));
         } elseif ($cell->ce > $cell->cs) {
-            $content = new Frame(Frame::PARAGRAPH, $cell->cs);
-            $content->spans = [$cell->cs, $cell->ce];
             $paragraph = new CellParagraph(
-                children: $this->inlines->plainInline($content, mode: Scanner::CELL),
+                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
                 pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
             );
         }
@@ -568,9 +566,7 @@ final class TypedTableFactory
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
-            $frame = new Frame(Frame::PARAGRAPH, $start);
-            $frame->spans = [$start, $end];
-            $nodes = $this->inlines->plainInline($frame, mode: Scanner::CELL);
+            $nodes = $this->inlines->plainInline([$start, $end], mode: Scanner::CELL);
             if ($nodes === []) {
                 continue;
             }

@@ -56,7 +56,7 @@ final class TypedCaptions
      */
     private function block(TypedFrameBuilder|AstNode $item, bool $owned, bool $panel): void
     {
-        if ($item instanceof AstNode || $item->frame->kind === Frame::SNIPPET_DEF) {
+        if ($item instanceof AstNode || $item->kind === Frame::SNIPPET_DEF) {
             return;
         }
         $contents = $this->byOwner[spl_object_id($item)] ?? [];
@@ -73,7 +73,7 @@ final class TypedCaptions
                 $this->math($content->maths, $owned);
             }
         }
-        $figure = $this->nodeType($item->frame) === NodeType::FigureGroup;
+        $figure = $item->nodeType() === NodeType::FigureGroup;
         foreach ($item->children as $child) {
             $isPanel = $figure && $this->isPanel($child);
             if ($isPanel && $mark !== null && $child instanceof TypedFrameBuilder) {
@@ -136,7 +136,7 @@ final class TypedCaptions
         if ($child instanceof AstNode) {
             return $child->type() === NodeType::Table;
         }
-        $type = $this->nodeType($child->frame);
+        $type = $child->nodeType();
         if ($type === NodeType::Table) {
             return true;
         }
@@ -145,20 +145,9 @@ final class TypedCaptions
             && in_array($type, [NodeType::Paragraph, NodeType::CodeBlock, NodeType::BlockQuote], true);
     }
 
-    private function nodeType(Frame $frame): ?NodeType
-    {
-        return match ($frame->kind) {
-            Frame::PARAGRAPH, Frame::ATTR_PARAGRAPH => NodeType::Paragraph,
-            Frame::CODE => NodeType::CodeBlock,
-            Frame::QUOTE => NodeType::BlockQuote,
-            Frame::TABLE => NodeType::Table,
-            default => NodeType::tryFrom($frame->node),
-        };
-    }
-
     private function target(TypedFrameBuilder $block): void
     {
-        $id = $block->frame->kind === Frame::INCLUDE ? null : $block->frame->attrs?->id;
+        $id = $block->kind === Frame::INCLUDE ? null : $block->authoredId();
         if ($id !== null) {
             $id = Utf8::repairIfNeeded($id);
             $this->xrefIds[Resolver::nfc($id)] ??= $id;
