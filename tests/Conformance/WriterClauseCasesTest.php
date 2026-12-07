@@ -41,6 +41,7 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
         'CC-3295' => 'carve-php#6345 braced emphasis escapes (waits for carve#6579)',
         'CC-3296' => 'carve-php#6777 caption strong star escape',
+        'CC-3312' => 'carve-js#6360 reported-openers fallback; carve-php#6836 owns the typed-api port',
     ];
 
     /**

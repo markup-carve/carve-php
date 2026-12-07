@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * The node rules; the case order is that of carve-js `NODE_RULES`, which decides the order of findings at one offset.
@@ -49,7 +50,7 @@ enum NodeRule: string
             self::CommentInLabel => ['comment'],
             self::BracedSpanAsText => ['text'],
             self::NonDescriptiveLink => ['link'],
-            self::DeprecatedSemanticName => ['inline_extension'],
+            self::DeprecatedSemanticName => [NodeType::InlineExtension->value],
         };
     }
 
