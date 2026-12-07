@@ -1371,7 +1371,7 @@ final class Blocks
         }
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
         $c = $this->context($children, $mark === '', $prefix);
-        $c->hostType = Inline::str($node, 'type');
+        $c->headingHost = Inline::str($node, 'type') === 'heading';
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
         if (Inline::endsInLoneEmptyText($children)) {
@@ -1383,7 +1383,7 @@ final class Blocks
             $kind = $this->w->repairTrace === null && $protected !== $text ? FirstLine::kind($text, $protected) : null;
             if ($kind !== null) {
                 $c = $this->context($children, true, $prefix);
-                $c->hostType = Inline::str($node, 'type');
+                $c->headingHost = Inline::str($node, 'type') === 'heading';
                 $c->kinds = [$kind => true];
                 $text = $this->inline->content($children, $path . '/children', $c, -1);
                 $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove);

@@ -31,7 +31,7 @@ final class LinkTickPlan
             return false;
         }
         if (!$this->tickBeforeLink($nodes)) {
-            return $this->context->hostType === 'heading' && $linkRun === 1;
+            return $this->context->headingHost && $linkRun === 1;
         }
 
         $leadingRun = $this->runs[0][1] ?? 0;
