@@ -7803,17 +7803,26 @@ final class Writer
         ) {
             return null;
         }
+
+        return self::linkHasLiteralTick($link) ? $mark : null;
+    }
+
+    /**
+     * @param array<mixed> $link
+     */
+    private static function linkHasLiteralTick(array $link): bool
+    {
         foreach (is_array($link['children'] ?? null) ? $link['children'] : [] as $child) {
             $value = is_array($child) ? ($child['value'] ?? null) : null;
             if (
                 is_array($child) && ($child['type'] ?? null) === 'text'
                 && is_string($value) && str_contains($value, '`')
             ) {
-                return $mark;
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     /**
