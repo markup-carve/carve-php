@@ -435,7 +435,7 @@ trait PassesRules1
     private static function reportedOpenersOnly(WriterState $w, array $group, bool $lead, BulkKindCandidate $bulk): bool
     {
         $verify = $w->lastCheck;
-        if ($verify === null || $verify->constructs === []) {
+        if ($verify === null || !Escape::allTicks($verify->constructs)) {
             return false;
         }
         $failed = self::save($w);
