@@ -7,7 +7,10 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -40,6 +43,51 @@ final class TypedExtensionRenderer
         private readonly TypedFigures $figures,
     ) {
         $this->view = new TypedExtensionView($r->o->rendered);
+    }
+
+    /**
+     * Refuses a document this renderer would refuse midway, before any host renderer runs: a captioned claimed fence
+     * as a figure group panel, and under `sourceLines` without recorded own lines any captioned claimed fence (its own
+     * line is a fact of the engine parse).
+     */
+    public function admit(Document $doc): void
+    {
+        $this->admitBlocks($doc->children, $this->r->knowsOwnLines());
+    }
+
+    /**
+     * Walks the block containers only: neither shape sits in inline content.
+     *
+     * @param array<object> $nodes
+     * @param bool $lines
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function admitBlocks(array $nodes, bool $lines): void
+    {
+        foreach ($nodes as $node) {
+            // A block snippet use is inline content too; a paragraph holds only inlines.
+            if ($node instanceof InlineContent || $node instanceof Paragraph) {
+                continue;
+            }
+            $captioned = $node instanceof BlockExtension && $this->view->captionedFence($node) !== null;
+            if ($captioned && !$lines || $node instanceof FigureGroup && $this->holdsCaptionedFence($node)) {
+                throw new UnsupportedNode();
+            }
+            // An extension node renders its view: its slots (a tab body) or its fallback.
+            $this->admitBlocks($node instanceof BlockExtension ? $this->view->kids($node) : $this->blockChildren($node), $lines);
+        }
+    }
+
+    private function holdsCaptionedFence(FigureGroup $group): bool
+    {
+        foreach ($group->children as $panel) {
+            if ($panel instanceof BlockExtension && $this->view->captionedFence($panel) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function block(BlockExtension $node, int $depth): ?string

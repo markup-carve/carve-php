@@ -116,6 +116,52 @@ final class TypedExtensionRenderTest extends TestCase
         self::assertStringContainsString('<figcaption>The <strong>cap</strong></figcaption>', $html);
     }
 
+    /**
+     * Under `sourceLines` the fence of a parsed tree writes its own line, below its attribute line, which only the engine
+     * parse records.
+     */
+    public function testACaptionedClaimedFenceUnderSourceLinesWritesTheFenceLine(): void
+    {
+        $name = 'carve.fencedRender.mermaid';
+        [$options, $host] = Opts::render(['extensions' => [$name], 'sourceLines' => true, 'mode' => 'static']);
+        $doc = Carve::parse("{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", new Options(extensions: [$name]));
+        $html = Carve::render($doc, $options, $host);
+
+        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
+        self::assertStringContainsString('<pre data-source-line="2">', $html);
+    }
+
+    /**
+     * The tree is refused before any host renderer runs, so the engine path calls each renderer once.
+     */
+    #[DataProvider('refusedTrees')]
+    public function testARefusedTreeRunsEachRendererOnce(string $source, bool $sourceLines): void
+    {
+        $calls = 0;
+        $definition = self::definition(static function (TypedNode $node, RenderHost $host) use (&$calls): string {
+            $calls++;
+
+            return '<b>shop</b>';
+        });
+        $mermaid = 'carve.fencedRender.mermaid';
+        [$options, $host] = Opts::render(['extensions' => [$definition, $mermaid], 'sourceLines' => $sourceLines]);
+        $doc = Carve::parse($source, new Options(extensions: [$definition, $mermaid]));
+        Carve::render($doc, $options, $host);
+
+        self::assertSame(1, $calls);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: bool}>
+     */
+    public static function refusedTrees(): array
+    {
+        return [
+            'fence line under sourceLines' => ["A :shop[x].\n\n{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", true],
+            'figure group panel' => ["A :shop[x].\n\n::: figure\n```mermaid\nx\n```\n^ one\n:::\n^ all\n", false],
+        ];
+    }
+
     public function testAFailingRendererWritesTheFallback(): void
     {
         $definition = self::definition(static function (): string {
