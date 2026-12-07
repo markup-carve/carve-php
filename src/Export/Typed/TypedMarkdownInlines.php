@@ -429,8 +429,7 @@ final class TypedMarkdownInlines
     private function inline(InlineContent $node): string
     {
         if ($this->profile !== null && $node instanceof Node && !$this->profile->allowsInline($node)) {
-            $this->run->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "'
-                . $this->profile->name . '" does not allow: ' . $node->type()->value . '.');
+            $this->profile->degraded($node);
 
             return Markdown::escapeText($this->profile->inlineText($node), $this->run->linkDepth > 0);
         }

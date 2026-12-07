@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
@@ -68,6 +67,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
@@ -118,6 +118,7 @@ final class TypedMarkdownProfile
         Document $doc,
         private TypedMarkdownLeaves $leaves,
         private TypedMarkdownNodes $nodes,
+        private TypedMarkdownLosses $losses,
     ) {
         $spec = Tables::PROFILES[$name] ?? [];
         if (isset($spec['allowed_block'])) {
@@ -175,9 +176,65 @@ final class TypedMarkdownProfile
             return false;
         }
         $allowed = $this->allowedBlock === null || isset($this->allowedBlock[$type])
-            || (!self::visible($node) && !self::reportsSilent($node));
+            || (!$this->visible($node) && !$this->reportsSilent($node));
 
         return $allowed && $this->allowsBlockType($node->type()->value);
+    }
+
+    /**
+     * Markdown::block() under the profile: the degraded paragraphs of a block it does not admit, nothing for a silent
+     * block, or null for a block the export writes.
+     */
+    public function block(Node $node): ?string
+    {
+        if (!$this->allowsBlock($node)) {
+            if (!$this->visible($node)) {
+                $this->reportSilent($node);
+
+                return '';
+            }
+            $this->degraded($node);
+            $paragraphs = [];
+            foreach ($this->degradedParagraphs($node) as $lines) {
+                $paragraphs[] = implode("\\\n", array_map(
+                    static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
+                    $lines,
+                ));
+            }
+
+            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
+        if ($node instanceof Paragraph && !$this->visible($node)) {
+            $this->reportSilent($node);
+
+            return '';
+        }
+
+        return null;
+    }
+
+    /**
+     * Exporter::reportSilentProfile(): a comment the profile does not admit, and a silent block it does not admit.
+     */
+    private function reportSilent(Node $node): void
+    {
+        foreach ($node instanceof Paragraph ? $node->children : [] as $child) {
+            if ($child instanceof Comment && !$this->allowsInline($child)) {
+                $this->degraded($child);
+            }
+        }
+        if ($this->reportsSilent($node) && !$this->allowsBlock($node)) {
+            $this->degraded($node);
+        }
+    }
+
+    /**
+     * Exporter::profileLoss().
+     */
+    public function degraded(Node $node): void
+    {
+        $this->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "' . $this->name
+            . '" does not allow: ' . $node->type()->value . '.');
     }
 
     public function allowsBlockType(string $type): bool
@@ -208,7 +265,7 @@ final class TypedMarkdownProfile
     /**
      * HtmlRenderer::visible(): the kinds that write nothing at their place, and a paragraph of comments only.
      */
-    public static function visible(object $node): bool
+    public function visible(object $node): bool
     {
         if (
             $node instanceof Comment || $node instanceof Frontmatter || $node instanceof LinkReferenceDefinition
@@ -218,7 +275,7 @@ final class TypedMarkdownProfile
             return false;
         }
 
-        return !$node instanceof Paragraph || !self::onlyComments($node->children);
+        return !$node instanceof Paragraph || !$this->onlyComments($node->children);
     }
 
     /**
@@ -227,7 +284,7 @@ final class TypedMarkdownProfile
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $kids
      */
-    private static function onlyComments(array $kids): bool
+    private function onlyComments(array $kids): bool
     {
         $hard = false;
         foreach ($kids as $kid) {
@@ -268,7 +325,7 @@ final class TypedMarkdownProfile
      * Profile::reportsSilentType(): the silent kinds still reported outside the profile; C2-H-178 exempts definitions
      * of abbreviations.
      */
-    public static function reportsSilent(object $node): bool
+    private function reportsSilent(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Footnote
             || $node instanceof CitationDefinition || $node instanceof Frontmatter;
@@ -335,7 +392,7 @@ final class TypedMarkdownProfile
      *
      * @return array<array<string>>
      */
-    public function degradedParagraphs(BlockContent $node): array
+    private function degradedParagraphs(Node $node): array
     {
         return array_values(array_filter($this->texts($node), static fn (array $lines): bool => $lines !== [] && $lines !== ['']));
     }
@@ -394,7 +451,7 @@ final class TypedMarkdownProfile
     {
         $out = [];
         foreach ($blocks as $block) {
-            if (self::visible($block)) {
+            if ($this->visible($block)) {
                 array_push($out, ...$this->texts($block));
             }
         }
@@ -466,7 +523,7 @@ final class TypedMarkdownProfile
     {
         $parts = [];
         foreach ($blocks as $block) {
-            if (!self::visible($block)) {
+            if (!$this->visible($block)) {
                 continue;
             }
             $parts[] = $this->plainOf($block);

@@ -450,7 +450,7 @@ final class TypedMarkdownSnippets
         $wraps = !$inline || $attrs !== null;
         $count = $this->copier->count + ($wraps ? 1 : 0);
         $wrapper = $inline ? 'span' : 'paragraph';
-        $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + TypedMarkdownCopy::attrsBytes($attrs) : 0);
+        $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + $this->copier->attrsBytes($attrs) : 0);
         if (!$this->admits($count, $bytes)) {
             return null;
         }

@@ -169,66 +169,17 @@ final class TypedMarkdownExport
         if ($this->o->profile === RenderProfile::Full->value) {
             return;
         }
-        $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes);
+        $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
         $this->inline->profile = $this->profile;
         $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
     }
 
     /**
-     * Markdown::block() under a profile: the degraded paragraphs of a block it does not admit, nothing for a silent
-     * block, or null for a block the export writes.
+     * The profile's output for a block it does not admit or that is silent, or null for a block the export writes.
      */
     private function profiled(BlockContent $node): ?string
     {
-        $profile = $this->profile;
-        if ($profile === null || !$node instanceof Node) {
-            return null;
-        }
-        if (!$profile->allowsBlock($node)) {
-            if (!TypedMarkdownProfile::visible($node)) {
-                $this->reportSilent($node, $profile);
-
-                return '';
-            }
-            $this->degradedLoss($node, $profile);
-            $paragraphs = [];
-            foreach ($profile->degradedParagraphs($node) as $lines) {
-                $paragraphs[] = implode("\\\n", array_map(
-                    static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
-                    $lines,
-                ));
-            }
-
-            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
-        }
-        if ($node instanceof Paragraph && !TypedMarkdownProfile::visible($node)) {
-            $this->reportSilent($node, $profile);
-
-            return '';
-        }
-
-        return null;
-    }
-
-    /**
-     * Exporter::reportSilentProfile(): a comment the profile does not admit, and a silent block it does not admit.
-     */
-    private function reportSilent(Node $node, TypedMarkdownProfile $profile): void
-    {
-        foreach ($node instanceof Paragraph ? $node->children : [] as $child) {
-            if ($child instanceof Comment && !$profile->allowsInline($child)) {
-                $this->degradedLoss($child, $profile);
-            }
-        }
-        if (TypedMarkdownProfile::reportsSilent($node) && !$profile->allowsBlock($node)) {
-            $this->degradedLoss($node, $profile);
-        }
-    }
-
-    private function degradedLoss(Node $node, TypedMarkdownProfile $profile): void
-    {
-        $this->run->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "' . $profile->name
-            . '" does not allow: ' . $node->type()->value . '.');
+        return $this->profile !== null && $node instanceof Node ? $this->profile->block($node) : null;
     }
 
     /**

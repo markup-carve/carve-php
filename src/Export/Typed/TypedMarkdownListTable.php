@@ -123,7 +123,7 @@ final class TypedMarkdownListTable
             return null;
         }
         [$rows, $width] = $grid;
-        $aligns = explode(',', self::value($attrs, 'aligns') ?? '');
+        $aligns = explode(',', $this->value($attrs, 'aligns') ?? '');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $align = strtolower(trim($aligns[$at] ?? ''));
@@ -148,7 +148,7 @@ final class TypedMarkdownListTable
             if ($block instanceof ListNode) {
                 foreach ($block->children as $item) {
                     $items[] = $item;
-                    $blocks[] = $item instanceof ListItem ? self::nodes($item->children) : [];
+                    $blocks[] = $item instanceof ListItem ? $this->nodes($item->children) : [];
                 }
             } elseif ($items === []) {
                 return null;
@@ -171,7 +171,7 @@ final class TypedMarkdownListTable
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private static function nodes(array $blocks): array
+    private function nodes(array $blocks): array
     {
         return array_values(array_filter($blocks, static fn (object $block): bool => $block instanceof Node));
     }
@@ -184,8 +184,8 @@ final class TypedMarkdownListTable
         if ($outer->children === []) {
             return null;
         }
-        $headRows = self::count($attrs, 'header-rows');
-        $headCols = self::count($attrs, 'header-cols');
+        $headRows = $this->count($attrs, 'header-rows');
+        $headCols = $this->count($attrs, 'header-cols');
         $rows = [];
         $width = 0;
         foreach ($outer->children as $index => $row) {
@@ -194,10 +194,10 @@ final class TypedMarkdownListTable
                 return null;
             }
             $width = max($width, count($entries));
-            $rowHead = $index < $headRows || self::value($entries[0][0]->attrs, 'header-row') !== null;
+            $rowHead = $index < $headRows || $this->value($entries[0][0]->attrs, 'header-row') !== null;
             $cells = [];
             foreach ($entries as $column => [$item, $blocks]) {
-                $header = $rowHead || $column < $headCols || self::value($item->attrs, 'header') !== null;
+                $header = $rowHead || $column < $headCols || $this->value($item->attrs, 'header') !== null;
                 $cells[] = $this->cell($item, $blocks, $header);
             }
             $rows[] = new TableRow($cells);
@@ -206,7 +206,7 @@ final class TypedMarkdownListTable
         return [$rows, $width];
     }
 
-    private static function value(?Attributes $attrs, string $key): ?string
+    private function value(?Attributes $attrs, string $key): ?string
     {
         foreach ($attrs->keyValues ?? [] as [$name, $value]) {
             if ($name === $key) {
@@ -217,9 +217,9 @@ final class TypedMarkdownListTable
         return null;
     }
 
-    private static function count(?Attributes $attrs, string $key): int
+    private function count(?Attributes $attrs, string $key): int
     {
-        $written = self::value($attrs, $key);
+        $written = $this->value($attrs, $key);
 
         return $written !== null && preg_match('/^[0-9]+$/D', $written) === 1
             ? (int)min((float)$written, self::MAX_HEADER_COUNT) : 0;

@@ -80,7 +80,7 @@ final class TypedMarkdownCopy
         return $this->refs->resolved($this->placed($this->withChildren($node)));
     }
 
-    public static function attrsBytes(?Attributes $attrs): int
+    public function attrsBytes(?Attributes $attrs): int
     {
         $bytes = 0;
         foreach ($attrs->classes ?? [] as $class) {
@@ -162,7 +162,7 @@ final class TypedMarkdownCopy
             $attrs = ($attrs->classes ?? []) === [] && ($attrs->keyValues ?? []) === [] ? null : $attrs->withId(null);
             $node = $node->withAttrs($attrs);
         }
-        $this->bytes += self::attrsBytes($attrs);
+        $this->bytes += $this->attrsBytes($attrs);
 
         return $node->withPos(null);
     }

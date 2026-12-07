@@ -206,9 +206,9 @@ final class Exporter
     }
 
     /**
-     * The `extensions` option with each provider replaced by its definitions.
+     * The `extensions` option with each provider replaced by its definitions; Options::from() checks the rest.
      *
-     * @param array<mixed> $extensions
+     * @param array<mixed> $extensions The option as the caller gave it.
      *
      * @return array<mixed>
      */
