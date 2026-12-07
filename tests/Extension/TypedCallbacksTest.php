@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
@@ -26,8 +27,10 @@ use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TabsRenderer;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
 
@@ -323,6 +326,56 @@ final class TypedCallbacksTest extends TestCase
         );
 
         self::assertSame('<p><i>a</i></p>', Carve::render(":y[b]\n", new Options(extensions: [$definition])));
+    }
+
+    /**
+     * @return array<string, array{0: bool}>
+     */
+    public static function socialResolvers(): array
+    {
+        return [
+            'extension only' => [false],
+            'with a mention resolver' => [true],
+        ];
+    }
+
+    #[DataProvider('socialResolvers')]
+    public function testARenderWithALossCallsTheHostCallbacksOnce(bool $social): void
+    {
+        $calls = ['transform' => 0, 'render' => 0, 'mention' => 0];
+        $definition = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'product'],
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls['transform']++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): string {
+                $calls['render']++;
+
+                return '<b>x</b>';
+            },
+        );
+        $resolver = static function () use (&$calls): ?string {
+            $calls['mention']++;
+
+            return null;
+        };
+        $options = $social
+            ? new Options(extensions: [$definition], social: new Social(resolveMention: $resolver))
+            : new Options(extensions: [$definition]);
+        $source = ':product[x] [y](javascript:c)' . ($social ? ' @ann' : '') . "\n";
+        $result = Carve::renderWithDiagnostics($source, $options);
+        $typed = $calls;
+        $calls = ['transform' => 0, 'render' => 0, 'mention' => 0];
+        $engine = Engine::renderWithDiagnostics($source, $options);
+
+        self::assertSame($engine->html, $result->html);
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame($calls, $typed);
+        self::assertSame(['transform' => 1, 'render' => 1, 'mention' => $social ? 1 : 0], $typed);
     }
 
     /**
