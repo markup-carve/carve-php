@@ -41,7 +41,7 @@ trait RepairPlannerRules6
             // Only the fingerprint of the round's read-back is kept, so it is not held beside the trial reads.
             if ($small !== [] && $this->roundRead !== null) {
                 [$escapes, $source, $read] = $this->roundRead;
-                $this->roundPrint = [$escapes, $source, TreeEquality::fingerprint($read)];
+                $this->roundPrint = [$escapes, $source, $this->writer->compare->print($read)];
                 unset($read);
             }
             $this->roundRead = null;
@@ -119,7 +119,7 @@ trait RepairPlannerRules6
             return false;
         }
 
-        return !self::readsNoOtherNode($this->tree, $this->roundRead[2]);
+        return !self::readsNoOtherNode($this->tree, $this->writer->compare->tree($this->roundRead[2]));
     }
 
     /**
@@ -240,7 +240,7 @@ trait RepairPlannerRules6
             [, $source, $read] = $this->roundRead;
             $this->roundRead = null;
 
-            return $this->charge($source) ? $read : null;
+            return $this->charge($source) ? $this->writer->compare->tree($read) : null;
         }
         $source = $this->writer->bareSource($this->tree, $this->layout, $this->options, $escapes);
         if (!$this->charge($source)) {
@@ -251,7 +251,7 @@ trait RepairPlannerRules6
             $this->nextRead = [$source, $read];
         }
 
-        return $read;
+        return $this->writer->compare->tree($read);
     }
 
     /**

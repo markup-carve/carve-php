@@ -40,7 +40,7 @@ trait RepairPlannerRules4
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * } $comparison
      */
     private function applyRound(array &$candidate, array &$comparison): bool
@@ -80,7 +80,7 @@ trait RepairPlannerRules4
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * } $comparison
      */
     private function applyRoundOnce(array &$candidate, array &$comparison): bool
@@ -89,7 +89,7 @@ trait RepairPlannerRules4
         $differs = [];
         $keys = [];
         $stops = [];
-        $read = $comparison['read'];
+        $read = $this->writer->compare->tree($comparison['read']);
         $asked = CompareRound::inspect($this->tree, $read, $this->escapes, $candidate, $this->probed, $firsts, $differs, $keys, $stops);
         $missing = self::missingSiblings($candidate, $read, $this->layout !== null);
         // carve-js compares in source order, so a node missing behind the comparison's stop takes no trial this round.
@@ -109,7 +109,7 @@ trait RepairPlannerRules4
         $attributeLines = $comparison['openers'] === [] && $missing === [] && $asked === []
             && $this->escapeAttributeLinesAbove($this->tree, '');
         if ($comparison['openers'] === [] && $missing === [] && $asked === [] && !$attributeLines) {
-            self::textDifferences($this->tree, $comparison['read'], '', $differences);
+            self::textDifferences($this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
         }
         // The trials below read the whole document again; only a trial read of the round's own source keeps the
         // read-back.

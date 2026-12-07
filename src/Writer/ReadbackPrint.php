@@ -24,6 +24,13 @@ use WeakMap;
 final class ReadbackPrint
 {
     /**
+     * The stream length at which a fingerprint hands its bytes to the hash.
+     *
+     * @var int
+     */
+    private const CHUNK = 65536;
+
+    /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, string>
      */
     private WeakMap $prints;
@@ -120,7 +127,7 @@ final class ReadbackPrint
         $hasKey = isset($all['key']);
         $kept = ['type' => $type];
         foreach ($all as $name => $value) {
-            if ($value === null || TreeEquality::skips($type, $name, $hasKey, $spanMarks)) {
+            if ($value === null || TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
                 continue;
             }
             if (isset(TreeEncoder::OMIT_EMPTY[$name]) && $this->arrays->value($value) === []) {
@@ -138,12 +145,12 @@ final class ReadbackPrint
 
     private function node(Node $node, bool $spanMarks): void
     {
-        if (!$this->whole && strlen($this->stream) > 65536) {
+        if (!$this->whole && strlen($this->stream) > self::CHUNK) {
             hash_update($this->context, $this->stream);
             $this->stream = '';
         }
         if ($node instanceof Table) {
-            $spanMarks = self::hasSpanMarks($node);
+            $spanMarks = $this->hasSpanMarks($node);
         }
         $fields = $this->fields($node, $spanMarks);
         $this->stream .= 'm' . count($fields) . ':';
@@ -164,13 +171,13 @@ final class ReadbackPrint
         // Only a node with content of its own gets a part, so nested blocks do not hash the same bytes again.
         $own = false;
         if ($node instanceof Table) {
-            $spanMarks = self::hasSpanMarks($node);
+            $spanMarks = $this->hasSpanMarks($node);
         }
         $fields = $this->fields($node, $spanMarks);
         $this->stream .= 'm' . count($fields) . ':';
         foreach ($fields as $name => $value) {
             $this->stream .= 's:' . strlen($name) . ':"' . $name . '";';
-            if ($name !== 'children' || !is_array($value) || !array_is_list($value) || self::hasTextPair($value)) {
+            if ($name !== 'children' || !is_array($value) || !array_is_list($value) || $this->hasTextPair($value)) {
                 $own = $own || $name === 'children';
                 $this->value($value, $spanMarks);
 
@@ -203,7 +210,7 @@ final class ReadbackPrint
 
             return;
         }
-        if (is_array($value) && array_is_list($value) && self::nodeList($value)) {
+        if (is_array($value) && array_is_list($value) && $this->nodeList($value)) {
             $this->stream .= 'l' . count($value) . ':';
             foreach ($value as $item) {
                 $this->value($item, $spanMarks);
@@ -212,7 +219,7 @@ final class ReadbackPrint
             return;
         }
         // Scalars, value objects, JSON payloads and lists that join text: the array form, hashed as the array tree is.
-        TreeEquality::feedValue($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $this->whole);
+        TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $this->whole ? PHP_INT_MAX : self::CHUNK);
     }
 
     /**
@@ -220,7 +227,7 @@ final class ReadbackPrint
      *
      * @param array<mixed> $list
      */
-    private static function nodeList(array $list): bool
+    private function nodeList(array $list): bool
     {
         foreach ($list as $item) {
             if (!$item instanceof Node && !is_string($item)) {
@@ -228,13 +235,13 @@ final class ReadbackPrint
             }
         }
 
-        return !self::hasTextPair($list);
+        return !$this->hasTextPair($list);
     }
 
     /**
      * @param array<mixed> $list
      */
-    private static function hasTextPair(array $list): bool
+    private function hasTextPair(array $list): bool
     {
         $text = false;
         foreach ($list as $item) {
@@ -251,11 +258,11 @@ final class ReadbackPrint
     /**
      * C2-A-093: a cell of the rows of the table carries a span mark.
      */
-    private static function hasSpanMarks(Table $table): bool
+    private function hasSpanMarks(Table $table): bool
     {
-        foreach ($table->children as $group) {
-            foreach (is_array($group->children ?? null) ? $group->children : [] as $row) {
-                foreach (is_array($row->children ?? null) ? $row->children : [] as $cell) {
+        foreach ($this->childrenOf($table) as $group) {
+            foreach ($this->childrenOf($group) as $row) {
+                foreach ($this->childrenOf($row) as $cell) {
                     if ($cell instanceof TableCell && $cell->span !== null) {
                         return true;
                     }
@@ -264,5 +271,20 @@ final class ReadbackPrint
         }
 
         return false;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function childrenOf(Node $node): array
+    {
+        $out = [];
+        foreach (is_array($node->children ?? null) ? $node->children : [] as $child) {
+            if ($child instanceof Node) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
     }
 }

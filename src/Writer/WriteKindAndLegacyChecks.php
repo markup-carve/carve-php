@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -103,7 +104,7 @@ trait WriteKindAndLegacyChecks
             }
             $readBare = $this->compare->read($bare, $options);
             $wanted ??= $this->trimmedPrint($tree, $layout, $options);
-            $firstBare = [$bare, $readBare, ...RepairPlanner::readPrints($readBare), $wanted, $firstRanges];
+            $firstBare = [$bare, $readBare, ...$this->compare->parts($readBare), $wanted, $firstRanges];
             $bareHolds = $firstBare[2] === $wanted;
             if ($bareHolds && $this->mayTakeBare($tree, $localEscapes, $parsed) && Text::treePairOpeners($tree, []) === []) {
                 return new WriteResult($bare, []);
@@ -171,7 +172,7 @@ trait WriteKindAndLegacyChecks
             }
             $wanted ??= $this->trimmedPrint($tree, $layout, $options);
             $procedure = $bareRepaired || $ownFirst ? null
-                : $this->procedureForm($tree, $layout, $options, $localOwn, $wanted, [$bare, [], true]);
+                : $this->procedureForm($tree, $layout, $options, $localOwn, $wanted, [$bare, null, true]);
             if ($procedure !== null) {
                 return $procedure;
             }
@@ -211,7 +212,7 @@ trait WriteKindAndLegacyChecks
      * @param array<mixed>|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
-     * @param array<string, mixed> $readBare
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $readBare
      * @param string $wanted
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $cellTicks
@@ -224,7 +225,7 @@ trait WriteKindAndLegacyChecks
         ?array $layout,
         array $options,
         string $bare,
-        array $readBare,
+        Document $readBare,
         string $wanted,
         array $localEscapes,
         bool $cellTicks,
@@ -425,7 +426,7 @@ trait WriteKindAndLegacyChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
-     * @param array<string, mixed>|null $read
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $read
      * @param string|null $readPrint
      * @param array<string, string>|null $readParts
      * @param string|null $bareSource
@@ -453,7 +454,7 @@ trait WriteKindAndLegacyChecks
         ?string $parsed,
         array $removed,
         ?array $firstBare,
-        ?array $read,
+        ?Document $read,
         ?string $readPrint,
         ?array $readParts,
         ?string $bareSource,
@@ -558,7 +559,7 @@ trait WriteKindAndLegacyChecks
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
-     * @param array<string, mixed>|null $read
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $read
      * @param string|null $readPrint
      * @param array<string, string>|null $readParts
      * @param string|null $bareSource
@@ -568,7 +569,7 @@ trait WriteKindAndLegacyChecks
      *
      * @return array{
      *     array<string, array<int, true>>, string, array<int, GroupRange>|null,
-     *     array<string, mixed>, string|null, array<string, string>|null
+     *     \MarkupCarve\Carve\Ast\Generated\Document, string|null, array<string, string>|null
      * }
      */
     private function legacyBareRead(
@@ -577,7 +578,7 @@ trait WriteKindAndLegacyChecks
         array $options,
         array $removed,
         ?array $firstBare,
-        ?array $read,
+        ?Document $read,
         ?string $readPrint,
         ?array $readParts,
         ?string $bareSource,
@@ -590,7 +591,7 @@ trait WriteKindAndLegacyChecks
         } elseif ($read === null || $glued !== []) {
             $bareSource = $this->recordedBare($tree, $layout, $options, $glued, $bareRanges);
             $read = $this->compare->read($bareSource, $options);
-            [$readPrint, $readParts] = RepairPlanner::readPrints($read);
+            [$readPrint, $readParts] = $this->compare->parts($read);
         }
         if ($bareSource === null) {
             throw new LogicException('Legacy repair requires a bare source');

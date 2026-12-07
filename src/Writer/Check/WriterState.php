@@ -368,7 +368,7 @@ final class WriterState
         }
         // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
         $scope = $this->foldedScope ?? new ReadbackScope($this->linkKeys, $this->abbreviations, false);
-        $read = $this->compare->read($source, $this->options, scope: $scope);
+        $read = $this->compare->tree($this->compare->read($source, $this->options, scope: $scope));
         $parsed = strlen($source) > 65536 ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
         $parsed->place($source);
         if ($short) {

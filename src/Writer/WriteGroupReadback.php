@@ -106,10 +106,11 @@ trait WriteGroupReadback
         $removed = [];
         $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
         if ($this->compare->memoActive() && !isset($options['extensions'])) {
-            $read = $this->compare->read($result->source, $options);
+            $read = $this->compare->tree($this->compare->read($result->source, $options));
+        } elseif (!isset($options['extensions'])) {
+            $read = $this->compare->tree($this->compare->read($result->source));
         } else {
-            $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions), kinds: true);
+            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
         }
 
         return TreeEquality::same($read, $trimmed) ? $result : null;
@@ -447,9 +448,13 @@ trait WriteGroupReadback
         if (($tree['type'] ?? null) !== NodeType::Document || ($tree['astVersion'] ?? null) !== '2.0') {
             return $result;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions), kinds: true);
-        if (TreeEquality::equal($tree, $read)) {
+        if (isset($options['extensions'])) {
+            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
+            $equal = TreeEquality::equal($tree, $read);
+        } else {
+            $equal = $this->compare->equal($this->compare->read($result->source), $tree);
+        }
+        if ($equal) {
             return $result;
         }
 
@@ -534,9 +539,10 @@ trait WriteGroupReadback
         if (!isset($options['extensions']) && ($this->plainParagraph($children, $source) || $this->hasReadBack($tree, $source, $options))) {
             return true;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         HeapPages::release();
-        $read = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true)['children'] ?? [];
+        $read = (isset($options['extensions'])
+            ? TreeEncoder::decodedForWriter(Engine::parse($source, ['extensions' => $options['extensions']]), kinds: true)
+            : $this->compare->tree($this->compare->read($source)))['children'] ?? [];
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);

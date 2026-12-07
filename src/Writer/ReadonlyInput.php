@@ -37,13 +37,13 @@ final class ReadonlyInput
      * @param bool $jsonObjects Keep the objects of JSON payloads as objects, as the canonical JSON and a JSON tree need:
      *   an empty one is `{}` there, not `[]`. The writer reads them as arrays.
      * @param bool $kinds Node kinds as `NodeType` cases, the form the writer reads.
-     * @param bool $offsets Each `pos` as `startOffset << 32 | endOffset`, the form of the writer's read-backs
-     *   (`TreeEncoder::offsets()` reads it).
+     * @param bool $readBack The form of the writer's read-backs: each `pos` as `startOffset << 32 | endOffset`
+     *   (`TreeEncoder::offsets()` reads it) and floats as the parse gives them.
      */
     public function __construct(
         private bool $jsonObjects = false,
         private bool $kinds = false,
-        private bool $offsets = false,
+        private bool $readBack = false,
     ) {
     }
 
@@ -120,7 +120,7 @@ final class ReadonlyInput
         }
         $pos = $fields['pos'] ?? null;
         if ($pos instanceof Position) {
-            $out['pos'] = $this->offsets ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
+            $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
         }
 
         return $out;
@@ -200,7 +200,7 @@ final class ReadonlyInput
     public function value(mixed $value): mixed
     {
         if (!is_object($value)) {
-            if (is_float($value)) {
+            if (is_float($value) && !$this->readBack) {
                 // An integral float reads back as the integer its JSON text decodes to.
                 return json_decode((string)json_encode($value));
             }

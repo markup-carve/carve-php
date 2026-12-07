@@ -165,11 +165,11 @@ final class TreeEquality
         }
         $count = 0;
         foreach ($a as $name => $item) {
-            if ($typeA !== null && self::skipped($a, $typeA, (string)$name, $marksA)) {
+            if ($typeA !== null && self::skipped($typeA, (string)$name, isset($a['key']), $marksA)) {
                 continue;
             }
             if (
-                !array_key_exists($name, $b) || ($typeB !== null && self::skipped($b, $typeB, (string)$name, $marksB))
+                !array_key_exists($name, $b) || ($typeB !== null && self::skipped($typeB, (string)$name, isset($b['key']), $marksB))
                 || !self::sameValues($item, $b[$name], $marksA, $marksB)
             ) {
                 return false;
@@ -177,7 +177,7 @@ final class TreeEquality
             $count++;
         }
         foreach ($b as $name => $_) {
-            if ($typeB === null || !self::skipped($b, $typeB, (string)$name, $marksB)) {
+            if ($typeB === null || !self::skipped($typeB, (string)$name, isset($b['key']), $marksB)) {
                 $count--;
             }
         }
@@ -210,20 +210,6 @@ final class TreeEquality
     }
 
     /**
-     * `feed()` for a caller that hashes the rest of a tree itself (`Writer\ReadbackPrint`).
-     *
-     * @param \HashContext $context
-     * @param string $buffer
-     * @param mixed $value
-     * @param bool $spanMarks
-     * @param bool $whole Keep every byte in `$buffer`, for a caller that hashes parts of it.
-     */
-    public static function feedValue(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, bool $whole): void
-    {
-        self::feed($context, $buffer, $value, $spanMarks, $whole ? PHP_INT_MAX : self::FEED_CHUNK);
-    }
-
-    /**
      * Hashes what `normalize()` returns for the value without building it. The bytes are those of `serialize()` for
      * scalars, gathered in `$buffer` and handed to the hash in large pieces.
      *
@@ -233,7 +219,7 @@ final class TreeEquality
      * @param bool $spanMarks
      * @param int $chunk The buffer length at which the bytes go to the hash; the parts keep the whole stream.
      */
-    private static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, int $chunk): void
+    public static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, int $chunk): void
     {
         if (strlen($buffer) > $chunk) {
             hash_update($context, $buffer);
@@ -382,7 +368,7 @@ final class TreeEquality
     {
         $names = [];
         foreach ($value as $name => $_) {
-            if ($type === null || !self::skipped($value, $type, (string)$name, $spanMarks)) {
+            if ($type === null || !self::skipped($type, (string)$name, isset($value['key']), $spanMarks)) {
                 $names[$name] = is_string($name) ? 's:' . strlen($name) . ':"' . $name . '";' : 'i:' . $name . ';';
             }
         }
@@ -434,7 +420,7 @@ final class TreeEquality
         }
         $out = [];
         foreach ($value as $name => $item) {
-            if ($type !== null && self::skipped($value, $type, (string)$name, $spanMarks)) {
+            if ($type !== null && self::skipped($type, (string)$name, isset($value['key']), $spanMarks)) {
                 continue;
             }
             $out[$name] = self::normalize($item, $spanMarks);
@@ -445,22 +431,9 @@ final class TreeEquality
     }
 
     /**
-     * @param array<mixed> $node
-     * @param string $type
-     * @param string $name
-     * @param bool $spanMarks
-     *
-     * @return bool
-     */
-    private static function skipped(array $node, string $type, string $name, bool $spanMarks): bool
-    {
-        return self::skips($type, $name, isset($node['key']), $spanMarks);
-    }
-
-    /**
      * Whether equality skips the field `$name` of a node of `$type`, which holds a `key` or not.
      */
-    public static function skips(string $type, string $name, bool $hasKey, bool $spanMarks): bool
+    public static function skipped(string $type, string $name, bool $hasKey, bool $spanMarks): bool
     {
         if ($name === 'pos' || $name === 'segments' || $name === 'srcByteLength') {
             return true;

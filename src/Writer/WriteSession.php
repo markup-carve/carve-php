@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Json\TreeDepth;
  *
  * @phpstan-type GroupRange array{int, int, int, int, bool}
  * @phpstan-type BareRead array{
- *     string, array<string, mixed>, string, array<string, string>|null, string, array<int, GroupRange>|null
+ *     string, \MarkupCarve\Carve\Ast\Generated\Document, string, array<string, string>|null, string, array<int, GroupRange>|null
  * }
  * @phpstan-type MarkedCandidate array{
  *     source: string,

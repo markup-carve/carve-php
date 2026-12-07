@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
@@ -86,7 +88,7 @@ trait RepairPlannerRules3
                 return null;
             }
 
-            return self::readPrints($this->writer->compare->read($source, $this->options))[0] === $this->treePrint;
+            return $this->writer->compare->print($this->writer->compare->read($source, $this->options)) === $this->treePrint;
         };
         $low = 0;
         $high = count($placed);
@@ -145,7 +147,7 @@ trait RepairPlannerRules3
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: array<string, mixed>
+     *         read: \MarkupCarve\Carve\Ast\Generated\Document
      *     }
      * } $compared
      *
@@ -265,11 +267,11 @@ trait RepairPlannerRules3
      * Whether the round reports an opener in or behind the first link of the tree that its parse did not form.
      *
      * @param array{nodes: array<int, array{string, string, int, int}>} $candidate
-     * @param array{openers: array<string, array<int, true>>, read: array<string, mixed>} $comparison
+     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
      */
     private function reportsBehindUnformedLink(array $candidate, array $comparison): bool
     {
-        [$starts] = self::bracketedSpans($comparison['read']);
+        [$starts] = self::bracketedSpans($this->writer->compare->tree($comparison['read']));
         $link = null;
         $at = PHP_INT_MAX;
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
@@ -322,7 +324,7 @@ trait RepairPlannerRules3
      * still ends there.
      *
      * @param array{nodes: array<int, array{string, string, int, int}>} $candidate
-     * @param array{openers: array<string, array<int, true>>, read: array<string, mixed>} $comparison
+     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
      * @param array<string, array<string, true>> $links The text paths with a lone bracket, by link path.
      */
     private function breaksLink(array $candidate, array $comparison, array $links): bool
@@ -331,7 +333,7 @@ trait RepairPlannerRules3
         foreach ($comparison['openers'] as $path => $_) {
             $first = min($first, $this->textOrder[$path] ?? PHP_INT_MAX);
         }
-        [$starts, $ends] = self::bracketedSpans($comparison['read']);
+        [$starts, $ends] = self::bracketedSpans($this->writer->compare->tree($comparison['read']));
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
             if ($type !== 'link') {
                 continue;
@@ -447,16 +449,15 @@ trait RepairPlannerRules3
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: array<string, mixed>
+     *         read: \MarkupCarve\Carve\Ast\Generated\Document
      *     }
      * }|null
      */
     private function compared(string $source, array $escapes, ?array $layout): ?array
     {
         $read = $this->readOf($source);
-        $blocks = is_array($read['children'] ?? null) ? $read['children'] : [];
-        $this->singleParagraph = count($blocks) === 1 && is_array($blocks[0]) && ($blocks[0]['type'] ?? null) === NodeType::Paragraph;
-        [$print, $parts] = self::readPrints($read);
+        $this->singleParagraph = count($read->children) === 1 && $read->children[0] instanceof Paragraph;
+        [$print, $parts] = $this->writer->compare->parts($read);
         if ($print === $this->treePrint) {
             return null;
         }
@@ -468,10 +469,8 @@ trait RepairPlannerRules3
 
     /**
      * The read-back of a source: the one a trial of the last round read, where it wrote this same source.
-     *
-     * @return array<string, mixed>
      */
-    private function readOf(string $source): array
+    private function readOf(string $source): Document
     {
         $next = $this->nextRead;
         $this->nextRead = null;
@@ -503,7 +502,7 @@ trait RepairPlannerRules3
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * } $comparison
      */
     private function appliedRound(array $escapes, array &$candidate, array &$comparison): bool

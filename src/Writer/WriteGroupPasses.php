@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -52,7 +53,7 @@ trait WriteGroupPasses
                 return null;
             }
             $forms[] = [$source, $ranges];
-            $parts = RepairPlanner::readPrints($this->compare->read($source, $options))[1];
+            $parts = $this->compare->parts($this->compare->read($source, $options))[1];
             foreach ($ranges as $g => [$first, $last]) {
                 $holds = !isset($taken[$g]);
                 for ($i = $first; $i <= $last && $holds; $i++) {
@@ -136,7 +137,7 @@ trait WriteGroupPasses
      * @param array{string, array<string, string>|null} $prints The fingerprint of the tree, and its parts where known.
      * @param string $bare The bare form of the whole, written with `$seed`.
      * @param array<int, array{int, int, int, int, bool}>|null $ranges Its group ranges.
-     * @param array<string, mixed> $read Its read-back.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $read Its read-back.
      * @param array<string, string>|null $readParts `RepairPlanner::readPrints()` of that read-back.
      *
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
@@ -149,14 +150,13 @@ trait WriteGroupPasses
         array $prints,
         string $bare,
         ?array $ranges,
-        array $read,
+        Document $read,
         ?array $readParts,
     ): ?array {
         $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
-        $readChildren = is_array($read['children'] ?? null) ? $read['children'] : [];
         if (
             $ranges === null || $readParts === null || count($ranges) < 2 || !array_is_list($children)
-            || count($readChildren) !== count($children)
+            || count($read->children) !== count($children)
         ) {
             return null;
         }
@@ -324,7 +324,7 @@ trait WriteGroupPasses
         }
         $print = $this->trimmedPrint($sub, $layout, $options);
         $read = $this->compare->read($bare, $options);
-        [$readPrint, $parts] = RepairPlanner::readPrints($read);
+        [$readPrint, $parts] = $this->compare->parts($read);
         if ($readPrint === $print) {
             // The group misread in the whole only through another group, whose rounds the join reads back with it.
             return Text::treePairOpeners($sub, $seed) === []
@@ -362,7 +362,7 @@ trait WriteGroupPasses
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
      * @param string $wanted
-     * @param array{string, array<string, mixed>, bool}|null $plain The source, read-back and fit of the form without
+     * @param array{string, \MarkupCarve\Carve\Ast\Generated\Document|null, bool}|null $plain The source, read-back and fit of the form without
      *   escapes; null where `$own` is not empty.
      */
     private function procedureForm(
@@ -376,20 +376,19 @@ trait WriteGroupPasses
         if ($this->hasExtensionNode($tree)) {
             return null;
         }
-        [$bare, $read, $holds] = $plain ?? ['', [], false];
+        [$bare, $read, $holds] = $plain ?? ['', null, false];
         if ($own !== []) {
             $bare = $this->bareSource($tree, $layout, $options, $own);
             $read = $this->compare->read($bare, $options);
-            $holds = TreeEquality::fingerprint($read) === $wanted;
+            $holds = $this->compare->print($read) === $wanted;
         }
         // A backslash of C2-W-125 in the bare write can stand for a kind the bare parse reports; the rounds below
         // decide that form.
         if (!$holds || $this->bareRepaired) {
             return null;
         }
-        unset($read);
 
-        return $this->pairRounds($tree, $layout, $options, $own, $wanted, $bare);
+        return $this->pairRounds($tree, $layout, $options, $own, $wanted, $bare, $read ?? $this->compare->read($bare, $options));
     }
 
     /**
@@ -401,6 +400,7 @@ trait WriteGroupPasses
      * @param array<string, array<int, true>> $own
      * @param string $wanted
      * @param string $bare
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back of `$bare`, which holds.
      */
     private function pairRounds(
         array $tree,
@@ -409,12 +409,13 @@ trait WriteGroupPasses
         array $own,
         string $wanted,
         string $bare,
+        Document $read,
     ): ?WriteResult {
         $planner = new RepairPlanner($tree, $layout, $options, $own, $wanted, $this);
         // The bare form was read already; the planner goes on from it to the pair rounds.
         $planner->startFrom(
             ['source' => $bare, 'text' => [], 'paths' => [], 'nodes' => [], 'ranges' => []],
-            ['equal' => true, 'openers' => [], 'moved' => [], 'read' => []],
+            ['equal' => true, 'openers' => [], 'moved' => [], 'read' => $read],
         );
         $procedure = $planner->repair();
 
@@ -477,9 +478,7 @@ trait WriteGroupPasses
         if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
             return new WriteResult($bare, []);
         }
-        $bare = $plain;
-
-        return $this->pairRounds($tree, $layout, $options, $localOwn, $wanted, $bare);
+        return $this->pairRounds($tree, $layout, $options, $localOwn, $wanted, $plain, $this->compare->read($plain, $options));
     }
 
     /**
