@@ -37,7 +37,7 @@ final class Whitespace
     public static function soft(string $value, ?HtmlNode $source = null): array
     {
         $out = [];
-        $origin = $source === null ? [] : ['_htmlSourceFirst' => $source, '_htmlSourceLast' => $source];
+        $origin = $source === null ? [] : ['_htmlSource' => new InlineSource($source, $source)];
         foreach (explode("\n", str_replace(["\r\n", "\r", "\0"], ["\n", "\n", "\u{FFFD}"], $value)) as $i => $part) {
             if ($i > 0) {
                 $out[] = ['type' => 'soft_break'] + $origin;
@@ -64,10 +64,10 @@ final class Whitespace
         foreach ($children as $child) {
             if ($child['type'] === 'text' && $last >= 0 && $out[$last]['type'] === 'text') {
                 $out[$last]['value'] = J::str($out[$last], 'value') . J::str($child, 'value');
-                if (isset($child['_htmlSourceLast'])) {
-                    $out[$last]['_htmlSourceLast'] = $child['_htmlSourceLast'];
-                } else {
-                    unset($out[$last]['_htmlSourceLast']);
+                $origin = $out[$last]['_htmlSource'] ?? null;
+                if ($origin instanceof InlineSource) {
+                    $end = $child['_htmlSource'] ?? null;
+                    $out[$last]['_htmlSource'] = $origin->withLast($end instanceof InlineSource ? $end->last : null);
                 }
 
                 continue;
@@ -92,10 +92,9 @@ final class Whitespace
         foreach ($children as $i => $child) {
             if (
                 in_array($child['type'], ['text', 'soft_break'], true)
-                && !isset($child['_htmlSourceFirst'], $child['_htmlSourceLast'])
+                && !isset($child['_htmlSource'])
             ) {
-                $children[$i]['_htmlSourceFirst'] = $source;
-                $children[$i]['_htmlSourceLast'] = $source;
+                $children[$i]['_htmlSource'] = new InlineSource($source, $source);
             }
         }
 
@@ -124,7 +123,7 @@ final class Whitespace
         bool $keepSources = false,
     ): array {
         foreach ($children as $child) {
-            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
+            if (isset($child['_htmlSource'])) {
                 $out = self::sourcedBreaks($children, $node, $context, $sourceNodes, $droppedNodes);
 
                 return $keepSources ? $out : self::withoutSources($out);
@@ -220,8 +219,8 @@ final class Whitespace
     public static function withoutSources(array $children): array
     {
         foreach ($children as $i => $child) {
-            if (isset($child['_htmlSourceFirst']) || isset($child['_htmlSourceLast'])) {
-                unset($children[$i]['_htmlSourceFirst'], $children[$i]['_htmlSourceLast']);
+            if (isset($child['_htmlSource'])) {
+                unset($children[$i]['_htmlSource']);
             }
         }
 
@@ -239,7 +238,7 @@ final class Whitespace
     {
         foreach ($children as $i => $child) {
             if ($child['type'] !== 'soft_break') {
-                unset($children[$i]['_htmlSourceFirst'], $children[$i]['_htmlSourceLast']);
+                unset($children[$i]['_htmlSource']);
             }
         }
 
@@ -257,8 +256,11 @@ final class Whitespace
         if ($child['type'] === 'soft_break' && $before !== null && $before['type'] === 'text') {
             $value = J::str($before, 'value');
             if (rtrim($value, self::HORIZONTAL) !== $value) {
+                $origin = $child['_htmlSource'] ?? null;
+                $first = $origin instanceof InlineSource ? $origin->first : null;
+
                 return self::inlineSource($before, false)
-                    ?? self::textBeforeSource($sourceNodes, $droppedNodes, $child['_htmlSourceFirst'] ?? null);
+                    ?? self::textBeforeSource($sourceNodes, $droppedNodes, $first);
             }
         }
         if ($child['type'] === 'hard_break' && $before !== null && $before['type'] === 'soft_break') {
@@ -285,7 +287,8 @@ final class Whitespace
      */
     private static function inlineSource(array $child, bool $first): ?HtmlNode
     {
-        $source = $child[$first ? '_htmlSourceFirst' : '_htmlSourceLast'] ?? null;
+        $origin = $child['_htmlSource'] ?? null;
+        $source = $origin instanceof InlineSource ? ($first ? $origin->first : $origin->last) : null;
         if (!$source instanceof HtmlNode) {
             return null;
         }

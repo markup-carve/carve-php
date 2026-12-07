@@ -1005,7 +1005,8 @@ final class BlockReader
         if ($tail === 0) {
             return $lines;
         }
-        $source = $end['_htmlSourceLast'] ?? null;
+        $origin = $end['_htmlSource'] ?? null;
+        $source = $origin instanceof InlineSource ? $origin->last : null;
         $source = $source instanceof HtmlNode ? $source : ($nodes[count($nodes) - 1] ?? $host);
         $last = count($lines) - 1;
         $lines[$last] = $this->trimStanzaEnd($lines[$last], $tail, $source);
