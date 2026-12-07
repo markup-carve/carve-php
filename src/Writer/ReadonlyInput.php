@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 
@@ -39,11 +40,14 @@ final class ReadonlyInput
      * @param bool $kinds Node kinds as `NodeType` cases, the form the writer reads.
      * @param bool $readBack The form of the writer's read-backs: each `pos` as `startOffset << 32 | endOffset`
      *   (`TreeEncoder::offsets()` reads it) and floats as the parse gives them.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedViewOverlay|null $overlay The nodes a render view writes in place of
+     *   nodes of the tree.
      */
     public function __construct(
         private bool $jsonObjects = false,
         private bool $kinds = false,
         private bool $readBack = false,
+        private ?TypedViewOverlay $overlay = null,
     ) {
     }
 
@@ -167,9 +171,37 @@ final class ReadonlyInput
      */
     private function list(array $items): array
     {
+        if ($this->overlay !== null && array_is_list($items)) {
+            return $this->overlaidList($items);
+        }
         $out = [];
         foreach ($items as $key => $item) {
             $out[$key] = $item instanceof Node ? $this->node($item) : $this->value($item);
+        }
+
+        return $out;
+    }
+
+    /**
+     * A list of a render view: each node the overlay replaces gives way to the nodes written in its place.
+     *
+     * @param list<DecodedValue> $items
+     *
+     * @return list<DecodedValue>
+     */
+    private function overlaidList(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $placed = $item instanceof Node ? $this->overlay?->replacementsOf($item) : null;
+            if ($placed === null) {
+                $out[] = $item instanceof Node ? $this->node($item) : $this->value($item);
+
+                continue;
+            }
+            foreach ($placed as $node) {
+                $out[] = $this->node($node);
+            }
         }
 
         return $out;
