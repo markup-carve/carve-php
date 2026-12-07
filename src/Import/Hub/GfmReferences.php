@@ -220,11 +220,12 @@ final class GfmReferences
             if (!$reference instanceof ReferenceInterface || !UrlPolicy::passes($reference->getDestination(), $policy)) {
                 continue;
             }
-            if ($outer !== null && isset($outer->emptyTitles[spl_object_id($reference)])) {
-                $node->data->set('attributes/title', '');
-            }
             $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
             if (!self::spellable($key, $reference->getDestination(), $reference->getTitle()) || ($inCell && str_contains($key, '|'))) {
+                if ($outer !== null && isset($outer->emptyTitles[spl_object_id($reference)])) {
+                    $node->data->set('attributes/title', '');
+                }
+
                 continue;
             }
             $form = $node->data->get(self::FORM, 'full');
