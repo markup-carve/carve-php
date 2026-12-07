@@ -254,7 +254,7 @@ assert($rendered->preservation->totalDiagnostics === 0);
 
 `createReversibleTreePatch($before, $after)` returns a `ReversiblePatch\ReversibleTreePatch` (C2-T-070): the `forward`
 and `inverse` JSON Patch lists and the `treeFingerprint` of both complete trees, so a host can undo after it has
-dropped the old tree. `json_encode()` serializes it and `ReversibleTreePatch::fromJson()` reads it back.
+dropped the old tree. `json_encode()` serializes it and `ReversibleTreePatchReader::fromJson()` reads it back.
 `applyReversibleTreePatch($tree, $patch, $direction)` replays `PatchDirection::Forward` on the before tree or
 `PatchDirection::Inverse` on the after tree; the direction has no default. A stale input, a malformed patch, a refused operation or a wrong result throws
 `CarveReversiblePatchError` with a JSON pointer `path` and a `ReversiblePatchReason`, and no tree is returned
@@ -267,11 +267,11 @@ needs a shared `carve.identity` id or an unambiguous match; swapped duplicate si
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
-use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader;
 
 $before = Carve::parse("a\n");
 $after = Carve::parse("b\n");
-$patch = ReversibleTreePatch::fromJson(json_encode(Carve::createReversibleTreePatch($before, $after)));
+$patch = (new ReversibleTreePatchReader())->fromJson(json_encode(Carve::createReversibleTreePatch($before, $after)));
 assert(Carve::encodeTree(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse)) === Carve::encodeTree($before));
 $change = Carve::summarizeTreeChanges($before, $after)[0];
 assert($change->path === '/children/0/children/0' && $change->field === 'value');

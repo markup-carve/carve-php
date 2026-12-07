@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Block\PlusEvent;
+use MarkupCarve\Carve\Block\PlusEventStore;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -162,7 +162,8 @@ final class Linter
         }
         $parsed = Engine::parseWithLayout($source, $parseOptions);
         $typed = TypedSources::typed($parsed->tree, $source);
-        PlusEvent::remember($typed, PlusEvent::of($parsed->tree));
+        $plusEvents = new PlusEventStore();
+        $plusEvents->remember($typed, $plusEvents->of($parsed->tree));
 
         return new LayoutResult(
             $typed,
@@ -267,7 +268,7 @@ final class Linter
             }
         }
         $entries = DataRulePlan::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
-        $plus = PlusEvent::of($document);
+        $plus = (new PlusEventStore())->of($document);
         unset($parsed);
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
@@ -297,7 +298,7 @@ final class Linter
         }
         self::reportSnippetNotes($c, $unresolvedSnippetNotes);
         NodeRulesB::finish($c);
-        PlusRules::run($c, $plus);
+        (new PlusRules())->run($c, $plus);
         unset($plus);
         usort($c->leafMask, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 

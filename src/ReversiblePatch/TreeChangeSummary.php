@@ -14,7 +14,7 @@ use WeakMap;
  * The semantic changes between two encoded trees (C2-T-073), independent of how a JSON Patch groups its operations.
  * Geometry yields no record; members under opaque node fields (`data`, `attrs`, ...) are plain JSON, not nodes.
  *
- * @phpstan-type Json \stdClass|array<mixed>|string|float|int|bool|null
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
  * @internal
  */
@@ -37,32 +37,41 @@ final class TreeChangeSummary
      */
     private array $paired = [];
 
-    private function __construct(stdClass $before, stdClass $after)
-    {
-        $this->identity = self::declaresIdentity($before) && self::declaresIdentity($after);
-        $this->signatures = new WeakMap();
-    }
+    private readonly SummaryValues $values;
+
+    private readonly SemanticTree $semanticTree;
 
     /**
      * @param \stdClass $before The decoded `encodeTree` of the earlier tree.
      * @param \stdClass $after The decoded `encodeTree` of the later tree.
-     *
+     */
+    public function __construct(private readonly stdClass $before, private readonly stdClass $after)
+    {
+        $this->values = new SummaryValues();
+        $this->semanticTree = new SemanticTree();
+        $this->identity = $this->declaresIdentity($before) && $this->declaresIdentity($after);
+        $this->signatures = new WeakMap();
+    }
+
+    /**
      * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange> In later-tree document order.
      */
-    public static function between(stdClass $before, stdClass $after): array
+    public function changes(): array
     {
-        $summary = new self($before, $after);
-        $summary->compare($before, $after, '', true, '');
-        $summary->reconcileCrossParentMoves($before, $after);
-        $changes = $summary->changes;
-        usort($changes, static fn (TreeChange $a, TreeChange $b): int => SummaryValues::pathOrder($a->path, $b->path, $after));
+        $this->changes = [];
+        $this->paired = [];
+        $this->compare($this->before, $this->after, '', true, '');
+        $this->reconcileCrossParentMoves($this->before, $this->after);
+        $changes = $this->changes;
+        usort($changes, fn (TreeChange $a, TreeChange $b): int => $this->values->pathOrder($a->path, $b->path, $this->after));
 
         return $changes;
     }
 
-    private static function declaresIdentity(stdClass $tree): bool
+    private function declaresIdentity(stdClass $tree): bool
     {
-        foreach (is_array($tree->extensions ?? null) ? $tree->extensions : [] as $extension) {
+        $extensions = $this->values->get($tree, 'extensions');
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
             if (
                 $extension instanceof stdClass
                 && ($extension->name ?? null) === 'carve.identity'
@@ -76,7 +85,8 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json|\MarkupCarve\Carve\Merge\Absent $value
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $value
+     * @param bool $ast
      */
     private function nodeType(Absent|stdClass|array|string|float|int|bool|null $value, bool $ast): ?string
     {
@@ -85,25 +95,26 @@ final class TreeChangeSummary
         }
         $type = $value->type ?? null;
 
-        return is_string($type) && SemanticTree::isNode($type) ? $type : null;
+        return is_string($type) && $this->semanticTree->isNode($type) ? $type : null;
     }
 
     /**
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
+     * @param bool $ast
      *
-     * @phpstan-return Json
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
      */
     private function semantic(stdClass|array|string|float|int|bool|null $value, bool $ast): stdClass|array|string|float|int|bool|null
     {
         if (is_array($value)) {
-            return array_map(fn ($item) => $this->semantic(SummaryValues::item($item), $ast), array_values($value));
+            return array_map(fn ($item) => $this->semantic($item, $ast), array_values($value));
         }
         if (!$value instanceof stdClass) {
             return $value;
         }
         $node = $this->nodeType($value, $ast) !== null;
         $out = [];
-        foreach (SummaryValues::members($value) as $key => $child) {
+        foreach ($this->values->members($value) as $key => $child) {
             if (!$node || !isset(SummaryValues::GEOMETRY[$key])) {
                 $out[$key] = $this->semantic($child, $ast && (!$node || !isset(SummaryValues::OPAQUE[$key])));
             }
@@ -113,20 +124,22 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
+     * @param bool $ast
      */
     private function signature(stdClass|array|string|float|int|bool|null $value, bool $ast): string
     {
         if (!$ast || !$value instanceof stdClass) {
-            return SummaryValues::signature($this->semantic($value, $ast));
+            return $this->values->signature($this->semantic($value, $ast));
         }
 
-        return $this->signatures[$value] ??= SummaryValues::signature($this->semantic($value, true));
+        return $this->signatures[$value] ??= $this->values->signature($this->semantic($value, true));
     }
 
     /**
-     * @phpstan-param Json $before
-     * @phpstan-param Json $after
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $before
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $after
+     * @param bool $ast
      */
     private function equal(
         stdClass|array|string|float|int|bool|null $before,
@@ -137,7 +150,7 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
     private function hostId(stdClass|array|string|float|int|bool|null $value): ?string
     {
@@ -152,7 +165,7 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
     private function key(stdClass|array|string|float|int|bool|null $value): string
     {
@@ -162,7 +175,9 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $value
+     * @param \MarkupCarve\Carve\ReversiblePatch\TreeChangeKind $kind
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
+     * @param string $path
      */
     private function nodeChange(TreeChangeKind $kind, stdClass|array|string|float|int|bool|null $value, string $path): void
     {
@@ -170,40 +185,40 @@ final class TreeChangeSummary
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed> $after
+     * @param array<int, Json> $before
+     * @param array<int, Json> $after
      * @param string $beforePath
      * @param string $path
      * @param array<\MarkupCarve\Carve\ReversiblePatch\Pairing> $matches
+     * @param array<int, true> $moving
      */
-    private function matchedChanges(array $before, array $after, string $path, string $beforePath, array $matches): void
+    private function matchedChanges(array $before, array $after, string $path, string $beforePath, array $matches, array $moving): void
     {
-        $moving = SiblingMatcher::moving($matches);
         foreach ($matches as $match) {
             $to = $path . '/' . $match->next;
             $from = $beforePath . '/' . $match->old;
             if (isset($moving[$match->next])) {
-                $type = $this->nodeType(SummaryValues::item($after[$match->next]), true);
+                $type = $this->nodeType($after[$match->next], true);
                 $this->changes[] = new TreeChange(TreeChangeKind::Moved, $to, $type, $from, $to);
             }
             if ($match->byId) {
-                $this->compare(SummaryValues::item($before[$match->old]), SummaryValues::item($after[$match->next]), $to, true, $from);
+                $this->compare($before[$match->old], $after[$match->next], $to, true, $from);
             }
         }
     }
 
     /**
-     * @param array<mixed> $values
+     * @param array<int, Json> $values
      * @param array<int, true> $used
      *
      * @return array<\MarkupCarve\Carve\ReversiblePatch\Sibling>
      */
-    private static function rest(array $values, array $used): array
+    private function rest(array $values, array $used): array
     {
         $rest = [];
         foreach ($values as $index => $value) {
             if (!isset($used[$index])) {
-                $rest[] = new Sibling(SummaryValues::item($value), $index);
+                $rest[] = new Sibling($value, $index, $this->values);
             }
         }
 
@@ -243,8 +258,8 @@ final class TreeChangeSummary
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed> $after
+     * @param array<int, Json> $before
+     * @param array<int, Json> $after
      * @param string $beforePath
      * @param string $path
      * @param array<\MarkupCarve\Carve\ReversiblePatch\Pairing> $matches
@@ -258,8 +273,8 @@ final class TreeChangeSummary
             $oldUsed[$match->old] = true;
             $newUsed[$match->next] = true;
         }
-        $oldRest = self::rest($before, $oldUsed);
-        $newRest = self::rest($after, $newUsed);
+        $oldRest = $this->rest($before, $oldUsed);
+        $newRest = $this->rest($after, $newUsed);
         $aligned = $this->aligned($oldRest, $newRest, $duplicates);
         $alignedOld = [];
         $alignedNew = [];
@@ -267,12 +282,10 @@ final class TreeChangeSummary
             $alignedOld[$pair->old] = true;
             $alignedNew[$pair->next] = true;
         }
-        $eligible = fn (array $used): Closure => fn (Sibling $item): bool => !isset($used[$item->index])
-            && !isset($duplicates[$this->key($item->value)]);
         $pairs = [
-            ...$aligned, ...self::editPairs(
-                array_values(array_filter($oldRest, $eligible($alignedOld))),
-                array_values(array_filter($newRest, $eligible($alignedNew))),
+            ...$aligned, ...$this->editPairs(
+                array_values(array_filter($oldRest, $this->eligible($alignedOld, $duplicates))),
+                array_values(array_filter($newRest, $this->eligible($alignedNew, $duplicates))),
                 $matches !== [],
             ),
         ];
@@ -282,8 +295,8 @@ final class TreeChangeSummary
             $pairedOld[$pair->old] = true;
             $pairedNew[$pair->next] = true;
             $this->compare(
-                SummaryValues::item($before[$pair->old]),
-                SummaryValues::item($after[$pair->next]),
+                $before[$pair->old],
+                $after[$pair->next],
                 $path . '/' . $pair->next,
                 true,
                 $beforePath . '/' . $pair->old,
@@ -302,6 +315,26 @@ final class TreeChangeSummary
     }
 
     /**
+     * @param array<int, true> $used
+     * @param array<string, true> $duplicates
+     *
+     * @return \Closure(\MarkupCarve\Carve\ReversiblePatch\Sibling): bool
+     */
+    private function eligible(array $used, array $duplicates): Closure
+    {
+        return fn (Sibling $item): bool => !isset($used[$item->index]) && !isset($duplicates[$this->key($item->value)]);
+    }
+
+    /**
+     * @param array{int, int, int} $a
+     * @param array{int, int, int} $b
+     */
+    private function byScore(array $a, array $b): int
+    {
+        return $b[2] <=> $a[2];
+    }
+
+    /**
      * The most alike later sibling within three of the old index, or of the old index shifted by the length change;
      * a tie between two candidates pairs nothing.
      *
@@ -311,7 +344,7 @@ final class TreeChangeSummary
      *
      * @return array{int, int, int}|null Old index, new index, score.
      */
-    private static function bestEdit(Sibling $old, array $byIndex, int $shift): ?array
+    private function bestEdit(Sibling $old, array $byIndex, int $shift): ?array
     {
         $best = null;
         $tied = false;
@@ -321,7 +354,7 @@ final class TreeChangeSummary
                 if ($next === null) {
                     continue;
                 }
-                $score = SummaryValues::likeness($old, $next);
+                $score = $this->values->likeness($old, $next);
                 if ($score > ($best[2] ?? 0)) {
                     $best = [$old->index, $next->index, $score];
                     $tied = false;
@@ -341,7 +374,7 @@ final class TreeChangeSummary
      *
      * @return array<\MarkupCarve\Carve\ReversiblePatch\Pairing>
      */
-    private static function editPairs(array $oldRest, array $newRest, bool $anchored): array
+    private function editPairs(array $oldRest, array $newRest, bool $anchored): array
     {
         if (!$anchored && count($oldRest) === count($newRest)) {
             return array_map(
@@ -357,12 +390,12 @@ final class TreeChangeSummary
         $shift = count($newRest) - count($oldRest);
         $candidates = [];
         foreach ($oldRest as $old) {
-            $best = self::bestEdit($old, $byIndex, $shift);
+            $best = $this->bestEdit($old, $byIndex, $shift);
             if ($best !== null && ($best[2] > 1 || $old->content === '' || $best[0] === $best[1])) {
                 $candidates[] = $best;
             }
         }
-        usort($candidates, static fn (array $a, array $b): int => $b[2] <=> $a[2]);
+        usort($candidates, $this->byScore(...));
         $usedNew = [];
         $pairs = [];
         foreach ($candidates as [$oldIndex, $newIndex]) {
@@ -376,31 +409,33 @@ final class TreeChangeSummary
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed> $after
+     * @param array<int, Json> $before
+     * @param array<int, Json> $after
      * @param string $beforePath
      * @param string $path
      */
     private function nodeArray(array $before, array $after, string $path, string $beforePath): void
     {
-        $oldKeys = array_map(fn ($value): string => $this->key(SummaryValues::item($value)), array_values($before));
-        $newKeys = array_map(fn ($value): string => $this->key(SummaryValues::item($value)), array_values($after));
-        $matches = (new SiblingMatcher($oldKeys, $newKeys))->match();
+        $oldKeys = array_map(fn ($value): string => $this->key($value), $before);
+        $newKeys = array_map(fn ($value): string => $this->key($value), $after);
+        $matcher = new SiblingMatcher($oldKeys, $newKeys);
+        $matches = $matcher->match();
         $duplicates = [];
         foreach (array_count_values([...$oldKeys, ...$newKeys]) as $key => $count) {
             if ($count > 2) {
                 $duplicates[(string)$key] = true;
             }
         }
-        $this->matchedChanges($before, $after, $path, $beforePath, $matches);
+        $this->matchedChanges($before, $after, $path, $beforePath, $matches, $matcher->moving($matches));
         $this->unmatched($before, $after, $path, $beforePath, $matches, $duplicates);
     }
 
     /**
-     * @phpstan-param Json|\MarkupCarve\Carve\Merge\Absent $old
-     * @phpstan-param Json|\MarkupCarve\Carve\Merge\Absent $next
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $old
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $next
+     * @param bool $ast
      */
-    private static function canDescend(
+    private function canDescend(
         Absent|stdClass|array|string|float|int|bool|null $old,
         Absent|stdClass|array|string|float|int|bool|null $next,
         bool $ast,
@@ -429,17 +464,17 @@ final class TreeChangeSummary
 
     private function field(stdClass $before, stdClass $after, string $key, string $path, bool $ast, string $beforePath): void
     {
-        $old = SummaryValues::member($before, $key);
-        $next = SummaryValues::member($after, $key);
+        $old = $this->values->member($before, $key);
+        $next = $this->values->member($after, $key);
         $type = $this->nodeType($after, $ast);
         $childAst = $ast && ($type === null || !isset(SummaryValues::OPAQUE[$key]));
-        if (self::canDescend($old, $next, $childAst) && !$old instanceof Absent && !$next instanceof Absent) {
+        if ($this->canDescend($old, $next, $childAst) && !$old instanceof Absent && !$next instanceof Absent) {
             $this->compare(
                 $old,
                 $next,
-                $path . '/' . SummaryValues::pointer($key),
+                $path . '/' . $this->values->pointer($key),
                 $childAst,
-                $beforePath . '/' . SummaryValues::pointer($key),
+                $beforePath . '/' . $this->values->pointer($key),
             );
 
             return;
@@ -453,7 +488,7 @@ final class TreeChangeSummary
     private function fields(stdClass $before, stdClass $after, string $path, bool $ast, string $beforePath): void
     {
         $node = $this->nodeType($after, $ast) !== null;
-        foreach (SummaryValues::keyOrder(SummaryValues::members($before) + SummaryValues::members($after)) as $key) {
+        foreach ($this->values->keyOrder($this->values->members($before) + $this->values->members($after)) as $key) {
             if ($node && ($key === 'type' || isset(SummaryValues::GEOMETRY[$key]))) {
                 continue;
             }
@@ -462,8 +497,11 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $before
-     * @phpstan-param Json $after
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $before
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $after
+     * @param string $beforePath
+     * @param bool $ast
+     * @param string $path
      */
     private function compare(
         stdClass|array|string|float|int|bool|null $before,
@@ -496,24 +534,24 @@ final class TreeChangeSummary
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed> $after
+     * @param array<array-key, Json> $before
+     * @param array<array-key, Json> $after
      * @param string $beforePath
      * @param string $path
      */
     private function compareList(array $before, array $after, string $path, string $beforePath): void
     {
         foreach ([...$before, ...$after] as $value) {
-            if ($this->nodeType(SummaryValues::item($value), true) !== null) {
-                $this->nodeArray($before, $after, $path, $beforePath);
+            if ($this->nodeType($value, true) !== null) {
+                $this->nodeArray(array_values($before), array_values($after), $path, $beforePath);
 
                 return;
             }
         }
         foreach ($before as $index => $value) {
             $this->compare(
-                SummaryValues::item($value),
-                SummaryValues::item($after[$index] ?? null),
+                $value,
+                $after[$index] ?? null,
                 $path . '/' . $index,
                 true,
                 $beforePath . '/' . $index,
@@ -522,9 +560,7 @@ final class TreeChangeSummary
     }
 
     /**
-     * @phpstan-param Json $value
-     *
-     * @param \stdClass|array|string|float|int|bool|null $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      * @param string $path
      * @param array<\MarkupCarve\Carve\ReversiblePatch\LocatedNode> $found
      */
@@ -532,7 +568,7 @@ final class TreeChangeSummary
     {
         if (is_array($value)) {
             foreach ($value as $index => $child) {
-                $this->locate(SummaryValues::item($child), $path . '/' . $index, $found);
+                $this->locate($child, $path . '/' . $index, $found);
             }
 
             return;
@@ -544,9 +580,9 @@ final class TreeChangeSummary
         if ($type !== null) {
             $found[] = new LocatedNode($path, $value, $this->key($value), $type);
         }
-        foreach (SummaryValues::members($value) as $field => $child) {
+        foreach ($this->values->members($value) as $field => $child) {
             if ($type === null || !isset(SummaryValues::OPAQUE[$field])) {
-                $this->locate($child, $path . '/' . SummaryValues::pointer((string)$field), $found);
+                $this->locate($child, $path . '/' . $this->values->pointer((string)$field), $found);
             }
         }
     }

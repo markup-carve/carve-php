@@ -62,7 +62,7 @@ final class EditorSession
      */
     public function __construct(string $source, private readonly ?Options $options = null, ?Document $priorTree = null)
     {
-        self::validUtf8($source);
+        $this->validUtf8($source);
         if ($priorTree !== null) {
             Carve::validateTree(
                 $priorTree,
@@ -119,7 +119,7 @@ final class EditorSession
                     throw new EditorChangeError('Editor change splits a UTF-8 scalar.');
                 }
             }
-            self::validUtf8($change['insert']);
+            $this->validUtf8($change['insert']);
             $parts[] = substr($old, $cursor, $change['from'] - $cursor);
             $parts[] = $change['insert'];
             $cursor = $change['to'];
@@ -215,7 +215,7 @@ final class EditorSession
             if ($old['path'] === '') {
                 continue;
             }
-            $range = self::shiftedRange($old['startByte'], $old['endByte'], $changes);
+            $range = $this->shiftedRange($old['startByte'], $old['endByte'], $changes);
             if ($range !== null) {
                 $signature = $this->signatures[$old['path']] ?? '';
                 $key = $signature . ':' . $range[0] . ':' . $range[1];
@@ -732,7 +732,7 @@ final class EditorSession
      *
      * @return array{int, int}|null
      */
-    private static function shiftedRange(int $start, int $end, array $changes): ?array
+    private function shiftedRange(int $start, int $end, array $changes): ?array
     {
         $delta = 0;
         foreach ($changes as $change) {
@@ -935,7 +935,7 @@ final class EditorSession
             ) {
                 return null;
             }
-            $replacement = self::singleParagraph($fragment, $this->options);
+            $replacement = $this->singleParagraph($fragment, $this->options);
             if ($replacement === null) {
                 return null;
             }
@@ -1019,7 +1019,7 @@ final class EditorSession
      *
      * @return array<string, mixed>|null
      */
-    private static function singleParagraph(string $source, ?Options $options): ?array
+    private function singleParagraph(string $source, ?Options $options): ?array
     {
         $ast = json_decode(Engine::toJson($source, $options ?? []), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($ast) || !is_array($ast['children'] ?? null) || count($ast['children']) !== 1) {
@@ -1095,7 +1095,7 @@ final class EditorSession
         return $node;
     }
 
-    private static function validUtf8(string $source): void
+    private function validUtf8(string $source): void
     {
         if (preg_match('//u', $source) !== 1) {
             throw new EditorChangeError('Editor source must be valid UTF-8.');

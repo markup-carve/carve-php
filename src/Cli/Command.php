@@ -186,8 +186,8 @@ final class Command
 
             return 0;
         }
-        if (MergeCommand::applies($args)) {
-            return MergeCommand::main(array_slice($args, 1), $out, $err);
+        if ((new MergeCommand())->applies($args)) {
+            return (new MergeCommand())->main(array_slice($args, 1), $out, $err);
         }
         if (in_array('--help', $args, true)) {
             if (self::commandHelp($args[0] ?? null, $out)) {

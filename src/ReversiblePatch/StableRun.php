@@ -38,18 +38,18 @@ final class StableRun
     {
         $prior = [0, 0, -1];
         for ($at = $old; $at > 0; $at -= $at & -$at) {
-            if (self::better($this->best[$at], $prior)) {
+            if ($this->better($this->best[$at], $prior)) {
                 $prior = $this->best[$at];
             }
         }
         $current = [$prior[0] + 1, $prior[1] + (int)$fixed, $index];
         $this->previous[$index] = $prior[2];
         for ($at = $old + 1; $at < $this->width; $at += $at & -$at) {
-            if (self::better($current, $this->best[$at])) {
+            if ($this->better($current, $this->best[$at])) {
                 $this->best[$at] = $current;
             }
         }
-        if (self::better($current, $this->overall)) {
+        if ($this->better($current, $this->overall)) {
             $this->overall = $current;
         }
     }
@@ -71,7 +71,7 @@ final class StableRun
      * @param array{int, int, int} $left
      * @param array{int, int, int} $right
      */
-    private static function better(array $left, array $right): bool
+    private function better(array $left, array $right): bool
     {
         return $left[0] > $right[0] || ($left[0] === $right[0] && $left[1] > $right[1]);
     }

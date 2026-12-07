@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Preservation;
 
 use Closure;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Export\Exporter;
+use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Options;
 
 /**
  * C2-T-074, C2-T-075: the table preservation report, alone or with the render of the same tree.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -36,7 +38,7 @@ final class TablePreservation
     /**
      * The options of the target renderer, without the assessment options.
      *
-     * @var array<string, mixed>
+     * @var array<string, DecodedValue>
      */
     public readonly array $renderOptions;
 
@@ -44,7 +46,7 @@ final class TablePreservation
 
     /**
      * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      *
      * @throws \MarkupCarve\Carve\OptionError Before the tree is read.
      */
@@ -67,7 +69,7 @@ final class TablePreservation
         $this->strict = $strict;
         unset($options['maxDiagnostics'], $options['strictPreservation']);
         $this->renderOptions = $options;
-        $this->settings = $resolved === TableTarget::Html ? self::renderSettings($options) : self::exportSettings($resolved, $options);
+        $this->settings = $resolved === TableTarget::Html ? $this->renderSettings($options) : $this->exportSettings($resolved, $options);
     }
 
     /**
@@ -114,7 +116,7 @@ final class TablePreservation
     /**
      * The export options that also shape the parse.
      *
-     * @return array<string, mixed>
+     * @return array<string, DecodedValue>
      */
     private function parseOptions(): array
     {
@@ -122,22 +124,26 @@ final class TablePreservation
     }
 
     /**
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      */
-    private static function renderSettings(array $options): Options
+    private function renderSettings(array $options): Options
     {
-        $normalize = Closure::bind(static fn (): array => Engine::normalize($options), null, Engine::class);
+        $settings = Closure::bind(
+            static fn (): Options => Options::from(Engine::normalize($options), ['parse', 'resolve', 'render']),
+            null,
+            Engine::class,
+        );
 
-        return Options::from($normalize(), ['parse', 'resolve', 'render']);
+        return $settings();
     }
 
     /**
      * @param \MarkupCarve\Carve\Preservation\TableTarget $target
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
-    private static function exportSettings(TableTarget $target, array $options): Options
+    private function exportSettings(TableTarget $target, array $options): Options
     {
         if ($target === TableTarget::Ansi && array_key_exists('useColors', $options)) {
             if (!is_bool($options['useColors'])) {
@@ -145,7 +151,7 @@ final class TablePreservation
             }
             unset($options['useColors']);
         }
-        Exporter::checkOptionNames($target->value, $options);
+        (new ExportOptionNames())->check($target->value, array_keys($options));
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $definitions = [];
             foreach ($options['extensions'] as $extension) {

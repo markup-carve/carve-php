@@ -15,20 +15,20 @@ final class Utf8Units
     /**
      * @return string One byte per offset `0..strlen($bytes)`: `"\1"` where an edit may start or end.
      */
-    public static function boundaries(string $bytes): string
+    public function boundaries(string $bytes): string
     {
         $length = strlen($bytes);
         $allowed = str_repeat("\0", $length + 1);
         $allowed[0] = "\1";
         for ($at = 0; $at < $length;) {
-            $at += self::unitWidth($bytes, $at, $length);
+            $at += $this->unitWidth($bytes, $at, $length);
             $allowed[$at] = "\1";
         }
 
         return $allowed;
     }
 
-    public static function allowed(string $boundaries, int $at): bool
+    public function allowed(string $boundaries, int $at): bool
     {
         return $at >= 0 && $at < strlen($boundaries) && $boundaries[$at] === "\1";
     }
@@ -36,11 +36,11 @@ final class Utf8Units
     /**
      * The edit that turns `$before` into `$after`, without their common head and tail, at UTF-8 boundaries of both.
      */
-    public static function narrow(string $before, string $after, int $startByte): ?SourceEdit
+    public function narrow(string $before, string $after, int $startByte): ?SourceEdit
     {
         $lengthBefore = strlen($before);
         $lengthAfter = strlen($after);
-        $head = self::commonHead($before, $after);
+        $head = $this->commonHead($before, $after);
         $tail = 0;
         while (
             $tail < $lengthBefore - $head && $tail < $lengthAfter - $head
@@ -51,8 +51,8 @@ final class Utf8Units
         if ($head === $lengthBefore && $head === $lengthAfter) {
             return null;
         }
-        $left = self::boundaries($before);
-        $right = self::boundaries($after);
+        $left = $this->boundaries($before);
+        $right = $this->boundaries($after);
         while ($head > 0 && ($left[$head] !== "\1" || $right[$head] !== "\1")) {
             $head--;
         }
@@ -63,7 +63,7 @@ final class Utf8Units
         return new SourceEdit($startByte + $head, $startByte + $lengthBefore - $tail, substr($after, $head, $lengthAfter - $tail - $head));
     }
 
-    private static function commonHead(string $before, string $after): int
+    private function commonHead(string $before, string $after): int
     {
         $limit = min(strlen($before), strlen($after));
         $head = strspn($before ^ $after, "\0");
@@ -71,7 +71,7 @@ final class Utf8Units
         return min($head, $limit);
     }
 
-    private static function sequenceWidth(int $first): int
+    private function sequenceWidth(int $first): int
     {
         return match (true) {
             $first < 0x80 => 1,
@@ -82,7 +82,7 @@ final class Utf8Units
         };
     }
 
-    private static function validSecond(int $first, int $second): bool
+    private function validSecond(int $first, int $second): bool
     {
         if ($second < 0x80 || $second > 0xBF) {
             return false;
@@ -97,11 +97,11 @@ final class Utf8Units
         };
     }
 
-    private static function unitWidth(string $bytes, int $at, int $length): int
+    private function unitWidth(string $bytes, int $at, int $length): int
     {
         $first = ord($bytes[$at]);
-        $width = self::sequenceWidth($first);
-        if ($width === 1 || $at + 1 >= $length || !self::validSecond($first, ord($bytes[$at + 1]))) {
+        $width = $this->sequenceWidth($first);
+        if ($width === 1 || $at + 1 >= $length || !$this->validSecond($first, ord($bytes[$at + 1]))) {
             return 1;
         }
         $consumed = 2;

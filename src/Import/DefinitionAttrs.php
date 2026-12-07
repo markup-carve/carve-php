@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\AttributeParser;
-use MarkupCarve\Carve\Attrs as BlockAttrs;
-
 /**
  * C2-H-224: the attributes and the language of a definition, with the `data-carve-ref-attrs` value that spelled them.
  *
@@ -31,22 +28,6 @@ final class DefinitionAttrs
     }
 
     /**
-     * C2-I-028: the value read as one whole attribute block with at least one part, or null.
-     */
-    public static function read(string $value): ?self
-    {
-        $parts = new BlockAttrs();
-        if (!str_starts_with($value, '{') || AttributeParser::read($value, 0, strlen($value), $parts) !== strlen($value)) {
-            return null;
-        }
-        if (AttributeParser::$lastEmpty) {
-            return null;
-        }
-
-        return new self($value, $parts->id, $parts->classes, $parts->pairs, $parts->lang);
-    }
-
-    /**
      * The classes, a class given twice written once (C2-H-141 with the class rule of C2-H-009).
      *
      * @return array<string>
@@ -67,7 +48,12 @@ final class DefinitionAttrs
         foreach ($held as [$name]) {
             $names[strtolower($name)] = true;
         }
-        $keyValues = array_values(array_filter($this->keyValues, static fn (array $pair): bool => isset($names[strtolower($pair[0])])));
+        $keyValues = [];
+        foreach ($this->keyValues as $pair) {
+            if (isset($names[strtolower($pair[0])])) {
+                $keyValues[] = $pair;
+            }
+        }
         if (count($keyValues) === count($this->keyValues)) {
             return $this;
         }
@@ -78,7 +64,7 @@ final class DefinitionAttrs
     /**
      * The `attrs` field of a tree node with these attributes, or null when there are none.
      *
-     * @return array<string, mixed>|null
+     * @return array{id?: string, classes?: array<string>, keyValues?: array<array{0: string, 1: string}>}|null
      */
     public function treeAttrs(): ?array
     {

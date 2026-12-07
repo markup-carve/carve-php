@@ -778,7 +778,7 @@ final class DataRules
     private static function absentRules(Context $context): array
     {
         $context->needsInlineAttributeFacts = $context->activeRule('inline-attribute-as-text')
-            && InlineSourceFacts::hasInvalidBlock($context->source);
+            && (new InlineSourceFacts($context))->hasInvalidBlock();
         $footnoteKeys = [];
         $duplicateFootnoteKey = false;
         foreach ($context->footnoteDefinitions as [$definition]) {
@@ -2274,28 +2274,16 @@ final class DataRules
     private function indexedLookup(array $expr, stdClass $record, string $field, string $over, string $site, string $key): mixed
     {
         if (!isset($this->lookupIndexes[$site])) {
-            $simpleKey = $this->lookupSimpleKey($expr);
+            $exprKey = $expr['key'] ?? null;
+            $simpleKey = is_string($exprKey) ? $exprKey : (is_array($exprKey) && count($exprKey) === 1
+                && is_string($exprKey['f'] ?? null) && str_starts_with($exprKey['f'], 'item.')
+                    ? substr($exprKey['f'], 5) : null);
             $keyOf = $simpleKey === null && isset($expr['key'])
                 ? ($this->compiledKeys[$site] ??= $this->generatedClosure($expr['key'])) : null;
             $this->lookupIndexes[$site] = $this->lookupIndex($over, $expr, $record, $keyOf, $simpleKey);
         }
 
         return $this->pick($expr, $record, $field, $this->lookupIndexes[$site][$key] ?? [], [$site, $key]);
-    }
-
-    /**
-     * @param array<mixed> $expr
-     */
-    private function lookupSimpleKey(array $expr): ?string
-    {
-        $key = $expr['key'] ?? null;
-        if (is_string($key)) {
-            return $key;
-        }
-
-        return is_array($key) && count($key) === 1
-            && is_string($key['f'] ?? null) && str_starts_with($key['f'], 'item.')
-                ? substr($key['f'], 5) : null;
     }
 
     /**

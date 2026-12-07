@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 /**
  * Pairs the children of one snapshot slot with those of the reparse and carries identities along each pair.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class SlotCarry
@@ -22,27 +23,28 @@ final class SlotCarry
     private array $usedActual = [];
 
     /**
-     * @var array<int, array<mixed>>
+     * @var array<int, array<array-key, Json>>
      */
     private readonly array $base;
 
     /**
-     * @var array<int, array<mixed>>
+     * @var array<int, array<array-key, Json>>
      */
     private array $actual;
 
     /**
-     * @param array<int, array<mixed>> $base
-     * @param array<int, array<mixed>> $actual
+     * @param \MarkupCarve\Carve\SourcePatch\TreeIdentity $identity
+     * @param array<int, array<array-key, Json>> $base
+     * @param array<int, array<array-key, Json>> $actual
      */
-    public function __construct(array $base, array $actual)
+    public function __construct(private readonly TreeIdentity $identity, array $base, array $actual)
     {
         $this->base = array_values($base);
         $this->actual = array_values($actual);
     }
 
     /**
-     * @return array<int, array<mixed>>
+     * @return array<int, array<array-key, Json>>
      */
     public function carried(): array
     {
@@ -59,15 +61,15 @@ final class SlotCarry
 
     private function carry(int $base, int $actual): void
     {
-        $this->actual[$actual] = TreeIdentity::carryNode($this->base[$base], $this->actual[$actual]);
+        $this->actual[$actual] = $this->identity->carryNode($this->base[$base], $this->actual[$actual]);
     }
 
     private function byUniqueKey(): void
     {
-        $basePositions = self::uniquePositions($this->base);
-        $actualPositions = self::uniquePositions($this->actual);
+        $basePositions = $this->uniquePositions($this->base);
+        $actualPositions = $this->uniquePositions($this->actual);
         foreach ($this->base as $at => $node) {
-            $key = TreeIdentity::comparisonKey($node);
+            $key = $this->identity->comparisonKey($node);
             $matched = $actualPositions[$key] ?? null;
             if ($basePositions[$key] !== $at || $matched === null || $matched < 0) {
                 continue;
@@ -99,7 +101,7 @@ final class SlotCarry
         $baseCount = count($this->base);
         $actualCount = count($this->actual);
         $head = 0;
-        while ($head < $baseCount && $head < $actualCount && TreeIdentity::sameWithout($this->base[$head], $this->actual[$head])) {
+        while ($head < $baseCount && $head < $actualCount && $this->identity->sameWithout($this->base[$head], $this->actual[$head])) {
             if (!isset($this->usedBase[$head]) && !isset($this->usedActual[$head])) {
                 $this->carry($head, $head);
             }
@@ -108,7 +110,7 @@ final class SlotCarry
         $tail = 0;
         while (
             $tail < $baseCount - $head && $tail < $actualCount - $head
-            && TreeIdentity::sameWithout($this->base[$baseCount - 1 - $tail], $this->actual[$actualCount - 1 - $tail])
+            && $this->identity->sameWithout($this->base[$baseCount - 1 - $tail], $this->actual[$actualCount - 1 - $tail])
         ) {
             $baseAt = $baseCount - 1 - $tail;
             $actualAt = $actualCount - 1 - $tail;
@@ -120,15 +122,15 @@ final class SlotCarry
     }
 
     /**
-     * @param array<int, array<mixed>> $nodes
+     * @param array<int, array<array-key, Json>> $nodes
      *
      * @return array<string, int>
      */
-    private static function uniquePositions(array $nodes): array
+    private function uniquePositions(array $nodes): array
     {
         $positions = [];
         foreach ($nodes as $at => $node) {
-            $key = TreeIdentity::comparisonKey($node);
+            $key = $this->identity->comparisonKey($node);
             $positions[$key] = isset($positions[$key]) ? -1 : $at;
         }
 

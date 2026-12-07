@@ -31,23 +31,6 @@ final class AttrWriter
     private const JS_TRIM = '/^' . self::JS_SPACE . '+|' . self::JS_SPACE . '+$/u';
 
     /**
-     * The value verdicts of `valueVerdict()`: written, blanked, or blanked as a denied destination.
-     *
-     * @var int
-     */
-    private const KEPT = 0;
-
-    /**
-     * @var int
-     */
-    private const BLANKED = 1;
-
-    /**
-     * @var int
-     */
-    private const DENIED = 2;
-
-    /**
      * C2-H-115: the reserved carrier names.
      *
      * @var array<string, true>
@@ -129,8 +112,11 @@ final class AttrWriter
         return $out;
     }
 
+    private readonly AttrValuePolicy $policy;
+
     public function __construct(private Options $o, private RenderLog $log)
     {
+        $this->policy = new AttrValuePolicy();
     }
 
     /**
@@ -363,7 +349,7 @@ final class AttrWriter
      */
     private function dropped(string $lower): bool
     {
-        if (self::blockedName($lower)) {
+        if ($this->policy->blockedName($lower)) {
             return true;
         }
         // C2-H-116: dropped with roundtrip on or off.
@@ -386,74 +372,13 @@ final class AttrWriter
      */
     public function filterValue(string $lower, string $value): string
     {
-        $verdict = self::valueVerdict($lower, $value, $this->o);
-        if ($verdict === self::DENIED) {
+        $verdict = $this->policy->verdict($lower, $value, $this->o);
+        if ($verdict === AttrValuePolicy::DENIED) {
             // C2-H-161 applies the policy of C2-H-160, which reports the failed destination.
             $this->log->loss('destination-denied', 'error');
         }
 
-        return $verdict === self::KEPT ? $value : '';
-    }
-
-    /**
-     * Whether the writer blanks an authored value: under the URL policy of `$o`, or without one only by the default tests.
-     *
-     * @param string $lower
-     * @param string $value
-     * @param \MarkupCarve\Carve\Options|null $o
-     *
-     * @return bool
-     */
-    public static function blanksValue(string $lower, string $value, ?Options $o = null): bool
-    {
-        return self::valueVerdict($lower, $value, $o) !== self::KEPT;
-    }
-
-    /**
-     * C2-H-161, C2-H-116: an authored name the writer never writes, whatever its value.
-     *
-     * @param string $lower
-     *
-     * @return bool
-     */
-    public static function omitsName(string $lower): bool
-    {
-        return self::blockedName($lower) || isset(self::RESERVED[$lower]);
-    }
-
-    private static function blockedName(string $lower): bool
-    {
-        if (in_array($lower, Tables::URL_DROPPED_ATTRIBUTES['name'], true)) {
-            return true;
-        }
-        foreach (Tables::URL_DROPPED_ATTRIBUTES['prefix'] as $prefix) {
-            if (str_starts_with($lower, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static function valueVerdict(string $lower, string $value, ?Options $o): int
-    {
-        if (UrlPolicy::authoredValueFails($value)) {
-            return self::BLANKED;
-        }
-        if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
-            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
-            // C2-H-161: one character class run, linear; authored URL list values only.
-            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
-                if (UrlPolicy::authoredValueFails($token)) {
-                    return self::BLANKED;
-                }
-                if ($o !== null && !UrlPolicy::passes($token, $o)) {
-                    return self::DENIED;
-                }
-            }
-        }
-
-        return $lower === 'style' && self::styleFails($value) ? self::BLANKED : self::KEPT;
+        return $verdict === AttrValuePolicy::KEPT ? $value : '';
     }
 
     /**

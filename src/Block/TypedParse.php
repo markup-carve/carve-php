@@ -108,7 +108,7 @@ final readonly class TypedParse
             $parser->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
-            PlusEvent::remember($doc, $parser->plusEvents);
+            (new PlusEventStore())->remember($doc, $parser->plusEvents);
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');

@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Node;
-use WeakMap;
-
 /**
  * A plus form the block parser recognized, effective or refused, for `plus-attach` and `plus-refused`
  * (C2-W-162, C2-W-163) and the source layout (C2-L-025).
@@ -54,51 +50,6 @@ final class PlusEvent
      * @var array<int, array{0: int, 1: int}>
      */
     public array $lines = [];
-
-    /**
-     * The plus forms of each readonly document a typed parse made.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<self>>|null
-     */
-    private static ?WeakMap $typed = null;
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param array<self> $events
-     */
-    public static function remember(Document $doc, array $events): void
-    {
-        if ($events === [] && self::$typed === null) {
-            return;
-        }
-        self::$typed ??= new WeakMap();
-        if ($events === []) {
-            unset(self::$typed[$doc]);
-
-            return;
-        }
-        self::$typed[$doc] = $events;
-    }
-
-    /**
-     * The plus forms the parse recorded on a document.
-     *
-     * @param \MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\Generated\Document $doc
-     *
-     * @return array<\MarkupCarve\Carve\Block\PlusEvent>
-     */
-    public static function of(Node|Document $doc): array
-    {
-        if ($doc instanceof Document) {
-            return self::$typed !== null && isset(self::$typed[$doc]) ? array_values(self::$typed[$doc]) : [];
-        }
-        $events = $doc->layout['plus'] ?? null;
-        if (!is_array($events)) {
-            return [];
-        }
-
-        return array_values(array_filter($events, static fn (mixed $event): bool => $event instanceof self));
-    }
 
     public function __construct(
         public readonly bool $marker,

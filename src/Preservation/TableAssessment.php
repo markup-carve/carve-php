@@ -29,6 +29,8 @@ final class TableAssessment
 
     private readonly TableCells $cells;
 
+    private readonly TableCaption $captions;
+
     private readonly bool $html;
 
     private readonly bool $markdown;
@@ -42,6 +44,7 @@ final class TableAssessment
         $this->html = $target === TableTarget::Html && !$tableDropped;
         $this->markdown = $target === TableTarget::Markdown;
         $this->cells = new TableCells($findings, $attributes, $target, $tableDropped);
+        $this->captions = new TableCaption();
     }
 
     public function walk(Node $tree): void
@@ -60,7 +63,7 @@ final class TableAssessment
         }
         $this->alignFallback = [];
         $this->valignFallback = [];
-        $heads = TableHeadMarks::of($table);
+        $heads = new TableHeadMarks($table);
         $this->groups($table, $path, $heads);
         $columns = $table->f['columns'] ?? [];
         foreach (is_array($columns) ? $columns : [] as $at => $column) {
@@ -74,9 +77,9 @@ final class TableAssessment
     private function caption(Node $caption, string $path): void
     {
         $this->attributes->check($caption, $path, false, true);
-        $inline = TableCaption::inlineParagraph($caption);
+        $inline = $this->captions->inlineParagraph($caption);
         foreach ($caption->children ?? [] as $at => $child) {
-            $this->attributes->check($child, $path . '/children/' . $at, false, $child === $inline || !TableCaption::visible($child));
+            $this->attributes->check($child, $path . '/children/' . $at, false, $child === $inline || !$this->captions->visible($child));
         }
         if (!$this->html) {
             $reason = $this->markdown ? TableReason::Conditional : TableReason::Flattened;
@@ -97,7 +100,7 @@ final class TableAssessment
                 continue;
             }
             $groupPath = $path . '/children/' . $at;
-            $hasRows = self::hasRows($group);
+            $hasRows = $this->hasRows($group);
             $this->attributes->check($group, $groupPath, false, !$hasRows);
             $this->partition($group, $groupPath, count($groups), $hasRows);
             $covered = new ColumnCover();
@@ -105,7 +108,7 @@ final class TableAssessment
                 if ($row->type !== 'table_row') {
                     continue;
                 }
-                $firstHeader = $this->markdown && $rowsSeen === 0 && TableCells::fullHeader($row);
+                $firstHeader = $this->markdown && $rowsSeen === 0 && $heads->fullHeader($row);
                 $rowHeads = $group->type === 'table_body' && is_int($group->f['rowHeadColumns'] ?? null) ? $group->f['rowHeadColumns'] : 0;
                 $rowPath = $groupPath . '/children/' . $rowAt;
                 $columns = $this->cells->row($row, $rowPath, $firstHeader, $rowHeads, $group->type === 'table_head', $aligns, $covered);
@@ -165,7 +168,7 @@ final class TableAssessment
         }
     }
 
-    private static function hasRows(Node $group): bool
+    private function hasRows(Node $group): bool
     {
         foreach ($group->children ?? [] as $child) {
             if ($child->type === 'table_row') {

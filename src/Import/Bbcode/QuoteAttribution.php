@@ -21,6 +21,18 @@ final class QuoteAttribution
     private const KNOWN = ['name' => 'name', 'author' => 'name', 'post_id' => 'post_id', 'id' => 'id', 'date' => 'date', 'time' => 'time'];
 
     /**
+     * @var string
+     */
+    private const KEY = '/\G[A-Za-z_][A-Za-z0-9_-]*=/';
+
+    /**
+     * ASCII whitespace only, so every engine splits an attribution at the same places.
+     *
+     * @var string
+     */
+    private const SPACE = " \t\n\r\f";
+
+    /**
      * The first usable field of each known kind.
      *
      * @var array<string, \MarkupCarve\Carve\Import\Bbcode\AttributionPart>
@@ -46,7 +58,7 @@ final class QuoteAttribution
 
     public function __construct(string $attribution)
     {
-        $this->collect(AttributionPart::split($attribution));
+        $this->collect($this->split($attribution));
         $id = $this->id();
         $text = implode(' ', array_map(static fn (AttributionPart $part): string => $part->text, $this->texts));
         $vbulletinId = null;
@@ -82,7 +94,7 @@ final class QuoteAttribution
                 continue;
             }
             $kind = self::KNOWN[strtolower($part->key)] ?? null;
-            $usable = $part->text !== '' && ($kind !== 'post_id' && $kind !== 'id' || self::digits($part->text));
+            $usable = $part->text !== '' && ($kind !== 'post_id' && $kind !== 'id' || $this->digits($part->text));
             if ($kind === null || !$usable || isset($this->first[$kind])) {
                 $this->dropField($part);
             } else {
@@ -102,7 +114,7 @@ final class QuoteAttribution
     private function id(): ?string
     {
         $lead = $this->texts[0] ?? null;
-        $leading = $lead !== null && $lead->quoted && $lead->index === 0 && self::digits($lead->text) ? array_shift($this->texts) : null;
+        $leading = $lead !== null && $lead->quoted && $lead->index === 0 && $this->digits($lead->text) ? array_shift($this->texts) : null;
         $postId = $this->first['post_id'] ?? null;
         $id = $this->first['id'] ?? null;
         if ($leading !== null && ($postId !== null || $id !== null)) {
@@ -168,8 +180,63 @@ final class QuoteAttribution
         return gmdate('Y-m-d', (int)$time->text);
     }
 
-    private static function digits(string $value): bool
+    private function digits(string $value): bool
     {
         return $value !== '' && strspn($value, '0123456789') === strlen($value);
+    }
+
+    /**
+     * @return array<int, \MarkupCarve\Carve\Import\Bbcode\AttributionPart>
+     */
+    private function split(string $text): array
+    {
+        $parts = [];
+        $length = strlen($text);
+        for ($at = 0; $at < $length;) {
+            if (str_contains(self::SPACE, $text[$at])) {
+                $at++;
+
+                continue;
+            }
+            [$parts[], $at] = $this->at($text, $at, count($parts));
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @return array{\MarkupCarve\Carve\Import\Bbcode\AttributionPart, int}
+     */
+    private function at(string $text, int $at, int $index): array
+    {
+        if (preg_match(self::KEY, $text, $key, 0, $at) === 1) {
+            $from = $at + strlen($key[0]);
+            $close = $this->quotedEnd($text, $from);
+            if ($close === null) {
+                $to = $from + strcspn($text, self::SPACE, $from);
+
+                return [new AttributionPart(substr($key[0], 0, -1), substr($text, $from, $to - $from), false, $index), $to];
+            }
+
+            return [new AttributionPart(substr($key[0], 0, -1), substr($text, $from + 1, $close - $from - 1), false, $index), $close + 1];
+        }
+        $close = $this->quotedEnd($text, $at);
+        if ($close !== null) {
+            return [new AttributionPart(null, substr($text, $at + 1, $close - $at - 1), true, $index), $close + 1];
+        }
+        $to = $at + strcspn($text, self::SPACE, $at);
+
+        return [new AttributionPart(null, substr($text, $at, $to - $at), false, $index), $to];
+    }
+
+    private function quotedEnd(string $text, int $from): ?int
+    {
+        $quote = $text[$from] ?? '';
+        if ($quote !== '"' && $quote !== "'") {
+            return null;
+        }
+        $close = strpos($text, $quote, $from + 1);
+
+        return $close === false ? null : $close;
     }
 }

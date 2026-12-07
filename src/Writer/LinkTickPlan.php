@@ -7,13 +7,14 @@ namespace MarkupCarve\Carve\Writer;
 /**
  * Chooses tick repairs around a source-backed link.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class LinkTickPlan
 {
     /**
      * @param \MarkupCarve\Carve\Writer\Context $context
-     * @param list<array{int, int}> $runs
+     * @param array<int, array{int, int}> $runs
      * @param array<int, array{string, int}> $owners
      */
     public function __construct(
@@ -63,7 +64,7 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<mixed>|null $nodes
+     * @param array<DecodedValue>|null $nodes
      */
     private function linkOpeningRun(?array $nodes): int
     {
@@ -85,7 +86,7 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<mixed> $link
+     * @param array<DecodedValue> $link
      */
     private function linkTextRun(array $link): int
     {
@@ -97,7 +98,7 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<mixed>|null $nodes
+     * @param array<DecodedValue>|null $nodes
      */
     private function tickBeforeLink(?array $nodes): bool
     {

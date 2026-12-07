@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Writer\Writer;
 /**
  * Plans the edits of a changed tree on the source line islands of its top-level blocks (C2-T-066, C2-T-067).
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class SourcePlanner
@@ -25,21 +26,24 @@ final class SourcePlanner
     private array $ranges = [];
 
     /**
-     * @var array<int, array<mixed>>
+     * @var array<int, array<array-key, Json>>
      */
     private readonly array $baseChildren;
 
     /**
-     * @var array<int, array<mixed>>
+     * @var array<int, array<array-key, Json>>
      */
     private readonly array $targetChildren;
 
     /**
      * @param string $bytes
-     * @param array<mixed> $base The encoded snapshot tree.
-     * @param array<mixed> $target The encoded target tree.
-     * @param array<string, mixed> $layout
+     * @param array<array-key, Json> $base The encoded snapshot tree.
+     * @param array<array-key, Json> $target The encoded target tree.
+     * @param array<string, Json> $layout
      * @param \MarkupCarve\Carve\Generated\Options $options `extensions` for the writer.
+     * @param \MarkupCarve\Carve\SourcePatch\TreeIdentity $identity
+     * @param \MarkupCarve\Carve\SourcePatch\Utf8Units $units
+     * @param \MarkupCarve\Carve\SourcePatch\NodeSlots $slots
      */
     public function __construct(
         private readonly string $bytes,
@@ -47,6 +51,9 @@ final class SourcePlanner
         private readonly array $target,
         private readonly array $layout,
         private readonly Options $options,
+        private readonly TreeIdentity $identity,
+        private readonly Utf8Units $units,
+        private readonly NodeSlots $slots = new NodeSlots(),
     ) {
         foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
             if (
@@ -56,8 +63,8 @@ final class SourcePlanner
                 $this->ranges[$entry['path']] = [$entry['startByte'], $entry['endByte']];
             }
         }
-        $this->baseChildren = self::children($base);
-        $this->targetChildren = self::children($target);
+        $this->baseChildren = $this->children($base);
+        $this->targetChildren = $this->children($target);
     }
 
     /**
@@ -83,15 +90,15 @@ final class SourcePlanner
     }
 
     /**
-     * @param array<mixed> $tree
+     * @param array<array-key, Json> $tree
      *
-     * @return array<int, array<mixed>>
+     * @return array<int, array<array-key, Json>>
      */
-    private static function children(array $tree): array
+    private function children(array $tree): array
     {
         $children = $tree['children'] ?? [];
 
-        return is_array($children) ? array_values(array_filter($children, 'is_array')) : [];
+        return is_array($children) ? $this->slots->records($children) : [];
     }
 
     private function blockEdit(int $index): ?SourceEdit
@@ -105,14 +112,14 @@ final class SourcePlanner
             default => $written,
         };
 
-        return Utf8Units::narrow(substr($this->bytes, $first, $last - $first), $replacement, $first);
+        return $this->units->narrow(substr($this->bytes, $first, $last - $first), $replacement, $first);
     }
 
     private function same(int $baseIndex, int $targetIndex): bool
     {
         return TreeEquality::equal(
-            TreeIdentity::free(['children' => [$this->baseChildren[$baseIndex]]] + $this->base),
-            TreeIdentity::free(['children' => [$this->targetChildren[$targetIndex]]] + $this->target),
+            $this->identity->free(['children' => [$this->baseChildren[$baseIndex]]] + $this->base),
+            $this->identity->free(['children' => [$this->targetChildren[$targetIndex]]] + $this->target),
         );
     }
 

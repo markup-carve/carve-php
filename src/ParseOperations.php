@@ -22,11 +22,12 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLossRange;
 use MarkupCarve\Carve\Include\Expander;
-use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\InlineTally;
+use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
@@ -284,21 +285,16 @@ trait ParseOperations
     }
 
     /**
-     * The resolved tree of a render input with its source, parse findings and resolver facts.
+     * The resolved tree of a render source with the source, its resolver facts and parse findings.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param string $input
      * @param \MarkupCarve\Carve\Options $opts
      * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
      *
-     * @return array{\MarkupCarve\Carve\Node, string|null, \MarkupCarve\Carve\Diagnostics\Findings, \MarkupCarve\Carve\Resolve\Facts|null}
+     * @return array{\MarkupCarve\Carve\Node, string, \MarkupCarve\Carve\Resolve\Facts|null, \MarkupCarve\Carve\Diagnostics\Findings}
      */
-    private static function renderInput(Node|array|string $input, Options $opts, ?Closure $assess): array
+    private static function renderInput(string $input, Options $opts, ?Closure $assess): array
     {
-        if (!is_string($input)) {
-            [$doc, $source, $facts] = self::resolvedTree($input, $opts);
-
-            return [$doc, $source, new Findings(), $facts];
-        }
         self::checkRenderInput($input, $opts);
         [$doc, $findings, $facts] = self::parsed($input, $opts, true);
         if ($assess !== null) {
@@ -307,7 +303,7 @@ trait ParseOperations
         // carve#7241: the TOC placement budget measures authored title nodes with their positions.
         $doc->layout['transformSource'] = $input;
 
-        return [$doc, $input, $findings, $facts];
+        return [$doc, $input, $facts, $findings];
     }
 
     /**
@@ -323,7 +319,9 @@ trait ParseOperations
         ?Closure $assess = null,
     ): RenderResult {
         $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
-        [$doc, $source, $findings, $facts] = self::renderInput($input, $opts, $assess);
+        [$doc, $source, $facts, $findings] = is_string($input)
+            ? self::renderInput($input, $opts, $assess)
+            : [...self::resolvedTree($input, $opts), new Findings()];
         $shiftAbove = HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
         $shiftPath = $shiftAbove !== null ? (Findings::paths($doc)[$shiftAbove] ?? null) : null;
         $transformEntries = [];
@@ -344,8 +342,9 @@ trait ParseOperations
         $entries = $findings->finish($findingsRoot);
         array_push($entries, ...$transformEntries);
         $losses = new Findings();
+        $lossRange = new RenderLossRange();
         foreach ($log->entries as $entry) {
-            [$start, $end] = self::renderLossRange($source, $entry);
+            [$start, $end] = $lossRange->of($source, $entry);
             $losses->add(
                 $entry['code'],
                 $entry['node'],
@@ -530,40 +529,6 @@ trait ParseOperations
         return $counts;
     }
 
-    /**
-     * @param string|null $source
-     * @param array{code: string, node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>} $entry
-     *
-     * @return array{int, int}
-     */
-    private static function renderLossRange(?string $source, array $entry): array
-    {
-        $node = $entry['node'];
-        if ($source === null || $node === null || $node->start < 0) {
-            return [-1, -1];
-        }
-        $start = $node->start;
-        $end = $node->end;
-        if ($entry['code'] === 'carrier-attribute-dropped') {
-            $key = $entry['slots']['key'] ?? null;
-            $at = is_string($key) ? stripos($source, $key, $start) : false;
-            if ($at !== false && $at < $end) {
-                $start = $at;
-                $close = strpos($source, '}', $at);
-                $end = $close === false ? $at + strlen($key) : $close;
-            }
-        } elseif ($entry['code'] === 'destination-denied') {
-            $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
-            $at = is_string($url) ? strpos($source, $url, $start) : false;
-            if ($at !== false && $at < $end) {
-                $start = $at;
-                $end = $at + strlen($url);
-            }
-        }
-
-        return [$start, $end];
-    }
-
     private static function checkRenderInput(string $source, Options $opts): void
     {
         $max = Profile::maxLength($opts->profile);
@@ -594,7 +559,7 @@ trait ParseOperations
             [$doc, $findings, $hasInclude] = self::stages($source, scope: $readScope, tally: $tally);
             self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
-                $linkKeys = self::linkKeysByFile($doc);
+                $linkKeys = (new LinkKeysByFile())->of($doc);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
@@ -633,28 +598,6 @@ trait ParseOperations
         $blocks = (new TreeEncoder())->encode($div, null)['children'] ?? [];
 
         return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys]);
-    }
-
-    /**
-     * The inline pass of each included file sees its own definitions.
-     *
-     * @return array<string, array<string, true>>
-     */
-    private static function linkKeysByFile(Node $doc): array
-    {
-        $byFile = [];
-        $stack = [$doc];
-        while ($stack !== []) {
-            $node = array_pop($stack);
-            if ($node->kind === NodeType::LinkReferenceDefinition && is_string($node->f['key'] ?? null)) {
-                $byFile[$node->file ?? ''][Chars::fold($node->f['key'])] = true;
-            }
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = $child;
-            }
-        }
-
-        return $byFile;
     }
 
     /**

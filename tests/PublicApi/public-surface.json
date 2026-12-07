@@ -5964,9 +5964,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "jsonSerialize(): array",
-            "static conflicted(array $conflicts): MarkupCarve\\Carve\\Merge\\MergeResult",
-            "static merged(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): MarkupCarve\\Carve\\Merge\\MergeResult"
+            "__construct(?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $conflicts = array (\n))",
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
@@ -6529,14 +6528,13 @@
         "traits": [],
         "backing": null,
         "constants": [
+            "const FINGERPRINT = \"/^sha256:[0-9a-f]{64}$/D\"",
             "const VERSION = 2"
         ],
         "methods": [
             "__construct(array $forward, array $inverse, string $beforeFingerprint, string $afterFingerprint, int $version = self::VERSION)",
             "jsonSerialize(): array",
             "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array",
-            "static fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
-            "static fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "toArray(): array"
         ],
         "properties": [
@@ -6546,6 +6544,23 @@
             "readonly string $afterFingerprint",
             "readonly string $beforeFingerprint"
         ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatchReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct()",
+            "fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
+            "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
+        ],
+        "properties": []
     },
     "MarkupCarve\\Carve\\ReversiblePatch\\TreeChange": {
         "kind": "class",
@@ -6638,8 +6653,7 @@
         "constants": [],
         "methods": [
             "__construct(int $version, string $sourceFingerprint, int $sourceBytes, string $targetTreeFingerprint, array $edits)",
-            "jsonSerialize(): array",
-            "static fromArray(array $data): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly array $edits",
@@ -6663,8 +6677,7 @@
         "constants": [],
         "methods": [
             "__construct(string $code, string $path, string $message, ?int $startByte = NULL, ?int $endByte = NULL)",
-            "jsonSerialize(): array",
-            "static from(MarkupCarve\\Carve\\Diagnostics\\Diagnostic $entry): MarkupCarve\\Carve\\SourcePatch\\SourcePatchDiagnostic"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?int $endByte",
@@ -6696,6 +6709,21 @@
             "readonly string $reason"
         ]
     },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "read(array $data): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult": {
         "kind": "class",
         "modifiers": [
@@ -6709,10 +6737,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "jsonSerialize(): array",
-            "static ready(MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch, array $diagnostics = array (\n)): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
-            "static refused(string $message): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
-            "static unresolved(array $diagnostics): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult"
+            "__construct(MarkupCarve\\Carve\\SourcePatch\\SourcePatchStatus $status, ?MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch, array $diagnostics)",
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch",
@@ -6757,8 +6783,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $source, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $layout)",
-            "static fromLayout(string $source, MarkupCarve\\Carve\\LayoutResult $parsed): MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot"
+            "__construct(string $source, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $layout)"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",

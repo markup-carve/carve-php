@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\SourcePatch;
 
 use JsonSerializable;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * A writer or parse diagnostic of a source patch result, with its byte range where it has one (C2-T-067).
@@ -19,19 +18,6 @@ final class SourcePatchDiagnostic implements JsonSerializable
         public readonly ?int $startByte = null,
         public readonly ?int $endByte = null,
     ) {
-    }
-
-    public static function from(Diagnostic $entry): self
-    {
-        $ranged = $entry->startOffset >= 0 && $entry->endOffset >= 0;
-
-        return new self(
-            $entry->code,
-            $entry->path ?? '',
-            $entry->message,
-            $ranged ? $entry->startOffset : null,
-            $ranged ? $entry->endOffset : null,
-        );
     }
 
     /**

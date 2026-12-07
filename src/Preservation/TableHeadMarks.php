@@ -15,16 +15,20 @@ use MarkupCarve\Carve\Resolve\TableGrid;
 final class TableHeadMarks
 {
     /**
-     * @param array<int, string> $align The `align` mark of the last head cell that starts in each column and has one.
-     * @param array<int, string> $valign The same for `valign`.
+     * The `align` mark of the last head cell that starts in each column and has one.
+     *
+     * @var array<int, string>
      */
-    private function __construct(
-        public readonly array $align,
-        public readonly array $valign,
-    ) {
-    }
+    public readonly array $align;
 
-    public static function of(Node $table): self
+    /**
+     * The same for `valign`.
+     *
+     * @var array<int, string>
+     */
+    public readonly array $valign;
+
+    public function __construct(Node $table)
     {
         $grid = TableGrid::of($table, false);
         $align = [];
@@ -46,7 +50,23 @@ final class TableHeadMarks
             }
         }
 
-        return new self($align, $valign);
+        $this->align = $align;
+        $this->valign = $valign;
+    }
+
+    /**
+     * A row whose cells are all header cells or span marks.
+     */
+    public function fullHeader(Node $row): bool
+    {
+        $cells = $row->children ?? [];
+        foreach ($cells as $cell) {
+            if (($cell->f['header'] ?? false) !== true && !isset($cell->f['span'])) {
+                return false;
+            }
+        }
+
+        return $cells !== [];
     }
 
     /**
@@ -59,9 +79,9 @@ final class TableHeadMarks
      */
     public function markdownAlignments(Node $table): array
     {
-        $rows = self::rows($table);
+        $rows = $this->rows($table);
         $alignments = $this->columnAlignments($table);
-        if ($rows !== [] && TableCells::fullHeader($rows[0])) {
+        if ($rows !== [] && $this->fullHeader($rows[0])) {
             return $alignments;
         }
         foreach ($rows as $row) {
@@ -81,7 +101,7 @@ final class TableHeadMarks
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    private static function rows(Node $table): array
+    private function rows(Node $table): array
     {
         $rows = [];
         foreach ($table->children ?? [] as $group) {

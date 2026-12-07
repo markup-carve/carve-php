@@ -66,13 +66,20 @@ final class BbcodeTags
      */
     public const PARAGRAPH_BREAK = '/\n[ \t]*\n' . JsText::SPACE . '*/u';
 
-    public static function known(string $name): bool
+    private readonly JsText $text;
+
+    public function __construct()
+    {
+        $this->text = new JsText();
+    }
+
+    public function known(string $name): bool
     {
         return isset(self::BLOCK[$name]) || isset(self::VERBATIM[$name]) || isset(self::INLINE[$name])
             || isset(self::PLAIN[$name]) || isset(self::OTHER[$name]);
     }
 
-    public static function isBlock(BbcodeTag|string $item): bool
+    public function isBlock(BbcodeTag|string $item): bool
     {
         return $item instanceof BbcodeTag && isset(self::BLOCK[$item->name]);
     }
@@ -80,7 +87,7 @@ final class BbcodeTags
     /**
      * A size parameter (`100x50`) is not an image description; the 0.1 importer wrote an empty alt for it.
      */
-    public static function imageAlt(?string $value): ?string
+    public function imageAlt(?string $value): ?string
     {
         if ($value === null) {
             return null;
@@ -97,7 +104,7 @@ final class BbcodeTags
     /**
      * A noparse run is literal text, including the blank lines that split paragraphs.
      */
-    public static function paragraphItem(BbcodeTag $item): BbcodeTag|string
+    public function paragraphItem(BbcodeTag $item): BbcodeTag|string
     {
         if (!$item->is('noparse')) {
             return $item;
@@ -115,10 +122,10 @@ final class BbcodeTags
      *
      * @param array<int, string|\MarkupCarve\Carve\Import\Bbcode\BbcodeTag> $items
      */
-    public static function itemHasBlocks(array $items): bool
+    public function itemHasBlocks(array $items): bool
     {
         foreach ($items as $item) {
-            if (is_string($item) ? preg_match('/\n[ \t]*\n/', JsText::trim($item)) === 1 : self::isBlock($item)) {
+            if (is_string($item) ? preg_match('/\n[ \t]*\n/', $this->text->trim($item)) === 1 : $this->isBlock($item)) {
                 return true;
             }
         }
@@ -129,16 +136,16 @@ final class BbcodeTags
     /**
      * A leading `=` would make the fence a raw block (`[code= =html]`), so it is cut, as in 0.1.
      */
-    public static function codeLanguage(BbcodeTag $tag): ?string
+    public function codeLanguage(BbcodeTag $tag): ?string
     {
         if ($tag->value === null) {
             return null;
         }
 
-        return JsText::trimStart(ltrim(mb_strtolower(JsText::trim($tag->value), 'UTF-8'), '='));
+        return $this->text->trimStart(ltrim(mb_strtolower($this->text->trim($tag->value), 'UTF-8'), '='));
     }
 
-    public static function codeValue(BbcodeTag $tag): string
+    public function codeValue(BbcodeTag $tag): string
     {
         $value = $tag->text();
 

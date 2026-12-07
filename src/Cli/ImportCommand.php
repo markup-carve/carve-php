@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\OptionError;
 use RuntimeException;
 
@@ -199,7 +200,18 @@ final class ImportCommand
         }
         unset($options['abbreviations']);
         if ($from === ImportFormat::Bbcode) {
-            return self::importBbcode($input, $options);
+            // C2-T-076: a BBCode import takes the loss options only.
+            $htmlOnly = array_find(
+                ['rawHtml', 'listTable', 'adapter'],
+                static fn (string $name): bool => ($options[$name] ?? false) !== false,
+            );
+            if ($htmlOnly !== null) {
+                throw new OptionError('option ' . $htmlOnly . ': HTML only');
+            }
+
+            $losses = array_filter(array_intersect_key($options, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
+
+            return (new BbcodeImporter())->import($input, $losses, checksTree: false);
         }
 
         return $from === ImportFormat::Html
@@ -213,25 +225,6 @@ final class ImportCommand
                 highlight: $highlight,
                 abbreviations: $abbreviations,
             );
-    }
-
-    /**
-     * C2-T-076: a BBCode import takes the loss options only.
-     *
-     * @param string $input
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private static function importBbcode(string $input, array $options): ImportResult
-    {
-        foreach (['rawHtml', 'listTable', 'adapter'] as $name) {
-            if (($options[$name] ?? false) !== false) {
-                throw new OptionError('option ' . $name . ': HTML only');
-            }
-        }
-
-        return BbcodeImporter::import($input, $options, checksTree: false);
     }
 
     private static function validatePaths(?string $output, ?string $report): void

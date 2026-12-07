@@ -24,11 +24,11 @@ use stdClass;
  */
 final class TreeChanges
 {
-    public static function merge(Document $base, Document $ours, Document $theirs, ?TypedOptions $options): MergeResult
+    public function merge(Document $base, Document $ours, Document $theirs, ?TypedOptions $options): MergeResult
     {
-        $reader = self::checkedReader($options, $base, $ours, $theirs);
+        $reader = $this->checkedReader($options, $base, $ours, $theirs);
 
-        return TreeMerge::merge(
+        return (new TreeMerge())->merge(
             Carve::encodeTree($base),
             Carve::encodeTree($ours),
             Carve::encodeTree($theirs),
@@ -36,9 +36,9 @@ final class TreeChanges
         );
     }
 
-    public static function patcher(?TypedOptions $options, Document ...$trees): ReversiblePatcher
+    public function patcher(?TypedOptions $options, Document ...$trees): ReversiblePatcher
     {
-        $reader = self::checkedReader($options, ...$trees);
+        $reader = $this->checkedReader($options, ...$trees);
 
         return new ReversiblePatcher(
             static fn (Document $tree): string => Carve::encodeTree($tree),
@@ -49,16 +49,16 @@ final class TreeChanges
     /**
      * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
      */
-    public static function summary(Document $before, Document $after, ?TypedOptions $options): array
+    public function summary(Document $before, Document $after, ?TypedOptions $options): array
     {
-        self::checkedReader($options, $before, $after);
+        $this->checkedReader($options, $before, $after);
         $old = json_decode(Carve::encodeTree($before), false, 100000, JSON_THROW_ON_ERROR);
         $new = json_decode(Carve::encodeTree($after), false, 100000, JSON_THROW_ON_ERROR);
 
-        return $old instanceof stdClass && $new instanceof stdClass ? TreeChangeSummary::between($old, $new) : [];
+        return $old instanceof stdClass && $new instanceof stdClass ? (new TreeChangeSummary($old, $new))->changes() : [];
     }
 
-    public static function tablePreservation(
+    public function tablePreservation(
         TableTarget $target,
         ?TypedOptions $options,
         ?TablePreservationOptions $run,
@@ -74,7 +74,7 @@ final class TreeChanges
      *
      * @throws \MarkupCarve\Carve\OptionError An option outside `$allowed`.
      */
-    public static function only(?TypedOptions $options, array $allowed): TypedOptions
+    public function only(?TypedOptions $options, array $allowed): TypedOptions
     {
         foreach (array_keys($options?->toSelectedArray() ?? []) as $name) {
             if (!in_array($name, $allowed, true)) {
@@ -88,9 +88,9 @@ final class TreeChanges
     /**
      * Validates each tree with the tree options of `$options` and returns the reader options.
      *
-     * @return array<string, mixed>
+     * @return array{extensions?: array<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>}
      */
-    private static function checkedReader(?TypedOptions $options, Document ...$trees): array
+    private function checkedReader(?TypedOptions $options, Document ...$trees): array
     {
         foreach ($trees as $tree) {
             Carve::validateTree($tree, $options);

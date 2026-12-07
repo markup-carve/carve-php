@@ -10,6 +10,7 @@ namespace MarkupCarve\Carve\Writer;
  * node's content across that node, no candidate reads back: the node is lost, and a source-backed write keeps the
  * authored block (carve-js; carve-rs `lose_code_across_closer`).
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class CodeAcrossCloser
@@ -31,15 +32,16 @@ final class CodeAcrossCloser
     private array $runs = [];
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      */
-    private function __construct(array $nodes)
+    private function collect(array $nodes): void
     {
+        $this->runs = [];
         $list = array_values($nodes);
         $keys = array_keys($nodes);
         foreach ($list as $i => $node) {
             if (is_array($node)) {
-                $this->addNode($node, self::sibling($list, $i - 1), self::sibling($list, $i + 1), $keys[$i]);
+                $this->addNode($node, $this->sibling($list, $i - 1), $this->sibling($list, $i + 1), $keys[$i]);
             }
         }
     }
@@ -47,29 +49,29 @@ final class CodeAcrossCloser
     /**
      * The keys of the bracketed nodes in the inline list `$nodes` that no candidate spells.
      *
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      *
      * @return array<string|int>
      */
-    public static function lost(array $nodes): array
+    public function lost(array $nodes): array
     {
         $bracketed = [];
         foreach ($nodes as $k => $node) {
-            if (is_array($node) && isset(self::BRACKETED[Kinds::name($node)]) && self::holdsTick($node)) {
+            if (is_array($node) && isset(self::BRACKETED[Kinds::name($node)]) && $this->holdsTick($node)) {
                 $bracketed[] = $k;
             }
         }
         if ($bracketed === []) {
             return [];
         }
-        $list = new self($nodes);
-        if (!$list->keepsBareTick()) {
+        $this->collect($nodes);
+        if (!$this->keepsBareTick()) {
             return [];
         }
 
         return array_values(array_filter(
             $bracketed,
-            static fn (string|int $k): bool => $list->pairsBehind($k) || $list->opensIntoNode($k),
+            fn (string|int $k): bool => $this->pairsBehind($k) || $this->opensIntoNode($k),
         ));
     }
 
@@ -139,9 +141,9 @@ final class CodeAcrossCloser
     /**
      * Adds the runs of `$node`, between the siblings `$before` and `$after` of its list.
      *
-     * @param array<mixed> $node
-     * @param array<mixed>|null $before
-     * @param array<mixed>|null $after
+     * @param array<DecodedValue> $node
+     * @param array<DecodedValue>|null $before
+     * @param array<DecodedValue>|null $after
      * @param string|int $sibling
      */
     private function addNode(array $node, ?array $before, ?array $after, string|int $sibling): void
@@ -157,14 +159,14 @@ final class CodeAcrossCloser
             return;
         }
         if ($type === 'text') {
-            $this->addText(is_string($value) ? $value : '', self::isCode($before), self::isCode($after), $sibling);
+            $this->addText(is_string($value) ? $value : '', $this->isCode($before), $this->isCode($after), $sibling);
 
             return;
         }
         $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
         foreach ($children as $i => $child) {
             if (is_array($child)) {
-                $this->addNode($child, self::sibling($children, $i - 1), self::sibling($children, $i + 1), $sibling);
+                $this->addNode($child, $this->sibling($children, $i - 1), $this->sibling($children, $i + 1), $sibling);
             }
         }
     }
@@ -179,12 +181,12 @@ final class CodeAcrossCloser
     }
 
     /**
-     * @param array<mixed> $list
+     * @param array<DecodedValue> $list
      * @param int $i
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
-    private static function sibling(array $list, int $i): ?array
+    private function sibling(array $list, int $i): ?array
     {
         $node = $list[$i] ?? null;
 
@@ -192,9 +194,9 @@ final class CodeAcrossCloser
     }
 
     /**
-     * @param array<mixed>|null $node
+     * @param array<DecodedValue>|null $node
      */
-    private static function isCode(?array $node): bool
+    private function isCode(?array $node): bool
     {
         return $node !== null && isset(self::CODE[Kinds::name($node)]);
     }
@@ -202,15 +204,15 @@ final class CodeAcrossCloser
     /**
      * Whether a text below `$node` holds a backtick.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      */
-    private static function holdsTick(array $node): bool
+    private function holdsTick(array $node): bool
     {
         if (Kinds::name($node) === 'text') {
             return is_string($node['value'] ?? null) && str_contains($node['value'], '`');
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && self::holdsTick($child)) {
+            if (is_array($child) && $this->holdsTick($child)) {
                 return true;
             }
         }

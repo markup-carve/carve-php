@@ -28,21 +28,6 @@ final class TableCells
     }
 
     /**
-     * A row whose cells are all header cells or span marks.
-     */
-    public static function fullHeader(Node $row): bool
-    {
-        $cells = $row->children ?? [];
-        foreach ($cells as $cell) {
-            if (($cell->f['header'] ?? false) !== true && !isset($cell->f['span'])) {
-                return false;
-            }
-        }
-
-        return $cells !== [];
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Node $row
      * @param string $path
      * @param bool $firstHeader The row is the one header row the Markdown table keeps.
@@ -101,10 +86,10 @@ final class TableCells
                     $this->findings->add($path . '/children/' . $at, TableField::CellSpan, TableReason::Flattened);
                 }
             } else {
-                $horizontalEnd = $column + self::count($cell, 'colspan');
-                $covered->cover($column, self::count($cell, 'colspan'), self::count($cell, 'rowspan') - 1);
+                $horizontalEnd = $column + $this->count($cell, 'colspan');
+                $covered->cover($column, $this->count($cell, 'colspan'), $this->count($cell, 'rowspan') - 1);
             }
-            $column += $marked ? 1 : self::count($cell, 'colspan');
+            $column += $marked ? 1 : $this->count($cell, 'colspan');
         }
 
         return $columns;
@@ -133,7 +118,7 @@ final class TableCells
      */
     private function htmlMarker(Node $cell, string $path): void
     {
-        if (self::count($cell, 'colspan') > 1 || self::count($cell, 'rowspan') > 1) {
+        if ($this->count($cell, 'colspan') > 1 || $this->count($cell, 'rowspan') > 1) {
             $this->findings->add($path, TableField::CellSpan, TableReason::Omitted);
         }
         if (($cell->f['header'] ?? false) === true) {
@@ -156,11 +141,11 @@ final class TableCells
         if ((($cell->f['header'] ?? false) === true || $rowHead) && (!$this->markdown || !$firstHeader)) {
             $this->findings->add($path, TableField::HeaderRole, $lossy);
         }
-        if (self::count($cell, 'colspan') > 1 || self::count($cell, 'rowspan') > 1) {
+        if ($this->count($cell, 'colspan') > 1 || $this->count($cell, 'rowspan') > 1) {
             $this->findings->add($path, TableField::CellSpan, TableReason::Flattened);
         }
         $this->alignment($cell, $path, $columnAlign);
-        if (self::blocks($cell)) {
+        if ($this->blocks($cell)) {
             $this->findings->add($path, TableField::CellBlocks, $lossy);
         }
     }
@@ -190,7 +175,7 @@ final class TableCells
     /**
      * The cell holds more than one text paragraph, or a span mark holds content.
      */
-    private static function blocks(Node $cell): bool
+    private function blocks(Node $cell): bool
     {
         $children = $cell->children ?? [];
         if ($children === []) {
@@ -203,7 +188,7 @@ final class TableCells
         return $children[0]->type !== 'cell_paragraph';
     }
 
-    private static function count(Node $cell, string $key): int
+    private function count(Node $cell, string $key): int
     {
         $value = $cell->f[$key] ?? null;
 

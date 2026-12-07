@@ -29,14 +29,14 @@ final class PlusAttachFix
      *
      * @return array<int, array{0: int, 1: int, 2: string}> Edits by the offset of their plus.
      */
-    public static function edits(string $source): array
+    public function edits(string $source): array
     {
         $parser = new BlockParser(new TreeSink($source));
         $parser->parse($source);
         $edits = [];
         foreach ($parser->plusEvents as $event) {
             if ($event->refused === null && $event->lines !== []) {
-                $edits[$event->ls] = self::edit($source, $event);
+                $edits[$event->ls] = $this->edit($source, $event);
             }
         }
 
@@ -49,7 +49,7 @@ final class PlusAttachFix
      *
      * @return array{0: int, 1: int, 2: string}
      */
-    private static function edit(string $source, PlusEvent $event): array
+    private function edit(string $source, PlusEvent $event): array
     {
         $prefix = $event->prefix;
         $blank = rtrim($prefix, " \t");
@@ -79,10 +79,10 @@ final class PlusAttachFix
         $texts[] = $feed === false ? '' : substr($source, $feed + 1, 1);
         $out = '';
         foreach ($breaks as $k => $break) {
-            $out .= self::escaped($texts[$k], $texts[$k + 1]) . $break;
+            $out .= $this->escaped($texts[$k], $texts[$k + 1]) . $break;
         }
 
-        return [$event->ls, $end, $out . self::escaped($texts[count($breaks)], $texts[count($breaks) + 1])];
+        return [$event->ls, $end, $out . $this->escaped($texts[count($breaks)], $texts[count($breaks) + 1])];
     }
 
     /**
@@ -93,7 +93,7 @@ final class PlusAttachFix
      *
      * @return string
      */
-    private static function escaped(string $line, string $next): string
+    private function escaped(string $line, string $next): string
     {
         if ($next === '' || str_contains(" \t\r\n", $next[0]) || preg_match(self::MARKER_PLUS, $line) !== 1) {
             return $line;

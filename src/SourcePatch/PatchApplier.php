@@ -18,10 +18,14 @@ final class PatchApplier
      */
     private const FINGERPRINT = '/^sha256:[0-9a-f]{64}$/';
 
-    public static function apply(string $source, SourcePatch $patch): string
+    public function __construct(private readonly Utf8Units $units = new Utf8Units())
     {
-        self::checkPatch($patch, $source);
-        self::checkEdits($patch, $source);
+    }
+
+    public function apply(string $source, SourcePatch $patch): string
+    {
+        $this->checkPatch($patch, $source);
+        $this->checkEdits($patch, $source);
         $out = '';
         $cursor = 0;
         foreach ($patch->edits as $edit) {
@@ -35,7 +39,7 @@ final class PatchApplier
     /**
      * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
      */
-    private static function checkPatch(SourcePatch $patch, string $source): void
+    private function checkPatch(SourcePatch $patch, string $source): void
     {
         if ($patch->version !== 2) {
             throw new SourcePatchError('/version', 'unsupported source patch version');
@@ -60,15 +64,15 @@ final class PatchApplier
     /**
      * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
      */
-    private static function checkEdits(SourcePatch $patch, string $source): void
+    private function checkEdits(SourcePatch $patch, string $source): void
     {
-        $allowed = Utf8Units::boundaries($source);
+        $allowed = $this->units->boundaries($source);
         $length = strlen($source);
         $end = 0;
         $insertion = false;
         foreach (array_values($patch->edits) as $index => $edit) {
             $path = '/edits/' . $index;
-            self::checkEdit($edit, $path, $length, $allowed);
+            $this->checkEdit($edit, $path, $length, $allowed);
             if ($edit->startByte < $end) {
                 throw new SourcePatchError($path . '/startByte', 'edits overlap or are out of order');
             }
@@ -83,7 +87,7 @@ final class PatchApplier
     /**
      * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
      */
-    private static function checkEdit(SourceEdit $edit, string $path, int $length, string $allowed): void
+    private function checkEdit(SourceEdit $edit, string $path, int $length, string $allowed): void
     {
         if ($edit->startByte < 0) {
             throw new SourcePatchError($path . '/startByte', 'invalid start');
@@ -94,10 +98,10 @@ final class PatchApplier
         if (!mb_check_encoding($edit->replacement, 'UTF-8')) {
             throw new SourcePatchError($path . '/replacement', 'invalid UTF-8 replacement');
         }
-        if (!Utf8Units::allowed($allowed, $edit->startByte)) {
+        if (!$this->units->allowed($allowed, $edit->startByte)) {
             throw new SourcePatchError($path . '/startByte', 'invalid UTF-8 boundary');
         }
-        if (!Utf8Units::allowed($allowed, $edit->endByte)) {
+        if (!$this->units->allowed($allowed, $edit->endByte)) {
             throw new SourcePatchError($path . '/endByte', 'invalid UTF-8 boundary');
         }
     }

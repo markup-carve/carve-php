@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Node;
  * Every table of a tree with its JSON pointer, in source order: the slots of `node-slots.json`, a title first
  * (C2-A-024, C2-A-025).
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class TableWalk
@@ -71,44 +73,44 @@ final class TableWalk
      */
     private function slots(Node $node, string $path): void
     {
-        $ranks = self::ranks($node->type);
-        if (isset($ranks['title'], $node->f['title'])) {
-            $this->collect($node->f['title'], $path . '/title', '');
+        $ranks = $this->ranks($node->type);
+        $title = $node->f['title'] ?? null;
+        if (isset($ranks['title']) && ($title instanceof Node || is_array($title))) {
+            $this->collect($title, $path . '/title', '');
         }
         foreach ($node->children ?? [] as $at => $child) {
             $this->found[] = [$child, $path . '/children/' . $at];
         }
         $keys = [];
+        $values = [];
         foreach ($node->f as $key => $value) {
             if ($key !== 'title' && $key !== 'children' && isset($ranks[$key]) && (is_array($value) || $value instanceof Node)) {
                 $keys[$key] = $ranks[$key];
+                $values[$key] = $value;
             }
         }
         asort($keys);
         foreach (array_keys($keys) as $key) {
-            $this->collect($node->f[$key], $path . '/' . self::escape((string)$key), (string)$key);
+            $this->collect($values[$key], $path . '/' . $this->escape((string)$key), (string)$key);
         }
     }
 
     /**
-     * @param mixed $value
+     * @param \MarkupCarve\Carve\Node|array<array-key, DecodedValue> $value
      * @param string $path
      * @param string $key The name of the slot or map that holds `$value`.
      */
-    private function collect(mixed $value, string $path, string $key): void
+    private function collect(Node|array $value, string $path, string $key): void
     {
         if ($value instanceof Node) {
             $this->found[] = [$value, $path];
 
             return;
         }
-        if (!is_array($value)) {
-            return;
-        }
-        foreach (self::ordered($value, $key) as $name) {
+        foreach ($this->ordered($value, $key) as $name) {
             $item = $value[$name];
             if ($item instanceof Node || is_array($item)) {
-                $this->collect($item, $path . '/' . self::escape((string)$name), (string)$name);
+                $this->collect($item, $path . '/' . $this->escape((string)$name), (string)$name);
             }
         }
     }
@@ -116,12 +118,12 @@ final class TableWalk
     /**
      * Metadata slots in their table order; metadata field maps by code point, as carve-js visits them.
      *
-     * @param array<mixed> $value
+     * @param array<array-key, DecodedValue> $value
      * @param string $key
      *
      * @return array<int|string>
      */
-    private static function ordered(array $value, string $key): array
+    private function ordered(array $value, string $key): array
     {
         $names = array_keys($value);
         if ($key === 'metadata') {
@@ -139,7 +141,7 @@ final class TableWalk
      *
      * @return array<string, int>
      */
-    private static function ranks(string $type): array
+    private function ranks(string $type): array
     {
         if (self::$slotRanks === null) {
             $file = dirname(__DIR__, 2) . '/spec/data/node-slots.json';
@@ -160,7 +162,7 @@ final class TableWalk
         return self::$slotRanks[$type] ?? [];
     }
 
-    private static function escape(string $key): string
+    private function escape(string $key): string
     {
         return str_replace(['~', '/'], ['~0', '~1'], $key);
     }

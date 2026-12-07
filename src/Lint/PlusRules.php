@@ -49,7 +49,7 @@ final class PlusRules
      *
      * @return void
      */
-    public static function run(Context $c, array $events): void
+    public function run(Context $c, array $events): void
     {
         $effective = [];
         foreach ($events as $event) {
@@ -67,7 +67,7 @@ final class PlusRules
             }
         }
         if ($c->active('deprecated-continuation-marker') && str_contains($c->source, '+')) {
-            self::legacy($c, $effective);
+            $this->legacy($c, $effective);
         }
     }
 
@@ -77,7 +77,7 @@ final class PlusRules
      *
      * @return void
      */
-    private static function legacy(Context $c, array $effective): void
+    private function legacy(Context $c, array $effective): void
     {
         if (preg_match_all(self::LEGACY, $c->source, $matches, PREG_OFFSET_CAPTURE) === 0) {
             return;
@@ -98,8 +98,8 @@ final class PlusRules
             if (preg_match(self::MARKER_PREFIX, $prefix) === 1) {
                 $message = 2;
             } else {
-                $items ??= self::itemRanges($c);
-                $message = self::inside($items, $at) ? 1 : 0;
+                $items ??= $this->itemRanges($c);
+                $message = $this->inside($items, $at) ? 1 : 0;
             }
             $c->report('deprecated-continuation-marker', $at, $at + 1, '', [], $message);
         }
@@ -110,7 +110,7 @@ final class PlusRules
      *
      * @return array<array{0: int, 1: int}>
      */
-    private static function itemRanges(Context $c): array
+    private function itemRanges(Context $c): array
     {
         $ranges = [];
         foreach ($c->layout->nodes() as $node) {
@@ -129,7 +129,7 @@ final class PlusRules
      *
      * @return bool
      */
-    private static function inside(array $ranges, int $at): bool
+    private function inside(array $ranges, int $at): bool
     {
         foreach ($ranges as [$start, $end]) {
             if ($start <= $at && $at < $end) {

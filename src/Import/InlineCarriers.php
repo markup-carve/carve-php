@@ -457,10 +457,20 @@ final class InlineCarriers
      */
     private function rangedComment(HtmlNode $node): array
     {
-        if ($this->indexing) {
-            // A probe only asks whether the comment gives an inline; its reports and claimed ends are not kept.
-            return $node->plain() === '' ? [] : [$this->pointComment($node)];
+        // A probe only asks whether the comment gives an inline; its reports and claimed ends are not kept.
+        if ($this->indexing ? $node->plain() === '' : !$this->claimRange($node)) {
+            return [];
         }
+        $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, ['data-comment-id']), ['comment-start']);
+
+        return [['type' => 'critic_comment', 'value' => $node->plain()] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS)];
+    }
+
+    /**
+     * Claims the end of a ranged comment and reports what the point loses; false when the comment has no text.
+     */
+    private function claimRange(HtmlNode $node): bool
+    {
         $order = $this->indexDocument($node);
         $last = $order[$node][1];
         $ends = $this->ends[$node->attr('data-comment-id') ?? "\0"] ?? [];
@@ -481,23 +491,13 @@ final class InlineCarriers
         if ($value === '') {
             $this->context->report($node, 'import-element-dropped', 'Ranged comment with no text dropped');
 
-            return [];
+            return false;
         }
         if ($end !== null && $this->rangeHolds($last + 1, $order[$end][0])) {
             $this->context->report($node, 'import-structure-repaired', 'Ranged comment read as a point: its range is lost');
         }
 
-        return [$this->pointComment($node)];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function pointComment(HtmlNode $node): array
-    {
-        $mapped = Attrs::withoutClasses(Attrs::of($node, $this->context, ['data-comment-id']), ['comment-start']);
-
-        return ['type' => 'critic_comment', 'value' => $node->plain()] + Attrs::renamedKeys($mapped, self::RANGED_COMMENT_KEYS);
+        return true;
     }
 
     /**
@@ -872,7 +872,7 @@ final class InlineCarriers
         if ($tooltip !== null) {
             $definition['tooltip'] = $tooltip;
         }
-        $this->context->definitions[$key] = $this->context->referenceAttrs->definition($definition, $key);
+        $this->context->definitions[$key] = $definition + $this->context->referenceAttrs->definition($key);
     }
 
     /**
@@ -923,7 +923,7 @@ final class InlineCarriers
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
 
-        return [$this->formed(ReferenceAttrs::tag($out + $own, $given), $node)];
+        return [$this->formed($out + $own + $this->context->referenceAttrs->tag($given), $node)];
     }
 
     /**
@@ -963,7 +963,7 @@ final class InlineCarriers
             $out['longDescription'] = [['type' => 'paragraph', 'children' => [$link]]];
         }
 
-        return [$this->formed(ReferenceAttrs::tag($out + $own, $given), $node)];
+        return [$this->formed($out + $own + $this->context->referenceAttrs->tag($given), $node)];
     }
 
     /**

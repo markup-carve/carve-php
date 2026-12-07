@@ -63,7 +63,7 @@ final class Fixer
                 $headings[$entry->startOffset] = true;
             }
             if ($entry->code === 'plus-attach') {
-                $plus ??= PlusAttachFix::edits($source);
+                $plus ??= (new PlusAttachFix())->edits($source);
                 $edit = $entry->file === null ? $plus[$entry->startOffset] ?? null : null;
                 if ($edit !== null && isset($fixable['plus-attach'])) {
                     $edits[] = [...$edit, 'plus-attach'];

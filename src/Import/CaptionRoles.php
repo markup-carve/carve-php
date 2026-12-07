@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Writer\Kinds;
 /**
  * The importer temporarily keeps caption paragraph roles for their exact writer loss paths.
  *
- * @phpstan-type ImportNode array<array-key, mixed>
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -26,9 +26,7 @@ final class CaptionRoles
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -42,9 +40,7 @@ final class CaptionRoles
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      * @param string $path
      */
     private function visit(array &$node, string $path): void

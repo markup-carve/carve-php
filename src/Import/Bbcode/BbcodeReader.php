@@ -46,6 +46,8 @@ final class BbcodeReader
 
     private ?InputOffsets $offsets = null;
 
+    private readonly BbcodeTags $tags;
+
     /**
      * The findings of the read, in source order.
      *
@@ -61,6 +63,7 @@ final class BbcodeReader
         private readonly string $input,
         private readonly string $original,
     ) {
+        $this->tags = new BbcodeTags();
         $this->root = new BbcodeTag('', null, 0);
         $this->stack = [$this->root];
     }
@@ -116,7 +119,7 @@ final class BbcodeReader
         $start = $match[0][1];
         $this->text(substr($this->input, $this->at, $start - $this->at));
         $this->at = $start + strlen($whole);
-        if (!BbcodeTags::known($name)) {
+        if (!$this->tags->known($name)) {
             $this->unknownTag($name, $slash, $whole);
 
             return;
@@ -202,7 +205,7 @@ final class BbcodeReader
                 return;
             }
         }
-        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : self::unquote($raw), $start);
+        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : $this->unquote($raw), $start);
         $this->top()->children[] = $tag;
         if (!isset(self::VOID[$name]) || $name === '*') {
             $this->stack[] = $tag;
@@ -239,7 +242,7 @@ final class BbcodeReader
         return -1;
     }
 
-    private static function unquote(?string $value): ?string
+    private function unquote(?string $value): ?string
     {
         if ($value === null || strlen($value) < 2) {
             return $value;

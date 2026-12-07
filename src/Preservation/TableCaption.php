@@ -31,7 +31,7 @@ final class TableCaption
      */
     private const SILENT_INLINES = ['comment' => true, 'soft_break' => true, 'hard_break' => true];
 
-    public static function visible(Node $node): bool
+    public function visible(Node $node): bool
     {
         if (isset(self::HIDDEN[$node->type])) {
             return false;
@@ -53,25 +53,25 @@ final class TableCaption
     /**
      * The single visible paragraph of a caption, unless it is a captioned or bare image paragraph.
      */
-    public static function inlineParagraph(Node $caption): ?Node
+    public function inlineParagraph(Node $caption): ?Node
     {
         $single = null;
         foreach ($caption->children ?? [] as $child) {
-            if (self::visible($child)) {
+            if ($this->visible($child)) {
                 if ($single !== null) {
                     return null;
                 }
                 $single = $child;
             }
         }
-        if ($single === null || $single->type !== 'paragraph' || isset($single->f['caption']) || self::bareImage($single)) {
+        if ($single === null || $single->type !== 'paragraph' || isset($single->f['caption']) || $this->bareImage($single)) {
             return null;
         }
 
         return $single;
     }
 
-    private static function bareImage(Node $paragraph): bool
+    private function bareImage(Node $paragraph): bool
     {
         if (($paragraph->f['role'] ?? null) !== 'image' || isset($paragraph->f['dir'])) {
             return false;

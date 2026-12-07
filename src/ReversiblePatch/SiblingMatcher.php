@@ -72,7 +72,7 @@ final class SiblingMatcher
      *
      * @return array<int, true>
      */
-    public static function moving(array $matches): array
+    public function moving(array $matches): array
     {
         $unique = array_values(array_filter($matches, static fn (Pairing $pairing): bool => !$pairing->duplicate));
         $width = 1;
@@ -139,8 +139,8 @@ final class SiblingMatcher
      */
     private function pairedDuplicates(array $anchors): array
     {
-        $oldPositions = self::positions($this->oldKeys);
-        $newPositions = self::positions($this->newKeys);
+        $oldPositions = $this->positions($this->oldKeys);
+        $newPositions = $this->positions($this->newKeys);
         $candidates = [];
         foreach ($this->oldCounts as $key => $count) {
             if ($count < 2 || $count !== ($this->newCounts[$key] ?? 0)) {
@@ -151,7 +151,7 @@ final class SiblingMatcher
             }
         }
 
-        return self::nonCrossing($candidates, $anchors);
+        return $this->nonCrossing($candidates, $anchors);
     }
 
     /**
@@ -159,7 +159,7 @@ final class SiblingMatcher
      *
      * @return array<string, array<int, int>>
      */
-    private static function positions(array $keys): array
+    private function positions(array $keys): array
     {
         $found = [];
         foreach ($keys as $index => $key) {
@@ -177,7 +177,7 @@ final class SiblingMatcher
      *
      * @return array<\MarkupCarve\Carve\ReversiblePatch\Pairing>
      */
-    private static function nonCrossing(array $candidates, array $anchors): array
+    private function nonCrossing(array $candidates, array $anchors): array
     {
         $ordered = [...$candidates, ...$anchors];
         usort($ordered, static fn (Pairing $a, Pairing $b): int => $a->old <=> $b->old);

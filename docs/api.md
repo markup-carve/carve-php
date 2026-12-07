@@ -1947,8 +1947,6 @@ Class. The result of `Carve::mergeTree()` (C2-T-063): a merged tree without posi
 
 Fields: `MergeStatus $status`, `?Document $tree`, `array $conflicts`.
 
-- `static merged(Document $tree): MergeResult`
-- `static conflicted(array $conflicts): MergeResult`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Merge\MergeConflict`
@@ -1985,16 +1983,19 @@ Class. A source with the tree and source-layout record of one `Carve::parseWithL
 
 Fields: `string $source`, `Document $tree`, `array $layout`.
 
-- `static fromLayout(string $source, LayoutResult $parsed): SourceSnapshot`
-
 ### `MarkupCarve\Carve\SourcePatch\SourcePatch`
 
 Class. A version 2 source patch (C2-T-066, C2-T-068): SHA-256 fingerprints of the source and target tree, and ordered UTF-8 byte edits.
 
 Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string $targetTreeFingerprint`, `array $edits`.
 
-- `static fromArray(array $data): SourcePatch`: Reads the decoded JSON of a patch, as `json_decode($json, true)` gives it.
 - `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchReader`
+
+Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+
+- `read(array $data): SourcePatch`
 
 ### `MarkupCarve\Carve\SourcePatch\SourceEdit`
 
@@ -2010,9 +2011,6 @@ Class. A ready patch, or no patch and the diagnostics that refused it (C2-T-066,
 
 Fields: `SourcePatchStatus $status`, `?SourcePatch $patch`, `array $diagnostics`.
 
-- `static ready(SourcePatch $patch, array $diagnostics = []): SourcePatchResult`
-- `static unresolved(array $diagnostics): SourcePatchResult`
-- `static refused(string $message): SourcePatchResult`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchStatus`
@@ -2084,7 +2082,6 @@ Class. A writer or parse diagnostic of a source patch result, with its byte rang
 
 Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?int $endByte`.
 
-- `static from(Diagnostic $entry): SourcePatchDiagnostic`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch`
@@ -2093,11 +2090,16 @@ Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lis
 
 Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
 
-- `static fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
-- `static fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`.
 - `toArray(): array`
 - `jsonSerialize(): array`
 - `operations(PatchDirection $direction): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader`
+
+Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+
+- `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
+- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
 

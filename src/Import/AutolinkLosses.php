@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Writer\Kinds;
 /**
  * Check the local angle spelling of imported autolinks without reparsing the whole imported document.
  *
- * @phpstan-type ImportNode array<array-key, mixed>
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -27,9 +27,7 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $document
-     *
-     * @param array $document
+     * @param array<array-key, DecodedValue> $document
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -43,9 +41,7 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      * @param string $path
      */
     private function visit(array $node, string $path): void
@@ -77,9 +73,7 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      */
     private function spellable(array $node): bool
     {

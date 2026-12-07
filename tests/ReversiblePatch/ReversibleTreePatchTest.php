@@ -13,6 +13,7 @@ use MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason;
 use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +49,7 @@ final class ReversibleTreePatchTest extends TestCase
     {
         $before = Carve::parse($case['input']['before']);
         $after = Carve::parse($case['input']['after']);
-        $patch = ReversibleTreePatch::fromJson((string)json_encode(Carve::createReversibleTreePatch($before, $after)));
+        $patch = (new ReversibleTreePatchReader())->fromJson((string)json_encode(Carve::createReversibleTreePatch($before, $after)));
         $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($before, $patch, PatchDirection::Forward), $after));
         $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse), $before));
     }
@@ -275,17 +276,21 @@ final class ReversibleTreePatchTest extends TestCase
     public function testMalformedVersionFieldsDifferFromUnsupportedVersions(): void
     {
         $patch = Carve::createReversibleTreePatch(Carve::parse("a\n"), Carve::parse("a\n"))->toArray();
-        $this->assertRefused('/version', ReversiblePatchReason::InvalidPatch, static fn () => ReversibleTreePatch::fromArray([]));
-        $this->assertRefused('', ReversiblePatchReason::InvalidPatch, static fn () => ReversibleTreePatch::fromJson('[]'));
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => ReversibleTreePatch::fromArray(['version' => '2'] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromArray([]),
+        );
+        $this->assertRefused('', ReversiblePatchReason::InvalidPatch, static fn () => (new ReversibleTreePatchReader())->fromJson('[]'));
+        $this->assertRefused(
+            '/version',
+            ReversiblePatchReason::InvalidPatch,
+            static fn () => (new ReversibleTreePatchReader())->fromArray(['version' => '2'] + $patch),
         );
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::UnsupportedVersion,
-            static fn () => ReversibleTreePatch::fromArray(['version' => 1] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromArray(['version' => 1] + $patch),
         );
         $this->assertRefused(
             '/version',
@@ -294,7 +299,7 @@ final class ReversibleTreePatchTest extends TestCase
         );
         $this->assertSame(
             2,
-            ReversibleTreePatch::fromJson(
+            (new ReversibleTreePatchReader())->fromJson(
                 '{"version":2.0,"forward":[],"inverse":[],"beforeFingerprint":"'
                 . $patch['beforeFingerprint']
                 . '","afterFingerprint":"'
@@ -305,12 +310,12 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertRefused(
             '/beforeFingerprint',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => ReversibleTreePatch::fromArray(['beforeFingerprint' => 'sha256:00', 'forward' => null] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromArray(['beforeFingerprint' => 'sha256:00', 'forward' => null] + $patch),
         );
         $this->assertRefused(
             '/inverse',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => ReversibleTreePatch::fromArray(['inverse' => ['op' => 'remove']] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromArray(['inverse' => ['op' => 'remove']] + $patch),
         );
     }
 

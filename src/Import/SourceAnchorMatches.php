@@ -78,8 +78,8 @@ final class SourceAnchorMatches
      */
     private function matchGroup(array $anchors, array $clones): void
     {
-        usort($anchors, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
-        usort($clones, static fn (array $a, array $b): int => $a['position'] <=> $b['position']);
+        usort($anchors, $this->byStart(...));
+        usort($clones, $this->byPosition(...));
         $active = new SplPriorityQueue();
         $active->setExtractFlags(SplPriorityQueue::EXTR_DATA);
         $next = 0;
@@ -105,6 +105,24 @@ final class SourceAnchorMatches
             $origin = $active->top();
             $this->reports[spl_object_id($clone['node'])] = $origin;
         }
+    }
+
+    /**
+     * @param array{start: int, end: int} $a
+     * @param array{start: int, end: int} $b
+     */
+    private function byStart(array $a, array $b): int
+    {
+        return $a['start'] <=> $b['start'];
+    }
+
+    /**
+     * @param array{node: \MarkupCarve\Carve\Import\HtmlNode, position: int} $a
+     * @param array{node: \MarkupCarve\Carve\Import\HtmlNode, position: int} $b
+     */
+    private function byPosition(array $a, array $b): int
+    {
+        return $a['position'] <=> $b['position'];
     }
 
     private function firstSourcePosition(HtmlNode $node): ?int

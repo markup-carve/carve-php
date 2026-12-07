@@ -23,8 +23,10 @@ use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Inline\InlineTally;
+use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -89,7 +91,7 @@ trait OutputOperations
             [$doc, , $hasInclude] = self::stages($source, tally: $tally);
             self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
-                $linkKeys = self::linkKeysByFile($doc);
+                $linkKeys = (new LinkKeysByFile())->of($doc);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
@@ -426,10 +428,15 @@ trait OutputOperations
     public static function importDocument(string $input, TypedOptions|array $options = [], ?PhpImport $host = null): ImportResult
     {
         $plainGfm = $options instanceof TypedOptions
-            ? $host?->usesSimpleGfm($options) === true
+            ? $host !== null && $host->usesSimpleGfm($options)
             : ($options['from'] ?? null) === ImportFormat::Gfm->value && count($options) === 1;
         $host?->assertTypedOptions($options instanceof TypedOptions);
-        $options = self::importArray($options, $host);
+        if ($options instanceof TypedOptions && $host !== null && $host->from === ImportFormat::Bbcode) {
+            // C2-T-076: a BBCode import has only the options the caller chose.
+            $options->assertFor(['import']);
+            $options = $options->toSelectedArray() + $host->toArray();
+        }
+        $options = $options instanceof TypedOptions ? $options->toDocumentImportArray($host) : $options;
         $from = $options['from'] ?? ImportFormat::Html->value;
         $format = is_string($from) ? ImportFormat::tryFrom($from) : null;
         $simple = SimpleGfm::importWhenDefault($input, $plainGfm);
@@ -440,13 +447,28 @@ trait OutputOperations
         $headingIds = null;
         if (array_key_exists('preserveHeadingIds', $options)) {
             $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
-            if ($format === null || $format === ImportFormat::Html || $format === ImportFormat::Bbcode) {
+            if (in_array($format, [null, ImportFormat::Html, ImportFormat::Bbcode], true)) {
                 throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
             }
             unset($options['preserveHeadingIds']);
         }
-        if ($format === ImportFormat::Html || $format === ImportFormat::Bbcode) {
-            return self::importWithoutHub($input, $format, $options);
+        if ($format === ImportFormat::Bbcode) {
+            $normalized = self::normalize($options);
+            $importer = new BbcodeImporter();
+            $importer->refuse(array_keys($normalized));
+            Options::from($normalized);
+            $losses = array_filter(array_intersect_key($normalized, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
+            $bbcode = $importer->import($input, $losses);
+
+            return HtmlImporter::refuseStrictLosses($bbcode, $options);
+        }
+        if ($format === ImportFormat::Html) {
+            self::hubFlag($options, 'fencedDivs', $format);
+            self::hubFlag($options, 'attributes', $format);
+            self::hubFlag($options, 'inlineFootnotes', $format);
+            self::hubFlag($options, 'abbreviations', $format);
+
+            return self::importHtml($input, $options);
         }
         if ($format === null) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
@@ -473,48 +495,5 @@ trait OutputOperations
             inlineFootnotes: $inlineFootnotes,
             abbreviations: $abbreviations,
         );
-    }
-
-    /**
-     * The import options as an array; a BBCode import has only the options the caller chose (C2-T-076).
-     *
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpImport|null $host
-     *
-     * @return array<string, mixed>
-     */
-    private static function importArray(TypedOptions|array $options, ?PhpImport $host): array
-    {
-        if (!$options instanceof TypedOptions) {
-            return $options;
-        }
-        if ($host?->from !== ImportFormat::Bbcode) {
-            return $options->toDocumentImportArray($host);
-        }
-        $options->assertFor(['import']);
-
-        return $options->toSelectedArray() + $host->toArray();
-    }
-
-    /**
-     * The HTML and BBCode importers, which take no hub switch.
-     *
-     * @param string $input
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
-     * @param array<string, mixed> $options
-     */
-    private static function importWithoutHub(string $input, ImportFormat $format, array $options): ImportResult
-    {
-        if ($format === ImportFormat::Bbcode) {
-            return HtmlImporter::refuseStrictLosses(
-                BbcodeImporter::import($input, BbcodeImporter::options(self::normalize($options))),
-                $options,
-            );
-        }
-        foreach (['fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
-            self::hubFlag($options, $name, $format);
-        }
-
-        return self::importHtml($input, $options);
     }
 }

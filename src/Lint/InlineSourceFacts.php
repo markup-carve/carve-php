@@ -18,8 +18,9 @@ final class InlineSourceFacts
     {
     }
 
-    public static function hasInvalidBlock(string $source): bool
+    public function hasInvalidBlock(): bool
     {
+        $source = $this->context->source;
         $length = strlen($source);
         $at = strpos($source, '{');
         $limit = -1;
@@ -68,7 +69,7 @@ final class InlineSourceFacts
     ];
 
     /**
-     * @param list<\stdClass> $lines
+     * @param array<int, \stdClass> $lines
      */
     public function populate(array $lines): void
     {
@@ -121,7 +122,7 @@ final class InlineSourceFacts
     }
 
     /**
-     * @return array{list<array{int, int}>, list<int>}
+     * @return array{array<int, array{int, int}>, array<int, int>}
      */
     private function masks(): array
     {
@@ -146,7 +147,7 @@ final class InlineSourceFacts
                 }
             }
         }
-        usort($masks, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        usort($masks, $this->byStart(...));
 
         $maxEnds = [];
         $lastEnd = 0;
@@ -156,5 +157,14 @@ final class InlineSourceFacts
         }
 
         return [$masks, $maxEnds];
+    }
+
+    /**
+     * @param array{int, int} $a
+     * @param array{int, int} $b
+     */
+    private function byStart(array $a, array $b): int
+    {
+        return $a[0] <=> $b[0];
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Html\AttrWriter;
+use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 
@@ -64,14 +64,14 @@ final class TableAttributes
             $this->findings->add($path . '/attrs/id', TableField::Attributes, $this->reason);
         }
         foreach ($attrs->classes as $at => $value) {
-            if ($all || $value === '' || AttrWriter::blanksValue('class', $value)) {
+            if ($all || $value === '' || (new AttrValuePolicy())->blanksValue('class', $value)) {
                 $this->findings->add($path . '/attrs/classes/' . $at, TableField::Attributes, $this->reason);
             }
         }
         foreach ($attrs->pairs as $at => [$name, $value]) {
             if (
                 $all || $this->htmlOmits($node, $name, $value, $rowHead, $inHead)
-                || AttrWriter::blanksValue(strtolower($name), $value, $this->settings)
+                || (new AttrValuePolicy())->blanksValue(strtolower($name), $value, $this->settings)
             ) {
                 $this->findings->add($path . '/attrs/keyValues/' . $at, TableField::Attributes, $this->reason);
             }
@@ -81,7 +81,7 @@ final class TableAttributes
     private function language(Node $node, string $path, bool $omitted): void
     {
         $lang = $node->f['lang'] ?? null;
-        if (is_string($lang) && ($omitted || self::written('lang', $lang) !== $lang)) {
+        if (is_string($lang) && ($omitted || $this->written('lang', $lang) !== $lang)) {
             $this->findings->add($path . '/lang', TableField::Attributes, $this->reason);
         }
         if ($omitted && is_string($node->f['dir'] ?? null)) {
@@ -94,7 +94,7 @@ final class TableAttributes
         $key = strtolower($name);
         $lang = $node->f['lang'] ?? null;
         if ($key === 'lang' && is_string($lang)) {
-            return self::written('lang', $value) !== self::written('lang', $lang);
+            return $this->written('lang', $value) !== $this->written('lang', $lang);
         }
         $dir = $node->f['dir'] ?? null;
         if ($key === 'dir' && is_string($dir)) {
@@ -103,16 +103,16 @@ final class TableAttributes
 
         return $node->type === 'table_column'
             || ($node->type === 'table' && isset(self::TABLE_KEYS[$key]))
-            || self::cellStructural($node, $key, $value, $rowHead, $inHead)
-            || ($key === 'data-source-line' && $this->sourceLines && self::positioned($node) && $node->type !== 'table_cell')
+            || $this->cellStructural($node, $key, $value, $rowHead, $inHead)
+            || ($key === 'data-source-line' && $this->sourceLines && $this->positioned($node) && $node->type !== 'table_cell')
             || ($key === 'style' && $this->settings->stripAuthoredStyle)
-            || AttrWriter::omitsName($key);
+            || (new AttrValuePolicy())->omitsName($key);
     }
 
     /**
      * A cell key the writer replaces by the structure it writes.
      */
-    private static function cellStructural(Node $node, string $key, string $value, bool $rowHead, bool $inHead): bool
+    private function cellStructural(Node $node, string $key, string $value, bool $rowHead, bool $inHead): bool
     {
         if ($node->type !== 'table_cell') {
             return false;
@@ -133,7 +133,7 @@ final class TableAttributes
         return $key === 'headers' && is_array($ids) && $value !== implode(' ', array_filter($ids, 'is_string'));
     }
 
-    private static function positioned(Node $node): bool
+    private function positioned(Node $node): bool
     {
         return $node->start >= 0 || $node->treePos !== '';
     }
@@ -141,8 +141,8 @@ final class TableAttributes
     /**
      * The value the writer keeps for an authored key under the default tests.
      */
-    private static function written(string $key, string $value): string
+    private function written(string $key, string $value): string
     {
-        return AttrWriter::blanksValue($key, $value) ? '' : $value;
+        return (new AttrValuePolicy())->blanksValue($key, $value) ? '' : $value;
     }
 }

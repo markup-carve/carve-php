@@ -29,7 +29,7 @@ final class MergeCommand
      *
      * @param array<string> $args
      */
-    public static function applies(array $args): bool
+    public function applies(array $args): bool
     {
         if (($args[0] ?? null) !== 'merge') {
             return false;
@@ -44,35 +44,35 @@ final class MergeCommand
      * @param resource $out
      * @param resource $err
      */
-    public static function main(array $args, $out, $err): int
+    public function main(array $args, $out, $err): int
     {
         try {
-            [$json, $files, $help] = self::parse($args);
+            [$json, $files, $help] = $this->parse($args);
             if ($help) {
                 fwrite($out, self::USAGE);
 
                 return 0;
             }
-            [$base, $ours, $theirs] = array_map(self::read(...), $files);
+            [$base, $ours, $theirs] = array_map($this->read(...), $files);
             $result = Carve::mergeTree($base, $ours, $theirs);
             if ($result->status === MergeStatus::Conflicted) {
                 // C2-T-065: both streams are buffered until the result is known.
                 if ($json) {
-                    fwrite($out, self::json($result) . "\n");
+                    fwrite($out, $this->json($result) . "\n");
                 }
                 fwrite($err, "carve[merge-conflict]: tree changes conflict\n");
 
                 return 1;
             }
-            fwrite($out, $json || $result->tree === null ? self::json($result) . "\n" : Carve::write($result->tree));
+            fwrite($out, $json || $result->tree === null ? $this->json($result) . "\n" : Carve::write($result->tree));
 
             return 0;
         } catch (InputError $e) {
-            return self::fail($err, $e->category, $e->getMessage(), 2);
+            return $this->fail($err, $e->category, $e->getMessage(), 2);
         } catch (MergeError $e) {
-            return self::fail($err, 'ast-json-invalid', $e->getMessage(), 2);
+            return $this->fail($err, 'ast-json-invalid', $e->getMessage(), 2);
         } catch (CarveWriteError $e) {
-            return self::fail($err, 'writer-refused', $e->getMessage(), 1);
+            return $this->fail($err, 'writer-refused', $e->getMessage(), 1);
         }
     }
 
@@ -83,7 +83,7 @@ final class MergeCommand
      *
      * @return array{bool, array<string>, bool}
      */
-    private static function parse(array $args): array
+    private function parse(array $args): array
     {
         $json = false;
         $help = false;
@@ -115,7 +115,7 @@ final class MergeCommand
     /**
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    private static function read(string $path): Document
+    private function read(string $path): Document
     {
         $bytes = is_file($path) ? @file_get_contents($path) : false;
         if ($bytes === false) {
@@ -125,7 +125,7 @@ final class MergeCommand
         return Carve::parse($bytes);
     }
 
-    private static function json(JsonSerializable $result): string
+    private function json(JsonSerializable $result): string
     {
         return (string)json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
@@ -136,7 +136,7 @@ final class MergeCommand
      * @param string $message
      * @param int $status
      */
-    private static function fail($err, string $category, string $message, int $status): int
+    private function fail($err, string $category, string $message, int $status): int
     {
         fwrite($err, 'carve[' . $category . ']: ' . $message . "\n");
 

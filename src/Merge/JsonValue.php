@@ -18,7 +18,7 @@ final class JsonValue
      * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $a
      * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $b
      */
-    public static function equal(
+    public function equal(
         Absent|stdClass|array|string|float|int|bool|null $a,
         Absent|stdClass|array|string|float|int|bool|null $b,
     ): bool {
@@ -29,39 +29,23 @@ final class JsonValue
             return $a == $b;
         }
         if (is_array($a)) {
-            return is_array($b) && self::equalLists($a, $b);
+            return is_array($b) && $this->equalLists($a, $b);
         }
 
-        return $a instanceof stdClass && $b instanceof stdClass && self::equalRecords($a, $b);
+        return $a instanceof stdClass && $b instanceof stdClass && $this->equalLists($this->members($a), $this->members($b));
     }
 
     /**
      * @param array<array-key, Json> $a
      * @param array<array-key, Json> $b
      */
-    private static function equalLists(array $a, array $b): bool
+    private function equalLists(array $a, array $b): bool
     {
         if (count($a) !== count($b)) {
             return false;
         }
         foreach ($a as $at => $item) {
-            if (!self::equal(self::item($item), self::item($b[$at]))) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static function equalRecords(stdClass $a, stdClass $b): bool
-    {
-        $left = get_object_vars($a);
-        $right = get_object_vars($b);
-        if (count($left) !== count($right)) {
-            return false;
-        }
-        foreach ($left as $key => $item) {
-            if (!array_key_exists($key, $right) || !self::equal(self::item($item), self::item($right[$key]))) {
+            if (!array_key_exists($at, $b) || !$this->equal($item, $b[$at])) {
                 return false;
             }
         }
@@ -70,31 +54,61 @@ final class JsonValue
     }
 
     /**
-     * Narrows a member of a decoded value to the JSON value types. A list is checked down to its records, which stay
-     * opaque, so the check costs the width of the list, not the size of the tree.
+     * A list is checked down to its records, which stay opaque, so the check costs the width of the list, not the
+     * size of the tree.
      *
-     * @return Json
-     */
-    public static function item(mixed $value): stdClass|array|string|float|int|bool|null
-    {
-        return self::isJson($value) ? $value : null;
-    }
-
-    /**
      * @phpstan-assert-if-true Json $value
      */
-    public static function isJson(mixed $value): bool
+    public function isJson(mixed $value): bool
     {
         if (!is_array($value)) {
-            return $value === null || $value instanceof stdClass || is_string($value) || is_int($value) || is_float($value) || is_bool($value);
+            return $value === null || $value instanceof stdClass || is_scalar($value);
         }
         foreach ($value as $member) {
-            if (!self::isJson($member)) {
+            if (!$this->isJson($member)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * A JSON text as a decoded value, objects as `stdClass`.
+     *
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
+     */
+    public function decode(string $json): stdClass|array|string|float|int|bool|null
+    {
+        $value = json_decode($json, false, 100000, JSON_THROW_ON_ERROR);
+
+        return $this->isJson($value) ? $value : null;
+    }
+
+    /**
+     * @return array<array-key, Json>
+     */
+    public function members(stdClass $record): array
+    {
+        $out = [];
+        foreach (get_object_vars($record) as $key => $value) {
+            $out[$key] = $this->isJson($value) ? $value : null;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
+     */
+    public function member(stdClass $record, string $key): Absent|stdClass|array|string|float|int|bool|null
+    {
+        if (!property_exists($record, $key)) {
+            return Absent::Value;
+        }
+        $value = $record->{$key};
+
+        return $this->isJson($value) ? $value : null;
     }
 
     /**
@@ -105,9 +119,9 @@ final class JsonValue
      *
      * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    public static function at(array $list, string|int $key): Absent|stdClass|array|string|float|int|bool|null
+    public function at(array $list, string|int $key): Absent|stdClass|array|string|float|int|bool|null
     {
-        return array_key_exists($key, $list) ? self::item($list[$key]) : Absent::Value;
+        return array_key_exists($key, $list) ? $list[$key] : Absent::Value;
     }
 
     /**
@@ -115,7 +129,7 @@ final class JsonValue
      *
      * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
-    public static function id(Absent|stdClass|array|string|float|int|bool|null $value): ?string
+    public function id(Absent|stdClass|array|string|float|int|bool|null $value): ?string
     {
         if (!$value instanceof stdClass) {
             return null;
@@ -130,26 +144,26 @@ final class JsonValue
     /**
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
-    public static function signature(stdClass|array|string|float|int|bool|null $value): string
+    public function signature(stdClass|array|string|float|int|bool|null $value): string
     {
         return (string)json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    public static function pointer(string $path, string|int $key): string
+    public function pointer(string $path, string|int $key): string
     {
         return $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key);
     }
 
     /**
-     * @param array<null|bool|int|float|string|array<array-key, Json>|\stdClass> $items
+     * @param array<array-key, Json> $items
      *
      * @return array<string, int> How often each signature occurs.
      */
-    public static function signatureCounts(array $items): array
+    public function signatureCounts(array $items): array
     {
         $found = [];
         foreach ($items as $item) {
-            $signature = self::signature($item);
+            $signature = $this->signature($item);
             $found[$signature] = ($found[$signature] ?? 0) + 1;
         }
 

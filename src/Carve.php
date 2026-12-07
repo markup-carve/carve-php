@@ -473,7 +473,7 @@ final class Carve
      */
     public static function mergeTree(Document $base, Document $ours, Document $theirs, ?TypedOptions $options = null): MergeResult
     {
-        return TreeChanges::merge($base, $ours, $theirs, $options);
+        return (new TreeChanges())->merge($base, $ours, $theirs, $options);
     }
 
     /**
@@ -482,7 +482,7 @@ final class Carve
      */
     public static function createReversibleTreePatch(Document $before, Document $after, ?TypedOptions $options = null): ReversibleTreePatch
     {
-        return TreeChanges::patcher($options, $before, $after)->create($before, $after);
+        return (new TreeChanges())->patcher($options, $before, $after)->create($before, $after);
     }
 
     /**
@@ -495,7 +495,7 @@ final class Carve
         PatchDirection $direction,
         ?TypedOptions $options = null,
     ): Document {
-        return TreeChanges::patcher($options, $tree)->apply($tree, $patch, $direction);
+        return (new TreeChanges())->patcher($options, $tree)->apply($tree, $patch, $direction);
     }
 
     /**
@@ -506,7 +506,7 @@ final class Carve
      */
     public static function summarizeTreeChanges(Document $before, Document $after, ?TypedOptions $options = null): array
     {
-        return TreeChanges::summary($before, $after, $options);
+        return (new TreeChanges())->summary($before, $after, $options);
     }
 
     /**
@@ -518,7 +518,7 @@ final class Carve
         Document $targetTree,
         ?TypedOptions $options = null,
     ): SourcePatchResult {
-        return SourcePatcher::create($snapshot, $targetTree, TreeChanges::only($options, ['extensions']));
+        return (new SourcePatcher())->create($snapshot, $targetTree, (new TreeChanges())->only($options, ['extensions']));
     }
 
     /**
@@ -526,7 +526,7 @@ final class Carve
      */
     public static function applySourcePatch(string $source, SourcePatch $patch): string
     {
-        return PatchApplier::apply($source, $patch);
+        return (new PatchApplier())->apply($source, $patch);
     }
 
     /**
@@ -535,7 +535,7 @@ final class Carve
      */
     public static function formatSourcePatch(string $source, ?TypedOptions $options = null): SourcePatchResult
     {
-        return SourcePatcher::format($source, TreeChanges::only($options, ['alignTables', 'normalize', 'extensions']));
+        return (new SourcePatcher())->format($source, (new TreeChanges())->only($options, ['alignTables', 'normalize', 'extensions']));
     }
 
     /**
@@ -548,7 +548,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?TablePreservationOptions $run = null,
     ): TablePreservationReport {
-        return TreeChanges::tablePreservation($target, $options, $run)->assess(TypedSources::internal($tree));
+        return (new TreeChanges())->tablePreservation($target, $options, $run)->assess(TypedSources::internal($tree));
     }
 
     /**
@@ -563,7 +563,7 @@ final class Carve
     ): TablePreservationOutput {
         return Engine::renderWithTablePreservation(
             TypedSources::input($sourceOrTree),
-            TreeChanges::tablePreservation($target, $options, $run),
+            (new TreeChanges())->tablePreservation($target, $options, $run),
         );
     }
 

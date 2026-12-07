@@ -114,7 +114,7 @@ trait PlusLines
         $this->plusEvents[] = $event;
         // C2-B-245: the plus reads as a blank line in its host.
         $this->blankLine($p->host);
-        $this->region = PlusRegion::build($this->stack, $p->host, $event);
+        $this->region = new PlusRegion($this->stack, $p->host, $event);
         $this->region->closedAtStart = $this->closed;
         foreach ($p->comments as [$a, $b]) {
             $this->feed($a, $b);
@@ -148,7 +148,7 @@ trait PlusLines
         $this->plus = null;
         $event = new PlusEvent(true, $p->ls, $p->le, $p->at);
         $this->plusEvents[] = $event;
-        $region = PlusRegion::build($this->stack, $p->host, $event);
+        $region = new PlusRegion($this->stack, $p->host, $event);
         $region->closedAtStart = $this->closed;
         $this->region = $region;
         $event->lines[] = [$ls, $le];

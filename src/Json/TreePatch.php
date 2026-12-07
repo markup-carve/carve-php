@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use Closure;
+use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
 
 /**
@@ -13,6 +14,7 @@ use stdClass;
  *
  * Values are JSON values as `json_decode()` without `$associative` gives them: an object is a `stdClass`.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class TreePatch
@@ -31,12 +33,13 @@ final class TreePatch
      * @param string $a The encoded tree before.
      * @param string $b The encoded tree after.
      *
-     * @return array<array<string, mixed>> The operations that turn `$a` into `$b`.
+     * @return array<array<string, Json>> The operations that turn `$a` into `$b`.
      */
     public static function diff(string $a, string $b): array
     {
         $out = [];
-        self::diffValue(self::decode($a), self::decode($b), '', $out);
+        $json = new JsonValue();
+        self::diffValue($json, $json->decode($a), $json->decode($b), '', $out);
 
         return $out;
     }
@@ -64,7 +67,7 @@ final class TreePatch
                 throw new PatchError('', 'the tree has the fingerprint ' . $actual . ', not ' . $fingerprint);
             }
         }
-        $root = self::decode($json);
+        $root = (new JsonValue())->decode($json);
         foreach ($patch as $index => $operation) {
             $root = self::operation($root, $operation, $index);
         }
@@ -73,45 +76,6 @@ final class TreePatch
         } catch (TreeError $e) {
             throw new PatchError($e->pointer, 'the result is no tree: ' . $e->reason);
         }
-    }
-
-    /**
-     * The field that makes one serialized operation invalid, checked before any replay: `op`, `path`, `value`,
-     * `from`, or null.
-     *
-     * @param mixed $operation
-     *
-     * @return string|null
-     */
-    public static function malformedField(mixed $operation): ?string
-    {
-        if ($operation instanceof stdClass) {
-            $operation = get_object_vars($operation);
-        }
-        if (!is_array($operation) || ($operation !== [] && array_is_list($operation))) {
-            return 'op';
-        }
-        if (!self::isPointer($operation['path'] ?? null)) {
-            return 'path';
-        }
-
-        return match ($operation['op'] ?? null) {
-            'add', 'replace', 'test' => array_key_exists('value', $operation) && json_encode($operation['value']) !== false
-                && self::jsonValue($operation['value'])[0] ? null : 'value',
-            'remove' => null,
-            'move', 'copy' => self::isPointer($operation['from'] ?? null) ? null : 'from',
-            default => 'op',
-        };
-    }
-
-    private static function isPointer(mixed $pointer): bool
-    {
-        return is_string($pointer) && ($pointer === '' || $pointer[0] === '/') && preg_match('/~(?![01])/', $pointer) !== 1;
-    }
-
-    private static function decode(string $json): mixed
-    {
-        return json_decode($json, false, 100000, JSON_THROW_ON_ERROR);
     }
 
     private static function escape(string $key): string
@@ -161,20 +125,26 @@ final class TreePatch
     }
 
     /**
-     * @param mixed $a
-     * @param mixed $b
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $a
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $b
      * @param string $path
-     * @param array<array<string, mixed>> $out
+     * @param array<array<string, Json>> $out
      *
      * @return void
      */
-    private static function diffValue(mixed $a, mixed $b, string $path, array &$out): void
-    {
+    private static function diffValue(
+        JsonValue $json,
+        stdClass|array|string|float|int|bool|null $a,
+        stdClass|array|string|float|int|bool|null $b,
+        string $path,
+        array &$out,
+    ): void {
         if (self::same($a, $b)) {
             return;
         }
         if (is_array($a) && is_array($b)) {
-            self::diffList($a, $b, $path, $out);
+            self::diffList($json, $a, $b, $path, $out);
 
             return;
         }
@@ -184,8 +154,8 @@ final class TreePatch
 
             return;
         }
-        $left = get_object_vars($a);
-        $right = get_object_vars($b);
+        $left = $json->members($a);
+        $right = $json->members($b);
         foreach (array_keys($left) as $key) {
             if (!array_key_exists($key, $right)) {
                 $out[] = ['op' => 'remove', 'path' => $path . '/' . self::escape((string)$key)];
@@ -196,7 +166,7 @@ final class TreePatch
             if (!array_key_exists($key, $left)) {
                 $out[] = ['op' => 'add', 'path' => $at, 'value' => $value];
             } else {
-                self::diffValue($left[$key], $value, $at, $out);
+                self::diffValue($json, $left[$key], $value, $at, $out);
             }
         }
     }
@@ -204,14 +174,15 @@ final class TreePatch
     /**
      * Equal heads and tails stay; the middle is patched pairwise, then the rest is removed or added.
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param array<array-key, Json> $a
+     * @param array<array-key, Json> $b
      * @param string $path
-     * @param array<array<string, mixed>> $out
+     * @param array<array<string, Json>> $out
      *
      * @return void
      */
-    private static function diffList(array $a, array $b, string $path, array &$out): void
+    private static function diffList(JsonValue $json, array $a, array $b, string $path, array &$out): void
     {
         $na = count($a);
         $nb = count($b);
@@ -227,7 +198,7 @@ final class TreePatch
         $right = $nb - $head - $tail;
         $pairs = min($left, $right);
         for ($at = 0; $at < $pairs; $at++) {
-            self::diffValue($a[$head + $at], $b[$head + $at], $path . '/' . ($head + $at), $out);
+            self::diffValue($json, $a[$head + $at], $b[$head + $at], $path . '/' . ($head + $at), $out);
         }
         for ($at = $pairs; $at < $left; $at++) {
             $out[] = ['op' => 'remove', 'path' => $path . '/' . ($head + $pairs)];
@@ -238,15 +209,17 @@ final class TreePatch
     }
 
     /**
-     * @param mixed $pointer
+     * @param array<mixed> $operation
+     * @param string $key
      * @param string $at
      *
      * @throws \MarkupCarve\Carve\Json\PatchError
      *
      * @return array<string>
      */
-    private static function pointer(mixed $pointer, string $at): array
+    private static function pointer(array $operation, string $key, string $at): array
     {
+        $pointer = $operation[$key] ?? null;
         if (!is_string($pointer) || ($pointer !== '' && $pointer[0] !== '/')) {
             throw new PatchError($at, 'not a JSON pointer');
         }
@@ -316,7 +289,7 @@ final class TreePatch
             throw new PatchError($at, 'not an operation');
         }
         $op = $operation['op'] ?? null;
-        $path = self::pointer($operation['path'] ?? null, $at . '/path');
+        $path = self::pointer($operation, 'path', $at . '/path');
         $value = in_array($op, ['add', 'replace', 'test'], true) ? self::operand($operation, $at) : null;
 
         return match ($op) {
@@ -326,7 +299,7 @@ final class TreePatch
             'test' => self::same(self::walk($root, $path, $at . '/path'), $value)
                 ? $root
                 : throw new PatchError($at . '/value', 'the test failed'),
-            'move', 'copy' => self::transfer($root, $op, self::pointer($operation['from'] ?? null, $at . '/from'), $path, $at),
+            'move', 'copy' => self::transfer($root, $op, self::pointer($operation, 'from', $at . '/from'), $path, $at),
             default => throw new PatchError($at . '/op', 'unknown operation ' . json_encode($op)),
         };
     }
@@ -505,7 +478,7 @@ final class TreePatch
      */
     private static function transfer(mixed $root, string $op, array $from, array $path, string $at): mixed
     {
-        $moved = self::decode((string)json_encode(self::walk($root, $from, $at . '/from')));
+        $moved = (new JsonValue())->decode((string)json_encode(self::walk($root, $from, $at . '/from')));
         if ($op === 'move') {
             // RFC 6902, section 4.4: a move to its own location changes nothing.
             if ($path === $from) {

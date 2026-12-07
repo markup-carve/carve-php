@@ -758,7 +758,7 @@ final class TreeReader
         } elseif ($type === 'table') {
             self::groupOrder($node, $path);
         } elseif (in_array($type, ['table_head', 'table_body', 'table_foot'], true)) {
-            self::rowspans($node, $path);
+            (new TableSpanCheck())->check($node, $path);
         } elseif ($type === 'autolink' && isset($node->text) && $node->text === ($node->href ?? null)) {
             // C2-A-058: a default has one encoding.
             throw new TreeError('autolink-default-text', $path . '/text');
@@ -847,93 +847,6 @@ final class TreeReader
                 throw new TreeError('snippet-use-mode-mismatch', $path . '/' . $i . '/mode');
             }
         }
-    }
-
-    private static function rowspans(stdClass $group, string $path): void
-    {
-        $rows = [];
-        foreach (self::list($group->children ?? null) as $r => $row) {
-            if ($row instanceof stdClass && ($row->type ?? null) === 'table_row') {
-                $rows[] = [$row, $r];
-            }
-        }
-        foreach ($rows as $offset => [$row, $r]) {
-            $cells = self::list($row->children ?? null);
-            foreach ($cells as $c => $cell) {
-                if (!$cell instanceof stdClass || isset($cell->span)) {
-                    continue;
-                }
-                $cellPath = $path . '/children/' . $r . '/children/' . $c;
-                if (($cell->rowspan ?? 1) > count($rows) - $offset) {
-                    throw new TreeError('table-rowspan-group', $cellPath);
-                }
-                self::spanCounts($cell, $cellPath, self::markRun($cells, $c), self::marksBelow($rows, $offset, $c));
-            }
-        }
-    }
-
-    /**
-     * C2-A-093: a count authored beside span marks agrees with the marks it covers.
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     */
-    private static function spanCounts(stdClass $cell, string $path, int $columns, int $rows): void
-    {
-        if ($columns > 0 && isset($cell->colspan) && $cell->colspan !== $columns + 1) {
-            throw new TreeError('a count contradicts its authored span mark', $path . '/colspan');
-        }
-        if ($rows > 0 && isset($cell->rowspan) && $cell->rowspan !== $rows + 1) {
-            throw new TreeError('a count contradicts its authored span mark', $path . '/rowspan');
-        }
-    }
-
-    /**
-     * @param array<mixed> $cells
-     * @param int $at
-     */
-    private static function markRun(array $cells, int $at): int
-    {
-        $count = 0;
-        $total = count($cells);
-        for ($next = $at + 1; $next < $total && self::spanOf($cells[$next]) === 'colspan'; $next++) {
-            $count++;
-        }
-
-        return $count;
-    }
-
-    /**
-     * The items of a JSON array by index; anything else has none.
-     *
-     * @return array<int, mixed>
-     */
-    private static function list(mixed $value): array
-    {
-        return is_array($value) ? array_values($value) : [];
-    }
-
-    private static function spanOf(mixed $cell): ?string
-    {
-        return $cell instanceof stdClass && is_string($cell->span ?? null) ? $cell->span : null;
-    }
-
-    /**
-     * @param array<array{0: \stdClass, 1: int}> $rows
-     * @param int $offset
-     * @param int $at
-     */
-    private static function marksBelow(array $rows, int $offset, int $at): int
-    {
-        $count = 0;
-        $total = count($rows);
-        for ($next = $offset + 1; $next < $total; $next++) {
-            if (self::spanOf(self::list($rows[$next][0]->children ?? null)[$at] ?? null) !== 'rowspan') {
-                break;
-            }
-            $count++;
-        }
-
-        return $count;
     }
 
     /**
@@ -1109,7 +1022,7 @@ final class TreeReader
         while ($stack !== []) {
             [$value, $path] = array_pop($stack);
             if ($value instanceof stdClass) {
-                if (isset($value->type) && is_string($value->type) && SemanticTree::isNode($value->type)) {
+                if (isset($value->type) && is_string($value->type) && (new SemanticTree())->isNode($value->type)) {
                     throw new TreeError($reason, $path);
                 }
                 $value = get_object_vars($value);
