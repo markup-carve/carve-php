@@ -41,7 +41,7 @@ final class Context
     public bool $dataRules;
 
     /**
-     * @var list<array{0: array<string, mixed>, 1: string, 2: string, 3: array<string, int>}> The nodes that carry
+     * @var list<array{0: \MarkupCarve\Carve\Ast\Node, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Value\Position}> The nodes that carry
      * attributes and every table, with path, parent path and position, when a rule over attribute records runs.
      */
     public array $attributed = [];
@@ -79,7 +79,7 @@ final class Context
     public array $leafMask = [];
 
     /**
-     * @var array<array{0: array<string, mixed>, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Link, 1: string}>
      */
     public array $fragmentLinks = [];
 
@@ -94,7 +94,7 @@ final class Context
     public array $usedFootnotes = [];
 
     /**
-     * @var array<array{0: array<string, mixed>, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Footnote, 1: string}>
      */
     public array $footnoteDefinitions = [];
 

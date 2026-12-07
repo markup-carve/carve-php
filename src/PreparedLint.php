@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Json\TypedSources;
 
 /**
  * A resolved parse and its source-layout facts for lint callers that also inspect the document (C2-T-005
@@ -14,13 +13,11 @@ use MarkupCarve\Carve\Json\TypedSources;
  */
 final class PreparedLint
 {
-    private ?Document $document = null;
-
     /**
      * @internal Built by `Carve::prepareLint()`.
      */
     public function __construct(
-        public readonly ParsedLayout $parsed,
+        public readonly LayoutResult $parsed,
         public readonly string $source,
         public readonly Options $options,
     ) {
@@ -31,6 +28,6 @@ final class PreparedLint
      */
     public function document(): Document
     {
-        return $this->document ??= TypedSources::typed($this->parsed->tree, $this->source);
+        return $this->parsed->tree;
     }
 }

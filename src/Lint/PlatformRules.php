@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node;
+
 /**
  * The platform autolink rules of carve-js `lint/structure.ts` (C2-W-109): they read the source a host scans, so a
  * token's boundaries and a bare URL around it are read there, across the edges of the nodes the parse split it into.
@@ -27,40 +29,40 @@ final class PlatformRules
         . '|\xE1(?!\x9A\x80)|\xE2(?!\x80[\x80-\x8A\xA8\xA9\xAF]|\x81\x9F)|\xE3(?!\x80\x80)|\xEF(?!\xBB\xBF))+/';
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function issue(array $node, string $path, Context $c): void
+    public static function issue(Node $node, string $path, Context $c): void
     {
         self::tokens($node, $path, $c, '#');
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function mention(array $node, string $path, Context $c): void
+    public static function mention(Node $node, string $path, Context $c): void
     {
         self::tokens($node, $path, $c, '@');
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param string $sigil
      *
      * @return void
      */
-    private static function tokens(array $node, string $path, Context $c, string $sigil): void
+    private static function tokens(Node $node, string $path, Context $c, string $sigil): void
     {
-        $type = $node['type'] ?? null;
+        $type = $node->type()->value;
         if (!in_array($type, self::NODES, true)) {
             return;
         }

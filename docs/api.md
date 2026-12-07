@@ -1869,7 +1869,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. A resolved parse and its source-layout facts for lint callers that also inspect the document (C2-T-005 `prepareLint`). Pass it to `Carve::lint()`.
 
-Fields: `ParsedLayout $parsed`, `string $source`, `Options $options`.
+Fields: `LayoutResult $parsed`, `string $source`, `Options $options`.
 
 - `document(): Document`: The tree of the prepared parse, with positions.
 

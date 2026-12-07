@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Node;
 use stdClass;
 
 /**
@@ -72,14 +75,11 @@ final class DataRunState
     ) {
     }
 
-    /**
-     * @phpstan-param array<string, mixed> $node
-     */
     public function acceptBlock(
         string $type,
         string $parentType,
         string $itemOwnerType,
-        array $node,
+        Node $node,
         int $start,
         int $end,
         int $index,
@@ -88,7 +88,7 @@ final class DataRunState
             return true;
         }
         if (
-            $this->plainTableCellGate && $type === 'table_cell' && !isset($node['span']) && $end >= $start
+            $this->plainTableCellGate && $node instanceof TableCell && $node->span === null && $end >= $start
             && strcspn($this->context->source, '<>~?{^', $start, $end - $start) === $end - $start
         ) {
             return false;
@@ -134,10 +134,7 @@ final class DataRunState
         return $this->blockDemand[$key] = false;
     }
 
-    /**
-     * @phpstan-param array<string, mixed>|null $node
-     */
-    public function mightUseInline(string $type, ?array $node, int $start, int $end): bool
+    public function mightUseInline(string $type, ?Node $node, int $start, int $end): bool
     {
         if (isset($this->needInline['*']) || isset($this->needInline[$type])) {
             return true;
@@ -171,8 +168,8 @@ final class DataRunState
     public function onBlock(stdClass $record): bool
     {
         $type = $record->type ?? '';
-        if ($type === 'footnote' && is_string($record->nodeSource['key'] ?? null)) {
-            $this->firstFootnoteStart[$record->nodeSource['key']] ??= $record->start;
+        if ($record->nodeSource instanceof Footnote) {
+            $this->firstFootnoteStart[self::footnoteKey($record)] ??= $record->start;
         }
         $kept = false;
         if (isset($this->needBlocks[$type]) || isset($this->needBlocks['*'])) {
@@ -194,7 +191,7 @@ final class DataRunState
             if ($this->lookupRules[$rule['id']] === $lookups && !($this->absentRule[$rule['id']] ?? false)) {
                 if (
                     $rule['id'] === 'unused-footnote-definition'
-                    && ($this->firstFootnoteStart[$record->nodeSource['key'] ?? ''] ?? null) !== $record->start
+                    && ($this->firstFootnoteStart[self::footnoteKey($record)] ?? null) !== $record->start
                 ) {
                     continue;
                 }
@@ -215,5 +212,10 @@ final class DataRunState
                 $this->rules->apply($rule, $record);
             }
         }
+    }
+
+    private static function footnoteKey(stdClass $record): string
+    {
+        return ($record->nodeSource ?? null) instanceof Footnote ? $record->nodeSource->key : '';
     }
 }

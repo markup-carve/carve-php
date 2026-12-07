@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -21,11 +26,9 @@ final class SnippetFootnotes
     /**
      * Source-local references in winning snippet definitions. The source lint sees these even before a copy renders.
      *
-     * @param array<string, mixed> $document
-     *
      * @return array{0: array<string, true>, 1: list<array{0: int, 1: int, 2: string, 3: string}>}
      */
-    public static function authored(array $document): array
+    public static function authored(Document $document): array
     {
         $notes = self::localNotes($document);
         $winners = [];
@@ -34,20 +37,18 @@ final class SnippetFootnotes
         $stack = [[$document, '', false]];
         while ($stack !== []) {
             [$node, $path, $inSnippet] = array_pop($stack);
-            if (($node['type'] ?? null) === 'snippet_definition') {
-                $name = $node['name'] ?? null;
-                if (!is_string($name) || isset($winners[$name])) {
+            if ($node instanceof SnippetDefinition) {
+                if (isset($winners[$node->name])) {
                     continue;
                 }
-                $winners[$name] = true;
+                $winners[$node->name] = true;
                 $inSnippet = true;
             }
-            if ($inSnippet && ($node['type'] ?? null) === 'footnote_ref' && is_string($node['key'] ?? null)) {
-                $range = Support::bounds($node);
-                if (isset($notes[$node['key']])) {
-                    $used["\0" . $notes[$node['key']]] = true;
-                } elseif ($range !== null) {
-                    $unresolved[] = [$range[0], $range[1], $path, $node['key']];
+            if ($inSnippet && $node instanceof FootnoteRef) {
+                if (isset($notes[$node->key])) {
+                    $used["\0" . $notes[$node->key]] = true;
+                } elseif ($node->pos !== null) {
+                    $unresolved[] = [$node->pos->startOffset, $node->pos->endOffset, $path, $node->key];
                 }
             }
             array_push($stack, ...array_reverse(self::children($node, $path, $inSnippet)));
@@ -57,20 +58,14 @@ final class SnippetFootnotes
     }
 
     /**
-     * @param array<string, mixed> $document
-     *
      * @return array<string, int>
      */
-    private static function localNotes(array $document): array
+    private static function localNotes(Document $document): array
     {
         $notes = [];
-        foreach (is_array($document['children'] ?? null) ? $document['children'] : [] as $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== 'footnote' || !is_string($child['key'] ?? null)) {
-                continue;
-            }
-            $start = Support::bounds($child)[0] ?? null;
-            if ($start !== null) {
-                $notes[$child['key']] ??= $start;
+        foreach ($document->children as $child) {
+            if ($child instanceof Footnote && $child->pos !== null) {
+                $notes[$child->key] ??= $child->pos->startOffset;
             }
         }
 
@@ -78,26 +73,22 @@ final class SnippetFootnotes
     }
 
     /**
-     * @param array<string, mixed> $node
-     * @param bool $inSnippet
-     * @param string $path
-     *
-     * @return list<array{0: array<string, mixed>, 1: string, 2: bool}>
+     * @return list<array{0: \MarkupCarve\Carve\Ast\Node, 1: string, 2: bool}>
      */
-    private static function children(array $node, string $path, bool $inSnippet): array
+    private static function children(AstNode $node, string $path, bool $inSnippet): array
     {
         $children = [];
-        foreach ($node as $key => $value) {
-            if ($key === 'pos' || $key === 'attrs' || !is_array($value)) {
-                continue;
-            }
-            if (is_string($value['type'] ?? null)) {
+        foreach (get_object_vars($node) as $key => $value) {
+            if ($value instanceof AstNode) {
                 $children[] = [$value, $path . '/' . $key, $inSnippet];
 
                 continue;
             }
+            if (!is_array($value)) {
+                continue;
+            }
             foreach ($value as $index => $child) {
-                if (is_int($index) && is_array($child) && is_string($child['type'] ?? null)) {
+                if (is_int($index) && $child instanceof AstNode) {
                     $children[] = [$child, $path . '/' . $key . '/' . $index, $inSnippet];
                 }
             }
