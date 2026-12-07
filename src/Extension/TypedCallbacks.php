@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use ReflectionFunction;
@@ -15,10 +14,10 @@ use ReflectionType;
 use ReflectionUnionType;
 
 /**
- * Exporters, document transforms and the code-block renderer get readonly nodes (`MarkupCarve\Carve\Ast`): each is
- * wrapped once, when it is registered, in one the engine calls with its own nodes. Only a callback that declares the
- * internal engine node is kept as it is; the built-in extensions do. Renderers and transforms are typed by
- * `NodeRenderer` and `ClaimTransform` instead.
+ * Document transforms and the code-block renderer get readonly nodes (`MarkupCarve\Carve\Ast`): each is wrapped
+ * once, when it is registered, in one the engine calls with its own nodes. Only a callback that declares the internal
+ * engine node is kept as it is; the built-in extensions do. Renderers, transforms and exporters are typed by
+ * `NodeRenderer`, `ClaimTransform` and `NodeExporter` instead.
  *
  * @internal
  */
@@ -28,18 +27,6 @@ final class TypedCallbacks
      * @var string
      */
     private const ENGINE_NODE = Node::class;
-
-    /**
-     * An exporter: `(node, ExportHost): string`.
-     */
-    public static function exporter(Closure $callback): Closure
-    {
-        if (!self::takesTypedNode($callback)) {
-            return $callback;
-        }
-
-        return static fn (Node $node, ExportHost $host): mixed => $callback($host->typedMap()->typed($node), $host);
-    }
 
     /**
      * The code-block renderer option: `(node, default HTML): ?string`. The engine passes a map with the source texts third.

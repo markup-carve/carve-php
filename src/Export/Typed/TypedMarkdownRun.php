@@ -43,7 +43,7 @@ final class TypedMarkdownRun
 
     public readonly TypedMarkdownNodes $nodes;
 
-    public readonly TypedMarkdownLosses $losses;
+    public readonly TypedExportLosses $losses;
 
     private int $nextInlineNote = 1;
 
@@ -54,7 +54,7 @@ final class TypedMarkdownRun
     public function __construct()
     {
         $this->nodes = new TypedMarkdownNodes();
-        $this->losses = new TypedMarkdownLosses();
+        $this->losses = new TypedExportLosses();
     }
 
     /**

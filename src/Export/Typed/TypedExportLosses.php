@@ -17,12 +17,12 @@ use MarkupCarve\Carve\Options;
 use SplObjectStorage;
 
 /**
- * The losses of a readonly Markdown export, reported as Exporter::finish() reports those of the engine path: in the
- * order they were recorded, with the JSON pointer and the source range of their node.
+ * The losses of a readonly export, reported as Exporter::finish() reports those of the engine path: in the order they
+ * were recorded, with the JSON pointer and the source range of their node, or the document's for none.
  *
  * @internal
  */
-final class TypedMarkdownLosses
+final class TypedExportLosses
 {
     /**
      * The slot order entry of an extension's named slots.
@@ -32,7 +32,7 @@ final class TypedMarkdownLosses
     private const SLOTS = 'slots.*';
 
     /**
-     * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node}>
+     * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node|null}>
      */
     private array $losses = [];
 
@@ -48,9 +48,9 @@ final class TypedMarkdownLosses
         $this->copies = new SplObjectStorage();
     }
 
-    public function record(Node $node, string $code, string $message, string $severity = 'warning'): void
+    public function record(?Node $node, string $code, string $message, string $severity = 'warning'): void
     {
-        $this->losses[] = [$code, $severity, $message, $this->copies[$node] ?? $node];
+        $this->losses[] = [$code, $severity, $message, $node === null ? null : $this->copies[$node] ?? $node];
     }
 
     /**
@@ -72,14 +72,14 @@ final class TypedMarkdownLosses
         if ($this->losses !== []) {
             $paths = $this->paths($doc);
             foreach ($this->losses as [$code, $severity, $message, $node]) {
-                $pos = property_exists($node, 'pos') ? $node->pos : null;
+                $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
                 $pos = $pos instanceof Position ? $pos : null;
                 $diagnostics[] = new Diagnostic(
                     $code,
                     $severity,
                     'render-loss',
                     $message,
-                    $paths[$node] ?? null,
+                    $node === null ? '' : $paths[$node] ?? null,
                     $pos->startOffset ?? -1,
                     $pos->endOffset ?? -1,
                     $pos?->file,

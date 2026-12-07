@@ -4723,7 +4723,7 @@
         "methods": [
             "__construct(string $name, string $version, array $slots = array (\n), ?array $matcher = NULL, ?array $parent = NULL, MarkupCarve\\Carve\\Extension\\ClaimTransform|Closure|null $transform = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $renderer = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $buildTimeRenderer = NULL, ?array $semanticKeys = NULL, ?array $quotes = NULL, ?Closure $documentTransform = NULL, array $exporters = array (\n), ?string $apostrophe = NULL)",
             "withBuildTimeRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "withExporter(string $target, Closure $exporter): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
+            "withExporter(string $target, MarkupCarve\\Carve\\Extension\\NodeExporter|Closure $exporter): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withoutRenderers(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
@@ -4963,6 +4963,21 @@
             "static linkPolicy(?array $allowedSchemes = NULL, array $deniedSchemes = array (\n  0 => 'javascript',\n  1 => 'vbscript',\n  2 => 'data',\n  3 => 'file',\n), ?array $allowedDomains = NULL, array $deniedDomains = array (\n), bool $allowExternal = true, bool $allowInternal = true, array $rel = array (\n), ?string $baseHost = NULL): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "static tableOfContents(int $minLevel = 1, int $maxLevel = 6, string $listType = 'ul', string $cssClass = 'toc', string $position = 'top', bool $collapsible = false, string $summary = 'Table of Contents', bool $open = false): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "static tocPlacement(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\NodeExporter": {
+        "kind": "interface",
+        "modifiers": [
+            "abstract"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "abstract export(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Export\\ExportHost $host): string"
         ],
         "properties": []
     },

@@ -208,6 +208,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\ExtensionDefinition' => 'provisional',
         'MarkupCarve\Carve\Extension\Claim' => 'provisional',
         'MarkupCarve\Carve\Extension\ClaimTransform' => 'provisional',
+        'MarkupCarve\Carve\Extension\NodeExporter' => 'provisional',
         'MarkupCarve\Carve\Extension\NodeRenderer' => 'provisional',
         'MarkupCarve\Carve\Extension\RenderHost' => 'provisional',
         'MarkupCarve\Carve\Extension\Tabs' => 'provisional',

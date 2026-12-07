@@ -326,8 +326,11 @@ render option and `parse()` throws `OptionError` for it.
   `withRenderer()`, `withBuildTimeRenderer()` and `Renderers` take an implementation or a closure of the same shape.
   A renderer or transform always receives readonly nodes: a closure that declares the 0.2.0 engine node fails as a
   renderer and is reported as `extension-renderer-failed`, and a transform must return a readonly node or null.
-- Exporters, document transforms `(Document $view): Document` and the `codeBlockRenderer` option receive readonly
-  nodes when they declare a readonly type or none.
+- Exporters are typed by `NodeExporter::export(Node $node, ExportHost $host): string` on readonly nodes.
+  `ExtensionDefinition` and `withExporter()` take an implementation or a closure of the same shape; a closure that
+  declares the 0.2.0 engine node fails with a `TypeError`.
+- Document transforms `(Document $view): Document` and the `codeBlockRenderer` option receive readonly nodes when they
+  declare a readonly type or none.
 - A matcher transform reads the claimed node with `Claim::typedNode()`. `Claim::fallbackInlines()` gives the claimed
   inline content with each core inline extension lowered to its `ext-NAME` span, the form a readonly fallback holds
   (C2-X-022). The claimed nodes it keeps retain their source positions. `Claim::copyNode()` and the engine node of a
