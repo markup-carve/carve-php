@@ -47,6 +47,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
             if (!isset($first[$folded])) {
                 $first[$folded] = $name;
                 $out[$name] = $value;
+            } elseif (str_starts_with($folded, 'data-carve-')) {
+                // Import carriers added after authored attributes must keep their generated value.
+                $out[$first[$folded]] = $value;
             } elseif ($folded === 'id' && $value === '') {
                 $out[$first[$folded]] = '';
             } elseif ($folded === 'class') {

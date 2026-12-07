@@ -10,6 +10,12 @@ use PHPUnit\Framework\TestCase;
 
 final class DjotReferenceDefinitionPortsTest extends TestCase
 {
+    public function testGeneratedReferenceKeyWinsOverAuthoredCaseVariant(): void
+    {
+        $source = Carve::importDocument("[t][u]{DATA-CARVE-REF=evil}\n", ['from' => 'djot'])->source;
+        $this->assertSame("[t][u]\n", $source);
+    }
+
     /**
      * Port of carve-php 0.1.18 DjotLossReportTest::testAdjacentFootnotesRemainFootnotesBesideCaretReference (carve#7045).
      */
