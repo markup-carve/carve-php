@@ -31,9 +31,14 @@ final readonly class TypedParse
     /**
      * @param \MarkupCarve\Carve\Options $options
      * @param bool $transformsRun The caller runs the registered document transforms on the parse itself.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $claimQuotes The quote glyphs of the render
+     *   a claim runs in (`Claim::$quotes`).
      */
-    public function __construct(private Options $options, private bool $transformsRun = false)
-    {
+    public function __construct(
+        private Options $options,
+        private bool $transformsRun = false,
+        private ?array $claimQuotes = null,
+    ) {
     }
 
     /**
@@ -176,6 +181,6 @@ final readonly class TypedParse
             throw new TypedClaimFallback();
         }
 
-        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys))->apply($doc);
+        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes))->apply($doc);
     }
 }

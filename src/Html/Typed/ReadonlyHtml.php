@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -165,8 +166,9 @@ final class ReadonlyHtml
             throw new InputError('the source exceeds the profile byte limit');
         }
         $renderer = new TypedHtmlRenderer($opts);
-        $parse = new TypedParse($opts);
-        if (!$renderer->supports() || !$parse->takes($source)) {
+        // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
+        $parse = new TypedParse($opts, claimQuotes: $opts->smartTypography ? $opts->quotes : null);
+        if (!$renderer->supports() || !$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
         }
         if (!$lossless && ($options === null || $options->isUnselected())) {
@@ -183,7 +185,7 @@ final class ReadonlyHtml
             if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
                 [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
             }
-        } catch (TypedIncludeFallback) {
+        } catch (TypedIncludeFallback|TypedClaimFallback) {
             return null;
         }
         if ($out === null) {
