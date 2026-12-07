@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -65,14 +66,16 @@ final class TypedExtensionRenderer
     private function admitBlocks(array $nodes, bool $lines): void
     {
         foreach ($nodes as $node) {
-            if ($node instanceof InlineContent) {
-                return;
+            // A block snippet use is inline content too; a paragraph holds only inlines.
+            if ($node instanceof InlineContent || $node instanceof Paragraph) {
+                continue;
             }
             $captioned = $node instanceof BlockExtension && $this->view->captionedFence($node) !== null;
             if ($captioned && !$lines || $node instanceof FigureGroup && $this->holdsCaptionedFence($node)) {
                 throw new UnsupportedNode();
             }
-            $this->admitBlocks($this->blockChildren($node), $lines);
+            // An extension node renders its view: its slots (a tab body) or its fallback.
+            $this->admitBlocks($node instanceof BlockExtension ? $this->view->kids($node) : $this->blockChildren($node), $lines);
         }
     }
 
