@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Inline\Chars;
-use WeakMap;
 
 /**
  * The footnote section (C2-M-061 to C2-M-064, C2-H-089, C2-H-194): its notes are recorded before the references to
@@ -16,27 +15,21 @@ use WeakMap;
 final class Notes
 {
     /**
-     * carve#7561: elements of a bridged format, by whether its renderer wrote them as note markup. The footnote roles,
-     * classes and data attributes of any other element are the author's. A property would cost every HTML node memory.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>|null
+     * Bridge markup is attached to its HTML node for this import only.
      */
-    private static ?WeakMap $generated = null;
-
     public static function settle(HtmlNode $node, bool $note): void
     {
-        self::$generated ??= new WeakMap();
-        self::$generated[$node] = $note;
+        $node->generatedNote = $note;
     }
 
     public static function isSettled(HtmlNode $node): bool
     {
-        return self::$generated !== null && isset(self::$generated[$node]);
+        return $node->generatedNote !== null;
     }
 
     public static function isAuthored(HtmlNode $node): bool
     {
-        return self::$generated !== null && (self::$generated[$node] ?? true) === false;
+        return $node->generatedNote === false;
     }
 
     public static function hasMarker(HtmlNode $node): bool

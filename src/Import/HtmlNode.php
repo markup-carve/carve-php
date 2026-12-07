@@ -50,6 +50,11 @@ final class HtmlNode
     public ?bool $noteSection = null;
 
     /**
+     * Whether a format bridge marked this element as generated note markup.
+     */
+    public ?bool $generatedNote = null;
+
+    /**
      * C2-M-051: an `<img>` whose `src` was denied and that keeps no attribute stands for its bare alt text.
      */
     public bool $deniedImage = false;
