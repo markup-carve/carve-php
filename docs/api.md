@@ -2057,6 +2057,7 @@ Class. The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, i
 
 Fields: `string $path`, `?int $startByte`, `?int $endByte`, `?array $wraps`, `?array $lazyComments`, `?OptionSpelling $optionSpelling`, `?Attachment $attachment`, `?bool $bare`, `?int $contentColumn`, `?int $continuationLines`, `?ContinuationStyle $continuationStyle`, `?bool $fenced`, `?bool $hardBreakOpener`, `?string $markerRaw`, `?int $markerColumn`, `?string $metadataSeparatorRaw`, `?string $openerRaw`, `?string $closerRaw`, `?string $rawRef`, `?SourceFormat $sourceFormat`, `?int $headerRows`, `?int $blankLinesBefore`, `?int $blankLinesAfter`.
 
+- `withByteRange(?int $startByte, ?int $endByte): LayoutNode`: The same facts at another byte range.
 - `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
 
 ### `MarkupCarve\Carve\Layout\LayoutWrap`
@@ -2533,14 +2534,67 @@ Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
 
 Class. Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Declared version 1 `carve.identity` host IDs follow uniquely matched nodes across reparses; parsing alone does not generate them.
 
-- `snapshot(): array`
-- `update(array $changes): array`: Apply sorted, non-overlapping changes in the previous snapshot.
+- `snapshot(): EditorSnapshot`
+- `update(array $changes): EditorSnapshot`: Apply sorted, non-overlapping changes in the previous snapshot.
 
 ### `MarkupCarve\Carve\Ast\EditorChange`
 
 Class. One edit of an editor session: replace the bytes `from` to `to` of the previous snapshot's source with `insert`.
 
 Fields: `int $from`, `int $to`, `string $insert`.
+
+### `MarkupCarve\Carve\Ast\EditorSnapshot`
+
+Class. One revision of an editor session: the UTF-8 source, its tree and layout record, the mapped nodes with their syntax tokens and the node identity sidecar. Offsets are bytes.
+
+Fields: `string $source`, `int $revision`, `Document $tree`, `Layout $layout`, `array $nodes`, `EditorIdentity $identity`, `int $parsedSourceBytes`, `bool $reusedPreviousTree`, `?array $changedPaths`.
+
+- `withChangedPaths(array $changedPaths): EditorSnapshot`: The same revision with the paths an update changed.
+- `jsonSerialize(): array`: The snapshot's JSON, with the tree as its canonical JSON object.
+
+### `MarkupCarve\Carve\Ast\EditorNode`
+
+Class. A node of an editor snapshot's tree: its RFC 6901 path, its byte range in the source and its syntax tokens.
+
+Fields: `string $path`, `int $startByte`, `int $endByte`, `NodeType $type`, `array $tokens`.
+
+- `withTokens(array $tokens): EditorNode`: The same node with other syntax tokens.
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Ast\EditorToken`
+
+Class. One syntax token of a mapped node: its role and its byte range in the snapshot's source.
+
+Fields: `EditorTokenRole $role`, `int $startByte`, `int $endByte`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Ast\EditorTokenRole`
+
+Enum. What a syntax token of an editor snapshot marks, as carve-js names it.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\EditorIdentity`
+
+Class. The node identity sidecar of an editor snapshot, version 1: session IDs follow uniquely matched nodes across edits.
+
+Fields: `string $session`, `array $nodes`.
+
+- `idsByPath(): array`: The session ID of each path.
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Ast\EditorNodeId`
+
+Class. The session ID of the node at `path`.
+
+Fields: `string $id`, `string $path`.
+
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer`
 

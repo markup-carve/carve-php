@@ -65,6 +65,38 @@ final readonly class LayoutNode
     }
 
     /**
+     * The same facts at another byte range.
+     */
+    public function withByteRange(?int $startByte, ?int $endByte): self
+    {
+        return new self(
+            $this->path,
+            $startByte,
+            $endByte,
+            $this->wraps,
+            $this->lazyComments,
+            $this->optionSpelling,
+            $this->attachment,
+            $this->bare,
+            $this->contentColumn,
+            $this->continuationLines,
+            $this->continuationStyle,
+            $this->fenced,
+            $this->hardBreakOpener,
+            $this->markerRaw,
+            $this->markerColumn,
+            $this->metadataSeparatorRaw,
+            $this->openerRaw,
+            $this->closerRaw,
+            $this->rawRef,
+            $this->sourceFormat,
+            $this->headerRows,
+            $this->blankLinesBefore,
+            $this->blankLinesAfter,
+        );
+    }
+
+    /**
      * The JSON shape (C2-L-047), facts in the order the builders write them.
      *
      * @return array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>

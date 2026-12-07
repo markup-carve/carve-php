@@ -48,7 +48,12 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
     the array options of `Engine` read.
 12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
-    of arrays. The snapshot it returns keeps its array shape for now.
+    of arrays.
+13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an
+    array: `tree` is the readonly `Document` (was the decoded `ast`), `layout` a `Layout\Layout`, `nodes` a list of
+    `EditorNode` (`type` a `NodeType`, `tokens` of `EditorToken` with an `EditorTokenRole`), `identity` an
+    `EditorIdentity` of `EditorNodeId` entries (`idsByPath()` gives the old `array_column()` map), and `changedPaths`
+    is null on revision 0. `json_encode()` gives the old JSON shape.
 
 ## New
 
