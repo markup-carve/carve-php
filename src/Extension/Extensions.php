@@ -432,6 +432,7 @@ final class Extensions
             $this->divSource(...),
             $this->texts,
             $this->encoder ??= new TreeEncoder(),
+            (new PlainText())->textQuotes(),
         );
     }
 

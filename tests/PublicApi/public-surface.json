@@ -4750,7 +4750,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $engineNode, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n), ?MarkupCarve\\Carve\\Json\\TreeEncoder $encoder = NULL)",
+            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $engineNode, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n), ?MarkupCarve\\Carve\\Json\\TreeEncoder $encoder = NULL, ?array $quotes = NULL)",
             "apply(MarkupCarve\\Carve\\Extension\\ClaimTransform $transform): ?MarkupCarve\\Carve\\Node",
             "copyNode(): MarkupCarve\\Carve\\Node",
             "divAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
@@ -4760,6 +4760,7 @@
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
+            "readonly ?array $quotes",
             "readonly Closure $divSource",
             "readonly Closure $sourceName",
             "readonly MarkupCarve\\Carve\\Node $engineNode",

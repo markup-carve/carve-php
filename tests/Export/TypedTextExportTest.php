@@ -15,14 +15,12 @@ use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
 use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -207,13 +205,13 @@ final class TypedTextExportTest extends TestCase
      */
     public function testAnExtensionExporterReadsTheReadonlyNode(): void
     {
-        $transform = new EngineTransform(static function (Claim $claim): Node {
-            $node = new Node('inline_extension', []);
-            $fallback = $claim->engineNode->children ?? [];
-            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
+        $transform = static function (Claim $claim): ?InlineExtension {
+            $core = $claim->typedNode();
 
-            return $node;
-        });
+            return $core instanceof InlineExtension
+                ? new InlineExtension([], 'x.wiki', '1', fallback: $core->children)
+                : null;
+        };
         $definition = (new ExtensionDefinition('x.wiki', '1', matcher: ['form' => 'inline', 'name' => 'wiki'], transform: $transform))
             ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
             ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);

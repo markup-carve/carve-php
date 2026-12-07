@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * The named standard matchers in the 0.2 extension catalog.
@@ -119,7 +122,7 @@ final class Standard
                 'carve.wiki',
                 '1',
                 matcher: ['form' => 'inline', 'name' => 'wiki'],
-                transform: new EngineTransform(self::inline(...)),
+                transform: new ClosureTransform(self::inline(...)),
             ),
         ];
     }
@@ -477,18 +480,22 @@ final class Standard
     /**
      * C2-X-057: the plain text of the parsed content is the inline fallback.
      */
-    public static function inline(Claim $claim): Node
+    public static function inline(Claim $claim): ?InlineExtension
     {
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.' . $claim->name;
-        $node->f['version'] = '1';
-        $text = new Node('text');
-        $plain = PlainText::of($claim->engineNode->children ?? []);
+        $core = $claim->typedNode();
+        if (!$core instanceof InlineExtension) {
+            return null;
+        }
+        $plain = (new TypedPlainText(false, $claim->quotes))->of($core->children);
         $bar = $claim->name === 'wiki' ? strpos($plain, '|') : false;
-        $node->f['props'] = ['target' => $bar === false ? $plain : substr($plain, 0, $bar)];
-        $text->f['value'] = $bar === false ? $plain : substr($plain, $bar + 1);
-        $node->f['fallback'] = [$text];
+        $target = $bar === false ? $plain : substr($plain, 0, $bar);
 
-        return $node;
+        return new InlineExtension(
+            children: [],
+            name: 'carve.' . $claim->name,
+            version: '1',
+            props: new JsonValue(json_encode(['target' => $target], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)),
+            fallback: [new Text($bar === false ? $plain : substr($plain, $bar + 1))],
+        );
     }
 }

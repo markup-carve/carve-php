@@ -45,6 +45,8 @@ final class Claim
      * @param array<string, string> $texts The source texts by file, for the positions of `typedNode()`.
      * @param \MarkupCarve\Carve\Json\TreeEncoder|null $encoder Shared by the claims of one pass, so each text's line
      *   starts are read once.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs smart punctuation
+     *   is written with in plain text, as the render that runs the claim writes them; null writes each node's glyph.
      */
     public function __construct(
         public readonly string $form,
@@ -55,6 +57,7 @@ final class Claim
         public readonly Closure $divSource,
         private readonly array $texts = [],
         private readonly ?TreeEncoder $encoder = null,
+        public readonly ?array $quotes = null,
     ) {
     }
 
@@ -156,9 +159,6 @@ final class Claim
      */
     public function apply(ClaimTransform $transform): ?Node
     {
-        if ($transform instanceof EngineTransform) {
-            return $transform->transformEngine($this);
-        }
         $node = $transform->transform($this);
         if ($node === null) {
             return null;

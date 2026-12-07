@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -196,17 +196,14 @@ final class LeafExtensionTest extends TestCase
             'test.leaf',
             '1',
             matcher: ['form' => 'leaf', 'name' => 'a'],
-            transform: new EngineTransform(static function (Claim $claim): ?Node {
-                if ($claim->form !== 'leaf') {
+            transform: static function (Claim $claim): ?BlockExtension {
+                $core = $claim->typedNode();
+                if ($claim->form !== 'leaf' || !$core instanceof LeafExtension) {
                     return null;
                 }
-                $core = new Node('leaf_extension', $claim->engineNode->children ?? []);
-                $core->f['name'] = $claim->name;
-                $node = new Node('block_extension', []);
-                $node->f = ['name' => 'test.leaf', 'version' => '1', 'fallback' => [$core]];
 
-                return $node;
-            }),
+                return new BlockExtension([], 'test.leaf', [new LeafExtension($claim->name, $core->children)], '1');
+            },
         );
     }
 
