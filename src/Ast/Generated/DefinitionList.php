@@ -127,6 +127,11 @@ final readonly class DefinitionList extends BlockNode implements Attributed
         return NodeType::DefinitionList;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

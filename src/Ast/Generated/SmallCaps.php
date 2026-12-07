@@ -198,6 +198,11 @@ final readonly class SmallCaps extends InlineNode implements Attributed
         return NodeType::SmallCaps;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

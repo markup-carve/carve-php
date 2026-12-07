@@ -305,6 +305,11 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         return NodeType::BlockExtension;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

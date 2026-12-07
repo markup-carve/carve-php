@@ -169,6 +169,11 @@ final readonly class BlockQuote extends BlockNode implements Attributed
         return NodeType::BlockQuote;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

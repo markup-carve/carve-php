@@ -198,6 +198,11 @@ final readonly class Delete extends InlineNode implements Attributed
         return NodeType::Delete;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

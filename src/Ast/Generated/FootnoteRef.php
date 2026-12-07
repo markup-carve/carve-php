@@ -117,6 +117,11 @@ final readonly class FootnoteRef extends InlineNode implements Attributed
         return NodeType::FootnoteRef;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -254,6 +254,11 @@ final readonly class Div extends BlockNode implements Attributed
         return NodeType::Div;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

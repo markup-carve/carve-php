@@ -132,6 +132,11 @@ final readonly class TableBody extends Node implements Attributed
         return NodeType::TableBody;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

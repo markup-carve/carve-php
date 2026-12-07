@@ -164,6 +164,11 @@ final readonly class DefinitionDescription extends Node implements Attributed
         return NodeType::DefinitionDescription;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

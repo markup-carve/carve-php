@@ -101,6 +101,11 @@ final readonly class CriticComment extends InlineNode implements Attributed
         return NodeType::CriticComment;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

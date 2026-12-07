@@ -198,6 +198,11 @@ final readonly class CellParagraph extends Node implements Attributed
         return NodeType::CellParagraph;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

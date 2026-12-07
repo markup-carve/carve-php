@@ -106,6 +106,11 @@ final readonly class Frontmatter extends BlockNode implements Attributed
         return NodeType::Frontmatter;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

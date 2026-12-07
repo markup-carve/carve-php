@@ -285,6 +285,11 @@ final readonly class RubyPair extends Node implements Attributed
         return NodeType::RubyPair;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

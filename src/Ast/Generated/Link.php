@@ -255,6 +255,11 @@ final readonly class Link extends InlineNode implements Attributed
         return NodeType::Link;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

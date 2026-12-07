@@ -213,6 +213,11 @@ final readonly class TableCell extends Node implements Attributed
         return NodeType::TableCell;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

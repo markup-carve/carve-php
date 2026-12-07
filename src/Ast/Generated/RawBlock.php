@@ -106,6 +106,11 @@ final readonly class RawBlock extends BlockNode implements Attributed
         return NodeType::RawBlock;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

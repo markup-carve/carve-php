@@ -240,6 +240,11 @@ final readonly class Paragraph extends BlockNode implements Attributed
         return NodeType::Paragraph;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

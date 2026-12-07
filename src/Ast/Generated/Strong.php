@@ -198,6 +198,11 @@ final readonly class Strong extends InlineNode implements Attributed
         return NodeType::Strong;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -96,6 +96,11 @@ final readonly class HardBreak extends InlineNode implements Attributed
         return NodeType::HardBreak;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

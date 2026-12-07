@@ -198,6 +198,11 @@ final readonly class Subscript extends InlineNode implements Attributed
         return NodeType::Subscript;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

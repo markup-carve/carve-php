@@ -249,6 +249,11 @@ final readonly class Caption extends Node implements Attributed
         return NodeType::Caption;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

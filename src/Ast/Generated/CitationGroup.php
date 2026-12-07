@@ -128,6 +128,11 @@ final readonly class CitationGroup extends InlineNode implements Attributed
         return NodeType::CitationGroup;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

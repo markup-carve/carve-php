@@ -106,6 +106,11 @@ final readonly class RawInline extends InlineNode implements Attributed
         return NodeType::RawInline;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

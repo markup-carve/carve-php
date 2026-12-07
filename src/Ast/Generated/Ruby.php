@@ -108,6 +108,11 @@ final readonly class Ruby extends InlineNode implements Attributed
         return NodeType::Ruby;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

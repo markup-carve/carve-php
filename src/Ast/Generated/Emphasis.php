@@ -198,6 +198,11 @@ final readonly class Emphasis extends InlineNode implements Attributed
         return NodeType::Emphasis;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

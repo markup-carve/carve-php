@@ -114,6 +114,11 @@ final readonly class Abbreviation extends InlineNode implements Attributed
         return NodeType::Abbreviation;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

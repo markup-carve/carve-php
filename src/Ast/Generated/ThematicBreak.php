@@ -96,6 +96,11 @@ final readonly class ThematicBreak extends BlockNode implements Attributed
         return NodeType::ThematicBreak;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

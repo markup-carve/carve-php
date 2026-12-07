@@ -198,6 +198,11 @@ final readonly class Superscript extends InlineNode implements Attributed
         return NodeType::Superscript;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

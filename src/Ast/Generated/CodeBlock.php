@@ -219,6 +219,11 @@ final readonly class CodeBlock extends BlockNode implements Attributed
         return NodeType::CodeBlock;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

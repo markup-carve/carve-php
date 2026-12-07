@@ -276,6 +276,11 @@ final readonly class Directive extends BlockNode implements Attributed
         return NodeType::Directive;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

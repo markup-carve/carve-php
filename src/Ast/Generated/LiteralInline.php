@@ -101,6 +101,11 @@ final readonly class LiteralInline extends InlineNode implements Attributed
         return NodeType::LiteralInline;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

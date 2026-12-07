@@ -172,6 +172,11 @@ final readonly class Section extends BlockNode implements Attributed
         return NodeType::Section;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

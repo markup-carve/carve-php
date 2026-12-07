@@ -273,6 +273,11 @@ final readonly class Admonition extends BlockNode implements Attributed
         return NodeType::Admonition;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

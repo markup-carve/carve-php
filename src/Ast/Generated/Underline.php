@@ -198,6 +198,11 @@ final readonly class Underline extends InlineNode implements Attributed
         return NodeType::Underline;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

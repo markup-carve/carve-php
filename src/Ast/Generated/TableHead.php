@@ -124,6 +124,11 @@ final readonly class TableHead extends Node implements Attributed
         return NodeType::TableHead;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

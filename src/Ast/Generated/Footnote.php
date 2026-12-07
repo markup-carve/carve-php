@@ -177,6 +177,11 @@ final readonly class Footnote extends BlockNode implements Attributed
         return NodeType::Footnote;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -114,6 +114,11 @@ final readonly class AbbreviationDef extends BlockNode implements Attributed
         return NodeType::AbbreviationDef;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

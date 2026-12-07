@@ -198,6 +198,11 @@ final readonly class Highlight extends InlineNode implements Attributed
         return NodeType::Highlight;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

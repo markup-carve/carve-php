@@ -211,6 +211,11 @@ final readonly class CitationDefinition extends BlockNode implements Attributed
         return NodeType::CitationDefinition;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -170,6 +170,11 @@ final readonly class ListItem extends Node implements Attributed
         return NodeType::ListItem;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

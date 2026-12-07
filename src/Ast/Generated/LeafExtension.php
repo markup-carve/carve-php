@@ -211,6 +211,11 @@ final readonly class LeafExtension extends BlockNode implements Attributed
         return NodeType::LeafExtension;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

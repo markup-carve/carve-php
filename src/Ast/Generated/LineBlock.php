@@ -125,6 +125,11 @@ final readonly class LineBlock extends BlockNode implements Attributed
         return NodeType::LineBlock;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

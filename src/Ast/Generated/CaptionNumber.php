@@ -104,6 +104,11 @@ final readonly class CaptionNumber extends InlineNode implements Attributed
         return NodeType::CaptionNumber;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

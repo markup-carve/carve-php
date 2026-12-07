@@ -142,6 +142,11 @@ final readonly class ListNode extends BlockNode implements Attributed
         return NodeType::ListNode;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

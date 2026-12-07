@@ -214,6 +214,11 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         return NodeType::IncludeNode;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

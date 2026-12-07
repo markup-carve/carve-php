@@ -124,6 +124,11 @@ final readonly class TableFoot extends Node implements Attributed
         return NodeType::TableFoot;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

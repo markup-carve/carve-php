@@ -146,6 +146,11 @@ final readonly class Table extends BlockNode implements Attributed
         return NodeType::Table;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

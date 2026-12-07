@@ -117,6 +117,11 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
         return NodeType::Comment;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

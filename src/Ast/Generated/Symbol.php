@@ -101,6 +101,11 @@ final readonly class Symbol extends InlineNode implements Attributed
         return NodeType::Symbol;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

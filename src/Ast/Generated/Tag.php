@@ -101,6 +101,11 @@ final readonly class Tag extends InlineNode implements Attributed
         return NodeType::Tag;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

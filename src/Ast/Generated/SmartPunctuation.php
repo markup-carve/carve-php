@@ -136,6 +136,11 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         return NodeType::SmartPunctuation;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

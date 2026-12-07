@@ -169,6 +169,11 @@ final readonly class FigureGroup extends BlockNode implements Attributed
         return NodeType::FigureGroup;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

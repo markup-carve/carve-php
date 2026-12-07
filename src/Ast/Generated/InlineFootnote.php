@@ -206,6 +206,11 @@ final readonly class InlineFootnote extends InlineNode implements Attributed
         return NodeType::InlineFootnote;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

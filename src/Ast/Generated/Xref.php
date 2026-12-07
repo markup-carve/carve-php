@@ -137,6 +137,11 @@ final readonly class Xref extends InlineNode implements Attributed
         return NodeType::Xref;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

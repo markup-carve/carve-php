@@ -211,6 +211,11 @@ final readonly class Heading extends BlockNode implements Attributed
         return NodeType::Heading;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -277,6 +277,11 @@ final readonly class Citation extends Node implements Attributed
         return NodeType::Citation;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

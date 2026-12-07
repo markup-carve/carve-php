@@ -119,6 +119,11 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
         return NodeType::LinkReferenceDefinition;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

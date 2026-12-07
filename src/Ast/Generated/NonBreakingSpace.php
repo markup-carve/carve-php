@@ -96,6 +96,11 @@ final readonly class NonBreakingSpace extends InlineNode implements Attributed
         return NodeType::NonBreakingSpace;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

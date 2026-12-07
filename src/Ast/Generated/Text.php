@@ -101,6 +101,11 @@ final readonly class Text extends InlineNode implements Attributed
         return NodeType::Text;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

@@ -198,6 +198,11 @@ final readonly class Line extends Node implements Attributed
         return NodeType::Line;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;

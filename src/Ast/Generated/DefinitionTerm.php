@@ -198,6 +198,11 @@ final readonly class DefinitionTerm extends Node implements Attributed
         return NodeType::DefinitionTerm;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function attributes(): ?Attributes
     {
         return $this->attrs;
