@@ -382,7 +382,7 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror($this->nodeRead->document($children), '', true);
+        $document = Node::mirror($this->nodeRead->document($children));
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];

@@ -43,6 +43,13 @@ final class WriterState
      */
     public const PLACE_COLUMNS = 8192;
 
+    /**
+     * A read-back source past which its views are made at once.
+     *
+     * @var int
+     */
+    private const LONG_READ = 65536;
+
     public Shared $shared;
 
     /**
@@ -368,15 +375,10 @@ final class WriterState
         }
         // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
         $scope = $this->foldedScope ?? new ReadbackScope($this->linkKeys, $this->abbreviations, false);
-        $read = $this->compare->tree($this->compare->read($source, $this->options, scope: $scope));
-        $long = strlen($source) > 65536;
-        // The typed read-back of a long group is gone once its array form is made; its pages go back around the mirror.
-        if ($long) {
-            gc_mem_caches();
-        }
-        $parsed = $long ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
-        $parsed->place($source);
-        if ($long) {
+        $parsed = Node::view($this->compare->read($source, $this->options, scope: $scope), $this->compare->prints());
+        // The views of a long group are made at once and the pages its read left empty go back, as a mirror's were.
+        if (strlen($source) > self::LONG_READ) {
+            $parsed->expand();
             gc_mem_caches();
         }
         if ($short) {

@@ -184,7 +184,7 @@ trait RoundRules2
                 continue;
             }
             $read = Compare::withLostContentRead($w, $group[$index]);
-            if ($read === null || !TreeEquality::same($read, $block->toArray())) {
+            if ($read === null || TreeEquality::fingerprint($read) !== $block->print()) {
                 return false;
             }
         }
