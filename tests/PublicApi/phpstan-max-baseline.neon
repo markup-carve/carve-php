@@ -1933,42 +1933,6 @@ parameters:
 			path: ../../src/Writer/LineEndBlanks.php
 
 		-
-			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeBracedOrPair\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/PlanModel.php
-
-		-
-			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeGenericContainer\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/PlanModel.php
-
-		-
-			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeLink\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/PlanModel.php
-
-		-
-			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeSpanOrExtension\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/PlanModel.php
-
-		-
-			message: '#^Parameter \#3 \$node of static method MarkupCarve\\Carve\\Writer\\PlanModel\:\:writeTextOrBreak\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/PlanModel.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\PlanPlaces\:\:slots\(\) should return array\<string, array\<mixed\>\> but returns array\<list\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/PlanPlaces.php
-
-		-
 			message: '#^Binary operation "\<\<" between mixed and 32 results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1

@@ -93,4 +93,11 @@ final class Plan
     public int $nameEscapes = 0;
 
     public bool $namesBesideMarks = false;
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read The read layer the planner walks the tree with.
+     */
+    public function __construct(public readonly NodeRead $read = new NodeRead())
+    {
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 
@@ -262,7 +263,7 @@ final class PlanBrackets
         $last = $closer - 1;
         $next = self::code($leaf, $closer + 1);
 
-        return ($leaf->ownerTypes[$last] ?? '') === 'comment' && ($leaf->ownerForms[$last] ?? '') === 'line'
+        return $leaf->commentIs($last, PlanLeaf::LINE_COMMENT)
             && !in_array($next, [40, 91, 123], true);
     }
 
@@ -324,7 +325,7 @@ final class PlanBrackets
             return;
         }
         $top = $openers[count($openers) - 1] ?? null;
-        if ($top === null || $leaf->kinds[$top] !== PlanLeaf::OPEN || $leaf->ownerTypes[$top] !== 'link') {
+        if ($top === null || $leaf->kinds[$top] !== PlanLeaf::OPEN || !$leaf->ownerIs($top, NodeType::Link)) {
             return;
         }
         foreach ($openers as $opener) {
@@ -438,7 +439,7 @@ final class PlanBrackets
             foreach ($openers as $at) {
                 if (
                     $leaf->kinds[$at] === PlanLeaf::TEXT && $at > 0 && self::code($leaf, $at - 1) === 93
-                    && $leaf->ownerTypes[$at - 1] === 'link'
+                    && $leaf->ownerIs($at - 1, NodeType::Link)
                 ) {
                     $leaf->undecide('reference boundary');
 
@@ -449,7 +450,7 @@ final class PlanBrackets
         if ($leaf->undecided === null && $openers !== []) {
             $first = $openers[0];
             for ($unit = $first + 1, $count = count($leaf->codes); $unit < $count; $unit++) {
-                if ($leaf->kinds[$unit] !== PlanLeaf::TEXT && $leaf->ownerTypes[$unit] === 'footnote_ref') {
+                if ($leaf->kinds[$unit] !== PlanLeaf::TEXT && $leaf->ownerIs($unit, NodeType::FootnoteRef)) {
                     $leaf->undecide('bracket atom boundary');
 
                     break;

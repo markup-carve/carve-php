@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -99,10 +100,11 @@ final class PlanPairs
     private const TEXT_PAIR_ROUNDS = 4;
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const DELIMITED = [
-        'emphasis', 'strong', 'underline', 'strike', 'highlight', 'superscript', 'subscript', 'insert', 'delete',
+        NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
+        NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
     ];
 
     private static function code(PlanLeaf $leaf, int $at): int
@@ -136,8 +138,7 @@ final class PlanPairs
 
     private static function bracedComment(PlanLeaf $leaf, int $at): bool
     {
-        return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && ($leaf->ownerTypes[$at] ?? '') === 'comment'
-            && ($leaf->ownerForms[$at] ?? '') === 'braced';
+        return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $leaf->commentIs($at, PlanLeaf::BRACED_COMMENT);
     }
 
     private static function codeBefore(PlanLeaf $leaf, int $at): int
@@ -665,8 +666,8 @@ final class PlanPairs
     private static function respell(PlanLeaf $leaf, int $at, string $owner): void
     {
         $close = self::closerOf($leaf, $at, $owner);
-        $type = $leaf->ownerTypes[$at];
-        if (!in_array($type, ['emphasis', 'strong'], true) || $close < 0) {
+        $type = $leaf->ownerType($at);
+        if (!in_array($type, [NodeType::Emphasis, NodeType::Strong], true) || $close < 0) {
             $leaf->undecide('mark of the tree does not pair');
 
             return;
@@ -778,7 +779,7 @@ final class PlanPairs
         $most = 0;
         $count = 0;
         for ($at = 0, $length = count($leaf->codes); $at < $length; $at++) {
-            $owner = $leaf->kinds[$at] === PlanLeaf::ATOM && $leaf->ownerTypes[$at] === 'image'
+            $owner = $leaf->kinds[$at] === PlanLeaf::ATOM && $leaf->ownerIs($at, NodeType::Image)
                 ? $leaf->owners[$at] : null;
             if ($owner === null || ($at > 0 && $leaf->owners[$at - 1] !== $owner)) {
                 $count = 0;
@@ -858,7 +859,7 @@ final class PlanPairs
             $leaf->cursor = $at;
             $owner = $leaf->owners[$at];
             if (
-                $leaf->kinds[$at] !== PlanLeaf::OPEN || !in_array($leaf->ownerTypes[$at], self::DELIMITED, true)
+                $leaf->kinds[$at] !== PlanLeaf::OPEN || !in_array($leaf->ownerType($at), self::DELIMITED, true)
                 || isset($formed[$owner])
             ) {
                 continue;
