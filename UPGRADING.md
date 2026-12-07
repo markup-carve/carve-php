@@ -22,7 +22,8 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 4. **Edits.** Nodes are readonly. Change a tree with `with...()` copies, rebuilding the path to the root.
 5. **Extensions.** Callbacks receive readonly nodes. Renderers implement `NodeRenderer`, matcher transforms
    `ClaimTransform`, exporters `NodeExporter` and document transforms `ViewTransform`, or are closures of the same
-   shape; one that declares the 0.2.0 engine node no longer works. `DocumentTransform::$run` is now `$transform`. A
+   shape; one that declares the 0.2.0 engine node no longer works, and neither does such a `codeBlockRenderer`
+   (it receives the readonly `CodeBlock`). `DocumentTransform::$run` is now `$transform`. A
    transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null. Register the
    standard extensions through their bundles; their render and transform methods are internal.
 6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
