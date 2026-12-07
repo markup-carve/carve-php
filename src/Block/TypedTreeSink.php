@@ -251,7 +251,7 @@ final class TypedTreeSink implements Sink
             // child until the collector runs.
             $builder->frame->handle = null;
             $this->recordIncludeFindings();
-            $this->findings->finishDefinitions();
+            $this->findings->finishDefinitions($root);
             $this->findings->duplicateAuthoredIds($root);
 
             return;

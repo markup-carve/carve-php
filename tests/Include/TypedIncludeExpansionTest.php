@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
@@ -95,6 +96,23 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertSame([14, 16], [$result->diagnostics[0]->startOffset, $result->diagnostics[0]->endOffset]);
     }
 
+    public function testDuplicateSnippetsCountAcrossIncludedFiles(): void
+    {
+        $source = "{\$v}: Main\n\n{{ a.crv }}\n\n{{ a.crv @lines:3-3 }}\n";
+        $options = self::options(['a.crv' => "{\$v}: A\n\n{\$w}: W\n"]);
+        // The typed parse reads it itself: no include fallback to the engine.
+        $parsed = (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, true);
+
+        self::assertSame(
+            ['/children/1/children/0', '/children/2/children/0', '/children/2/children/1'],
+            array_map(static fn (Diagnostic $entry): ?string => $entry->path, $parsed->diagnostics),
+        );
+        self::assertSame(['duplicate-snippet'], array_values(array_unique(array_map(
+            static fn (Diagnostic $entry): string => $entry->code,
+            $parsed->diagnostics,
+        ))));
+    }
+
     /**
      * @return array<string, array{0: string, 1: array<string, string>}>
      */
@@ -107,6 +125,7 @@ final class TypedIncludeExpansionTest extends TestCase
             'code include' => ["{{ a.js @code:js @lines:2-2 }}\n", ['a.js' => "one\ntwo\n"]],
             'footnotes across files' => ["x[^n] {{ a.crv }}\n\n{{ a.crv }}\n\n[^n]: main\n", ['a.crv' => "y[^n]\n\n[^n]: inner\n"]],
             'heading ids across files' => ["# A\n\n{{ a.crv }}\n", ['a.crv' => "# A\n\n[A]\n"]],
+            'snippets across files' => ["{\$v}: Main\n\n{{ a.crv }}\n", ['a.crv' => "{\$v}: A\n\nuse {{ \$v }}\n"]],
             'section falls back' => ["{{ a.crv #s }}\n", ['a.crv' => "{#s}\n# S\n\nx\n\n# T\n"]],
         ];
     }
