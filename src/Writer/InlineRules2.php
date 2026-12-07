@@ -47,12 +47,12 @@ trait InlineRules2
         Context $c,
         bool $traced,
     ): void {
-        $closer = ($node['type'] ?? null) instanceof NodeType ? self::PAIRED[$node['type']->value] ?? '' : '';
+        $closer = self::PAIRED[$this->read->kind($node)->value ?? ''] ?? '';
         if (
-            !$traced && is_array($following) && ($following['type'] ?? null) === NodeType::Text
-            && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
-            && self::holdsBracedOpener($node, $closer)
-            && self::keepsTextBehind(self::str($following, 'value'), $closer, $c)
+            !$traced && is_array($following) && $this->read->is($following, NodeType::Text)
+            && str_starts_with($this->read->value($following), $closer) && str_contains($part, '\\{' . $closer)
+            && $this->holdsBracedOpener($node, $closer)
+            && self::keepsTextBehind($this->read->value($following), $closer, $c)
         ) {
             $c->runPairEscapes[$path . '/' . ($at + 1)][0] = true;
         }
@@ -84,9 +84,9 @@ trait InlineRules2
      * @param array<mixed> $node
      * @param string $mark
      */
-    private static function holdsBracedOpener(array $node, string $mark): bool
+    private function holdsBracedOpener(array $node, string $mark): bool
     {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->read->childList($node) as $child) {
             if (is_array($child) && str_contains(self::openText($child, $mark), '{' . $mark)) {
                 return true;
             }
@@ -108,7 +108,7 @@ trait InlineRules2
      *
      * @return int
      */
-    private static function contentAfterNode(
+    private function contentAfterNode(
         array $node,
         bool $text,
         int $hyphens,
@@ -120,7 +120,7 @@ trait InlineRules2
         ?array &$visibleNode,
     ): int {
         if ($text) {
-            $spelled = self::str($node, 'value');
+            $spelled = $this->read->value($node);
             $length = strlen($spelled);
         }
         if (!$traced) {
@@ -132,13 +132,13 @@ trait InlineRules2
             } else {
                 $hyphens = $c->last === 0x2D ? 1 : 0;
             }
-            $dots = $dotted ? self::dotsAfter($node, $dots) : 0;
+            $dots = $dotted ? $this->dotsAfter($node, $dots) : 0;
         }
         if ($text) {
             $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
                 ? $c->escapeFollowingPipeAt - $length : -1;
         }
-        if (($node['type'] ?? null) !== NodeType::Comment || ($node['form'] ?? '') !== 'braced') {
+        if (!$this->read->is($node, NodeType::Comment) || $this->read->string($node, 'form') !== 'braced') {
             $visible = $c->lineStart ? -1 : $c->last;
             $visibleNode = $node;
         }
@@ -186,12 +186,12 @@ trait InlineRules2
             // Neighbor fields stay on Context because every inline node reads them.
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
-            $c->hyphenAfter = $text && is_array($following) && isset($following['type']) && $following['type'] === NodeType::Text
-                && str_starts_with(self::str($following, 'value'), '-');
+            $c->hyphenAfter = $text && is_array($following) && $this->read->is($following, NodeType::Text)
+                && str_starts_with($this->read->value($following), '-');
             $c->lastInContent = $text && $following === null;
             $c->dotsBefore = $text ? $dots : 0;
             $c->dotsAfter = $text ? $dotsAhead[$at + 1] ?? 0 : 0;
-            if ($text && ($node['value'] ?? null) === '') {
+            if ($text && $this->read->string($node, 'value') === '') {
                 $this->loseLoneEmptyText($nodes, $at, $path);
             }
         }
@@ -199,15 +199,15 @@ trait InlineRules2
         if (!$text && !isset(self::VERBATIM[$typeName])) {
             $c->escapeFollowingPipeAt = -1;
         }
-        $c->lineCommentBefore = $text && $at > 1 && self::followsLineComment($nodes, $at);
+        $c->lineCommentBefore = $text && $at > 1 && $this->followsLineComment($nodes, $at);
         $c->afterText = Kinds::of($visibleNode) === NodeType::Text;
         $this->before = $visibleNode;
         $this->visibleLast = $visible;
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
-        $firstFollowing = is_array($following) ? self::first($following, $c) : null;
-        $this->visibleNext = $firstFollowing !== null && !self::isBracedComment($following)
-            ? $firstFollowing : self::visibleNext($nodes, $at, $c, $next);
-        $this->textNext = self::textFollows($nodes, $at);
+        $firstFollowing = is_array($following) ? $this->first($following, $c) : null;
+        $this->visibleNext = $firstFollowing !== null && !$this->isBracedComment($following)
+            ? $firstFollowing : $this->visibleNext($nodes, $at, $c, $next);
+        $this->textNext = $this->textFollows($nodes, $at);
         $c->lineTail = null;
         $c->lineAfterSpan = '';
         $c->lineAfterSpanEnds = false;
@@ -438,7 +438,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (is_array($before) && ($before['type'] ?? null) === NodeType::Text) {
+        if (is_array($before) && $this->read->is($before, NodeType::Text)) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -476,12 +476,13 @@ trait InlineRules2
      */
     private static function emptyTextRun(array $nodes, int $at): ?array
     {
+        $read = new NodeRead();
         $node = $nodes[$at] ?? null;
-        if (!is_array($node) || ($node['type'] ?? null) !== NodeType::Text || ($node['value'] ?? null) !== '') {
+        if (!is_array($node) || !$read->is($node, NodeType::Text) || $read->string($node, 'value') !== '') {
             return null;
         }
-        $empty = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? null) === NodeType::Text
-            && ($node['value'] ?? null) === '';
+        $empty = static fn (mixed $node): bool => is_array($node) && $read->is($node, NodeType::Text)
+            && $read->string($node, 'value') === '';
         $first = $at;
         $last = $at;
         while (Kinds::of($nodes[$first - 1] ?? null) === NodeType::Text) {
@@ -507,16 +508,16 @@ trait InlineRules2
      */
     private function spanLineTail(array $node): ?string
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->read->kind($node);
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }
-        $value = self::str($node, 'value');
+        $value = $this->read->value($node);
         if (!str_contains($value, "\n")) {
             return null;
         }
         $prefix = match ($type) {
-            NodeType::Math => ($node['display'] ?? false) === true ? '$$' : '$',
+            NodeType::Math => $this->read->bool($node, 'display') === true ? '$$' : '$',
             NodeType::LiteralInline => '!',
             default => '',
         };
@@ -535,7 +536,7 @@ trait InlineRules2
      */
     private function setFollowingTextLine(Context $c, array $nodes, int $at, ?NodeType $type): void
     {
-        if (!self::multilineSpan($nodes[$at] ?? null, $type)) {
+        if (!$this->multilineSpan($nodes[$at] ?? null, $type)) {
             return;
         }
         $c->lineAfterSpanEnds = true;
@@ -590,9 +591,9 @@ trait InlineRules2
         }
     }
 
-    private static function multilineSpan(mixed $node, ?NodeType $type): bool
+    private function multilineSpan(mixed $node, ?NodeType $type): bool
     {
         return is_array($node) && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
-            && str_contains(self::str($node, 'value'), "\n");
+            && str_contains($this->read->value($node), "\n");
     }
 }

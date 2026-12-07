@@ -84,20 +84,21 @@ trait TextFormatRules3
      *
      * @return array<int, true>
      */
-    protected static function caseFiveLinks(Context $c): array
+    protected function caseFiveLinks(Context $c): array
     {
         $out = [];
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
-            if ($type !== NodeType::Link || !is_array($node) || isset($node['key']) || !is_string($node['href'] ?? null)) {
+            if ($type !== NodeType::Link || !is_array($node) || $this->read->has($node, 'key') || !$this->read->has($node, 'href')) {
                 continue;
             }
             $text = '';
-            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-                if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Text || !is_string($child['value'] ?? null)) {
+            foreach ($this->read->childList($node) as $child) {
+                $value = is_array($child) && $this->read->is($child, NodeType::Text) ? $this->read->string($child, 'value') : null;
+                if ($value === null) {
                     continue 2;
                 }
-                $text .= $child['value'];
+                $text .= $value;
             }
             $close = strpos($text, ']');
             if (
@@ -132,14 +133,14 @@ trait TextFormatRules3
      *
      * @return array<int, true> The offsets of the flattened leaf that stand for a node no bracket pairs into.
      */
-    protected static function sealed(Context $c): array
+    protected function sealed(Context $c): array
     {
         $out = [];
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
             if (
-                isset($c->flatAtoms[$at]) || (is_array($node) && !isset($node['attrs'])
-                && (($type !== null && isset(self::SEALED[$type->value]) && !self::openComment($node)) || !Inline::holds($node, ']')))
+                isset($c->flatAtoms[$at]) || (is_array($node) && !$this->read->has($node, 'attrs')
+                && (($type !== null && isset(self::SEALED[$type->value]) && !$this->openComment($node)) || !Inline::holds($node, ']')))
             ) {
                 $out[$at] = true;
             }
@@ -154,23 +155,23 @@ trait TextFormatRules3
      *
      * @param array<mixed> $node
      */
-    protected static function openComment(array $node): bool
+    protected function openComment(array $node): bool
     {
-        return ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? null) === 'line';
+        return $this->read->is($node, NodeType::Comment) && $this->read->string($node, 'form') === 'line';
     }
 
     /**
      * The flattened leaf from the brace at `$at` up to the first `}` outside quotes, where an attribute block would end,
      * each atom and node as written (C2-I-005: a smart quote or a code span stands in the block as its spelling).
      */
-    protected static function spelledFrom(Context $c, int $at): string
+    protected function spelledFrom(Context $c, int $at): string
     {
         $flat = (string)$c->flat;
         $out = '';
         $quote = '';
         $check = 1;
         for ($n = strlen($flat); $at < $n && $flat[$at] !== "\n"; $at++) {
-            $part = $flat[$at] === "\0" ? $c->flatAtoms[$at] ?? self::nodeOnLine($at, $c) ?? "\0" : $flat[$at];
+            $part = $flat[$at] === "\0" ? $c->flatAtoms[$at] ?? $this->nodeOnLine($at, $c) ?? "\0" : $flat[$at];
             $out .= $part;
             for ($k = 0, $m = strlen($part); $k < $m; $k++) {
                 $ch = $part[$k];
@@ -206,9 +207,9 @@ trait TextFormatRules3
      * @param string|null $later
      * @param array<mixed> $behind The nodes behind the text.
      */
-    protected static function escapedBehindNode(string $next, ?string $later, array $behind): bool
+    protected function escapedBehindNode(string $next, ?string $later, array $behind): bool
     {
-        return ($later === null && ($next === '*' || $next === '/')) || self::mayOpenBlock($next, $behind[0] ?? null);
+        return ($later === null && ($next === '*' || $next === '/')) || $this->mayOpenBlock($next, $behind[0] ?? null);
     }
 
     /**
@@ -218,10 +219,10 @@ trait TextFormatRules3
      * @param string $next
      * @param mixed $node The node behind the text.
      */
-    protected static function mayOpenBlock(string $next, mixed $node): bool
+    protected function mayOpenBlock(string $next, mixed $node): bool
     {
         if ($next === '') {
-            return !is_array($node) || !in_array($node['type'] ?? null, self::KINDS_EMPHASIS_STRONG, true);
+            return !is_array($node) || !$this->read->isAny($node, self::KINDS_EMPHASIS_STRONG);
         }
 
         return str_contains(' }#.:', $next) || strspn($next, Tables::ATTR_KEY_FIRST) === 1;
@@ -317,7 +318,7 @@ trait TextFormatRules3
      *
      * @return array{0: array<int>, 1: array<int>, 2: array<string, int>, 3: array<string, int>, 4: array<string, int>, 5: string}
      */
-    protected static function closers(string $flat, Context $c): array
+    protected function closers(string $flat, Context $c): array
     {
         $marks = str_split(self::MARKS . '%');
         $written = '';
@@ -351,7 +352,7 @@ trait TextFormatRules3
             $flatNode = $c->flatNodes[$node] ?? [];
             $held = Inline::strings($flatNode);
             $bare = ($flat[$k] ?? '') === '}' ? Inline::bareMark($typeName) : null;
-            $opened[self::openingCloser($flatNode)] = $node;
+            $opened[$this->openingCloser($flatNode)] = $node;
             foreach ($marks as $mark) {
                 $raw = $mark === '#' || $mark === '%';
                 $supplies = !Inline::known($typeName)
@@ -401,14 +402,15 @@ trait TextFormatRules3
      *
      * @return string
      */
-    protected static function openingCloser(array $node): string
+    protected function openingCloser(array $node): string
     {
-        $lead = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        if (!is_array($lead) || ($lead['type'] ?? null) !== NodeType::Text || !is_string($lead['value'] ?? null)) {
+        $lead = $this->read->childList($node)[0] ?? null;
+        $value = is_array($lead) && $this->read->is($lead, NodeType::Text) ? $this->read->string($lead, 'value') : null;
+        if ($value === null) {
             return '';
         }
 
-        return str_starts_with($lead['value'], '}')
+        return str_starts_with($value, '}')
             ? (string)Inline::bareMark(Kinds::name($node)) : '';
     }
 
@@ -440,9 +442,9 @@ trait TextFormatRules3
     /**
      * Whether a `}` stands in the spelling of the node at `$node` or in the leaf behind it on its line.
      */
-    protected static function closeAtOrBehind(string $flat, int $node, int $end, Context $c): bool
+    protected function closeAtOrBehind(string $flat, int $node, int $end, Context $c): bool
     {
-        return str_contains(substr($flat, $node + 1, $end - $node - 1), '}') || str_contains(self::nodeOnLine($node, $c) ?? '}', '}');
+        return str_contains(substr($flat, $node + 1, $end - $node - 1), '}') || str_contains($this->nodeOnLine($node, $c) ?? '}', '}');
     }
 
     /**

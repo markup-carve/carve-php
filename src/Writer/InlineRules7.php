@@ -59,7 +59,7 @@ trait InlineRules7
         $paired = [];
         $deepest = 0;
         $walk = ['followed' => [], 'last' => null];
-        self::pairWalk($nodes, $path, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+        $this->pairWalk($nodes, $path, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
         foreach ($walk['followed'] as [$key, $offset, $close, $value]) {
             $literal = $value[$close + 1] === '['
                 ? self::blankLabel($value, $close + 2, $key === $walk['last'])
@@ -88,16 +88,16 @@ trait InlineRules7
      *
      * @param array<mixed> $nodes
      */
-    private static function mayWriteBrace(array $nodes): bool
+    private function mayWriteBrace(array $nodes): bool
     {
         foreach ($nodes as $node) {
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $type = $this->read->kind($node);
             // A text of its value alone, as most are.
-            if ($type === NodeType::Text && count($node) === 2 && is_string($node['value'] ?? null)) {
-                if (str_contains($node['value'], '}')) {
+            if ($this->read->bareText($node)) {
+                if (str_contains($this->read->value($node), '}')) {
                     return true;
                 }
 
@@ -105,8 +105,8 @@ trait InlineRules7
             }
             if (
                 !in_array($type, self::KINDS_TEXT_SOFT_BREAK_AND_3, true)
-                || isset($node['attrs']) || self::holds($node, '}', 'children')
-                || (is_array($node['children'] ?? null) && self::mayWriteBrace($node['children']))
+                || $this->read->has($node, 'attrs') || self::holds($node, '}', 'children')
+                || $this->mayWriteBrace($this->read->childList($node))
             ) {
                 return true;
             }
@@ -145,7 +145,7 @@ trait InlineRules7
      * @param array{followed: array<array{string, int, int, string}>, last: string|null} $walk The pairs that form only
      *   by the bracket or brace behind them, and the last node walked.
      */
-    private static function pairWalk(
+    private function pairWalk(
         array $list,
         string $base,
         array &$open,
@@ -160,19 +160,20 @@ trait InlineRules7
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $type = $this->read->kind($node);
             $key = $base . '/' . $at;
             $walk['last'] = $key;
             if ($type === NodeType::Text) {
-                $value = is_string($node['value'] ?? null) ? $node['value'] : '';
+                $value = $this->read->value($node);
                 self::pairText($value, $key, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
             } elseif ($type === NodeType::Ruby) {
                 // C2-A-175: pair text stands in the bracket around the ruby, each base before its annotation.
-                foreach (self::rubyTexts($node, $key) as $at => $texts) {
-                    self::pairWalk($texts, $at, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+                foreach ($this->rubyTexts($node, $key) as $at => $texts) {
+                    $this->pairWalk($texts, $at, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
                 }
-            } elseif (!in_array($type, self::BARRIERS, true) && is_array($node['children'] ?? null)) {
-                self::pairWalk($node['children'], $key . '/children', $open, $nested, $paired, $labels, $notes, $deepest, $walk);
+            } elseif (!in_array($type, self::BARRIERS, true) && $this->read->children($node) !== null) {
+                $children = $this->read->childList($node);
+                $this->pairWalk($children, $key . '/children', $open, $nested, $paired, $labels, $notes, $deepest, $walk);
             }
         }
     }
@@ -185,13 +186,14 @@ trait InlineRules7
      *
      * @return array<string, array<mixed>>
      */
-    private static function rubyTexts(array $node, string $key): array
+    private function rubyTexts(array $node, string $key): array
     {
         $lists = [];
-        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
+        foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             foreach (['base', 'annotation'] as $slot) {
-                if (is_array($pair) && is_array($pair[$slot] ?? null)) {
-                    $lists["{$key}/pairs/{$k}/{$slot}"] = $pair[$slot];
+                $list = $this->read->nodes($pair, $slot);
+                if ($list !== null) {
+                    $lists["{$key}/pairs/{$k}/{$slot}"] = $list;
                 }
             }
         }
@@ -297,10 +299,10 @@ trait InlineRules7
 
             return $raw;
         }
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->read->childList($node);
         // C2-W-074: `[](/u)` is an empty link; a collapsed or shortcut reference with no text has no label to read,
         // while the full form carries its label behind the empty pair (C2-W-075).
-        if ($children === [] && isset($node['refForm']) && $node['refForm'] !== 'full') {
+        if ($children === [] && ($this->read->string($node, 'refForm') ?? 'full') !== 'full') {
             $this->w->lose($path, 'link', null);
 
             return '';
@@ -308,18 +310,19 @@ trait InlineRules7
         $inner = $this->inside($children, $path . '/children', $c);
         // C2-W-125 case five: a caret at the start of link text would read as a footnote reference.
         if (
-            $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !self::keyIsContent($node)
-            && self::leadsWithCaretText($children)
+            $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !$this->keyIsContent($node)
+            && $this->leadsWithCaretText($children)
             && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
         ) {
             $inner = '\\' . $inner;
         }
 
-        if (in_array($node['refForm'] ?? '', ['collapsed', 'shortcut'], true) && is_string($node['key'] ?? null)) {
-            $inner = $this->keySpelled($inner, $node['key'], $children);
+        $key = $this->read->string($node, 'key');
+        if (in_array($this->read->string($node, 'refForm'), ['collapsed', 'shortcut'], true) && $key !== null) {
+            $inner = $this->keySpelled($inner, $key, $children);
         }
 
-        $tail = $this->target($node, self::str($node, 'href'), $c, $path);
+        $tail = $this->target($node, $this->read->str($node, 'href'), $c, $path);
         if ($this->w->plan !== null) {
             $this->w->planLinkTail[$path] = $tail;
         }
@@ -340,7 +343,7 @@ trait InlineRules7
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if (is_array($node) && ($node['type'] ?? null) === NodeType::Link && self::caretText($node)) {
+            if (is_array($node) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -350,11 +353,13 @@ trait InlineRules7
         $depth = 0;
         $closers = false;
         foreach ($nodes as $at => $node) {
-            $type = is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
-                self::scanTextNote($node['value'], $depth, $closers);
+            $node = is_array($node) ? $node : null;
+            $type = $this->read->kind($node);
+            $value = $type === NodeType::Text ? $this->read->string($node, 'value') : null;
+            if ($value !== null) {
+                self::scanTextNote($value, $depth, $closers);
             } elseif (isset($caretLinks[$at]) && $closers) {
-                if (!in_array($caretLinks[$at]['refForm'] ?? '', ['collapsed', 'shortcut'], true)) {
+                if (!in_array($this->read->string($caretLinks[$at], 'refForm'), ['collapsed', 'shortcut'], true)) {
                     $this->caseEightLinks[$path . '/' . $at] = true;
                 }
                 $depth = 0;
@@ -396,13 +401,13 @@ trait InlineRules7
      *
      * @param array<mixed> $node
      */
-    private static function caretText(array $node): bool
+    private function caretText(array $node): bool
     {
-        $children = $node['children'] ?? null;
+        $children = $this->read->childList($node);
+        $only = count($children) === 1 && is_array($children[0] ?? null) ? $children[0] : null;
 
-        return ($node['type'] ?? null) === NodeType::Link && is_array($children) && count($children) === 1
-            && is_array($children[0] ?? null) && ($children[0]['type'] ?? null) === NodeType::Text
-            && ($children[0]['value'] ?? null) === '^';
+        return $this->read->is($node, NodeType::Link) && $this->read->is($only, NodeType::Text)
+            && $this->read->string($only, 'value') === '^';
     }
 
     /**
@@ -439,7 +444,7 @@ trait InlineRules7
         foreach ([self::escapedLike($content, $key), self::spacedLike($content, $key), $key] as $candidate) {
             $read = $candidate === null ? null : $this->collapsedShape($candidate, $key);
             // The inline read alone numbers no footnote; the resolution stage does that.
-            if ($read !== null && $read === ($shape ??= self::treeShape($children, false))) {
+            if ($read !== null && $read === ($shape ??= $this->treeShape($children, false))) {
                 return $candidate;
             }
         }
@@ -453,11 +458,12 @@ trait InlineRules7
      *
      * @param array<mixed> $node
      */
-    private static function keyIsContent(array $node): bool
+    private function keyIsContent(array $node): bool
     {
-        $key = $node['key'] ?? null;
+        $key = $this->read->string($node, 'key');
 
-        return in_array($node['refForm'] ?? '', ['collapsed', 'shortcut'], true) && is_string($key) && str_starts_with($key, '^');
+        return in_array($this->read->string($node, 'refForm'), ['collapsed', 'shortcut'], true) && $key !== null
+            && str_starts_with($key, '^');
     }
 
     /**

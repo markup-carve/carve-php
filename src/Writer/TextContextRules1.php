@@ -427,9 +427,9 @@ trait TextContextRules1
         }
         $lead = Text::leadTick($value, $c, $marks);
         if (count($runs) < 2) {
-            return Text::singleRunEscapes($value, $runs[0], $c, $next, $lead);
+            return $this->singleRunEscapes($value, $runs[0], $c, $next, $lead);
         }
-        $c->neighborTick ??= Text::hasNeighborTick($c);
+        $c->neighborTick ??= $this->hasNeighborTick($c);
         if ($c->neighborTick) {
             return null;
         }
@@ -439,7 +439,7 @@ trait TextContextRules1
         $end = strlen($value);
 
         return $this->tickRounds(
-            [...$runs, ...Text::verbatimRunsBehind($value, $c)],
+            [...$runs, ...$this->verbatimRunsBehind($value, $c)],
             $firsts,
             $lead >= 0 ? [$lead => true] : [],
             fn (int $at): bool => $at >= $end,
@@ -534,7 +534,7 @@ trait TextContextRules1
         $tails = [];
         if (
             $c->leafNodes === null || !Inline::holds($c->leafNodes, '`')
-            || !Text::planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
+            || !$this->planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;
         }

@@ -14,8 +14,11 @@ use MarkupCarve\Carve\Inline\Scanner;
  */
 trait InlineRules1
 {
+    private readonly NodeRead $read;
+
     public function __construct(private State $w)
     {
+        $this->read = $w->read;
     }
 
     /**
@@ -41,23 +44,26 @@ trait InlineRules1
      */
     private static function count(array $nodes, array &$counts): void
     {
+        $read = new NodeRead();
         foreach ($nodes as $node) {
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
-                if (strpbrk($node['value'], '/*') !== false) {
-                    $counts['/'] += substr_count($node['value'], '/');
-                    $counts['*'] += substr_count($node['value'], '*');
+            $type = $read->kind($node);
+            $value = $read->string($node, $type === NodeType::Text ? 'value' : 'source');
+            if ($type === NodeType::Text && $value !== null) {
+                if (strpbrk($value, '/*') !== false) {
+                    $counts['/'] += substr_count($value, '/');
+                    $counts['*'] += substr_count($value, '*');
                 }
-            } elseif ($type === NodeType::SmartPunctuation && is_string($node['source'] ?? null)) {
-                $counts['/'] += substr_count($node['source'], '/');
+            } elseif ($type === NodeType::SmartPunctuation && $value !== null) {
+                $counts['/'] += substr_count($value, '/');
             } elseif ($type !== null && isset(self::PAIRED[$type->value])) {
                 $counts[self::PAIRED[$type->value]] += 2;
             }
-            if (is_array($node['children'] ?? null)) {
-                self::count($node['children'], $counts);
+            $children = $read->children($node);
+            if ($children !== null) {
+                self::count($children, $counts);
             }
         }
     }
@@ -105,7 +111,7 @@ trait InlineRules1
         }
         if ($c->flat !== null) {
             $siblings = $c->siblings;
-            $c->siblings = self::siblingFlat($nodes, $path, $next);
+            $c->siblings = $this->siblingFlat($nodes, $path, $next);
             try {
                 return $this->contentOnce($nodes, $path, $c, $next);
             } finally {
@@ -166,20 +172,20 @@ trait InlineRules1
         $applied = $c->kinds;
         $fastAdded = [];
         $hashOnlyText = false;
+        $only = count($nodes) === 1 && is_array($nodes[0] ?? null) && $this->read->is($nodes[0], NodeType::Text)
+            ? $this->read->string($nodes[0], 'value') : null;
         if (
-            count($nodes) === 1 && is_array($nodes[0] ?? null) && ($nodes[0]['type'] ?? null) === NodeType::Text
-            && $kinds === ['#' => true]
+            $only !== null && $kinds === ['#' => true]
             && $c->runPairEscapes === [] && !$c->inCell && $this->leftBare($kinds)
-            && is_string($nodes[0]['value'] ?? null)
-            && !str_contains($nodes[0]['value'], "\n") && rtrim($nodes[0]['value'], " \t") === $nodes[0]['value']
+            && !str_contains($only, "\n") && rtrim($only, " \t") === $only
         ) {
-            $fast = Text::expandedHashKind($nodes[0]['value'], $out, $c);
+            $fast = Text::expandedHashKind($only, $out, $c);
             if ($fast !== null) {
                 [$out, $fastAdded] = $fast;
                 $applied['#'] = true;
                 // A leaf with only text and no other mark cannot acquire another inline kind when hashes are escaped.
-                $hashOnlyText = strspn($nodes[0]['value'], 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 #{}')
-                === strlen($nodes[0]['value']);
+                $hashOnlyText = strspn($only, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 #{}')
+                === strlen($only);
             }
         }
         while (array_diff_key($kinds, $applied) !== [] && $this->leftBare($kinds)) {
@@ -198,7 +204,7 @@ trait InlineRules1
         // C2-W-088: a leaf whose kind rounds would read back as other inline content keeps the reported escapes only.
         if ($afterReported !== null && $out !== $reported && !$hashOnlyText) {
             $outShape = $this->inlineShape($out, $c);
-            if ($outShape !== self::treeShape($nodes) && $outShape !== $this->inlineShape($reported, $c)) {
+            if ($outShape !== $this->treeShape($nodes) && $outShape !== $this->inlineShape($reported, $c)) {
                 foreach (get_object_vars($afterReported) as $name => $field) {
                     $c->{$name} = $field;
                 }
@@ -333,7 +339,7 @@ trait InlineRules1
      * @param array<mixed> $nodes
      * @param bool $numbered Without it the footnote numbers stay out, as an inline read alone gives none.
      */
-    private static function treeShape(array $nodes, bool $numbered = true): string
+    private function treeShape(array $nodes, bool $numbered = true): string
     {
         $out = '';
         foreach ($nodes as $node) {
@@ -346,9 +352,9 @@ trait InlineRules1
                 unset($fields['number']);
             }
             ksort($fields);
-            $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+            $children = $this->read->childList($node);
             $out .= '(' . (Kinds::name($node)) . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)
-                . self::treeShape($children, $numbered) . ')';
+                . $this->treeShape($children, $numbered) . ')';
         }
 
         return $out;
@@ -469,7 +475,7 @@ trait InlineRules1
             $c->flat = '';
             $c->labels = $this->w->labels;
             self::startLeaf($nodes, $path, $c);
-            self::flatten($nodes, $path, $c);
+            $this->flatten($nodes, $path, $c);
         }
         $this->markCaseEightLinks($nodes, $path);
         $out = '';
@@ -484,13 +490,13 @@ trait InlineRules1
         $dots = 0;
         // The hyphen and dot runs feed only the escape decisions, and a traced write spells its texts bare.
         $traced = $c->writerState?->repairTrace !== null;
-        [$dotted, $dotsAhead] = self::contentDotsAhead($nodes, $traced);
+        [$dotted, $dotsAhead] = $this->contentDotsAhead($nodes, $traced);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $type = $this->read->kind($node);
             $following = $nodes[$at + 1] ?? null;
             $text = $type === NodeType::Text;
             $firstFollowing = $this->prepareContentNode(
@@ -514,7 +520,7 @@ trait InlineRules1
             $first = $at;
             if (
                 $type === NodeType::Code && BraceBlock::of($node) === '' && is_array($following)
-                && ($following['type'] ?? null) === NodeType::Code
+                && $this->read->is($following, NodeType::Code)
             ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
             } else {
@@ -533,7 +539,7 @@ trait InlineRules1
                 $this->planInlinePart($this->w->plan, $node, $first, $at, $path, $part, $c, $text);
             }
             $out .= $part;
-            $hyphens = self::contentAfterNode($node, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
+            $hyphens = $this->contentAfterNode($node, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
         }
         $this->finishContentOnce($nodes, $parts, $out, $path, $c);
 
@@ -546,7 +552,7 @@ trait InlineRules1
      *
      * @return array{bool, array<int, int>}
      */
-    private static function contentDotsAhead(array $nodes, bool $traced): array
+    private function contentDotsAhead(array $nodes, bool $traced): array
     {
         // C2-I-114: a list whose nodes hold no dot of their own has no dot runs.
         $dotted = false;
@@ -558,7 +564,7 @@ trait InlineRules1
             }
         }
 
-        return [$dotted, $dotted ? self::dotsAhead($nodes) : []];
+        return [$dotted, $dotted ? $this->dotsAhead($nodes) : []];
     }
 
     /**

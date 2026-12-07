@@ -129,6 +129,7 @@ final class TextWriteContext extends Text
 
     public function __construct()
     {
+        parent::__construct();
         $this->group = new GroupWrite();
     }
 

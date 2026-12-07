@@ -339,7 +339,7 @@ trait TextContextRules3
         if (!Text::canOpenBlockAtLineStart($value, $c)) {
             return -1;
         }
-        $tail = $c->lineTail ?? (in_array($next, [-1, 10], true) ? null : Text::restOfLine($value, $c));
+        $tail = $c->lineTail ?? (in_array($next, [-1, 10], true) ? null : $this->restOfLine($value, $c));
         if ($tail === null && $next === 92) {
             $tail = Text::hardBreakTail($value, $c);
         }
@@ -485,7 +485,7 @@ trait TextContextRules3
      */
     private function lineMark(string $line, bool $eol, Context $c): int
     {
-        $mark = Text::caretLineMark($line, $c)
+        $mark = $this->caretLineMark($line, $c)
             ?? ($c->last === -1 ? $this->firstLine($line, $c) : $this->laterLine($line, $eol, $c));
         if ($mark < 0 && $c->last !== -1 && $this->opensBehind($c->prevOpenedLine, $line)) {
             $mark = $this->firstLine($line, $c);
@@ -649,12 +649,12 @@ trait TextContextRules3
      */
     private function braceHolds(array $node, string $mark): bool
     {
-        $type = $node['type'] ?? null;
+        $type = $this->read->kind($node);
         if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
             return true;
         }
 
-        return $this->inline()->holdsMark(is_array($node['children'] ?? null) ? $node['children'] : [], $mark, false);
+        return $this->inline()->holdsMark($this->read->childList($node), $mark, false);
     }
 
     /**
@@ -669,9 +669,8 @@ trait TextContextRules3
         if (Chars::isSpace($before) || $this->inline()->bracedAlways($node, $before)) {
             return true;
         }
-        $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text
-            && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $first = $this->read->childList($node)[0] ?? null;
+        $value = $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
 
         return $value !== '' && Chars::isWord(Chars::at($value, 0));
     }

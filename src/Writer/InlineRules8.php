@@ -23,29 +23,30 @@ trait InlineRules8
     private function image(array $node, string $path, Context $c): string
     {
         // C2-W-011: `decorative: true` alone writes as `![](x)` with no report; an unknown alt is reported at the image.
-        if (array_key_exists('decorative', $node) && ($node['decorative'] !== true || array_key_exists('alt', $node))) {
+        $decorative = $this->read->has($node, 'decorative');
+        if ($decorative && ($this->read->bool($node, 'decorative') !== true || $this->read->has($node, 'alt'))) {
             $this->w->lose($path, 'image', 'decorative');
-        } elseif (!array_key_exists('alt', $node) && !array_key_exists('decorative', $node)) {
+        } elseif (!$decorative && !$this->read->has($node, 'alt')) {
             $this->w->loseUnknownAlt($path);
         }
-        if (!array_key_exists('src', $node) && !array_key_exists('key', $node)) {
+        if (!$this->read->has($node, 'src') && !$this->read->has($node, 'key')) {
             $this->w->loseUnknownSrc($path);
         }
         $raw = $this->rawReference($node, $path, $c);
         if ($raw !== null && AltSource::spells($raw, $node, $this->w->text->altReadback())) {
             return '!' . $raw;
         }
-        $alt = self::str($node, 'alt');
-        $form = $node['refForm'] ?? null;
-        $keyed = is_string($node['key'] ?? null);
+        $alt = $this->read->alt($node) ?? '';
+        $form = $this->read->string($node, 'refForm');
+        $key = $this->read->string($node, 'key');
         $collapsed = $form === 'collapsed' || $form === 'shortcut';
-        $spelled = $this->w->text->imageSpelling($alt, $collapsed ? null : ($keyed ? '[k]' : '()'));
-        if ($collapsed && $keyed) {
-            $spelled = $this->collapsedAlt($spelled, $alt, $node['key']);
+        $spelled = $this->w->text->imageSpelling($alt, $collapsed ? null : ($key !== null ? '[k]' : '()'));
+        if ($collapsed && $key !== null) {
+            $spelled = $this->collapsedAlt($spelled, $alt, $key);
         }
         $spelled = $c->inCell ? self::cellPipes($spelled) : $spelled;
 
-        return '![' . $spelled . ']' . $this->target($node, self::str($node, 'src'), $c, $path);
+        return '![' . $spelled . ']' . $this->target($node, $this->read->str($node, 'src'), $c, $path);
     }
 
     /**
@@ -99,7 +100,7 @@ trait InlineRules8
      */
     private function rawReference(array $node, string $path, Context $c): ?string
     {
-        if (!isset($node['key'])) {
+        if (!$this->read->has($node, 'key')) {
             return null;
         }
         $raw = $this->w->fact($path, 'rawRef');
@@ -135,10 +136,9 @@ trait InlineRules8
      */
     private function target(array $node, string $href, Context $c, string $path): string
     {
-        if (is_string($node['key'] ?? null)) {
-            $key = $node['key'];
-
-            return match ($node['refForm'] ?? 'full') {
+        $key = $this->read->string($node, 'key');
+        if ($key !== null) {
+            return match ($this->read->string($node, 'refForm') ?? 'full') {
                 'collapsed' => '[]',
                 'shortcut' => '',
                 // C2-I-078: a label that starts with a caret or an at-sign is no reference label; the space folds away.
@@ -150,7 +150,7 @@ trait InlineRules8
         if (strpbrk($href, " \t\n") !== false) {
             $this->w->lose($path, $kind, null);
         }
-        $tooltip = $node['tooltip'] ?? null;
+        $tooltip = $this->read->string($node, 'tooltip');
         // C2-I-069: the tail stays on one line; a title with a line break folds to spaces and only that field is lost.
         if (is_string($tooltip) && preg_match('/\r\n?|\n/', $tooltip)) {
             $this->w->lose($path, $kind, 'tooltip');
@@ -257,7 +257,7 @@ trait InlineRules8
      */
     private function tailHoldsMark(array $node, string $mark, bool $words): bool
     {
-        $tail = self::textTail($node);
+        $tail = $this->textTail($node);
 
         return $tail !== null && $this->holdsMark([['type' => NodeType::Text, 'value' => $tail]], $mark, $words);
     }
@@ -269,15 +269,20 @@ trait InlineRules8
      *
      * @return string|null
      */
-    private static function textTail(array $node): ?string
+    private function textTail(array $node): ?string
     {
-        $type = $node['type'] ?? null;
-        $href = $type === NodeType::Image ? ($node['src'] ?? null) : ($type === NodeType::Link ? ($node['href'] ?? null) : null);
-        if (!is_string($href) || is_string($node['key'] ?? null) || strpbrk($href, " \t\n") === false) {
+        $type = $this->read->kind($node);
+        $href = match ($type) {
+            NodeType::Image => $this->read->string($node, 'src'),
+            NodeType::Link => $this->read->string($node, 'href'),
+            default => null,
+        };
+        if ($href === null || $this->read->has($node, 'key') || strpbrk($href, " \t\n") === false) {
             return null;
         }
+        $tooltip = $this->read->string($node, 'tooltip');
 
-        return '(' . $href . (is_string($node['tooltip'] ?? null) ? ' "' . $node['tooltip'] . '"' : '') . ')';
+        return '(' . $href . ($tooltip !== null ? ' "' . $tooltip . '"' : '') . ')';
     }
 
     /**
@@ -364,7 +369,7 @@ trait InlineRules8
     private function spanValue(array $node, string $path, Context $c, string $prefix): string
     {
         $kind = Kinds::name($node);
-        $value = $this->cellValue($node, $path, $c, self::str($node, 'value'), true);
+        $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
             return $spelling;
@@ -494,13 +499,13 @@ trait InlineRules8
             NodeType::Mention => 'target',
             default => null,
         };
-        if ($field === null || !is_array($following) || ($following['type'] ?? null) !== NodeType::Text) {
+        if ($field === null || !is_array($following) || !$this->read->is($following, NodeType::Text)) {
             return;
         }
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
             return;
         }
-        if (!self::nameTakesWhole(self::str($node, $field), self::str($following, 'value'))) {
+        if (!self::nameTakesWhole(self::str($node, $field), $this->read->value($following))) {
             $this->w->lose($path . '/' . ($at + 1), 'text', 'value');
         }
     }

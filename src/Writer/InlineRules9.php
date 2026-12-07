@@ -33,11 +33,11 @@ trait InlineRules9
      */
     private function smart(array $node, string $path): string
     {
-        $source = self::str($node, 'source');
+        $source = $this->read->str($node, 'source');
         if ($source !== '"' && $source !== "'") {
             // C2-W-078: a run character beside the node can lengthen or change its run.
             $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && is_array($this->before)
-                && ($this->before['type'] ?? null) === NodeType::Text;
+                && $this->read->is($this->before, NodeType::Text);
             if ($afterRun || isset(self::SMART_RUN[$this->visibleNext])) {
                 $this->w->smartRun = true;
             }
@@ -45,17 +45,18 @@ trait InlineRules9
             return $source;
         }
         $prev = $this->before;
-        $prevType = is_array($prev) ? $prev['type'] ?? null : null;
+        $prev = is_array($prev) ? $prev : null;
+        $prevType = $this->read->kind($prev);
         // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a quote
         // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
             null, NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => -1,
             NodeType::Text => $this->visibleLast,
-            NodeType::SmartPunctuation => in_array(self::str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
+            NodeType::SmartPunctuation => in_array($this->read->str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
                 ? 0x201C : 0x110000,
             default => 0x110000,
         };
-        if ($this->quoteKind($source, $before) !== self::str($node, 'kind')) {
+        if ($this->quoteKind($source, $before) !== $this->read->str($node, 'kind')) {
             $this->w->lose($path, 'smart_punctuation', 'kind');
         }
 
@@ -70,13 +71,13 @@ trait InlineRules9
      */
     private function mention(array $node, string $path): string
     {
-        if (isset($node['label'])) {
+        if ($this->read->has($node, 'label')) {
             $this->w->lose($path, 'mention', 'label');
-        } elseif (($node['kind'] ?? 'user') !== 'user') {
+        } elseif (($this->read->string($node, 'kind') ?? 'user') !== 'user') {
             $this->w->lose($path, 'mention', 'kind');
         }
 
-        return '@' . self::str($node, 'target');
+        return '@' . ($this->read->str($node, 'target'));
     }
 
     /**
@@ -89,11 +90,11 @@ trait InlineRules9
      */
     private function autolink(array $node, string $path): string
     {
-        $href = self::str($node, 'href');
-        if (!isset($node['text'])) {
+        $href = $this->read->str($node, 'href');
+        if (!$this->read->has($node, 'text')) {
             return '<' . $href . '>';
         }
-        $text = self::str($node, 'text');
+        $text = $this->read->str($node, 'text');
         if ($href !== 'mailto:' . $text) {
             $this->w->lose($path, 'autolink', 'text');
         }
@@ -109,11 +110,11 @@ trait InlineRules9
      */
     private function xref(array $node, string $path): string
     {
-        if (isset($node['display'])) {
+        if ($this->read->has($node, 'display')) {
             $this->w->lose($path, 'xref', 'display');
         }
 
-        return '</#' . self::str($node, 'key') . '>';
+        return '</#' . ($this->read->str($node, 'key')) . '>';
     }
 
     /**
@@ -124,7 +125,7 @@ trait InlineRules9
      */
     private function abbreviation(array $node, string $path): string
     {
-        $key = self::str($node, 'key');
+        $key = $this->read->str($node, 'key');
         // C2-W-117: without a definition of its key the word reads back as text.
         if (!isset($this->w->abbreviations[$key])) {
             $this->w->lose($path, 'abbreviation', null);
@@ -144,9 +145,9 @@ trait InlineRules9
      */
     private function comment(array $node, string $path, Context $c): string
     {
-        $braced = ($node['form'] ?? '') === 'braced';
+        $braced = $this->read->string($node, 'form') === 'braced';
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
-        $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, self::str($node, 'value')) : self::str($node, 'value');
+        $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
         if ($braced) {
             if ($value === '') {
                 return '{%%}';
@@ -184,7 +185,7 @@ trait InlineRules9
      */
     private function criticComment(array $node, string $path, Context $c): string
     {
-        $value = $this->cellValue($node, $path, $c, self::str($node, 'value'));
+        $value = $this->cellValue($node, $path, $c, $this->read->value($node));
         if ($value === '') {
             // C2-W-116, C2-I-063: `{##}` reads back as text.
             $this->w->lose($path, 'critic_comment', null);
@@ -224,16 +225,15 @@ trait InlineRules9
      */
     private function extension(array $node, string $path, Context $c, int $next): ?string
     {
-        $name = self::str($node, 'name');
+        $name = $this->read->str($node, 'name');
         if (!str_contains($name, '.')) {
             $c->last = 0x5B;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
             return ':' . $name . $this->bracketed('[', $node + ['children' => []], $path, $c);
         }
-        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
-        if (($source['form'] ?? '') === 'inline' && is_string($source['name'] ?? null) && is_string($source['body'] ?? null)) {
-            $text = ':' . $source['name'] . '[' . $source['body'] . ']';
+        $text = $this->read->inlineSourceText($node);
+        if ($text !== null) {
             // C2-X-023, C2-X-049
             if (ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
                 return $text;
@@ -257,13 +257,13 @@ trait InlineRules9
     private function loseCommentBeforeCloser(array $node, string $path, bool $bareBreaks): void
     {
         $ends = $bareBreaks ? self::KINDS_SOFT_BREAK_HARD_BREAK : self::KINDS_SOFT_BREAK;
-        $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+        $children = array_values($this->read->childList($node));
         foreach ($children as $at => $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Comment || ($child['form'] ?? null) !== 'line') {
+            if (!is_array($child) || !$this->read->is($child, NodeType::Comment) || $this->read->string($child, 'form') !== 'line') {
                 continue;
             }
             $after = $children[$at + 1] ?? null;
-            if (!is_array($after) || !in_array($after['type'] ?? null, $ends, true)) {
+            if (!is_array($after) || !$this->read->isAny($after, $ends)) {
                 $this->w->lose($path . '/children/' . $at, 'comment', null);
             }
         }
@@ -279,6 +279,6 @@ trait InlineRules9
     {
         $this->w->lose($path, 'citation_group', null);
 
-        return self::str($node, 'raw');
+        return $this->read->str($node, 'raw');
     }
 }

@@ -28,6 +28,13 @@ class Text
     use TextFormatRules4;
     use TextFormatRules5;
 
+    protected readonly NodeRead $read;
+
+    public function __construct()
+    {
+        $this->read = new NodeRead();
+    }
+
     /**
      * The lines `blockRead()` keeps for one outer write.
      *

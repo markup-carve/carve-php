@@ -47,7 +47,7 @@ trait TextContextSearch
         if ($node === false || $valid) {
             return $valid;
         }
-        if (!($c->flatBraces[$node] ?? true) && !Text::closeAtOrBehind($flat, $node, $end, $c)) {
+        if (!($c->flatBraces[$node] ?? true) && !$this->closeAtOrBehind($flat, $node, $end, $c)) {
             return false;
         }
         $first = $c->flatFirst[$node] ?? -1;
