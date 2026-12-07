@@ -192,6 +192,11 @@ final class BbcodeReader
         if ($closed === null) {
             return;
         }
+        if ($closed->literal) {
+            $this->restoreLiteral($closed, $this->top(), $this->at);
+
+            return;
+        }
         if (isset(BbcodeTags::PLAIN[$closed->name])) {
             $this->loss($closed, 'bbcode:' . $closed->name, 'Dropped BBCode ' . $closed->name . ' styling');
         }
@@ -205,7 +210,9 @@ final class BbcodeReader
     private function open(string $name, ?string $raw, int $start, string $whole): void
     {
         if (isset(self::PARENT[$name]) && $this->top()->name !== self::PARENT[$name]) {
-            $this->text($whole);
+            $tag = new BbcodeTag($name, $raw, $start, count($this->diagnostics), true);
+            $this->top()->children[] = $tag;
+            $this->stack[] = $tag;
 
             return;
         }
@@ -235,7 +242,14 @@ final class BbcodeReader
         if ($open === null || $open->name === '*') {
             return;
         }
-        $parent = $this->top();
+        $this->restoreLiteral($open, $this->top(), $end);
+    }
+
+    /**
+     * Restore a refused or unclosed tag's complete source and discard findings from its speculative children.
+     */
+    private function restoreLiteral(BbcodeTag $open, BbcodeTag $parent, int $end): void
+    {
         $at = array_search($open, $parent->children, true);
         if ($at === false) {
             return;

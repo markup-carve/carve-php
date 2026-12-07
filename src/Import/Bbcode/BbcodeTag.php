@@ -23,12 +23,14 @@ final class BbcodeTag
      * @param string|null $value The `=` or space value, null when the opener has none.
      * @param int $start The byte offset of the opener in the line-feed-normalized input.
      * @param int $diagnosticStart The diagnostic count before this tag was read.
+     * @param bool $literal Whether this structural opener lacks its required parent.
      */
     public function __construct(
         public readonly string $name,
         public readonly ?string $value,
         public readonly int $start,
         public readonly int $diagnosticStart = 0,
+        public readonly bool $literal = false,
     ) {
     }
 
