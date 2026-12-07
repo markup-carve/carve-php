@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
@@ -65,12 +66,28 @@ final class TypedMarkdownAutolinks
     {
         foreach ($list as $node) {
             $value = $this->nodes->candidateText($node);
-            if ($value !== null ? MarkdownAutolinks::isCandidate($value) : $this->hasCandidate($this->nodes->children($node) ?? [])) {
+            $inner = $value !== null ? [] : ($this->nodes->extensions && $node instanceof InlineExtension
+                ? $this->nodes->extensionContent($node) : $this->nodes->children($node) ?? []);
+            if ($value !== null ? MarkdownAutolinks::isCandidate($value) : $this->hasCandidate($inner)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Markdown::flattenedInlines(): the inlines a span or an inline extension writes with no markup around them.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function flat(InlineContent $node): ?array
+    {
+        return match (true) {
+            $node instanceof Span => $node->children,
+            $node instanceof InlineExtension => $this->nodes->extensionContent($node),
+            default => null,
+        };
     }
 
     private function addLiteral(InlineContent $node, string $value): void
@@ -103,8 +120,9 @@ final class TypedMarkdownAutolinks
         }
         $opaque = $node instanceof Link || $node instanceof Image || $node instanceof Autolink;
         $children = $opaque ? null : $this->nodes->children($node);
-        if ($node instanceof Span) {
-            foreach ($children ?? [] as $child) {
+        $flat = $node instanceof Span || ($this->nodes->extensions && $node instanceof InlineExtension) ? $this->flat($node) : null;
+        if ($flat !== null) {
+            foreach ($flat as $child) {
                 $this->addInline($child);
             }
         } elseif ($children === null) {

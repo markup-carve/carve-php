@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -28,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -200,6 +202,11 @@ final class TypedMarkdownExport
 
             return true;
         }
+        if ($this->run->nodes->extensions && $node instanceof BlockExtension) {
+            $this->blockExtension($run, $node);
+
+            return true;
+        }
         if ($node instanceof DefinitionList) {
             $this->attributesLoss($node, $node->attrs);
             $this->definitionList($run, $node);
@@ -255,6 +262,30 @@ final class TypedMarkdownExport
             $run->out .= $markers[1];
             $run->previous = null;
         }
+    }
+
+    /**
+     * Markdown::flatExtensionFallback(): with no exporter registered, a block extension writes its fallback, or its
+     * children, in the run of its siblings. The list-table extension is written as a table, on the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function blockExtension(BlockRun $run, BlockExtension $node): void
+    {
+        if ($node->name === 'carve.listTable' && $node->version === '1') {
+            throw new UnsupportedNode();
+        }
+        $this->writeBlocks($run, $node->fallback !== [] ? $node->fallback : $node->children);
+    }
+
+    /**
+     * C2-A-222: a leaf extension with no handler is its label, as an inline extension is its content.
+     */
+    private function leafExtension(LeafExtension $node): string
+    {
+        $text = Markdown::paragraphText($this->inline->inlines($node->children));
+
+        return $text === '' ? '' : $text . "\n\n";
     }
 
     /**
@@ -315,7 +346,7 @@ final class TypedMarkdownExport
     {
         if (
             $node instanceof Admonition || $node instanceof Directive || $node instanceof Div || $node instanceof DefinitionList
-            || $node instanceof IncludeNode
+            || $node instanceof IncludeNode || ($this->run->nodes->extensions && $node instanceof BlockExtension)
         ) {
             $run = new BlockRun();
             $this->writeBlock($run, $node);
@@ -350,8 +381,9 @@ final class TypedMarkdownExport
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
             $node instanceof AbbreviationDef
                 => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
+            $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter => '',
-            // Extensions and snippets have writers of their own.
+            // Snippets expand on the engine path.
             default => throw new UnsupportedNode(),
         };
     }

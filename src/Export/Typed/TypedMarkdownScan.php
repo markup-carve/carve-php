@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -11,6 +12,8 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -20,8 +23,8 @@ use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
  * One walk of a readonly document before the Markdown export writes it (Markdown::collectKeys()): the footnote and
- * reference keys, the link definitions, whether any text could open an autolink. A kind the walk does not know (an
- * extension, a snippet, ruby, a citation) sends the document to the engine path.
+ * reference keys, the link definitions, whether any text could open an autolink. A kind the walk does not know (a
+ * snippet) sends the document to the engine path.
  *
  * @internal
  */
@@ -71,10 +74,44 @@ final class TypedMarkdownScan
                 $this->visit($node);
             }
             $note = $inNote || $node instanceof Footnote;
-            foreach (array_reverse($this->childrenOf($node)[1]) as $child) {
+            try {
+                $kids = $this->childrenOf($node)[1];
+            } catch (UnsupportedNode $unknown) {
+                $kids = $this->extensionKids($node) ?? throw $unknown;
+            }
+            foreach (array_reverse($kids) as $child) {
                 $pending[] = [$child, $note];
             }
         }
+    }
+
+    /**
+     * The nodes below an extension, which TypedChildren does not know, in the order the engine walks them: its
+     * children, then its fallback; null for any other kind. Slots, which the export does not write, take the engine
+     * path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array<object>|null
+     */
+    private function extensionKids(object $node): ?array
+    {
+        if ($node instanceof LeafExtension) {
+            $this->run->nodes->extensions = true;
+
+            return $node->children;
+        }
+        if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
+            return null;
+        }
+        if ($node->slots !== null) {
+            throw new UnsupportedNode();
+        }
+        $this->run->nodes->extensions = true;
+        // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.
+        $this->run->autolinkCandidates = $this->run->autolinkCandidates || $node instanceof InlineExtension;
+
+        return [...$node->children, ...$node->fallback ?? []];
     }
 
     /**
@@ -147,7 +184,12 @@ final class TypedMarkdownScan
             $node = array_pop($pending);
             $id = spl_object_id($node);
             $out .= $definitions[$id] ?? $this->run->inlineNotes[$id]['definition'] ?? '';
-            foreach (array_reverse($this->childrenOf($node)[1]) as $child) {
+            try {
+                $kids = $this->childrenOf($node)[1];
+            } catch (UnsupportedNode $unknown) {
+                $kids = $this->extensionKids($node) ?? throw $unknown;
+            }
+            foreach (array_reverse($kids) as $child) {
                 $pending[] = $child;
             }
         }
