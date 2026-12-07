@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
+use ReflectionFunction;
 
 /**
  * Exporter::extensionOutput() for the readonly Markdown export: a registered extension's Markdown exporter gets the
@@ -50,10 +51,24 @@ final class TypedMarkdownExporters
         if (!$this->has($node)) {
             return $fallback();
         }
-        $exporter = TypedCallbacks::typedExporter($this->definitions[$node->name]->exporters[self::TARGET])
-            ?? throw new UnsupportedNode();
+        $exporter = $this->typedSource($this->definitions[$node->name]->exporters[self::TARGET]) ?? throw new UnsupportedNode();
 
         return $this->call($exporter, $node, new ExportHost(self::TARGET, $fallback));
+    }
+
+    /**
+     * The exporter a host registered that takes readonly nodes, from the wrapper TypedCallbacks::exporter() made of it;
+     * null for one that takes the internal engine node, which TypedCallbacks keeps as it is.
+     */
+    private function typedSource(Closure $exporter): ?Closure
+    {
+        $function = new ReflectionFunction($exporter);
+        if ($function->getClosureScopeClass()?->getName() !== TypedCallbacks::class) {
+            return null;
+        }
+        $callback = $function->getClosureUsedVariables()['callback'] ?? null;
+
+        return $callback instanceof Closure ? $callback : null;
     }
 
     /**

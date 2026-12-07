@@ -84,14 +84,9 @@ final class TypedMarkdownListTable
         return $this->spans->offsetExists($cell);
     }
 
-    public static function isExtension(BlockExtension $node): bool
-    {
-        return $node->name === self::NAME && $node->version === '1';
-    }
-
     public function extensionTable(BlockExtension $node): ?Table
     {
-        if (!self::isExtension($node)) {
+        if ($node->name !== self::NAME || $node->version !== '1') {
             return null;
         }
         $slots = $node->slots->items ?? [];

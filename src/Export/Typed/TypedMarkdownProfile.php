@@ -394,7 +394,14 @@ final class TypedMarkdownProfile
      */
     private function degradedParagraphs(Node $node): array
     {
-        return array_values(array_filter($this->texts($node), static fn (array $lines): bool => $lines !== [] && $lines !== ['']));
+        $out = [];
+        foreach ($this->texts($node) as $lines) {
+            if ($lines !== [] && $lines !== ['']) {
+                $out[] = $lines;
+            }
+        }
+
+        return $out;
     }
 
     /**

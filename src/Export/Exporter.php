@@ -181,7 +181,15 @@ final class Exporter
             }
         }
         if (isset($options['extensions']) && is_array($options['extensions'])) {
-            $options['extensions'] = self::definitions($options['extensions']);
+            $definitions = [];
+            foreach ($options['extensions'] as $extension) {
+                if ($extension instanceof ExtensionProvider) {
+                    array_push($definitions, ...$extension->definitions());
+                } else {
+                    $definitions[] = $extension;
+                }
+            }
+            $options['extensions'] = $definitions;
         }
         $opts = Options::from($options);
         $resolve = Closure::bind(
@@ -203,27 +211,6 @@ final class Exporter
         }
 
         return $x;
-    }
-
-    /**
-     * The `extensions` option with each provider replaced by its definitions; Options::from() checks the rest.
-     *
-     * @param array<mixed> $extensions The option as the caller gave it.
-     *
-     * @return array<mixed>
-     */
-    public static function definitions(array $extensions): array
-    {
-        $definitions = [];
-        foreach ($extensions as $extension) {
-            if ($extension instanceof ExtensionProvider) {
-                array_push($definitions, ...$extension->definitions());
-            } else {
-                $definitions[] = $extension;
-            }
-        }
-
-        return $definitions;
     }
 
     /**

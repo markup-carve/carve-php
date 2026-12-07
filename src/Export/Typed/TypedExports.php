@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\InputError;
@@ -79,8 +79,17 @@ final class TypedExports
             return null;
         }
 
+        // Exporter::start(): a provider stands for its definitions.
         if (isset($selected['extensions']) && is_array($selected['extensions'])) {
-            $selected['extensions'] = Exporter::definitions($selected['extensions']);
+            $definitions = [];
+            foreach ($selected['extensions'] as $extension) {
+                if ($extension instanceof ExtensionProvider) {
+                    array_push($definitions, ...$extension->definitions());
+                } else {
+                    $definitions[] = $extension;
+                }
+            }
+            $selected['extensions'] = $definitions;
         }
 
         return Options::from($selected);
