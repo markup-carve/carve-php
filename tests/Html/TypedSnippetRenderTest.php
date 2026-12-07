@@ -45,6 +45,10 @@ final class TypedSnippetRenderTest extends TestCase
                 null,
             ],
             'a definition alone writes nothing' => [$def('v', 'unused') . "Text.\n", null],
+            'a task item names its box with the copy' => [
+                $def('v', '*X* "q"') . '- [ ] task ' . $use('v') . "\n" . '- [x] ' . $use('v') . ' and ' . $use('zz') . "\n",
+                null,
+            ],
         ];
     }
 

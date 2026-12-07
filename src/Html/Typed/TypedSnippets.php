@@ -161,9 +161,7 @@ final class TypedSnippets
         foreach ($blocks as $block) {
             match (true) {
                 $block instanceof Paragraph => $block->caption === null ? $this->proseInlines($block->children) : null,
-                // A task's label is the plain text of its content (C2-H-034).
-                $block instanceof ListItem => $block->task === null ? $this->prose($block->children) : null,
-                $block instanceof ListNode, $block instanceof DefinitionDescription,
+                $block instanceof ListNode, $block instanceof ListItem, $block instanceof DefinitionDescription,
                 $block instanceof Div, $block instanceof Admonition => $this->prose($block->children),
                 $block instanceof BlockQuote => $block->caption === null ? $this->prose($block->children) : null,
                 $block instanceof DefinitionList => $this->prose(array_filter(
@@ -218,6 +216,25 @@ final class TypedSnippets
         }
 
         return false;
+    }
+
+    /**
+     * The plain text of a use, which a task's label reads (C2-H-034): that of the copy, or the spelling of a use that is
+     * not expanded. Nothing is charged; writing the use charges it.
+     */
+    public function text(SnippetUse $use): string
+    {
+        $this->registered();
+        $def = $this->registry[$use->name] ?? null;
+        if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
+            return Syntax::spelling($use->name);
+        }
+        $this->enter($def);
+        try {
+            return $this->inline->plain->of($def->children);
+        } finally {
+            unset($this->stack[spl_object_id($def)]);
+        }
     }
 
     /**

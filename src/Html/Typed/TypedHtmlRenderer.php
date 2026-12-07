@@ -244,6 +244,7 @@ final class TypedHtmlRenderer
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
+        $this->inline->plain->useText = $this->inline->snippets->text(...);
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
     }
