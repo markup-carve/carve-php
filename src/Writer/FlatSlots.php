@@ -412,7 +412,7 @@ final class FlatSlots
      */
     private function lose(Node|array $node, string $path, ?string $field = null): void
     {
-        $this->lost[] = [$path, $this->nodeRead->kind($node)->value ?? '', $field];
+        $this->lost[] = [$path, Kinds::name($node), $field];
     }
 
     /**

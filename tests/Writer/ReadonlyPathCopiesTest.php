@@ -123,6 +123,31 @@ final class ReadonlyPathCopiesTest extends TestCase
         $this->assertStringContainsString("^ x\n", $written->source);
     }
 
+    /**
+     * The loss of a block of a kind the writer does not know names that kind.
+     */
+    public function testLossOfAnUnknownKindNamesIt(): void
+    {
+        $paragraph = ['type' => NodeType::Paragraph, 'children' => [['type' => NodeType::Text, 'value' => 'x']]];
+        $tree = [
+
+            'type' => NodeType::Document,
+            'children' => [
+                [
+                    'type' => NodeType::Paragraph,
+                    'children' => [['type' => NodeType::Text, 'value' => 'a']],
+                    'caption' => ['type' => NodeType::Caption, 'children' => [$paragraph, ['type' => 'mystery']]],
+                ],
+            ],
+        ];
+
+        $flat = FlatSlots::of(new NodeRead(), $tree);
+
+        $this->assertNotNull($flat);
+        $messages = array_map(static fn (Diagnostic $loss): string => $loss->message, $flat->losses([]));
+        $this->assertStringContainsString('mystery', implode("\n", $messages));
+    }
+
     public function testTheBuiltTreeIsFlattenedAndTrimmed(): void
     {
         $document = Carve::decodeTree((string)json_encode(self::slotsTree()));
