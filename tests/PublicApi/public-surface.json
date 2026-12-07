@@ -12,8 +12,8 @@
         "methods": [
             "abstract attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "abstract nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
-            "abstract withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): static",
-            "abstract withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): static"
+            "abstract withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Attributed",
+            "abstract withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Attributed"
         ],
         "properties": []
     },

@@ -271,8 +271,8 @@ Interface. A node kind with authored attributes and namespaced data.
 
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
-- `withAttrs(?Attributes $attrs): static`
-- `withData(?NodeData $data): static`
+- `withAttrs(?Attributes $attrs): Attributed`
+- `withData(?NodeData $data): Attributed`
 
 ### `MarkupCarve\Carve\Ast\InlineContent`
 

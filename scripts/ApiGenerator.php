@@ -229,8 +229,8 @@ final class ApiGenerator
             . "/**\n * A node kind with authored attributes and namespaced data.\n */\n"
             . "interface Attributed\n{\n    public function attributes(): ?Attributes;\n\n"
             . "    public function nodeData(): ?NodeData;\n\n"
-            . "    public function withAttrs(?Attributes \$attrs): static;\n\n"
-            . "    public function withData(?NodeData \$data): static;\n}\n";
+            . "    /**\n     * @return static\n     */\n    public function withAttrs(?Attributes \$attrs): self;\n\n"
+            . "    /**\n     * @return static\n     */\n    public function withData(?NodeData \$data): self;\n}\n";
     }
 
     private function emitContent(string $name): string

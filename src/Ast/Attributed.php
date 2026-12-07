@@ -19,7 +19,13 @@ interface Attributed
 
     public function nodeData(): ?NodeData;
 
-    public function withAttrs(?Attributes $attrs): static;
+    /**
+     * @return static
+     */
+    public function withAttrs(?Attributes $attrs): self;
 
-    public function withData(?NodeData $data): static;
+    /**
+     * @return static
+     */
+    public function withData(?NodeData $data): self;
 }
