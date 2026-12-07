@@ -26,31 +26,31 @@ trait WriteCheckInitialization
     private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
 
     /**
-     * @param array<mixed> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
      * @param bool $decorative
      */
     private function findAttributeSlotLineFeeds(
-        array $value,
+        Node|array $value,
         string $path,
         array &$losses,
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if ($this->nodeRead->kind($value) instanceof NodeType) {
+        if ($value instanceof Node || $this->nodeRead->kind($value) instanceof NodeType) {
             $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
 
             return;
         }
         foreach ($value as $at => $part) {
-            if (!is_array($part)) {
+            if (!$part instanceof Node && !is_array($part)) {
                 continue;
             }
             // A node of scalar fields alone has no fallback, attributes or nodes in it.
-            $leaf = $this->nodeRead->kind($part) instanceof NodeType;
-            foreach ($leaf ? $part : [] as $field) {
+            $leaf = $part instanceof Node || $this->nodeRead->kind($part) instanceof NodeType;
+            foreach ($leaf && is_array($part) ? $part : [] as $field) {
                 if (is_array($field)) {
                     $leaf = false;
 
@@ -60,7 +60,7 @@ trait WriteCheckInitialization
             if (!$leaf) {
                 $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
                 $this->findAttributeSlotLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
-            } elseif (($part['decorative'] ?? null) === true) {
+            } elseif ($this->nodeRead->bool($part, 'decorative') === true) {
                 $decorative = true;
             }
         }

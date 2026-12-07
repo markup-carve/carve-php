@@ -502,17 +502,13 @@ trait WriteReferenceAndAttributeChecks
     /**
      * @param array<string, mixed> $tree
      */
-    private function attributeValueFindings(array $tree): AttributeValueFindings
+    private function attributeValueFindings(Node|array $tree): AttributeValueFindings
     {
         $losses = [];
         $fallbackNodes = [];
         $decorative = false;
-        if (is_array($tree['children'] ?? null)) {
-            foreach ($tree['children'] as $at => $child) {
-                if (is_array($child)) {
-                    $this->findAttributeLineFeeds($child, '/children/' . $at, $losses, $fallbackNodes, $decorative);
-                }
-            }
+        foreach ($this->nodeRead->childList($tree) as $at => $child) {
+            $this->findAttributeLineFeeds($child, '/children/' . $at, $losses, $fallbackNodes, $decorative);
         }
 
         return new AttributeValueFindings($losses, $fallbackNodes, $decorative);
@@ -639,45 +635,39 @@ trait WriteReferenceAndAttributeChecks
     /**
      * C2-W-050: a value in a one-line attribute block takes one space per line feed.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
      * @param bool $decorative
      */
     private function findAttributeLineFeeds(
-        array $node,
+        Node|array $node,
         string $path,
         array &$losses,
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if (is_array($node['fallback'] ?? null)) {
+        if ($this->nodeRead->nodes($node, 'fallback') !== null) {
             $fallbackNodes[$path] = true;
         }
-        $decorative = $decorative || ($node['decorative'] ?? null) === true;
-        $attrs = $node['attrs'] ?? null;
-        if (is_array($attrs) && is_array($attrs['keyValues'] ?? null)) {
-            foreach ($attrs['keyValues'] as $at => $pair) {
-                if (
-                    is_array($pair) && is_string($pair[0] ?? null) && BraceBlock::isKey($pair[0])
-                    && is_string($pair[1] ?? null) && str_contains($pair[1], "\n")
-                ) {
-                    $losses[] = new Diagnostic(
-                        'field-unspellable',
-                        Severity::Warning,
-                        Channel::RenderLoss,
-                        'Carve source cannot spell an attribute value with a line feed',
-                        $path . '/attrs/keyValues/' . $at . '/1',
-                    );
-                }
+        $decorative = $decorative || $this->nodeRead->bool($node, 'decorative') === true;
+        foreach ($this->nodeRead->keyValues($node) as $at => $pair) {
+            if (BraceBlock::isKey($pair[0]) && str_contains($pair[1], "\n")) {
+                $losses[] = new Diagnostic(
+                    'field-unspellable',
+                    Severity::Warning,
+                    Channel::RenderLoss,
+                    'Carve source cannot spell an attribute value with a line feed',
+                    $path . '/attrs/keyValues/' . $at . '/1',
+                );
             }
         }
         $include = $this->nodeRead->is($node, NodeType::IncludeNode);
-        foreach ($node as $slot => $value) {
+        foreach ($this->nodeRead->fieldValues($node) as $slot => $value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || ($include && $slot === 'children') || !is_array($value)
+                || ($include && $slot === 'children')
             ) {
                 continue;
             }
