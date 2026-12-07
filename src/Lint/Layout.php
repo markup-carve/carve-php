@@ -27,12 +27,12 @@ final class Layout
     private array $nodes = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\NodeType> The kind of each measured node, by path.
+     * @var array<string, \MarkupCarve\Carve\Ast\NodeType> The kind of each span measured without a node, by path.
      */
     private array $kinds = [];
 
     /**
-     * @var array<string, array{0: int, 1: int}> The byte range of each measured node with a position, by path.
+     * @var array<string, array{0: int, 1: int}> The byte range of each span measured without a node, by path.
      */
     private array $spans = [];
 
@@ -79,12 +79,21 @@ final class Layout
 
     public function startOffset(string $path): ?int
     {
-        return $this->spans[$path][0] ?? null;
+        $node = $this->nodes[$path] ?? null;
+
+        return $node === null ? $this->spans[$path][0] ?? null : Support::pos($node)?->startOffset;
     }
 
     public function endOffset(string $path): ?int
     {
-        return $this->spans[$path][1] ?? null;
+        $node = $this->nodes[$path] ?? null;
+
+        return $node === null ? $this->spans[$path][1] ?? null : Support::pos($node)?->endOffset;
+    }
+
+    private function kind(string $path): ?NodeType
+    {
+        return isset($this->nodes[$path]) ? $this->nodes[$path]->type() : $this->kinds[$path] ?? null;
     }
 
     /**
@@ -97,8 +106,11 @@ final class Layout
      */
     public function register(string $path, Node $node, int $quotes, string $parent): void
     {
+        // The kind and range are read from the node when asked: a copy per node doubled the lint peak (#6776).
         $this->nodes[$path] = $node;
-        $this->measured($path, $node->type(), Support::bounds($node), $quotes);
+        if ($quotes > 0) {
+            $this->quotes[$path] = $quotes;
+        }
         $this->parents[$path] = $parent;
     }
 
@@ -107,25 +119,12 @@ final class Layout
      */
     public function registerSpan(string $path, NodeType $kind, int $start, int $end, int $quotes): void
     {
-        $this->measured($path, $kind, [$start, $end], $quotes);
-        $this->parents[$path] = '';
-    }
-
-    /**
-     * @param string $path
-     * @param \MarkupCarve\Carve\Ast\NodeType $kind
-     * @param array{0: int, 1: int}|null $span
-     * @param int $quotes
-     */
-    private function measured(string $path, NodeType $kind, ?array $span, int $quotes): void
-    {
         $this->kinds[$path] = $kind;
-        if ($span !== null) {
-            $this->spans[$path] = $span;
-        }
+        $this->spans[$path] = [$start, $end];
         if ($quotes > 0) {
             $this->quotes[$path] = $quotes;
         }
+        $this->parents[$path] = '';
     }
 
     public function node(string $path): ?Node
@@ -150,9 +149,9 @@ final class Layout
 
     public function markerColumn(string $path): ?int
     {
-        $kind = $this->kinds[$path] ?? null;
+        $kind = $this->kind($path);
         $quotes = $this->quotes[$path] ?? 0;
-        $start = $this->spans[$path][0] ?? null;
+        $start = $this->startOffset($path);
         if ($start === null || !in_array($kind, [NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote], true)) {
             return null;
         }
@@ -163,12 +162,12 @@ final class Layout
     public function contentColumn(string $path): ?int
     {
         $quotes = $this->quotes[$path] ?? 0;
-        $start = $this->spans[$path][0] ?? null;
+        $start = $this->startOffset($path);
         if ($start === null) {
             return null;
         }
         $end = $this->lineEnd($start);
-        $content = match ($this->kinds[$path] ?? null) {
+        $content = match ($this->kind($path)) {
             NodeType::ListItem => $this->itemContent($start, $end),
             NodeType::DefinitionDescription => $this->s[$start] === ':' && ($this->s[$start + 1] ?? '') !== ':'
                 ? $this->afterSpace($start + 1, $end, 1) : -1,
@@ -193,8 +192,8 @@ final class Layout
     public function blankLinesAfter(string $path): int
     {
         $quotes = $this->quotes[$path] ?? 0;
-        $end = $this->spans[$path][1] ?? null;
-        $limit = $this->spans[$this->parents[$path] ?? ''][1] ?? strlen($this->s);
+        $end = $this->endOffset($path);
+        $limit = $this->endOffset($this->parents[$path] ?? '') ?? strlen($this->s);
         if ($end === null) {
             return 0;
         }
@@ -222,8 +221,8 @@ final class Layout
      */
     public function sourceFormat(string $path): ?string
     {
-        $start = $this->spans[$path][0] ?? null;
-        if ($start === null || ($this->kinds[$path] ?? null) !== NodeType::Table) {
+        $start = $this->startOffset($path);
+        if ($start === null || $this->kind($path) !== NodeType::Table) {
             return null;
         }
         $at = $start;
