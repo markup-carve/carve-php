@@ -39,12 +39,12 @@ final class Details
             '1',
             ['title', 'body'],
             matcher: ['form' => 'div', 'name' => $source],
-            transform: static function (Claim $claim) use ($name): ?Node {
+            transform: new EngineTransform(static function (Claim $claim) use ($name): ?Node {
                 if ($claim->form !== 'div') {
                     return null;
                 }
-                $title = PlainText::nodes($claim->node->f['title'] ?? []);
-                $body = $claim->node->children ?? [];
+                $title = PlainText::nodes($claim->engineNode->f['title'] ?? []);
+                $body = $claim->engineNode->children ?? [];
                 $node = new Node('block_extension', []);
                 $node->f['name'] = $name;
                 $node->f['version'] = '1';
@@ -52,9 +52,9 @@ final class Details
                 $node->f['fallback'] = self::titledFallback($title, $body);
 
                 return $node;
-            },
-            renderer: $render,
-            buildTimeRenderer: $static,
+            }),
+            renderer: new EngineRenderer($render),
+            buildTimeRenderer: new EngineRenderer($static),
         );
     }
 

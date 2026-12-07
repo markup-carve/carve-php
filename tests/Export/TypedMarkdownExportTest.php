@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -263,11 +264,17 @@ final class TypedMarkdownExportTest extends TestCase
     {
         $transform = static function (Claim $claim): Node {
             $node = new Node('inline_extension', []);
-            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
+            $fallback = $claim->engineNode->children ?? [];
+            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
 
             return $node;
         };
-        $definition = new ExtensionDefinition('x.wiki', '1', matcher: ['form' => 'inline', 'name' => 'wiki'], transform: $transform);
+        $definition = new ExtensionDefinition(
+            'x.wiki',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'wiki'],
+            transform: new EngineTransform($transform),
+        );
         $typed = $definition->withExporter(
             'markdown',
             static fn (InlineExtension $node, ExportHost $host): string => '[[' . $node->name . '|' . $host->fallback() . ']]',

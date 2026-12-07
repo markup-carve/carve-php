@@ -218,9 +218,9 @@ final class ColorSwatch
                 '1',
                 ['value'],
                 matcher: ['form' => 'inline', 'name' => 'color'],
-                transform: self::transform(...),
-                renderer: $render,
-                buildTimeRenderer: $render,
+                transform: new EngineTransform(self::transform(...)),
+                renderer: new EngineRenderer($render),
+                buildTimeRenderer: new EngineRenderer($render),
             ),
         ]);
     }
@@ -233,7 +233,7 @@ final class ColorSwatch
         if ($claim->form !== 'inline') {
             return null;
         }
-        $children = $claim->node->children ?? [];
+        $children = $claim->engineNode->children ?? [];
         // C2-X-074: every `:color[value]` is claimed; a value that is no color writes the fallback.
         $value = self::safeColor(self::textOf($children)) ?? Support::trim(self::textOf($children));
         $node = new Node('inline_extension', []);

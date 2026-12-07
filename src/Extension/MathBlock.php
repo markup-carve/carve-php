@@ -36,9 +36,9 @@ final class MathBlock
                 'carve.mathBlock',
                 '1',
                 matcher: ['form' => 'fence', 'name' => $language],
-                transform: self::transform(...),
-                renderer: $render,
-                buildTimeRenderer: $static,
+                transform: new EngineTransform(self::transform(...)),
+                renderer: new EngineRenderer($render),
+                buildTimeRenderer: $static === null ? null : new EngineRenderer($static),
             ),
         ]);
     }
@@ -54,8 +54,8 @@ final class MathBlock
         $node = new Node('block_extension', []);
         $node->f['name'] = 'carve.mathBlock';
         $node->f['version'] = '1';
-        $node->f['payload'] = [['format' => 'application/x-tex', 'value' => PlainText::str($claim->node->f['value'] ?? '')]];
-        $node->f['fallback'] = [FencedRender::bareFallback($claim->node)];
+        $node->f['payload'] = [['format' => 'application/x-tex', 'value' => PlainText::str($claim->engineNode->f['value'] ?? '')]];
+        $node->f['fallback'] = [FencedRender::bareFallback($claim->engineNode)];
 
         return $node;
     }

@@ -81,9 +81,9 @@ final class FencedRender
                 self::name($word),
                 '1',
                 matcher: ['form' => 'fence', 'name' => $word],
-                transform: self::transform(...),
-                renderer: $render,
-                buildTimeRenderer: $static,
+                transform: new EngineTransform(self::transform(...)),
+                renderer: new EngineRenderer($render),
+                buildTimeRenderer: $static === null ? null : new EngineRenderer($static),
             );
         }
 
@@ -102,8 +102,8 @@ final class FencedRender
         $node->f['name'] = self::name($claim->name);
         $node->f['version'] = '1';
         $node->f['props'] = ['language' => $claim->name];
-        $node->f['payload'] = [['format' => 'text/plain', 'value' => PlainText::str($claim->node->f['value'] ?? '')]];
-        $node->f['fallback'] = [self::bareFallback($claim->node)];
+        $node->f['payload'] = [['format' => 'text/plain', 'value' => PlainText::str($claim->engineNode->f['value'] ?? '')]];
+        $node->f['fallback'] = [self::bareFallback($claim->engineNode)];
 
         return $node;
     }

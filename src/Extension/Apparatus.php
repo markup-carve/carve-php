@@ -250,7 +250,9 @@ final class Apparatus
      */
     public static function directiveDefinition(string $name, Closure $render): ExtensionDefinition
     {
-        return new ExtensionDefinition($name, '1', ['body'], renderer: $render, buildTimeRenderer: $render);
+        $renderer = new EngineRenderer($render);
+
+        return new ExtensionDefinition($name, '1', ['body'], renderer: $renderer, buildTimeRenderer: $renderer);
     }
 
     /**

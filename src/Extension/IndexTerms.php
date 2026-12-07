@@ -55,7 +55,7 @@ final class IndexTerms
             '1',
             ['term'],
             matcher: ['form' => 'inline', 'name' => 'index'],
-            transform: static function (Claim $claim): ?Node {
+            transform: new EngineTransform(static function (Claim $claim): ?Node {
                 if ($claim->form !== 'inline') {
                     return null;
                 }
@@ -63,15 +63,15 @@ final class IndexTerms
                 $node = new Node('inline_extension', []);
                 $node->f['name'] = self::MARKER;
                 $node->f['version'] = '1';
-                if (($claim->node->children ?? []) !== []) {
-                    $node->f['slots'] = ['term' => $claim->node->children];
+                if (($claim->engineNode->children ?? []) !== []) {
+                    $node->f['slots'] = ['term' => $claim->engineNode->children];
                 }
                 $node->f['fallback'] = [];
 
                 return $node;
-            },
-            renderer: self::renderMarker(...),
-            buildTimeRenderer: self::renderMarker(...),
+            }),
+            renderer: new EngineRenderer(self::renderMarker(...)),
+            buildTimeRenderer: new EngineRenderer(self::renderMarker(...)),
         );
     }
 

@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,9 +38,9 @@ final class HostHelpersTest extends TestCase
     public function testPlainTextAgreesWithTheRenderHost(): void
     {
         $seen = [];
-        $renderer = static function (Node $node, RenderHost $host) use (&$seen): string {
-            $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-            $seen[] = [($host->plainText)($fallback), Engine::plainText($fallback)];
+        $renderer = static function (InlineExtension $node, RenderHost $host) use (&$seen): string {
+            $fallback = $node->fallback ?? [];
+            $seen[] = [($host->plainText)($fallback), Carve::plainText($fallback)];
 
             return '';
         };
@@ -48,13 +48,14 @@ final class HostHelpersTest extends TestCase
             'shop.product',
             '1',
             matcher: ['form' => 'inline', 'name' => 'product'],
-            transform: static function (Claim $claim): Node {
+            // An engine transform: the claimed content holds `:color[]`, which a readonly fallback refuses (C2-X-022).
+            transform: new EngineTransform(static function (Claim $claim): Node {
                 $node = new Node('inline_extension', []);
-                $fallback = $claim->node->children ?? [];
+                $fallback = $claim->engineNode->children ?? [];
                 $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
 
                 return $node;
-            },
+            }),
             renderer: Closure::fromCallable($renderer),
         );
         Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ...Opts::render(['extensions' => [$definition]]));

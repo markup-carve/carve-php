@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
@@ -26,18 +27,18 @@ final class ExtensionExportTest extends TestCase
             'media.embed',
             '1',
             matcher: ['form' => 'inline', 'name' => 'embed'],
-            transform: static function (Claim $claim): Node {
+            transform: new EngineTransform(static function (Claim $claim): Node {
                 $node = new Node('inline_extension', []);
                 $node->f = [
                     'name' => 'media.embed',
                     'version' => '1',
                     'props' => [],
                     'slots' => [],
-                    'fallback' => $claim->node->children ?? [],
+                    'fallback' => $claim->engineNode->children ?? [],
                 ];
 
                 return $node;
-            },
+            }),
         );
     }
 
@@ -47,18 +48,18 @@ final class ExtensionExportTest extends TestCase
             'media.card',
             '1',
             matcher: ['form' => 'div', 'name' => 'card'],
-            transform: static function (Claim $claim): Node {
+            transform: new EngineTransform(static function (Claim $claim): Node {
                 $node = new Node('block_extension', []);
                 $node->f = [
                     'name' => 'media.card',
                     'version' => '1',
                     'props' => [],
                     'slots' => [],
-                    'fallback' => $claim->node->children ?? [],
+                    'fallback' => $claim->engineNode->children ?? [],
                 ];
 
                 return $node;
-            },
+            }),
         );
     }
 
@@ -93,7 +94,7 @@ final class ExtensionExportTest extends TestCase
             'media.youtube',
             '1',
             matcher: ['form' => 'inline', 'name' => 'youtube'],
-            transform: static function (Claim $claim) use ($url): Node {
+            transform: new EngineTransform(static function (Claim $claim) use ($url): Node {
                 $node = new Node('inline_extension', []);
                 $node->f = [
                     'name' => 'media.youtube',
@@ -104,7 +105,7 @@ final class ExtensionExportTest extends TestCase
                 ];
 
                 return $node;
-            },
+            }),
         );
         $definition = $definition
             ->withExporter('markdown', static fn (Node $node, ExportHost $host): string => '[YouTube](' . $url . ')')

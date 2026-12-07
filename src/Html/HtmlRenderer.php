@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
-use UnexpectedValueException;
 
 /**
  * Renders a resolved tree to an HTML fragment (C2-H). Block elements and their layout live here,
@@ -2328,13 +2327,7 @@ final class HtmlRenderer
         if ($renderer !== null) {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             try {
-                /** @var mixed $html */
-                $html = $renderer($node, $this->host($depth, $captioned));
-                if (!is_string($html)) {
-                    throw new UnexpectedValueException('renderer returned a value that is not a string');
-                }
-
-                return $html;
+                return $this->host($depth, $captioned)->renderNode($renderer, $node);
             } catch (Throwable $error) {
                 $this->log->rendererFailed($node, $error);
             }

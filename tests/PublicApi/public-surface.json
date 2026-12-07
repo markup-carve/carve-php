@@ -4589,19 +4589,34 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $node, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n))",
+            "__construct(string $form, string $name, MarkupCarve\\Carve\\Node $engineNode, array $source, Closure $sourceName, Closure $divSource, array $texts = array (\n))",
+            "apply(MarkupCarve\\Carve\\Extension\\ClaimTransform $transform): ?MarkupCarve\\Carve\\Node",
             "copyNode(): MarkupCarve\\Carve\\Node",
-            "engineOf(MarkupCarve\\Carve\\Ast\\Node $node): MarkupCarve\\Carve\\Node",
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
             "readonly Closure $divSource",
             "readonly Closure $sourceName",
-            "readonly MarkupCarve\\Carve\\Node $node",
+            "readonly MarkupCarve\\Carve\\Node $engineNode",
             "readonly array $source",
             "readonly string $form",
             "readonly string $name"
         ]
+    },
+    "MarkupCarve\\Carve\\Extension\\ClaimTransform": {
+        "kind": "interface",
+        "modifiers": [
+            "abstract"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "abstract transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node"
+        ],
+        "properties": []
     },
     "MarkupCarve\\Carve\\Extension\\CodeCallouts": {
         "kind": "class",
@@ -4705,17 +4720,17 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $name, string $version, array $slots = array (\n), ?array $matcher = NULL, ?array $parent = NULL, ?Closure $transform = NULL, ?Closure $renderer = NULL, ?Closure $buildTimeRenderer = NULL, ?array $semanticKeys = NULL, ?array $quotes = NULL, ?Closure $documentTransform = NULL, array $exporters = array (\n), ?string $apostrophe = NULL)",
-            "withBuildTimeRenderer(Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
+            "__construct(string $name, string $version, array $slots = array (\n), ?array $matcher = NULL, ?array $parent = NULL, MarkupCarve\\Carve\\Extension\\ClaimTransform|Closure|null $transform = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $renderer = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $buildTimeRenderer = NULL, ?array $semanticKeys = NULL, ?array $quotes = NULL, ?Closure $documentTransform = NULL, array $exporters = array (\n), ?string $apostrophe = NULL)",
+            "withBuildTimeRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withExporter(string $target, Closure $exporter): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "withRenderer(Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
+            "withRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withoutRenderers(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": [
-            "readonly ?Closure $buildTimeRenderer",
             "readonly ?Closure $documentTransform",
-            "readonly ?Closure $renderer",
-            "readonly ?Closure $transform",
+            "readonly ?MarkupCarve\\Carve\\Extension\\ClaimTransform $transform",
+            "readonly ?MarkupCarve\\Carve\\Extension\\NodeRenderer $buildTimeRenderer",
+            "readonly ?MarkupCarve\\Carve\\Extension\\NodeRenderer $renderer",
             "readonly ?array $matcher",
             "readonly ?array $parent",
             "readonly ?array $quotes",
@@ -4950,6 +4965,21 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Extension\\NodeRenderer": {
+        "kind": "interface",
+        "modifiers": [
+            "abstract"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "abstract render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\Extension\\RenderHost": {
         "kind": "class",
         "modifiers": [
@@ -4968,6 +4998,7 @@
             "forTyped(MarkupCarve\\Carve\\Json\\TypedNodeMap $map): MarkupCarve\\Carve\\Extension\\RenderHost",
             "isUrlAllowed(string $url): bool",
             "label(string $key, string $default = ''): string",
+            "renderNode(MarkupCarve\\Carve\\Extension\\NodeRenderer $renderer, MarkupCarve\\Carve\\Node $node): string",
             "static escapeAttribute(string $value): string",
             "static escapeText(string $value): string",
             "typedMap(): MarkupCarve\\Carve\\Json\\TypedNodeMap"

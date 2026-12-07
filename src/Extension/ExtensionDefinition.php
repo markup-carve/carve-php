@@ -14,20 +14,11 @@ use MarkupCarve\Carve\OptionError;
  */
 final class ExtensionDefinition
 {
-    /**
-     * @var (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null
-     */
-    public readonly ?Closure $transform;
+    public readonly ?ClaimTransform $transform;
 
-    /**
-     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
-     */
-    public readonly ?Closure $renderer;
+    public readonly ?NodeRenderer $renderer;
 
-    /**
-     * @var (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null
-     */
-    public readonly ?Closure $buildTimeRenderer;
+    public readonly ?NodeRenderer $buildTimeRenderer;
 
     /**
      * @var (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null
@@ -45,9 +36,11 @@ final class ExtensionDefinition
      * @param array<string> $slots The slot names in declaration order.
      * @param array{form: string, name: string}|null $matcher `form` is `div`, `fence`, `inline` or `leaf`.
      * @param array{name: string, slot: string}|null $parent
-     * @param (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null $transform
-     * @param (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null $renderer
-     * @param (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null $buildTimeRenderer
+     * @param \MarkupCarve\Carve\Extension\ClaimTransform|\Closure|null $transform A closure has the shape of
+     *   `ClaimTransform::transform()`.
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure|null $renderer A closure has the shape of
+     *   `NodeRenderer::render()`.
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure|null $buildTimeRenderer
      * @param array<array{0: string, 1: string|null}>|null $semanticKeys Provisional (carve-js#5060): the semantic span keys
      *   from inside out, each with the attribute a value maps to; holds `abbr`, `time` and `kbd` and replaces their order
      *   (C2-H-075).
@@ -66,18 +59,18 @@ final class ExtensionDefinition
         public readonly array $slots = [],
         public readonly ?array $matcher = null,
         public readonly ?array $parent = null,
-        ?Closure $transform = null,
-        ?Closure $renderer = null,
-        ?Closure $buildTimeRenderer = null,
+        ClaimTransform|Closure|null $transform = null,
+        NodeRenderer|Closure|null $renderer = null,
+        NodeRenderer|Closure|null $buildTimeRenderer = null,
         public readonly ?array $semanticKeys = null,
         public readonly ?array $quotes = null,
         ?Closure $documentTransform = null,
         array $exporters = [],
         public readonly ?string $apostrophe = null,
     ) {
-        $this->transform = TypedCallbacks::transform($transform);
-        $this->renderer = TypedCallbacks::renderer($renderer);
-        $this->buildTimeRenderer = TypedCallbacks::renderer($buildTimeRenderer);
+        $this->transform = $transform instanceof Closure ? new ClosureTransform($transform) : $transform;
+        $this->renderer = self::renderer($renderer);
+        $this->buildTimeRenderer = self::renderer($buildTimeRenderer);
         $this->documentTransform = TypedCallbacks::documentTransform($documentTransform);
         $this->exporters = array_map(TypedCallbacks::exporter(...), $exporters);
     }
@@ -85,11 +78,11 @@ final class ExtensionDefinition
     /**
      * The same registration with a renderer.
      *
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $renderer
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure $renderer A closure has the shape of `NodeRenderer::render()`.
      *
      * @return self
      */
-    public function withRenderer(Closure $renderer): self
+    public function withRenderer(NodeRenderer|Closure $renderer): self
     {
         return new self(
             $this->name,
@@ -131,9 +124,9 @@ final class ExtensionDefinition
     /**
      * Register the renderer used only in static mode (C2-X-052).
      *
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $renderer
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure $renderer A closure has the shape of `NodeRenderer::render()`.
      */
-    public function withBuildTimeRenderer(Closure $renderer): self
+    public function withBuildTimeRenderer(NodeRenderer|Closure $renderer): self
     {
         return new self(
             $this->name,
@@ -184,5 +177,13 @@ final class ExtensionDefinition
             $exporters,
             $this->apostrophe,
         );
+    }
+
+    /**
+     * @phpstan-return ($renderer is null ? null : \MarkupCarve\Carve\Extension\NodeRenderer)
+     */
+    private static function renderer(NodeRenderer|Closure|null $renderer): ?NodeRenderer
+    {
+        return $renderer instanceof Closure ? new ClosureRenderer($renderer) : $renderer;
     }
 }

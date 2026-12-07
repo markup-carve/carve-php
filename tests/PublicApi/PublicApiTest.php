@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Engine;
@@ -22,7 +25,6 @@ use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Layout\LayoutError;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
@@ -340,18 +342,16 @@ final class PublicApiTest extends TestCase
                         '1',
                         ['caption'],
                         matcher: ['form' => 'fence', 'name' => 'embed'],
-                        transform: static function (Claim $claim): Node {
-                            $node = new Node('block_extension', []);
-                            $node->f['name'] = 'media.embed';
-                            $node->f['version'] = '1';
-                            $node->f['slots'] = ['caption' => []];
-                            $node->f['props'] = ['url' => trim($claim->source['body'] ?? '')];
-                            $node->f['fallback'] = [$claim->copyNode()];
-
-                            return $node;
-                        },
-                        renderer: static function (Node $node, RenderHost $host): string {
-                            $props = $node->f['props'] ?? [];
+                        transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                            children: [],
+                            name: 'media.embed',
+                            version: '1',
+                            props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                            slots: new NodeSlots(['caption' => []]),
+                            fallback: [$claim->typedNode()],
+                        ),
+                        renderer: static function (BlockExtension $node, RenderHost $host): string {
+                            $props = json_decode($node->props->json ?? '{}', true);
                             $url = is_array($props) && is_string($props['url'] ?? null) ? $props['url'] : '';
 
                             return '<iframe src="' . RenderHost::escapeAttribute($url) . '"></iframe>';

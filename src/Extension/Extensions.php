@@ -320,7 +320,7 @@ final class Extensions
             if ($transform === null || $claim === null) {
                 continue;
             }
-            $transformed = $transform($claim);
+            $transformed = $claim->apply($transform);
             if ($transformed === null) {
                 continue;
             }
@@ -619,12 +619,12 @@ final class Extensions
     private function attach(Node $node, Claim $claim): void
     {
         $node->f['source'] = $claim->source;
-        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->node) : $claim->node->attrs();
+        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->engineNode) : $claim->engineNode->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }
-        $node->start = $claim->node->start;
-        $node->end = $claim->node->end;
+        $node->start = $claim->engineNode->start;
+        $node->end = $claim->engineNode->end;
     }
 
     /**

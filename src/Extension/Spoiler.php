@@ -20,14 +20,14 @@ final class Spoiler
             'carve.spoiler',
             '1',
             matcher: ['form' => 'inline', 'name' => 'spoiler'],
-            transform: self::transform(...),
-            renderer: static fn (Node $node, RenderHost $host): string => self::span($node, $host, ['spoiler']),
+            transform: new EngineTransform(self::transform(...)),
+            renderer: new EngineRenderer(static fn (Node $node, RenderHost $host): string => self::span($node, $host, ['spoiler'])),
             // Hiding means nothing offline, so static output is revealed.
-            buildTimeRenderer: static fn (Node $node, RenderHost $host): string => self::span(
+            buildTimeRenderer: new EngineRenderer(static fn (Node $node, RenderHost $host): string => self::span(
                 $node,
                 $host,
                 ['spoiler', 'spoiler-revealed'],
-            ),
+            )),
         );
         $block = Details::definition(
             'carve.spoilerBlock',
@@ -52,7 +52,7 @@ final class Spoiler
         if ($claim->form !== 'inline') {
             return null;
         }
-        $children = $claim->node->children ?? [];
+        $children = $claim->engineNode->children ?? [];
         $node = new Node('inline_extension', []);
         $node->f['name'] = 'carve.spoiler';
         $node->f['version'] = '1';

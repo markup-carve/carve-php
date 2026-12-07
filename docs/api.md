@@ -2117,16 +2117,28 @@ Interface. Provisional (extensions.md: the extension host may change in 0.2.x). 
 
 Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qualified name and version, the slots in the order of its declaration, an optional matcher with its transform (C2-X-005 to C2-X-015), the slot of the extension that alone may hold it, and an optional renderer, which is trusted host code (C2-X-034).
 
-- `withRenderer(Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
+- `withRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
 - `withoutRenderers(): ExtensionDefinition`: The same registration without its renderers, so its nodes write the fallback (C2-X-035).
-- `withBuildTimeRenderer(Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
+- `withBuildTimeRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
 - `withExporter(string $target, Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
 
 ### `MarkupCarve\Carve\Extension\Claim`
 
 Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, C2-X-011).
 
-- `typedNode(): Node`: The claimed node as a readonly node, for a transform that builds readonly nodes and returns one.
+- `typedNode(): Node`: The claimed core node.
+
+### `MarkupCarve\Carve\Extension\ClaimTransform`
+
+Interface. C2-X-005 to C2-X-016: turns the core node a matcher claims into an extension node, or declines with null.
+
+- `transform(Claim $claim): ?Node`
+
+### `MarkupCarve\Carve\Extension\NodeRenderer`
+
+Interface. C2-X-033, C2-X-034: writes the HTML of a registered extension node. The output is trusted host HTML.
+
+- `render(Node $node, RenderHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\RenderHost`
 

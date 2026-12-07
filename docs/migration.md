@@ -321,11 +321,15 @@ render option and `parse()` throws `OptionError` for it.
 
 ### Extensions
 
-- Callbacks receive readonly nodes when they declare a readonly type: a renderer `(BlockExtension $node, RenderHost
-  $host)`, an exporter, a document transform `(Document $view): Document` and the `codeBlockRenderer` option. An
-  untyped callback receives readonly nodes too.
-- A matcher transform reads the claimed node with `Claim::typedNode()` and may return a readonly node. The claimed
-  nodes it keeps retain their source positions. `Claim::copyNode()` is internal.
+- Renderers and matcher transforms are typed by two interfaces: `NodeRenderer::render(Node $node, RenderHost $host):
+  string` and `ClaimTransform::transform(Claim $claim): ?Node`, both on readonly nodes. `ExtensionDefinition`,
+  `withRenderer()`, `withBuildTimeRenderer()` and `Renderers` take an implementation or a closure of the same shape.
+  A renderer or transform always receives readonly nodes: a closure that declares the 0.2.0 engine node fails as a
+  renderer and is reported as `extension-renderer-failed`, and a transform must return a readonly node or null.
+- Exporters, document transforms `(Document $view): Document` and the `codeBlockRenderer` option receive readonly
+  nodes when they declare a readonly type or none.
+- A matcher transform reads the claimed node with `Claim::typedNode()`. The claimed nodes it keeps retain their source
+  positions. `Claim::copyNode()` and the engine node of a claim are internal.
 - The `RenderHost` helpers (`blocks`, `inlines`, `plainText`) take the readonly nodes the callback received.
   `RenderHost::attributes()` takes a readonly node and an optional element name; `RenderHost::attribute()` is new and
   writes one escaped attribute value with the render's id prefix applied.

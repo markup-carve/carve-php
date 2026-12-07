@@ -17,23 +17,35 @@ final class Claim
     private ?TypedNodeMap $map = null;
 
     /**
+     * @internal
+     *
      * @param string $form `div`, `fence`, `inline` or `leaf`.
      * @param string $name The source name.
-     * @param \MarkupCarve\Carve\Node $node The claimed core node.
+     * @param \MarkupCarve\Carve\Node $engineNode The claimed core node. @internal Hosts read `typedNode()`.
      * @param array<string, string> $source The source record (C2-X-024).
-     * @param \Closure(\MarkupCarve\Carve\Node): ?string $sourceName The source name of a div in the body.
+     * @param \Closure(\MarkupCarve\Carve\Node): ?string $sourceName The source name of a div in the body. @internal
      * @param \Closure(\MarkupCarve\Carve\Node, string): array<string, string> $divSource The source record of a div.
      * @param array<string, string> $texts The source texts by file, for the positions of `typedNode()`.
      */
     public function __construct(
         public readonly string $form,
         public readonly string $name,
-        public readonly Node $node,
+        public readonly Node $engineNode,
         public readonly array $source,
         public readonly Closure $sourceName,
         public readonly Closure $divSource,
         private readonly array $texts = [],
     ) {
+    }
+
+    /**
+     * The claimed core node.
+     */
+    public function typedNode(): TypedNode
+    {
+        $this->map ??= new TypedNodeMap($this->texts, true);
+
+        return $this->map->typed($this->engineNode);
     }
 
     /**
@@ -45,24 +57,21 @@ final class Claim
      */
     public function copyNode(): Node
     {
-        return Extensions::copy($this->node);
+        return Extensions::copy($this->engineNode);
     }
 
     /**
-     * The claimed node as a readonly node, for a transform that builds readonly nodes and returns one.
+     * @internal The engine form of what a transform returns for this claim; the claimed nodes it keeps are copies.
      */
-    public function typedNode(): TypedNode
+    public function apply(ClaimTransform $transform): ?Node
     {
-        $this->map ??= new TypedNodeMap($this->texts, true);
-
-        return $this->map->typed($this->node);
-    }
-
-    /**
-     * @internal The engine form of the readonly node a transform returns; the claimed nodes it keeps are copies.
-     */
-    public function engineOf(TypedNode $node): Node
-    {
+        if ($transform instanceof EngineTransform) {
+            return $transform->transformEngine($this);
+        }
+        $node = $transform->transform($this);
+        if ($node === null) {
+            return null;
+        }
         $this->map ??= new TypedNodeMap($this->texts, true);
 
         return $this->map->engineOf($node);

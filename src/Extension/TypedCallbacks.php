@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
@@ -16,9 +15,10 @@ use ReflectionType;
 use ReflectionUnionType;
 
 /**
- * Host callbacks get readonly nodes (`MarkupCarve\Carve\Ast`): each is wrapped once, when it is registered, in one the
- * engine calls with its own nodes. Only a callback that declares the internal engine node is kept as it is; the
- * built-in extensions do.
+ * Exporters, document transforms and the code-block renderer get readonly nodes (`MarkupCarve\Carve\Ast`): each is
+ * wrapped once, when it is registered, in one the engine calls with its own nodes. Only a callback that declares the
+ * internal engine node is kept as it is; the built-in extensions do. Renderers and transforms are typed by
+ * `NodeRenderer` and `ClaimTransform` instead.
  *
  * @internal
  */
@@ -28,24 +28,6 @@ final class TypedCallbacks
      * @var string
      */
     private const ENGINE_NODE = Node::class;
-
-    /**
-     * A renderer or build-time renderer: `(node, RenderHost): string`.
-     *
-     * @phpstan-return ($callback is null ? null : \Closure)
-     */
-    public static function renderer(?Closure $callback): ?Closure
-    {
-        if ($callback === null || !self::takesTypedNode($callback)) {
-            return $callback;
-        }
-
-        return static function (Node $node, RenderHost $host) use ($callback): mixed {
-            $map = $host->typedMap();
-
-            return $callback($map->typed($node), $host->forTyped($map));
-        };
-    }
 
     /**
      * An exporter: `(node, ExportHost): string`.
@@ -104,25 +86,6 @@ final class TypedCallbacks
         };
     }
 
-    /**
-     * A matcher transform: `(Claim): ?Node`. The readonly node it returns is read back into an engine node; it reads the
-     * claimed node with `Claim::typedNode()`, and the claimed nodes it keeps become copies (C2-X-016).
-     *
-     * @phpstan-return ($callback is null ? null : \Closure)
-     */
-    public static function transform(?Closure $callback): ?Closure
-    {
-        if ($callback === null || self::isOwn($callback) || self::onlyEngineNode((new ReflectionFunction($callback))->getReturnType())) {
-            return $callback;
-        }
-
-        return static function (Claim $claim) use ($callback): mixed {
-            $result = $callback($claim);
-
-            return $result instanceof TypedNode ? $claim->engineOf($result) : $result;
-        };
-    }
-
     private static function takesTypedNode(Closure $callback): bool
     {
         if (self::isOwn($callback)) {
@@ -139,22 +102,6 @@ final class TypedCallbacks
     private static function isOwn(Closure $callback): bool
     {
         return (new ReflectionFunction($callback))->getClosureScopeClass()?->getName() === self::class;
-    }
-
-    /**
-     * A return type that admits no readonly node: the engine node, optionally nullable.
-     */
-    private static function onlyEngineNode(?ReflectionType $type): bool
-    {
-        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
-        foreach ($types as $member) {
-            $null = $member instanceof ReflectionNamedType && $member->getName() === 'null';
-            if (!$null && !self::namesEngineNode($member)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static function namesEngineNode(?ReflectionType $type): bool

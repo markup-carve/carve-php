@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineRenderer;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
@@ -30,7 +32,8 @@ use ReflectionClassConstant;
 use ReflectionFunction;
 
 /**
- * Host callbacks that declare readonly nodes receive them; callbacks that declare engine nodes keep receiving those.
+ * Host callbacks receive readonly nodes. Renderers and transforms take them whatever they declare; exporters, document
+ * transforms and the code-block renderer still keep a callback that declares the engine node as it is.
  */
 final class TypedCallbacksTest extends TestCase
 {
@@ -41,13 +44,12 @@ final class TypedCallbacksTest extends TestCase
             'shop.product',
             '1',
             matcher: ['form' => 'inline', 'name' => 'product'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $fallback = $claim->node->children ?? [];
-                $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
-
-                return $node;
-            },
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'shop.product',
+                version: '1',
+                fallback: self::inlineContent($claim),
+            ),
             renderer: static function (InlineExtension $node, RenderHost $host) use (&$seen): string {
                 $seen[] = [($host->plainText)($node->fallback ?? []), Carve::plainText($node->fallback ?? [])];
 
@@ -91,12 +93,12 @@ final class TypedCallbacksTest extends TestCase
             'carve.card',
             '1',
             matcher: ['form' => 'div', 'name' => 'card'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('block_extension', []);
-                $node->f = ['name' => 'carve.card', 'version' => '1', 'slots' => [], 'props' => [], 'fallback' => [$claim->copyNode()]];
-
-                return $node;
-            },
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [],
+                name: 'carve.card',
+                version: '1',
+                fallback: [$claim->typedNode()],
+            ),
         ))->withExporter(
             'markdown',
             static fn (BlockExtension $node, ExportHost $host): string => 'CARD ' . count($node->fallback ?? []) . "\n",
@@ -122,21 +124,24 @@ final class TypedCallbacksTest extends TestCase
         self::assertSame('<pre data-lang="php">4</pre>', $code);
     }
 
-    public function testEngineCallbacksStayAsTheyAre(): void
+    public function testARendererThatDeclaresTheEngineNodeFailsAndTheFallbackIsWritten(): void
     {
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
             matcher: ['form' => 'inline', 'name' => 'y'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $node->f = ['name' => 'x.y', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
-
-                return $node;
-            },
-            renderer: static fn (Node $node, RenderHost $host): string => '<i>' . ($host->inlines)($node->f['fallback'] ?? []) . '</i>',
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'x.y',
+                version: '1',
+                fallback: self::inlineContent($claim),
+            ),
+            renderer: static fn (Node $node, RenderHost $host): string => '<i>' . ($host->inlines)($node->children ?? []) . '</i>',
         );
-        self::assertSame('<p><i>a</i></p>', Carve::render(":y[a]\n", new Options(extensions: [$definition])));
+        $result = Carve::renderWithDiagnostics(":y[a]\n", new Options(extensions: [$definition]));
+
+        self::assertSame('<p>a</p>', $result->html);
+        self::assertContains('extension-renderer-failed', array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
         self::assertInstanceOf(Paragraph::class, Carve::parse(":y[a]\n", new Options(extensions: [$definition]))->children[0]);
     }
 
@@ -206,15 +211,18 @@ final class TypedCallbacksTest extends TestCase
         $names = array_keys((new ReflectionClassConstant(Standard::class, 'DEFINITION_METHODS'))->getValue());
         foreach ($names as $name) {
             foreach (Standard::definitions($name) ?? [] as $definition) {
-                $callbacks = [
-                    $definition->transform,
-                    $definition->renderer,
-                    $definition->buildTimeRenderer,
-                    $definition->documentTransform,
-                    ...array_values($definition->exporters),
+                foreach ([$definition->renderer, $definition->buildTimeRenderer] as $renderer) {
+                    self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
+                }
+                $standard = [
                     Standard::renderer($definition->name, RenderMode::Interactive),
                     Standard::renderer($definition->name, RenderMode::Static),
                 ];
+                foreach ($standard as $renderer) {
+                    self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
+                }
+                self::assertTrue($definition->transform === null || $definition->transform instanceof EngineTransform, $definition->name);
+                $callbacks = [$definition->documentTransform, ...array_values($definition->exporters)];
                 foreach (array_filter($callbacks) as $callback) {
                     $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
                     self::assertNotSame(TypedCallbacks::class, $scope, $definition->name);
@@ -306,5 +314,15 @@ final class TypedCallbacksTest extends TestCase
         );
 
         self::assertSame('<p><i>a</i></p>', Carve::render(":y[b]\n", new Options(extensions: [$definition])));
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function inlineContent(Claim $claim): array
+    {
+        $core = $claim->typedNode();
+
+        return $core instanceof InlineExtension ? $core->children : [];
     }
 }
