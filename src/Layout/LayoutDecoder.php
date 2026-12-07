@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use BackedEnum;
+use Closure;
+
 /**
  * Reads a layout record array, as the builders and `LayoutReader` give it, into `Layout`.
  *
@@ -64,8 +67,6 @@ final class LayoutDecoder
     /**
      * @param array<mixed> $entry
      * @param string $at
-     *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
      */
     private function node(array $entry, string $at): LayoutNode
     {
@@ -122,7 +123,7 @@ final class LayoutDecoder
      *
      * @return TEnum|null
      */
-    private function enum(array $entry, string $key, string $at, \Closure $from): ?\BackedEnum
+    private function enum(array $entry, string $key, string $at, Closure $from): ?BackedEnum
     {
         if (!isset($entry[$key])) {
             return null;
