@@ -1489,12 +1489,6 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Cannot call method bindTo\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: ../../src/Lint/DataRules.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:reportValues\(\) should return array\<string, int\|string\> but returns array\<int\|string\>\.$#'
 			identifier: return.type
 			count: 1
@@ -1704,11 +1698,6 @@ parameters:
 			count: 1
 			path: ../../src/Lint/DataRules.php
 
-		-
-			message: '#^Trying to invoke mixed but it''s not a callable\.$#'
-			identifier: callable.nonCallable
-			count: 2
-			path: ../../src/Lint/DataRules.php
 
 		-
 			message: '#^Possibly invalid array key type mixed\.$#'

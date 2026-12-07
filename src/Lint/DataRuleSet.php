@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use Closure;
+use LogicException;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -60,6 +62,11 @@ final class DataRuleSet
      */
     private array $plans = [];
 
+    /**
+     * @var array<string, \Closure> The factory of each generated rule file, by file name.
+     */
+    private array $ruleFactories = [];
+
     private function __construct()
     {
         $file = dirname(__DIR__, 2) . '/spec/data/lint-model.json';
@@ -102,6 +109,25 @@ final class DataRuleSet
     public function planFor(Context $context): ActiveRulePlan
     {
         return $this->plans[DataRulePlan::activeKey($this->rules, $context)] ??= new ActiveRulePlan($this, $context);
+    }
+
+    /**
+     * The unbound factory of a generated rule file; each interpreter binds it to itself. A file is loaded once, so
+     * a run without opcache does not compile it again.
+     *
+     * @throws \LogicException
+     */
+    public function ruleFactory(string $file): Closure
+    {
+        if (!isset($this->ruleFactories[$file])) {
+            $factory = require dirname(__DIR__, 2) . '/resources/generated/lint-rules/' . $file;
+            if (!$factory instanceof Closure) {
+                throw new LogicException('Generated lint rule file without a factory: ' . $file);
+            }
+            $this->ruleFactories[$file] = $factory;
+        }
+
+        return $this->ruleFactories[$file];
     }
 
     /**
