@@ -46,7 +46,7 @@ final class TypedTextTables
                 }
             }
         }
-        if ($this->inline->ansi()) {
+        if ($this->inline->ansi) {
             $out = $this->box($rows);
         } else {
             $out = '';
@@ -58,7 +58,7 @@ final class TypedTextTables
             return $out . "\n";
         }
 
-        return $this->inline->ansi()
+        return $this->inline->ansi
             ? $out . $this->export->captionBlock($node->caption)
             : Sgr::trimEnd($out) . "\n" . $this->export->captionLine($node->caption) . "\n\n";
     }
@@ -83,7 +83,7 @@ final class TypedTextTables
             // A cell a span covers writes nothing in plain text, and an empty cell in a box.
             if ($cell->span === null) {
                 $cells[] = [$this->text($cell), $cell->header];
-            } elseif ($this->inline->ansi()) {
+            } elseif ($this->inline->ansi) {
                 $cells[] = ['', $cell->header];
             }
         }

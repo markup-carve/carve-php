@@ -23,10 +23,9 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -35,7 +34,8 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\Section;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
@@ -66,6 +66,13 @@ final class TypedTextExport
     private bool $abbreviations = false;
 
     /**
+     * The node slots of each node class the scan met.
+     *
+     * @var array<class-string, array<string>>
+     */
+    private array $slots = [];
+
+    /**
      * The document the run writes: the caller's, or its copy with the snippet uses expanded.
      */
     private Document $doc;
@@ -93,8 +100,6 @@ final class TypedTextExport
 
     /**
      * The text of `$doc`; the losses of the run are in losses(), the abbreviation pairs it wrote in expanded().
-     *
-     * @throws \MarkupCarve\Carve\OptionError A tree nested past Exporter::MAX_DEPTH.
      */
     public function export(Document $doc): string
     {
@@ -125,7 +130,7 @@ final class TypedTextExport
         $this->abbreviations = $scan->abbreviations;
         $body = (string)preg_replace('/\n{3,}/', "\n\n", $this->blocks($doc->children) . $this->footnoteSection($doc));
         // The plain target keeps the indentation of its first line, which may be code; ANSI trims both ends.
-        $ansi = $this->inline->ansi();
+        $ansi = $this->inline->ansi;
         $text = $ansi ? Sgr::trim($body) : Sgr::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
         return Exporter::stripBidi(str_replace(Sgr::NBSP_HOLD, ' ', $text . "\n"));
@@ -182,31 +187,67 @@ final class TypedTextExport
      */
     private function scanNodes(Document $doc, TypedTextScan $scan, TypedMarkdownNodes $nodes): void
     {
+        /** @var array<\MarkupCarve\Carve\Ast\Node> $stack */
         $stack = $doc->children;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node instanceof Footnote) {
-                $scan->footnotes[$node->key] = true;
-            } elseif (($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null)) {
-                if ($node->key !== null) {
-                    $this->referenced[$node->key] = true;
-                }
-            } elseif ($node instanceof AbbreviationDef) {
-                $scan->abbreviations = true;
-            } elseif ($node instanceof SnippetUse) {
-                $scan->snippetUses = true;
-            } elseif ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof LeafExtension) {
-                $nodes->extensions = true;
+            if ($node instanceof Text || $node instanceof SoftBreak) {
+                continue;
             }
-            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
-                $value = str_contains($slot, '.') || !property_exists($node, $slot) ? null : $node->{$slot};
-                foreach (is_array($value) ? $value : [$value] as $kid) {
-                    if ($kid instanceof Node) {
-                        $stack[] = $kid;
+            // The type, not instanceof: a test against a class not loaded yet looks it up on every node.
+            match ($node->type()) {
+                NodeType::Footnote, NodeType::Link, NodeType::Image => $this->keyed($node, $scan),
+                NodeType::AbbreviationDef => $scan->abbreviations = true,
+                NodeType::SnippetUse => $scan->snippetUses = true,
+                NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension => $nodes->extensions = true,
+                default => null,
+            };
+            foreach ($this->slots[$node::class] ??= $this->nodeSlots($node) as $slot) {
+                $value = $node->{$slot};
+                if ($value instanceof Node) {
+                    $stack[] = $value;
+                } elseif (is_array($value)) {
+                    foreach ($value as $kid) {
+                        if ($kid instanceof Node) {
+                            $stack[] = $kid;
+                        }
                     }
                 }
             }
         }
+    }
+
+    /**
+     * A footnote definition, or a resolved link or image reference, whose definition writes no line.
+     */
+    private function keyed(Node $node, TypedTextScan $scan): void
+    {
+        if ($node instanceof Footnote) {
+            $scan->footnotes[$node->key] = true;
+
+            return;
+        }
+        $resolved = ($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null);
+        if ($resolved && $node->key !== null) {
+            $this->referenced[$node->key] = true;
+        }
+    }
+
+    /**
+     * The slots of a kind that can hold nodes, a kind's named extension slots aside.
+     *
+     * @return array<string>
+     */
+    private function nodeSlots(Node $node): array
+    {
+        $slots = [];
+        foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+            if (!str_contains($slot, '.') && property_exists($node, $slot)) {
+                $slots[] = $slot;
+            }
+        }
+
+        return $slots;
     }
 
     /**
@@ -239,7 +280,7 @@ final class TypedTextExport
             $node instanceof ListNode => $this->list($node),
             $node instanceof CodeBlock => $this->captioned($this->codeBlock($node), $node->caption),
             $node instanceof BlockQuote => $this->captioned($this->quote($node->children), $node->caption, true),
-            $node instanceof ThematicBreak => $this->inline->ansi()
+            $node instanceof ThematicBreak => $this->inline->ansi
                 ? $this->inline->style(str_repeat('─', 40), Sgr::DIM) . "\n\n" : "---\n\n",
             default => $this->rareBlock($node),
         };
@@ -254,7 +295,7 @@ final class TypedTextExport
     {
         $out = [];
         foreach ($paragraphs as $lines) {
-            $out[] = $this->inline->clean(implode("\n", $lines));
+            $out[] = $this->inline->clean(implode("\n", array_map($this->inline->htmlText(...), $lines)));
         }
 
         return $out === [] ? '' : implode("\n\n", $out) . "\n\n";
@@ -272,7 +313,9 @@ final class TypedTextExport
             $node instanceof Section => $this->blocks($node->children),
             $node instanceof IncludeNode => $this->includeBlock($node),
             $node instanceof RawBlock => $this->rawBlock($node),
-            default => $this->extensionBlock($node),
+            // Extension and abbreviation classes are rarely loaded, and a test against one not loaded looks it up.
+            $this->inline->nodes->extensions || $this->abbreviations => $this->extensionBlock($node),
+            default => $this->tables->block($node),
         };
     }
 
@@ -329,7 +372,7 @@ final class TypedTextExport
     {
         $line = $this->captionLine($caption);
 
-        return $this->inline->ansi() ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) . "\n\n" : $line . "\n\n";
+        return $this->inline->ansi ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) . "\n\n" : $line . "\n\n";
     }
 
     private function captioned(string $host, ?Caption $caption, bool $quote = false): string
@@ -351,7 +394,7 @@ final class TypedTextExport
     {
         $out = '';
         if ($title !== null && $title !== []) {
-            $text = $this->inline->inlines($this->inline->ansi() ? $this->inline->withoutStrong($title) : $title);
+            $text = $this->inline->inlines($this->inline->ansi ? $this->inline->withoutStrong($title) : $title);
             if ($text !== '') {
                 $out .= $this->inline->style($text, Sgr::BOLD) . "\n\n";
             }
@@ -365,7 +408,7 @@ final class TypedTextExport
 
     private function heading(int $level, string $content): string
     {
-        if (!$this->inline->ansi()) {
+        if (!$this->inline->ansi) {
             return $content . "\n\n";
         }
         $color = Sgr::HEADING_COLORS[min($level, 6) - 1] ?? Sgr::FG_BRIGHT_WHITE;
@@ -388,7 +431,7 @@ final class TypedTextExport
         if ($node->groupLabel !== null && $node->groupLabel !== '') {
             $out .= $this->inline->style($this->inline->clean($node->groupLabel), Sgr::BOLD) . "\n\n";
         }
-        if (!$this->inline->ansi()) {
+        if (!$this->inline->ansi) {
             return $out . $content . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
@@ -410,7 +453,7 @@ final class TypedTextExport
     private function quote(array $children): string
     {
         $body = $this->blocks($children);
-        if (!$this->inline->ansi()) {
+        if (!$this->inline->ansi) {
             return '"' . Sgr::trim($body) . "\"\n\n";
         }
 
@@ -439,7 +482,7 @@ final class TypedTextExport
         }
         $this->listDepth--;
 
-        return $this->inline->ansi() && $this->listDepth > 0 ? $out : $out . "\n";
+        return $this->inline->ansi && $this->listDepth > 0 ? $out : $out . "\n";
     }
 
     private function taskBox(string $task): string
@@ -451,14 +494,14 @@ final class TypedTextExport
     private function itemMarker(bool $ordered, int $counter, ?string $task): string
     {
         if ($ordered) {
-            if (!$this->inline->ansi()) {
+            if (!$this->inline->ansi) {
                 return $counter . '.';
             }
             $number = $this->inline->style($counter . '.', Sgr::FG_YELLOW);
 
             return $task === null ? $number : $number . ' ' . $this->taskBox($task);
         }
-        if (!$this->inline->ansi()) {
+        if (!$this->inline->ansi) {
             return '-';
         }
 
@@ -475,7 +518,7 @@ final class TypedTextExport
         $content = $first;
         foreach ($rest as $child) {
             if ($child instanceof ListNode) {
-                if (!$this->inline->ansi() && $tight && str_ends_with($content, "\n\n")) {
+                if (!$this->inline->ansi && $tight && str_ends_with($content, "\n\n")) {
                     $content = substr($content, 0, -1);
                 }
                 $content .= $this->blocks([$child]);
@@ -544,7 +587,7 @@ final class TypedTextExport
         $line = $this->captionLine($caption);
         $host = Sgr::trim($this->block($node->withCaption(null)));
 
-        return ($this->inline->ansi() ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) : $line) . "\n" . $host . "\n\n";
+        return ($this->inline->ansi ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) : $line) . "\n" . $host . "\n\n";
     }
 
     /**
@@ -552,7 +595,7 @@ final class TypedTextExport
      */
     private function rawBlock(RawBlock $node): string
     {
-        if (!$this->inline->ansi()) {
+        if (!$this->inline->ansi) {
             $this->inline->rawDropped($node, $node->format, true);
 
             return '';
@@ -594,7 +637,7 @@ final class TypedTextExport
             $body = Sgr::trim($this->blocks($note->children));
             $this->inline->linkDepth = $links;
             $key = $this->inline->clean($note->key);
-            $label = $this->inline->ansi() ? $this->inline->style('[^' . $key . ']', Sgr::FG_CYAN . Sgr::DIM) : '[^' . $key . ']:';
+            $label = $this->inline->ansi ? $this->inline->style('[^' . $key . ']', Sgr::FG_CYAN . Sgr::DIM) : '[^' . $key . ']:';
             $out .= $label . ' ' . $body . "\n";
         }
 

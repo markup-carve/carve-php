@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\Text as Sgr;
+use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
@@ -68,6 +69,8 @@ final class TypedTextInlines implements TypedXrefText
     public int $linkDepth = 0;
 
     public ?TypedExportProfile $profile = null;
+
+    public readonly bool $ansi;
 
     /**
      * The (term, expansion) pairs this run wrote beside an abbreviation.
@@ -110,6 +113,7 @@ final class TypedTextInlines implements TypedXrefText
      * @param array<string, true> $footnotes The keys of the footnote definitions.
      * @param \MarkupCarve\Carve\Export\Typed\TypedExportLosses $losses
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownNodes $nodes
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters $exporters
      */
     public function __construct(
         private Options $o,
@@ -120,16 +124,12 @@ final class TypedTextInlines implements TypedXrefText
         public readonly TypedMarkdownNodes $nodes,
         private TypedExporters $exporters,
     ) {
-    }
-
-    public function ansi(): bool
-    {
-        return $this->target === TypedTextTarget::Ansi;
+        $this->ansi = $target === TypedTextTarget::Ansi;
     }
 
     public function style(string $text, string $codes): string
     {
-        return $this->ansi() ? $codes . $text . Sgr::RESET : $text;
+        return $this->ansi ? $codes . $text . Sgr::RESET : $text;
     }
 
     /**
@@ -137,7 +137,7 @@ final class TypedTextInlines implements TypedXrefText
      */
     public function clean(string $text): string
     {
-        $ansi = $this->ansi();
+        $ansi = $this->ansi;
         if (!$ansi && strpbrk($text, "\r\x7f\xc2") === false) {
             return $text;
         }
@@ -145,6 +145,15 @@ final class TypedTextInlines implements TypedXrefText
         return $ansi
             ? (string)preg_replace('/[\x00-\x08\x0b-\x1f\x{7f}-\x{9f}]/u', '', $text)
             : (string)preg_replace('/[\r\x{7f}-\x{9f}]/u', '', $text);
+    }
+
+    /**
+     * Text of a degraded construct as the profile's HTML holds it: Profile::plainInline() escapes it, which drops what
+     * HTML cannot hold, and Text::decodeHtml() reads it back.
+     */
+    public function htmlText(string $text): string
+    {
+        return Sgr::decodeHtml(Escape::text($text));
     }
 
     /**
@@ -213,7 +222,7 @@ final class TypedTextInlines implements TypedXrefText
         if ($this->profile !== null && $node instanceof Node && !$this->profile->allowsInline($node)) {
             $this->profile->degraded($node);
 
-            return $this->clean($this->profile->inlineText($node));
+            return $this->clean($this->htmlText($this->profile->inlineText($node)));
         }
 
         return match (true) {
@@ -226,6 +235,7 @@ final class TypedTextInlines implements TypedXrefText
             $node instanceof Link => $this->link($node),
             $node instanceof SmartPunctuation => $this->smart($node),
             $node instanceof FootnoteRef, $node instanceof InlineFootnote => $this->noteRef($node),
+            $node instanceof Comment => '',
             default => $this->decorated($node),
         };
     }
@@ -237,11 +247,11 @@ final class TypedTextInlines implements TypedXrefText
             $node instanceof Strike => $this->style($this->inlines($node->children), Sgr::STRIKE),
             $node instanceof Highlight => $this->style($this->inlines($node->children), Sgr::REVERSE . Sgr::FG_YELLOW),
             $node instanceof Insert => $this->style($this->inlines($node->children), Sgr::FG_GREEN . Sgr::UNDERLINE),
-            $node instanceof Delete => $this->ansi()
+            $node instanceof Delete => $this->ansi
                 ? $this->style($this->inlines($node->children), Sgr::STRIKE . Sgr::FG_RED) : '~' . $this->inlines($node->children) . '~',
-            $node instanceof Subscript => $this->ansi()
+            $node instanceof Subscript => $this->ansi
                 ? Sgr::mapOutsideSgr($this->inlines($node->children), Sgr::SUBSCRIPT) : $this->inlines($node->children),
-            $node instanceof Superscript => $this->ansi()
+            $node instanceof Superscript => $this->ansi
                 ? Sgr::mapOutsideSgr($this->inlines($node->children), Sgr::SUPERSCRIPT) : $this->inlines($node->children),
             $node instanceof SmallCaps => $this->inlines($node->children),
             $node instanceof Span => $this->span($node),
@@ -278,7 +288,7 @@ final class TypedTextInlines implements TypedXrefText
             $node instanceof Ruby => $this->ruby($node),
             $node instanceof RawInline => $this->rawInline($node),
             $node instanceof CriticComment => $this->criticComment($node),
-            // A comment, and any kind Text has no writer for, writes nothing.
+            // Any kind Text has no writer for writes nothing.
             default => '',
         };
     }
@@ -286,7 +296,7 @@ final class TypedTextInlines implements TypedXrefText
     private function strong(Strong $node): string
     {
         $only = count($node->children) === 1 ? $node->children[0] : null;
-        if ($this->ansi() && $only instanceof Emphasis) {
+        if ($this->ansi && $only instanceof Emphasis) {
             return $this->style($this->inlines($only->children), Sgr::BOLD . Sgr::ITALIC);
         }
 
@@ -324,7 +334,7 @@ final class TypedTextInlines implements TypedXrefText
         $this->linkDepth++;
         $label = $this->inlines($node->children);
         $this->linkDepth--;
-        if (!$this->ansi()) {
+        if (!$this->ansi) {
             return $label;
         }
         $authored = Exporter::stripBidi($this->clean($node->href ?? ''));
@@ -370,7 +380,7 @@ final class TypedTextInlines implements TypedXrefText
         if ($node->key !== null && $node->src === null) {
             return '![' . $alt . ']' . $this->clean($this->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang));
         }
-        if (!$this->ansi()) {
+        if (!$this->ansi) {
             return $alt;
         }
 

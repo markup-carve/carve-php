@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Text as Sgr;
-use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -69,7 +68,7 @@ final class TypedExports
         if ($origin === null) {
             return null;
         }
-        $o = Options::from($this->definitions($selected));
+        $o = Options::from($options?->toSelectedArray() ?? []);
         $this->checkLength($origin->source, $o);
         try {
             $run = new TypedTextExport($o, $target);
@@ -88,9 +87,6 @@ final class TypedExports
         return $colors ? $result : new ExportResult(Sgr::stripAnsi($result->output), $result->diagnostics, $result->suppressedDiagnostics);
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\InputError A source longer than the profile admits (C2-H-163).
-     */
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
         $read = $this->options($tree, $options, [...self::OPTIONS, ...self::MARKDOWN_OPTIONS]);
@@ -128,30 +124,7 @@ final class TypedExports
             return null;
         }
 
-        return Options::from($this->definitions($selected));
-    }
-
-    /**
-     * Exporter::start(): a provider in `extensions` stands for its definitions.
-     *
-     * @param array<string, mixed> $selected
-     *
-     * @return array<string, mixed>
-     */
-    private function definitions(array $selected): array
-    {
-        if (isset($selected['extensions']) && is_array($selected['extensions'])) {
-            $definitions = [];
-            foreach ($selected['extensions'] as $extension) {
-                if ($extension instanceof ExtensionProvider) {
-                    array_push($definitions, ...$extension->definitions());
-                } else {
-                    $definitions[] = $extension;
-                }
-            }
-            $selected['extensions'] = $definitions;
-        }
-
-        return $selected;
+        // The generated options hold the definitions of a provider in `extensions` already.
+        return Options::from($selected);
     }
 }
