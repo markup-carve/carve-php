@@ -118,7 +118,7 @@ trait WriteUnspelledGroupChecks
         array $marked,
         array $ranges,
     ): ?array {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         $lost = $this->lostBlocks($result);
         $skip = [];
         if (
@@ -179,7 +179,7 @@ trait WriteUnspelledGroupChecks
     private function readBackKept(array $children, array $lost, array $checked, string $source, array $options): array
     {
         $read = $this->readTree($source, $options);
-        if (count(is_array($read['children'] ?? null) ? $read['children'] : []) !== count($children)) {
+        if (count($this->nodeRead->childList($read)) !== count($children)) {
             return [];
         }
         $readParts = RepairPlanner::readPrints($read)[1];
@@ -232,7 +232,7 @@ trait WriteUnspelledGroupChecks
      */
     private function keptShape(array $node, bool $bracketed): int
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Ruby || $type === NodeType::SmallCaps) {
             $shape = $bracketed || $this->holdsBracket($node) ? self::SHAPE_BRACKET : 0;
             foreach ($this->contentParts($node) as $part) {
@@ -245,8 +245,8 @@ trait WriteUnspelledGroupChecks
             return self::SHAPE_TYPE;
         }
 
-        return isset($node['children'])
-            ? $this->inlinesShape($node['children'], $bracketed || isset(self::BRACKETED_TYPES[$type->value ?? ''])) : 0;
+        return $this->nodeRead->has($node, 'children')
+            ? $this->inlinesShape($this->nodeRead->children($node), $bracketed || isset(self::BRACKETED_TYPES[$type->value ?? ''])) : 0;
     }
 
     /**
@@ -256,12 +256,12 @@ trait WriteUnspelledGroupChecks
      */
     private function notPlainNode(array $node): bool
     {
-        $type = $node['type'] ?? null;
+        $type = $this->nodeRead->kind($node);
         $attrs = $node['attrs'] ?? null;
 
         return !$type instanceof NodeType || !isset(self::PLAIN[$type->value]) || (is_array($attrs) && isset($attrs['id']))
-            || isset($node['caption']) || isset($node['longDescription'])
-            || (isset($node['key']) && ($node['namespace'] ?? null) === 'footnote');
+            || $this->nodeRead->has($node, 'caption') || $this->nodeRead->has($node, 'longDescription')
+            || ($this->nodeRead->has($node, 'key') && ($this->nodeRead->string($node, 'namespace')) === 'footnote');
     }
 
     /**
@@ -279,14 +279,14 @@ trait WriteUnspelledGroupChecks
             if (!is_array($child)) {
                 return self::SHAPE_TYPE;
             }
-            $type = $child['type'] ?? null;
+            $type = $this->nodeRead->kind($child);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $opens = true;
 
                 continue;
             }
             $shape |= $type === NodeType::Text
-                ? $shape & self::SHAPE_TEXT ?: $this->textShape($child['value'] ?? null, $nodes, $k, $opens)
+                ? $shape & self::SHAPE_TEXT ?: $this->textShape($this->nodeRead->string($child, 'value'), $nodes, $k, $opens)
                 : $this->inlineShape($child, $nodes, $k, $bracketed);
             $opens = false;
         }
@@ -304,7 +304,7 @@ trait WriteUnspelledGroupChecks
      */
     private function inlineShape(array $child, array $nodes, string|int $k, bool $bracketed): int
     {
-        $type = $child['type'] ?? null;
+        $type = $this->nodeRead->kind($child);
         if ($type === NodeType::Ruby || $type === NodeType::SmallCaps) {
             $touches = $this->touchesBracket($nodes[(int)$k - 1] ?? null, false)
                 || $this->touchesBracket($nodes[(int)$k + 1] ?? null, true);
@@ -316,14 +316,15 @@ trait WriteUnspelledGroupChecks
         }
         if (
             !$type instanceof NodeType || !isset(self::PLAIN[$type->value])
-            || ((isset($child['attrs']) || isset($child['caption']) || isset($child['longDescription']) || isset($child['key']))
+            || (($this->nodeRead->has($child, 'attrs') || $this->nodeRead->has($child, 'caption')
+                || $this->nodeRead->has($child, 'longDescription') || $this->nodeRead->has($child, 'key'))
             && $this->notPlainNode($child))
         ) {
             return self::SHAPE_TYPE;
         }
 
-        return isset($child['children'])
-            ? $this->inlinesShape($child['children'], $bracketed || isset(self::BRACKETED_TYPES[$type->value])) : 0;
+        return $this->nodeRead->has($child, 'children')
+            ? $this->inlinesShape($this->nodeRead->children($child), $bracketed || isset(self::BRACKETED_TYPES[$type->value])) : 0;
     }
 
     /**
@@ -347,7 +348,7 @@ trait WriteUnspelledGroupChecks
             return 0;
         }
         $next = $nodes[(int)$k + 1] ?? null;
-        $next = is_array($next) ? $next['type'] ?? null : null;
+        $next = is_array($next) ? $this->nodeRead->kind($next) : null;
 
         return $next === null || $next === NodeType::SoftBreak || $next === NodeType::HardBreak ? self::SHAPE_TEXT : 0;
     }
@@ -374,11 +375,11 @@ trait WriteUnspelledGroupChecks
         if (!is_array($node)) {
             return false;
         }
-        $type = $node['type'] ?? null;
+        $type = $this->nodeRead->kind($node);
         if ($type instanceof NodeType && isset(self::BRACKETED_TYPES[$type->value])) {
             return true;
         }
-        $value = $type === NodeType::Text && is_string($node['value'] ?? null) ? $node['value'] : '';
+        $value = $type === NodeType::Text ? $this->nodeRead->value($node) : '';
 
         return $value !== '' && strpbrk($after ? $value[0] : $value[-1], '[](){}') !== false;
     }
@@ -391,9 +392,9 @@ trait WriteUnspelledGroupChecks
      */
     private function holdsBracket(array $node): bool
     {
-        $type = $node['type'] ?? null;
+        $type = $this->nodeRead->kind($node);
         if (
-            (is_string($node['value'] ?? null) && strpbrk($node['value'], '[](){}') !== false)
+            ($this->nodeRead->string($node, 'value') !== null && strpbrk($this->nodeRead->string($node, 'value'), '[](){}') !== false)
             || ($type instanceof NodeType && isset(self::BRACKETED_TYPES[$type->value]))
         ) {
             return true;
@@ -418,7 +419,7 @@ trait WriteUnspelledGroupChecks
      */
     private function contentParts(array $node): array
     {
-        $parts = is_array($node['children'] ?? null) ? [$node['children']] : [];
+        $parts = $this->nodeRead->children($node) !== null ? [$this->nodeRead->children($node)] : [];
         foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
             $parts[] = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
             $parts[] = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
@@ -437,18 +438,22 @@ trait WriteUnspelledGroupChecks
      */
     private function lostContentRead(array $node): array
     {
-        if (!is_array($node['children'] ?? null)) {
+        if ($this->nodeRead->children($node) === null) {
             return $node;
         }
         $joined = [];
         $text = null;
-        foreach ($this->lostContentInlines($node['children']) as $inline) {
+        $textValue = '';
+        foreach ($this->lostContentInlines($this->nodeRead->children($node)) as $inline) {
             $inline = is_array($inline) ? $this->lostContentRead($inline) : $inline;
-            if (is_array($inline) && ($inline['type'] ?? null) === NodeType::Text && is_string($inline['value'] ?? null)) {
+            $value = is_array($inline) && $this->nodeRead->is($inline, NodeType::Text) ? $this->nodeRead->string($inline, 'value') : null;
+            if ($value !== null) {
                 if ($text !== null) {
-                    $inline['value'] = $text['value'] . $inline['value'];
+                    $value = $textValue . $value;
+                    $inline['value'] = $value;
                 }
                 $text = $inline;
+                $textValue = $value;
 
                 continue;
             }
@@ -477,7 +482,7 @@ trait WriteUnspelledGroupChecks
     {
         $inlines = [];
         foreach ($children as $child) {
-            $type = is_array($child) ? ($child['type'] ?? null) : null;
+            $type = is_array($child) ? $this->nodeRead->kind($child) : null;
             if ($type === NodeType::SmallCaps) {
                 array_push($inlines, ...$this->contentParts($child)[0] ?? []);
 
@@ -546,10 +551,10 @@ trait WriteUnspelledGroupChecks
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? null) === NodeType::LinkReferenceDefinition && is_string($child['key'] ?? null)) {
-                $linkKeys[$child['key']] = true;
-            } elseif (($child['type'] ?? null) === NodeType::AbbreviationDef && is_string($child['key'] ?? null)) {
-                $abbreviations[$child['key']] ??= is_string($child['expansion'] ?? null) ? $child['expansion'] : '';
+            if ($this->nodeRead->is($child, NodeType::LinkReferenceDefinition) && $this->nodeRead->string($child, 'key') !== null) {
+                $linkKeys[$this->nodeRead->string($child, 'key')] = true;
+            } elseif ($this->nodeRead->is($child, NodeType::AbbreviationDef) && $this->nodeRead->string($child, 'key') !== null) {
+                $abbreviations[$this->nodeRead->string($child, 'key')] ??= ($this->nodeRead->string($child, 'expansion') ?? '');
             }
         }
         $foldedKeys = [];

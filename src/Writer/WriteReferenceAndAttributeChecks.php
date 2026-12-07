@@ -125,9 +125,9 @@ trait WriteReferenceAndAttributeChecks
      */
     private function verbatimByBlock(string $source, array $spans, array $read, array $trimmed, array $options): array
     {
-        $children = is_array($trimmed['children'] ?? null) ? $trimmed['children'] : [];
+        $children = $this->nodeRead->childList($trimmed);
         $reads = function (array $read, int $block) use ($children): bool {
-            $readChildren = is_array($read['children'] ?? null) ? $read['children'] : [];
+            $readChildren = $this->nodeRead->childList($read);
 
             return count($readChildren) === count($children) && isset($readChildren[$block], $children[$block])
                 && TreeEquality::same($readChildren[$block], $children[$block]);
@@ -394,7 +394,7 @@ trait WriteReferenceAndAttributeChecks
         }
         ksort($blocks);
         $renumber = array_flip(array_keys($blocks));
-        $children = is_array($probe['children'] ?? null) ? $probe['children'] : [];
+        $children = $this->nodeRead->childList($probe);
         $probe['children'] = array_values(array_intersect_key($children, $renumber));
         $moved = function (string $path) use ($renumber): ?string {
             if (preg_match('#^/children/(\d+)(/.*)?$#', $path, $m) !== 1) {
@@ -429,12 +429,17 @@ trait WriteReferenceAndAttributeChecks
     private function probeAt(array &$node, array $parts, string $mark): bool
     {
         if ($parts === []) {
-            $type = $node['type'] ?? null;
-            if (($type !== NodeType::Link && $type !== NodeType::Image) || !isset($node['key'])) {
+            $type = $this->nodeRead->kind($node);
+            if (($type !== NodeType::Link && $type !== NodeType::Image) || !$this->nodeRead->has($node, 'key')) {
                 return false;
             }
             if ($type === NodeType::Image) {
-                $node = ['type' => NodeType::Link, 'key' => $node['key'], 'refForm' => 'full', 'href' => $node['src'] ?? ''];
+                $node = [
+                    'type' => NodeType::Link,
+                    'key' => $this->nodeRead->string($node, 'key'),
+                    'refForm' => 'full',
+                    'href' => $this->nodeRead->string($node, 'src') ?? '',
+                ];
             }
             $node['children'] = [
                 ['type' => NodeType::Text, 'value' => 'x'],
@@ -669,10 +674,11 @@ trait WriteReferenceAndAttributeChecks
                 }
             }
         }
+        $include = $this->nodeRead->is($node, NodeType::IncludeNode);
         foreach ($node as $slot => $value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || (($node['type'] ?? null) === NodeType::IncludeNode && $slot === 'children') || !is_array($value)
+                || ($include && $slot === 'children') || !is_array($value)
             ) {
                 continue;
             }

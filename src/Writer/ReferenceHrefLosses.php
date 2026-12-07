@@ -28,31 +28,33 @@ use MarkupCarve\Carve\Resolve\Walk;
 final class ReferenceHrefLosses
 {
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
      */
-    public static function apply(array $tree, WriteResult $written, array $options): WriteResult
+    public static function apply(NodeRead $nodeRead, array $tree, WriteResult $written, array $options): WriteResult
     {
         if (!str_contains($written->source, '[')) {
             return $written;
         }
-        $definitionLost = self::definitionLoss($tree, $written->diagnostics);
-        $definitions = self::treeDefinitions($tree);
-        if (!$definitionLost && self::allLinksMatch($tree, $definitions)) {
+        $definitionLost = self::definitionLoss($nodeRead, $tree, $written->diagnostics);
+        $definitions = self::treeDefinitions($nodeRead, $tree);
+        if (!$definitionLost && self::allLinksMatch($nodeRead, $tree, $definitions)) {
             return $written;
         }
         $links = [];
         $hasHeading = false;
-        self::scan($tree, '', $links, $hasHeading);
+        self::scan($nodeRead, $tree, '', $links, $hasHeading);
         if ($links === []) {
             return $written;
         }
 
-        return self::withLosses($tree, $written, $options, $definitions, $definitionLost, $links, $hasHeading);
+        return self::withLosses($nodeRead, $tree, $written, $options, $definitions, $definitionLost, $links, $hasHeading);
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
@@ -62,6 +64,7 @@ final class ReferenceHrefLosses
      * @param bool $hasHeading
      */
     private static function withLosses(
+        NodeRead $nodeRead,
         array $tree,
         WriteResult $written,
         array $options,
@@ -74,7 +77,7 @@ final class ReferenceHrefLosses
         if ($definitionLost) {
             $definitions = self::sourceDefinitions($written->source, $parsed);
         }
-        $headings = $hasHeading ? self::simpleHeadings($tree, $written) : null;
+        $headings = $hasHeading ? self::simpleHeadings($nodeRead, $tree, $written) : null;
         $external = self::externalKeys($options);
         $entries = $written->diagnostics;
         $reported = [];
@@ -113,24 +116,24 @@ final class ReferenceHrefLosses
     /**
      * The common successful case needs only values, not every reference path or another parse.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param array<string, string> $definitions
      */
-    private static function allLinksMatch(array $node, array $definitions): bool
+    private static function allLinksMatch(NodeRead $nodeRead, array $node, array $definitions): bool
     {
-        if (
-            ($node['type'] ?? null) === NodeType::Link && is_string($node['key'] ?? null)
-            && is_string($node['href'] ?? null)
-        ) {
-            $key = Chars::fold($node['key']);
-            if (!array_key_exists($key, $definitions) || $definitions[$key] !== $node['href']) {
+        $key = $nodeRead->is($node, NodeType::Link) ? $nodeRead->string($node, 'key') : null;
+        $href = $key !== null ? $nodeRead->string($node, 'href') : null;
+        if ($key !== null && $href !== null) {
+            $key = Chars::fold($key);
+            if (!array_key_exists($key, $definitions) || $definitions[$key] !== $href) {
                 return false;
             }
         }
         foreach ($node as $field => $value) {
             if (
                 is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$field])
-                && !in_array($field, ['attrs', 'pos'], true) && !self::allLinksMatch($value, $definitions)
+                && !in_array($field, ['attrs', 'pos'], true) && !self::allLinksMatch($nodeRead, $value, $definitions)
             ) {
                 return false;
             }
@@ -161,20 +164,21 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $value
      * @param string $path
      * @param list<array{string, string, string, string|null, int, int}> $links
      * @param bool $hasHeading
      */
-    private static function scan(array $value, string $path, array &$links, bool &$hasHeading): void
+    private static function scan(NodeRead $nodeRead, array $value, string $path, array &$links, bool &$hasHeading): void
     {
-        $type = $value['type'] ?? null;
+        $type = $nodeRead->kind($value);
         if ($type === NodeType::Heading) {
             $hasHeading = true;
-        } elseif ($type === NodeType::Link && is_string($value['key'] ?? null) && is_string($value['href'] ?? null)) {
+        } elseif ($type === NodeType::Link && $nodeRead->string($value, 'key') !== null && $nodeRead->string($value, 'href') !== null) {
             [$start, $end] = self::offsets($value['pos'] ?? null);
             $links[] = [
-                $path, $value['key'], $value['href'], is_string($value['refForm'] ?? null) ? $value['refForm'] : null,
+                $path, $nodeRead->string($value, 'key'), $nodeRead->string($value, 'href'), $nodeRead->string($value, 'refForm'),
                 $start, $end,
             ];
         }
@@ -183,7 +187,7 @@ final class ReferenceHrefLosses
                 continue;
             }
             $step = str_replace(['~', '/'], ['~0', '~1'], (string)$field);
-            self::scan($child, $path . '/' . $step, $links, $hasHeading);
+            self::scan($nodeRead, $child, $path . '/' . $step, $links, $hasHeading);
         }
     }
 
@@ -200,17 +204,18 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    private static function definitionLoss(array $tree, array $diagnostics): bool
+    private static function definitionLoss(NodeRead $nodeRead, array $tree, array $diagnostics): bool
     {
-        $children = $tree['children'] ?? null;
+        $children = $nodeRead->children($tree);
         if (!is_array($children)) {
             return false;
         }
         foreach ($children as $at => $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::LinkReferenceDefinition) {
+            if (!is_array($child) || !$nodeRead->is($child, NodeType::LinkReferenceDefinition)) {
                 continue;
             }
             $path = '/children/' . $at;
@@ -225,24 +230,25 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      *
      * @return array<string, string>
      */
-    private static function treeDefinitions(array $tree): array
+    private static function treeDefinitions(NodeRead $nodeRead, array $tree): array
     {
         $first = [];
-        $children = $tree['children'] ?? null;
+        $children = $nodeRead->children($tree);
         if (!is_array($children)) {
             return [];
         }
         foreach ($children as $child) {
             if (
-                is_array($child) && ($child['type'] ?? null) === NodeType::LinkReferenceDefinition
-                && is_string($child['key'] ?? null) && is_string($child['href'] ?? null)
+                is_array($child) && $nodeRead->is($child, NodeType::LinkReferenceDefinition)
+                && $nodeRead->string($child, 'key') !== null && $nodeRead->string($child, 'href') !== null
             ) {
-                $key = Chars::fold($child['key']);
-                $first[$key] ??= $child['href'];
+                $key = Chars::fold($nodeRead->string($child, 'key'));
+                $first[$key] ??= $nodeRead->string($child, 'href');
             }
         }
 
@@ -306,19 +312,20 @@ final class ReferenceHrefLosses
     /**
      * A plain heading with its current generated ID resolves without another parse of the written document.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      *
      * @return array<string, string>|null
      */
-    private static function simpleHeadings(array $tree, WriteResult $written): ?array
+    private static function simpleHeadings(NodeRead $nodeRead, array $tree, WriteResult $written): ?array
     {
         if (str_contains($written->source, '{') || $written->diagnostics !== []) {
             return null;
         }
         $headings = [];
         $seen = [];
-        $children = $tree['children'] ?? null;
+        $children = $nodeRead->children($tree);
         if (!is_array($children)) {
             return null;
         }
@@ -326,7 +333,7 @@ final class ReferenceHrefLosses
             if (!is_array($child)) {
                 return null;
             }
-            $type = $child['type'] ?? null;
+            $type = $nodeRead->kind($child);
             if ($type === NodeType::Paragraph || $type === NodeType::LinkReferenceDefinition) {
                 continue;
             }
@@ -337,7 +344,7 @@ final class ReferenceHrefLosses
             ) {
                 return null;
             }
-            $plain = self::simpleText($child['children'] ?? null);
+            $plain = self::simpleText($nodeRead, $nodeRead->children($child));
             $id = $child['generatedId'];
             if ($plain === null || Slug::of($plain, HeadingIds::KeepCase) !== $id || isset($seen[$id])) {
                 return null;
@@ -353,19 +360,20 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param mixed $children
      */
-    private static function simpleText(mixed $children): ?string
+    private static function simpleText(NodeRead $nodeRead, mixed $children): ?string
     {
         if (!is_array($children)) {
             return null;
         }
         $plain = '';
         foreach ($children as $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Text || !is_string($child['value'] ?? null)) {
+            if (!is_array($child) || !$nodeRead->is($child, NodeType::Text) || $nodeRead->string($child, 'value') === null) {
                 return null;
             }
-            $plain .= $child['value'];
+            $plain .= $nodeRead->string($child, 'value');
         }
 
         return $plain;

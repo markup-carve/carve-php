@@ -29,7 +29,7 @@ trait WriteCheckInitialization
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if (($value['type'] ?? null) instanceof NodeType) {
+        if ($this->nodeRead->kind($value) instanceof NodeType) {
             $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
 
             return;
@@ -39,7 +39,7 @@ trait WriteCheckInitialization
                 continue;
             }
             // A node of scalar fields alone has no fallback, attributes or nodes in it.
-            $leaf = ($part['type'] ?? null) instanceof NodeType;
+            $leaf = $this->nodeRead->kind($part) instanceof NodeType;
             foreach ($leaf ? $part : [] as $field) {
                 if (is_array($field)) {
                     $leaf = false;
@@ -63,7 +63,7 @@ trait WriteCheckInitialization
      */
     private function spellDecorative(array &$node): void
     {
-        if (($node['type'] ?? null) === NodeType::Image && ($node['decorative'] ?? null) === true && !array_key_exists('alt', $node)) {
+        if ($this->nodeRead->is($node, NodeType::Image) && ($node['decorative'] ?? null) === true && !array_key_exists('alt', $node)) {
             unset($node['decorative']);
             $node['alt'] = '';
         }
@@ -98,7 +98,7 @@ trait WriteCheckInitialization
         foreach ($node as $slot => &$value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || (($node['type'] ?? null) === NodeType::IncludeNode && $slot === 'children') || !is_array($value)
+                || ($this->nodeRead->is($node, NodeType::IncludeNode) && $slot === 'children') || !is_array($value)
             ) {
                 continue;
             }
@@ -112,7 +112,7 @@ trait WriteCheckInitialization
      */
     private function spellAttributeSlotValues(array &$value): void
     {
-        if (($value['type'] ?? null) instanceof NodeType) {
+        if ($this->nodeRead->kind($value) instanceof NodeType) {
             $this->spellAttributeValues($value);
 
             return;
@@ -192,15 +192,15 @@ trait WriteCheckInitialization
      */
     private function separateNoteGroupSpans(array $tree, ?array $layout, array $options, ?string $parsed): ?array
     {
-        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $children = array_values($this->nodeRead->childList($tree));
         if (
             $parsed === null || !$this->hasNoteOpener($parsed) || $layout === null || $this->inGroups || $this->lossTarget !== null
-            || count($children) < 2 || ($tree['type'] ?? null) !== NodeType::Document || isset($options['extensions'])
+            || count($children) < 2 || !$this->nodeRead->is($tree, NodeType::Document) || isset($options['extensions'])
         ) {
             return null;
         }
         foreach ($children as $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Paragraph) {
+            if (!is_array($child) || !$this->nodeRead->is($child, NodeType::Paragraph)) {
                 return null;
             }
         }
@@ -534,7 +534,7 @@ trait WriteCheckInitialization
     private function bareFails(array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
     {
         return $this->localClosesFence && $localOwn === [] && !$undecided && $localEscapes !== []
-            && RepairPlanner::settlesKinds($tree, $localEscapes);
+            && RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead);
     }
 
     /**
@@ -612,11 +612,11 @@ trait WriteCheckInitialization
         bool $risk,
         bool $undecided,
     ): ?WriteResult {
-        $children = $tree['children'] ?? null;
+        $children = $this->nodeRead->children($tree);
         if (
             $parsed === null || !$depthCapSeen || !$risk || $undecided || !is_array($children)
             || count($children) !== 1 || !is_array($children[0] ?? null)
-            || ($children[0]['type'] ?? null) !== NodeType::Paragraph || isset($options['extensions'])
+            || !$this->nodeRead->is($children[0], NodeType::Paragraph) || isset($options['extensions'])
         ) {
             return null;
         }
@@ -664,7 +664,7 @@ trait WriteCheckInitialization
         if ($parsed === null || !$this->hasNoteOpener($parsed)) {
             return false;
         }
-        $count = count(is_array($tree['children'] ?? null) ? $tree['children'] : []);
+        $count = count($this->nodeRead->childList($tree));
         if ($count <= 1) {
             return substr_count(rtrim($parsed, "\n"), "\n") === 0;
         }

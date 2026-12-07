@@ -1987,12 +1987,6 @@ parameters:
 			path: ../../src/Writer/RepairAlignment.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\RepairPlanner\:\:childrenOf\(\) should return array\<int, array\<mixed\>\> but returns array\<array\<mixed, mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/RepairPlanner.php
-
-		-
 			message: '#^Parameter \#1 \$trial of method MarkupCarve\\Carve\\Writer\\RepairPlanner\:\:yieldsToKey\(\) expects array\<int, array\{string, int\}\>, array\<array\{string, int\}\> given\.$#'
 			identifier: argument.type
 			count: 1

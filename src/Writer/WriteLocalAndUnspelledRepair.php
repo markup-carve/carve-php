@@ -104,7 +104,7 @@ trait WriteLocalAndUnspelledRepair
             $markedBare = [$bareSource, $bare];
             $bareCompared = $this->compare->compare($bare, $read, $tree, $treePrint, false);
             $reported = $bareCompared['openers'];
-            $needsKindRound = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes) !== $localEscapes;
+            $needsKindRound = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes) !== $localEscapes;
             // C2-W-088, C2-W-125: a span the parse reads on a node's own opener with another extent is that node, which
             // reports nothing; the rounds repair it, not the local heuristics.
             $needsKindRound = $needsKindRound || ($reported === [] && $bareCompared['moved'] !== []);
@@ -194,7 +194,7 @@ trait WriteLocalAndUnspelledRepair
         if (
             $localEscapes !== [] && !$pairsOnly && !$gluedNodesOnly
             && ($this->takesLocalForm($unchecked, $undecided, $localDecided) || $undecided)
-            && ($undecided || !($bareFails || RepairPlanner::settlesKinds($tree, $localEscapes)))
+            && ($undecided || !($bareFails || RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead)))
         ) {
             // Without trimmed line-end blanks the tree is the one the first bare read-back was taken of.
             if ($removed === [] && $firstBare !== null) {
@@ -241,7 +241,7 @@ trait WriteLocalAndUnspelledRepair
         if ($repaired === null) {
             // C2-W-125, case eight: the conservative form escapes the bracket of every `^[`, which lets a caret pair the
             // span of a text `^[` keeps ordinary open.
-            if (($cellTicks || $conservativeLater) && !RepairPlanner::hasTextNoteBeforeCaretPair($tree)) {
+            if (($cellTicks || $conservativeLater) && !RepairPlanner::hasTextNoteBeforeCaretPair($this->nodeRead, $tree)) {
                 // The local write left the cell backticks to the rounds, so the conservative form stands where they stop.
                 $result = $this->conservativeWrite($original, $originalLayout, $options, $treePrint)[0];
                 $fallback = $this->conservativeFallback($result, $risk, $original, $treePrint, $options);
@@ -376,7 +376,7 @@ trait WriteLocalAndUnspelledRepair
         } else {
             $bare = $this->recordedBare($tree, $layout, $options, [], $ranges);
         }
-        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $children = array_values($this->nodeRead->childList($tree));
         $settled ??= $local !== null && $ranges !== null
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
@@ -518,7 +518,7 @@ trait WriteLocalAndUnspelledRepair
             foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
                 $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
             }
-            if (!is_array($node) || !in_array($node['type'] ?? null, self::KINDS_RUBY_SMALL_CAPS, true)) {
+            if (!is_array($node) || !in_array($this->nodeRead->kind($node), self::KINDS_RUBY_SMALL_CAPS, true)) {
                 return false;
             }
         }
@@ -550,7 +550,7 @@ trait WriteLocalAndUnspelledRepair
         string $bare,
         array $ranges,
     ): array {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         if ($layout !== null || isset($options['extensions']) || $this->inGroups || !array_is_list($children)) {
             return [];
         }
@@ -564,7 +564,7 @@ trait WriteLocalAndUnspelledRepair
             return [];
         }
         $read = $this->readTree($bare, $options);
-        if (count(is_array($read['children'] ?? null) ? $read['children'] : []) !== count($children)) {
+        if (count($this->nodeRead->childList($read)) !== count($children)) {
             return [];
         }
         $treeParts = RepairPlanner::readPrints($tree)[1];
@@ -656,7 +656,7 @@ trait WriteLocalAndUnspelledRepair
         $blocks = array_slice($children, $first, $last - $first + 1);
 
         return RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $blocks])[0]
-            === RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $alone['children'] ?? []])[0];
+            === RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $this->nodeRead->children($alone) ?? []])[0];
     }
 
     /**

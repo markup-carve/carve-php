@@ -22,8 +22,8 @@ trait RepairPlannerRules5
         $pending = [['', $this->tree]];
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
-            if (!in_array($node['type'] ?? null, self::BRACKETED, true)) {
-                foreach (self::childrenOf($node) as $index => $child) {
+            if (!in_array($this->nodeRead->kind($node), self::BRACKETED, true)) {
+                foreach (self::childrenOf($this->nodeRead, $node) as $index => $child) {
                     $pending[] = [$path . '/children/' . $index, $child];
                 }
 
@@ -31,18 +31,18 @@ trait RepairPlannerRules5
             }
             $open = [];
             $content = [];
-            foreach (array_reverse(self::childrenOf($node), true) as $index => $child) {
+            foreach (array_reverse(self::childrenOf($this->nodeRead, $node), true) as $index => $child) {
                 $content[] = [$path . '/children/' . $index, $child];
             }
             while ($content !== []) {
                 [$at, $child] = array_pop($content);
-                $type = $child['type'] ?? null;
+                $type = $this->nodeRead->kind($child);
                 if (in_array($type, self::BRACKETED, true)) {
                     $pending[] = [$at, $child];
                 } elseif ($type === NodeType::Text) {
-                    $this->pairBrackets($at, is_string($child['value'] ?? null) ? $child['value'] : '', $open);
+                    $this->pairBrackets($at, $this->nodeRead->value($child), $open);
                 } else {
-                    foreach (array_reverse(self::childrenOf($child), true) as $index => $inner) {
+                    foreach (array_reverse(self::childrenOf($this->nodeRead, $child), true) as $index => $inner) {
                         $content[] = [$at . '/children/' . $index, $inner];
                     }
                 }
@@ -72,13 +72,14 @@ trait RepairPlannerRules5
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      *
      * @return array<int, array<mixed>>
      */
-    private static function childrenOf(array $node): array
+    private static function childrenOf(NodeRead $nodeRead, array $node): array
     {
-        return array_filter(is_array($node['children'] ?? null) ? $node['children'] : [], 'is_array');
+        return array_filter($nodeRead->childList($node), 'is_array');
     }
 
     /**
@@ -101,26 +102,27 @@ trait RepairPlannerRules5
         if ($this->textLeaf === null) {
             $order = [];
             $this->textLeaf = [];
-            self::textLeaves($this->tree, '', '', $order, $this->textLeaf);
+            self::textLeaves($this->nodeRead, $this->tree, '', '', $order, $this->textLeaf);
         }
 
-        return $this->textLeaf[$path] ?? self::leafOfTree($this->tree, $path);
+        return $this->textLeaf[$path] ?? self::leafOfTree($this->nodeRead, $this->tree, $path);
     }
 
     /**
      * Find the leaf block of a text path without constructing a repair planner.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      */
-    private static function leafOfTree(array $tree, string $path): string
+    private static function leafOfTree(NodeRead $nodeRead, array $tree, string $path): string
     {
         // The ancestors are found in one walk down the path: looking each up from the root costs a deep path its
         // depth squared.
-        $types = self::typesAlong($tree, $path);
+        $types = self::typesAlong($nodeRead, $tree, $path);
         while (($cut = strrpos($path, '/children/')) !== false) {
             $path = substr($path, 0, $cut);
-            $type = array_key_exists($cut, $types) ? $types[$cut] : (self::nodeAt($tree, $path)['type'] ?? null);
+            $type = array_key_exists($cut, $types) ? $types[$cut] : $nodeRead->kind(self::nodeAt($tree, $path));
             if (!$type instanceof NodeType || !in_array($type->value, self::INLINE_CONTAINERS, true)) {
                 return $path;
             }
@@ -133,12 +135,13 @@ trait RepairPlannerRules5
      * The `type` of the node at each prefix of `path` that ends before a `/`, by the prefix length, as `nodeAt()` reads
      * it; empty for a path that does not start with a single `/`.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      *
      * @return array<int, mixed>
      */
-    private static function typesAlong(array $tree, string $path): array
+    private static function typesAlong(NodeRead $nodeRead, array $tree, string $path): array
     {
         if (!str_starts_with($path, '/') || str_contains($path, '//')) {
             return [];
@@ -153,7 +156,7 @@ trait RepairPlannerRules5
             } else {
                 $node = $node[$part];
             }
-            $types[$length] = $node === null ? null : ($node['type'] ?? null);
+            $types[$length] = $node === null ? null : $nodeRead->kind($node);
         }
 
         return $types;
@@ -180,8 +183,9 @@ trait RepairPlannerRules5
      *
      * @param array<string, mixed> $tree
      * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      */
-    public static function settlesKinds(array $tree, array $escapes): bool
+    public static function settlesKinds(array $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
     {
         if (is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
@@ -189,7 +193,7 @@ trait RepairPlannerRules5
         $values = [];
         $leaves = [];
         $mixed = [];
-        self::kindTexts($tree, '', '', $values, $leaves, $mixed);
+        self::kindTexts($nodeRead, $tree, '', '', $values, $leaves, $mixed);
         $kinds = [];
         foreach ($escapes as $path => $offsets) {
             if (!isset($values[$path]) || isset($mixed[$leaves[$path]])) {
@@ -207,7 +211,7 @@ trait RepairPlannerRules5
             foreach ($kinds[$leaf] ?? [] as $kind => $_) {
                 $kind = (string)$kind;
                 if ($kind === '/' || $kind === '*') {
-                    $edges[$leaf] ??= self::textEdges($tree, $leaf);
+                    $edges[$leaf] ??= self::textEdges($nodeRead, $tree, $leaf);
                 }
                 foreach (self::kindOffsets($kind, $values[$path], $edges[$leaf][$path] ?? null) as $at) {
                     if (!isset($escapes[$path][$at])) {
@@ -223,6 +227,7 @@ trait RepairPlannerRules5
     /**
      * The value and leaf block of each text, by path, and the leaf blocks that hold another node than text and breaks.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param string $leaf
@@ -230,19 +235,26 @@ trait RepairPlannerRules5
      * @param array<string, string> $leaves
      * @param array<string, true> $mixed
      */
-    private static function kindTexts(array $node, string $path, string $leaf, array &$values, array &$leaves, array &$mixed): void
-    {
-        $type = $node['type'] ?? null;
+    private static function kindTexts(
+        NodeRead $nodeRead,
+        array $node,
+        string $path,
+        string $leaf,
+        array &$values,
+        array &$leaves,
+        array &$mixed,
+    ): void {
+        $type = $nodeRead->kind($node);
         if ($type === NodeType::Text) {
-            $values[$path] = is_string($node['value'] ?? null) ? $node['value'] : '';
+            $values[$path] = $nodeRead->value($node);
             $leaves[$path] = $leaf;
         } elseif ($leaf !== '' && $type !== NodeType::SoftBreak && $type !== NodeType::HardBreak) {
             $mixed[$leaf] = true;
         }
         $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
+        foreach ($nodeRead->childList($node) as $index => $child) {
             if (is_array($child)) {
-                self::kindTexts($child, $path . '/children/' . $index, $inner, $values, $leaves, $mixed);
+                self::kindTexts($nodeRead, $child, $path . '/children/' . $index, $inner, $values, $leaves, $mixed);
             }
         }
     }
@@ -314,19 +326,20 @@ trait RepairPlannerRules5
      * The character beside each text of a leaf block, before and after it, as carve-js `edge()` reads the flattened
      * leaves: null at a line edge, `!` beside other markup, `\` before a written hard break (C2-I-047).
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $leaf
      *
      * @return array<string, array{?string, ?string}>
      */
-    private static function textEdges(array $tree, string $leaf): array
+    private static function textEdges(NodeRead $nodeRead, array $tree, string $leaf): array
     {
         $node = self::nodeAt($tree, $leaf) ?? [];
         // C2-W-080: in a line block a hard break is the bare line ending.
-        $bare = ($node['type'] ?? null) === NodeType::LineBlock
-            || in_array(NodeType::LineBlock, self::typesAlong($tree, $leaf), true);
+        $bare = $nodeRead->is($node, NodeType::LineBlock)
+            || in_array(NodeType::LineBlock, self::typesAlong($nodeRead, $tree, $leaf), true);
         $items = [];
-        self::flattenLeaf(self::childrenOf($node), $leaf, $bare, $items);
+        self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $leaf, $bare, $items);
         $edges = [];
         foreach ($items as $k => [$kind, $path]) {
             if ($kind === 'text') {
@@ -365,26 +378,27 @@ trait RepairPlannerRules5
      * The leaves of inline content in source order: each text by path and value, each break, and the markup before
      * and after the content of every other node.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $nodes
      * @param bool $bare
      * @param string $path
      * @param array<int, array{string, string, string, bool}> $items
      */
-    private static function flattenLeaf(array $nodes, string $path, bool $bare, array &$items): void
+    private static function flattenLeaf(NodeRead $nodeRead, array $nodes, string $path, bool $bare, array &$items): void
     {
         foreach ($nodes as $index => $node) {
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
+            $type = $nodeRead->kind($node);
             $at = $path . '/children/' . $index;
             if ($type === NodeType::Text) {
-                $items[] = ['text', $at, is_string($node['value'] ?? null) ? $node['value'] : '', false];
+                $items[] = ['text', $at, $nodeRead->value($node), false];
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $items[] = ['break', $at, '', $type === NodeType::HardBreak && !$bare];
             } else {
                 $items[] = ['markup', $at, '', false];
-                self::flattenLeaf(self::childrenOf($node), $at, $bare, $items);
+                self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $at, $bare, $items);
                 $items[] = ['markup', $at, '', false];
             }
         }
@@ -493,7 +507,7 @@ trait RepairPlannerRules5
         if ($next === null || $owner === null) {
             return false;
         }
-        $mark = self::firstMark($next, $nextPath, self::closer($owner), $this->escapes);
+        $mark = self::firstMark($this->nodeRead, $next, $nextPath, self::closer($this->nodeRead, $owner), $this->escapes);
 
         return $mark !== null && $this->addEscape($mark[0], $mark[1]);
     }

@@ -186,15 +186,16 @@ trait WriteGroupReadback
      */
     private function plain(array $node): bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->nodeRead->kind($node);
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         if (
-            !isset(self::PLAIN[$type->value ?? '']) || isset($attrs['id']) || isset($node['caption']) || isset($node['longDescription'])
-            || (isset($node['key']) && ($node['namespace'] ?? null) === 'footnote')
+            !isset(self::PLAIN[$type->value ?? '']) || isset($attrs['id']) || $this->nodeRead->has($node, 'caption')
+            || $this->nodeRead->has($node, 'longDescription')
+            || ($this->nodeRead->has($node, 'key') && ($this->nodeRead->string($node, 'namespace')) === 'footnote')
         ) {
             return false;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (!is_array($child) || !$this->plain($child)) {
                 return false;
             }
@@ -267,11 +268,11 @@ trait WriteGroupReadback
      */
     public function isolatedBlock(array $tree, ?array $layout, array $index, int $child): array
     {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         $map = [$child => 0];
         if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
-                if (is_int($i) && is_array($node) && ($node['type'] ?? null) === NodeType::LinkReferenceDefinition && $i !== $child) {
+                if (is_array($node) && $this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $i !== $child) {
                     $map[$i] = count($map);
                 }
             }
@@ -445,7 +446,7 @@ trait WriteGroupReadback
     {
         // The legacy `doc` input has no 2.0 read-back tree to compare. Its nearest source keeps the reports that
         // the local write already made, without an extra refusal from a comparison across AST versions.
-        if (($tree['type'] ?? null) !== NodeType::Document || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== '2.0') {
             return $result;
         }
         if (isset($options['extensions'])) {
@@ -481,12 +482,12 @@ trait WriteGroupReadback
      */
     private function comparableShape(array $tree): bool
     {
-        if (($tree['type'] ?? null) !== NodeType::Document || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== '2.0') {
             return false;
         }
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            $type = $node['type'] ?? null;
+            $type = $this->nodeRead->kind($node);
             if (
                 ($type === NodeType::InlineExtension && (
                     !is_string($node['name'] ?? null) || str_contains($node['name'], '.')
@@ -535,7 +536,7 @@ trait WriteGroupReadback
      */
     private function readsBackAsTree(array $tree, string $source, array $options): bool
     {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         if (!isset($options['extensions']) && ($this->plainParagraph($children, $source) || $this->hasReadBack($tree, $source, $options))) {
             return true;
         }
@@ -583,13 +584,13 @@ trait WriteGroupReadback
         $paragraph = $blocks[0] ?? null;
         if (
             count($blocks) !== 1 || !is_array($paragraph) || count($paragraph) !== 2
-            || ($paragraph['type'] ?? null) !== NodeType::Paragraph || !is_array($paragraph['children'] ?? null)
-            || !array_is_list($paragraph['children']) || count($paragraph['children']) % 2 !== 1
+            || !$this->nodeRead->is($paragraph, NodeType::Paragraph) || $this->nodeRead->children($paragraph) === null
+            || !array_is_list($this->nodeRead->children($paragraph)) || count($this->nodeRead->children($paragraph)) % 2 !== 1
         ) {
             return false;
         }
         $at = 0;
-        foreach ($paragraph['children'] as $index => $node) {
+        foreach ($this->nodeRead->children($paragraph) as $index => $node) {
             if ($index % 2 === 1) {
                 if ($node !== ['type' => NodeType::SoftBreak] || ($source[$at] ?? '') !== "\n") {
                     return false;
@@ -598,9 +599,9 @@ trait WriteGroupReadback
 
                 continue;
             }
-            $value = is_array($node) ? $node['value'] ?? null : null;
+            $value = is_array($node) ? $this->nodeRead->string($node, 'value') : null;
             if (
-                !is_string($value) || count($node) !== 2 || ($node['type'] ?? null) !== NodeType::Text || !$this->plainWords($value)
+                !is_string($value) || count($node) !== 2 || !$this->nodeRead->is($node, NodeType::Text) || !$this->plainWords($value)
                 || $at + strlen($value) >= strlen($source) || substr_compare($source, $value, $at, strlen($value)) !== 0
             ) {
                 return false;

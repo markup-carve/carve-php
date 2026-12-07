@@ -162,10 +162,10 @@ trait WriteCandidateAndSourceRules
      */
     private function hasExtensionNode(array $node): bool
     {
-        if (in_array($node['type'] ?? null, self::KINDS_BLOCK_EXTENSION_INLINE_EXTENSION, true)) {
+        if (in_array($this->nodeRead->kind($node), self::KINDS_BLOCK_EXTENSION_INLINE_EXTENSION, true)) {
             return true;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (is_array($child) && $this->hasExtensionNode($child)) {
                 return true;
             }
@@ -209,11 +209,11 @@ trait WriteCandidateAndSourceRules
      */
     private function hasNestedLink(array $node, bool $inLink = false): bool
     {
-        $link = ($node['type'] ?? null) === NodeType::Link;
+        $link = $this->nodeRead->is($node, NodeType::Link);
         if ($link && $inLink) {
             return true;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (is_array($child) && $this->hasNestedLink($child, $inLink || $link)) {
                 return true;
             }
@@ -242,13 +242,13 @@ trait WriteCandidateAndSourceRules
      */
     private function pairMarkFacts(array $node): array
     {
-        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Text) {
-            return [false, is_string($node['value'] ?? null) && strpbrk($node['value'], '/*{') !== false];
+            return [false, strpbrk($this->nodeRead->value($node), '/*{') !== false];
         }
         $paired = isset(self::PAIRED_CLOSERS[$type->value ?? '']);
         $marked = false;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (!is_array($child)) {
                 continue;
             }
@@ -273,9 +273,9 @@ trait WriteCandidateAndSourceRules
      */
     private function hasBracedCloserRisk(array $node, string $closers = ''): bool
     {
-        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        $type = $this->nodeRead->kind($node);
         if ($closers !== '' && $type === NodeType::Text) {
-            return $this->bracedCloserInText(is_string($node['value'] ?? null) ? $node['value'] : '', $closers);
+            return $this->bracedCloserInText($this->nodeRead->value($node), $closers);
         }
         if ($this->opensAttributeKey($node)) {
             return true;
@@ -286,7 +286,7 @@ trait WriteCandidateAndSourceRules
         } elseif (isset(self::PAIRED_CLOSERS[$name])) {
             $closers .= '/*';
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (is_array($child) && $this->hasBracedCloserRisk($child, $closers)) {
                 return true;
             }
@@ -317,12 +317,12 @@ trait WriteCandidateAndSourceRules
      */
     private function opensAttributeKey(array $node): bool
     {
-        if (!in_array($node['type'] ?? null, self::KINDS_UNDERLINE_EMPHASIS, true)) {
+        if (!in_array($this->nodeRead->kind($node), self::KINDS_UNDERLINE_EMPHASIS, true)) {
             return false;
         }
-        $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text
-            && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $first = $this->nodeRead->childList($node)[0] ?? null;
+        $value = is_array($first) && $this->nodeRead->is($first, NodeType::Text)
+            ? $this->nodeRead->value($first) : '';
 
         return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === '=';
     }
@@ -334,10 +334,10 @@ trait WriteCandidateAndSourceRules
      */
     private function nodeHasRoundRisk(array $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->nodeRead->childList($node);
         $paired = 0;
         foreach ($children as $child) {
-            if (is_array($child) && in_array($child['type'] ?? null, self::PAIRED_INLINES, true)) {
+            if (is_array($child) && in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
                 $paired++;
                 if ($paired >= 2) {
                     break;
@@ -345,11 +345,9 @@ trait WriteCandidateAndSourceRules
             }
         }
         $pairedHere = $pairedBefore || $paired >= 2;
-        $bracketed = $bracketedBefore || in_array($node['type'] ?? null, self::BRACKETED_INLINES, true);
-        if (
-            $pairedHere && !$bracketed && ($node['type'] ?? null) === NodeType::Text
-            && is_string($node['value'] ?? null) && strpbrk($node['value'], '[`<{$:') !== false
-        ) {
+        $type = $this->nodeRead->kind($node);
+        $bracketed = $bracketedBefore || in_array($type, self::BRACKETED_INLINES, true);
+        if ($pairedHere && !$bracketed && $type === NodeType::Text && strpbrk($this->nodeRead->value($node), '[`<{$:') !== false) {
             return true;
         }
         foreach ($children as $child) {
@@ -571,7 +569,7 @@ trait WriteCandidateAndSourceRules
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
         $w->labels = $this->linkKeys($options);
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
         $this->rootLosses($tree, $w);
         $this->fieldLosses($children, '/children', $w);
@@ -591,7 +589,7 @@ trait WriteCandidateAndSourceRules
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
         $first = is_array($children[0] ?? null) ? $children[0] : [];
         $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
-        if ($opener && ($first['type'] ?? null) !== NodeType::Frontmatter) {
+        if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
             $source = "\n" . $source;
         }
         // A text U+FEFF is a byte order mark only at byte zero. Keep it behind one blank line there.
@@ -659,7 +657,7 @@ trait WriteCandidateAndSourceRules
      */
     private function planCandidate(array $tree, ?array $layout, array $options): ?WriteResult
     {
-        $nodes = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $nodes = $this->nodeRead->childList($tree);
         if (count($nodes) !== 1) {
             return null;
         }
@@ -672,7 +670,7 @@ trait WriteCandidateAndSourceRules
         if (PlanReason::forGroup($plan, $nodes, '/children', $first) !== null || $plan->respell !== []) {
             return null;
         }
-        if ($plan->escapes !== [] && !RepairPlanner::settlesKinds($tree, $plan->escapes)) {
+        if ($plan->escapes !== [] && !RepairPlanner::settlesKinds($tree, $plan->escapes, $this->nodeRead)) {
             return null;
         }
         if (Text::treePairOpeners($tree, $plan->escapes) !== []) {

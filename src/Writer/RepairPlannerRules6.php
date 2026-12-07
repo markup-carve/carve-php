@@ -73,7 +73,7 @@ trait RepairPlannerRules6
         $this->clearStaleRoundRead($left);
         [$count, $prints] = $this->leafPrints($left, $small);
         $read = $count < 0 ? null : $this->readTree($with, true);
-        $read = self::matchingRootBlockRead($read, $count);
+        $read = self::matchingRootBlockRead($this->nodeRead, $read, $count);
         if ($read === null) {
             return array_values(array_filter($trials, fn (array $trial): bool => $this->keepTrial($trial)));
         }
@@ -99,14 +99,15 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed>|null $read
      * @param int $count
      *
      * @return array<mixed>|null
      */
-    private static function matchingRootBlockRead(?array $read, int $count): ?array
+    private static function matchingRootBlockRead(NodeRead $nodeRead, ?array $read, int $count): ?array
     {
-        return $read !== null && $count === count(self::childrenOf($read)) ? $read : null;
+        return $read !== null && $count === count(self::childrenOf($nodeRead, $read)) ? $read : null;
     }
 
     /**
@@ -119,7 +120,7 @@ trait RepairPlannerRules6
             return false;
         }
 
-        return !self::readsNoOtherNode($this->tree, $this->writer->compare->tree($this->roundRead[2]));
+        return !self::readsNoOtherNode($this->nodeRead, $this->tree, $this->writer->compare->tree($this->roundRead[2]));
     }
 
     /**
@@ -127,21 +128,22 @@ trait RepairPlannerRules6
      * the same order as a construct of the tree. A different construct gives its kind before the trials of that round
      * are tested.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed> $actual
      */
-    private static function readsNoOtherNode(array $expected, array $actual): bool
+    private static function readsNoOtherNode(NodeRead $nodeRead, array $expected, array $actual): bool
     {
-        $wanted = self::inlineLeaves($expected);
-        $read = self::inlineLeaves($actual);
+        $wanted = self::inlineLeaves($nodeRead, $expected);
+        $read = self::inlineLeaves($nodeRead, $actual);
         if (count($wanted) !== count($read)) {
             return false;
         }
         foreach ($read as $at => $leaf) {
-            $held = self::childrenOf($wanted[$at]);
+            $held = self::childrenOf($nodeRead, $wanted[$at]);
             $index = 0;
-            foreach (self::childrenOf($leaf) as $node) {
-                if (in_array($node['type'] ?? null, self::KINDS_TEXT_SOFT_BREAK_HARD_BREAK, true)) {
+            foreach (self::childrenOf($nodeRead, $leaf) as $node) {
+                if (in_array($nodeRead->kind($node), self::KINDS_TEXT_SOFT_BREAK_HARD_BREAK, true)) {
                     continue;
                 }
                 while (isset($held[$index]) && !TreeEquality::same($held[$index], $node)) {
@@ -158,23 +160,24 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $root
      *
      * @return array<array<mixed>>
      */
-    private static function inlineLeaves(array $root): array
+    private static function inlineLeaves(NodeRead $nodeRead, array $root): array
     {
         $leaves = [];
-        $pending = array_reverse(self::childrenOf($root));
+        $pending = array_reverse(self::childrenOf($nodeRead, $root));
         while ($pending !== []) {
             $node = array_pop($pending);
             if (is_array($node['caption'] ?? null)) {
                 $pending[] = $node['caption'];
             }
-            if (in_array($node['type'] ?? null, self::INLINE_LEAF_TYPES, true)) {
+            if (in_array($nodeRead->kind($node), self::INLINE_LEAF_TYPES, true)) {
                 $leaves[] = $node;
             } else {
-                foreach (array_reverse(self::childrenOf($node)) as $child) {
+                foreach (array_reverse(self::childrenOf($nodeRead, $node)) as $child) {
                     $pending[] = $child;
                 }
             }
@@ -205,7 +208,7 @@ trait RepairPlannerRules6
             $prints[$leaf] = ($leaf !== '' ? $parts[$leaf] ?? null : null) ?? TreeEquality::fingerprint(self::nodeAt($read, $leaf));
         }
 
-        return [count(self::childrenOf($read)), $prints];
+        return [count(self::childrenOf($this->nodeRead, $read)), $prints];
     }
 
     /**
@@ -308,17 +311,18 @@ trait RepairPlannerRules6
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges?: array<string, array{int, int}>
      * } $candidate
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      * @param bool $sourceBacked
      *
      * @return array<array{string, string}>
      */
-    private static function missingSiblings(array $candidate, array $actual, bool $sourceBacked): array
+    private static function missingSiblings(NodeRead $nodeRead, array $candidate, array $actual, bool $sourceBacked): array
     {
         // Two flat maps, not an array per node: these are held beside the candidate and the read-back.
         $ends = [];
         $parents = [];
-        self::actualSpans($actual, null, $ends, $parents);
+        self::actualSpans($nodeRead, $actual, null, $ends, $parents);
         $byPath = [];
         foreach ($candidate['nodes'] as $id => [$packed]) {
             $byPath[$packed] = $id;
@@ -410,12 +414,13 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string|null $parent The `type:start` key of the nearest positioned ancestor.
      * @param array<string, int> $ends The end of each positioned node, by its `type:start` key.
      * @param array<string, string|null> $parents
      */
-    private static function actualSpans(array $node, ?string $parent, array &$ends, array &$parents): void
+    private static function actualSpans(NodeRead $nodeRead, array $node, ?string $parent, array &$ends, array &$parents): void
     {
         $pos = TreeEncoder::offsets($node['pos'] ?? null);
         $type = Kinds::name($node);
@@ -425,9 +430,9 @@ trait RepairPlannerRules6
             $parents[$key] = $parent;
             $parent = $key;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($nodeRead->childList($node) as $child) {
             if (is_array($child)) {
-                self::actualSpans($child, $parent, $ends, $parents);
+                self::actualSpans($nodeRead, $child, $parent, $ends, $parents);
             }
         }
     }
@@ -458,16 +463,17 @@ trait RepairPlannerRules6
         $parent = implode('/', $parts);
         while ($step < 14) {
             $case = $step++;
-            if ($case === 1 && ($node['type'] ?? null) === NodeType::InlineFootnote) {
-                $openers = self::priorNoteOpeners(self::lastText(self::nodeAt($this->tree, $prior), $prior), $this->escapes);
+            if ($case === 1 && $this->nodeRead->is($node, NodeType::InlineFootnote)) {
+                $last = self::lastText($this->nodeRead, self::nodeAt($this->tree, $prior), $prior);
+                $openers = self::priorNoteOpeners($last, $this->escapes);
                 if ($openers !== []) {
-                    return [...$openers, ...self::loneNoteBrackets($node, $path, $this->escapes)];
+                    return [...$openers, ...self::loneNoteBrackets($this->nodeRead, $node, $path, $this->escapes)];
                 }
             }
             if ($case === 3 || $case === 4) {
                 $probed = $case === 3
                     ? $this->contentConstruct($path, $node)
-                    : self::acrossCloser($candidate, $actual, $across, $path, $this->escapes);
+                    : self::acrossCloser($this->nodeRead, $candidate, $actual, $across, $path, $this->escapes);
                 if ($probed !== []) {
                     return $probed;
                 }
@@ -475,10 +481,10 @@ trait RepairPlannerRules6
                 continue;
             }
             $chosen = match ($case) {
-                0, 11 => self::endEscape(self::lastText(self::nodeAt($this->tree, $prior), $prior), $this->escapes),
-                5, 12 => self::endEscape(self::lastText($node, $path), $this->escapes),
-                7 => self::after($this->tree, $parent . '/' . ($index + 1), $this->escapes),
-                13 => self::firstMark($node, $path, self::closer($node), $this->escapes),
+                0, 11 => self::endEscape(self::lastText($this->nodeRead, self::nodeAt($this->tree, $prior), $prior), $this->escapes),
+                5, 12 => self::endEscape(self::lastText($this->nodeRead, $node, $path), $this->escapes),
+                7 => self::after($this->nodeRead, $this->tree, $parent . '/' . ($index + 1), $this->escapes),
+                13 => self::firstMark($this->nodeRead, $node, $path, self::closer($this->nodeRead, $node), $this->escapes),
                 default => null,
             };
             if ($chosen !== null) {
@@ -518,46 +524,49 @@ trait RepairPlannerRules6
      * Brackets left open by the text of a note need the case-five escape before a trial can show whether an earlier
      * text note opener was swallowing this note. Bracketed child nodes have their own independent pair stack.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array<array{string, int}>
      */
-    private static function loneNoteBrackets(array $node, string $path, array $escapes): array
+    private static function loneNoteBrackets(NodeRead $nodeRead, array $node, string $path, array $escapes): array
     {
         $open = [];
-        self::noteBracketWalk(self::childrenOf($node), $path . '/children', $open);
+        self::noteBracketWalk($nodeRead, self::childrenOf($nodeRead, $node), $path . '/children', $open);
 
         return array_values(array_filter($open, static fn (array $entry): bool => !isset($escapes[$entry[0]][$entry[1]])));
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $children
      * @param string $path
      * @param array<array{string, int}> $open
      */
-    private static function noteBracketWalk(array $children, string $path, array &$open): void
+    private static function noteBracketWalk(NodeRead $nodeRead, array $children, string $path, array &$open): void
     {
         foreach ($children as $index => $child) {
             if (!is_array($child)) {
                 continue;
             }
             $atPath = $path . '/' . $index;
-            if (($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null)) {
-                for ($at = 0, $length = strlen($child['value']); $at < $length; $at++) {
-                    if ($child['value'][$at] === '[') {
+            $value = $nodeRead->is($child, NodeType::Text) ? $nodeRead->string($child, 'value') : null;
+            if ($value !== null) {
+                for ($at = 0, $length = strlen($value); $at < $length; $at++) {
+                    if ($value[$at] === '[') {
                         $open[] = [$atPath, $at];
-                    } elseif ($child['value'][$at] === ']' && $open !== []) {
+                    } elseif ($value[$at] === ']' && $open !== []) {
                         array_pop($open);
                     }
                 }
             } elseif (
-                ($child['type'] ?? null) !== NodeType::Image
-                && !in_array($child['type'] ?? null, self::BRACKETED, true)
-                && is_array($child['children'] ?? null)
+                !$nodeRead->is($child, NodeType::Image)
+                && !in_array($nodeRead->kind($child), self::BRACKETED, true)
+                && $nodeRead->children($child) !== null
             ) {
-                self::noteBracketWalk($child['children'], $atPath . '/children', $open);
+                self::noteBracketWalk($nodeRead, $nodeRead->children($child), $atPath . '/children', $open);
             }
         }
     }

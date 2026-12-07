@@ -499,11 +499,11 @@ trait WriteBareEscapeChecks
     private function leafBlocks(array $node): array
     {
         $leaves = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? null) instanceof NodeType && isset(TreeNode::INLINE_PARENTS[$child['type']->value])) {
+            if (isset(TreeNode::INLINE_PARENTS[$this->nodeRead->kind($child)->value ?? ''])) {
                 $leaves[] = $child;
             } else {
                 array_push($leaves, ...$this->leafBlocks($child));
@@ -552,16 +552,16 @@ trait WriteBareEscapeChecks
     private function descendants(array $root): array
     {
         $found = [];
-        $pending = is_array($root['children'] ?? null) ? $root['children'] : [];
+        $pending = $this->nodeRead->childList($root);
         while ($pending !== []) {
             $node = array_pop($pending);
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? null) !== NodeType::Text) {
+            if (!$this->nodeRead->is($node, NodeType::Text)) {
                 $found[] = $node;
             }
-            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            foreach ($this->nodeRead->childList($node) as $child) {
                 $pending[] = $child;
             }
         }

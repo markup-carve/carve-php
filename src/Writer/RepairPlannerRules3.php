@@ -50,7 +50,7 @@ trait RepairPlannerRules3
             return $here;
         }
         $siblings = self::nodeAt($this->tree, $here[0]);
-        $value = self::leafValue($this->tree, $added[0]);
+        $value = self::leafValue($this->nodeRead, $this->tree, $added[0]);
         if ($siblings === null || $value === null || !isset($value[$here[2]])) {
             return $here;
         }
@@ -59,8 +59,8 @@ trait RepairPlannerRules3
         foreach ($siblings as $at => $sibling) {
             $path = $here[0] . '/' . $at;
             if (
-                is_int($at) && $at > $here[1] && is_array($sibling) && ($sibling['type'] ?? null) === NodeType::Text
-                && is_string($sibling['value'] ?? null) && ($sibling['value'][$here[2]] ?? '') === $char
+                is_int($at) && $at > $here[1] && is_array($sibling) && $this->nodeRead->is($sibling, NodeType::Text)
+                && ($this->nodeRead->string($sibling, 'value')[$here[2]] ?? '') === $char
                 && !isset($this->escapes[$path][$here[2]])
             ) {
                 $placed[] = $path;
@@ -210,10 +210,10 @@ trait RepairPlannerRules3
      */
     private function oneLinkGroup(array $links): bool
     {
-        $children = self::childrenOf($this->tree);
+        $children = self::childrenOf($this->nodeRead, $this->tree);
         $first = $children[0] ?? null;
 
-        return count($children) === 1 && ((is_array($first) && ($first['type'] ?? null) === NodeType::Paragraph) || count($links) === 1);
+        return count($children) === 1 && ((is_array($first) && $this->nodeRead->is($first, NodeType::Paragraph)) || count($links) === 1);
     }
 
     /**
@@ -251,7 +251,7 @@ trait RepairPlannerRules3
                 if (isset($inLink[$text])) {
                     continue;
                 }
-                $value = self::leafValue($this->tree, $text) ?? '';
+                $value = self::leafValue($this->nodeRead, $this->tree, $text) ?? '';
                 for ($at = strpos($value, '['); $at !== false; $at = strpos($value, '[', $at + 1)) {
                     if (!isset($this->escapes[$text][$at])) {
                         return true;
@@ -271,7 +271,7 @@ trait RepairPlannerRules3
      */
     private function reportsBehindUnformedLink(array $candidate, array $comparison): bool
     {
-        [$starts] = self::bracketedSpans($this->writer->compare->tree($comparison['read']));
+        [$starts] = self::bracketedSpans($this->nodeRead, $this->writer->compare->tree($comparison['read']));
         $link = null;
         $at = PHP_INT_MAX;
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
@@ -306,7 +306,7 @@ trait RepairPlannerRules3
     private function gluedCloser(array $placed): bool
     {
         foreach ($placed as $path => $offsets) {
-            $value = self::leafValue($this->tree, $path) ?? '';
+            $value = self::leafValue($this->nodeRead, $this->tree, $path) ?? '';
             foreach ($offsets as $at => $_) {
                 if ($value[$at] === ']' && str_contains('[{(', $value[$at + 1] ?? 'x')) {
                     return true;
@@ -333,7 +333,7 @@ trait RepairPlannerRules3
         foreach ($comparison['openers'] as $path => $_) {
             $first = min($first, $this->textOrder[$path] ?? PHP_INT_MAX);
         }
-        [$starts, $ends] = self::bracketedSpans($this->writer->compare->tree($comparison['read']));
+        [$starts, $ends] = self::bracketedSpans($this->nodeRead, $this->writer->compare->tree($comparison['read']));
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
             if ($type !== 'link') {
                 continue;
@@ -361,18 +361,19 @@ trait RepairPlannerRules3
     /**
      * The bracketed nodes of a read-back by start offset, keyed `type end`, and the end offsets of its links.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $read
      *
      * @return array{array<int, array<string, true>>, array<int, true>}
      */
-    private static function bracketedSpans(array $read): array
+    private static function bracketedSpans(NodeRead $nodeRead, array $read): array
     {
         $starts = [];
         $ends = [];
         $pending = [$read];
         while ($pending !== []) {
             $node = array_pop($pending);
-            $type = $node['type'] ?? null;
+            $type = $nodeRead->kind($node);
             if ($type instanceof NodeType && in_array($type, self::BRACKETED, true)) {
                 [$start, $end] = TreeEncoder::offsets($node['pos'] ?? null) ?? [-1, -1];
                 $starts[$start][$type->value . ' ' . $end] = true;
@@ -380,7 +381,7 @@ trait RepairPlannerRules3
                     $ends[$end] = true;
                 }
             }
-            foreach (self::childrenOf($node) as $child) {
+            foreach (self::childrenOf($nodeRead, $node) as $child) {
                 $pending[] = $child;
             }
         }
@@ -416,11 +417,11 @@ trait RepairPlannerRules3
             $pending = [['', $this->tree, false]];
             while ($pending !== []) {
                 [$path, $node, $inside] = array_pop($pending);
-                $inside = $inside || ($node['type'] ?? null) === NodeType::Link;
-                if ($inside && ($node['type'] ?? null) === NodeType::Text) {
+                $inside = $inside || $this->nodeRead->is($node, NodeType::Link);
+                if ($inside && $this->nodeRead->is($node, NodeType::Text)) {
                     $this->linkTexts[$path] = true;
                 }
-                foreach (self::childrenOf($node) as $index => $child) {
+                foreach (self::childrenOf($this->nodeRead, $node) as $index => $child) {
                     $pending[] = [$path . '/children/' . $index, $child, $inside];
                 }
             }

@@ -103,7 +103,7 @@ trait TableWriterRules3
             }
         }
         foreach ($nodes as $index => $cell) {
-            if (RepairPlanner::gluedTicks($cell) !== [] || (isset($cells[$index]) && !self::plainText($cell))) {
+            if (RepairPlanner::gluedTicks($this->w->read, $cell) !== [] || (isset($cells[$index]) && !self::plainText($cell))) {
                 return false;
             }
         }

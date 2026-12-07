@@ -38,7 +38,7 @@ trait RepairPlannerRules8
             if (!is_array($item)) {
                 continue;
             }
-            foreach (is_array($item['children'] ?? null) ? $item['children'] : [] as $child) {
+            foreach ($this->nodeRead->childList($item) as $child) {
                 $pending[] = $child;
             }
             $opener = $this->probeOpener($candidate, $item, $path, $end, $first, $closer);
@@ -254,80 +254,84 @@ trait RepairPlannerRules8
      * `textOrder()` with `leafOfTree()` of each text, found in the same walk: a lookup per text costs a deep tree its
      * depth squared.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param string $leaf The leaf block `$node` stands in, or its own path where it is no inline container.
      * @param array<string, int> $order
      * @param array<string, string> $leaves
      */
-    private static function textLeaves(array $node, string $path, string $leaf, array &$order, array &$leaves): void
+    private static function textLeaves(NodeRead $nodeRead, array $node, string $path, string $leaf, array &$order, array &$leaves): void
     {
-        $type = $node['type'] ?? null;
+        $type = $nodeRead->kind($node);
         if ($type === NodeType::Text) {
             $order[$path] = count($order);
             $leaves[$path] = $leaf;
         }
         $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
+        foreach ($nodeRead->childList($node) as $index => $child) {
             if (is_array($child)) {
-                self::textLeaves($child, $path . '/children/' . $index, $inner, $order, $leaves);
+                self::textLeaves($nodeRead, $child, $path . '/children/' . $index, $inner, $order, $leaves);
             }
         }
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array<string, int> $order
      */
-    private static function textOrder(array $node, string $path, array &$order): void
+    private static function textOrder(NodeRead $nodeRead, array $node, string $path, array &$order): void
     {
-        if (($node['type'] ?? null) === NodeType::Text) {
+        if ($nodeRead->is($node, NodeType::Text)) {
             $order[$path] = count($order);
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
+        foreach ($nodeRead->childList($node) as $index => $child) {
             if (is_array($child)) {
-                self::textOrder($child, $path . '/children/' . $index, $order);
+                self::textOrder($nodeRead, $child, $path . '/children/' . $index, $order);
             }
         }
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed>|null $actual
      * @param string $path
      * @param array<string, array<int, true>> $differences
      */
-    private static function textDifferences(array $expected, ?array $actual, string $path, array &$differences): void
+    private static function textDifferences(NodeRead $nodeRead, array $expected, ?array $actual, string $path, array &$differences): void
     {
-        if (($expected['type'] ?? null) === NodeType::Text) {
-            $at = self::firstTextDifference($expected, $actual);
+        if ($nodeRead->is($expected, NodeType::Text)) {
+            $at = self::firstTextDifference($nodeRead, $expected, $actual);
             if ($at !== null) {
                 $differences[$path][$at] = true;
             }
 
             return;
         }
-        if ($actual === null || ($expected['type'] ?? null) !== ($actual['type'] ?? null)) {
+        if ($actual === null || $nodeRead->kind($expected) !== $nodeRead->kind($actual)) {
             return;
         }
-        $actualChildren = is_array($actual['children'] ?? null) ? $actual['children'] : [];
-        foreach (is_array($expected['children'] ?? null) ? $expected['children'] : [] as $index => $child) {
+        $actualChildren = $nodeRead->childList($actual);
+        foreach ($nodeRead->childList($expected) as $index => $child) {
             if (is_array($child)) {
                 $other = $actualChildren[$index] ?? null;
-                self::textDifferences($child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
+                self::textDifferences($nodeRead, $child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
             }
         }
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed>|null $actual
      */
-    private static function firstTextDifference(array $expected, ?array $actual): ?int
+    private static function firstTextDifference(NodeRead $nodeRead, array $expected, ?array $actual): ?int
     {
-        $value = is_string($expected['value'] ?? null) ? $expected['value'] : '';
-        $other = ($actual['type'] ?? null) === NodeType::Text && is_string($actual['value'] ?? null) ? $actual['value'] : '';
+        $value = $nodeRead->value($expected);
+        $other = $nodeRead->is($actual, NodeType::Text) ? $nodeRead->value($actual) : '';
         $at = 0;
         $end = min(strlen($value), strlen($other));
         while ($at < $end && $value[$at] === $other[$at]) {
