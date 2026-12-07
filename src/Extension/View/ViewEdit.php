@@ -261,6 +261,8 @@ final readonly class ViewEdit
      *
      * @param array<object> $items
      *
+     * @throws \LogicException A value that is no node.
+     *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
     public function nodes(array $items): array

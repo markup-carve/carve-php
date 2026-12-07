@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Extension\ViewTransform;
  */
 final readonly class TableOfContents implements ViewTransform
 {
+    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+
     private ViewEdit $edit;
 
     /**
@@ -52,7 +54,7 @@ final readonly class TableOfContents implements ViewTransform
             Toc::TOC,
             $this->edit->copies([$list]),
             '1',
-            props: $this->props === [] ? null : new JsonValue(json_encode($this->props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)),
+            props: $this->props === [] ? null : new JsonValue(json_encode($this->props, self::JSON)),
             slots: new NodeSlots(['list' => [$list]]),
             attrs: $this->edit->attributes(null, [$this->cssClass]),
         );

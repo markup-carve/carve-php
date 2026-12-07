@@ -176,6 +176,9 @@ final readonly class TocPlacement implements ViewTransform
         if ($directive->title !== null) {
             $slots['title'] = $directive->title;
         }
+        $label = $directive->groupLabel === null
+            ? null
+            : new JsonValue((string)json_encode(['label' => $directive->groupLabel], self::JSON));
         $classes = ['toc', ...array_values(array_filter($attrs->classes ?? [], static fn (string $c): bool => $c !== 'toc'))];
         $pairs = array_values(array_filter($attrs->keyValues ?? [], static fn (array $p): bool => !isset(self::WINDOW_KEYS[$p[0]])));
 
@@ -184,7 +187,7 @@ final readonly class TocPlacement implements ViewTransform
             Toc::PLACEMENT,
             $fallback,
             '1',
-            props: $directive->groupLabel === null ? null : new JsonValue((string)json_encode(['label' => $directive->groupLabel], self::JSON)),
+            props: $label,
             slots: new NodeSlots(array_map($this->edit->nodes(...), $slots)),
             attrs: $this->edit->attributes($attrs?->id, $classes, $pairs),
             pos: $directive->pos,
