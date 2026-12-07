@@ -272,7 +272,7 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
-        if ($this->snippetDefinitions) {
+        if ($this->snippetDefinitions && !$this->o->parseIds) {
             $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
         }
 
