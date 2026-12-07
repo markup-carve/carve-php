@@ -50,4 +50,14 @@ final class LinkBacktickRuns6713Test extends TestCase
         self::assertSame("\\``[\\``b]()\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
+
+    public function testTrailingTickRunDoesNotTriggerLinkOpeningEscape(): void
+    {
+        $source = '`\``[```a]()``';
+        $result = Carve::formatWithDiagnostics($source);
+
+        self::assertSame("\\`\\``[```a]()``\n", $result->source);
+        self::assertSame([], $result->diagnostics);
+        self::assertSame($result->source, Carve::formatWithDiagnostics($result->source)->source);
+    }
 }

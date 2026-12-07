@@ -55,13 +55,9 @@ final class LinkTickPlan
         ) {
             return null;
         }
-        foreach (array_slice($this->runs, 1) as [, $laterLength]) {
-            if ($laterLength === $length - 1) {
-                return $start + 1;
-            }
-        }
+        $linkRun = $this->linkOpeningRun($this->context->leafNodes);
 
-        return null;
+        return $linkRun === $length - 1 && ($this->runs[1][1] ?? 0) === $linkRun ? $start + 1 : null;
     }
 
     /**
