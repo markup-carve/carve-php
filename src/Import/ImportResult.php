@@ -31,7 +31,7 @@ final class ImportResult
      *
      * @var array<string, mixed>
      */
-    private readonly array $document;
+    private readonly array $decodedTree;
 
     /**
      * The JSON text `document` is decoded from, until it is.
@@ -76,13 +76,13 @@ final class ImportResult
             throw new InvalidArgumentException('An import result without a tree needs its JSON text');
         }
         if ($documentJson === null) {
-            $this->document = $document;
+            $this->decodedTree = $document;
 
             return;
         }
         $this->documentJson = $documentJson;
         // Unset while uninitialized, the property sends its first read to `__get()`.
-        unset($this->document);
+        unset($this->decodedTree);
     }
 
     /**
@@ -127,11 +127,11 @@ final class ImportResult
     {
         if ($this->documentJson !== null) {
             $decoded = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-            $this->document = is_array($decoded) ? $decoded : [];
+            $this->decodedTree = is_array($decoded) ? $decoded : [];
             $this->documentJson = null;
         }
 
-        return $this->document;
+        return $this->decodedTree;
     }
 
     public function __isset(string $name): bool
@@ -167,7 +167,7 @@ final class ImportResult
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
         $treeArray = $data['treeArray'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
-        $this->document = is_array($treeArray) ? $treeArray : [];
+        $this->decodedTree = is_array($treeArray) ? $treeArray : [];
         $diagnostics = $data['diagnostics'] ?? [];
         $this->diagnostics = is_array($diagnostics)
             ? array_filter($diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic)

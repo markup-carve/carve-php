@@ -40,10 +40,10 @@ final class ImportLazyDocumentTest extends TestCase
     public function testTheDocumentIsDecodedOnFirstRead(string $from, string $input): void
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
-        $property = new ReflectionProperty(ImportResult::class, 'document');
+        $property = new ReflectionProperty(ImportResult::class, 'decodedTree');
 
         $this->assertFalse($property->isInitialized($result));
-        $this->assertFalse(isset($result->document));
+        $this->assertFalse(property_exists($result, 'document'));
         $document = $result->treeArray();
         $this->assertTrue($property->isInitialized($result));
         $this->assertSame($document, $result->treeArray());
@@ -58,7 +58,7 @@ final class ImportLazyDocumentTest extends TestCase
 
         $this->assertArrayHasKey('tree', get_object_vars($imported));
         $this->assertArrayNotHasKey('document', get_object_vars($imported));
-        $this->assertFalse(isset($imported->document));
+        $this->assertFalse(property_exists($imported, 'document'));
         $this->assertArrayHasKey('tree', get_object_vars($layout));
         $this->assertArrayNotHasKey('document', get_object_vars($layout));
     }
@@ -89,7 +89,7 @@ final class ImportLazyDocumentTest extends TestCase
         $result = new ImportResult(new Document([], '2.0'), $document, [], '', 0);
 
         $this->assertSame($document, $result->treeArray());
-        $this->assertTrue((new ReflectionProperty(ImportResult::class, 'document'))->isInitialized($result));
+        $this->assertTrue((new ReflectionProperty(ImportResult::class, 'decodedTree'))->isInitialized($result));
     }
 
     public function testASerializedResultKeepsItsDocument(): void
