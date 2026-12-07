@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -39,6 +41,11 @@ final class TypedNodePaths
     private ?WeakMap $targets = null;
 
     /**
+     * Every target is a block, so the walk passes over inline nodes; a target it misses sends it round once more.
+     */
+    private bool $blocksOnly = false;
+
+    /**
      * The path of every node, or with `$targets` only of those nodes; that walk stops once each target has a path.
      *
      * @param \MarkupCarve\Carve\Ast\Node $root
@@ -68,7 +75,22 @@ final class TypedNodePaths
             foreach ($targets as $target) {
                 $this->targets[$target] = true;
             }
+            $this->blocksOnly = true;
+            foreach ($targets as $target) {
+                $this->blocksOnly = $this->blocksOnly && $target instanceof BlockNode;
+            }
         }
+        $this->walk($root);
+        if ($this->blocksOnly && count($this->paths) < count($this->targets ?? [])) {
+            $this->blocksOnly = false;
+            $this->walk($root);
+        }
+
+        return $this->paths;
+    }
+
+    private function walk(Node $root): void
+    {
         $stack = [[$root, '']];
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
@@ -85,8 +107,6 @@ final class TypedNodePaths
                 $this->at($node, $parts, $path, $stack);
             }
         }
-
-        return $this->paths;
     }
 
     /**
@@ -190,6 +210,9 @@ final class TypedNodePaths
         $members = is_array($value) ? $value : get_object_vars($value);
         $members = is_array($members['items'] ?? null) ? $members['items'] : $members;
         foreach ($members as $key => $member) {
+            if ($this->blocksOnly && $member instanceof InlineNode) {
+                continue;
+            }
             if (is_array($member) || is_object($member)) {
                 $this->pushNodes($member, $path . '/' . $this->escape($key), $stack);
             }
@@ -198,6 +221,10 @@ final class TypedNodePaths
 
     private function escape(string|int $part): string
     {
+        if (is_int($part)) {
+            return (string)$part;
+        }
+
         return str_replace('/', '~1', str_replace('~', '~0', (string)$part));
     }
 }
