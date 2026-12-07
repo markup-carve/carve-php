@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,8 +58,7 @@ final class CodeAcrossCloser7701Test extends TestCase
     #[DataProvider('provideLostInTree')]
     public function testTreeWriteReportsTheNodeLost(string $source, string $path): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree(Carve::encodeTree(Carve::parse($source))));
 
         $this->assertSame(
             ['structure-unspellable@' . $path],

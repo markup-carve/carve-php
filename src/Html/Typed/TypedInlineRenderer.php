@@ -56,6 +56,13 @@ use MarkupCarve\Carve\Options;
 final class TypedInlineRenderer
 {
     /**
+     * The `data-carve-ref-attrs` value of each definition, by object id.
+     *
+     * @var array<int, string>
+     */
+    private array $definitionText = [];
+
+    /**
      * The element of each delimiter span (Tables::DELIMITER_HTML by node class).
      *
      * @var array<class-string<\MarkupCarve\Carve\Ast\InlineContent>, string>
@@ -490,7 +497,7 @@ final class TypedInlineRenderer
             $structural[] = ['title', $tooltip];
         }
         if ($this->o->roundtrip && $node->key !== null) {
-            array_push($structural, ...$this->refCarriers($node->key, $node->refForm));
+            array_push($structural, ...$this->refCarriers($node->key, $node->refForm, $def));
         }
         $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
@@ -681,7 +688,7 @@ final class TypedInlineRenderer
             $structural[] = ['rel', $rel];
         }
         if ($this->o->roundtrip && $node->key !== null) {
-            array_push($structural, ...$this->refCarriers($node->key, $node->refForm));
+            array_push($structural, ...$this->refCarriers($node->key, $node->refForm, $def));
         }
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
 
@@ -805,17 +812,25 @@ final class TypedInlineRenderer
     }
 
     /**
-     * C2-H-139: the label and form of a reference, which `roundtrip` keeps.
+     * C2-H-139: the label and form of a reference, which `roundtrip` keeps; C2-H-224: what the definition merged in, so
+     * an import can give it back to the definition.
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private function refCarriers(string $key, ?string $refForm): array
+    private function refCarriers(string $key, ?string $refForm, ?LinkReferenceDefinition $def): array
     {
-        return match ($refForm) {
+        $out = match ($refForm) {
             'collapsed' => [['data-carve-ref', $key], ['data-carve-ref-collapsed', null]],
             'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
             default => [['data-carve-ref', $key]],
         };
+        $given = $def === null ? '' : $this->definitionText[spl_object_id($def)]
+            ??= InlineRenderer::attributeText($def->attrs === null ? null : $this->attrsOf($def->attrs), $def->lang);
+        if ($given !== '') {
+            $out[] = ['data-carve-ref-attrs', $given];
+        }
+
+        return $out;
     }
 
     /**

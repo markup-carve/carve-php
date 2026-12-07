@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * Check the local angle spelling of imported autolinks without reparsing the whole imported document.
@@ -49,7 +50,7 @@ final class AutolinkLosses
      */
     private function visit(array $node, string $path): void
     {
-        if (($node['type'] ?? null) === 'autolink' && !$this->spellable($node)) {
+        if (Kinds::name($node) === 'autolink' && !$this->spellable($node)) {
             $this->losses[] = new Diagnostic(
                 'structure-unspellable',
                 'warning',
