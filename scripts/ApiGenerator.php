@@ -519,6 +519,10 @@ PHP
         $properties = $schema['properties'] ?? [];
         $required = $schema['required'] ?? [];
         $names = [...array_values(array_intersect($required, array_keys($properties))), ...array_values(array_diff(array_keys($properties), $required))];
+        if ($node && in_array('id', $names, true) && !in_array('id', $required, true)) {
+            // The 3.0 core `id` (C2-A-224) goes last so positional constructor calls written before it keep their meaning.
+            $names = [...array_values(array_diff($names, ['id'])), 'id'];
+        }
         $fields = [];
         foreach ($names as $name) {
             if ($node && $name === 'type') {
