@@ -89,27 +89,51 @@ final class TypedInlineFreezer
     {
         $out = [];
         foreach ($nodes as $node) {
-            // Plain text, most of any content, closes here without a call.
-            if ($node->kind === NodeType::Text && !isset($node->f['attrs'])) {
-                /** @var TextFields $f */
-                $f = $node->f;
-                $out[] = new Text(
-                    $f['value'],
-                    null,
-                    null,
-                    $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end),
-                    null,
-                    null,
-                    null,
-                    $f['lang'] ?? null,
-                );
-
-                continue;
-            }
-            $out[] = $this->freeze($node);
+            $out[] = $this->freezeTop($node);
         }
 
         return $out;
+    }
+
+    /**
+     * Like `freezeAll()`, but empties the list as it goes: each builder is released once its node exists, so a long
+     * content never holds both forms in full.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function drain(array &$nodes): array
+    {
+        $out = [];
+        foreach (array_keys($nodes) as $at) {
+            $node = $nodes[$at];
+            unset($nodes[$at]);
+            $out[] = $this->freezeTop($node);
+        }
+
+        return $out;
+    }
+
+    private function freezeTop(Node $node): InlineContent
+    {
+        // Plain text, most of any content, closes here without a call.
+        if ($node->kind !== NodeType::Text || isset($node->f['attrs'])) {
+            return $this->freeze($node);
+        }
+        /** @var TextFields $f */
+        $f = $node->f;
+
+        return new Text(
+            $f['value'],
+            null,
+            null,
+            $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end),
+            null,
+            null,
+            null,
+            $f['lang'] ?? null,
+        );
     }
 
     /**

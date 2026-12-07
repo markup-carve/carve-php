@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell as ClosedCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
@@ -63,7 +62,7 @@ final class TypedTableFactory
         $bodyPlan = new TypedTableBodyPlan($frame->attrs, $spans->footStart() - $spans->headRows());
         $spans->prepare($rows, $bodyPlan->starts($spans->headRows()));
         [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart(), $bodyPlan->sections());
-        $columns = (new TypedTableAlignment())->resolve($groups, $this->columns($width, $frame->attrs));
+        $columns = $this->columns($width, $frame->attrs, new TypedTableAlignment($groups));
         $bodyPlan->consume();
         if ($headCount !== null) {
             $frame->attrs?->removeExact('header-rows');
@@ -106,7 +105,7 @@ final class TypedTableFactory
         }
         $plan = new TypedTableBodyPlan($frame->attrs, $footStart - $head);
         $groups = $this->recordGroups($rows, $head, $footStart, $plan->sections());
-        $columns = (new TypedTableAlignment())->resolve($groups, $this->columns($width, $frame->attrs));
+        $columns = $this->columns($width, $frame->attrs, new TypedTableAlignment($groups));
         $plan->consume();
         $frame->attrs?->removeExact('table');
         if ($declaredHead !== null) {
@@ -406,14 +405,22 @@ final class TypedTableFactory
     /**
      * @return list<\MarkupCarve\Carve\Ast\Generated\TableColumn>
      */
-    private function columns(int $width, ?Attrs $attrs): array
+    private function columns(int $width, ?Attrs $attrs, TypedTableAlignment $alignment): array
     {
         $alignList = $this->columnEntries($attrs, 'aligns');
         $valignList = $this->columnEntries($attrs, 'valigns');
         $widthList = $this->columnEntries($attrs, 'widths');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
-            $columns[] = $this->column($alignList[$at] ?? '', $valignList[$at] ?? '', $widthList[$at] ?? '');
+            $align = trim($alignList[$at] ?? '', " \t");
+            $valign = trim($valignList[$at] ?? '', " \t");
+            $rawWidth = trim($widthList[$at] ?? '', " \t");
+            $columns[] = $alignment->column(
+                $at,
+                $align === '' ? null : $align,
+                $valign === '' ? null : $valign,
+                $rawWidth === '' ? null : (float)$rawWidth / 100,
+            );
         }
 
         return $columns;
@@ -440,19 +447,6 @@ final class TypedTableFactory
         $attrs->removeExact($key);
 
         return explode(',', $value);
-    }
-
-    private function column(string $align, string $valign, string $rawWidth): TableColumn
-    {
-        $align = trim($align, " \t");
-        $valign = trim($valign, " \t");
-        $rawWidth = trim($rawWidth, " \t");
-
-        return new TableColumn(
-            align: $align === '' ? null : $align,
-            valign: $valign === '' ? null : $valign,
-            width: $rawWidth === '' ? null : (float)$rawWidth / 100,
-        );
     }
 
     private function checkRow(TableItem $item): void
