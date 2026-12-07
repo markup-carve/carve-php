@@ -47,7 +47,12 @@ trait RoundRules1
         self::keepCodeTrial($check);
         self::dropLineDuplicates($check);
         if ($w->kindRounds) {
+            $beforeKinds = $check->escapes;
             self::escapeReportedKinds($w, $check, $group);
+            // C2-W-088: the closing run of a code span the parse holds is no reported opener.
+            $check->beforeKinds = count($check->escapes) > count($beforeKinds)
+                ? array_values(array_filter($beforeKinds, static fn (Escape $escape): bool => !Check::has($check->codeClosers, $escape)))
+                : null;
         }
         Compare::extendChains($check);
         self::extendForms($w, $check, $group);

@@ -366,6 +366,7 @@ trait PassesRules1
         $recent = [];
         $nodes = self::groupNodes($group);
         $chain = new Chain();
+        $bulk = null;
         for ($round = 0;; $round++) {
             $before = $chain->watch($w);
             if ($round > 0) {
@@ -404,7 +405,10 @@ trait PassesRules1
                 $step->written += strlen($line) + 1;
             }
             $step->source = $step->written + ($lead ? 0 : 1);
+            $bare = $round === 0 && $w->kindRounds && !$w->closerKinds && !$w->wholeTrials ? self::save($w) : null;
             $settled = Round::settle($w, $document, $group, $lead, $round === 0, $step);
+            $settled = $settled && !($bulk !== null && self::reportedOpenersOnly($w, $group, $lead, $bulk));
+            $bulk = $bare === null ? null : BulkKindCandidate::after($bare, $w->lastCheck);
             if (!$chain->advance($w, $group, $recent, $seen, $round, $before, $step, $settled)) {
                 continue;
             }
@@ -416,6 +420,45 @@ trait PassesRules1
 
             return $w->exhausted();
         }
+    }
+
+    /**
+     * C2-W-088 (carve-js#6360): where the candidate with every potential opener of the reported kinds does not read
+     * back, one candidate from the bare text takes only the escapes the bare parse and that failed verify parse asked
+     * for. It is kept where it reads back; otherwise the rounds go on from the failed candidate.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param \MarkupCarve\Carve\Writer\Check\BulkKindCandidate $bulk
+     */
+    private static function reportedOpenersOnly(WriterState $w, array $group, bool $lead, BulkKindCandidate $bulk): bool
+    {
+        $verify = $w->lastCheck;
+        if ($verify === null || $verify->constructs === []) {
+            return false;
+        }
+        $failed = self::save($w);
+        self::restore($w, $bulk->bare);
+        $added = [];
+        foreach ([...$bulk->reported, ...$verify->escapes] as $escape) {
+            $id = spl_object_id($escape->node);
+            if (!in_array($escape->at, $w->escapes[$id] ?? [], true) && !isset($added[$id][$escape->at])) {
+                $added[$id][$escape->at] = $escape;
+            }
+        }
+        Round::addEscapes($w, array_merge(...array_map(array_values(...), array_values($added))));
+        self::resetLines($w);
+        $w->writeGroup($group);
+        $parsed = Compare::parseChunk($w, Round::source($w, $lead));
+        if (self::matchesGroup($parsed->children(), $group)) {
+            $w->parsed = $parsed;
+
+            return true;
+        }
+        self::restore($w, $failed);
+
+        return false;
     }
 
     /**
