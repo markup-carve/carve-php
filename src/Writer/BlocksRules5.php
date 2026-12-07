@@ -97,7 +97,7 @@ trait BlocksRules5
             return $this->longestRunByPath[$path];
         }
         if (is_string($node['type'] ?? null)) {
-            $node = (new Kinds())->tree($node);
+            $node = (new Kinds())->decoded($node);
         }
         $longest = 0;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $child) {
