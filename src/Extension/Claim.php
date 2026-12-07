@@ -126,7 +126,17 @@ final class Claim
      */
     private function loweredAll(array $nodes, bool $bare): array
     {
-        return array_map(fn (InlineContent $node): InlineContent => $this->lowered($node, $bare), $nodes);
+        $out = [];
+        foreach ($nodes as $node) {
+            if ($bare && $node instanceof InlineExtension && str_contains($node->name, '.')) {
+                // A qualified extension stands as its fallback, as 0.1 `Apparatus::coreInlines()` wrote it.
+                array_push($out, ...$node->fallback ?? []);
+            } else {
+                $out[] = $this->lowered($node, $bare);
+            }
+        }
+
+        return $out;
     }
 
     /**
